@@ -724,7 +724,11 @@ export default function StockList() {
                 return (
                   <Fragment key={i.id}>
                     <tr
-                      className={`transition border-b border-slate-200 dark:border-slate-800 ${
+                      onClick={(e) => {
+                        if (e.target.closest('button, a, input, select, img, [data-lot-toggle]')) return
+                        setSelectedDetailItem(i)
+                      }}
+                      className={`cursor-pointer transition border-b border-slate-200 dark:border-slate-800 ${
                         isOpen
                           ? 'bg-amber-50/60 dark:bg-slate-800/80'
                           : rowIdx % 2 === 0
@@ -734,8 +738,13 @@ export default function StockList() {
                     >
                       {/* รหัส */}
                       <td
-                        className="py-3 pl-4 font-mono font-bold text-slate-900 dark:text-amber-400 cursor-pointer border-r border-slate-200/60 dark:border-slate-800/60"
-                        onClick={() => setOpen(isOpen ? null : i.id)}
+                        data-lot-toggle="true"
+                        className="py-3 pl-4 font-mono font-bold text-slate-900 dark:text-amber-400 cursor-pointer border-r border-slate-200/60 dark:border-slate-800/60 hover:text-sky-700 dark:hover:text-amber-300 transition"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setOpen(isOpen ? null : i.id)
+                        }}
+                        title="คลิกเพื่อขยาย/ย่อล็อตที่มาของวัสดุ"
                       >
                         <span className="mr-1 text-slate-400 dark:text-slate-500">{isOpen ? '▾' : '▸'}</span>
                         {i.item_code}

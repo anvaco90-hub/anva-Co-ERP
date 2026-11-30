@@ -915,7 +915,11 @@ export default function ReceiptsList() {
                       <Fragment key={po.id}>
                         {/* แถวหลัก (Collapsed Row) แสดง 4 คอลัมน์สำคัญ สะอาดตา พอดีหน้าจอ 100% */}
                         <tr
-                          className={`transition-colors border-b border-slate-200 dark:border-slate-800 ${
+                          onClick={(e) => {
+                            if (e.target.closest('button, a, input, select')) return
+                            toggleExpandPendingPo(po.id)
+                          }}
+                          className={`cursor-pointer transition-colors border-b border-slate-200 dark:border-slate-800 ${
                             isExpanded
                               ? 'bg-amber-50/70 dark:bg-amber-950/40'
                               : rowIdx % 2 === 0

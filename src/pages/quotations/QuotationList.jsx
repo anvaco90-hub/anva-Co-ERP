@@ -423,7 +423,7 @@ export default function QuotationList() {
           }}
           className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden ${
             filterType === 'all' && filterStatus === 'all'
-              ? 'border-slate-800 dark:border-emerald-400 bg-white dark:bg-slate-900 ring-2 ring-slate-800/15 dark:ring-emerald-400/20 shadow-sm'
+              ? 'border-slate-800 dark:border-emerald-400 bg-slate-50/70 dark:bg-slate-800/50 ring-2 ring-slate-800/15 dark:ring-emerald-400/20 shadow-sm'
               : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-slate-400 dark:hover:border-slate-700 shadow-2xs'
           }`}
         >
@@ -565,49 +565,79 @@ export default function QuotationList() {
         <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-1.5">
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1 hidden sm:inline">หมวดค้นหา:</span>
+            
+            {/* หมวด: ทั้งหมด */}
             <button
               type="button"
               onClick={() => setFilterType('all')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 border ${
                 filterType === 'all'
-                  ? 'bg-slate-900 text-white dark:bg-emerald-600 shadow-xs'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  ? 'border-slate-900 bg-slate-900 text-white dark:border-emerald-600 dark:bg-emerald-600 shadow-xs font-bold'
+                  : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:border-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/60 shadow-2xs'
               }`}
             >
               <span>ทั้งหมด</span>
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${filterType === 'all' ? 'bg-white/20 text-white' : 'bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-300'}`}>
+              <span
+                className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                  filterType === 'all'
+                    ? 'bg-white/20 text-white font-bold'
+                    : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600'
+                }`}
+              >
                 {stats.totalCount}
               </span>
             </button>
 
+            {/* หมวด: งานโครงการ */}
             <button
               type="button"
               onClick={() => setFilterType('project')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 border ${
                 filterType === 'project'
-                  ? 'bg-amber-600 text-white dark:bg-amber-500 dark:text-slate-950 shadow-xs'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  ? 'border-amber-600 bg-amber-600 text-white dark:border-amber-500 dark:bg-amber-500 dark:text-slate-950 shadow-xs font-bold'
+                  : 'border-amber-300 dark:border-amber-700/80 bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:border-amber-400 hover:bg-amber-50/50 hover:text-amber-800 dark:hover:bg-amber-950/30 shadow-2xs'
               }`}
             >
-              <Briefcase className="h-3.5 w-3.5" />
+              <Briefcase
+                className={`h-3.5 w-3.5 ${
+                  filterType === 'project' ? 'text-white dark:text-slate-950' : 'text-amber-600 dark:text-amber-400'
+                }`}
+              />
               <span>งานโครงการ</span>
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${filterType === 'project' ? 'bg-white/20 text-white' : 'bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-300'}`}>
+              <span
+                className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                  filterType === 'project'
+                    ? 'bg-white/20 text-white dark:bg-slate-950/20 dark:text-slate-950 font-bold'
+                    : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60'
+                }`}
+              >
                 {stats.projectCount}
               </span>
             </button>
 
+            {/* หมวด: งานขายสินค้า */}
             <button
               type="button"
               onClick={() => setFilterType('product')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 border ${
                 filterType === 'product'
-                  ? 'bg-sky-600 text-white dark:bg-sky-500 shadow-xs'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  ? 'border-sky-600 bg-sky-600 text-white dark:border-sky-500 dark:bg-sky-500 shadow-xs font-bold'
+                  : 'border-sky-300 dark:border-sky-700/80 bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:border-sky-400 hover:bg-sky-50/50 hover:text-sky-800 dark:hover:bg-sky-950/30 shadow-2xs'
               }`}
             >
-              <Package className="h-3.5 w-3.5" />
+              <Package
+                className={`h-3.5 w-3.5 ${
+                  filterType === 'product' ? 'text-white' : 'text-sky-600 dark:text-sky-400'
+                }`}
+              />
               <span>งานขายสินค้า</span>
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${filterType === 'product' ? 'bg-white/20 text-white' : 'bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-300'}`}>
+              <span
+                className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                  filterType === 'product'
+                    ? 'bg-white/20 text-white font-bold'
+                    : 'bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800/60'
+                }`}
+              >
                 {stats.productCount}
               </span>
             </button>

@@ -1225,7 +1225,14 @@ export default function ItemsMaster() {
                   const { date, time } = formatDateTimeParts(ts)
 
                   return (
-                    <tr key={it.id} className="hover:bg-steel-50/80 dark:hover:bg-slate-800/60 transition">
+                    <tr
+                      key={it.id}
+                      onClick={(e) => {
+                        if (e.target.closest('button, a, input, select, img')) return
+                        openEditModal(it)
+                      }}
+                      className="cursor-pointer hover:bg-steel-50/80 dark:hover:bg-slate-800/60 transition"
+                    >
                       {/* 1. รหัส */}
                       <td className="py-3.5 pl-4 pr-3 font-mono font-bold text-steel-900 dark:text-amber-400 whitespace-nowrap">
                         {it.item_code}

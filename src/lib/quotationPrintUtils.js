@@ -40,13 +40,18 @@ export function getCustomerPrintMode(quotation) {
 /**
  * คัดกรองและทำความสะอาดรายการสินค้าสำหรับพิมพ์ใบเสนอราคาส่งลูกค้า:
  *  - ห้ามเปิดเผยต้นทุน (base_cost / total_cost / markup_percent) และสถานะสต็อกในทุกกรณี
- *  - แบบ 'project' (รับงาน): ซ่อนบรรทัดค่าแรง/บริการ และไม่ส่งราคาต่อหน่วย/ส่วนลด
+ *  - แบบ 'project' (รับงาน): ซ่อนบรรทัดค่าแรง/บริการ และไม่ส่งราคาต่อหน่วย/ส่วนลดเป็นค่าเริ่มต้น
  *  - แบบ 'product' (ขายสินค้า): ส่งราคา/หน่วย (รวมกำไรแล้ว) และยอดรวมบรรทัด
+ *  - รองรับ options ({ includePricing, priceDisplayMode, vatRate }) สำหรับการปรับแต่งก่อนพิมพ์
  * @param {Array} items
  * @param {object|null} quotation
+ * @param {object} [options]
  */
-export function getCustomerPrintItems(items = [], quotation = null) {
+export function getCustomerPrintItems(items = [], quotation = null, options = {}) {
   const mode = getCustomerPrintMode(quotation)
+  const includePricing = options.includePricing ?? (mode.type === QUOTATION_TYPES.PRODUCT)
+  const priceDisplayMode = options.priceDisplayMode || 'pre_vat'
+  const vatRate = Number(options.vatRate || 7)
 
   return (items || [])
     .filter((item) => {
@@ -65,15 +70,23 @@ export function getCustomerPrintItems(items = [], quotation = null) {
         quantity: item.quantity,
         unit: item.unit || '',
       }
-      if (mode.type === QUOTATION_TYPES.PRODUCT) {
-        sanitized.unit_price = round2(item.unit_price || 0)
+      if (includePricing) {
+        const rawUnitPrice = round2(item.unit_price || 0)
+        const unitPrice =
+          priceDisplayMode === 'post_vat' && vatRate > 0
+            ? round2(rawUnitPrice * (1 + vatRate / 100))
+            : rawUnitPrice
+
+        sanitized.unit_price = unitPrice
         sanitized.discount_percent = mode.showPerItemDiscount
           ? Number(item.discount_percent || 0)
           : 0
-        sanitized.total_amount = round2(
-          item.total_amount ??
-            round2(sanitized.unit_price * (Number(item.quantity) || 0))
-        )
+        const gross = round2(unitPrice * (Number(item.quantity) || 0))
+        const discountAmt =
+          sanitized.discount_percent > 0
+            ? round2((gross * sanitized.discount_percent) / 100)
+            : 0
+        sanitized.total_amount = round2(gross - discountAmt)
       }
       return sanitized
     })

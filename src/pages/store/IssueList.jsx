@@ -707,7 +707,13 @@ export default function IssueList() {
 
                 return (
                   <Fragment key={r.id}>
-                    <tr className={`hover:bg-steel-50/80 dark:hover:bg-slate-800/60 transition text-xs [&>td]:align-middle ${isExpanded ? 'bg-steel-50/50 dark:bg-slate-800/40' : ''}`}>
+                    <tr
+                      onClick={(e) => {
+                        if (e.target.closest('button, a, input, select')) return
+                        setSelectedRecord(r)
+                      }}
+                      className={`cursor-pointer hover:bg-steel-50/80 dark:hover:bg-slate-800/60 transition text-xs [&>td]:align-middle ${isExpanded ? 'bg-steel-50/50 dark:bg-slate-800/40' : ''}`}
+                    >
                       {/* 0. ปุ่ม Expand Dropdown Detail */}
                       <td className="py-3 pl-3 pr-1 text-center">
                         <button

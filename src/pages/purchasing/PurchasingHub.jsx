@@ -1432,7 +1432,11 @@ export default function PurchasingHub() {
                         return (
                           <tr
                             key={r.id}
-                            className={`transition-colors border-b border-slate-200 dark:border-slate-800 group ${
+                            onClick={(e) => {
+                              if (e.target.closest('button, a, input, select, [role="menu"]')) return
+                              navigate(`/purchasing/po/${r.id}`)
+                            }}
+                            className={`cursor-pointer transition-colors border-b border-slate-200 dark:border-slate-800 group ${
                               rowIdx % 2 === 0
                                 ? 'bg-white dark:bg-slate-900'
                                 : 'bg-slate-50/70 dark:bg-slate-800/40'
@@ -1684,7 +1688,11 @@ export default function PurchasingHub() {
                         return (
                           <tr
                             key={r.id}
-                            className={`transition-colors border-b border-slate-200 dark:border-slate-800 group ${
+                            onClick={(e) => {
+                              if (e.target.closest('button, a, input, select, [role="menu"]')) return
+                              navigate(`/purchasing/pr/${r.id}`)
+                            }}
+                            className={`cursor-pointer transition-colors border-b border-slate-200 dark:border-slate-800 group ${
                               rowIdx % 2 === 0
                                 ? 'bg-white dark:bg-slate-900'
                                 : 'bg-slate-50/70 dark:bg-slate-800/40'
@@ -2182,7 +2190,11 @@ export default function PurchasingHub() {
                               <Fragment key={r.id}>
                                 {/* แถวหลัก (Collapsed Row) แสดงข้อมูลจำเป็น 4 คอลัมน์ สะอาดตา ไม่ต้องเลื่อนจอ */}
                                 <tr
-                                  className={`transition-colors border-b border-slate-200 dark:border-slate-800 ${
+                                  onClick={(e) => {
+                                    if (e.target.closest('button, a, input, select')) return
+                                    toggleExpandPendingPo(r.id)
+                                  }}
+                                  className={`cursor-pointer transition-colors border-b border-slate-200 dark:border-slate-800 ${
                                     isExpanded
                                       ? 'bg-sky-50/70 dark:bg-sky-950/40'
                                       : rowIdx % 2 === 0
