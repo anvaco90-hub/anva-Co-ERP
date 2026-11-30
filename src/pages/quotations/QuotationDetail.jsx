@@ -35,6 +35,7 @@ import R2Image from '../../components/R2Image'
 import QuotationPrintModal from '../../components/reports/QuotationPrintModal'
 import CustomerPoModal from '../../components/quotations/CustomerPoModal'
 import CustomerPoPrintModal from '../../components/reports/CustomerPoPrintModal'
+import BackorderNoticeModal from '../../components/quotations/BackorderNoticeModal'
 import {
   CompactProcurementSteps,
   computeProcurementFlow,
@@ -60,6 +61,7 @@ export default function QuotationDetail() {
   const [sourceBoq, setSourceBoq] = useState(null)
   const [loading, setLoading] = useState(true)
   const [showPrintModal, setShowPrintModal] = useState(false)
+  const [showBackorderModal, setShowBackorderModal] = useState(false)
   const [updatingStatus, setUpdatingStatus] = useState(false)
   const [updatingVat, setUpdatingVat] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -1274,87 +1276,202 @@ export default function QuotationDetail() {
           </div>
         </div>
 
-        {/* แถบสรุปสถานะสต็อกภายในและทางลัดเบิกของ / เปิด PR เฉพาะส่วนที่ขาด (ไม่แสดงใน PDF ลูกค้า) */}
+        {/* ศูนย์บริหารสต็อกส่งมอบลูกค้า & จัดการของขาด (Sales Fulfillment & Backorder System) */}
         {items.length > 0 && (
-          <div className="no-print bg-slate-50/70 dark:bg-slate-900/80 px-6 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 text-xs">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-md bg-slate-200/80 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                <Warehouse className="h-3 w-3 text-sky-600 dark:text-sky-400" />
-                <span>เช็กสต็อกภายใน (ไม่แสดงใน PDF ลูกค้า)</span>
-              </span>
+          <div className="no-print bg-slate-50/80 dark:bg-slate-900/90 px-6 py-4 border-b border-slate-200 dark:border-slate-800 space-y-3">
+            {/* Header แผงควบคุม */}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-600/10 text-sky-700 dark:text-sky-300 border border-sky-300 dark:border-sky-800">
+                  <Warehouse className="h-4 w-4" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white">
+                      ศูนย์บริหารสต็อก &amp; ส่งมอบลูกค้า (Sales Fulfillment &amp; Backorder)
+                    </h3>
+                    <span className="inline-flex items-center gap-1 rounded bg-slate-200/80 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:text-slate-300">
+                      ไม่แสดงใน PDF ลูกค้า
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    แบ่งส่งมอบ 2 รอบ: เบิกของที่มีในสโตร์ทันที และสั่งซื้อส่วนที่ขาดเพื่อการันตีส่งมอบครบ 100%
+                  </p>
+                </div>
+              </div>
 
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 px-2.5 py-0.5 font-bold text-emerald-800 dark:text-emerald-300">
-                <CheckCircle2 className="h-3 w-3" />
-                <span>พร้อมเบิก {stockSummary.enoughCount}</span>
-              </span>
-
-              {stockSummary.partialCount > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 px-2.5 py-0.5 font-bold text-amber-800 dark:text-amber-300">
-                  <AlertTriangle className="h-3 w-3" />
-                  <span>มีบางส่วน {stockSummary.partialCount}</span>
-                </span>
-              )}
-
-              {(stockSummary.outOfStockCount + stockSummary.notInInventoryCount) > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-2.5 py-0.5 font-bold text-rose-800 dark:text-rose-300">
-                  <AlertCircle className="h-3 w-3" />
-                  <span>ของหมด/ไม่มีในคลัง {stockSummary.outOfStockCount + stockSummary.notInInventoryCount}</span>
-                </span>
-              )}
-
-              {stockSummary.serviceCount > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 font-medium text-slate-600 dark:text-slate-400">
-                  <span>ข้ามค่าแรง/บริการ {stockSummary.serviceCount}</span>
-                </span>
-              )}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowBackorderModal(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-slate-700/60 px-3 py-1.5 text-xs font-bold text-sky-800 dark:text-sky-300 shadow-2xs transition"
+                >
+                  <Truck className="h-3.5 w-3.5 text-sky-600" />
+                  <span>ดูใบส่งมอบ &amp; รายการค้างส่ง (Backorder Notice)</span>
+                </button>
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {canOpenPr && stockSummary.issuableCount > 0 && userCanIssueStock && (
-                <Link
-                  to={`/store/issue/new?quotation_id=${quotation.id}${quotation.project_id ? `&project_id=${quotation.project_id}` : ''}`}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white px-3.5 py-1.5 text-xs font-bold shadow-2xs transition"
-                >
-                  <ArrowUpFromLine className="h-3.5 w-3.5" />
-                  <span>เบิกจากสต็อก ({stockSummary.issuableCount} รายการ)</span>
-                </Link>
-              )}
-
-              {flow.activePRs.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {flow.activePRs.map((prItem) => (
-                    <Link
-                      key={prItem.id}
-                      to={`/purchasing/pr/${prItem.id}`}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-sky-100 dark:bg-sky-950/60 border border-sky-300 dark:border-sky-800 hover:bg-sky-200/70 text-sky-900 dark:text-sky-200 px-3 py-1.5 text-xs font-bold font-mono shadow-2xs transition"
-                    >
-                      <FileText className="h-3.5 w-3.5" />
-                      <span>เปิด PR แล้ว: {prItem.pr_no} →</span>
-                    </Link>
-                  ))}
+            {/* แถบแจ้งเตือนเมื่อยังไม่ได้รับอนุมัติ (Unlock helper) */}
+            {!canOpenPr && (
+              <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/40 p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs">
+                <div className="flex items-start gap-2 text-amber-900 dark:text-amber-200">
+                  <Clock className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
+                  <div>
+                    <span className="font-bold">สถานะปัจจุบัน: {statusInfo.label} — ปุ่มเบิกสโตร์และเปิด PR ถูกล็อกไว้</span>
+                    <p className="text-[11px] text-amber-800/80 dark:text-amber-300/80 mt-0.5">
+                      ตามมาตรฐานความปลอดภัย ต้องรอลูกค้าเซ็นอนุมัติก่อนจึงจะตัดสต็อกสโตร์หรือเปิด PR จัดซื้อได้
+                    </p>
+                  </div>
                 </div>
-              )}
-
-              {!canOpenPr && (
-                <span className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-1.5 text-xs font-bold text-amber-800 dark:text-amber-300">
-                  <Clock className="h-3.5 w-3.5" />
-                  <span>ล็อกปุ่มเปิด PR — รอลูกค้าเซ็นอนุมัติก่อน</span>
-                </span>
-              )}
-
-              {canOpenPr && stockSummary.shortageCount > 0 && (flow.activePRs.length === 0 || prCoverage.uncoveredCount > 0) && (
-                <Link
-                  to={`/purchasing/pr/new?quotation_id=${quotation.id}&shortfall_only=1`}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 px-3.5 py-1.5 text-xs font-black shadow-2xs transition"
+                <button
+                  type="button"
+                  onClick={openPoModal}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 text-xs font-bold shrink-0 shadow-2xs transition cursor-pointer"
                 >
-                  <ShoppingCart className="h-3.5 w-3.5" />
-                  <span>
-                    {flow.activePRs.length > 0
-                      ? `เปิด PR ส่วนที่ยังไม่ขอ (${prCoverage.uncoveredCount} รายการ)`
-                      : `เปิด PR เฉพาะส่วนที่ขาด (${stockSummary.shortageCount} รายการ)`}
+                  <FileCheck className="h-3.5 w-3.5" />
+                  <span>ลูกค้าเซ็นอนุมัติแล้ว (ปลดล็อกเบิก/สั่งซื้อ)</span>
+                </button>
+              </div>
+            )}
+
+            {/* แผงแยก 2 ส่วนชัดเจน: ของที่มีในสโตร์ vs ของที่ขาดสต็อก */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              {/* ส่วนที่ 1: ของที่มีในสโตร์ — เบิกจ่ายทันทีโดยไม่ผ่าน PO */}
+              <div className="rounded-xl border border-emerald-300 dark:border-emerald-800/80 bg-emerald-50/60 dark:bg-emerald-950/30 p-3.5 flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between gap-1 mb-1.5">
+                    <span className="inline-flex items-center gap-1 font-bold text-emerald-900 dark:text-emerald-300 text-xs">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                      <span>1. สินค้าพร้อมส่งมอบรอบ 1 (มีในสโตร์)</span>
+                    </span>
+                    <span className="inline-flex items-center rounded-full bg-emerald-100 dark:bg-emerald-900/60 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:text-emerald-200">
+                      พร้อมเบิก {stockSummary.issuableCount} รายการ
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-emerald-800/80 dark:text-emerald-300/80 leading-relaxed">
+                    เบิกจ่ายจากสต็อกสโตร์ตรงให้ลูกค้าได้ทันที <b>ไม่ต้องรอจัดซื้อเปิด PO</b> ระบบจะตัดสต็อกคลัง (Stock-Out) และเตรียมส่งมอบรอบแรกทันที
+                  </p>
+                </div>
+
+                <div className="mt-3 pt-2.5 border-t border-emerald-200 dark:border-emerald-800 flex items-center justify-between">
+                  {canOpenPr ? (
+                    stockSummary.issuableCount > 0 && userCanIssueStock ? (
+                      <Link
+                        to={`/store/issue/new?quotation_id=${quotation.id}${quotation.project_id ? `&project_id=${quotation.project_id}` : ''}`}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 text-xs font-bold shadow-2xs transition"
+                      >
+                        <ArrowUpFromLine className="h-3.5 w-3.5" />
+                        <span>เบิกจ่ายให้ลูกค้าทันที (ตัดสต็อกสโตร์ — ไม่ผ่าน PO) →</span>
+                      </Link>
+                    ) : (
+                      <span className="text-[11px] text-slate-500 italic">
+                        {stockSummary.issuableCount === 0 ? 'ไม่มีสินค้าในคลังพร้อมเบิก' : 'สิทธิ์ไม่เพียงพอในการเบิกสต็อก'}
+                      </span>
+                    )
+                  ) : (
+                    <span className="text-[11px] text-slate-400 flex items-center gap-1">
+                      <Clock className="h-3 w-3" />
+                      <span>ปลดล็อกปุ่มหลังลูกค้าเซ็นอนุมัติ</span>
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* ส่วนที่ 2: ของที่ขาดสต็อก — วงจรจัดซื้อ (เบิก-ตรวจ-สโตร์) */}
+              <div className="rounded-xl border border-amber-300 dark:border-amber-800/80 bg-amber-50/60 dark:bg-amber-950/30 p-3.5 flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between gap-1 mb-1.5">
+                    <span className="inline-flex items-center gap-1 font-bold text-amber-900 dark:text-amber-300 text-xs">
+                      <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
+                      <span>2. สินค้าที่ขาดสต็อก (จัดซื้อส่งมอบรอบ 2)</span>
+                    </span>
+                    <span className="inline-flex items-center rounded-full bg-amber-100 dark:bg-amber-900/60 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-200">
+                      ขาดสต็อก {stockSummary.shortageCount} รายการ
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-amber-800/80 dark:text-amber-300/80 leading-relaxed">
+                    โฟลว์มาตรฐาน: <b>เปิด PR</b> ➔ จัดซื้อออก PO ➔ ซัพพลายเออร์ส่งของ ➔ <b>ตรวจรับ RI เข้าสโตร์</b> ➔ สโตร์เบิกจ่ายส่งมอบรอบจบให้ลูกค้า
+                  </p>
+                </div>
+
+                <div className="mt-3 pt-2.5 border-t border-amber-200 dark:border-amber-800 flex flex-wrap items-center justify-between gap-2">
+                  {canOpenPr ? (
+                    stockSummary.shortageCount > 0 ? (
+                      flow.activePRs.length > 0 && prCoverage.uncoveredCount === 0 ? (
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-bold text-sky-700 dark:text-sky-300">
+                            เปิด PR ครบแล้ว:
+                          </span>
+                          {flow.activePRs.map((pr) => (
+                            <Link
+                              key={pr.id}
+                              to={`/purchasing/pr/${pr.id}`}
+                              className="font-mono text-[11px] font-bold text-sky-700 hover:underline"
+                            >
+                              {pr.pr_no} →
+                            </Link>
+                          ))}
+                        </div>
+                      ) : (
+                        <Link
+                          to={`/purchasing/pr/new?quotation_id=${quotation.id}&shortfall_only=1`}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 px-3 py-1.5 text-xs font-black shadow-2xs transition"
+                        >
+                          <ShoppingCart className="h-3.5 w-3.5" />
+                          <span>
+                            {flow.activePRs.length > 0
+                              ? `เปิด PR ส่วนที่ยังไม่ขอ (${prCoverage.uncoveredCount} รายการ) →`
+                              : `เปิด PR สั่งซื้อเฉพาะส่วนที่ขาด (${stockSummary.shortageCount} รายการ) →`}
+                          </span>
+                        </Link>
+                      )
+                    ) : (
+                      <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
+                        <Check className="h-3.5 w-3.5" />
+                        <span>สินค้าในสโตร์ครบถ้วน ไม่ต้องสั่งซื้อเพิ่ม</span>
+                      </span>
+                    )
+                  ) : (
+                    <span className="text-[11px] text-slate-400 flex items-center gap-1">
+                      <Clock className="h-3 w-3" />
+                      <span>ปลดล็อกปุ่มหลังลูกค้าเซ็นอนุมัติ</span>
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* แถบสรุปภาพรวมการันตีลูกค้าได้ของครบ 100% */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200/70 dark:border-slate-800 text-[11px] text-slate-500">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-slate-700 dark:text-slate-300">
+                  สรุปสต็อก:
+                </span>
+                <span className="rounded bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 text-emerald-800 dark:text-emerald-300 font-bold">
+                  พร้อมเบิก {stockSummary.enoughCount} รายการ
+                </span>
+                {stockSummary.partialCount > 0 && (
+                  <span className="rounded bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-2 py-0.5 text-amber-800 dark:text-amber-300 font-bold">
+                    มีบางส่วน {stockSummary.partialCount} รายการ
                   </span>
-                </Link>
-              )}
+                )}
+                {(stockSummary.outOfStockCount + stockSummary.notInInventoryCount) > 0 && (
+                  <span className="rounded bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 px-2 py-0.5 text-rose-800 dark:text-rose-300 font-bold">
+                    ของหมด/ไม่มีในคลัง {stockSummary.outOfStockCount + stockSummary.notInInventoryCount} รายการ
+                  </span>
+                )}
+                {stockSummary.serviceCount > 0 && (
+                  <span className="rounded bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-slate-600 dark:text-slate-400">
+                    ค่าแรง/บริการ {stockSummary.serviceCount} รายการ
+                  </span>
+                )}
+              </div>
+
+              <div className="font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                <span>การันตี: ส่งมอบสินค้ารอบที่ 1 + รอบที่ 2 ครบถ้วน 100%</span>
+              </div>
             </div>
           </div>
         )}
