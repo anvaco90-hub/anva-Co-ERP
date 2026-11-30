@@ -416,7 +416,7 @@ export default function IssueList() {
             className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3.5 py-1.5 text-xs shadow-xs transition"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            <span>↩️ คืนของ</span>
+            <span>คืนของ</span>
           </Link>
         </div>
       </div>
@@ -942,8 +942,9 @@ export default function IssueList() {
                             {(r.notes || r.reason) && (
                               <div className="rounded-xl border border-amber-300/80 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 p-3.5 text-xs leading-relaxed text-steel-800 dark:text-slate-200">
                                 <div className="flex items-start gap-2">
-                                  <span className="font-bold text-amber-800 dark:text-amber-400 shrink-0">
-                                    📝 วัตถุประสงค์ &amp; หมายเหตุ:
+                                  <span className="font-bold text-amber-800 dark:text-amber-400 shrink-0 inline-flex items-center gap-1">
+                                    <FileText className="h-3.5 w-3.5" />
+                                    <span>วัตถุประสงค์ &amp; หมายเหตุ:</span>
                                   </span>
                                   <span className="font-medium whitespace-pre-line break-words flex-1">
                                     {r.notes || r.reason}

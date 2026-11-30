@@ -35,6 +35,7 @@ import {
   MapPin,
   Download,
   Warehouse,
+  RotateCcw,
 } from "lucide-react";
 
 function getNumberUnitLabel(num) {
@@ -1540,7 +1541,10 @@ export default function ProjectDetail() {
                 <div className="flex items-center gap-2 text-xs font-bold flex-wrap">
                   <Link to={`/store/issues/new?project=${id}`} className="text-amber-700 dark:text-amber-400 hover:underline">+ เบิกพัสดุ</Link>
                   <span className="text-slate-300 dark:text-slate-700">|</span>
-                  <Link to={`/store/adjust?project=${id}&tab=return_stock`} className="text-emerald-700 dark:text-emerald-400 hover:underline">↩️ คืนคลัง</Link>
+                  <Link to={`/store/adjust?project=${id}&tab=return_stock`} className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 hover:underline">
+                    <RotateCcw className="h-3 w-3" />
+                    <span>คืนคลัง</span>
+                  </Link>
                   <span className="text-slate-300 dark:text-slate-700">|</span>
                   <Link to="/store/issues" className="text-slate-700 dark:text-slate-300 hover:underline flex items-center gap-1">
                     <span>ประวัติ</span>

@@ -570,8 +570,8 @@ export default function AdjustStock() {
                 : 'text-steel-600 dark:text-slate-300 hover:text-steel-900 dark:hover:text-white'
             }`}
           >
-            <TrendingUp className="h-4 w-4" />
-            <span>↩️ คืนของเหลือ (บวกเข้าสโตร์)</span>
+            <RotateCcw className="h-4 w-4" />
+            <span>คืนของเหลือ (บวกเข้าสโตร์)</span>
           </button>
 
           <button
@@ -1030,6 +1030,7 @@ export default function AdjustStock() {
                     : 'text-steel-600 dark:text-slate-400 hover:text-emerald-600'
                 }`}
               >
+                <RotateCcw className="h-3 w-3" />
                 <span>คืนของ</span>
                 <span className="rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 px-1.5 text-[10px]">
                   {history.filter((h) => Number(h.qty_after) > Number(h.qty_before)).length}
@@ -1044,6 +1045,7 @@ export default function AdjustStock() {
                     : 'text-steel-600 dark:text-slate-400 hover:text-rose-600'
                 }`}
               >
+                <TrendingDown className="h-3 w-3" />
                 <span>ตัดชำรุด/ลดยอด</span>
                 <span className="rounded-full bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-300 px-1.5 text-[10px]">
                   {history.filter((h) => Number(h.qty_after) <= Number(h.qty_before)).length}

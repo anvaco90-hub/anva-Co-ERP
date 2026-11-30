@@ -1606,9 +1606,10 @@ export default function ReceiptsList() {
               <Link
                 to={`/purchasing/po/${receivingPo.id}`}
                 target="_blank"
-                className="text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline flex items-center gap-1"
+                className="text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline inline-flex items-center gap-1.5"
               >
-                <span>เปิดดูรายละเอียดใบสั่งซื้อเต็มรูปแบบ (PO) ↗</span>
+                <span>เปิดดูรายละเอียดใบสั่งซื้อเต็มรูปแบบ (PO)</span>
+                <ExternalLink className="h-3.5 w-3.5" />
               </Link>
 
               <div className="flex items-center gap-2">
