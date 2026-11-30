@@ -168,7 +168,11 @@ export default function SearchableSelect({
               className={`w-full bg-transparent focus:outline-none placeholder:text-steel-400 dark:placeholder:text-slate-500 text-steel-900 dark:text-slate-100 ${
                 size === 'sm' ? 'px-2 py-1.5 text-xs' : 'px-3 py-2 text-xs sm:text-sm'
               }`}
-              placeholder={selectedOption ? `เดิม: ${selectedOption.label}` : placeholder}
+              placeholder={
+                selectedOption && selectedOption.label && String(selectedOption.label) !== 'null'
+                  ? `ค้นหา (เลือกอยู่: ${selectedOption.label})`
+                  : placeholder
+              }
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value)
@@ -253,14 +257,14 @@ export default function SearchableSelect({
         </div>
       </div>
 
-      {/* Dropdown ผลการค้นหา */}
+      {/* Dropdown ผลการค้นหา - ปรับให้ทึบแสง 100% กว้างชัดเจน ไม่ทับซ้อนกับเนื้อหาด้านหลัง */}
       {isOpen && (
-        <div className="absolute left-0 right-0 top-full z-[100] mt-1 max-h-64 overflow-y-auto rounded-xl border border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl animate-in fade-in zoom-in-95 duration-100">
-          <div className="sticky top-0 z-10 flex items-center justify-between border-b border-steel-100 dark:border-slate-800 bg-steel-50/95 dark:bg-slate-800/95 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-steel-500 dark:text-slate-400 backdrop-blur-xs">
+        <div className="absolute left-0 top-full z-[100] mt-1.5 w-full min-w-full md:min-w-[460px] max-h-72 overflow-y-auto rounded-xl border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl animate-in fade-in zoom-in-95 duration-100">
+          <div className="sticky top-0 z-10 flex items-center justify-between border-b border-steel-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-steel-700 dark:text-slate-300">
             <span>
               {query.trim() ? `ผลการค้นหา (${filteredOptions.length})` : `รายการทั้งหมด (${options.length})`}
             </span>
-            <span className="text-[10px] text-steel-400 dark:text-slate-500 lowercase font-normal">
+            <span className="text-[10px] text-steel-500 dark:text-slate-400 lowercase font-normal">
               พิมพ์เพื่อกรอง หรือใช้ลูกศร ↑ ↓ Enter
             </span>
           </div>
@@ -308,16 +312,16 @@ export default function SearchableSelect({
                       : 'hover:bg-steel-50 dark:hover:bg-slate-800/60 text-steel-800 dark:text-slate-200'
                   }`}
                 >
-                  <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     {opt.badge && (
-                      <span className="font-mono text-[11px] font-bold text-sky-800 dark:text-sky-300 bg-sky-100/70 dark:bg-sky-950/70 border border-sky-200 dark:border-sky-800 px-1.5 py-0.2 rounded shrink-0">
+                      <span className="font-mono text-[11px] font-bold text-sky-800 dark:text-sky-300 bg-sky-100 dark:bg-sky-950 border border-sky-300 dark:border-sky-800 px-2 py-0.5 rounded shrink-0">
                         {opt.badge}
                       </span>
                     )}
-                    <div className="min-w-0">
-                      <div className="truncate font-semibold">{opt.label}</div>
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold text-xs sm:text-sm text-steel-900 dark:text-slate-100 leading-snug">{opt.label}</div>
                       {opt.subLabel && (
-                        <div className="text-[11px] text-steel-500 dark:text-slate-400 truncate">{opt.subLabel}</div>
+                        <div className="text-[11px] text-steel-500 dark:text-slate-400 font-normal mt-0.5">{opt.subLabel}</div>
                       )}
                     </div>
                   </div>

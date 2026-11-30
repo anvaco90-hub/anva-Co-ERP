@@ -744,23 +744,31 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
             )}
 
             {/* Calculation Summary Box */}
-            <div className="grid grid-cols-4 gap-2 pt-2 border-t border-steel-200 text-center">
-              <div>
-                <span className="text-[10px] text-steel-500 block">มูลค่าก่อนภาษี</span>
-                <span className="font-mono font-bold text-ink">{baht(numericSubtotal)} บ.</span>
+            <div className="pt-2 border-t border-steel-200 space-y-2">
+              <div className="grid grid-cols-4 gap-2 text-center">
+                <div>
+                  <span className="text-[10px] text-steel-500 block">มูลค่าก่อนภาษี</span>
+                  <span className="font-mono font-bold text-ink">{baht(numericSubtotal)} บ.</span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-steel-500 block">ภาษีซื้อ (7%)</span>
+                  <span className="font-mono font-bold text-sky-700">+{baht(vatAmount)} บ.</span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-steel-500 block">หัก ณ ที่จ่าย ({whtRate}%)</span>
+                  <span className="font-mono font-bold text-amber-700">-{baht(whtAmount)} บ.</span>
+                </div>
+                <div className="bg-emerald-50 rounded-lg p-1.5 border border-emerald-200">
+                  <span className="text-[10px] text-emerald-800 font-bold block">ยอดสุทธิจ่ายชำระ</span>
+                  <span className="font-mono font-bold text-emerald-700 text-sm">{baht(netPayable)} บ.</span>
+                </div>
               </div>
-              <div>
-                <span className="text-[10px] text-steel-500 block">ภาษีซื้อ (7%)</span>
-                <span className="font-mono font-bold text-sky-700">+{baht(vatAmount)} บ.</span>
-              </div>
-              <div>
-                <span className="text-[10px] text-steel-500 block">หัก ณ ที่จ่าย ({whtRate}%)</span>
-                <span className="font-mono font-bold text-amber-700">-{baht(whtAmount)} บ.</span>
-              </div>
-              <div className="bg-emerald-50 rounded-lg p-1.5 border border-emerald-200">
-                <span className="text-[10px] text-emerald-800 font-bold block">ยอดสุทธิจ่ายชำระ</span>
-                <span className="font-mono font-bold text-emerald-700 text-sm">{baht(netPayable)} บ.</span>
-              </div>
+              {netPayable > 0 && (
+                <div className="text-[11px] font-semibold text-emerald-800 bg-emerald-50/70 p-2 rounded-lg border border-emerald-200 flex items-center justify-between">
+                  <span>ระดับหลัก: <b>{getThaiDigitScale(netPayable).scaleName}</b></span>
+                  <span className="text-right">คำอ่าน: <b>{thaiBahtText(netPayable)}</b></span>
+                </div>
+              )}
             </div>
           </div>
 
