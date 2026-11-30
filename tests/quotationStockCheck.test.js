@@ -153,6 +153,16 @@ describe('Quotation Stock Check & Shortfall PR Helpers (src/lib/quotationStockCh
       { item_id: 'inv-1', quantity: '10' },
       { item_id: 'inv-2', quantity: '3' },
     ])
+
+    // Test subtracting already issued quantities (e.g. inv-1 already issued 10 -> 0 remaining, inv-2 already issued 3 -> 2 remaining)
+    const alreadyIssued = new Map([
+      ['inv-1', 10], // fully issued
+      ['inv-2', 3],  // partially issued (5 needed - 3 issued = 2 remaining, capped at stock 3)
+    ])
+    const linesAfterIssue = buildIssuableStockLines(quotationItems, inventoryItems, alreadyIssued)
+    assert.deepEqual(linesAfterIssue, [
+      { item_id: 'inv-2', quantity: '2' }, // only remaining 2 units
+    ])
   })
 
   it('aggregates duplicate item_ids cleanly in buildIssuableStockLines and preserves unit prices in buildShortfallPrItems', () => {

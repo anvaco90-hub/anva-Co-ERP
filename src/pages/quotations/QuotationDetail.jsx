@@ -1596,29 +1596,6 @@ export default function QuotationDetail() {
                 </div>
               </div>
             </div>
-                          <ShoppingCart className="h-3.5 w-3.5" />
-                          <span>
-                            {flow.activePRs.length > 0
-                              ? `เปิด PR ส่วนที่ยังไม่ขอ (${prCoverage.uncoveredCount} รายการ) →`
-                              : `เปิด PR สั่งซื้อเฉพาะส่วนที่ขาด (${stockSummary.shortageCount} รายการ) →`}
-                          </span>
-                        </Link>
-                      )
-                    ) : (
-                      <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
-                        <Check className="h-3.5 w-3.5" />
-                        <span>สินค้าในสโตร์ครบถ้วน ไม่ต้องสั่งซื้อเพิ่ม</span>
-                      </span>
-                    )
-                  ) : (
-                    <span className="text-[11px] text-slate-400 flex items-center gap-1">
-                      <Clock className="h-3 w-3" />
-                      <span>ปลดล็อกปุ่มหลังลูกค้าเซ็นอนุมัติ</span>
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
 
             {/* แถบสรุปภาพรวมการันตีลูกค้าได้ของครบ 100% */}
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200/70 dark:border-slate-800 text-[11px] text-slate-500">

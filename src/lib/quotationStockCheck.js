@@ -3,6 +3,8 @@ import { isCancelledStatus } from './projectFinancials.js'
 import { buildPurchaseItemsFromQuotation } from './purchasingPricing.js'
 import { getCustomerApprovalDisplay } from './salesFlowUtils.js'
 import { round2 } from './tax.js'
+import { supabase as defaultSupabase } from './supabase.js'
+import { ensureStockIssueAccounting } from './storeAccounting.js'
 
 /**
  * Determine whether purchasing can open PRs / withdraw Store stock for a quotation.
@@ -387,5 +389,86 @@ export function summarizeQuotationPrCoverage(shortfallItems = [], existingPrItem
     uncoveredCount: uncoveredItems.length,
     coveredCount,
     getItemCoverage,
+  }
+}
+
+/**
+ * ตัดสต็อกสินค้าจากสโตร์ส่งมอบลูกค้าโดยตรง (งานขาย)
+ * เบิกจ่ายตามยอดที่พร้อมเบิก (หักยอดที่เคยเบิกไปแล้ว) และลงบันทึกบัญชี GL + FIFO Stock Lots ทันที
+ */
+export async function executeQuotationDirectStockIssue({
+  quotation,
+  quotationItems = [],
+  inventoryItems = [],
+  alreadyIssuedQtyByItemId = new Map(),
+  actor = null,
+  client = defaultSupabase,
+}) {
+  if (!quotation?.id) throw new Error('ไม่พบข้อมูลใบเสนอราคา')
+
+  const lines = buildIssuableStockLines(quotationItems, inventoryItems, alreadyIssuedQtyByItemId)
+  if (!lines || lines.length === 0) {
+    return {
+      ok: false,
+      reason: 'no_issuable_lines',
+      message: 'ไม่มีสินค้าที่พร้อมเบิกตัดสต็อกในสโตร์ (อาจส่งมอบครบแล้วหรือสต็อกเป็น 0)',
+      lineCount: 0,
+      totalQty: 0,
+    }
+  }
+
+  const payload = lines.map((l) => ({
+    item_id: l.item_id,
+    quantity: Math.max(1, Math.round(Number(l.quantity) || 0)),
+  }))
+
+  const cust = String(quotation.customer_name || 'ลูกค้า').trim()
+  const targetSummary = `งานขายส่งมอบลูกค้า (${cust})${quotation.quotation_no ? ` [QT: ${quotation.quotation_no}]` : ''}`
+  const formattedNotes = `[ปลายทาง: ${targetSummary} | เหตุผล: ขายสินค้า / ส่งมอบให้ลูกค้า] เบิกจ่ายสินค้าส่งมอบลูกค้าตามใบเสนอราคา ${quotation.quotation_no || ''}`.trim()
+
+  const { data: rpcIssueId, error: rpcErr } = await client.rpc('confirm_stock_issue', {
+    p_project_id: quotation.project_id || null,
+    p_items: payload,
+    p_notes: formattedNotes,
+    p_issue_target: 'customer',
+    p_issue_reason: 'ขายสินค้า / ส่งมอบให้ลูกค้า',
+    p_target_location: cust || null,
+  })
+
+  let createdIssueId = rpcIssueId || null
+  if (rpcErr) {
+    const { data: fbIssueId, error: fbErr } = await client.rpc('confirm_stock_issue', {
+      p_project_id: quotation.project_id || null,
+      p_items: payload,
+      p_notes: formattedNotes,
+    })
+    if (fbErr) throw new Error(fbErr.message || rpcErr.message)
+    createdIssueId = fbIssueId || null
+  }
+
+  // Ensure GL Accounting
+  const byId = {}
+  for (const it of inventoryItems || []) {
+    if (it?.id) byId[it.id] = it
+  }
+  await ensureStockIssueAccounting(
+    {
+      issueId: createdIssueId,
+      projectId: quotation.project_id || null,
+      issueTarget: 'customer',
+      lines: payload,
+      itemsMap: byId,
+      userId: actor?.id || null,
+    },
+    client
+  ).catch((accErr) => console.warn('ensureStockIssueAccounting notice:', accErr))
+
+  const totalQty = payload.reduce((sum, l) => sum + l.quantity, 0)
+  return {
+    ok: true,
+    issueId: createdIssueId,
+    lineCount: payload.length,
+    totalQty,
+    message: `เบิกจ่ายตัดสต็อกส่งมอบลูกค้าเรียบร้อยแล้ว (${payload.length} รายการ, รวม ${totalQty} ชิ้น)`,
   }
 }
