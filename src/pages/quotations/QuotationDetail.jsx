@@ -1134,14 +1134,14 @@ export default function QuotationDetail() {
             ) : (
               <>
                 {flow.totalRemaining > 0.05 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowPaymentModal(true)}
-                    className="rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+                  <Link
+                    to="/accounting/ar"
+                    className="rounded-xl border border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 text-sky-800 dark:text-sky-300 px-3.5 py-2 text-xs font-bold shadow-2xs transition flex items-center gap-1.5"
+                    title="ลูกค้ายังไม่ต้องจ่ายเงินทันที — ส่งต่อฝ่ายบัญชีเพื่อติดตามวางบิลและเก็บเงินตามรอบ"
                   >
-                    <DollarSign className="h-3.5 w-3.5" />
-                    <span>รับชำระเงิน ({baht(flow.totalRemaining)} บ.)</span>
-                  </button>
+                    <Building2 className="h-3.5 w-3.5 text-sky-600" />
+                    <span>ส่งต่อฝ่ายบัญชี (รอเก็บเงิน {baht(flow.totalRemaining)} บ.) →</span>
+                  </Link>
                 )}
                 <button
                   type="button"
