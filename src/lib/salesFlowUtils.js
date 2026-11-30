@@ -276,24 +276,24 @@ export function computeQuotationWorkflow({
   if (activeInvoices.length > 0) {
     if (totalRemaining <= 0.05 && totalBilled > 0) {
       step5State = 'done'
-      step5Badge = 'เก็บเงินครบแล้ว'
-      step5Detail = `${latestInvoice.invoice_no} · รับครบ ${totalPaid.toLocaleString('th-TH', { minimumFractionDigits: 2 })} บ.`
+      step5Badge = 'ชำระเงินครบแล้ว'
+      step5Detail = `${latestInvoice.invoice_no} · บัญชีบันทึกรับเงินครบ ${totalPaid.toLocaleString('th-TH', { minimumFractionDigits: 2 })} บ.`
     } else if (totalPaid > 0) {
       step5State = 'partial'
       step5Badge = 'รับชำระบางส่วน'
-      step5Detail = `${latestInvoice.invoice_no} · ค้างรับ ${totalRemaining.toLocaleString('th-TH', { minimumFractionDigits: 2 })} บ.`
+      step5Detail = `${latestInvoice.invoice_no} · ค้างรับ ${totalRemaining.toLocaleString('th-TH', { minimumFractionDigits: 2 })} บ. (ฝ่ายบัญชีดูแล)`
     } else {
       step5State = 'billed'
-      step5Badge = 'วางบิลรอเก็บเงิน'
-      step5Detail = `${latestInvoice.invoice_no} · ตั้งลูกหนี้ ${totalBilled.toLocaleString('th-TH', { minimumFractionDigits: 2 })} บ.`
+      step5Badge = 'ส่งต่อบัญชี (รอเก็บเงิน)'
+      step5Detail = `${latestInvoice.invoice_no} · ตั้งหนี้ AR ${totalBilled.toLocaleString('th-TH', { minimumFractionDigits: 2 })} บ. (ลูกค้ายังไม่ต้องจ่ายเงิน)`
     }
   } else if (step4State === 'done' || isApproved) {
     step5State = 'ready'
-    step5Badge = 'พร้อมวางบิล AR'
+    step5Badge = 'พร้อมส่งต่อบัญชี (AR)'
     step5Detail =
       step4State === 'done'
-        ? 'รับอุปกรณ์ครบแล้ว พร้อมส่งมอบและออกใบแจ้งหนี้ AR'
-        : 'ลูกค้าอนุมัติ PO แล้ว สามารถออกใบแจ้งหนี้ตั้งลูกหนี้ AR ได้'
+        ? 'ส่งมอบของครบแล้ว พร้อมส่งต่อฝ่ายบัญชีเพื่อวางบิล AR'
+        : 'ลูกค้าอนุมัติแล้ว สามารถออกใบแจ้งหนี้ส่งต่อฝ่ายบัญชีได้'
   }
 
   return {

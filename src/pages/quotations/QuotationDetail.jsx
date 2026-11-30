@@ -1035,19 +1035,32 @@ export default function QuotationDetail() {
                   <span>{creatingInvoice ? 'กำลังสร้าง AR...' : 'ออกใบแจ้งหนี้ (AR)'}</span>
                 </button>
               ) : flow.totalRemaining > 0.05 ? (
-                <button
-                  type="button"
-                  onClick={() => setShowPaymentModal(true)}
-                  className="text-emerald-700 dark:text-emerald-400 hover:underline font-bold flex items-center gap-1 cursor-pointer"
-                >
-                  <DollarSign className="h-3 w-3" />
-                  <span>รับชำระเงิน (RC)</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <Link
+                    to="/accounting/ar"
+                    className="text-sky-700 dark:text-sky-400 hover:underline font-bold flex items-center gap-1"
+                    title="ส่งข้อมูลให้ฝ่ายบัญชีดูแลเก็บเงินตามรอบเครดิต"
+                  >
+                    <Building2 className="h-3 w-3" />
+                    <span>ส่งต่อฝ่ายบัญชี (AR) →</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setShowPaymentModal(true)}
+                    className="text-slate-400 hover:text-emerald-700 text-[10px] hover:underline cursor-pointer"
+                    title="บันทึกรับเงิน (กรณีลูกค้าชำระเงินแล้ว)"
+                  >
+                    (รับเงิน)
+                  </button>
+                </div>
               ) : (
-                <span className="text-emerald-700 font-bold flex items-center gap-1">
+                <Link
+                  to="/accounting/ar"
+                  className="text-emerald-700 dark:text-emerald-400 hover:underline font-bold flex items-center gap-1"
+                >
                   <CheckCircle2 className="h-3 w-3" />
-                  <span>ปิดยอดลูกหนี้ครบ</span>
-                </span>
+                  <span>ปิดยอดลูกหนี้ครบ (AR) →</span>
+                </Link>
               )}
 
               <Link
