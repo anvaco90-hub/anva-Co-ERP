@@ -162,7 +162,8 @@ export default function IssueList() {
       // Analyze target
       let targetType = r.issue_target || 'project'
       if (!r.issue_target) {
-        if (r.notes && r.notes.includes('ออฟฟิศ')) targetType = 'office'
+        if (r.notes && (r.notes.includes('ลูกค้า') || r.notes.includes('งานขาย'))) targetType = 'customer'
+        else if (r.notes && r.notes.includes('ออฟฟิศ')) targetType = 'office'
         else if (r.notes && r.notes.includes('หน้างาน')) targetType = 'site'
       }
 
@@ -805,6 +806,11 @@ export default function IssueList() {
                               {r.projectName}
                             </span>
                           </div>
+                        ) : r.targetType === 'customer' ? (
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-semibold text-xs whitespace-nowrap">
+                            <Users className="h-3 w-3 text-emerald-600" />
+                            <span>งานขายลูกค้า {r.targetLocation ? `(${r.targetLocation})` : ''}</span>
+                          </span>
                         ) : r.targetType === 'office' ? (
                           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800 font-semibold text-xs whitespace-nowrap">
                             <Building2 className="h-3 w-3 text-blue-600" />
@@ -1052,6 +1058,12 @@ export default function IssueList() {
                         <span className="font-bold">{r.projectCode}</span>
                         <span className="text-steel-400 dark:text-slate-500">·</span>
                         <span className="truncate">{r.projectName}</span>
+                      </span>
+                    ) : r.targetType === 'customer' ? (
+                      <span className="flex items-center gap-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-1 text-xs font-bold text-emerald-900 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                        <Users className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                        <span>งานขายลูกค้า</span>
+                        {r.targetLocation && <span className="font-normal truncate max-w-[150px]">({r.targetLocation})</span>}
                       </span>
                     ) : r.targetType === 'office' ? (
                       <span className="flex items-center gap-1 rounded-lg bg-blue-50 dark:bg-blue-950/60 px-2.5 py-1 text-xs font-bold text-blue-900 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
