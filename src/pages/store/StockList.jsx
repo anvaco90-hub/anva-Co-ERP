@@ -9,6 +9,7 @@ import InventoryReportModal from '../../components/reports/InventoryReportModal'
 import Pagination from '../../components/Pagination'
 import R2Image from '../../components/R2Image'
 import TableSortFilter from '../../components/TableSortFilter'
+import SearchableSelect from '../../components/SearchableSelect'
 import {
   Package,
   Search,
@@ -32,6 +33,7 @@ import {
   Building2,
   ExternalLink,
   Plus,
+  Edit3,
 } from 'lucide-react'
 
 export default function StockList() {
@@ -74,6 +76,7 @@ export default function StockList() {
   })
   const [quickSaving, setQuickSaving] = useState(false)
   const [quickError, setQuickError] = useState('')
+  const [addedItemAlert, setAddedItemAlert] = useState(null)
 
   const handleQuickSaveItem = async (e) => {
     e.preventDefault()
@@ -130,6 +133,21 @@ export default function StockList() {
 
       setItems((prev) => [newIt, ...prev])
       setShowQuickAddModal(false)
+      const catName = selectedCat?.name || 'ทั่วไป'
+      const addedInfo = {
+        code: newIt.item_code,
+        name: newIt.item_name,
+        category: catName,
+        unit: newIt.unit || 'ชิ้น',
+        initial_qty: Number(quickForm.initial_qty || 0),
+        reorder_point: Number(quickForm.reorder_point || 5),
+        avg_cost: Number(quickForm.avg_cost || 0),
+      }
+      setAddedItemAlert(addedInfo)
+      setTimeout(() => {
+        setAddedItemAlert((cur) => (cur?.code === addedInfo.code ? null : cur))
+      }, 10000)
+
       setQuickForm({
         name: '',
         category_id: cats[0]?.id || '',
@@ -196,6 +214,30 @@ export default function StockList() {
     const q = catSearchQuery.toLowerCase().trim()
     return cats.filter((c) => c.name.toLowerCase().includes(q))
   }, [cats, catSearchQuery])
+
+  // ตัวเลือกหมวดหมู่สำหรับ SearchableSelect
+  const categoryOptions = useMemo(() => {
+    return [
+      { value: '', label: `หมวดหมู่ทั้งหมด (${items?.length || 0} รายการ)` },
+      ...cats.map((c) => ({
+        value: c.id,
+        label: c.name,
+        subLabel: `รหัส: ${c.code_prefix || 'ITM'}`,
+        badge: c.code_prefix,
+        keywords: [c.name, c.code_prefix || ''],
+      })),
+    ]
+  }, [cats, items])
+
+  const quickCatOptions = useMemo(() => {
+    return cats.map((c) => ({
+      value: c.id,
+      label: c.name,
+      subLabel: `รหัส: ${c.code_prefix || 'ITM'}`,
+      badge: c.code_prefix,
+      keywords: [c.name, c.code_prefix || ''],
+    }))
+  }, [cats])
 
   // รีเซ็ตหน้ากลับไปหน้าที่ 1 เมื่อตัวกรองหรือคำค้นหาเปลี่ยน (ต้องอยู่ก่อน Early Return ตามกฎของ React Hooks)
   useEffect(() => {
@@ -329,6 +371,48 @@ export default function StockList() {
         </div>
       </div>
 
+      {/* แจ้งเตือนเมื่อเพิ่มพัสดุใหม่สำเร็จ (พร้อมรายละเอียดครบถ้วนตามข้อ 2) */}
+      {addedItemAlert && (
+        <div className="rounded-2xl border-2 border-emerald-500 bg-emerald-50/95 dark:bg-emerald-950/80 p-4 text-emerald-950 dark:text-emerald-100 shadow-md animate-in fade-in flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs">
+              <CheckCircle2 className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-sm font-bold text-emerald-950 dark:text-emerald-100">
+                  เพิ่มพัสดุใหม่สำเร็จ!
+                </span>
+                <span className="font-mono text-xs font-bold bg-white dark:bg-slate-900 px-2 py-0.5 rounded-lg border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300">
+                  [{addedItemAlert.code}]
+                </span>
+              </div>
+              <p className="text-xs text-emerald-800 dark:text-emerald-200 mt-1 leading-relaxed">
+                ชื่อ: <b className="text-slate-900 dark:text-white">{addedItemAlert.name}</b> · หมวดหมู่: <b>{addedItemAlert.category}</b> · หน่วยนับ: <b>{addedItemAlert.unit}</b> · สต็อกตั้งต้น: <b className="font-mono text-emerald-700 dark:text-emerald-300">{addedItemAlert.initial_qty}</b> {addedItemAlert.unit} · จุดเตือน: <b className="font-mono">{addedItemAlert.reorder_point}</b>
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Link
+              to={`/store/items?edit_id=${items?.find((x) => x.item_code === addedItemAlert.code)?.id || ''}`}
+              className="text-xs font-bold text-emerald-800 dark:text-emerald-200 hover:underline flex items-center gap-1.5 bg-white dark:bg-slate-900 px-3 py-1.5 rounded-xl border border-emerald-300 dark:border-emerald-700 shadow-2xs"
+            >
+              <Edit3 className="h-3.5 w-3.5" />
+              <span>ไปยังรายการนี้ในทะเบียนพัสดุ</span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => setAddedItemAlert(null)}
+              className="rounded-lg p-1 text-emerald-700 hover:text-emerald-950 dark:hover:text-white cursor-pointer"
+              title="ปิดการแจ้งเตือน"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* 2. Interactive KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         {/* การ์ด 1: พัสดุทั้งหมด (Slate) */}
@@ -434,45 +518,19 @@ export default function StockList() {
           </span>
 
           <div className="flex items-center gap-2 flex-wrap">
-            {/* ช่องค้นหาหมวดหมู่ (Search Categories) */}
-            <div className="relative min-w-[160px] sm:w-52">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
-              <input
-                type="text"
-                value={catSearchQuery}
-                onChange={(e) => setCatSearchQuery(e.target.value)}
-                placeholder="ค้นหาหมวดหมู่..."
-                className="h-8 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 pl-8 pr-7 text-xs font-normal text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 shadow-2xs"
-              />
-              {catSearchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setCatSearchQuery('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                  title="ล้างคำค้นหาหมวดหมู่"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              )}
-            </div>
-
             <span className="text-slate-400 dark:text-slate-400 font-normal hidden sm:inline">
               แสดง {shown.length} จาก {items.length} รายการ
             </span>
 
-            {/* Dropdown เลือกหมวดหมู่ */}
-            <select
-              value={cat}
-              onChange={(e) => setCat(e.target.value)}
-              className="h-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 text-xs font-bold text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-500 cursor-pointer shadow-2xs"
-            >
-              <option value="">หมวดหมู่ทั้งหมด ({items.length} รายการ)</option>
-              {filteredCats.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} ({items.filter((it) => it.category_id === c.id).length})
-                </option>
-              ))}
-            </select>
+            {/* พิมพ์และเลือกหมวดหมู่ได้ทันที (Searchable Combobox ตามข้อ 1) */}
+            <div className="w-64 sm:w-80">
+              <SearchableSelect
+                options={categoryOptions}
+                value={cat}
+                onChange={(val) => setCat(val)}
+                placeholder="พิมพ์ค้นหาหมวดหมู่ หรือคลิกเลือก..."
+              />
+            </div>
           </div>
         </div>
 
@@ -799,11 +857,11 @@ export default function StockList() {
                   </div>
                 </div>
 
-                {/* 3. Action Footer */}
-                <div className="p-2.5 pt-2 grid grid-cols-2 gap-2 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/60">
+                {/* 3. Action Footer (3 ปุ่มชัดเจน: เบิก, สั่ง PR, แก้ไขไปยังรายการนั้น) */}
+                <div className="p-2.5 pt-2 grid grid-cols-3 gap-1.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/60">
                   <Link
                     to={`/store/issue/new?item_id=${it.id}`}
-                    className={`flex items-center justify-center gap-1.5 rounded-xl py-1.5 text-xs font-bold transition text-center shadow-2xs ${
+                    className={`flex items-center justify-center gap-1 rounded-xl py-1.5 text-xs font-bold transition text-center shadow-2xs ${
                       itemOut
                         ? 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-600 cursor-not-allowed pointer-events-none'
                         : 'bg-slate-900 hover:bg-slate-800 dark:bg-amber-500 dark:hover:bg-amber-400 text-amber-400 dark:text-slate-950 dark:font-black'
@@ -816,11 +874,20 @@ export default function StockList() {
 
                   <Link
                     to={`/purchasing/pr/new?item_id=${it.id}`}
-                    className="flex items-center justify-center gap-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition shadow-2xs text-center"
+                    className="flex items-center justify-center gap-1 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition shadow-2xs text-center"
                     title="เปิดใบขอซื้อ (PR) เพิ่มเติม"
                   >
                     <ShoppingCart className="h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
                     <span>สั่ง PR</span>
+                  </Link>
+
+                  <Link
+                    to={`/store/items?edit_id=${it.id}`}
+                    className="flex items-center justify-center gap-1 rounded-xl bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900 border border-sky-200 dark:border-sky-800 py-1.5 text-xs font-bold text-sky-700 dark:text-sky-300 transition shadow-2xs text-center"
+                    title="แก้ไขข้อมูลพัสดุนี้ในทะเบียน"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                    <span>แก้ไข</span>
                   </Link>
                 </div>
               </div>
@@ -975,6 +1042,15 @@ export default function StockList() {
                           >
                             <ShoppingCart className="h-3 w-3" />
                             <span>สั่ง PR</span>
+                          </Link>
+
+                          <Link
+                            to={`/store/items?edit_id=${i.id}`}
+                            className="rounded-lg bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 p-1 cursor-pointer transition flex items-center gap-1 px-2 text-xs font-bold"
+                            title="ไปยังรายการนี้ในทะเบียนพัสดุเพื่อแก้ไข"
+                          >
+                            <Edit3 className="h-3 w-3" />
+                            <span>แก้ไข</span>
                           </Link>
 
                           <button
@@ -1187,10 +1263,11 @@ export default function StockList() {
                 </button>
 
                 <Link
-                  to="/store/items"
-                  className="text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 font-semibold"
+                  to={`/store/items?edit_id=${selectedDetailItem.id}`}
+                  className="text-sky-700 dark:text-sky-400 hover:text-sky-900 dark:hover:text-sky-300 font-bold hover:underline flex items-center gap-1.5"
                 >
-                  แก้ไขข้อมูลพัสดุนี้ →
+                  <Edit3 className="h-3.5 w-3.5" />
+                  <span>แก้ไขข้อมูลพัสดุนี้ในทะเบียน →</span>
                 </Link>
               </div>
             </div>
@@ -1271,17 +1348,14 @@ export default function StockList() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    หมวดหมู่พัสดุ <span className="text-rose-500">*</span>
+                    หมวดหมู่พัสดุ <span className="text-rose-500">*</span> (พิมพ์ค้นหาได้)
                   </label>
-                  <select
+                  <SearchableSelect
+                    options={quickCatOptions}
                     value={quickForm.category_id || cats[0]?.id || ''}
-                    onChange={(e) => setQuickForm({ ...quickForm, category_id: e.target.value })}
-                    className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 shadow-2xs cursor-pointer"
-                  >
-                    {cats.map((c) => (
-                      <option key={c.id} value={c.id}>{c.name} ({c.code_prefix || 'ITM'})</option>
-                    ))}
-                  </select>
+                    onChange={(val) => setQuickForm({ ...quickForm, category_id: val })}
+                    placeholder="พิมพ์ค้นหาหรือเลือกหมวดหมู่..."
+                  />
                 </div>
 
                 <div>

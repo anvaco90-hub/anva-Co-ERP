@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { canManageStore, getCategoryPrefix, uploadItemImage, formatIntQty, toIntQty } from '../../lib/store'
@@ -9,6 +9,7 @@ import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import Pagination from '../../components/Pagination'
 import R2Image from '../../components/R2Image'
 import TableSortFilter from '../../components/TableSortFilter'
+import SearchableSelect from '../../components/SearchableSelect'
 import { discardFile } from '../../lib/files'
 import {
   Package,
@@ -111,6 +112,38 @@ export default function ItemsMaster() {
     window.addEventListener('click', handleOutsideClick)
     return () => window.removeEventListener('click', handleOutsideClick)
   }, [])
+
+  // Auto-open Edit Modal if edit_id is passed in URL (ตามข้อ 3)
+  const [searchParams] = useSearchParams()
+  const editIdParam = searchParams.get('edit_id')
+  useEffect(() => {
+    if (editIdParam && items.length > 0) {
+      const match = items.find((it) => String(it.id) === String(editIdParam))
+      if (match) {
+        openEditModal(match)
+      }
+    }
+  }, [editIdParam, items])
+
+  // Category Options สำหรับ SearchableSelect
+  const categoryOptions = useMemo(() => {
+    return [
+      ...cats.map((c) => ({
+        value: c.id,
+        label: c.name,
+        subLabel: `รหัส: ${c.code_prefix || 'ITM'}`,
+        badge: c.code_prefix,
+        keywords: [c.name, c.code_prefix || ''],
+      })),
+      {
+        value: '__ADD_NEW__',
+        label: '+ เพิ่มหมวดหมู่ใหม่...',
+        subLabel: 'สร้างหมวดหมู่วัสดุใหม่เข้าสู่ระบบ',
+        badge: 'ใหม่',
+        keywords: ['เพิ่มหมวดหมู่ใหม่', 'สร้างหมวดหมู่', 'new category'],
+      },
+    ]
+  }, [cats])
 
   const fileInputRef = useRef(null)
   const editFileInputRef = useRef(null)
@@ -781,31 +814,20 @@ export default function ItemsMaster() {
                     <span>+ เพิ่มหมวดหมู่ใหม่</span>
                   </button>
                 </div>
-                <select
-                  className={fieldErrorClass(
-                    errors.category_id,
-                    'input w-full text-xs sm:text-sm font-semibold text-steel-900 bg-white'
-                  )}
+                <SearchableSelect
+                  options={categoryOptions}
                   value={newItem.category_id}
-                  onChange={(e) => {
-                    if (e.target.value === '__ADD_NEW__') {
+                  onChange={(val) => {
+                    if (val === '__ADD_NEW__') {
                       setShowAddCatModal(true)
                       return
                     }
-                    setNewItem({ ...newItem, category_id: e.target.value })
+                    setNewItem({ ...newItem, category_id: val })
                     if (errors.category_id) setErrors((prev) => ({ ...prev, category_id: '' }))
                   }}
-                >
-                  <option value="">-- คลิกเพื่อเลือกหมวดหมู่ --</option>
-                  {cats.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} ({c.code_prefix})
-                    </option>
-                  ))}
-                  <option value="__ADD_NEW__" className="font-bold text-amber-600 bg-amber-50">
-                     + เพิ่มหมวดหมู่ใหม่...
-                  </option>
-                </select>
+                  placeholder="-- คลิกหรือพิมพ์ค้นหาหมวดหมู่ --"
+                  className="w-full text-xs sm:text-sm font-semibold"
+                />
                 <FieldError error={errors.category_id} />
               </div>
             </div>
@@ -1749,20 +1771,15 @@ export default function ItemsMaster() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-steel-700 dark:text-slate-300 mb-1">
-                    หมวดหมู่
+                    หมวดหมู่ (พิมพ์ค้นหาได้)
                   </label>
-                  <select
-                    className="input w-full font-medium text-steel-900 dark:text-slate-100"
+                  <SearchableSelect
+                    options={categoryOptions.filter((c) => c.value !== '__ADD_NEW__')}
                     value={editForm.category_id}
-                    onChange={(e) => setEditForm({ ...editForm, category_id: e.target.value })}
-                  >
-                    <option value="">-- ไม่ระบุ --</option>
-                    {cats.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setEditForm({ ...editForm, category_id: val })}
+                    placeholder="-- เลือกหรือพิมพ์ค้นหาหมวดหมู่ --"
+                    className="w-full font-medium"
+                  />
                 </div>
 
                 <div>
