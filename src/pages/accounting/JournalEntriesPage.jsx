@@ -1019,7 +1019,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
         </div>
 
         {/* Modal Body Form */}
-        <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-4 text-xs text-steel-700 dark:text-slate-300">
+        <form onSubmit={handleSubmit} className="p-6 pb-40 overflow-y-auto space-y-4 text-xs text-steel-700 dark:text-slate-300">
           {error && (
             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-medium flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
@@ -1255,7 +1255,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
           </div>
 
           {/* Section 3: Double-Entry Lines Table with Quantity, Unit & Expandable Line Notes */}
-          <div className="rounded-xl border border-steel-200 dark:border-slate-700 overflow-hidden bg-white dark:bg-slate-800 shadow-2xs space-y-2 p-3.5">
+          <div className="rounded-xl border border-steel-200 dark:border-slate-700 overflow-visible bg-white dark:bg-slate-800 shadow-2xs space-y-2 p-3.5">
             <div className="flex items-center justify-between pb-2 border-b border-steel-100 dark:border-slate-700">
               <div className="flex items-center gap-2">
                 <span className="font-bold text-steel-900 dark:text-white text-xs">
@@ -1293,39 +1293,44 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
               {lines.map((line, idx) => (
                 <div
                   key={idx}
-                  className="p-2.5 rounded-xl border border-steel-200 dark:border-slate-700 bg-steel-50/50 dark:bg-slate-800/50 space-y-2"
+                  className="p-3.5 rounded-xl border border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 shadow-2xs space-y-3"
                 >
-                  <div className="grid grid-cols-12 gap-2 items-center">
-                    {/* Account Code & Name */}
-                    <div className={showUnitsMode ? 'col-span-3' : 'col-span-4'}>
-                      <label className="text-[10px] font-bold text-steel-500 block mb-0.5">
+                  {/* บรรทัดที่ 1 (แถวบน): ผังบัญชีแยกประเภทเต็มตา และคู่ค้า/แผนก ไม่โดนตัด ... */}
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
+                    {/* Account Code & Name (พื้นที่กว้าง 7 คอลัมน์) */}
+                    <div className="md:col-span-7">
+                      <label className="text-[11px] font-bold text-steel-700 dark:text-slate-300 block mb-1">
                         ผังบัญชีแยกประเภท *
                       </label>
                       <SearchableSelect
                         value={line.account_id}
                         onChange={(val) => handleLineChange(idx, 'account_id', val)}
-                        options={coaList.map((acc) => ({
-                          value: acc.id,
-                          label: acc.account_name_th,
-                          badge: acc.account_code,
-                          subLabel: acc.account_category || '',
-                          keywords: `${acc.account_code} ${acc.account_name_th}`,
-                        }))}
-                        placeholder="พิมพ์ค้นหารหัส/ชื่อบัญชี..."
-                        size="sm"
+                        options={coaList.map((acc) => {
+                          const name = acc.account_name_th || acc.account_name_en || ''
+                          return {
+                            value: acc.id,
+                            label: name ? `${acc.account_code} · ${name}` : acc.account_code,
+                            badge: acc.account_code,
+                            subLabel: acc.account_category || '',
+                            keywords: `${acc.account_code} ${name} ${acc.account_category || ''}`,
+                          }
+                        })}
+                        placeholder="พิมพ์รหัส หรือค้นหาชื่อผังบัญชี..."
+                        size="md"
+                        placement={idx > 0 ? 'top' : 'auto'}
                       />
                     </div>
 
-                    {/* Contact */}
-                    <div className={showUnitsMode ? 'col-span-2' : 'col-span-3'}>
-                      <label className="text-[10px] font-bold text-steel-500 block mb-0.5">
-                        คู่ค้า / แผนก
+                    {/* Contact (พื้นที่กว้าง 5 คอลัมน์) */}
+                    <div className="md:col-span-5">
+                      <label className="text-[11px] font-bold text-steel-700 dark:text-slate-300 block mb-1">
+                        คู่ค้า / แผนก (Entity / Sub-contact)
                       </label>
                       <SearchableSelect
                         value={line.contact_id}
                         onChange={(val) => handleLineChange(idx, 'contact_id', val)}
                         options={[
-                          { value: '', label: '(ไม่ระบุคู่ค้า)' },
+                          { value: '', label: '(ไม่ระบุคู่ค้า/แผนก)' },
                           ...contacts.map((c) => ({
                             value: c.id,
                             label: c.company_name,
@@ -1333,91 +1338,153 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                             keywords: `${c.company_name} ${c.contact_type || ''}`,
                           })),
                         ]}
-                        placeholder="พิมพ์ค้นหาคู่ค้า..."
-                        size="sm"
+                        placeholder="พิมพ์ค้นหาคู่ค้า หรือแผนก..."
+                        size="md"
+                        placement={idx > 0 ? 'top' : 'auto'}
                       />
                     </div>
+                  </div>
 
+                  {/* บรรทัดที่ 2 (แถวล่าง): ยอดเงินเดบิต/เครดิต และจำนวน/หน่วย ไม่ทับซ้อนกับตัวเลือกด้านบน */}
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end pt-2 border-t border-steel-100 dark:border-slate-700/60">
                     {/* Quantity & Unit (When Units Mode Active) */}
-                    {showUnitsMode && (
-                      <div className="col-span-3 flex items-center gap-1.5">
-                        <div className="w-1/2">
-                          <label className="text-[10px] font-bold text-steel-500 block mb-0.5">
-                            จำนวน
-                          </label>
-                          <div className="flex gap-1">
+                    {showUnitsMode ? (
+                      <>
+                        <div className="md:col-span-5 grid grid-cols-3 gap-2">
+                          <div>
+                            <label className="text-[10px] font-bold text-steel-500 block mb-1">
+                              จำนวน
+                            </label>
                             <input
                               type="number"
                               min="0"
                               step="any"
-                              placeholder="จำนวน"
+                              placeholder="0"
                               value={line.qty}
                               onChange={(e) => handleLineChange(idx, 'qty', e.target.value)}
-                              className="w-16 px-1.5 py-1.5 text-xs border border-steel-300 dark:border-slate-600 rounded-lg text-center font-mono font-bold text-ink dark:text-white bg-white dark:bg-slate-800"
+                              className="w-full px-2 py-1.5 text-xs border border-steel-300 dark:border-slate-600 rounded-lg text-center font-mono font-bold text-ink dark:text-white bg-white dark:bg-slate-800"
                             />
+                          </div>
+                          <div>
+                            <label className="text-[10px] font-bold text-steel-500 block mb-1">
+                              หน่วย
+                            </label>
                             <input
                               type="text"
-                              placeholder="หน่วย"
+                              placeholder="ชิ้น/ชุด"
                               value={line.unit}
                               onChange={(e) => handleLineChange(idx, 'unit', e.target.value)}
-                              className="w-14 px-1.5 py-1.5 text-xs border border-steel-300 dark:border-slate-600 rounded-lg text-center font-medium text-ink dark:text-white bg-white dark:bg-slate-800"
+                              className="w-full px-2 py-1.5 text-xs border border-steel-300 dark:border-slate-600 rounded-lg text-center font-medium text-ink dark:text-white bg-white dark:bg-slate-800"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[10px] font-bold text-steel-500 block mb-1">
+                              ราคา/หน่วย
+                            </label>
+                            <CurrencyInput
+                              value={line.unit_price}
+                              onChange={(val) => handleLineChange(idx, 'unit_price', val)}
+                              color="slate"
+                              placeholder="0.00"
+                              className="text-ink dark:text-white"
                             />
                           </div>
                         </div>
-                        <div className="w-1/2">
-                          <label className="text-[10px] font-bold text-steel-500 block mb-0.5">
-                            ราคา/หน่วย
+
+                        {/* Debit Dr. */}
+                        <div className="md:col-span-3">
+                          <label className="text-[11px] font-bold text-sky-800 dark:text-sky-300 block mb-1 text-right">
+                            เดบิต (Dr.)
                           </label>
                           <CurrencyInput
-                            value={line.unit_price}
-                            onChange={(val) => handleLineChange(idx, 'unit_price', val)}
-                            color="slate"
+                            value={line.debit}
+                            onChange={(val) => handleLineChange(idx, 'debit', val)}
+                            color="sky"
                             placeholder="0.00"
-                            className="text-ink dark:text-white"
+                            className="text-sky-900 dark:text-sky-300 text-sm font-bold"
                           />
                         </div>
-                      </div>
+
+                        {/* Credit Cr. */}
+                        <div className="md:col-span-3">
+                          <label className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 block mb-1 text-right">
+                            เครดิต (Cr.)
+                          </label>
+                          <CurrencyInput
+                            value={line.credit}
+                            onChange={(val) => handleLineChange(idx, 'credit', val)}
+                            color="emerald"
+                            placeholder="0.00"
+                            className="text-emerald-900 dark:text-emerald-300 text-sm font-bold"
+                          />
+                        </div>
+
+                        {/* ลบแถว */}
+                        <div className="md:col-span-1 flex justify-end pb-1">
+                          {lines.length > 2 && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveLine(idx)}
+                              className="text-steel-400 hover:text-rose-600 p-2 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
+                              title="ลบแถวนี้"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          )}
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="md:col-span-4 text-[11px] text-steel-500 dark:text-slate-400 font-semibold flex items-center gap-1.5 pb-2">
+                          <span className="w-6 h-6 rounded-full bg-steel-100 dark:bg-slate-700 flex items-center justify-center text-xs font-mono font-bold text-steel-700 dark:text-slate-300">
+                            {idx + 1}
+                          </span>
+                          <span>รายการคู่บัญชีที่ {idx + 1}</span>
+                        </div>
+
+                        {/* Debit Dr. */}
+                        <div className="md:col-span-3">
+                          <label className="text-[11px] font-bold text-sky-800 dark:text-sky-300 block mb-1 text-right">
+                            เดบิต (Dr.)
+                          </label>
+                          <CurrencyInput
+                            value={line.debit}
+                            onChange={(val) => handleLineChange(idx, 'debit', val)}
+                            color="sky"
+                            placeholder="0.00"
+                            className="text-sky-900 dark:text-sky-300 text-sm font-bold"
+                          />
+                        </div>
+
+                        {/* Credit Cr. */}
+                        <div className="md:col-span-4">
+                          <label className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 block mb-1 text-right">
+                            เครดิต (Cr.)
+                          </label>
+                          <CurrencyInput
+                            value={line.credit}
+                            onChange={(val) => handleLineChange(idx, 'credit', val)}
+                            color="emerald"
+                            placeholder="0.00"
+                            className="text-emerald-900 dark:text-emerald-300 text-sm font-bold"
+                          />
+                        </div>
+
+                        {/* ลบแถว */}
+                        <div className="md:col-span-1 flex justify-end pb-1">
+                          {lines.length > 2 && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveLine(idx)}
+                              className="text-steel-400 hover:text-rose-600 p-2 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
+                              title="ลบแถวนี้"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          )}
+                        </div>
+                      </>
                     )}
-
-                    {/* Debit Dr. */}
-                    <div className="col-span-2">
-                      <label className="text-[10px] font-bold text-sky-800 dark:text-sky-300 block mb-0.5 text-right">
-                        เดบิต (Dr.)
-                      </label>
-                      <CurrencyInput
-                        value={line.debit}
-                        onChange={(val) => handleLineChange(idx, 'debit', val)}
-                        color="sky"
-                        placeholder="0.00"
-                        className="text-sky-900 dark:text-sky-300"
-                      />
-                    </div>
-
-                    {/* Credit Cr. */}
-                    <div className="col-span-2 flex items-start gap-1.5">
-                      <div className="w-full">
-                        <label className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 block mb-0.5 text-right">
-                          เครดิต (Cr.)
-                        </label>
-                        <CurrencyInput
-                          value={line.credit}
-                          onChange={(val) => handleLineChange(idx, 'credit', val)}
-                          color="emerald"
-                          placeholder="0.00"
-                          className="text-emerald-900 dark:text-emerald-300"
-                        />
-                      </div>
-                      {lines.length > 2 && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveLine(idx)}
-                          className="text-steel-400 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition cursor-pointer mt-5"
-                          title="ลบแถวนี้"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      )}
-                    </div>
                   </div>
 
                   {/* Expandable Line Description */}

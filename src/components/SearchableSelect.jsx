@@ -19,14 +19,38 @@ export default function SearchableSelect({
   icon: Icon = null,
   className = '',
   size = 'md', // 'sm' | 'md'
+  placement = 'auto', // 'auto' | 'top' | 'bottom'
   emptyActionLabel = '',
   onEmptyAction = null,
 }) {
   const [isOpen, setIsOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [highlightedIndex, setHighlightedIndex] = useState(0)
+  const [dropUp, setDropUp] = useState(false)
   const containerRef = useRef(null)
   const inputRef = useRef(null)
+
+  // ตรวจจับตำแหน่งเพื่อเปิด Dropdown ขึ้นด้านบน (Dropup) เมื่ออยู่ใกล้ขอบล่างของหน้าจอ
+  useEffect(() => {
+    if (isOpen && containerRef.current) {
+      if (placement === 'top') {
+        setDropUp(true)
+        return
+      }
+      if (placement === 'bottom') {
+        setDropUp(false)
+        return
+      }
+      const rect = containerRef.current.getBoundingClientRect()
+      const spaceBelow = window.innerHeight - rect.bottom
+      const spaceAbove = rect.top
+      if (spaceBelow < 320 && spaceAbove > 180) {
+        setDropUp(true)
+      } else {
+        setDropUp(false)
+      }
+    }
+  }, [isOpen, placement])
 
   // Normalize options to support both [{value, label}] and simple ['string'] arrays
   const normalizedOptions = useMemo(() => {
@@ -257,9 +281,13 @@ export default function SearchableSelect({
         </div>
       </div>
 
-      {/* Dropdown ผลการค้นหา - ปรับให้ทึบแสง 100% กว้างชัดเจน ไม่ทับซ้อนกับเนื้อหาด้านหลัง */}
+      {/* Dropdown ผลการค้นหา - ปรับให้ทึบแสง 100% กว้างชัดเจน และรองรับเปิดขึ้นด้านบน (Dropup) ไม่ให้ล้นขอบจอ */}
       {isOpen && (
-        <div className="absolute left-0 top-full z-[100] mt-1.5 w-full min-w-full md:min-w-[460px] max-h-72 overflow-y-auto rounded-xl border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl animate-in fade-in zoom-in-95 duration-100">
+        <div
+          className={`absolute left-0 z-[100] w-full min-w-full md:min-w-[460px] max-h-72 overflow-y-auto rounded-xl border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl animate-in fade-in zoom-in-95 duration-100 ${
+            dropUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+          }`}
+        >
           <div className="sticky top-0 z-10 flex items-center justify-between border-b border-steel-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-steel-700 dark:text-slate-300">
             <span>
               {query.trim() ? `ผลการค้นหา (${filteredOptions.length})` : `รายการทั้งหมด (${options.length})`}
