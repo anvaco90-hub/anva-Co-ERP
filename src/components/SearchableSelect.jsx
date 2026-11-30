@@ -290,7 +290,7 @@ export default function SearchableSelect({
             dropUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
           }`}
         >
-          <div className="sticky top-0 z-10 flex items-center justify-between border-b border-steel-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-steel-700 dark:text-slate-300">
+          <div className="sticky top-0 z-20 flex items-center justify-between border-b border-steel-200 dark:border-slate-700 bg-steel-100 dark:bg-slate-800 px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-steel-700 dark:text-slate-300 opacity-100 shadow-xs">
             <span>
               {query.trim() ? `ผลการค้นหา (${filteredOptions.length})` : `รายการทั้งหมด (${options.length})`}
             </span>
