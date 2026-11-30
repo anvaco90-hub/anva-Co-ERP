@@ -644,16 +644,14 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="font-bold text-steel-700 block mb-1">ยอดมูลค่าก่อนภาษี (บาท) *</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0.01"
+                <CurrencyInput
                   placeholder="0.00"
                   value={subtotal}
-                  onChange={(e) => {
-                    setSubtotal(e.target.value)
+                  onChange={(val) => {
+                    setSubtotal(val)
                     if (errors.subtotal) setErrors((prev) => ({ ...prev, subtotal: '' }))
                   }}
+                  color="sky"
                   className={fieldErrorClass(errors.subtotal, "w-full px-3 py-2 border border-steel-300 rounded-lg font-mono font-bold text-ink focus:ring-2 focus:ring-sky-500")}
                 />
                 <FieldError error={errors.subtotal} />
