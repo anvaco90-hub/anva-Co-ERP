@@ -228,25 +228,38 @@ export function buildShortfallPrItems({
 
 /**
  * สร้างรายการสำหรับหน้าเบิกของ (/store/issue/new) จากยอดที่พร้อมเบิกในคลัง
- * รวมรายการที่มี item_id เดียวกันและคุมจำนวนไม่ให้เกิน qty_on_hand ที่เป็นจำนวนเต็ม
+ * รวมรายการที่มี item_id เดียวกัน, หักยอดที่เคยเบิกไปแล้ว (ป้องกันการเบิกซ้ำ/เบิกเกิน),
+ * และคุมจำนวนไม่ให้เกิน qty_on_hand ที่เป็นจำนวนเต็ม
  */
-export function buildIssuableStockLines(quotationItems = [], inventoryItems = []) {
+export function buildIssuableStockLines(
+  quotationItems = [],
+  inventoryItems = [],
+  alreadyIssuedQtyByItemId = new Map()
+) {
   const stockRows = checkQuotationStock(quotationItems, inventoryItems)
   const aggregated = new Map()
 
   for (const row of stockRows) {
     if (!row?.itemId || !(row.inStock > 0) || !(row.needed > 0)) continue
-    const existing = aggregated.get(row.itemId)
     const maxWholeStock = Math.floor(row.inStock)
     if (maxWholeStock <= 0) continue
 
+    const alreadyIssued = Number(
+      alreadyIssuedQtyByItemId instanceof Map
+        ? alreadyIssuedQtyByItemId.get(row.itemId) || 0
+        : alreadyIssuedQtyByItemId?.[row.itemId] || 0
+    )
+    const remainingNeeded = Math.max(0, round2(row.needed - alreadyIssued))
+    if (remainingNeeded <= 0) continue // เบิกจ่ายส่งมอบครบแล้ว ล็อกไม่ให้เบิกซ้ำ!
+
+    const existing = aggregated.get(row.itemId)
     if (existing) {
-      existing.needed = round2(existing.needed + row.needed)
+      existing.needed = round2(existing.needed + remainingNeeded)
       existing.qty = Math.min(Math.round(existing.needed), maxWholeStock)
     } else {
-      const qty = Math.min(Math.round(row.needed), maxWholeStock)
+      const qty = Math.min(Math.round(remainingNeeded), maxWholeStock)
       if (qty > 0) {
-        aggregated.set(row.itemId, { item_id: row.itemId, needed: row.needed, maxWholeStock, qty })
+        aggregated.set(row.itemId, { item_id: row.itemId, needed: remainingNeeded, maxWholeStock, qty })
       }
     }
   }

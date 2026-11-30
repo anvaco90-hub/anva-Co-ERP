@@ -275,10 +275,37 @@ export async function fetchQuotationLinkedDocs(quotation, client = defaultSupaba
     }
   }
 
+  let enrichedIssues = issuesList
+  if (issuesList && issuesList.length > 0) {
+    try {
+      const issueIds = issuesList.map((iss) => iss.id).filter(Boolean)
+      if (issueIds.length > 0) {
+        const { data: issueItems } = await client
+          .from('stock_issue_items')
+          .select('id, issue_id, item_id, quantity, unit_cost')
+          .in('issue_id', issueIds)
+        if (issueItems && Array.isArray(issueItems)) {
+          const itemsByIssue = new Map()
+          for (const row of issueItems) {
+            const list = itemsByIssue.get(row.issue_id) || []
+            list.push(row)
+            itemsByIssue.set(row.issue_id, list)
+          }
+          enrichedIssues = issuesList.map((iss) => ({
+            ...iss,
+            stock_issue_items: itemsByIssue.get(iss.id) || [],
+          }))
+        }
+      }
+    } catch {
+      // keep safe issuesList
+    }
+  }
+
   return {
     invoices: invRes.error ? [] : invRes.data || [],
     pos: posList,
     prs: enrichedPrs,
-    issues: issuesList,
+    issues: enrichedIssues,
   }
 }

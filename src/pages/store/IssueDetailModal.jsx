@@ -448,7 +448,7 @@ export default function IssueDetailModal({ record, onClose }) {
                 โครงการ: <b>{record.projectName ? `[${record.projectCode}] ${record.projectName}` : 'ทั่วไป / ไม่ระบุโครงการ'}</b>
               </div>
               <div>
-                ปลายทาง: <b>{record.targetType === 'office' ? 'ออฟฟิศส่วนกลาง' : record.targetType === 'site' ? 'หน้างานโครงการ' : 'งานโครงการวิศวกรรม'}</b>
+                ปลายทาง: <b>{record.targetType === 'customer' ? 'งานขายส่งมอบลูกค้า' : record.targetType === 'office' ? 'ออฟฟิศส่วนกลาง' : record.targetType === 'site' ? 'หน้างานโครงการ' : 'งานโครงการวิศวกรรม'}</b>
               </div>
               {record.targetLocation && (
                 <div>สถานที่ส่งมอบ / แผนก: <b>{record.targetLocation}</b></div>
