@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { PO_STATUS, canCreatePurchasing, canReceiveGoods } from '../../lib/purchasing'
@@ -115,11 +115,14 @@ export default function PODetail() {
   const { id } = useParams()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const location = useLocation()
   const { profile } = useAuth()
   const receiveSectionRef = useRef(null)
   const tabsSectionRef = useRef(null)
 
   const [po, setPo] = useState(null)
+  const originQuotationId = searchParams.get('from_qt') || location.state?.fromQuotationId || po?.quotation_id
+  const originQuotationNo = searchParams.get('from_qt_no') || location.state?.fromQuotationNo || po?.sales_quotation_no
   const [items, setItems] = useState([])
   const [grns, setGrns] = useState([])
   const [pr, setPr] = useState(null)
@@ -539,14 +542,26 @@ export default function PODetail() {
 
         {/* 0. แถบนำทางด้านบนและปุ่มสลับมุมมอง (Breadcrumb & View Mode Switcher) */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link
-            to="/purchasing?tab=po"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-2xs transition"
-            title="กลับไปรายการใบสั่งซื้อ"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>กลับรายการใบสั่งซื้อ (PO)</span>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            {originQuotationId && (
+              <Link
+                to={`/quotations/${originQuotationId}`}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/40 text-amber-900 dark:text-amber-200 px-3.5 py-1.5 text-xs font-bold shadow-2xs transition"
+                title={`คลิกเพื่อกลับไปยังใบเสนอราคางานขาย ${originQuotationNo || ''}`}
+              >
+                <ArrowLeft className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                <span>← กลับใบเสนอราคา ({originQuotationNo || 'QT งานขาย'})</span>
+              </Link>
+            )}
+            <Link
+              to="/purchasing?tab=po"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-2xs transition"
+              title="กลับไปรายการใบสั่งซื้อ"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>กลับรายการใบสั่งซื้อ (PO)</span>
+            </Link>
+          </div>
 
           <div className="flex items-center bg-slate-200/70 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-300/70 dark:border-slate-700 text-xs">
             <button

@@ -890,7 +890,8 @@ export default function QuotationDetail() {
                   {flow.activePRs.map((prItem) => (
                     <Link
                       key={prItem.id}
-                      to={`/purchasing/pr/${prItem.id}`}
+                      to={`/purchasing/pr/${prItem.id}?from_qt=${quotation.id}&from_qt_no=${encodeURIComponent(quotation.quotation_no)}`}
+                      state={{ fromQuotationId: quotation.id, fromQuotationNo: quotation.quotation_no }}
                       className="inline-flex items-center gap-0.5 rounded bg-sky-100/80 dark:bg-sky-950/60 px-1.5 py-0.5 text-[10px] font-mono font-bold text-sky-800 dark:text-sky-300 hover:underline"
                     >
                       <span>{prItem.pr_no}</span>
@@ -900,7 +901,8 @@ export default function QuotationDetail() {
                   {flow.activePOs.map((poItem) => (
                     <Link
                       key={poItem.id}
-                      to={`/purchasing/po/${poItem.id}`}
+                      to={`/purchasing/po/${poItem.id}?from_qt=${quotation.id}&from_qt_no=${encodeURIComponent(quotation.quotation_no)}`}
+                      state={{ fromQuotationId: quotation.id, fromQuotationNo: quotation.quotation_no }}
                       className="inline-flex items-center gap-0.5 rounded bg-emerald-100/80 dark:bg-emerald-950/60 px-1.5 py-0.5 text-[10px] font-mono font-bold text-emerald-800 dark:text-emerald-300 hover:underline"
                     >
                       <span>{poItem.po_no}</span>
@@ -910,7 +912,8 @@ export default function QuotationDetail() {
                   {flow.activeIssues.map((iss) => (
                     <Link
                       key={iss.id}
-                      to="/store/issues"
+                      to={`/store/issues?from_qt=${quotation.id}&from_qt_no=${encodeURIComponent(quotation.quotation_no)}`}
+                      state={{ fromQuotationId: quotation.id, fromQuotationNo: quotation.quotation_no }}
                       className="inline-flex items-center gap-0.5 rounded bg-teal-100/80 dark:bg-teal-950/60 px-1.5 py-0.5 text-[10px] font-mono font-bold text-teal-800 dark:text-teal-300 hover:underline"
                       title={iss.notes || 'ใบเบิกสต็อก'}
                     >
@@ -936,7 +939,8 @@ export default function QuotationDetail() {
                   {stockSummary.issuableCount > 0 && userCanIssueStock && (
                     <>
                       <Link
-                        to={`/store/issue/new?quotation_id=${quotation.id}&target=customer${quotation.project_id ? `&project_id=${quotation.project_id}` : ''}`}
+                        to={`/store/issue/new?quotation_id=${quotation.id}&target=customer${quotation.project_id ? `&project_id=${quotation.project_id}` : ''}&from_qt=${quotation.id}&from_qt_no=${encodeURIComponent(quotation.quotation_no)}`}
+                        state={{ fromQuotationId: quotation.id, fromQuotationNo: quotation.quotation_no }}
                         className="text-emerald-700 dark:text-emerald-400 hover:underline text-[11px] font-bold flex items-center gap-1"
                       >
                         <ArrowUpFromLine className="h-3 w-3" />
@@ -947,19 +951,28 @@ export default function QuotationDetail() {
                   )}
                   {stockSummary.shortageCount > 0 && (
                     <>
-                      <Link
-                        to={`/purchasing/po/new?quotation_id=${quotation.id}&shortfall_only=1`}
-                        className="text-amber-900 dark:text-amber-300 hover:underline text-[11px] font-bold flex items-center gap-1"
-                      >
-                        <ShoppingCart className="h-3 w-3" />
-                        <span>เปิด PO สั่งเฉพาะส่วนที่ขาด ({stockSummary.shortageCount})</span>
-                      </Link>
+                      {isShortageCovered ? (
+                        <span className="text-amber-700 dark:text-amber-400 text-[11px] font-bold flex items-center gap-1">
+                          <Check className="h-3 w-3" />
+                          <span>สั่งซื้อครบแล้ว (ล็อกป้องกันสั่งซ้ำ)</span>
+                        </span>
+                      ) : (
+                        <Link
+                          to={`/purchasing/po/new?quotation_id=${quotation.id}&shortfall_only=1&from_qt=${quotation.id}&from_qt_no=${encodeURIComponent(quotation.quotation_no)}`}
+                          state={{ fromQuotationId: quotation.id, fromQuotationNo: quotation.quotation_no }}
+                          className="text-amber-900 dark:text-amber-300 hover:underline text-[11px] font-bold flex items-center gap-1"
+                        >
+                          <ShoppingCart className="h-3 w-3" />
+                          <span>เปิด PO สั่งเฉพาะส่วนที่ขาด ({prCoverage.uncoveredCount || stockSummary.shortageCount})</span>
+                        </Link>
+                      )}
                       <span className="text-slate-300">|</span>
                     </>
                   )}
                   {flow.activePRs.length > 0 && prCoverage.uncoveredCount === 0 ? (
                     <Link
-                      to={`/purchasing/pr/${flow.latestPR.id}`}
+                      to={`/purchasing/pr/${flow.latestPR.id}?from_qt=${quotation.id}&from_qt_no=${encodeURIComponent(quotation.quotation_no)}`}
+                      state={{ fromQuotationId: quotation.id, fromQuotationNo: quotation.quotation_no }}
                       className="text-sky-700 dark:text-sky-300 hover:underline text-[11px] font-bold flex items-center gap-1"
                     >
                       <FileText className="h-3 w-3" />
@@ -1141,7 +1154,7 @@ export default function QuotationDetail() {
               <>
                 {flow.totalRemaining > 0.05 && (
                   <Link
-                    to="/accounting/ar"
+                    to={`/accounting/ar-aging?from_qt=${quotation.id}&from_qt_no=${encodeURIComponent(quotation.quotation_no)}`}
                     className="rounded-xl border border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 text-sky-800 dark:text-sky-300 px-3.5 py-2 text-xs font-bold shadow-2xs transition flex items-center gap-1.5"
                     title="ลูกค้ายังไม่ต้องจ่ายเงินทันที — ส่งต่อฝ่ายบัญชีเพื่อติดตามวางบิลและเก็บเงินตามรอบ"
                   >
@@ -1149,26 +1162,52 @@ export default function QuotationDetail() {
                     <span>ส่งต่อฝ่ายบัญชี (รอเก็บเงิน {baht(flow.totalRemaining)} บ.) →</span>
                   </Link>
                 )}
-                <button
-                  type="button"
-                  onClick={() => setShowCreditNoteModal(true)}
-                  className="rounded-xl bg-rose-700 hover:bg-rose-800 text-white px-3.5 py-2 text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
-                  title="ออกใบลดหนี้ / ใบกำกับภาษี"
-                >
-                  <Receipt className="h-3.5 w-3.5" />
-                  <span>ออกใบลดหนี้ (CN)</span>
-                </button>
+                {flow.hasCreditNote ? (
+                  <span
+                    className="rounded-xl border border-rose-300 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 px-3.5 py-2 text-xs font-bold shadow-2xs flex items-center gap-1.5 cursor-not-allowed"
+                    title="บิลนี้ออกใบลดหนี้ไปแล้ว (ระบบจำกัดให้ออกได้เพียง 1 ครั้ง/บิล เพื่อป้องกันการลดยอดเกิน)"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
+                    <span>ออกใบลดหนี้แล้ว (จำกัด 1 ครั้ง)</span>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowCreditNoteModal(true)}
+                    className="rounded-xl bg-rose-700 hover:bg-rose-800 text-white px-3.5 py-2 text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+                    title="ออกใบลดหนี้ / ใบกำกับภาษี (ทำได้เพียง 1 ครั้งต่อเอกสาร)"
+                  >
+                    <Receipt className="h-3.5 w-3.5" />
+                    <span>ออกใบลดหนี้ (CN)</span>
+                  </button>
+                )}
               </>
             )}
-            {stockSummary.shortageCount > 0 ? (
+            {allItemsFullyIssued ? (
+              <span
+                className="rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 px-4 py-2 text-xs font-bold shadow-2xs flex items-center gap-1.5 cursor-default"
+                title="สินค้าทุกรายการเบิกจ่ายตัดสต็อกส่งมอบลูกค้าครบ 100% แล้ว ล็อกไม่ให้เบิกซ้ำ"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span>ส่งมอบลูกค้าครบถ้วน 100% แล้ว (ล็อกไม่ให้เบิกซ้ำ)</span>
+              </span>
+            ) : isShortageCovered ? (
+              <span
+                className="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 px-4 py-2 text-xs font-bold shadow-2xs flex items-center gap-1.5 cursor-default"
+                title="สินค้าที่ขาดสต็อกทั้งหมดถูกเปิด PO/PR สั่งซื้อครบแล้ว ล็อกป้องกันการสั่งซื้อซ้ำซ้อน"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                <span>สั่งซื้อส่วนที่ขาดครบแล้ว (ล็อกป้องกันสั่งซ้ำ)</span>
+              </span>
+            ) : stockSummary.shortageCount > 0 ? (
               <Link
-                to={`/purchasing/po/new?quotation_id=${quotation.id}&shortfall_only=1`}
+                to={`/purchasing/po/new?quotation_id=${quotation.id}&shortfall_only=1&from_qt=${quotation.id}&from_qt_no=${encodeURIComponent(quotation.quotation_no)}`}
                 className="rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 px-4 py-2 text-xs font-black shadow-xs transition flex items-center gap-1.5"
               >
                 <ShoppingCart className="h-3.5 w-3.5" />
-                <span>สั่งซื้อเฉพาะส่วนที่ขาด ({stockSummary.shortageCount} รายการ)</span>
+                <span>สั่งซื้อเฉพาะส่วนที่ขาด ({prCoverage.uncoveredCount || stockSummary.shortageCount} รายการ)</span>
               </Link>
-            ) : (
+            ) : stockSummary.issuableCount > 0 ? (
               <button
                 type="button"
                 onClick={handleDirectStockIssue}
@@ -1176,8 +1215,13 @@ export default function QuotationDetail() {
                 className="rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <PackageCheck className="h-3.5 w-3.5" />
-                <span>{issuingDirectly ? 'กำลังตัดสต็อก...' : 'เบิกจ่ายตัดสต็อกส่งลูกค้าทันที'}</span>
+                <span>{issuingDirectly ? 'กำลังตัดสต็อก...' : `เบิกจ่ายตัดสต็อกส่งลูกค้าทันที (${stockSummary.issuableCount} รายการ)`}</span>
               </button>
+            ) : (
+              <span className="rounded-xl border border-steel-200 dark:border-slate-700 bg-steel-100 dark:bg-slate-800 text-steel-600 dark:text-slate-400 px-4 py-2 text-xs font-bold shadow-2xs flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5" />
+                <span>รอตรวจรับของเข้าสโตร์ (RI)</span>
+              </span>
             )}
           </div>
         </div>
@@ -1600,7 +1644,8 @@ export default function QuotationDetail() {
                           <span>{issuingDirectly ? 'กำลังตัดสต็อก...' : `ตัดสต็อกสโตร์ทันที (${stockSummary.issuableCount} รายการ)`}</span>
                         </button>
                         <Link
-                          to={`/store/issue/new?quotation_id=${quotation.id}&target=customer${quotation.project_id ? `&project_id=${quotation.project_id}` : ''}`}
+                          to={`/store/issue/new?quotation_id=${quotation.id}&target=customer${quotation.project_id ? `&project_id=${quotation.project_id}` : ''}&from_qt=${quotation.id}&from_qt_no=${encodeURIComponent(quotation.quotation_no)}`}
+                          state={{ fromQuotationId: quotation.id, fromQuotationNo: quotation.quotation_no }}
                           className="inline-flex items-center gap-1 rounded-lg border border-emerald-400 bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 px-2.5 py-1.5 text-xs font-bold transition shadow-2xs"
                         >
                           <ArrowUpFromLine className="h-3.5 w-3.5" />
@@ -1650,7 +1695,8 @@ export default function QuotationDetail() {
                           {flow.activePRs.map((pr) => (
                             <Link
                               key={pr.id}
-                              to={`/purchasing/pr/${pr.id}`}
+                              to={`/purchasing/pr/${pr.id}?from_qt=${quotation.id}&from_qt_no=${encodeURIComponent(quotation.quotation_no)}`}
+                              state={{ fromQuotationId: quotation.id, fromQuotationNo: quotation.quotation_no }}
                               className="font-mono text-[11px] font-bold text-sky-700 hover:underline"
                             >
                               {pr.pr_no} →
@@ -1659,7 +1705,8 @@ export default function QuotationDetail() {
                         </div>
                       ) : (
                         <Link
-                          to={`/purchasing/pr/new?quotation_id=${quotation.id}&shortfall_only=1`}
+                          to={`/purchasing/pr/new?quotation_id=${quotation.id}&shortfall_only=1&from_qt=${quotation.id}&from_qt_no=${encodeURIComponent(quotation.quotation_no)}`}
+                          state={{ fromQuotationId: quotation.id, fromQuotationNo: quotation.quotation_no }}
                           className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 px-3 py-1.5 text-xs font-black shadow-2xs transition"
                         >
                           <ShoppingCart className="h-3.5 w-3.5" />
