@@ -34,6 +34,7 @@ import {
   ChevronDown,
   ChevronRight,
   Package,
+  Users,
 } from 'lucide-react'
 
 const ISSUE_SORT_OPTIONS = [
