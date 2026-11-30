@@ -351,6 +351,12 @@ export default function QuotationDetail() {
     })
   }, [items, inventoryItems, alreadyIssuedQtyByItemId])
 
+  // ตรวจสอบว่าสินค้าที่ขาดสต็อกทั้งหมดได้รับการเปิด PO หรือ PR ครอบคลุมแล้วหรือไม่ (One-Shot Ordering Guard)
+  const isShortageCovered = useMemo(() => {
+    if (stockSummary.shortageCount <= 0) return false
+    return prCoverage.uncoveredCount === 0 && (flow.activePRs.length > 0 || flow.activePOs.length > 0)
+  }, [stockSummary.shortageCount, prCoverage.uncoveredCount, flow.activePRs.length, flow.activePOs.length])
+
   if (loading) {
     return (
       <div className="flex min-h-[300px] items-center justify-center">
