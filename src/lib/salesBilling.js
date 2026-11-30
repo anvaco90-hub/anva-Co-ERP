@@ -1,17 +1,17 @@
-import { supabase as defaultSupabase } from './supabase'
+import { supabase as defaultSupabase } from './supabase.js'
 import {
   fetchUnifiedCustomers,
   ensureLegacyCustomerId,
   ensureContactIdForEntity,
-} from './contactsSync'
-import { normalizeName, normalizeTaxId } from './contactsUtils'
-import { isCancelledStatus } from './projectFinancials'
+} from './contactsSync.js'
+import { normalizeName, normalizeTaxId } from './contactsUtils.js'
+import { isCancelledStatus } from './projectFinancials.js'
 import {
   buildQuotationPoQuerySpecs,
   buildQuotationPrQuerySpecs,
   buildQuotationIssueQuerySpecs,
   buildSalesInvoicePayload,
-} from './salesFlowUtils'
+} from './salesFlowUtils.js'
 
 function generateInvoiceNo(issueDate) {
   const ym = String(issueDate || new Date().toISOString().split('T')[0])

@@ -1,4 +1,4 @@
-import { supabase as defaultSupabase } from './supabase'
+import { supabase as defaultSupabase } from './supabase.js'
 import {
   normalizeTaxId,
   normalizeName,
@@ -7,7 +7,7 @@ import {
   buildMatchKeys,
   mergeUnifiedEntities,
   buildEntityLookupMap,
-} from './contactsUtils'
+} from './contactsUtils.js'
 
 export {
   normalizeTaxId,

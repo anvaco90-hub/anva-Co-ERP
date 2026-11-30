@@ -1,6 +1,6 @@
-import { supabase as defaultSupabase } from './supabase'
-import { computeGrnFinancials, resolvePoReceiveUnitCost } from './goodsReceiptUtils'
-import { inferPoTaxType, round2 } from './tax'
+import { supabase as defaultSupabase } from './supabase.js'
+import { computeGrnFinancials, resolvePoReceiveUnitCost } from './goodsReceiptUtils.js'
+import { inferPoTaxType, round2 } from './tax.js'
 
 function generateJvNo(docDate) {
   const ym = String(docDate || new Date().toISOString().slice(0, 10))

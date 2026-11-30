@@ -1,6 +1,6 @@
-import { ensureContactIdForEntity } from './contactsSync'
-import { inferPoTaxType, computePoTotals, round2 } from './tax'
-import { supabase as defaultSupabase } from './supabase'
+import { ensureContactIdForEntity } from './contactsSync.js'
+import { inferPoTaxType, computePoTotals, round2 } from './tax.js'
+import { supabase as defaultSupabase } from './supabase.js'
 
 export const ADVANCE_DEPOSIT_ACCOUNT_CODE = '1170-01'
 

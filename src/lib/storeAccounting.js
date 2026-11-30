@@ -1,4 +1,4 @@
-import { supabase as defaultSupabase } from './supabase'
+import { supabase as defaultSupabase } from './supabase.js'
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100
 

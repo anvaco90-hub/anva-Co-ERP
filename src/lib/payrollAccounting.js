@@ -9,7 +9,7 @@
  *     → markPayrollPaid()          อัปเดตสถานะเป็น paid
  */
 
-import { supabase } from './supabase'
+import { supabase } from './supabase.js'
 
 /** round เศษสตางค์ 2 ตำแหน่ง */
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100
