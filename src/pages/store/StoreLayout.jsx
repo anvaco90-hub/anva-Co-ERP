@@ -83,11 +83,11 @@ export default function StoreLayout() {
                     to={t.to}
                     end={t.end}
                     className={({ isActive }) => `
-                      inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition cursor-pointer
+                      inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition cursor-pointer border shadow-2xs
                       ${
                         isActive
-                          ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
-                          : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+                          ? 'bg-amber-500 text-slate-950 font-bold shadow-sm border-amber-400 ring-2 ring-amber-500/20'
+                          : 'border-slate-700/80 bg-slate-900/60 text-slate-300 hover:bg-slate-800 hover:text-white hover:border-slate-600'
                       }
                     `}
                   >

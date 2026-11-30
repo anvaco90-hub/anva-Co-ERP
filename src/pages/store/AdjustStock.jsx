@@ -561,14 +561,14 @@ export default function AdjustStock() {
       <div className="rounded-2xl border border-steel-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xs space-y-5">
         
         {/* เลือกแท็บการทำงาน: 1. คืนของเหลือ | 2. ตัดชำรุด/ปรับยอด */}
-        <div className="flex rounded-xl bg-steel-100 dark:bg-slate-800 p-1 max-w-md">
+        <div className="flex items-center gap-2 max-w-md">
           <button
             type="button"
             onClick={() => handleTabChange('return_stock')}
-            className={`flex-1 rounded-lg py-2.5 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+            className={`flex-1 rounded-xl py-2.5 px-3 text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer border shadow-2xs ${
               activeTab === 'return_stock'
-                ? 'bg-emerald-700 text-white shadow-xs font-black'
-                : 'text-steel-600 dark:text-slate-300 hover:text-steel-900 dark:hover:text-white'
+                ? 'bg-emerald-600 text-white border-emerald-700 shadow-md font-black ring-2 ring-emerald-500/20'
+                : 'border-emerald-300/80 dark:border-emerald-800/80 bg-white dark:bg-slate-800 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-slate-700'
             }`}
           >
             <RotateCcw className="h-4 w-4" />
@@ -578,14 +578,14 @@ export default function AdjustStock() {
           <button
             type="button"
             onClick={() => handleTabChange('reduce_stock')}
-            className={`flex-1 rounded-lg py-2.5 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+            className={`flex-1 rounded-xl py-2.5 px-3 text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer border shadow-2xs ${
               activeTab === 'reduce_stock'
-                ? 'bg-rose-700 text-white shadow-xs font-black'
-                : 'text-steel-600 hover:text-steel-900'
+                ? 'bg-rose-600 text-white border-rose-700 shadow-md font-black ring-2 ring-rose-500/20'
+                : 'border-rose-300/80 dark:border-rose-800/80 bg-white dark:bg-slate-800 text-rose-800 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-slate-700'
             }`}
           >
             <TrendingDown className="h-4 w-4" />
-            <span> ตัดชำรุด / ปรับลดสต็อก</span>
+            <span>ตัดชำรุด / ปรับลดสต็อก</span>
           </button>
         </div>
 
@@ -1120,20 +1120,22 @@ export default function AdjustStock() {
           <div className="flex flex-wrap items-center justify-between gap-3 text-xs bg-slate-50/70 dark:bg-slate-800/40 p-3 rounded-xl border border-steel-200/80 dark:border-slate-800">
             <div className="flex flex-wrap items-center gap-2">
               {/* เลือกโครงการ */}
-              <div className="relative">
-                <Briefcase className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-steel-400" />
-                <select
+              <div className="min-w-[240px]">
+                <SearchableSelect
                   value={selectedProjectId}
-                  onChange={(e) => setSelectedProjectId(e.target.value)}
-                  className="rounded-lg border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 pl-8 pr-3 py-1.5 text-xs font-semibold text-steel-800 dark:text-slate-100 focus:outline-none focus:border-amber-500 cursor-pointer"
-                >
-                  <option value="all">ทุกโครงการ (หรือของกลาง)</option>
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.project_code} - {p.project_name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setSelectedProjectId(val)}
+                  options={[
+                    { value: 'all', label: 'ทุกโครงการ (หรือของกลาง)' },
+                    ...projects.map((p) => ({
+                      value: p.id,
+                      label: p.project_name,
+                      badge: p.project_code,
+                      keywords: `${p.project_code} ${p.project_name}`,
+                    })),
+                  ]}
+                  size="sm"
+                  placeholder="พิมพ์ค้นหาโครงการ..."
+                />
               </div>
 
               {/* ช่วงเวลา presets */}

@@ -1,9 +1,10 @@
 import { useState, useEffect, useMemo, Fragment } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
-import { formatBaht, formatThaiDate } from '../../lib/accounting'
+import { formatBaht, formatThaiDate, thaiBahtText, getThaiDigitScale } from '../../lib/accounting'
 import Pagination from '../../components/Pagination'
 import SearchableSelect from '../../components/SearchableSelect'
+import CurrencyInput from '../../components/CurrencyInput'
 import {
   BookOpen, Plus, CheckCircle2, Lock, AlertCircle, ChevronDown, ChevronRight,
   Search, Filter, RefreshCw, FileText, Check, Trash2, Calendar, Building2,
@@ -214,23 +215,35 @@ export default function JournalEntriesPage() {
             />
           </div>
 
-          {/* Status Filter */}
-          <div className="flex items-center gap-1 bg-steel-100 p-0.5 rounded-lg text-xs font-semibold">
+          {/* Status Filter Buttons with Independent Frames and Active State Colors */}
+          <div className="flex items-center gap-1.5 text-xs font-semibold">
             <button
               onClick={() => setStatusFilter('ALL')}
-              className={`px-2.5 py-1 rounded-md transition ${statusFilter === 'ALL' ? 'bg-white text-ink shadow-sm' : 'text-steel-600'}`}
+              className={`px-3 py-1.5 rounded-xl border transition shadow-2xs ${
+                statusFilter === 'ALL'
+                  ? 'border-sky-800 bg-sky-700 text-white shadow-sm font-bold ring-2 ring-sky-500/20'
+                  : 'border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-steel-700 dark:text-slate-300 hover:border-sky-400 hover:text-sky-800'
+              }`}
             >
               ทั้งหมด
             </button>
             <button
               onClick={() => setStatusFilter('รอดำเนินการ')}
-              className={`px-2.5 py-1 rounded-md transition ${statusFilter === 'รอดำเนินการ' ? 'bg-amber-500 text-white shadow-sm' : 'text-steel-600'}`}
+              className={`px-3 py-1.5 rounded-xl border transition shadow-2xs ${
+                statusFilter === 'รอดำเนินการ'
+                  ? 'border-amber-600 bg-amber-500 text-white shadow-sm font-bold ring-2 ring-amber-500/20'
+                  : 'border-amber-300/80 dark:border-amber-800/80 bg-amber-50/70 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100'
+              }`}
             >
               รอดำเนินการ ({totalPending})
             </button>
             <button
               onClick={() => setStatusFilter('อนุมัติแล้ว')}
-              className={`px-2.5 py-1 rounded-md transition ${statusFilter === 'อนุมัติแล้ว' ? 'bg-emerald-600 text-white shadow-sm' : 'text-steel-600'}`}
+              className={`px-3 py-1.5 rounded-xl border transition shadow-2xs ${
+                statusFilter === 'อนุมัติแล้ว'
+                  ? 'border-emerald-700 bg-emerald-600 text-white shadow-sm font-bold ring-2 ring-emerald-500/20'
+                  : 'border-emerald-300/80 dark:border-emerald-800/80 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100'
+              }`}
             >
               อนุมัติแล้ว ({totalApproved})
             </button>
@@ -643,7 +656,14 @@ export default function JournalEntriesPage() {
                   </span>
                   <div className="flex items-center justify-between pt-1">
                     <span className="text-slate-500">ยอดรวมเดบิต / เครดิต:</span>
-                    <span className="font-mono font-bold text-ink dark:text-white">{formatBaht(totalDr)}</span>
+                    <div className="text-right">
+                      <span className="font-mono font-bold text-ink dark:text-white block">{formatBaht(totalDr)}</span>
+                      {totalDr > 0 && (
+                        <span className="text-[10px] text-sky-700 dark:text-sky-400 font-bold block">
+                          {getThaiDigitScale(totalDr).scaleName}
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-slate-500">สถานะความสมดุล:</span>
@@ -714,6 +734,13 @@ export default function JournalEntriesPage() {
                         {formatBaht(totalCr)}
                       </td>
                     </tr>
+                    {totalDr > 0 && (
+                      <tr className="bg-sky-50/70 dark:bg-sky-950/40 text-[11px] text-sky-900 dark:text-sky-300 border-t border-sky-100 dark:border-sky-900/50">
+                        <td colSpan="6" className="py-2 px-3 text-right font-semibold">
+                          จำนวนเงินตัวอักษร: <span className="font-bold underline">{thaiBahtText(totalDr)}</span> ({getThaiDigitScale(totalDr).scaleName})
+                        </td>
+                      </tr>
+                    )}
                   </tfoot>
                 </table>
               </div>
@@ -1140,29 +1167,46 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                 <span>4. ตรวจสอบดุลบัญชี (Double-Entry Balance)</span>
               </div>
               <div className="grid grid-cols-2 gap-2 text-center pt-0.5">
-                <div className="p-1.5 rounded-lg bg-white dark:bg-slate-800 border border-steel-200 dark:border-slate-700">
+                <div className="p-2 rounded-lg bg-white dark:bg-slate-800 border border-steel-200 dark:border-slate-700 shadow-2xs">
                   <span className="text-[10px] text-steel-500 block">รวมเดบิต (Dr.)</span>
-                  <span className="font-mono font-bold text-sky-800 dark:text-sky-300 text-xs tabular-nums">
+                  <span className="font-mono font-bold text-sky-800 dark:text-sky-300 text-sm tabular-nums block">
                     {formatBaht(totalDr)}
                   </span>
+                  {totalDr > 0 && (
+                    <span className="text-[9px] text-sky-700 dark:text-sky-400 font-bold block truncate mt-0.5" title={thaiBahtText(totalDr)}>
+                      {getThaiDigitScale(totalDr).scaleName} · {thaiBahtText(totalDr)}
+                    </span>
+                  )}
                 </div>
-                <div className="p-1.5 rounded-lg bg-white dark:bg-slate-800 border border-steel-200 dark:border-slate-700">
+                <div className="p-2 rounded-lg bg-white dark:bg-slate-800 border border-steel-200 dark:border-slate-700 shadow-2xs">
                   <span className="text-[10px] text-steel-500 block">รวมเครดิต (Cr.)</span>
-                  <span className="font-mono font-bold text-emerald-800 dark:text-emerald-300 text-xs tabular-nums">
+                  <span className="font-mono font-bold text-emerald-800 dark:text-emerald-300 text-sm tabular-nums block">
                     {formatBaht(totalCr)}
                   </span>
+                  {totalCr > 0 && (
+                    <span className="text-[9px] text-emerald-700 dark:text-emerald-400 font-bold block truncate mt-0.5" title={thaiBahtText(totalCr)}>
+                      {getThaiDigitScale(totalCr).scaleName} · {thaiBahtText(totalCr)}
+                    </span>
+                  )}
                 </div>
               </div>
               <div className="pt-0.5">
                 {isBalanced ? (
-                  <div className="p-1 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-bold text-[11px] text-center border border-emerald-300 dark:border-emerald-800 flex items-center justify-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>ดุลบัญชีสมดุลเรียบร้อย (Dr = Cr)</span>
+                  <div className="p-1.5 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-bold text-[11px] text-center border border-emerald-300 dark:border-emerald-800 flex items-center justify-center gap-1.5 shadow-2xs">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>ดุลบัญชีสมดุลเรียบร้อย ({getThaiDigitScale(totalDr).scaleName} · {thaiBahtText(totalDr)})</span>
                   </div>
                 ) : (
-                  <div className="p-1 rounded-lg bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 font-bold text-[11px] text-center border border-rose-300 dark:border-rose-800 flex items-center justify-center gap-1">
-                    <AlertCircle className="w-3.5 h-3.5 text-rose-600" />
-                    <span>ผลต่าง: {formatBaht(diff)} บาท</span>
+                  <div className="p-1.5 rounded-lg bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 font-bold text-[11px] text-center border border-rose-300 dark:border-rose-800 flex flex-col items-center justify-center gap-0.5 shadow-2xs">
+                    <div className="flex items-center gap-1">
+                      <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                      <span>ผลต่าง: {formatBaht(diff)} บาท ({getThaiDigitScale(diff).scaleName})</span>
+                    </div>
+                    {diff > 0 && (
+                      <span className="text-[9px] font-normal text-rose-700 dark:text-rose-400 truncate max-w-full">
+                        {thaiBahtText(diff)}
+                      </span>
+                    )}
                   </div>
                 )}
               </div>
@@ -1324,14 +1368,12 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                           <label className="text-[10px] font-bold text-steel-500 block mb-0.5">
                             ราคา/หน่วย
                           </label>
-                          <input
-                            type="number"
-                            min="0"
-                            step="any"
-                            placeholder="บาท"
+                          <CurrencyInput
                             value={line.unit_price}
-                            onChange={(e) => handleLineChange(idx, 'unit_price', e.target.value)}
-                            className="w-full px-1.5 py-1.5 text-xs border border-steel-300 dark:border-slate-600 rounded-lg text-right font-mono text-ink dark:text-white bg-white dark:bg-slate-800"
+                            onChange={(val) => handleLineChange(idx, 'unit_price', val)}
+                            color="slate"
+                            placeholder="0.00"
+                            className="text-ink dark:text-white"
                           />
                         </div>
                       </div>
@@ -1342,38 +1384,34 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                       <label className="text-[10px] font-bold text-sky-800 dark:text-sky-300 block mb-0.5 text-right">
                         เดบิต (Dr.)
                       </label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        placeholder="0.00"
+                      <CurrencyInput
                         value={line.debit}
-                        onChange={(e) => handleLineChange(idx, 'debit', e.target.value)}
-                        className="w-full px-2 py-1.5 text-xs border border-steel-300 dark:border-slate-600 rounded-lg text-right font-mono font-bold text-sky-900 dark:text-sky-300 bg-white dark:bg-slate-800 tabular-nums focus:ring-1 focus:ring-sky-500"
+                        onChange={(val) => handleLineChange(idx, 'debit', val)}
+                        color="sky"
+                        placeholder="0.00"
+                        className="text-sky-900 dark:text-sky-300"
                       />
                     </div>
 
                     {/* Credit Cr. */}
-                    <div className="col-span-2 flex items-end gap-1.5">
+                    <div className="col-span-2 flex items-start gap-1.5">
                       <div className="w-full">
                         <label className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 block mb-0.5 text-right">
                           เครดิต (Cr.)
                         </label>
-                        <input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          placeholder="0.00"
+                        <CurrencyInput
                           value={line.credit}
-                          onChange={(e) => handleLineChange(idx, 'credit', e.target.value)}
-                          className="w-full px-2 py-1.5 text-xs border border-steel-300 dark:border-slate-600 rounded-lg text-right font-mono font-bold text-emerald-900 dark:text-emerald-300 bg-white dark:bg-slate-800 tabular-nums focus:ring-1 focus:ring-emerald-500"
+                          onChange={(val) => handleLineChange(idx, 'credit', val)}
+                          color="emerald"
+                          placeholder="0.00"
+                          className="text-emerald-900 dark:text-emerald-300"
                         />
                       </div>
                       {lines.length > 2 && (
                         <button
                           type="button"
                           onClick={() => handleRemoveLine(idx)}
-                          className="text-steel-400 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition cursor-pointer mb-0.5"
+                          className="text-steel-400 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition cursor-pointer mt-5"
                           title="ลบแถวนี้"
                         >
                           <Trash2 className="h-4 w-4" />

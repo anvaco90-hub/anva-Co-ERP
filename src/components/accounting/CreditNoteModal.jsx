@@ -7,6 +7,7 @@ import {
   generateCreditNoteNo,
 } from '../../lib/creditNoteAccounting'
 import SearchableSelect from '../SearchableSelect'
+import CurrencyInput from '../CurrencyInput'
 import {
   FileText,
   Package,
@@ -566,15 +567,15 @@ export default function CreditNoteModal({
                   ) : (
                     <div className="space-y-2">
                       <div className="flex items-center gap-2">
-                        <input
-                          type="number"
-                          min="0"
-                          max={selectedInvoice?.subtotal || 0}
-                          step="any"
-                          value={partialValue}
-                          onChange={(e) => setPartialValue(e.target.value)}
-                          className="w-48 px-3 py-2 text-right font-mono font-bold border border-steel-300 dark:border-slate-700 rounded-lg text-ink dark:text-white bg-white dark:bg-slate-800 text-sm focus:ring-2 focus:ring-amber-500"
-                        />
+                        <div className="w-56">
+                          <CurrencyInput
+                            value={partialValue}
+                            onChange={(val) => setPartialValue(val)}
+                            color="amber"
+                            placeholder="0.00"
+                            max={selectedInvoice?.subtotal || 0}
+                          />
+                        </div>
                         <span className="font-bold text-steel-700 dark:text-slate-300">บาท (ก่อน VAT)</span>
                       </div>
                       <p className="text-[11px] text-steel-500">

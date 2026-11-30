@@ -301,33 +301,33 @@ export default function TaxReportsPage() {
 
       {/* Tabs Navigation */}
       <div className="flex items-center justify-between border-b border-steel-200 pb-2">
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             onClick={() => setActiveTab('output_vat')}
-            className={`px-4 py-2 text-xs font-bold rounded-lg transition ${
+            className={`px-4 py-2 text-xs font-bold rounded-xl border transition shadow-2xs ${
               activeTab === 'output_vat'
-                ? 'bg-sky-700 text-white shadow'
-                : 'bg-white text-steel-600 hover:bg-steel-100 border border-steel-200'
+                ? 'bg-sky-700 text-white border-sky-800 shadow-md ring-2 ring-sky-500/20'
+                : 'bg-white text-steel-700 hover:border-sky-300 hover:bg-sky-50/60 border-steel-200'
             }`}
           >
             รายงานภาษีขาย (Output VAT - ภ.พ.30)
           </button>
           <button
             onClick={() => setActiveTab('input_vat')}
-            className={`px-4 py-2 text-xs font-bold rounded-lg transition ${
+            className={`px-4 py-2 text-xs font-bold rounded-xl border transition shadow-2xs ${
               activeTab === 'input_vat'
-                ? 'bg-sky-700 text-white shadow'
-                : 'bg-white text-steel-600 hover:bg-steel-100 border border-steel-200'
+                ? 'bg-sky-700 text-white border-sky-800 shadow-md ring-2 ring-sky-500/20'
+                : 'bg-white text-steel-700 hover:border-sky-300 hover:bg-sky-50/60 border-steel-200'
             }`}
           >
             รายงานภาษีซื้อ (Input VAT - ภ.พ.30)
           </button>
           <button
             onClick={() => setActiveTab('wht')}
-            className={`px-4 py-2 text-xs font-bold rounded-lg transition ${
+            className={`px-4 py-2 text-xs font-bold rounded-xl border transition shadow-2xs ${
               activeTab === 'wht'
-                ? 'bg-sky-700 text-white shadow'
-                : 'bg-white text-steel-600 hover:bg-steel-100 border border-steel-200'
+                ? 'bg-sky-700 text-white border-sky-800 shadow-md ring-2 ring-sky-500/20'
+                : 'bg-white text-steel-700 hover:border-sky-300 hover:bg-sky-50/60 border-steel-200'
             }`}
           >
             รายงานภาษีหัก ณ ที่จ่าย (WHT - ภ.ง.ด.3 / 53)

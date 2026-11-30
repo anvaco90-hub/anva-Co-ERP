@@ -196,53 +196,53 @@ export default function AccountingDashboard() {
       <div className="flex flex-wrap gap-2 border-b border-steel-200 pb-2">
         <button
           onClick={() => setActiveTab('expenses')}
-          className={`px-4 py-2 text-sm font-bold rounded-lg transition ${
+          className={`px-4 py-2 text-sm font-bold rounded-xl border transition shadow-2xs ${
             activeTab === 'expenses'
-              ? 'bg-sky-700 text-white shadow'
-              : 'bg-white text-steel-600 hover:bg-steel-100 border border-steel-200'
+              ? 'bg-sky-700 text-white border-sky-800 shadow-md ring-2 ring-sky-500/20'
+              : 'bg-white text-steel-700 hover:border-sky-300 hover:bg-sky-50/60 border-steel-200'
           }`}
         >
           ค่าใช้จ่ายโครงการ & บริษัท (Expenses - EXP)
         </button>
         <button
           onClick={() => setActiveTab('gl')}
-          className={`px-4 py-2 text-sm font-bold rounded-lg transition ${
+          className={`px-4 py-2 text-sm font-bold rounded-xl border transition shadow-2xs ${
             activeTab === 'gl'
-              ? 'bg-sky-700 text-white shadow'
-              : 'bg-white text-steel-600 hover:bg-steel-100 border border-steel-200'
+              ? 'bg-sky-700 text-white border-sky-800 shadow-md ring-2 ring-sky-500/20'
+              : 'bg-white text-steel-700 hover:border-sky-300 hover:bg-sky-50/60 border-steel-200'
           }`}
         >
-           สมุดรายวันทั่วไป & ผังบัญชี (GL & COA)
+          สมุดรายวันทั่วไป & ผังบัญชี (GL & COA)
         </button>
         <button
           onClick={() => setActiveTab('ap')}
-          className={`px-4 py-2 text-sm font-bold rounded-lg transition ${
+          className={`px-4 py-2 text-sm font-bold rounded-xl border transition shadow-2xs ${
             activeTab === 'ap'
-              ? 'bg-sky-700 text-white shadow'
-              : 'bg-white text-steel-600 hover:bg-steel-100 border border-steel-200'
+              ? 'bg-sky-700 text-white border-sky-800 shadow-md ring-2 ring-sky-500/20'
+              : 'bg-white text-steel-700 hover:border-sky-300 hover:bg-sky-50/60 border-steel-200'
           }`}
         >
           เจ้าหนี้การค้า (AP) & กำหนดจ่าย
         </button>
         <button
           onClick={() => setActiveTab('retention')}
-          className={`px-4 py-2 text-sm font-bold rounded-lg transition ${
+          className={`px-4 py-2 text-sm font-bold rounded-xl border transition shadow-2xs ${
             activeTab === 'retention'
-              ? 'bg-sky-700 text-white shadow'
-              : 'bg-white text-steel-600 hover:bg-steel-100 border border-steel-200'
+              ? 'bg-sky-700 text-white border-sky-800 shadow-md ring-2 ring-sky-500/20'
+              : 'bg-white text-steel-700 hover:border-sky-300 hover:bg-sky-50/60 border-steel-200'
           }`}
         >
-           เงินประกันผลงาน (Retention)
+          เงินประกันผลงาน (Retention)
         </button>
         <button
           onClick={() => setActiveTab('fleet')}
-          className={`px-4 py-2 text-sm font-bold rounded-lg transition ${
+          className={`px-4 py-2 text-sm font-bold rounded-xl border transition shadow-2xs ${
             activeTab === 'fleet'
-              ? 'bg-sky-700 text-white shadow'
-              : 'bg-white text-steel-600 hover:bg-steel-100 border border-steel-200'
+              ? 'bg-sky-700 text-white border-sky-800 shadow-md ring-2 ring-sky-500/20'
+              : 'bg-white text-steel-700 hover:border-sky-300 hover:bg-sky-50/60 border-steel-200'
           }`}
         >
-           บัตรน้ำมัน Fleet Card
+          บัตรน้ำมัน Fleet Card
         </button>
       </div>
 

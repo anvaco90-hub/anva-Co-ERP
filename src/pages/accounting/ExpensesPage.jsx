@@ -344,22 +344,20 @@ export default function ExpensesPage() {
             </button>
           </div>
 
-          {/* Status Tabs */}
+          {/* Status Tabs with Independent Borders & Active Colors */}
           <div className="flex flex-wrap items-center gap-1.5">
             {[
-              { id: 'all', label: 'ทั้งหมด' },
-              { id: 'pending_reimburse', label: `รอคืนเงินสำรองจ่าย (${pendingReimburseItems.length})` },
-              { id: 'paid', label: 'จ่ายเงินแล้ว' },
-              { id: 'pending', label: 'รอดำเนินการ' },
+              { id: 'all', label: 'ทั้งหมด', activeCls: 'bg-sky-700 text-white border-sky-800 shadow-sm font-bold ring-2 ring-sky-500/20', inactiveCls: 'border-steel-300 bg-white text-steel-700 hover:border-sky-400 hover:text-sky-800' },
+              { id: 'pending_reimburse', label: `รอคืนเงินสำรองจ่าย (${pendingReimburseItems.length})`, activeCls: 'bg-amber-500 text-white border-amber-600 shadow-sm font-bold ring-2 ring-amber-500/20', inactiveCls: 'border-amber-300/80 bg-amber-50/70 text-amber-800 hover:bg-amber-100' },
+              { id: 'paid', label: 'จ่ายเงินแล้ว', activeCls: 'bg-emerald-600 text-white border-emerald-700 shadow-sm font-bold ring-2 ring-emerald-500/20', inactiveCls: 'border-emerald-300/80 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100' },
+              { id: 'pending', label: 'รอดำเนินการ', activeCls: 'bg-amber-500 text-white border-amber-600 shadow-sm font-bold ring-2 ring-amber-500/20', inactiveCls: 'border-amber-300/80 bg-amber-50/70 text-amber-800 hover:bg-amber-100' },
             ].map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setStatusFilter(tab.id)}
-                className={`px-2.5 py-1 text-xs font-semibold rounded-md transition ${
-                  statusFilter === tab.id
-                    ? 'bg-steel-800 text-white shadow-sm'
-                    : 'bg-steel-100 text-steel-600 hover:bg-steel-200'
+                className={`px-3 py-1.5 text-xs font-semibold rounded-xl border transition shadow-2xs ${
+                  statusFilter === tab.id ? tab.activeCls : tab.inactiveCls
                 }`}
               >
                 {tab.label}

@@ -18,9 +18,11 @@ import {
 import { supabase } from '../../lib/supabase'
 import { ensureLegacyVendorId } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
+import { thaiBahtText, getThaiDigitScale } from '../../lib/accounting'
 import { uploadFile } from '../../lib/files'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import SearchableSelect from '../../components/SearchableSelect'
+import CurrencyInput from '../../components/CurrencyInput'
 
 export const EXPENSE_ACCOUNTS = [
   { code: '5110-01', name: 'ต้นทุนวัสดุก่อสร้างและอุปกรณ์', category: 'Cost of Materials' },

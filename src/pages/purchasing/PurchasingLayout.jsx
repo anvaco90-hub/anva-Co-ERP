@@ -100,10 +100,10 @@ export default function PurchasingLayout() {
                   <Link
                     key={t.to}
                     to={t.to}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition cursor-pointer border shadow-2xs ${
                       active
-                        ? 'bg-emerald-600 text-white font-bold shadow-sm'
-                        : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+                        ? 'bg-emerald-600 text-white font-bold shadow-sm border-emerald-500 ring-2 ring-emerald-500/20'
+                        : 'border-slate-700/80 bg-slate-900/60 text-slate-300 hover:bg-slate-800 hover:text-white hover:border-slate-600'
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" />
