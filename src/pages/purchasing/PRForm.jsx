@@ -105,7 +105,7 @@ export default function PRForm() {
 
     // โหลดรายการจากใบเสนอราคาขายถ้ามีการส่งต่อมา (Quotation -> PR)
     const qId = params.get('quotation_id')
-    const shortfallOnly = params.get('shortfall_only') === '1'
+    const shortfallOnly = params.get('shortfall_only') !== '0'
     if (qId && !id && !loadedQuotationRef.current) {
       loadedQuotationRef.current = true
       Promise.all([

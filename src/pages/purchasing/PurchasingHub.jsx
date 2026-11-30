@@ -1403,7 +1403,7 @@ export default function PurchasingHub() {
                               type="button"
                               onClick={(e) => toggleDropdown(e, 'po', r)}
                               className="inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 p-1.5 text-slate-600 dark:text-slate-300 transition shadow-xs cursor-pointer"
-                              title="เปิดคำสั่งเพิ่มเติม (พิมพ์, แชร์, แก้ไข, จ่ายเงิน, ยกเลิก)"
+                              title="เปิดคำสั่งเพิ่มเติม (พิมพ์, แชร์, สร้างซ้ำ, แก้ไข, ยกเลิก)"
                             >
                               <MoreVertical className="h-3.5 w-3.5" />
                             </button>
@@ -3146,7 +3146,7 @@ export default function PurchasingHub() {
               <ul className="list-disc list-inside space-y-1 text-[11px] text-slate-600 dark:text-slate-400">
                 <li>สถานะของใบสั่งซื้อจะเปลี่ยนเป็น <strong>"ยกเลิก (Cancelled)"</strong></li>
                 <li>หากมีใบขอซื้อ (PR) เชื่อมอยู่ ระบบจะปลดล็อค PR ให้สามารถนำไปสั่งซื้อใหม่ได้</li>
-                <li>ไม่สามารถตรวจรับของหรือจ่ายเงินในใบสั่งซื้อนี้ได้อีกต่อไป</li>
+                <li>ไม่สามารถตรวจรับของหรือส่งต่อฝ่ายบัญชีในใบสั่งซื้อนี้ได้อีกต่อไป</li>
               </ul>
             </div>
 

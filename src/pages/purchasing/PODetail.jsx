@@ -598,22 +598,14 @@ export default function PODetail() {
                   )}
 
                   {po.status !== 'cancelled' && (
-                    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-bold rounded-full border whitespace-nowrap ${
-                      po.payment_status === 'ชำระครบแล้ว'
-                        ? 'bg-teal-500/20 text-teal-300 border-teal-400/30'
-                        : Number(po.deposit_paid_amount || 0) > 0 || po.payment_status === 'จ่ายมัดจำแล้ว'
-                        ? 'bg-amber-500/20 text-amber-300 border-amber-400/30'
-                        : 'bg-slate-500/20 text-slate-300 border-slate-400/30'
-                    }`}>
-                      <CreditCard className="h-3 w-3" />
-                      <span>
-                        {po.payment_status === 'ชำระครบแล้ว'
-                          ? 'การเงิน: ชำระครบแล้ว'
-                          : Number(po.deposit_paid_amount || 0) > 0 || po.payment_status === 'จ่ายมัดจำแล้ว'
-                          ? `การเงิน: จ่ายมัดจำแล้ว (ค้าง ${baht(po.remaining_amount || (Number(po.total_amount) - Number(po.deposit_paid_amount)))} บ.)`
-                          : `การเงิน: รอชำระเงิน (${baht(po.total_amount || 0)} บ.)`}
-                      </span>
-                    </span>
+                    <Link
+                      to="/accounting/ap"
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-bold rounded-full border border-sky-400/30 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25 transition whitespace-nowrap"
+                      title="โมดูลจัดซื้อไม่ยุ่งเกี่ยวกับการจ่ายเงิน · การชำระเงินดำเนินการที่ฝ่ายบัญชี (เจ้าหนี้ AP)"
+                    >
+                      <Building2 className="h-3 w-3 text-sky-400" />
+                      <span>ฝ่ายบัญชี (AP): {po.payment_status === 'ชำระครบแล้ว' ? 'ชำระครบแล้ว' : 'ส่งต่อตั้งหนี้รอชำระ'} →</span>
+                    </Link>
                   )}
 
                   {pr && (
@@ -1438,6 +1430,12 @@ export default function PODetail() {
                             มัดจำ {po.deposit_percent}% = <b>{baht(po.deposit_amount)} บาท</b> (คงเหลือ: {baht(po.remaining_amount)} บาท)
                           </div>
                         )}
+                      </div>
+                      <div className="pt-2 border-t border-slate-200/80 dark:border-slate-700/80 text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-1">
+                        <span>โมดูลจัดซื้อไม่ยุ่งเกี่ยวกับการชำระเงิน (การจ่ายเงินทั้งหมดดำเนินการที่ฝ่ายบัญชี)</span>
+                        <Link to="/accounting/ap" className="font-bold text-sky-700 dark:text-sky-400 hover:underline inline-flex items-center gap-0.5">
+                          <span>ไปที่รายงานเจ้าหนี้ (AP) →</span>
+                        </Link>
                       </div>
                     </div>
 

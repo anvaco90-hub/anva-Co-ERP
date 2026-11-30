@@ -14,7 +14,8 @@ import { getItemVendorHistory } from '../../lib/purchasingHistory'
 import { baht } from '../../lib/projects'
 import { calculateTaxBreakdown, inferPoTaxType, inferQuotationTaxType } from '../../lib/tax'
 import { buildPurchaseItemsFromQuotation, computeRemainingPrItems } from '../../lib/purchasingPricing'
-import { extractPrSourceQuotation } from '../../lib/salesFlowUtils'
+import { extractPrSourceQuotation, buildQuotationPoQuerySpecs } from '../../lib/salesFlowUtils'
+import { buildShortfallPrItems, summarizeQuotationPrCoverage } from '../../lib/quotationStockCheck'
 import { uploadQuotationFile, openFile } from '../../lib/files'
 import ItemsEditor from './ItemsEditor'
 import ItemProjectUsageModal from '../../components/ItemProjectUsageModal'
@@ -87,6 +88,7 @@ export default function POForm() {
   const [salesQuotationId, setSalesQuotationId] = useState('')
   const [salesQuotationNo, setSalesQuotationNo] = useState('')
   const [quotationPricingMeta, setQuotationPricingMeta] = useState(null)
+  const [quotationNotice, setQuotationNotice] = useState('')
   const [poPriceMode, setPoPriceMode] = useState('cost_baseline') // 'cost_baseline' | 'selling_ref'
   const [taxType, setTaxType] = useState('vat_excluded') // 'vat_excluded' (ราคาแยกภาษี +7% มาตรฐานจัดซื้อ) | 'vat_included' | 'vat_exempt'
   const [whtRate, setWhtRate] = useState('0') // '0' | '1' | '2' | '3' | '5'
@@ -195,13 +197,50 @@ export default function POForm() {
         setQuotationPricingMeta(meta)
         setPoPriceMode('cost_baseline')
 
-        if (qItems.length > 0) {
-          setItems(
-            buildPurchaseItemsFromQuotation({
-              ...meta,
-              mode: 'cost_baseline',
-            })
-          )
+        // ตรวจสอบสต็อกในคลัง และดึงเฉพาะส่วนที่ขาดจริง (shortfall = needed - inStock)
+        // เพื่อป้องกันการสั่งซื้อเกิน (เช่น ลูกค้าสั่ง 10 ในสโตร์มี 5 ก็สั่งแค่ 5)
+        const shortfallItems = buildShortfallPrItems({
+          ...meta,
+          mode: 'cost_baseline',
+        })
+
+        // ตรวจสอบ PO เดิมที่เคยออกไปแล้วสำหรับใบเสนอราคานี้ เพื่อไม่ให้สั่งซื้อซ้ำ
+        let existingPoItems = []
+        if (qt?.id) {
+          try {
+            const poSpecs = buildQuotationPoQuerySpecs(qt)
+            if (poSpecs.primaryOr) {
+              const { data: poRows } = await supabase
+                .from('purchase_orders')
+                .select('id, po_no, status')
+                .or(poSpecs.primaryOr)
+              const activePos = (poRows || []).filter((p) => p && p.status !== 'cancelled')
+              const poIds = activePos.map((p) => p.id).filter(Boolean)
+              if (poIds.length > 0) {
+                const { data: piRows } = await supabase
+                  .from('purchase_order_items')
+                  .select('*')
+                  .in('po_id', poIds)
+                existingPoItems = piRows || []
+              }
+            }
+          } catch (e) {
+            console.warn('POForm check existing POs notice:', e)
+          }
+        }
+
+        const coverage = summarizeQuotationPrCoverage(shortfallItems, existingPoItems)
+        const finalItems = coverage.uncoveredItems
+
+        if (finalItems.length > 0) {
+          setItems(finalItems)
+          setQuotationNotice(`ดึงเฉพาะสินค้าส่วนที่ขาดจากสต็อกสโตร์ (${finalItems.length} รายการ) เพื่อไม่ให้สั่งซื้อเกิน`)
+        } else if (shortfallItems.length === 0) {
+          setItems([{ ...EMPTY_ITEM }])
+          setQuotationNotice('สินค้าตามใบเสนอราคานี้มีสต็อกในสโตร์ครบถ้วนแล้ว ไม่ต้องสั่งซื้อเพิ่ม (สามารถเบิกจ่ายส่งมอบลูกค้าได้ทันที)')
+        } else {
+          setItems([{ ...EMPTY_ITEM }])
+          setQuotationNotice('สินค้าส่วนที่ขาดได้รับการเปิดสั่งซื้อ (PO) ครบถ้วนแล้ว ระบบล็อกไม่ให้สั่งซื้อซ้ำ')
         }
       })
     }
@@ -1256,7 +1295,7 @@ export default function POForm() {
                       onClick={() => {
                         setPoPriceMode('cost_baseline')
                         setItems(
-                          buildPurchaseItemsFromQuotation({
+                          buildShortfallPrItems({
                             ...quotationPricingMeta,
                             mode: 'cost_baseline',
                           })
@@ -1273,7 +1312,7 @@ export default function POForm() {
                       onClick={() => {
                         setPoPriceMode('selling_ref')
                         setItems(
-                          buildPurchaseItemsFromQuotation({
+                          buildShortfallPrItems({
                             ...quotationPricingMeta,
                             mode: 'selling_ref',
                           })
@@ -1291,6 +1330,13 @@ export default function POForm() {
               <p className="text-[11px] text-emerald-800/80 dark:text-emerald-300/80">
                 ระบุหรือปรับราคาซื้อจริงที่ตกลงกับร้านค้าในตารางด้านล่าง
               </p>
+            </div>
+          )}
+
+          {quotationNotice && (
+            <div className="rounded-xl border border-sky-300 dark:border-sky-800 bg-sky-50/80 dark:bg-sky-950/40 p-3 text-xs text-sky-900 dark:text-sky-200 flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-sky-600 shrink-0" />
+              <span className="font-medium">{quotationNotice}</span>
             </div>
           )}
 
@@ -1327,9 +1373,14 @@ export default function POForm() {
               {/* รูปแบบและเงื่อนไขการชำระเงิน (จัดซื้อกำหนดวิธีจ่าย ไม่ใช่หน้าตัดจ่ายเงินจริง) */}
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 p-4 space-y-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 dark:border-slate-700 pb-2">
-                  <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                    รูปแบบและเงื่อนไขการชำระเงิน (ว่าจะชำระอย่างไร)
-                  </span>
+                  <div>
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-100 block">
+                      รูปแบบและเงื่อนไขทางการค้า (ตกลงกับร้านค้า)
+                    </span>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                      * จัดซื้อกำหนดเงื่อนไขการค้าเท่านั้น — การจ่ายเงินจริงดำเนินการโดย «ฝ่ายบัญชีและการเงิน»
+                    </span>
+                  </div>
                   <div className="flex items-center gap-1 bg-white dark:bg-slate-900 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px]">
                     <button
                       type="button"

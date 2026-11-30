@@ -472,39 +472,25 @@ export default function ProcurementWorkflowStepper({
                 {stepStates.s4 === 'cancelled'
                   ? 'ยกเลิกแล้ว'
                   : stepStates.s4 === 'done'
-                  ? po?.payment_status === 'ชำระครบแล้ว'
-                    ? 'รับครบ · ชำระเงินครบแล้ว'
-                    : po?.deposit_type === 'deposit' || po?.payment_status === 'จ่ายมัดจำแล้ว'
-                    ? 'รับครบ · จ่ายมัดจำแล้ว'
-                    : po?.payment_type === 'credit'
-                    ? 'รับครบ · เครดิตเทอม'
-                    : 'รับของครบ · รอดำเนินการบัญชี'
+                  ? 'รับครบ · ปิดงานจัดซื้อแล้ว'
                   : 'ปลายทางจัดซื้อ'}
               </span>
             </div>
             <div className="font-bold text-slate-900 dark:text-white mt-2 text-xs">
-              4. ปิดงานจัดซื้อ &amp; ส่งต่อบัญชี
+              4. ปิดงานจัดซื้อ &amp; ส่งต่อฝ่ายบัญชี
             </div>
             <div className="text-[11px] font-mono mt-0.5 text-slate-700 dark:text-slate-300 font-semibold">
               {flow.isCancelled
                 ? 'เอกสารถูกยกเลิก'
                 : flow.isComplete
-                ? po?.payment_status === 'ชำระครบแล้ว'
-                  ? 'รับของครบ 100% · ชำระเงินครบถ้วนแล้ว'
-                  : po?.deposit_type === 'deposit' || po?.payment_status === 'จ่ายมัดจำแล้ว'
-                  ? `รับของครบ 100% · ชำระมัดจำแล้ว (รอชำระงวดคงเหลือ ${100 - Number(po.deposit_percent || 0)}%)`
-                  : po?.payment_type === 'credit'
-                  ? 'รับของครบ 100% · รอจ่ายตามรอบเครดิต'
-                  : 'รับครบ · ส่งข้อมูลฝ่ายบัญชีแล้ว'
+                ? 'รับของครบ 100% · ปิดงานจัดซื้อแล้ว (ส่งต่อฝ่ายบัญชีดูแลการจ่ายเงิน)'
                 : 'รอตรวจรับเข้าสโตร์ครบ'}
             </div>
             <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-1">
-              {mode === 'po'
-                ? `เงื่อนไขชำระ: ${paymentTypeShort}${po?.deposit_type === 'deposit' ? ` (มัดจำ ${po.deposit_percent || 0}%)` : ''} · จ่ายเงิน: ${po?.payment_status || 'รอชำระเงิน'}`
-                : 'บันทึกเอกสารภาษีซื้อและส่งต่อโมดูลบัญชี'}
+              จัดซื้อไม่ยุ่งเกี่ยวกับการจ่ายเงิน · การชำระเงินทุกกรณีดำเนินการที่โมดูลบัญชี (AP)
             </div>
           </div>
-          <div className="mt-3 pt-2 border-t border-slate-200/80 dark:border-slate-800 text-[11px]">
+          <div className="mt-3 pt-2 border-t border-slate-200/80 dark:border-slate-800 text-[11px] flex items-center justify-between">
             {mode === 'po' && onOpenAuditTab ? (
               <button
                 type="button"
@@ -516,7 +502,7 @@ export default function ProcurementWorkflowStepper({
                 } hover:underline font-bold flex items-center gap-1 cursor-pointer`}
               >
                 <ShieldCheck className="h-3 w-3" />
-                <span>{flow.isComplete ? 'ดูบันทึกประวัติ & Audit' : 'ดูบันทึกประวัติเอกสาร'}</span>
+                <span>{flow.isComplete ? 'ดูประวัติ & Audit' : 'ดูประวัติเอกสาร'}</span>
               </button>
             ) : flow.hasActivePo && primaryLinkedPo ? (
               <Link
@@ -529,6 +515,13 @@ export default function ProcurementWorkflowStepper({
             ) : (
               <span className="text-slate-400">{flow.currentStepLabel}</span>
             )}
+            <Link
+              to="/accounting/ap"
+              className="text-sky-700 dark:text-sky-400 hover:underline font-bold flex items-center gap-0.5"
+              title="การชำระเงินดำเนินการที่โมดูลบัญชี (รายงานเจ้าหนี้ AP)"
+            >
+              <span>ไปฝ่ายบัญชี (AP) →</span>
+            </Link>
           </div>
         </div>
       </div>
