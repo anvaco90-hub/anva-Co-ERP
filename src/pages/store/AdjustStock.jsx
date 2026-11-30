@@ -9,6 +9,7 @@ import { ensureStockAdjustmentAccounting } from '../../lib/storeAccounting'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import SearchableItemSelect from '../../components/SearchableItemSelect'
+import SearchableSelect from '../../components/SearchableSelect'
 import TableSortFilter from '../../components/TableSortFilter'
 import {
   RotateCcw,

@@ -6,6 +6,7 @@ import {
   createCreditNote,
   generateCreditNoteNo,
 } from '../../lib/creditNoteAccounting'
+import SearchableSelect from '../SearchableSelect'
 import {
   FileText,
   Package,
@@ -290,19 +291,18 @@ export default function CreditNoteModal({
                 </div>
               </div>
             ) : (
-              <select
-                required
+              <SearchableSelect
                 value={selectedInvoiceId}
-                onChange={(e) => setSelectedInvoiceId(e.target.value)}
-                className="w-full px-3 py-2 border border-steel-300 dark:border-slate-700 rounded-lg text-ink dark:text-white bg-white dark:bg-slate-800 font-medium"
-              >
-                <option value="">-- เลือกใบแจ้งหนี้ที่ต้องการลดหนี้ --</option>
-                {(invoicesList || []).map((inv) => (
-                  <option key={inv.id} value={inv.id}>
-                    {inv.invoice_no} - {inv.customers?.company_name || inv.customer_name || 'ลูกค้าทั่วไป'} (ยอด: {formatBaht(inv.total_amount)} / คงเหลือ: {formatBaht(inv.remaining_amount ?? inv.total_amount)})
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setSelectedInvoiceId(val)}
+                options={(invoicesList || []).map((inv) => ({
+                  value: inv.id,
+                  label: `${inv.invoice_no} · ${inv.customers?.company_name || inv.customer_name || 'ลูกค้าทั่วไป'}`,
+                  badge: inv.invoice_no,
+                  subLabel: `ยอดรวม: ${formatBaht(inv.total_amount)} | คงค้าง: ${formatBaht(inv.remaining_amount ?? inv.total_amount)}`,
+                  keywords: `${inv.invoice_no} ${inv.customers?.company_name || inv.customer_name || ''}`,
+                }))}
+                placeholder="พิมพ์ค้นหาเลขที่ใบแจ้งหนี้ หรือชื่อลูกค้า..."
+              />
             )}
           </div>
 

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { formatBaht, formatThaiDate } from '../../lib/accounting'
 import Pagination from '../../components/Pagination'
+import SearchableSelect from '../../components/SearchableSelect'
 import {
   BookOpen, Plus, CheckCircle2, Lock, AlertCircle, ChevronDown, ChevronRight,
   Search, Filter, RefreshCw, FileText, Check, Trash2, Calendar, Building2,
@@ -1093,35 +1094,41 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                   <label className="font-bold text-steel-700 dark:text-slate-300 block mb-1">
                     โครงการ (Project)
                   </label>
-                  <select
+                  <SearchableSelect
                     value={projectId}
-                    onChange={(e) => setProjectId(e.target.value)}
-                    className="w-full px-2.5 py-1.5 border border-steel-300 dark:border-slate-700 rounded-lg text-ink dark:text-white bg-white dark:bg-slate-800 focus:ring-1 focus:ring-sky-500"
-                  >
-                    <option value="">ส่วนกลางบริษัท (Overhead)</option>
-                    {projects.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        [{p.project_code}] {p.project_name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setProjectId(val)}
+                    options={[
+                      { value: '', label: 'ส่วนกลางบริษัท (Overhead)', badge: 'HQ' },
+                      ...projects.map((p) => ({
+                        value: p.id,
+                        label: p.project_name,
+                        badge: p.project_code,
+                        keywords: `${p.project_code} ${p.project_name}`,
+                      })),
+                    ]}
+                    placeholder="พิมพ์ค้นหาโครงการ..."
+                    size="sm"
+                  />
                 </div>
                 <div>
                   <label className="font-bold text-steel-700 dark:text-slate-300 block mb-1">
                     คู่ค้า / ผู้ติดต่อหลัก
                   </label>
-                  <select
+                  <SearchableSelect
                     value={contactId}
-                    onChange={(e) => setContactId(e.target.value)}
-                    className="w-full px-2.5 py-1.5 border border-steel-300 dark:border-slate-700 rounded-lg text-ink dark:text-white bg-white dark:bg-slate-800 focus:ring-1 focus:ring-sky-500"
-                  >
-                    <option value="">(ไม่ระบุคู่ค้าหลัก)</option>
-                    {contacts.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.company_name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setContactId(val)}
+                    options={[
+                      { value: '', label: '(ไม่ระบุคู่ค้าหลัก)' },
+                      ...contacts.map((c) => ({
+                        value: c.id,
+                        label: c.company_name,
+                        subLabel: c.contact_type || '',
+                        keywords: `${c.company_name} ${c.contact_type || ''}`,
+                      })),
+                    ]}
+                    placeholder="พิมพ์ค้นหาคู่ค้า..."
+                    size="sm"
+                  />
                 </div>
               </div>
             </div>
@@ -1250,17 +1257,19 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                       <label className="text-[10px] font-bold text-steel-500 block mb-0.5">
                         ผังบัญชีแยกประเภท *
                       </label>
-                      <select
+                      <SearchableSelect
                         value={line.account_id}
-                        onChange={(e) => handleLineChange(idx, 'account_id', e.target.value)}
-                        className="w-full px-2 py-1.5 text-xs border border-steel-300 dark:border-slate-600 rounded-lg font-semibold text-ink dark:text-white bg-white dark:bg-slate-800"
-                      >
-                        {coaList.map((acc) => (
-                          <option key={acc.id} value={acc.id}>
-                            {acc.account_code} - {acc.account_name_th}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(val) => handleLineChange(idx, 'account_id', val)}
+                        options={coaList.map((acc) => ({
+                          value: acc.id,
+                          label: acc.account_name_th,
+                          badge: acc.account_code,
+                          subLabel: acc.account_category || '',
+                          keywords: `${acc.account_code} ${acc.account_name_th}`,
+                        }))}
+                        placeholder="พิมพ์ค้นหารหัส/ชื่อบัญชี..."
+                        size="sm"
+                      />
                     </div>
 
                     {/* Contact */}
@@ -1268,18 +1277,21 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                       <label className="text-[10px] font-bold text-steel-500 block mb-0.5">
                         คู่ค้า / แผนก
                       </label>
-                      <select
+                      <SearchableSelect
                         value={line.contact_id}
-                        onChange={(e) => handleLineChange(idx, 'contact_id', e.target.value)}
-                        className="w-full px-2 py-1.5 text-xs border border-steel-300 dark:border-slate-600 rounded-lg text-steel-700 dark:text-slate-300 bg-white dark:bg-slate-800"
-                      >
-                        <option value="">(ไม่ระบุคู่ค้า)</option>
-                        {contacts.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.company_name}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(val) => handleLineChange(idx, 'contact_id', val)}
+                        options={[
+                          { value: '', label: '(ไม่ระบุคู่ค้า)' },
+                          ...contacts.map((c) => ({
+                            value: c.id,
+                            label: c.company_name,
+                            subLabel: c.contact_type || '',
+                            keywords: `${c.company_name} ${c.contact_type || ''}`,
+                          })),
+                        ]}
+                        placeholder="พิมพ์ค้นหาคู่ค้า..."
+                        size="sm"
+                      />
                     </div>
 
                     {/* Quantity & Unit (When Units Mode Active) */}

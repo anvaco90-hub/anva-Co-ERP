@@ -6,6 +6,7 @@ import { baht } from '../../lib/projects'
 import { uploadFile } from '../../lib/files'
 import ExpenseFormModal from './ExpenseFormModal'
 import Pagination from '../../components/Pagination'
+import SearchableSelect from '../../components/SearchableSelect'
 import {
   Plus,
   Search,
@@ -380,20 +381,22 @@ export default function ExpensesPage() {
             />
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-steel-500">โครงการ:</span>
-            <select
+          <div className="flex items-center gap-1.5 min-w-[240px]">
+            <span className="text-xs font-bold text-steel-700 shrink-0">โครงการ:</span>
+            <SearchableSelect
               value={selectedProject}
-              onChange={(e) => setSelectedProject(e.target.value)}
-              className="p-1.5 border border-steel-300 rounded-lg text-xs bg-white text-ink"
-            >
-              <option value="all">-- ทุกโครงการ (All Projects) --</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.project_code} - {p.project_name}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setSelectedProject(val)}
+              options={[
+                { value: 'all', label: '-- ทุกโครงการ (All Projects) --' },
+                ...projects.map((p) => ({
+                  value: p.id,
+                  label: p.project_name,
+                  badge: p.project_code,
+                  keywords: `${p.project_code} ${p.project_name}`,
+                })),
+              ]}
+              size="sm"
+            />
           </div>
         </div>
       </div>

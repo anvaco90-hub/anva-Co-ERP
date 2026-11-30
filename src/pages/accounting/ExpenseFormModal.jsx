@@ -20,6 +20,7 @@ import { ensureLegacyVendorId } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
 import { uploadFile } from '../../lib/files'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
+import SearchableSelect from '../../components/SearchableSelect'
 
 export const EXPENSE_ACCOUNTS = [
   { code: '5110-01', name: 'ต้นทุนวัสดุก่อสร้างและอุปกรณ์', category: 'Cost of Materials' },
@@ -525,18 +526,29 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="font-bold text-steel-700 block mb-1">ผู้รับเงิน / คู่ค้า (Vendor) *</label>
-              <select
+              <SearchableSelect
                 value={vendorId}
-                onChange={(e) => setVendorId(e.target.value)}
-                className="w-full px-3 py-2 border border-steel-300 rounded-lg text-ink focus:ring-2 focus:ring-sky-500 bg-white"
-              >
-                <option value="">-- เลือกจากทะเบียนผู้จำหน่าย --</option>
-                {vendors.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.vendor_name} ({v.vendor_code || 'คู่ค้า'})
-                  </option>
-                ))}
-              </select>
+                onChange={(val, opt) => {
+                  setVendorId(val)
+                  if (opt?.label) setVendorNameCustom('')
+                }}
+                options={[
+                  { value: '', label: '-- เลือกจากทะเบียนผู้จำหน่าย --' },
+                  ...vendors.map((v) => ({
+                    value: v.id,
+                    label: v.vendor_name,
+                    badge: v.vendor_code || 'คู่ค้า',
+                    keywords: `${v.vendor_name} ${v.vendor_code || ''}`,
+                  })),
+                ]}
+                placeholder="พิมพ์ค้นหาคู่ค้า หรือระบุชื่อเอง..."
+                allowCustom={true}
+                customPlaceholder="กด Enter เพื่อใช้ชื่อผู้รับเงินนี้"
+                onCustomChange={(customVal) => {
+                  setVendorId('')
+                  setVendorNameCustom(customVal)
+                }}
+              />
               {!vendorId && (
                 <input
                   type="text"
@@ -551,18 +563,20 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
               <label className="font-bold text-steel-700 block mb-1">
                 ศูนย์ต้นทุนโครงการ (Project Cost Center)
               </label>
-              <select
+              <SearchableSelect
                 value={projectId}
-                onChange={(e) => setProjectId(e.target.value)}
-                className="w-full px-3 py-2 border border-steel-300 rounded-lg text-ink focus:ring-2 focus:ring-sky-500 bg-white"
-              >
-                <option value="">ค่าใช้จ่ายส่วนกลางบริษัท (Overhead / General)</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.project_code} - {p.project_name}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setProjectId(val)}
+                options={[
+                  { value: '', label: 'ค่าใช้จ่ายส่วนกลางบริษัท (Overhead / General)', badge: 'HQ' },
+                  ...projects.map((p) => ({
+                    value: p.id,
+                    label: p.project_name,
+                    badge: p.project_code,
+                    keywords: `${p.project_code} ${p.project_name}`,
+                  })),
+                ]}
+                placeholder="พิมพ์ค้นหาโครงการ..."
+              />
               <span className="text-[10px] text-steel-500 mt-0.5 block">
                 เลือกโครงการเพื่อให้ต้นทุนสรุปเข้า Project P&L อัตโนมัติ
               </span>
@@ -573,17 +587,18 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-amber-50/50 rounded-xl border border-amber-200">
             <div>
               <label className="font-bold text-amber-900 block mb-1">หมวดบัญชี (Chart of Account) *</label>
-              <select
+              <SearchableSelect
                 value={accountCode}
-                onChange={(e) => setAccountCode(e.target.value)}
-                className="w-full px-3 py-2 border border-amber-300 rounded-lg text-ink focus:ring-2 focus:ring-amber-500 bg-white font-medium"
-              >
-                {EXPENSE_ACCOUNTS.map((acc) => (
-                  <option key={acc.code} value={acc.code}>
-                    {acc.code} - {acc.name}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setAccountCode(val)}
+                options={EXPENSE_ACCOUNTS.map((acc) => ({
+                  value: acc.code,
+                  label: acc.name,
+                  badge: acc.code,
+                  subLabel: acc.category,
+                  keywords: `${acc.code} ${acc.name} ${acc.category}`,
+                }))}
+                placeholder="พิมพ์ค้นหาหมวดบัญชี..."
+              />
             </div>
             <div className="flex flex-col justify-center">
               <label className="flex items-center gap-2 cursor-pointer font-bold text-ink">

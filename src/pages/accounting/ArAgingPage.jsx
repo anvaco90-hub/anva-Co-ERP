@@ -13,6 +13,7 @@ import {
   AlertCircle, CheckCircle2, ChevronRight, Check, X, Building2, Eye, Printer, ExternalLink, Receipt
 } from 'lucide-react'
 import CreditNoteModal from '../../components/accounting/CreditNoteModal'
+import SearchableSelect from '../../components/SearchableSelect'
 
 export default function ArAgingPage() {
   const today = new Date().toISOString().slice(0, 10)
@@ -308,20 +309,22 @@ export default function ArAgingPage() {
           </div>
 
           {/* Customer Selection */}
-          <div className="flex items-center gap-1.5 text-xs">
-            <span className="font-bold text-steel-700">ลูกค้า:</span>
-            <select
+          <div className="flex items-center gap-1.5 text-xs min-w-[240px]">
+            <span className="font-bold text-steel-700 shrink-0">ลูกค้า:</span>
+            <SearchableSelect
               value={selectedCustomerId}
-              onChange={(e) => setSelectedCustomerId(e.target.value)}
-              className="px-2.5 py-1.5 border border-steel-200 rounded-lg text-xs text-ink bg-white max-w-[200px]"
-            >
-              <option value="ALL">ทุกลูกค้า (All Customers)</option>
-              {customers.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.company_name}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setSelectedCustomerId(val)}
+              options={[
+                { value: 'ALL', label: 'ทุกลูกค้า (All Customers)' },
+                ...customers.map((c) => ({
+                  value: c.id,
+                  label: c.company_name,
+                  subLabel: c.tax_id || '',
+                  keywords: `${c.company_name} ${c.tax_id || ''}`,
+                })),
+              ]}
+              size="sm"
+            />
           </div>
 
           {/* Checkbox */}
@@ -661,19 +664,17 @@ function ArOpeningBalanceModal({ isOpen, onClose, onSuccess, customers = [] }) {
         <form onSubmit={handleSubmit} className="mt-4 space-y-3.5 text-xs">
           <div>
             <label className="font-bold text-steel-700 block mb-1">เลือกลูกค้า (Customer) *</label>
-            <select
-              required
+            <SearchableSelect
               value={customerId}
-              onChange={(e) => setCustomerId(e.target.value)}
-              className="w-full px-3 py-2 border border-steel-300 rounded-lg text-ink focus:ring-1 focus:ring-sky-500 bg-white"
-            >
-              <option value="">-- เลือกลูกค้า --</option>
-              {customers.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.company_name}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setCustomerId(val)}
+              options={customers.map((c) => ({
+                value: c.id,
+                label: c.company_name,
+                subLabel: c.tax_id || '',
+                keywords: `${c.company_name} ${c.tax_id || ''}`,
+              }))}
+              placeholder="พิมพ์ค้นหาชื่อลูกค้า หรือเลขผู้เสียภาษี..."
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -866,19 +867,17 @@ function ArCreateInvoiceModal({ isOpen, onClose, onSuccess, customers = [], proj
         <form onSubmit={handleSubmit} className="mt-4 space-y-3.5 text-xs">
           <div>
             <label className="font-bold text-steel-700 block mb-1">เลือกลูกค้า (Customer) *</label>
-            <select
-              required
+            <SearchableSelect
               value={customerId}
-              onChange={(e) => setCustomerId(e.target.value)}
-              className="w-full px-3 py-2 border border-steel-300 rounded-lg text-ink focus:ring-1 focus:ring-sky-500 bg-white"
-            >
-              <option value="">-- เลือกลูกค้า --</option>
-              {customers.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.company_name}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setCustomerId(val)}
+              options={customers.map((c) => ({
+                value: c.id,
+                label: c.company_name,
+                subLabel: c.tax_id || '',
+                keywords: `${c.company_name} ${c.tax_id || ''}`,
+              }))}
+              placeholder="พิมพ์ค้นหาชื่อลูกค้า หรือเลขผู้เสียภาษี..."
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -894,18 +893,20 @@ function ArCreateInvoiceModal({ isOpen, onClose, onSuccess, customers = [], proj
             </div>
             <div>
               <label className="font-bold text-steel-700 block mb-1">โครงการ (Project)</label>
-              <select
+              <SearchableSelect
                 value={projectId}
-                onChange={(e) => setProjectId(e.target.value)}
-                className="w-full px-3 py-2 border border-steel-300 rounded-lg text-ink focus:ring-1 focus:ring-sky-500 bg-white"
-              >
-                <option value="">-- ไม่ระบุโครงการ --</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.project_code} - {p.project_name}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setProjectId(val)}
+                options={[
+                  { value: '', label: '-- ไม่ระบุโครงการ --' },
+                  ...projects.map((p) => ({
+                    value: p.id,
+                    label: p.project_name,
+                    badge: p.project_code,
+                    keywords: `${p.project_code} ${p.project_name}`,
+                  })),
+                ]}
+                placeholder="พิมพ์ค้นหาโครงการ..."
+              />
             </div>
           </div>
 
