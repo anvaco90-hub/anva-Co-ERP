@@ -18,15 +18,23 @@ import {
   ArrowLeft,
   FileSpreadsheet,
   Trash2,
+  Users,
+  MapPin,
+  FolderGit2,
 } from 'lucide-react'
 
 const EMPTY_LINE = { item_id: '', quantity: '' }
 
 const TARGET_OPTIONS = [
   {
+    id: 'customer',
+    label: 'งานขาย / ส่งให้ลูกค้า (Sales Delivery)',
+    desc: 'เบิกสินค้าส่งมอบให้ลูกค้าโดยตรงตามใบเสนอราคา (ไม่ต้องเลือกโครงการ)',
+  },
+  {
     id: 'project',
     label: 'โครงการ (Project)',
-    desc: 'เบิกเข้าโครงการโซล่าเซลล์ (คิดเป็นต้นทุนโครงการ)',
+    desc: 'เบิกเข้าโครงการติดตั้ง (คิดเป็นต้นทุนโครงการ)',
   },
   {
     id: 'office',
@@ -41,6 +49,7 @@ const TARGET_OPTIONS = [
 ]
 
 const ISSUE_REASONS = [
+  { id: 'ขายสินค้า / ส่งมอบให้ลูกค้า', label: 'ขายสินค้า / ส่งมอบให้ลูกค้า', icon: '' },
   { id: 'ตัดวัสดุไปใช้', label: 'ตัดวัสดุไปใช้', icon: '' },
   { id: 'ปรับจำนวนสินค้าจากการนับ', label: 'ปรับจำนวนสินค้าจากการนับ', icon: '' },
   { id: 'สินค้าสูญหาย', label: 'สินค้าสูญหาย', icon: '' },
@@ -63,10 +72,12 @@ export default function IssueForm() {
   const [errors, setErrors] = useState({})
   const [showLineErrors, setShowLineErrors] = useState(false)
 
-  // ปลายทางการเบิก (โครงการ / ออฟฟิศ / หน้างาน)
+  // ปลายทางการเบิก (ลูกค้า / โครงการ / ออฟฟิศ / หน้างาน)
   const [targetType, setTargetType] = useState('project')
   const [projectId, setProjectId] = useState('')
   const [targetLocation, setTargetLocation] = useState('')
+  const [customerName, setCustomerName] = useState('')
+  const [linkedQuotation, setLinkedQuotation] = useState(null)
 
   // วัตถุประสงค์ / เหตุผลในการเบิก
   const [issueReason, setIssueReason] = useState('ตัดวัสดุไปใช้')
@@ -77,6 +88,7 @@ export default function IssueForm() {
     const initialQtyParam = queryParams.get('qty') || queryParams.get('quantity')
     const initialProjectId = queryParams.get('project') || queryParams.get('project_id')
     const initialQuotationId = queryParams.get('quotation_id')
+    const initialTarget = queryParams.get('target')
 
     Promise.all([
       supabase
@@ -95,7 +107,10 @@ export default function IssueForm() {
       const fetchedItems = iRes.data ?? []
       setItems(fetchedItems)
 
-      if (initialProjectId && fetchedProjects.some((pr) => pr.id === initialProjectId)) {
+      if (initialTarget === 'customer') {
+        setTargetType('customer')
+        setIssueReason('ขายสินค้า / ส่งมอบให้ลูกค้า')
+      } else if (initialProjectId && fetchedProjects.some((pr) => pr.id === initialProjectId)) {
         setTargetType('project')
         setProjectId(initialProjectId)
       }
@@ -110,22 +125,39 @@ export default function IssueForm() {
         }
       } else if (initialQuotationId) {
         const [qtRes, qItemsRes] = await Promise.all([
-          supabase.from('quotations').select('id, quotation_no, project_id').eq('id', initialQuotationId).maybeSingle(),
-          supabase.from('quotation_items').select('*').eq('quotation_id', initialQuotationId).order('id', { ascending: true }),
+          supabase
+            .from('quotations')
+            .select('id, quotation_no, project_id, customer_name')
+            .eq('id', initialQuotationId)
+            .maybeSingle(),
+          supabase
+            .from('quotation_items')
+            .select('*')
+            .eq('quotation_id', initialQuotationId)
+            .order('id', { ascending: true }),
         ])
         const qt = qtRes.data
+        setLinkedQuotation(qt)
         const issuableLines = buildIssuableStockLines(qItemsRes.data || [], fetchedItems).filter((line) =>
           fetchedItems.some((inv) => inv.id === line.item_id)
         )
         if (issuableLines.length > 0) {
           setLines(issuableLines)
         }
-        if (!initialProjectId && qt?.project_id && fetchedProjects.some((pr) => pr.id === qt.project_id)) {
-          setTargetType('project')
-          setProjectId(qt.project_id)
+
+        // เมื่อมาจากใบเสนอราคา ให้เป็นงานขายส่งให้ลูกค้าทันที (ไม่ต้องบังคับเลือกโครงการ)
+        setTargetType('customer')
+        setIssueReason('ขายสินค้า / ส่งมอบให้ลูกค้า')
+
+        if (qt?.customer_name) {
+          setCustomerName(qt.customer_name)
+          setTargetLocation(`ส่งมอบลูกค้า: ${qt.customer_name}`)
         }
         if (qt?.quotation_no) {
-          setNotes((prev) => prev || `เบิกวัสดุตามใบเสนอราคา ${qt.quotation_no}`)
+          setNotes((prev) => prev || `เบิกสินค้าส่งมอบลูกค้า ${qt.customer_name || ''} ตามใบเสนอราคา ${qt.quotation_no}`.trim())
+        }
+        if (qt?.project_id) {
+          setProjectId(qt.project_id)
         }
       }
     })
@@ -153,6 +185,8 @@ export default function IssueForm() {
       newErrors.projectId = 'กรุณาค้นหาและเลือกโครงการปลายทาง'
     } else if (targetType === 'site' && !targetLocation.trim()) {
       newErrors.targetLocation = 'กรุณาระบุชื่อหน้างานหรือสถานที่'
+    } else if (targetType === 'customer' && !customerName.trim() && !targetLocation.trim()) {
+      newErrors.customerName = 'กรุณาระบุชื่อลูกค้าหรือผู้รับสินค้า'
     }
 
     const hasEmptyItem = lines.some((l) => !l.item_id)
@@ -185,7 +219,10 @@ export default function IssueForm() {
     }))
 
     let targetSummary = ''
-    if (targetType === 'project') {
+    if (targetType === 'customer') {
+      const cust = customerName.trim() || targetLocation.trim() || 'ลูกค้า'
+      targetSummary = `งานขายส่งมอบลูกค้า (${cust})${linkedQuotation?.quotation_no ? ` [QT: ${linkedQuotation.quotation_no}]` : ''}`
+    } else if (targetType === 'project') {
       const proj = projects.find((p) => p.id === projectId)
       targetSummary = `โครงการ ${proj?.project_code || ''} ${proj?.project_name || ''}`
     } else if (targetType === 'office') {
@@ -195,21 +232,28 @@ export default function IssueForm() {
     }
 
     const formattedNotes = `[ปลายทาง: ${targetSummary} | เหตุผล: ${issueReason}] ${notes.trim()}`.trim()
+    const targetLocToSave = targetType === 'customer'
+      ? (customerName.trim() || targetLocation.trim() || null)
+      : (targetLocation.trim() || null)
+
+    const effectiveProjId = targetType === 'project'
+      ? projectId
+      : (targetType === 'customer' && projectId ? projectId : null)
 
     // เรียก confirm_stock_issue
     const { data: rpcIssueId, error: rpcErr } = await supabase.rpc('confirm_stock_issue', {
-      p_project_id: targetType === 'project' ? projectId : null,
+      p_project_id: effectiveProjId,
       p_items: payload,
       p_notes: formattedNotes,
       p_issue_target: targetType,
       p_issue_reason: issueReason,
-      p_target_location: targetLocation.trim() || null,
+      p_target_location: targetLocToSave,
     })
 
     let createdIssueId = rpcIssueId || null
     if (rpcErr) {
       const { data: fbIssueId, error: fallbackErr } = await supabase.rpc('confirm_stock_issue', {
-        p_project_id: targetType === 'project' ? projectId : null,
+        p_project_id: effectiveProjId,
         p_items: payload,
         p_notes: formattedNotes,
       })
@@ -224,7 +268,7 @@ export default function IssueForm() {
 
     await ensureStockIssueAccounting({
       issueId: createdIssueId,
-      projectId: targetType === 'project' ? projectId : null,
+      projectId: effectiveProjId,
       issueTarget: targetType,
       lines: payload,
       itemsMap: byId,
@@ -299,7 +343,7 @@ export default function IssueForm() {
             <span>1. เลือกปลายทางที่จะนำของไปใช้ *</span>
           </span>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {TARGET_OPTIONS.map((opt) => {
               const isSelected = targetType === opt.id
               return (
@@ -310,6 +354,7 @@ export default function IssueForm() {
                     setTargetType(opt.id)
                     if (errors.projectId) setErrors((prev) => ({ ...prev, projectId: '' }))
                     if (errors.targetLocation) setErrors((prev) => ({ ...prev, targetLocation: '' }))
+                    if (errors.customerName) setErrors((prev) => ({ ...prev, customerName: '' }))
                   }}
                   className={`rounded-xl p-3.5 text-left transition border cursor-pointer ${
                     isSelected
@@ -334,7 +379,50 @@ export default function IssueForm() {
           </div>
 
           {/* Dynamic Input Based on Target Type */}
-          {targetType === 'project' ? (
+          {targetType === 'customer' ? (
+            <div className="pt-2 space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  ชื่อลูกค้า / ผู้รับสินค้า (งานขายตรง ไม่ต้องเลือกโครงการ) *
+                </label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    placeholder="เช่น บจก. พลังงานไทย, คุณสมชาย (ลูกค้าทั่วไป/หน้าร้าน)"
+                    className={fieldErrorClass(errors.customerName, 'input text-xs sm:text-sm pl-9')}
+                    value={customerName}
+                    onChange={(e) => {
+                      setCustomerName(e.target.value)
+                      if (errors.customerName) setErrors((prev) => ({ ...prev, customerName: '' }))
+                    }}
+                  />
+                  <Users className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                </div>
+                <FieldError error={errors.customerName} />
+              </div>
+
+              {linkedQuotation && (
+                <div className="flex items-center gap-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 p-3 text-xs text-emerald-900 dark:text-emerald-200">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                  <div>
+                    <span>เชื่อมโยงใบเสนอราคา: <b>{linkedQuotation.quotation_no}</b></span>
+                    {linkedQuotation.customer_name && (
+                      <span className="ml-2 text-emerald-700 dark:text-emerald-400 font-medium">
+                        (ลูกค้า: {linkedQuotation.customer_name})
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div className="rounded-lg bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/80 p-2.5 text-[11px] text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                <span>
+                  <b>งานขายตรงส่งให้ลูกค้า:</b> ระบบจะตัดสต็อกสโตร์ (Stock-Out) และบันทึกเป็นต้นทุนขายส่งมอบให้ลูกค้าทันที <b>ไม่ต้องระบุโครงการ</b>
+                </span>
+              </div>
+            </div>
+          ) : targetType === 'project' ? (
             <div className="pt-2">
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                 ค้นหาและเลือกโครงการปลายทาง *

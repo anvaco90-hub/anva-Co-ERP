@@ -866,7 +866,7 @@ export default function QuotationDetail() {
                   {stockSummary.issuableCount > 0 && userCanIssueStock && (
                     <>
                       <Link
-                        to={`/store/issue/new?quotation_id=${quotation.id}${quotation.project_id ? `&project_id=${quotation.project_id}` : ''}`}
+                        to={`/store/issue/new?quotation_id=${quotation.id}&target=customer${quotation.project_id ? `&project_id=${quotation.project_id}` : ''}`}
                         className="text-emerald-700 dark:text-emerald-400 hover:underline text-[11px] font-bold flex items-center gap-1"
                       >
                         <ArrowUpFromLine className="h-3 w-3" />
@@ -1358,7 +1358,7 @@ export default function QuotationDetail() {
                   {canOpenPr ? (
                     stockSummary.issuableCount > 0 && userCanIssueStock ? (
                       <Link
-                        to={`/store/issue/new?quotation_id=${quotation.id}${quotation.project_id ? `&project_id=${quotation.project_id}` : ''}`}
+                        to={`/store/issue/new?quotation_id=${quotation.id}&target=customer${quotation.project_id ? `&project_id=${quotation.project_id}` : ''}`}
                         className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 text-xs font-bold shadow-2xs transition"
                       >
                         <ArrowUpFromLine className="h-3.5 w-3.5" />
@@ -1495,7 +1495,7 @@ export default function QuotationDetail() {
                 const stock = stockRows[idx]
                 const projectQuery = quotation.project_id ? `&project_id=${quotation.project_id}` : ''
                 const issueUrl = stock?.itemId
-                  ? `/store/issue/new?item_id=${stock.itemId}&qty=${Math.max(1, Math.floor(stock.issueQty || 0))}&quotation_id=${quotation.id}${projectQuery}`
+                  ? `/store/issue/new?item_id=${stock.itemId}&qty=${Math.max(1, Math.floor(stock.issueQty || 0))}&quotation_id=${quotation.id}&target=customer${projectQuery}`
                   : ''
                 const prShortfallUrl = `/purchasing/pr/new?quotation_id=${quotation.id}&shortfall_only=1`
 
