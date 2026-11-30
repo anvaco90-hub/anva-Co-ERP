@@ -10,8 +10,9 @@ import {
 import { formatBaht, formatThaiDate, calculateAging, exportToCSV } from '../../lib/accounting'
 import {
   Users, Calendar, Filter, Search, Download, Plus, RefreshCw, FileText,
-  AlertCircle, CheckCircle2, ChevronRight, Check, X, Building2, Eye, Printer, ExternalLink
+  AlertCircle, CheckCircle2, ChevronRight, Check, X, Building2, Eye, Printer, ExternalLink, Receipt
 } from 'lucide-react'
+import CreditNoteModal from '../../components/accounting/CreditNoteModal'
 
 export default function ArAgingPage() {
   const today = new Date().toISOString().slice(0, 10)
@@ -30,6 +31,8 @@ export default function ArAgingPage() {
   const [loading, setLoading] = useState(true)
   const [showOpeningModal, setShowOpeningModal] = useState(false)
   const [showInvoiceModal, setShowInvoiceModal] = useState(false)
+  const [showCreditNoteModal, setShowCreditNoteModal] = useState(false)
+  const [targetCnInvoice, setTargetCnInvoice] = useState(null)
   const [toastMsg, setToastMsg] = useState({ text: '', type: '' })
   const [selectedArDetail, setSelectedArDetail] = useState(null)
 
@@ -200,6 +203,16 @@ export default function ArAgingPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            onClick={() => {
+              setTargetCnInvoice(null)
+              setShowCreditNoteModal(true)
+            }}
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-rose-700 text-white rounded-lg text-xs font-bold hover:bg-rose-800 shadow transition cursor-pointer"
+          >
+            <Receipt className="h-3.5 w-3.5" />
+            ออกใบลดหนี้ (Credit Note)
+          </button>
           <button
             onClick={() => setShowInvoiceModal(true)}
             className="flex items-center gap-1.5 px-3.5 py-2 bg-sky-700 text-white rounded-lg text-xs font-bold hover:bg-sky-800 shadow transition"
@@ -432,15 +445,29 @@ export default function ArAgingPage() {
                       {formatBaht(row.outstanding)}
                     </td>
                     <td className="px-3 py-2.5 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedArDetail(row)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-sky-700 bg-sky-50 hover:bg-sky-100 rounded-lg border border-sky-200 transition"
-                        title="ดูรายละเอียดลูกหนี้"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>รายละเอียด</span>
-                      </button>
+                      <div className="flex items-center justify-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedArDetail(row)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-sky-700 bg-sky-50 hover:bg-sky-100 rounded-lg border border-sky-200 transition cursor-pointer"
+                          title="ดูรายละเอียดลูกหนี้"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>รายละเอียด</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTargetCnInvoice(row)
+                            setShowCreditNoteModal(true)
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg border border-rose-200 transition cursor-pointer"
+                          title="ออกใบลดหนี้ / ใบกำกับภาษี"
+                        >
+                          <Receipt className="w-3.5 h-3.5" />
+                          <span>ใบลดหนี้</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -484,6 +511,33 @@ export default function ArAgingPage() {
         <ArDetailModal
           row={selectedArDetail}
           onClose={() => setSelectedArDetail(null)}
+          onOpenCreditNote={() => {
+            setTargetCnInvoice(selectedArDetail)
+            setShowCreditNoteModal(true)
+            setSelectedArDetail(null)
+          }}
+        />
+      )}
+
+      {/* Credit Note Modal */}
+      {showCreditNoteModal && (
+        <CreditNoteModal
+          isOpen={showCreditNoteModal}
+          onClose={() => {
+            setShowCreditNoteModal(false)
+            setTargetCnInvoice(null)
+          }}
+          onSuccess={(res) => {
+            setShowCreditNoteModal(false)
+            setTargetCnInvoice(null)
+            loadData()
+            setToastMsg({
+              text: `ออกใบลดหนี้ ${res?.creditNoteNo || ''} และปรับปรุงบัญชี / ภาษีขาย เรียบร้อยแล้ว`,
+              type: 'success',
+            })
+          }}
+          targetInvoice={targetCnInvoice}
+          invoicesList={invoices}
         />
       )}
 
@@ -956,7 +1010,7 @@ function ArCreateInvoiceModal({ isOpen, onClose, onSuccess, customers = [], proj
   )
 }
 
-function ArDetailModal({ row, onClose }) {
+function ArDetailModal({ row, onClose, onOpenCreditNote }) {
   if (!row) return null
 
   const isOverdue = row.diffDays > 0
@@ -1084,7 +1138,19 @@ function ArDetailModal({ row, onClose }) {
         </div>
 
         {/* Modal Footer */}
-        <div className="px-6 py-3 bg-steel-50 dark:bg-slate-800/80 border-t border-steel-200 dark:border-slate-700 flex items-center justify-end">
+        <div className="px-6 py-3 bg-steel-50 dark:bg-slate-800/80 border-t border-steel-200 dark:border-slate-700 flex items-center justify-between">
+          <div>
+            {onOpenCreditNote && (
+              <button
+                type="button"
+                onClick={onOpenCreditNote}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-rose-700 hover:bg-rose-800 rounded-lg shadow transition cursor-pointer"
+              >
+                <Receipt className="w-3.5 h-3.5" />
+                <span>ออกใบลดหนี้ (Credit Note)</span>
+              </button>
+            )}
+          </div>
           <button
             type="button"
             onClick={onClose}

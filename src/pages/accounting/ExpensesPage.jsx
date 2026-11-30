@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
+import { uploadFile } from '../../lib/files'
 import ExpenseFormModal from './ExpenseFormModal'
 import Pagination from '../../components/Pagination'
 import {
@@ -22,6 +23,9 @@ import {
   Receipt,
   User,
   CreditCard,
+  Paperclip,
+  Upload,
+  Download,
 } from 'lucide-react'
 
 export default function ExpensesPage() {
@@ -46,6 +50,7 @@ export default function ExpensesPage() {
   const [reimburseBank, setReimburseBank] = useState('1110-02')
   const [reimburseDate, setReimburseDate] = useState(new Date().toISOString().slice(0, 10))
   const [reimburseSlip, setReimburseSlip] = useState('')
+  const [reimburseFile, setReimburseFile] = useState(null)
   const [reimbursing, setReimbursing] = useState(false)
 
   const loadData = useCallback(async () => {
@@ -101,6 +106,18 @@ export default function ExpensesPage() {
       const pvNo = `PV-REIMB${dateCompact}${Math.floor(1000 + Math.random() * 9000)}`
       const jvNo = `PAY${dateCompact}${Math.floor(1000 + Math.random() * 9000)}`
 
+      // 0. อัปโหลดไฟล์สลิปหลักฐานการโอนคืน (ถ้ามี)
+      let uploadedSlipUrl = null
+      if (reimburseFile) {
+        try {
+          const upRes = await uploadFile(reimburseFile, 'delivery-notes')
+          uploadedSlipUrl = upRes?.r2Key || upRes?.name || reimburseFile.name
+        } catch (upErr) {
+          console.warn('Reimburse file upload fallback:', upErr)
+          uploadedSlipUrl = reimburseFile.name
+        }
+      }
+
       // 1. สร้างสมุดรายวันตัดเงินคืนพนักงาน: Dr. 2160-01 (ค่าใช้จ่ายค้างจ่าย/เงินทดรอง) / Cr. บัญชีบริษัท
       const { data: coaRows } = await supabase
         .from('chart_of_accounts')
@@ -119,7 +136,7 @@ export default function ExpensesPage() {
           reference_type: 'PAY',
           reference_id: exp.id,
           project_id: exp.project_id || null,
-          description: `โอนคืนเงินสำรองจ่ายค่าใช้จ่าย ${exp.expense_no} ให้แก่ ${exp.advance_payer_name || 'ผู้สำรองจ่าย'} [${pvNo}]`,
+          description: `โอนคืนเงินสำรองจ่ายค่าใช้จ่าย ${exp.expense_no} ให้แก่ ${exp.advance_payer_name || 'ผู้สำรองจ่าย'} [${pvNo}]${reimburseFile ? ` [สลิป: ${reimburseFile.name}]` : ''}`,
           accounting_status: 'อนุมัติแล้ว',
         })
         .select()
@@ -156,24 +173,42 @@ export default function ExpensesPage() {
         amount_paid: netPay,
         payment_date: dateStr,
         company_bank_account: reimburseBank,
-        slip_reference_no: reimburseSlip || null,
+        slip_reference_no: reimburseSlip || uploadedSlipUrl || null,
+        attachment_url: uploadedSlipUrl || null,
+        attachment_name: reimburseFile?.name || null,
         notes: `โอนเงินคืนสำรองจ่ายให้แก่ ${exp.advance_payer_name || 'ผู้สำรองจ่าย'}`,
         journal_entry_id: jv?.id || null,
       })
 
-      // 3. อัปเดตสถานะ expenses
-      await supabase
-        .from('expenses')
-        .update({
-          status: 'จ่ายเงินแล้ว',
-          reimbursement_status: 'คืนเงินแล้ว',
-          reimbursement_date: dateStr,
-          accounting_status: 'อนุมัติแล้ว',
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', exp.id)
+      // 3. อัปเดตสถานะ expenses แบบ Self-healing
+      let expUpdatePayload = {
+        status: 'จ่ายเงินแล้ว',
+        reimbursement_status: 'คืนเงินแล้ว',
+        reimbursement_date: dateStr,
+        accounting_status: 'อนุมัติแล้ว',
+        reimbursement_slip_url: uploadedSlipUrl || null,
+        updated_at: new Date().toISOString(),
+      }
+
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const { error: upErr } = await supabase
+          .from('expenses')
+          .update(expUpdatePayload)
+          .eq('id', exp.id)
+
+        if (!upErr) break
+        const colMatch =
+          upErr?.message?.match(/column "(.*?)" of relation "expenses" does not exist/i) ||
+          upErr?.message?.match(/Could not find the '(.*?)' column of 'expenses'/i)
+        if (colMatch && colMatch[1]) {
+          delete expUpdatePayload[colMatch[1]]
+          continue
+        }
+        break
+      }
 
       setReimburseTarget(null)
+      setReimburseFile(null)
       loadData()
     } catch (err) {
       console.error('Error reimbursing expense:', err)
@@ -569,11 +604,12 @@ export default function ExpensesPage() {
       {/* Modal โอนเงินคืนสำรองจ่าย (Reimbursement Modal) */}
       {reimburseTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl border border-steel-200 animate-in fade-in zoom-in duration-150 text-xs">
-            <div className="flex items-center justify-between border-b border-steel-200 pb-2.5">
-              <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-100 text-amber-800 font-bold">
-                  </span>
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl border border-steel-200 animate-in fade-in zoom-in duration-150 text-xs space-y-4">
+            <div className="flex items-center justify-between border-b border-steel-200 pb-3">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-amber-800 font-bold">
+                  <ArrowRightLeft className="h-5 w-5" />
+                </span>
                 <div>
                   <h3 className="font-bold text-ink text-sm">
                     โอนเงินคืนสำรองจ่าย (Reimburse Staff)
@@ -583,34 +619,40 @@ export default function ExpensesPage() {
                   </p>
                 </div>
               </div>
-              <button onClick={() => setReimburseTarget(null)} className="text-steel-400 hover:text-steel-600">
-                
+              <button
+                onClick={() => {
+                  setReimburseTarget(null)
+                  setReimburseFile(null)
+                }}
+                className="text-steel-400 hover:text-steel-600 rounded-lg p-1 transition cursor-pointer"
+              >
+                <X className="h-5 w-5" />
               </button>
             </div>
 
             <form onSubmit={handleConfirmReimburse} className="mt-3.5 space-y-3">
               <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 flex justify-between items-center">
-                <span className="text-amber-900 font-medium">ยอดเงินที่ต้องโอนคืนพนักงาน:</span>
+                <span className="text-amber-900 font-medium text-xs">ยอดเงินที่ต้องโอนคืนพนักงาน:</span>
                 <span className="text-base font-black text-amber-950 font-mono">
                   {baht(Number(reimburseTarget.total_amount) - Number(reimburseTarget.wht_amount || 0))} บาท
                 </span>
               </div>
 
               <div>
-                <label className="font-bold text-steel-700 block mb-1">
+                <label className="font-bold text-steel-700 block mb-1 text-xs">
                   เลือกบัญชีธนาคารบริษัทที่ใช้โอนคืน *
                 </label>
                 <select
                   value={reimburseBank}
                   onChange={(e) => setReimburseBank(e.target.value)}
-                  className="w-full p-2 border border-steel-300 rounded-lg bg-white font-medium"
+                  className="w-full p-2 border border-steel-300 rounded-lg bg-white font-medium text-xs"
                 >
                   <option value="1110-02">ธ.กสิกรไทย 045-8-12345-6 บจก. แอนวา แอนด์ โค (1110-02)</option>
                   <option value="1110-03">ธ.ไทยพาณิชย์ 123-4-56789-0 บจก. แอนวา แอนด์ โค (1110-03)</option>
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-2 gap-2.5 text-xs">
                 <div>
                   <label className="font-bold text-steel-700 block mb-1">วันที่โอนคืน *</label>
                   <input
@@ -618,7 +660,7 @@ export default function ExpensesPage() {
                     required
                     value={reimburseDate}
                     onChange={(e) => setReimburseDate(e.target.value)}
-                    className="w-full p-2 border border-steel-300 rounded-lg bg-white"
+                    className="w-full p-2 border border-steel-300 rounded-lg bg-white text-xs font-semibold"
                   />
                 </div>
 
@@ -629,30 +671,77 @@ export default function ExpensesPage() {
                     placeholder="เช่น #KBANK-991204"
                     value={reimburseSlip}
                     onChange={(e) => setReimburseSlip(e.target.value)}
-                    className="w-full p-2 border border-steel-300 rounded-lg bg-white font-mono"
+                    className="w-full p-2 border border-steel-300 rounded-lg bg-white font-mono text-xs"
                   />
                 </div>
               </div>
 
-              <div className="p-2.5 bg-steel-100 rounded-lg text-steel-600 text-[11px]">
+              {/* แนบสลิปการโอนเงินคืน */}
+              <div className="space-y-1">
+                <label className="font-bold text-steel-700 block text-xs flex items-center justify-between">
+                  <span className="flex items-center gap-1.5">
+                    <Paperclip className="h-3.5 w-3.5 text-steel-500" />
+                    <span>แนบสลิปการโอนเงินคืนพนักงาน</span>
+                  </span>
+                  <span className="text-[10px] text-steel-400 font-normal">JPG, PNG, PDF</span>
+                </label>
+
+                {reimburseFile ? (
+                  <div className="flex items-center justify-between p-2 rounded-lg bg-amber-50 border border-amber-300 shadow-2xs">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Paperclip className="h-4 w-4 text-amber-700 shrink-0" />
+                      <span className="font-bold text-xs text-amber-950 truncate">{reimburseFile.name}</span>
+                      <span className="text-[10px] text-amber-700">({(reimburseFile.size / 1024).toFixed(0)} KB)</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setReimburseFile(null)}
+                      className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <label className="flex items-center justify-center gap-2 p-2.5 rounded-lg border border-dashed border-steel-300 hover:border-amber-400 hover:bg-amber-50/30 bg-white transition cursor-pointer">
+                    <Upload className="h-3.5 w-3.5 text-steel-400" />
+                    <span className="text-xs text-steel-600 font-semibold">คลิกเพื่อเลือกไฟล์สลิปโอนคืน</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,application/pdf"
+                      className="hidden"
+                      onChange={(e) => {
+                        if (e.target.files && e.target.files[0]) {
+                          setReimburseFile(e.target.files[0])
+                        }
+                      }}
+                    />
+                  </label>
+                )}
+              </div>
+
+              <div className="p-2.5 bg-steel-100 rounded-lg text-steel-600 text-[11px] leading-relaxed">
                 ระบบจะลงสมุดรายวันตัดเงินทันที: <b>Dr. ค่าใช้จ่ายค้างจ่าย (2160-01)</b> / <b>Cr. บัญชีธนาคารบริษัท ({reimburseBank})</b>
               </div>
 
               <div className="flex justify-end gap-2 pt-2 border-t border-steel-200">
                 <button
                   type="button"
-                  onClick={() => setReimburseTarget(null)}
+                  onClick={() => {
+                    setReimburseTarget(null)
+                    setReimburseFile(null)
+                  }}
                   disabled={reimbursing}
-                  className="px-3.5 py-1.5 border border-steel-300 text-steel-600 rounded-lg hover:bg-steel-50 font-medium"
+                  className="px-3.5 py-1.5 border border-steel-300 text-steel-600 rounded-lg hover:bg-steel-50 font-medium text-xs transition cursor-pointer"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="submit"
                   disabled={reimbursing}
-                  className="px-4 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg shadow transition disabled:opacity-50"
+                  className="px-4 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg shadow transition disabled:opacity-50 text-xs flex items-center gap-1.5 cursor-pointer"
                 >
-                  {reimbursing ? 'กำลังบันทึกการโอนคืน...' : 'ยืนยันโอนเงินคืนสำรองจ่าย'}
+                  <ArrowRightLeft className="h-3.5 w-3.5" />
+                  <span>{reimbursing ? 'กำลังบันทึกการโอนคืน...' : 'ยืนยันโอนเงินคืนสำรองจ่าย'}</span>
                 </button>
               </div>
             </form>
@@ -828,6 +917,49 @@ export default function ExpensesPage() {
                     <span>ยอดจ่ายจริงหลังหักภาษี: <b className="font-mono text-emerald-700 dark:text-emerald-400 font-bold">{baht(netAmount)} บ.</b></span>
                   </div>
                 )}
+              </div>
+
+              {/* Grid 4: เอกสารหลักฐานประกอบการเบิกจ่าย (Attachments) */}
+              <div className="rounded-xl border border-sky-200 dark:border-sky-900/60 bg-sky-50/50 dark:bg-sky-950/20 p-4 space-y-2.5">
+                <span className="text-xs font-bold uppercase tracking-wider text-sky-900 dark:text-sky-300 flex items-center gap-1.5">
+                  <Paperclip className="h-4 w-4 text-sky-700 dark:text-sky-400" />
+                  <span>เอกสารหลักฐานประกอบการเบิกจ่าย (Attachments)</span>
+                </span>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  {(row.attachment_url || row.receipt_url) ? (
+                    <a
+                      href={row.attachment_url || row.receipt_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-sky-300 dark:border-sky-700 text-xs font-bold text-sky-800 dark:text-sky-300 hover:bg-sky-100 transition shadow-2xs"
+                    >
+                      <FileText className="h-4 w-4 text-sky-600" />
+                      <span className="truncate max-w-[200px]">{row.attachment_name || 'ไฟล์หลักฐานค่าใช้จ่าย'}</span>
+                      <ExternalLink className="h-3 w-3 text-sky-500 shrink-0" />
+                    </a>
+                  ) : null}
+
+                  {row.reimbursement_slip_url ? (
+                    <a
+                      href={row.reimbursement_slip_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 text-xs font-bold text-amber-800 dark:text-amber-300 hover:bg-amber-100 transition shadow-2xs"
+                    >
+                      <Paperclip className="h-4 w-4 text-amber-600" />
+                      <span>สลิปการโอนเงินคืนสำรองจ่าย</span>
+                      <ExternalLink className="h-3 w-3 text-amber-500 shrink-0" />
+                    </a>
+                  ) : null}
+
+                  {!row.attachment_url && !row.receipt_url && !row.reimbursement_slip_url && (
+                    <span className="text-xs text-slate-500 italic">
+                      {row.vendor_tax_invoice_no
+                        ? `อ้างอิงตามเลขที่ใบกำกับภาษี: ${row.vendor_tax_invoice_no} (ไม่มีไฟล์แนบในระบบ)`
+                        : 'ไม่มีไฟล์แนบสำหรับรายการนี้'}
+                    </span>
+                  )}
+                </div>
               </div>
 
               {/* Actions */}

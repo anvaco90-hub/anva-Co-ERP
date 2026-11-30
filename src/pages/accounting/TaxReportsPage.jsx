@@ -407,13 +407,28 @@ export default function TaxReportsPage() {
                     >
                       <td className="px-3 py-2.5 text-center text-steel-400 font-mono whitespace-nowrap">{idx + 1}</td>
                       <td className="px-3 py-2.5 whitespace-nowrap">{formatThaiDate(row.document_date, false)}</td>
-                      <td className="px-3 py-2.5 font-mono font-bold text-sky-800 whitespace-nowrap">{row.document_no}</td>
+                      <td className="px-3 py-2.5 font-mono font-bold whitespace-nowrap">
+                        <div className="flex items-center gap-1.5">
+                          <span className={Number(row.base_amount) < 0 || row.document_no?.startsWith('CN-') ? 'text-rose-700' : 'text-sky-800'}>
+                            {row.document_no}
+                          </span>
+                          {(Number(row.base_amount) < 0 || row.document_no?.startsWith('CN-')) && (
+                            <span className="text-[9px] bg-rose-100 text-rose-800 font-bold px-1.5 py-0.5 rounded">
+                              ใบลดหนี้
+                            </span>
+                          )}
+                        </div>
+                      </td>
                       <td className="px-3 py-2.5 font-semibold text-ink min-w-[180px]">{row.contacts?.company_name || 'ลูกค้าทั่วไป'}</td>
                       <td className="px-3 py-2.5 text-steel-600 whitespace-nowrap">{row.projects?.project_code || '-'}</td>
                       <td className="px-3 py-2.5 font-mono text-[11px] text-steel-500 whitespace-nowrap">{row.contacts?.tax_id || '-'}</td>
                       <td className="px-3 py-2.5 text-center font-mono text-[11px] whitespace-nowrap">{row.contacts?.branch_code || '00000'}</td>
-                      <td className="px-3 py-2.5 text-right font-mono font-bold text-ink whitespace-nowrap tabular-nums">{formatBaht(row.base_amount)}</td>
-                      <td className="px-3 py-2.5 text-right font-mono font-bold text-sky-800 whitespace-nowrap tabular-nums">{formatBaht(row.vat_amount)}</td>
+                      <td className={`px-3 py-2.5 text-right font-mono font-bold whitespace-nowrap tabular-nums ${Number(row.base_amount) < 0 ? 'text-rose-600' : 'text-ink'}`}>
+                        {formatBaht(row.base_amount)}
+                      </td>
+                      <td className={`px-3 py-2.5 text-right font-mono font-bold whitespace-nowrap tabular-nums ${Number(row.vat_amount) < 0 ? 'text-rose-600' : 'text-sky-800'}`}>
+                        {formatBaht(row.vat_amount)}
+                      </td>
                       <td className="px-3 py-2.5 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                         <button
                           type="button"

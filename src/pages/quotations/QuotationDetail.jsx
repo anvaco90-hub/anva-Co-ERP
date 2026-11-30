@@ -5,8 +5,9 @@ import {
   Edit3, Trash2, ArrowRight, ExternalLink, X, Building2, User, FolderGit2,
   Calendar, CreditCard, ChevronRight, AlertCircle, AlertTriangle, Eye, Plus, Check,
   ArrowLeft, ArrowUpFromLine, Clock, DollarSign, Package, Paperclip, ReceiptText, ShieldCheck,
-  Warehouse, Sparkles, FileSpreadsheet, MapPin, MoreVertical, Copy
+  Warehouse, Sparkles, FileSpreadsheet, MapPin, MoreVertical, Copy, Receipt
 } from 'lucide-react'
+import CreditNoteModal from '../../components/accounting/CreditNoteModal'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { baht } from '../../lib/projects'
@@ -83,6 +84,7 @@ export default function QuotationDetail() {
   const [linkedDocs, setLinkedDocs] = useState({ prs: [], pos: [], invoices: [], issues: [] })
   const [creatingInvoice, setCreatingInvoice] = useState(false)
   const [showPaymentModal, setShowPaymentModal] = useState(false)
+  const [showCreditNoteModal, setShowCreditNoteModal] = useState(false)
 
   // Modal บันทึกการอนุมัติ / เอกสารเซ็นรับของลูกค้า
   const [showPoModal, setShowPoModal] = useState(false)
@@ -1049,16 +1051,29 @@ export default function QuotationDetail() {
                 <ReceiptText className="h-3.5 w-3.5" />
                 <span>{creatingInvoice ? 'กำลังออกใบแจ้งหนี้...' : 'ออกใบแจ้งหนี้ (AR)'}</span>
               </button>
-            ) : flow.totalRemaining > 0.05 ? (
-              <button
-                type="button"
-                onClick={() => setShowPaymentModal(true)}
-                className="rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
-              >
-                <DollarSign className="h-3.5 w-3.5" />
-                <span>รับชำระเงิน ({baht(flow.totalRemaining)} บ.)</span>
-              </button>
-            ) : null}
+            ) : (
+              <>
+                {flow.totalRemaining > 0.05 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowPaymentModal(true)}
+                    className="rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <DollarSign className="h-3.5 w-3.5" />
+                    <span>รับชำระเงิน ({baht(flow.totalRemaining)} บ.)</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowCreditNoteModal(true)}
+                  className="rounded-xl bg-rose-700 hover:bg-rose-800 text-white px-3.5 py-2 text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+                  title="ออกใบลดหนี้ / ใบกำกับภาษี"
+                >
+                  <Receipt className="h-3.5 w-3.5" />
+                  <span>ออกใบลดหนี้ (CN)</span>
+                </button>
+              </>
+            )}
             <Link
               to={`/purchasing/po/new?quotation_id=${quotation.id}`}
               className="rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 px-4 py-2 text-xs font-black shadow-xs transition flex items-center gap-1.5"
@@ -1719,6 +1734,20 @@ export default function QuotationDetail() {
           onSuccess={() => {
             setShowPaymentModal(false)
             fetchDetail()
+          }}
+        />
+      )}
+      {/* Credit Note Modal for Linked AR Invoice */}
+      {showCreditNoteModal && flow.latestInvoice && (
+        <CreditNoteModal
+          isOpen={true}
+          targetInvoice={flow.latestInvoice}
+          invoicesList={[flow.latestInvoice]}
+          onClose={() => setShowCreditNoteModal(false)}
+          onSuccess={(res) => {
+            setShowCreditNoteModal(false)
+            fetchDetail()
+            alert(`ออกใบลดหนี้ ${res?.creditNoteNo || ''} สำเร็จ และปรับยอดลูกหนี้คงเหลือเรียบร้อยแล้ว`)
           }}
         />
       )}

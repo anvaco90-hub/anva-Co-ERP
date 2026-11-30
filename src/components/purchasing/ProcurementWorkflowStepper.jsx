@@ -472,11 +472,13 @@ export default function ProcurementWorkflowStepper({
                 {stepStates.s4 === 'cancelled'
                   ? 'ยกเลิกแล้ว'
                   : stepStates.s4 === 'done'
-                  ? po?.deposit_type === 'deposit'
-                    ? 'รับของครบ (มีมัดจำ)'
+                  ? po?.payment_status === 'ชำระครบแล้ว'
+                    ? 'รับครบ · ชำระเงินครบแล้ว'
+                    : po?.deposit_type === 'deposit' || po?.payment_status === 'จ่ายมัดจำแล้ว'
+                    ? 'รับครบ · จ่ายมัดจำแล้ว'
                     : po?.payment_type === 'credit'
-                    ? 'รับของครบ (เครดิตเทอม)'
-                    : 'ปิดงานจัดซื้อ 100%'
+                    ? 'รับครบ · เครดิตเทอม'
+                    : 'รับของครบ · รอดำเนินการบัญชี'
                   : 'ปลายทางจัดซื้อ'}
               </span>
             </div>
@@ -487,16 +489,18 @@ export default function ProcurementWorkflowStepper({
               {flow.isCancelled
                 ? 'เอกสารถูกยกเลิก'
                 : flow.isComplete
-                ? po?.deposit_type === 'deposit'
-                  ? `รับของครบแล้ว · รอยอดคงเหลือ ${100 - Number(po.deposit_percent || 0)}%`
+                ? po?.payment_status === 'ชำระครบแล้ว'
+                  ? 'รับของครบ 100% · ชำระเงินครบถ้วนแล้ว'
+                  : po?.deposit_type === 'deposit' || po?.payment_status === 'จ่ายมัดจำแล้ว'
+                  ? `รับของครบ 100% · ชำระมัดจำแล้ว (รอชำระงวดคงเหลือ ${100 - Number(po.deposit_percent || 0)}%)`
                   : po?.payment_type === 'credit'
-                  ? 'รับของครบแล้ว · รอจ่ายตามรอบเครดิต'
+                  ? 'รับของครบ 100% · รอจ่ายตามรอบเครดิต'
                   : 'รับครบ · ส่งข้อมูลฝ่ายบัญชีแล้ว'
                 : 'รอตรวจรับเข้าสโตร์ครบ'}
             </div>
             <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-1">
               {mode === 'po'
-                ? `เงื่อนไขชำระ: ${paymentTypeShort}${po?.deposit_type === 'deposit' ? ` (มัดจำ ${po.deposit_percent || 0}%)` : ''}`
+                ? `เงื่อนไขชำระ: ${paymentTypeShort}${po?.deposit_type === 'deposit' ? ` (มัดจำ ${po.deposit_percent || 0}%)` : ''} · จ่ายเงิน: ${po?.payment_status || 'รอชำระเงิน'}`
                 : 'บันทึกเอกสารภาษีซื้อและส่งต่อโมดูลบัญชี'}
             </div>
           </div>

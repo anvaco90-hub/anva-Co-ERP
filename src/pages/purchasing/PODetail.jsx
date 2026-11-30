@@ -593,7 +593,26 @@ export default function PODetail() {
                   {po.status !== 'cancelled' && isFullyReceived && (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-bold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 whitespace-nowrap">
                       <CheckCircle2 className="h-3 w-3" />
-                      <span>รับของครบ · ปิดงานจัดซื้อ</span>
+                      <span>รับของครบ 100% · ปิดงานจัดซื้อ</span>
+                    </span>
+                  )}
+
+                  {po.status !== 'cancelled' && (
+                    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-bold rounded-full border whitespace-nowrap ${
+                      po.payment_status === 'ชำระครบแล้ว'
+                        ? 'bg-teal-500/20 text-teal-300 border-teal-400/30'
+                        : Number(po.deposit_paid_amount || 0) > 0 || po.payment_status === 'จ่ายมัดจำแล้ว'
+                        ? 'bg-amber-500/20 text-amber-300 border-amber-400/30'
+                        : 'bg-slate-500/20 text-slate-300 border-slate-400/30'
+                    }`}>
+                      <CreditCard className="h-3 w-3" />
+                      <span>
+                        {po.payment_status === 'ชำระครบแล้ว'
+                          ? 'การเงิน: ชำระครบแล้ว'
+                          : Number(po.deposit_paid_amount || 0) > 0 || po.payment_status === 'จ่ายมัดจำแล้ว'
+                          ? `การเงิน: จ่ายมัดจำแล้ว (ค้าง ${baht(po.remaining_amount || (Number(po.total_amount) - Number(po.deposit_paid_amount)))} บ.)`
+                          : `การเงิน: รอชำระเงิน (${baht(po.total_amount || 0)} บ.)`}
+                      </span>
                     </span>
                   )}
 

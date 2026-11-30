@@ -6,7 +6,7 @@ import Pagination from '../../components/Pagination'
 import {
   BookOpen, Plus, CheckCircle2, Lock, AlertCircle, ChevronDown, ChevronRight,
   Search, Filter, RefreshCw, FileText, Check, Trash2, Calendar, Building2,
-  Eye, X, Printer, ExternalLink
+  Eye, X, Printer, ExternalLink, Calculator, Tag, MessageSquare, Layers, Scale, Receipt
 } from 'lucide-react'
 
 export default function JournalEntriesPage() {
@@ -564,48 +564,102 @@ export default function JournalEntriesPage() {
                 </button>
               </div>
 
-              {/* Meta Info */}
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                  <div>
-                    <span className="text-slate-500 dark:text-slate-400">คำอธิบายรายการ (Narration):</span>
-                    <div className="font-semibold text-slate-900 dark:text-slate-100 text-sm mt-0.5">
-                      {entry.description || '-'}
-                    </div>
+              {/* 2x2 Layout Meta Info according to modern-erp-design */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs">
+                {/* Box 1: Document Info */}
+                <div className="p-3.5 rounded-xl border border-steel-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-1.5">
+                  <span className="text-[10px] font-bold text-sky-800 dark:text-sky-300 uppercase tracking-wider flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5 text-sky-600" />
+                    <span>ข้อมูลเอกสาร (Document Info)</span>
+                  </span>
+                  <div className="flex items-center justify-between pt-1">
+                    <span className="text-slate-500">เลขที่เอกสาร:</span>
+                    <span className="font-mono font-bold text-sky-800 dark:text-sky-400">{entry.entry_no}</span>
                   </div>
-                  <div>
-                    <span className="text-slate-500 dark:text-slate-400">โครงการ (Cost Center):</span>
-                    <div className="mt-0.5">
-                      {entry.projects ? (
-                        <Link
-                          to={`/projects/${entry.project_id || entry.projects.id}`}
-                          className="font-bold text-sky-700 dark:text-sky-400 hover:underline inline-flex items-center gap-1"
-                        >
-                          <Building2 className="h-3.5 w-3.5 text-sky-600 shrink-0" />
-                          <span>[{entry.projects.project_code}] {entry.projects.project_name}</span>
-                        </Link>
-                      ) : (
-                        <span className="text-slate-600 dark:text-slate-300 font-semibold">ส่วนกลางบริษัท</span>
-                      )}
-                    </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500">วันที่ผ่านรายการ:</span>
+                    <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">{formatThaiDate(entry.entry_date)}</span>
                   </div>
-                  <div>
-                    <span className="text-slate-500 dark:text-slate-400">สถานะการลงบัญชี:</span>
-                    <div className="mt-0.5 flex items-center gap-1.5">
+                </div>
+
+                {/* Box 2: Type & Status */}
+                <div className="p-3.5 rounded-xl border border-steel-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-1.5">
+                  <span className="text-[10px] font-bold text-sky-800 dark:text-sky-300 uppercase tracking-wider flex items-center gap-1.5">
+                    <Layers className="w-3.5 h-3.5 text-sky-600" />
+                    <span>ประเภท &amp; สถานะ (Type &amp; Status)</span>
+                  </span>
+                  <div className="flex items-center justify-between pt-1">
+                    <span className="text-slate-500">ประเภทสมุดรายวัน:</span>
+                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200 bg-steel-200/60 dark:bg-slate-700 px-2 py-0.5 rounded text-[11px]">
+                      {entry.reference_type || 'MANUAL'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500">สถานะการลงบัญชี:</span>
+                    <div>
                       {isApproved ? (
-                        <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 text-xs px-2.5 py-0.5 rounded-full font-bold border border-emerald-300">
+                        <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 text-[11px] px-2.5 py-0.5 rounded-full font-bold border border-emerald-300">
                           <Lock className="h-3 w-3" /> อนุมัติแล้ว
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-800 text-xs px-2.5 py-0.5 rounded-full font-bold border border-amber-300">
+                        <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-800 text-[11px] px-2.5 py-0.5 rounded-full font-bold border border-amber-300">
                           <AlertCircle className="h-3 w-3" /> รอดำเนินการ
                         </span>
                       )}
-                      <span className={`text-xs font-bold px-2 py-0.5 rounded ${isBalanced ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}`}>
-                        {isBalanced ? '✓ Dr=Cr สมดุล' : '✗ ไม่สมดุล'}
-                      </span>
                     </div>
                   </div>
+                </div>
+
+                {/* Box 3: Cost Center & Entity */}
+                <div className="p-3.5 rounded-xl border border-steel-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-1.5">
+                  <span className="text-[10px] font-bold text-sky-800 dark:text-sky-300 uppercase tracking-wider flex items-center gap-1.5">
+                    <Building2 className="w-3.5 h-3.5 text-sky-600" />
+                    <span>โครงการ &amp; ศูนย์ต้นทุน (Cost Center)</span>
+                  </span>
+                  <div className="pt-1">
+                    {entry.projects ? (
+                      <Link
+                        to={`/projects/${entry.project_id || entry.projects.id}`}
+                        className="font-bold text-sky-700 dark:text-sky-400 hover:underline inline-flex items-center gap-1"
+                      >
+                        <Building2 className="h-3.5 w-3.5 text-sky-600 shrink-0" />
+                        <span>[{entry.projects.project_code}] {entry.projects.project_name}</span>
+                      </Link>
+                    ) : (
+                      <span className="text-slate-600 dark:text-slate-300 font-semibold">ส่วนกลางบริษัท (Overhead)</span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    แหล่งที่มา: <span className="font-mono">{entry.source_module || 'manual'}</span>
+                  </div>
+                </div>
+
+                {/* Box 4: Balance & Audit */}
+                <div className="p-3.5 rounded-xl border border-steel-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-1.5">
+                  <span className="text-[10px] font-bold text-sky-800 dark:text-sky-300 uppercase tracking-wider flex items-center gap-1.5">
+                    <Scale className="w-3.5 h-3.5 text-sky-600" />
+                    <span>ดุลบัญชีแยกประเภท (Double-Entry Balance)</span>
+                  </span>
+                  <div className="flex items-center justify-between pt-1">
+                    <span className="text-slate-500">ยอดรวมเดบิต / เครดิต:</span>
+                    <span className="font-mono font-bold text-ink dark:text-white">{formatBaht(totalDr)}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500">สถานะความสมดุล:</span>
+                    <span className={`text-[11px] font-bold px-2 py-0.5 rounded ${isBalanced ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}`}>
+                      {isBalanced ? '✓ Dr = Cr สมดุล' : '✗ ไม่สมดุล'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Narration Box */}
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 p-3.5 text-xs">
+                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block mb-1">
+                  คำอธิบายรายการ (Description / Narration):
+                </span>
+                <div className="font-semibold text-slate-900 dark:text-slate-100 text-sm">
+                  {entry.description || '-'}
                 </div>
               </div>
 
@@ -718,7 +772,7 @@ export default function JournalEntriesPage() {
 }
 
 /**
- * Modal for Creating Manual Journal Entry (JV)
+ * Modal for Creating Manual Journal Entry (JV) with 2x2 Grid Layout and Unit/Quantity Breakdown
  */
 function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = [], contacts = [] }) {
   if (!isOpen) return null
@@ -728,19 +782,61 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
 
   const [entryNo, setEntryNo] = useState(defaultJvNo)
   const [entryDate, setEntryDate] = useState(today)
+  const [referenceType, setReferenceType] = useState('JV') // 'JV' | 'RV' | 'PV' | 'AP' | 'AR'
   const [projectId, setProjectId] = useState('')
+  const [contactId, setContactId] = useState('')
   const [description, setDescription] = useState('')
+  const [showExtendedMemo, setShowExtendedMemo] = useState(false)
+  const [extendedMemo, setExtendedMemo] = useState('')
+  const [showUnitsMode, setShowUnitsMode] = useState(false)
+
   const [lines, setLines] = useState([
-    { account_id: coaList[0]?.id || '', contact_id: '', debit: '', credit: '', line_description: '' },
-    { account_id: coaList[1]?.id || '', contact_id: '', debit: '', credit: '', line_description: '' },
+    {
+      account_id: coaList[0]?.id || '',
+      contact_id: '',
+      qty: '',
+      unit: 'ชิ้น',
+      unit_price: '',
+      debit: '',
+      credit: '',
+      show_desc: false,
+      line_description: '',
+    },
+    {
+      account_id: coaList[1]?.id || '',
+      contact_id: '',
+      qty: '',
+      unit: 'ชิ้น',
+      unit_price: '',
+      debit: '',
+      credit: '',
+      show_desc: false,
+      line_description: '',
+    },
   ])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
+  const handleRefreshJvNo = () => {
+    const ym = entryDate.replace(/-/g, '').slice(0, 6)
+    const rand = Math.floor(1000 + Math.random() * 9000)
+    setEntryNo(`${referenceType}${ym}${rand}`)
+  }
+
   const handleAddLine = () => {
     setLines([
       ...lines,
-      { account_id: coaList[0]?.id || '', contact_id: '', debit: '', credit: '', line_description: '' },
+      {
+        account_id: coaList[0]?.id || '',
+        contact_id: '',
+        qty: '',
+        unit: 'ชิ้น',
+        unit_price: '',
+        debit: '',
+        credit: '',
+        show_desc: false,
+        line_description: '',
+      },
     ])
   }
 
@@ -752,9 +848,41 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
   const handleLineChange = (idx, field, val) => {
     const updated = [...lines]
     updated[idx][field] = val
+
+    // Exclusive Debit / Credit check
     if (field === 'debit' && val !== '') {
       updated[idx].credit = ''
     } else if (field === 'credit' && val !== '') {
+      updated[idx].debit = ''
+    }
+
+    // Auto-calculate from Qty * Unit Price if entered
+    if ((field === 'qty' || field === 'unit_price') && updated[idx].qty && updated[idx].unit_price) {
+      const calcTotal = (Number(updated[idx].qty) || 0) * (Number(updated[idx].unit_price) || 0)
+      if (calcTotal > 0) {
+        if (Number(updated[idx].debit) > 0 || (!updated[idx].debit && !updated[idx].credit)) {
+          updated[idx].debit = calcTotal.toFixed(2)
+          updated[idx].credit = ''
+        } else if (Number(updated[idx].credit) > 0) {
+          updated[idx].credit = calcTotal.toFixed(2)
+          updated[idx].debit = ''
+        }
+      }
+    }
+
+    setLines(updated)
+  }
+
+  const handleApplyCalc = (idx, targetSide) => {
+    const updated = [...lines]
+    const q = Number(updated[idx].qty) || 0
+    const p = Number(updated[idx].unit_price) || 0
+    const amt = (q * p).toFixed(2)
+    if (targetSide === 'debit') {
+      updated[idx].debit = amt
+      updated[idx].credit = ''
+    } else {
+      updated[idx].credit = amt
       updated[idx].debit = ''
     }
     setLines(updated)
@@ -779,15 +907,20 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
     setSaving(true)
     try {
       // 1. Insert header
+      const fullDescription = extendedMemo.trim()
+        ? `${description.trim()} | บันทึกเพิ่มเติม: ${extendedMemo.trim()}`
+        : description.trim()
+
       const { data: header, error: headerErr } = await supabase
         .from('journal_entries')
         .insert({
-          entry_no: entryNo,
+          entry_no: entryNo.trim(),
           entry_date: entryDate,
-          reference_type: 'MANUAL',
+          reference_type: referenceType,
           project_id: projectId || null,
-          description: description.trim(),
+          description: fullDescription,
           accounting_status: 'รอดำเนินการ',
+          source_module: 'manual',
         })
         .select()
         .single()
@@ -797,14 +930,22 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
       // 2. Insert lines
       const lineRows = lines
         .filter((l) => (Number(l.debit) || 0) > 0 || (Number(l.credit) || 0) > 0)
-        .map((l) => ({
-          journal_entry_id: header.id,
-          account_id: l.account_id,
-          contact_id: l.contact_id || null,
-          debit: Number(l.debit) || 0,
-          credit: Number(l.credit) || 0,
-          line_description: l.line_description || description.trim(),
-        }))
+        .map((l) => {
+          let lineDesc = l.line_description ? l.line_description.trim() : description.trim()
+          if (l.qty && l.unit_price) {
+            const unitTag = `[${l.qty} ${l.unit || 'หน่วย'} @ ${Number(l.unit_price).toLocaleString('th-TH', { minimumFractionDigits: 2 })} บ.]`
+            lineDesc = `${unitTag} ${lineDesc}`
+          }
+
+          return {
+            journal_entry_id: header.id,
+            account_id: l.account_id,
+            contact_id: l.contact_id || contactId || null,
+            debit: Number(l.debit) || 0,
+            credit: Number(l.credit) || 0,
+            line_description: lineDesc,
+          }
+        })
 
       const { error: linesErr } = await supabase.from('journal_entry_lines').insert(lineRows)
       if (linesErr) throw linesErr
@@ -819,216 +960,497 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 overflow-y-auto">
-      <div className="w-full max-w-4xl rounded-2xl bg-white p-6 shadow-2xl border border-steel-200 my-8 animate-in fade-in zoom-in duration-150">
-        <div className="flex items-center justify-between border-b border-steel-200 pb-3">
-          <div className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-100 text-sky-800 font-bold">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto animate-in fade-in">
+      <div className="w-full max-w-5xl rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-steel-200 dark:border-slate-800 my-6 flex flex-col max-h-[92vh] overflow-hidden">
+        {/* Header Bar */}
+        <div className="px-6 py-4 bg-gradient-to-r from-slate-900 via-sky-950 to-slate-900 text-white flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-sky-300">
               <BookOpen className="h-5 w-5" />
-            </span>
+            </div>
             <div>
-              <h3 className="font-bold text-ink text-base">
-                สร้างสมุดรายวันทั่วไป (Manual Journal Entry - JV)
-              </h3>
-              <p className="text-xs text-steel-500">
-                บันทึกรายการปรับปรุงบัญชี รายการเปิดบัญชี หรือโอนปิดบัญชีตามมาตรฐานบัญชีคู่
+              <div className="flex items-center gap-2">
+                <h3 className="text-base font-bold text-white">
+                  สร้างใบสำคัญรายวันทั่วไป (General Journal Voucher)
+                </h3>
+                <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-sky-500/30 text-sky-300 border border-sky-400/30">
+                  {referenceType}
+                </span>
+              </div>
+              <p className="text-xs text-steel-300">
+                บันทึกรายการปรับปรุงบัญชี รายการเปิดงวด หรือโอนปิดบัญชีตามมาตรฐานบัญชีคู่
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="text-steel-400 hover:text-steel-600 text-sm"></button>
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-steel-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
-        {error && (
-          <div className="mt-3 p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
-            {error}
-          </div>
-        )}
+        {/* Modal Body Form */}
+        <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-4 text-xs text-steel-700 dark:text-slate-300">
+          {error && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-medium flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4 text-xs">
-          {/* Header Row */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="font-bold text-steel-700 block mb-1">เลขที่สมุดรายวัน (JV No.) *</label>
-              <input
-                type="text"
-                required
-                value={entryNo}
-                onChange={(e) => setEntryNo(e.target.value)}
-                className="w-full px-3 py-2 border border-steel-300 rounded-lg font-mono font-bold text-ink focus:ring-1 focus:ring-sky-500"
-              />
+          {/* Section 1: 2x2 Grid Layout according to modern-erp-design */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            {/* Box 1 (Top Left): Document Info */}
+            <div className="p-4 rounded-xl border border-steel-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-3 shadow-2xs">
+              <div className="text-[11px] font-bold text-sky-800 dark:text-sky-300 uppercase tracking-wider flex items-center gap-1.5 border-b border-steel-200/60 dark:border-slate-700 pb-1.5">
+                <FileText className="w-3.5 h-3.5 text-sky-600" />
+                <span>1. ข้อมูลเลขที่ &amp; วันที่เอกสาร (Document Info)</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="font-bold text-steel-700 dark:text-slate-300 block mb-1">
+                    เลขที่สมุดรายวัน (JV No.) *
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      required
+                      value={entryNo}
+                      onChange={(e) => setEntryNo(e.target.value)}
+                      className="w-full px-2.5 py-1.5 border border-steel-300 dark:border-slate-700 rounded-lg font-mono font-bold text-ink dark:text-white bg-white dark:bg-slate-800 focus:ring-1 focus:ring-sky-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleRefreshJvNo}
+                      title="สุ่มเลขที่ใหม่"
+                      className="absolute right-2 top-2 text-steel-400 hover:text-sky-600 cursor-pointer"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label className="font-bold text-steel-700 dark:text-slate-300 block mb-1">
+                    วันที่ผ่านรายการ *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={entryDate}
+                    onChange={(e) => setEntryDate(e.target.value)}
+                    className="w-full px-2.5 py-1.5 border border-steel-300 dark:border-slate-700 rounded-lg text-ink dark:text-white bg-white dark:bg-slate-800 focus:ring-1 focus:ring-sky-500"
+                  />
+                </div>
+              </div>
             </div>
-            <div>
-              <label className="font-bold text-steel-700 block mb-1">วันที่ผ่านรายการ *</label>
-              <input
-                type="date"
-                required
-                value={entryDate}
-                onChange={(e) => setEntryDate(e.target.value)}
-                className="w-full px-3 py-2 border border-steel-300 rounded-lg text-ink focus:ring-1 focus:ring-sky-500"
-              />
+
+            {/* Box 2 (Top Right): Type & Status */}
+            <div className="p-4 rounded-xl border border-steel-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-3 shadow-2xs">
+              <div className="text-[11px] font-bold text-sky-800 dark:text-sky-300 uppercase tracking-wider flex items-center gap-1.5 border-b border-steel-200/60 dark:border-slate-700 pb-1.5">
+                <Layers className="w-3.5 h-3.5 text-sky-600" />
+                <span>2. ประเภทสมุดรายวัน &amp; สถานะ (Type &amp; Status)</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="font-bold text-steel-700 dark:text-slate-300 block mb-1">
+                    ประเภทสมุดรายวัน
+                  </label>
+                  <select
+                    value={referenceType}
+                    onChange={(e) => setReferenceType(e.target.value)}
+                    className="w-full px-2.5 py-1.5 border border-steel-300 dark:border-slate-700 rounded-lg font-bold text-ink dark:text-white bg-white dark:bg-slate-800 focus:ring-1 focus:ring-sky-500"
+                  >
+                    <option value="JV">JV - สมุดรายวันทั่วไป (General)</option>
+                    <option value="PV">PV - สมุดรายวันจ่าย (Payment)</option>
+                    <option value="RV">RV - สมุดรายวันรับ (Receipt)</option>
+                    <option value="AP">AP - สมุดรายวันซื้อ/เจ้าหนี้</option>
+                    <option value="AR">AR - สมุดรายวันขาย/ลูกหนี้</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-bold text-steel-700 dark:text-slate-300 block mb-1">
+                    สถานะการผ่านรายการ
+                  </label>
+                  <div className="pt-0.5">
+                    <span className="inline-flex items-center gap-1 bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 px-2.5 py-1.5 rounded-lg font-bold border border-amber-300 dark:border-amber-800 w-full justify-center">
+                      <AlertCircle className="w-3.5 h-3.5" />
+                      <span>รอดำเนินการ (Draft)</span>
+                    </span>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div>
-              <label className="font-bold text-steel-700 block mb-1">โครงการ (Cost Center)</label>
-              <select
-                value={projectId}
-                onChange={(e) => setProjectId(e.target.value)}
-                className="w-full px-3 py-2 border border-steel-300 rounded-lg text-ink focus:ring-1 focus:ring-sky-500 bg-white"
+
+            {/* Box 3 (Bottom Left): Project & Contact */}
+            <div className="p-4 rounded-xl border border-steel-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-3 shadow-2xs">
+              <div className="text-[11px] font-bold text-sky-800 dark:text-sky-300 uppercase tracking-wider flex items-center gap-1.5 border-b border-steel-200/60 dark:border-slate-700 pb-1.5">
+                <Building2 className="w-3.5 h-3.5 text-sky-600" />
+                <span>3. ศูนย์ต้นทุน &amp; คู่ค้าหลัก (Cost Center &amp; Entity)</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="font-bold text-steel-700 dark:text-slate-300 block mb-1">
+                    โครงการ (Project)
+                  </label>
+                  <select
+                    value={projectId}
+                    onChange={(e) => setProjectId(e.target.value)}
+                    className="w-full px-2.5 py-1.5 border border-steel-300 dark:border-slate-700 rounded-lg text-ink dark:text-white bg-white dark:bg-slate-800 focus:ring-1 focus:ring-sky-500"
+                  >
+                    <option value="">ส่วนกลางบริษัท (Overhead)</option>
+                    {projects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        [{p.project_code}] {p.project_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="font-bold text-steel-700 dark:text-slate-300 block mb-1">
+                    คู่ค้า / ผู้ติดต่อหลัก
+                  </label>
+                  <select
+                    value={contactId}
+                    onChange={(e) => setContactId(e.target.value)}
+                    className="w-full px-2.5 py-1.5 border border-steel-300 dark:border-slate-700 rounded-lg text-ink dark:text-white bg-white dark:bg-slate-800 focus:ring-1 focus:ring-sky-500"
+                  >
+                    <option value="">(ไม่ระบุคู่ค้าหลัก)</option>
+                    {contacts.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.company_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {/* Box 4 (Bottom Right): Balance Status & Totals */}
+            <div className="p-4 rounded-xl border border-steel-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2 shadow-2xs">
+              <div className="text-[11px] font-bold text-sky-800 dark:text-sky-300 uppercase tracking-wider flex items-center gap-1.5 border-b border-steel-200/60 dark:border-slate-700 pb-1.5">
+                <Scale className="w-3.5 h-3.5 text-sky-600" />
+                <span>4. ตรวจสอบดุลบัญชี (Double-Entry Balance)</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-center pt-0.5">
+                <div className="p-1.5 rounded-lg bg-white dark:bg-slate-800 border border-steel-200 dark:border-slate-700">
+                  <span className="text-[10px] text-steel-500 block">รวมเดบิต (Dr.)</span>
+                  <span className="font-mono font-bold text-sky-800 dark:text-sky-300 text-xs tabular-nums">
+                    {formatBaht(totalDr)}
+                  </span>
+                </div>
+                <div className="p-1.5 rounded-lg bg-white dark:bg-slate-800 border border-steel-200 dark:border-slate-700">
+                  <span className="text-[10px] text-steel-500 block">รวมเครดิต (Cr.)</span>
+                  <span className="font-mono font-bold text-emerald-800 dark:text-emerald-300 text-xs tabular-nums">
+                    {formatBaht(totalCr)}
+                  </span>
+                </div>
+              </div>
+              <div className="pt-0.5">
+                {isBalanced ? (
+                  <div className="p-1 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-bold text-[11px] text-center border border-emerald-300 dark:border-emerald-800 flex items-center justify-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>ดุลบัญชีสมดุลเรียบร้อย (Dr = Cr)</span>
+                  </div>
+                ) : (
+                  <div className="p-1 rounded-lg bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 font-bold text-[11px] text-center border border-rose-300 dark:border-rose-800 flex items-center justify-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 text-rose-600" />
+                    <span>ผลต่าง: {formatBaht(diff)} บาท</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Section 2: Main Description with Expandable Sub-notes */}
+          <div className="p-3.5 rounded-xl border border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 space-y-2 shadow-2xs">
+            <div className="flex items-center justify-between">
+              <label className="font-bold text-steel-800 dark:text-slate-200 flex items-center gap-1.5">
+                <MessageSquare className="w-3.5 h-3.5 text-sky-600" />
+                <span>คำอธิบายรายการ (Description / Narration) *</span>
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowExtendedMemo(!showExtendedMemo)}
+                className="text-[11px] font-bold text-sky-700 dark:text-sky-400 hover:underline flex items-center gap-1 cursor-pointer"
               >
-                <option value="">ส่วนกลางบริษัท (Overhead)</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.project_code} - {p.project_name}
-                  </option>
-                ))}
-              </select>
+                <Plus className="w-3 h-3" />
+                <span>{showExtendedMemo ? 'ซ่อนหมายเหตุเพิ่มเติม' : '+ เขียนหมายเหตุเพิ่มเติม / บันทึกภายใน'}</span>
+              </button>
             </div>
-          </div>
-
-          <div>
-            <label className="font-bold text-steel-700 block mb-1">คำอธิบายรายการ (Description) *</label>
             <input
               type="text"
               required
-              placeholder="ระบุวัตถุประสงค์ เช่น ปรับปรุงค่าใช้จ่ายค้างจ่ายสิ้นงวด, บันทึกดอกเบี้ยรับ..."
+              placeholder="ระบุวัตถุประสงค์ เช่น บันทึกปรับปรุงค่าใช้จ่ายค้างจ่ายสิ้นงวด, บันทึกดอกเบี้ยรับ, ปรับปรุงสต็อก..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3 py-2 border border-steel-300 rounded-lg text-ink focus:ring-1 focus:ring-sky-500"
+              className="w-full px-3 py-2 border border-steel-300 dark:border-slate-700 rounded-lg text-ink dark:text-white bg-white dark:bg-slate-800 focus:ring-1 focus:ring-sky-500 font-medium"
             />
+
+            {showExtendedMemo && (
+              <div className="pt-2 animate-in fade-in space-y-1">
+                <label className="text-[11px] font-bold text-steel-500 dark:text-slate-400">
+                  หมายเหตุภายใน / บันทึกผู้ตรวจสอบ (Internal Audit Notes):
+                </label>
+                <textarea
+                  rows="2"
+                  placeholder="เขียนรายละเอียดบันทึกเพิ่มเติม ข้อมูลการอนุมัติ หรือคำชี้แจงสำหรับผู้ตรวจสอบบัญชี..."
+                  value={extendedMemo}
+                  onChange={(e) => setExtendedMemo(e.target.value)}
+                  className="w-full px-3 py-2 border border-steel-300 dark:border-slate-700 rounded-lg text-ink dark:text-white bg-steel-50/60 dark:bg-slate-900/60 focus:ring-1 focus:ring-sky-500 text-xs"
+                />
+              </div>
+            )}
           </div>
 
-          {/* Lines Table */}
-          <div className="rounded-xl border border-steel-200 overflow-hidden bg-steel-50/50 p-3 space-y-2">
-            <div className="flex items-center justify-between text-xs font-bold text-steel-700">
-              <span>รายการคู่บัญชี (อย่างน้อย 2 บรรทัด)</span>
-              <button
-                type="button"
-                onClick={handleAddLine}
-                className="text-sky-700 hover:text-sky-900 flex items-center gap-1 text-[11px]"
-              >
-                <Plus className="h-3.5 w-3.5" /> เพิ่มบรรทัด
-              </button>
+          {/* Section 3: Double-Entry Lines Table with Quantity, Unit & Expandable Line Notes */}
+          <div className="rounded-xl border border-steel-200 dark:border-slate-700 overflow-hidden bg-white dark:bg-slate-800 shadow-2xs space-y-2 p-3.5">
+            <div className="flex items-center justify-between pb-2 border-b border-steel-100 dark:border-slate-700">
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-steel-900 dark:text-white text-xs">
+                  รายการคู่บัญชีแยกประเภท (Double-Entry Ledger Lines)
+                </span>
+                <span className="text-[10px] bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 px-2 py-0.5 rounded font-mono font-bold">
+                  {lines.length} แถว
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowUnitsMode(!showUnitsMode)}
+                  className={`flex items-center gap-1 px-2.5 py-1 text-xs rounded-lg font-bold border transition cursor-pointer ${
+                    showUnitsMode
+                      ? 'bg-amber-500 text-white border-amber-600 shadow-2xs'
+                      : 'bg-white dark:bg-slate-800 text-steel-700 dark:text-slate-300 border-steel-300 dark:border-slate-600 hover:bg-steel-50'
+                  }`}
+                >
+                  <Calculator className="w-3.5 h-3.5" />
+                  <span>{showUnitsMode ? 'ซ่อนคอลัมน์หน่วย' : '+ แสดงช่องระบุหน่วย & ราคา/หน่วย'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAddLine}
+                  className="flex items-center gap-1 px-3 py-1 text-xs rounded-lg font-bold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-300 dark:border-sky-800 hover:bg-sky-100 transition cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>เพิ่มคู่บัญชี</span>
+                </button>
+              </div>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-2.5 pt-1">
               {lines.map((line, idx) => (
-                <div key={idx} className="grid grid-cols-12 gap-2 items-center bg-white p-2 rounded-lg border border-steel-200">
-                  {/* Account Code */}
-                  <div className="col-span-4">
-                    <select
-                      value={line.account_id}
-                      onChange={(e) => handleLineChange(idx, 'account_id', e.target.value)}
-                      className="w-full px-2 py-1.5 text-[11px] border border-steel-200 rounded font-medium text-ink bg-white"
-                    >
-                      {coaList.map((acc) => (
-                        <option key={acc.id} value={acc.id}>
-                          {acc.account_code} - {acc.account_name_th}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Contact */}
-                  <div className="col-span-2">
-                    <select
-                      value={line.contact_id}
-                      onChange={(e) => handleLineChange(idx, 'contact_id', e.target.value)}
-                      className="w-full px-2 py-1.5 text-[11px] border border-steel-200 rounded text-steel-700 bg-white"
-                    >
-                      <option value="">(ไม่ระบุคู่ค้า)</option>
-                      {contacts.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.company_name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Line Desc */}
-                  <div className="col-span-2">
-                    <input
-                      type="text"
-                      placeholder="คำอธิบายย่อย..."
-                      value={line.line_description}
-                      onChange={(e) => handleLineChange(idx, 'line_description', e.target.value)}
-                      className="w-full px-2 py-1.5 text-[11px] border border-steel-200 rounded"
-                    />
-                  </div>
-
-                  {/* Debit */}
-                  <div className="col-span-2">
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      placeholder="เดบิต Dr."
-                      value={line.debit}
-                      onChange={(e) => handleLineChange(idx, 'debit', e.target.value)}
-                      className="w-full px-2 py-1.5 text-[11px] border border-steel-200 rounded text-right font-mono font-bold text-ink"
-                    />
-                  </div>
-
-                  {/* Credit */}
-                  <div className="col-span-2 flex items-center gap-1">
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      placeholder="เครดิต Cr."
-                      value={line.credit}
-                      onChange={(e) => handleLineChange(idx, 'credit', e.target.value)}
-                      className="w-full px-2 py-1.5 text-[11px] border border-steel-200 rounded text-right font-mono font-bold text-ink"
-                    />
-                    {lines.length > 2 && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveLine(idx)}
-                        className="text-steel-400 hover:text-rose-600 p-1"
+                <div
+                  key={idx}
+                  className="p-2.5 rounded-xl border border-steel-200 dark:border-slate-700 bg-steel-50/50 dark:bg-slate-800/50 space-y-2"
+                >
+                  <div className="grid grid-cols-12 gap-2 items-center">
+                    {/* Account Code & Name */}
+                    <div className={showUnitsMode ? 'col-span-3' : 'col-span-4'}>
+                      <label className="text-[10px] font-bold text-steel-500 block mb-0.5">
+                        ผังบัญชีแยกประเภท *
+                      </label>
+                      <select
+                        value={line.account_id}
+                        onChange={(e) => handleLineChange(idx, 'account_id', e.target.value)}
+                        className="w-full px-2 py-1.5 text-xs border border-steel-300 dark:border-slate-600 rounded-lg font-semibold text-ink dark:text-white bg-white dark:bg-slate-800"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                        {coaList.map((acc) => (
+                          <option key={acc.id} value={acc.id}>
+                            {acc.account_code} - {acc.account_name_th}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Contact */}
+                    <div className={showUnitsMode ? 'col-span-2' : 'col-span-3'}>
+                      <label className="text-[10px] font-bold text-steel-500 block mb-0.5">
+                        คู่ค้า / แผนก
+                      </label>
+                      <select
+                        value={line.contact_id}
+                        onChange={(e) => handleLineChange(idx, 'contact_id', e.target.value)}
+                        className="w-full px-2 py-1.5 text-xs border border-steel-300 dark:border-slate-600 rounded-lg text-steel-700 dark:text-slate-300 bg-white dark:bg-slate-800"
+                      >
+                        <option value="">(ไม่ระบุคู่ค้า)</option>
+                        {contacts.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.company_name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Quantity & Unit (When Units Mode Active) */}
+                    {showUnitsMode && (
+                      <div className="col-span-3 flex items-center gap-1.5">
+                        <div className="w-1/2">
+                          <label className="text-[10px] font-bold text-steel-500 block mb-0.5">
+                            จำนวน
+                          </label>
+                          <div className="flex gap-1">
+                            <input
+                              type="number"
+                              min="0"
+                              step="any"
+                              placeholder="จำนวน"
+                              value={line.qty}
+                              onChange={(e) => handleLineChange(idx, 'qty', e.target.value)}
+                              className="w-16 px-1.5 py-1.5 text-xs border border-steel-300 dark:border-slate-600 rounded-lg text-center font-mono font-bold text-ink dark:text-white bg-white dark:bg-slate-800"
+                            />
+                            <input
+                              type="text"
+                              placeholder="หน่วย"
+                              value={line.unit}
+                              onChange={(e) => handleLineChange(idx, 'unit', e.target.value)}
+                              className="w-14 px-1.5 py-1.5 text-xs border border-steel-300 dark:border-slate-600 rounded-lg text-center font-medium text-ink dark:text-white bg-white dark:bg-slate-800"
+                            />
+                          </div>
+                        </div>
+                        <div className="w-1/2">
+                          <label className="text-[10px] font-bold text-steel-500 block mb-0.5">
+                            ราคา/หน่วย
+                          </label>
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            placeholder="บาท"
+                            value={line.unit_price}
+                            onChange={(e) => handleLineChange(idx, 'unit_price', e.target.value)}
+                            className="w-full px-1.5 py-1.5 text-xs border border-steel-300 dark:border-slate-600 rounded-lg text-right font-mono text-ink dark:text-white bg-white dark:bg-slate-800"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Debit Dr. */}
+                    <div className="col-span-2">
+                      <label className="text-[10px] font-bold text-sky-800 dark:text-sky-300 block mb-0.5 text-right">
+                        เดบิต (Dr.)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="0.00"
+                        value={line.debit}
+                        onChange={(e) => handleLineChange(idx, 'debit', e.target.value)}
+                        className="w-full px-2 py-1.5 text-xs border border-steel-300 dark:border-slate-600 rounded-lg text-right font-mono font-bold text-sky-900 dark:text-sky-300 bg-white dark:bg-slate-800 tabular-nums focus:ring-1 focus:ring-sky-500"
+                      />
+                    </div>
+
+                    {/* Credit Cr. */}
+                    <div className="col-span-2 flex items-end gap-1.5">
+                      <div className="w-full">
+                        <label className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 block mb-0.5 text-right">
+                          เครดิต (Cr.)
+                        </label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          placeholder="0.00"
+                          value={line.credit}
+                          onChange={(e) => handleLineChange(idx, 'credit', e.target.value)}
+                          className="w-full px-2 py-1.5 text-xs border border-steel-300 dark:border-slate-600 rounded-lg text-right font-mono font-bold text-emerald-900 dark:text-emerald-300 bg-white dark:bg-slate-800 tabular-nums focus:ring-1 focus:ring-emerald-500"
+                        />
+                      </div>
+                      {lines.length > 2 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveLine(idx)}
+                          className="text-steel-400 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition cursor-pointer mb-0.5"
+                          title="ลบแถวนี้"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Expandable Line Description */}
+                  <div className="flex items-center justify-between text-[11px] pt-1">
+                    <button
+                      type="button"
+                      onClick={() => handleLineChange(idx, 'show_desc', !line.show_desc)}
+                      className="text-steel-500 dark:text-slate-400 hover:text-sky-700 flex items-center gap-1 cursor-pointer font-medium"
+                    >
+                      <Plus className="w-3 h-3 text-sky-600" />
+                      <span>{line.show_desc ? 'ซ่อนคำอธิบายย่อย' : '+ เพิ่มคำอธิบายเฉพาะบรรทัดนี้'}</span>
+                      {line.line_description && <span className="text-sky-700 font-bold">({line.line_description})</span>}
+                    </button>
+
+                    {showUnitsMode && line.qty && line.unit_price && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-steel-500 font-mono text-[10px]">
+                          คำนวณได้: {(Number(line.qty) * Number(line.unit_price)).toLocaleString('th-TH', { minimumFractionDigits: 2 })} บ.
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleApplyCalc(idx, 'debit')}
+                          className="text-[10px] px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 font-bold hover:bg-sky-200 transition"
+                        >
+                          ใส่ Dr.
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleApplyCalc(idx, 'credit')}
+                          className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold hover:bg-emerald-200 transition"
+                        >
+                          ใส่ Cr.
+                        </button>
+                      </div>
                     )}
                   </div>
+
+                  {line.show_desc && (
+                    <div className="pt-1 animate-in fade-in">
+                      <input
+                        type="text"
+                        placeholder="ระบุคำอธิบายเฉพาะบรรทัด เช่น ค่าส่งมอบงวดที่ 1, ค่าขนส่งแผ่น Solar..."
+                        value={line.line_description}
+                        onChange={(e) => handleLineChange(idx, 'line_description', e.target.value)}
+                        className="w-full px-2.5 py-1.5 text-xs border border-steel-200 dark:border-slate-700 rounded-lg text-ink dark:text-white bg-white dark:bg-slate-800"
+                      />
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
-
-            {/* Balance Summary Box */}
-            <div className="flex items-center justify-between p-3 bg-white rounded-lg border border-steel-200 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-steel-700">สถานะความสมดุล:</span>
-                {isBalanced ? (
-                  <span className="text-emerald-700 font-bold flex items-center gap-1">
-                    <CheckCircle2 className="h-4 w-4" /> เดบิตและเครดิตสมดุลเรียบร้อย
-                  </span>
-                ) : (
-                  <span className="text-rose-700 font-bold flex items-center gap-1">
-                    <AlertCircle className="h-4 w-4" /> ผลต่างเดบิต-เครดิต: {formatBaht(diff)}
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-4 font-mono font-bold">
-                <div>รวมเดบิต: <span className="text-ink">{formatBaht(totalDr)}</span></div>
-                <div>รวมเครดิต: <span className="text-ink">{formatBaht(totalCr)}</span></div>
-              </div>
-            </div>
           </div>
 
-          {/* Action Buttons */}
-          <div className="flex justify-end gap-2 pt-3 border-t border-steel-200">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 border border-steel-300 text-steel-600 rounded-lg hover:bg-steel-50 font-medium"
-            >
-              ยกเลิก
-            </button>
-            <button
-              type="submit"
-              disabled={saving || !isBalanced}
-              className="px-5 py-2 bg-sky-700 text-white rounded-lg hover:bg-sky-800 font-bold shadow flex items-center gap-1.5 disabled:opacity-50"
-            >
-              {saving ? 'กำลังบันทึก...' : ' บันทึกสมุดรายวันทั่วไป'}
-            </button>
+          {/* Action Footer */}
+          <div className="flex items-center justify-between pt-3 border-t border-steel-200 dark:border-slate-800">
+            <div className="text-xs text-steel-500">
+              {isBalanced ? (
+                <span className="text-emerald-700 font-bold flex items-center gap-1">
+                  <CheckCircle2 className="w-4 h-4" /> พร้อมบันทึกสมุดรายวัน
+                </span>
+              ) : (
+                <span className="text-rose-700 font-bold flex items-center gap-1">
+                  <AlertCircle className="w-4 h-4" /> ยอดเดบิตและเครดิตต้องเท่ากัน
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 border border-steel-300 dark:border-slate-700 text-steel-700 dark:text-slate-300 rounded-lg hover:bg-steel-50 dark:hover:bg-slate-800 font-bold transition cursor-pointer"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="submit"
+                disabled={saving || !isBalanced}
+                className="px-5 py-2 bg-sky-700 hover:bg-sky-800 text-white rounded-lg font-bold shadow-md flex items-center gap-1.5 disabled:opacity-50 transition cursor-pointer"
+              >
+                <Check className="w-4 h-4" />
+                <span>{saving ? 'กำลังบันทึก...' : 'บันทึกสมุดรายวันทั่วไป'}</span>
+              </button>
+            </div>
           </div>
         </form>
       </div>

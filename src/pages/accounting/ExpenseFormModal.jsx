@@ -1,7 +1,24 @@
 import { useState, useEffect } from 'react'
+import {
+  Receipt,
+  Building2,
+  UserCheck,
+  Calendar,
+  DollarSign,
+  Paperclip,
+  Upload,
+  X,
+  CheckCircle2,
+  Clock,
+  AlertTriangle,
+  FileText,
+  CreditCard,
+  User,
+} from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { ensureLegacyVendorId } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
+import { uploadFile } from '../../lib/files'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 
 export const EXPENSE_ACCOUNTS = [
@@ -48,6 +65,10 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
   const [advancePayerType, setAdvancePayerType] = useState('manager') // 'manager' | 'other'
   const [advancePayerName, setAdvancePayerName] = useState('')
   
+  // State ไฟล์แนบเอกสาร (สลิป/บิล/ใบเสร็จ)
+  const [attachedFile, setAttachedFile] = useState(null)
+  const [uploadingAttachment, setUploadingAttachment] = useState(false)
+
   // Tax & Amount states
   const [subtotal, setSubtotal] = useState('')
   const [hasVat, setHasVat] = useState(true)
@@ -112,6 +133,25 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
 
     setSaving(true)
     try {
+      // 0. อัปโหลดไฟล์แนบหลักฐาน (ถ้ามี)
+      let uploadedAttachmentUrl = null
+      if (attachedFile) {
+        setUploadingAttachment(true)
+        try {
+          const upRes = await uploadFile(attachedFile, 'delivery-notes')
+          if (upRes?.r2Key) {
+            uploadedAttachmentUrl = upRes.r2Key
+          } else if (upRes?.name) {
+            uploadedAttachmentUrl = upRes.name
+          }
+        } catch (upErr) {
+          console.warn('Expense attachment upload fallback:', upErr)
+          uploadedAttachmentUrl = attachedFile.name
+        } finally {
+          setUploadingAttachment(false)
+        }
+      }
+
       const isAdvance = paymentSource === 'advance_payment'
       const expStatus = isAdvance ? 'รอคืนเงินสำรองจ่าย' : 'จ่ายเงินแล้ว'
       const accStatus = isAdvance ? 'รอดำเนินการ' : 'อนุมัติแล้ว'
@@ -123,7 +163,7 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
         ? await ensureLegacyVendorId(vendorId)
         : null
 
-      const payload = {
+      let payload = {
         expense_no: expenseNo,
         expense_date: expenseDate,
         vendor_id: resolvedVendorId || null,
@@ -148,17 +188,35 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
         is_asset: isAsset,
         status: expStatus,
         accounting_status: accStatus,
+        attachment_url: uploadedAttachmentUrl || null,
+        receipt_url: uploadedAttachmentUrl || null,
       }
 
-      const { data, error: insertError } = await supabase
-        .from('expenses')
-        .insert(payload)
-        .select()
-        .single()
+      let expData = null
+      let activePayload = { ...payload }
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const { data, error: insertError } = await supabase
+          .from('expenses')
+          .insert(activePayload)
+          .select()
+          .single()
 
-      if (insertError) throw insertError
+        if (!insertError && data) {
+          expData = data
+          break
+        }
+        const colMatch =
+          insertError?.message?.match(/column "(.*?)" of relation "expenses" does not exist/i) ||
+          insertError?.message?.match(/Could not find the '(.*?)' column of 'expenses'/i)
+        if (colMatch && colMatch[1]) {
+          delete activePayload[colMatch[1]]
+          continue
+        }
+        throw insertError
+      }
 
       // บันทึกสมุดรายวันอัตโนมัติ (GL Posting)
+      let currentJvId = null
       try {
         const jvDate = expenseDate || new Date().toISOString().slice(0, 10)
         const dateCompact = jvDate.replace(/-/g, '').slice(0, 6)
@@ -172,6 +230,7 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
           .in('account_code', neededCoa)
 
         const coaMap = (coaData || []).reduce((acc, c) => ({ ...acc, [c.account_code]: c.id }), {})
+        const attachNote = attachedFile ? ` [หลักฐาน: ${attachedFile.name}]` : ''
 
         const { data: jvRow } = await supabase
           .from('journal_entries')
@@ -179,15 +238,16 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
             entry_no: jvNo,
             entry_date: jvDate,
             reference_type: 'EXP',
-            reference_id: data.id,
+            reference_id: expData.id,
             project_id: projectId || null,
-            description: `บันทึกค่าใช้จ่าย ${expenseNo}: ${description.trim()} (${!isAdvance ? 'ตัดบัญชีบริษัท' : `สำรองจ่ายโดย ${payerName}`})`,
+            description: `บันทึกค่าใช้จ่าย ${expenseNo}: ${description.trim()} (${!isAdvance ? 'ตัดบัญชีบริษัท' : `สำรองจ่ายโดย ${payerName}`})${attachNote}`,
             accounting_status: accStatus,
           })
           .select()
           .single()
 
         if (jvRow?.id) {
+          currentJvId = jvRow.id
           const lines = []
           // Dr. ค่าใช้จ่าย (หรือสินทรัพย์ถาวร)
           if (coaMap[accountCode]) {
@@ -237,7 +297,33 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
         console.warn('Auto JV warning for expense:', jvErr)
       }
 
-      if (onSuccess) onSuccess(data)
+      // บันทึกลงตาราง payment_transactions สำหรับกรณีโอนตัดบัญชีบริษัททันที
+      if (!isAdvance && expData?.id) {
+        try {
+          const ptPayload = {
+            transaction_no: `PV-${expenseNo}`,
+            document_type: 'EXP',
+            document_id: expData.id,
+            document_no: expenseNo,
+            project_id: projectId || null,
+            payment_stage: 'full',
+            payment_channel: paymentMethod === 'โอนเงิน' ? (companyBankAccount || 'โอนเงิน') : paymentMethod,
+            amount_paid: netPayable,
+            payment_date: expenseDate,
+            company_bank_account: companyBankAccount,
+            slip_reference_no: companyBankSlipRef || uploadedAttachmentUrl || null,
+            attachment_url: uploadedAttachmentUrl || null,
+            attachment_name: attachedFile?.name || null,
+            notes: `จ่ายค่าใช้จ่าย ${expenseNo}: ${description.trim()}`,
+            journal_entry_id: currentJvId || null,
+          }
+          await supabase.from('payment_transactions').insert(ptPayload)
+        } catch (ptErr) {
+          console.warn('Payment transaction notice for expense:', ptErr)
+        }
+      }
+
+      if (onSuccess) onSuccess(expData)
       onClose()
     } catch (err) {
       console.error('Error creating expense:', err)
@@ -252,9 +338,10 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
       <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl border border-steel-200 my-8 animate-in fade-in zoom-in duration-150">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-steel-200 pb-3">
-          <div className="flex items-center gap-2">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-800 font-bold text-lg">
-              </span>
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-800 font-bold">
+              <Receipt className="h-5 w-5" />
+            </span>
             <div>
               <h3 className="font-bold text-ink text-base">
                 บันทึกค่าใช้จ่ายใหม่ (New Expense - EXP)
@@ -264,8 +351,11 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="text-steel-400 hover:text-steel-600 text-base">
-            
+          <button
+            onClick={onClose}
+            className="text-steel-400 hover:text-steel-600 rounded-lg p-1.5 transition cursor-pointer"
+          >
+            <X className="h-5 w-5" />
           </button>
         </div>
 
@@ -305,8 +395,8 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
                 onChange={(e) => setPaymentMethod(e.target.value)}
                 className="w-full px-3 py-2 border border-steel-300 rounded-lg text-ink focus:ring-2 focus:ring-sky-500 bg-white"
               >
-                <option value="โอนเงิน"> โอนเงินผ่านธนาคาร</option>
-                <option value="เงินสด"> เงินสด / เงินสดย่อย</option>
+                <option value="โอนเงิน">โอนเงินผ่านธนาคาร</option>
+                <option value="เงินสด">เงินสด / เงินสดย่อย</option>
                 <option value="เจ้าหนี้การค้า">ตั้งเจ้าหนี้การค้า (AP)</option>
               </select>
             </div>
@@ -316,31 +406,33 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
           <div className="rounded-xl border border-steel-200 bg-steel-50/70 p-3.5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="font-bold text-steel-800 text-xs flex items-center gap-1.5">
-                <span></span>
+                <CreditCard className="h-4 w-4 text-sky-700" />
                 <span>แหล่งที่มาของเงิน (Payment Source) *</span>
               </label>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setPaymentSource('company_bank')}
-                  className={`px-3 py-1 rounded-md text-xs font-bold transition border ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition border cursor-pointer flex items-center gap-1.5 ${
                     paymentSource === 'company_bank'
                       ? 'bg-sky-700 text-white border-sky-800 shadow-sm'
                       : 'bg-white text-steel-700 border-steel-200 hover:bg-steel-100'
                   }`}
                 >
-                   โอน — บัญชีบริษัท
+                  <Building2 className="h-3.5 w-3.5" />
+                  <span>โอน — บัญชีบริษัท</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setPaymentSource('advance_payment')}
-                  className={`px-3 py-1 rounded-md text-xs font-bold transition border ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition border cursor-pointer flex items-center gap-1.5 ${
                     paymentSource === 'advance_payment'
                       ? 'bg-amber-600 text-white border-amber-700 shadow-sm'
                       : 'bg-white text-steel-700 border-steel-200 hover:bg-steel-100'
                   }`}
                 >
-                   เงินสำรองจ่าย (พนักงาน)
+                  <UserCheck className="h-3.5 w-3.5" />
+                  <span>เงินสำรองจ่าย (พนักงาน)</span>
                 </button>
               </div>
             </div>
@@ -371,18 +463,20 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
                     onChange={(e) => setCompanyBankSlipRef(e.target.value)}
                     className="w-full px-3 py-1.5 border border-steel-300 rounded-lg text-xs font-mono"
                   />
-                  <span className="text-[10px] text-emerald-700 font-semibold mt-0.5 block">
-                     ตัดเงินจากบัญชีบริษัททันที และลงสมุดรายวัน (GL) สำเร็จ
+                  <span className="text-[10px] text-emerald-700 font-semibold mt-0.5 block flex items-center gap-1">
+                    <CheckCircle2 className="h-3 w-3 inline" />
+                    <span>ตัดเงินจากบัญชีบริษัททันที และลงสมุดรายวัน (GL) สำเร็จ</span>
                   </span>
                 </div>
               </div>
             ) : (
-              <div className="p-3 bg-amber-50/70 rounded-lg border border-amber-200 space-y-2 animate-in fade-in duration-150">
+              <div className="p-3 bg-amber-50/70 rounded-lg border border-amber-200 space-y-2.5 animate-in fade-in duration-150">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-bold text-amber-950 text-xs">
-                    ระบุผู้สำรองจ่ายเงิน (Advance Payer):
+                  <span className="font-bold text-amber-950 text-xs flex items-center gap-1">
+                    <User className="h-3.5 w-3.5 text-amber-800" />
+                    <span>ระบุผู้สำรองจ่ายเงิน (Advance Payer):</span>
                   </span>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-3">
                     <label className="flex items-center gap-1.5 cursor-pointer font-bold text-amber-900 text-xs">
                       <input
                         type="radio"
@@ -391,7 +485,7 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
                         onChange={() => setAdvancePayerType('manager')}
                         className="text-amber-600 focus:ring-amber-500"
                       />
-                      หัวหน้า (Project Manager)
+                      หัวหน้างานโครงการ (Project Manager)
                     </label>
                     <label className="flex items-center gap-1.5 cursor-pointer font-bold text-amber-900 text-xs">
                       <input
@@ -401,7 +495,7 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
                         onChange={() => setAdvancePayerType('other')}
                         className="text-amber-600 focus:ring-amber-500"
                       />
-                      อื่นๆ (ระบุชื่อ)
+                      พนักงาน / ช่างหน้างาน (ระบุชื่อ)
                     </label>
                   </div>
                 </div>
@@ -419,9 +513,9 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
                   </div>
                 )}
 
-                <div className="flex items-center gap-2 text-[11px] text-amber-800 bg-amber-100/70 p-2 rounded border border-amber-200 font-medium">
-                  <span>⏳</span>
-                  <span>ระบบจะตั้งสถานะเป็น <b>"รอคืนเงินสำรองจ่าย"</b> เพื่อให้ฝ่ายบัญชีกดปุ่ม "โอนเงินคืนสำรองจ่าย" หลังตรวจสอบ</span>
+                <div className="flex items-center gap-2 text-[11px] text-amber-800 bg-amber-100/70 p-2 rounded-lg border border-amber-200 font-medium">
+                  <Clock className="h-3.5 w-3.5 text-amber-700 shrink-0" />
+                  <span>ระบบจะตั้งสถานะเป็น <b>"รอคืนเงินสำรองจ่าย"</b> เพื่อให้ฝ่ายบัญชีกดปุ่ม <b>"โอนเงินคืนสำรองจ่าย"</b> หลังตรวจสอบเอกสาร</span>
                 </div>
               </div>
             )}
@@ -525,8 +619,9 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
 
           {/* Tax & Amounts Section */}
           <div className="p-4 bg-steel-50 rounded-xl border border-steel-200 space-y-3">
-            <h4 className="font-bold text-ink text-xs flex items-center gap-2">
-              <span></span> รายละเอียดภาษีและการคำนวณเงินสุทธิ
+            <h4 className="font-bold text-ink text-xs flex items-center gap-1.5">
+              <DollarSign className="h-4 w-4 text-emerald-700" />
+              <span>รายละเอียดภาษีและการคำนวณเงินสุทธิ</span>
             </h4>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -654,21 +749,72 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
             </div>
           </div>
 
+          {/* แนบเอกสารหลักฐาน (ใบเสร็จ / ใบกำกับภาษี / สลิปโอนเงิน) */}
+          <div className="space-y-1.5">
+            <label className="font-bold text-steel-700 block text-xs flex items-center justify-between">
+              <span className="flex items-center gap-1.5">
+                <Paperclip className="h-4 w-4 text-steel-600" />
+                <span>แนบหลักฐานค่าใช้จ่าย (ใบเสร็จ / บิลเงินสด / สลิปโอน)</span>
+              </span>
+              <span className="text-[10px] text-steel-400 font-normal">รองรับ JPG, PNG, PDF ขนาดไม่เกิน 15MB</span>
+            </label>
+
+            {attachedFile ? (
+              <div className="flex items-center justify-between p-2.5 rounded-lg bg-sky-50 border border-sky-300 shadow-2xs">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="h-8 w-8 rounded-lg bg-sky-100 flex items-center justify-center text-sky-700 shrink-0 font-bold">
+                    <Paperclip className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="font-bold text-xs text-slate-900 truncate">{attachedFile.name}</div>
+                    <div className="text-[10px] text-slate-500 font-mono">{(attachedFile.size / 1024).toFixed(1)} KB</div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAttachedFile(null)}
+                  className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                  title="ลบไฟล์แนบ"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            ) : (
+              <label className="flex items-center justify-center gap-2 p-3 rounded-lg border-2 border-dashed border-steel-200 hover:border-sky-400 hover:bg-sky-50/40 bg-white transition cursor-pointer group">
+                <Upload className="h-4 w-4 text-steel-400 group-hover:text-sky-600 transition" />
+                <span className="text-xs font-semibold text-steel-600 group-hover:text-sky-700 transition">
+                  คลิกเพื่อแนบรูปใบเสร็จ/สลิป หรือลากไฟล์มาวางที่นี่
+                </span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,application/pdf"
+                  className="hidden"
+                  onChange={(e) => {
+                    if (e.target.files && e.target.files[0]) {
+                      setAttachedFile(e.target.files[0])
+                    }
+                  }}
+                />
+              </label>
+            )}
+          </div>
+
           {/* Action Buttons */}
           <div className="flex justify-end gap-2 pt-3 border-t border-steel-200">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 border border-steel-300 text-steel-600 rounded-lg hover:bg-steel-50 font-medium"
+              className="px-4 py-2 border border-steel-300 text-steel-600 rounded-lg hover:bg-steel-50 font-medium transition cursor-pointer"
             >
               ยกเลิก
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2 bg-sky-700 text-white rounded-lg hover:bg-sky-800 font-bold shadow flex items-center gap-1.5 disabled:opacity-50"
+              className="px-5 py-2 bg-sky-700 text-white rounded-lg hover:bg-sky-800 font-bold shadow flex items-center gap-1.5 disabled:opacity-50 transition cursor-pointer"
             >
-              {saving ? 'กำลังบันทึก...' : ' บันทึกค่าใช้จ่าย'}
+              <CheckCircle2 className="h-4 w-4" />
+              <span>{saving ? 'กำลังบันทึก...' : 'บันทึกค่าใช้จ่าย'}</span>
             </button>
           </div>
         </form>

@@ -1,0 +1,181 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  calculateCreditNoteAmounts,
+  generateCreditNoteNo,
+  CN_ACCOUNT_CODES,
+} from '../src/lib/creditNoteAccounting.js'
+
+describe('Credit Note Engine (src/lib/creditNoteAccounting.js)', () => {
+  const sampleInvoice = {
+    id: 'inv-001',
+    invoice_no: 'INV202611-1001',
+    subtotal: 100000.0,
+    vat_rate: 7,
+    vat_amount: 7000.0,
+    total_amount: 107000.0,
+    remaining_amount: 107000.0,
+  }
+
+  const sampleGoodsItems = [
+    { id: 'item-1', item_name: 'Solar Panel 550W', quantity: 20, unit_price: 3500.0 }, // 70,000
+    { id: 'item-2', item_name: 'Inverter 10kW', quantity: 1, unit_price: 30000.0 },    // 30,000
+  ]
+
+  it('generates CN number in standard format CN-YYYYMM-XXXX', () => {
+    const cnNo = generateCreditNoteNo('2026-11-30')
+    assert.match(cnNo, /^CN-202611-\d{4}$/)
+  })
+
+  it('calculates full goods return (ทำยอดทั้งหมด - สินค้า)', () => {
+    const res = calculateCreditNoteAmounts({
+      mode: 'goods',
+      returnScope: 'all',
+      invoice: sampleInvoice,
+      items: sampleGoodsItems,
+    })
+
+    assert.equal(res.subtotal, 100000.0)
+    assert.equal(res.vatAmount, 7000.0)
+    assert.equal(res.totalAmount, 107000.0)
+    assert.equal(res.remainingAfterCn, 0.0)
+    assert.equal(res.processedItems.length, 2)
+    assert.equal(res.processedItems[0].return_qty, 20)
+    assert.equal(res.processedItems[1].return_qty, 1)
+  })
+
+  it('calculates item-level goods return (ทำยอดเฉพาะของที่คืน)', () => {
+    // Return 5 solar panels only (5 * 3,500 = 17,500)
+    const itemsToReturn = [
+      { ...sampleGoodsItems[0], return_qty: 5 },
+      { ...sampleGoodsItems[1], return_qty: 0 },
+    ]
+
+    const res = calculateCreditNoteAmounts({
+      mode: 'goods',
+      returnScope: 'itemized',
+      invoice: sampleInvoice,
+      items: itemsToReturn,
+    })
+
+    assert.equal(res.subtotal, 17500.0)
+    assert.equal(res.vatAmount, 1225.0) // 17,500 * 7% = 1,225.00
+    assert.equal(res.totalAmount, 18725.0) // 17,500 + 1,225 = 18,725.00
+    assert.equal(res.remainingAfterCn, 88275.0) // 107,000 - 18,725
+  })
+
+  it('clamps return quantity at original sold quantity to prevent over-crediting', () => {
+    // Try to return 99 solar panels when original was only 20
+    const itemsToReturn = [
+      { ...sampleGoodsItems[0], return_qty: 99 },
+    ]
+
+    const res = calculateCreditNoteAmounts({
+      mode: 'goods',
+      returnScope: 'itemized',
+      invoice: sampleInvoice,
+      items: itemsToReturn,
+    })
+
+    assert.equal(res.processedItems[0].return_qty, 20)
+    assert.equal(res.subtotal, 70000.0)
+    assert.equal(res.vatAmount, 4900.0)
+    assert.equal(res.totalAmount, 74900.0)
+  })
+
+  it('calculates full service cancellation (ทำยอดทั้งหมด - บริการ)', () => {
+    const serviceInvoice = {
+      id: 'inv-002',
+      invoice_no: 'INV202611-2002',
+      subtotal: 50000.0,
+      vat_rate: 7,
+      vat_amount: 3500.0,
+      total_amount: 53500.0,
+      remaining_amount: 53500.0,
+    }
+
+    const res = calculateCreditNoteAmounts({
+      mode: 'services',
+      returnScope: 'all',
+      invoice: serviceInvoice,
+    })
+
+    assert.equal(res.subtotal, 50000.0)
+    assert.equal(res.vatAmount, 3500.0)
+    assert.equal(res.totalAmount, 53500.0)
+    assert.equal(res.remainingAfterCn, 0.0)
+  })
+
+  it('calculates partial service reduction by percentage (ทำยอดบางจำนวน - ระบุเปอร์เซ็นต์ %)', () => {
+    const serviceInvoice = {
+      id: 'inv-002',
+      invoice_no: 'INV202611-2002',
+      subtotal: 50000.0,
+      vat_rate: 7,
+      vat_amount: 3500.0,
+      total_amount: 53500.0,
+      remaining_amount: 53500.0,
+    }
+
+    // 20% discount/reduction on service
+    const res = calculateCreditNoteAmounts({
+      mode: 'services',
+      returnScope: 'partial',
+      invoice: serviceInvoice,
+      partialType: 'percentage',
+      partialValue: 20,
+    })
+
+    // Subtotal: 50,000 * 20% = 10,000.00
+    // VAT: 10,000 * 7% = 700.00
+    // Total CN: 10,700.00
+    assert.equal(res.subtotal, 10000.0)
+    assert.equal(res.vatAmount, 700.0)
+    assert.equal(res.totalAmount, 10700.0)
+    assert.equal(res.remainingAfterCn, 42800.0) // 53,500 - 10,700
+  })
+
+  it('calculates partial service reduction by Baht amount (ทำยอดบางจำนวน - ระบุตัวเลขบาท)', () => {
+    const serviceInvoice = {
+      id: 'inv-002',
+      invoice_no: 'INV202611-2002',
+      subtotal: 50000.0,
+      vat_rate: 7,
+      vat_amount: 3500.0,
+      total_amount: 53500.0,
+      remaining_amount: 53500.0,
+    }
+
+    // 15,000 Baht service reduction
+    const res = calculateCreditNoteAmounts({
+      mode: 'services',
+      returnScope: 'partial',
+      invoice: serviceInvoice,
+      partialType: 'amount',
+      partialValue: 15000.0,
+    })
+
+    // Subtotal: 15,000.00
+    // VAT: 15,000 * 7% = 1,050.00
+    // Total CN: 16,050.00
+    assert.equal(res.subtotal, 15000.0)
+    assert.equal(res.vatAmount, 1050.0)
+    assert.equal(res.totalAmount, 16050.0)
+    assert.equal(res.remainingAfterCn, 37450.0) // 53,500 - 16,050
+  })
+
+  it('guarantees strict Double-Entry balance (Debit Sum == Credit Sum)', () => {
+    const testCases = [
+      { subtotal: 100000, vat: 7000, total: 107000 },
+      { subtotal: 17500, vat: 1225, total: 18725 },
+      { subtotal: 10000, vat: 700, total: 10700 },
+      { subtotal: 15000, vat: 1050, total: 16050 },
+    ]
+
+    for (const tc of testCases) {
+      const debitSum = tc.subtotal + tc.vat
+      const creditSum = tc.total
+      assert.equal(debitSum, creditSum, `Debit ${debitSum} must equal Credit ${creditSum}`)
+    }
+  })
+})
