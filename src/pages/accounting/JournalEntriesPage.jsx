@@ -1322,7 +1322,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                         })}
                         placeholder="พิมพ์รหัส หรือค้นหาชื่อผังบัญชี..."
                         size="md"
-                        placement={idx > 0 ? 'top' : 'auto'}
+                        placement="auto"
                       />
                     </div>
 
@@ -1345,7 +1345,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                         ]}
                         placeholder="พิมพ์ค้นหาคู่ค้า หรือแผนก..."
                         size="md"
-                        placement={idx > 0 ? 'top' : 'auto'}
+                        placement="auto"
                       />
                     </div>
                   </div>
