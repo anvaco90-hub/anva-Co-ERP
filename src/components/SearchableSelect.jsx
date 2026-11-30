@@ -193,8 +193,8 @@ export default function SearchableSelect({
                 size === 'sm' ? 'px-2 py-1.5 text-xs' : 'px-3 py-2 text-xs sm:text-sm'
               }`}
               placeholder={
-                selectedOption && selectedOption.label && String(selectedOption.label) !== 'null'
-                  ? `ค้นหา (เลือกอยู่: ${selectedOption.label})`
+                selectedOption && selectedOption.label && String(selectedOption.label).toLowerCase() !== 'null'
+                  ? `ค้นหา (เลือกอยู่: ${selectedOption.badge ? `${selectedOption.badge} · ` : ''}${selectedOption.label})`
                   : placeholder
               }
               value={query}
