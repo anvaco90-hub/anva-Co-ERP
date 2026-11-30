@@ -60,6 +60,7 @@ import {
   Coins,
   ChevronDown,
   ChevronUp,
+  Building2,
 } from 'lucide-react'
 
 export default function PurchasingHub() {
@@ -1480,13 +1481,24 @@ export default function PurchasingHub() {
                               </td>
                             )}
 
-                            {/* 3. โครงการ & ลูกค้า (กึ่งกลางบน-ล่าง ย่อข้อความ มี title ให้อ่านได้) */}
+                            {/* 3. โครงการ & ลูกค้า (กึ่งกลางบน-ล่าง ย่อข้อความ มี title ให้อ่านได้ พร้อมลิงก์ไปหน้าโครงการ) */}
                             {isPoColVisible('project') && (
                               <td className="py-3 px-3.5 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
                                 <div className="flex flex-col gap-0.5 min-w-0">
-                                  <div className="font-bold text-slate-600 dark:text-slate-100 truncate max-w-[190px]" title={r.custom_project_name || (r.projects ? `${r.projects.project_code} ${r.projects.project_name}` : 'ของกลางบริษัท')}>
-                                    {r.custom_project_name || (r.projects ? r.projects.project_code : 'ของกลางบริษัท')}
-                                  </div>
+                                  {r.projects?.id ? (
+                                    <Link
+                                      to={`/projects/${r.projects.id}`}
+                                      className="font-bold text-sky-700 dark:text-sky-400 hover:text-sky-900 hover:underline inline-flex items-center gap-1 truncate max-w-[190px]"
+                                      title={`เปิดดูโครงการ [${r.projects.project_code}] ${r.projects.project_name || ''}`}
+                                    >
+                                      <Building2 className="h-3.5 w-3.5 text-sky-500 shrink-0" />
+                                      <span className="truncate">[{r.projects.project_code}]</span>
+                                    </Link>
+                                  ) : (
+                                    <div className="font-bold text-slate-700 dark:text-slate-100 truncate max-w-[190px]" title={r.custom_project_name || 'ของกลางบริษัท'}>
+                                      {r.custom_project_name || 'ของกลางบริษัท'}
+                                    </div>
+                                  )}
                                   <div className="text-[11px] text-slate-600 dark:text-slate-400 truncate max-w-[190px]" title={r.projects?.project_name || (r.custom_project_name ? 'โครงการคีย์เอง' : 'สต็อกส่วนกลาง')}>
                                     {r.projects?.project_name || (r.custom_project_name ? 'โครงการคีย์เอง' : 'สต็อกส่วนกลาง')}
                                   </div>
@@ -1717,13 +1729,24 @@ export default function PurchasingHub() {
                               </td>
                             )}
 
-                            {/* 2. โครงการ / ลูกค้า / ผู้ขายแนะนำ (กึ่งกลางบน-ล่าง ย่อข้อความ มี title ให้อ่านได้) */}
+                            {/* 2. โครงการ / ลูกค้า / ผู้ขายแนะนำ (กึ่งกลางบน-ล่าง ย่อข้อความ มี title ให้อ่านได้ พร้อมลิงก์ไปหน้าโครงการ) */}
                             {isPrColVisible('project') && (
                               <td className="py-3 px-3.5 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
                                 <div className="flex flex-col gap-0.5 min-w-0">
-                                  <div className="font-bold text-slate-600 dark:text-slate-100 truncate max-w-[200px]" title={r.custom_project_name || (r.projects ? `${r.projects.project_code} ${r.projects.project_name}` : 'ของกลางบริษัท')}>
-                                    {r.custom_project_name || (r.projects ? r.projects.project_code : 'ของกลางบริษัท')}
-                                  </div>
+                                  {r.projects?.id ? (
+                                    <Link
+                                      to={`/projects/${r.projects.id}`}
+                                      className="font-bold text-sky-700 dark:text-sky-400 hover:text-sky-900 hover:underline inline-flex items-center gap-1 truncate max-w-[200px]"
+                                      title={`เปิดดูโครงการ [${r.projects.project_code}] ${r.projects.project_name || ''}`}
+                                    >
+                                      <Building2 className="h-3.5 w-3.5 text-sky-500 shrink-0" />
+                                      <span className="truncate">[{r.projects.project_code}]</span>
+                                    </Link>
+                                  ) : (
+                                    <div className="font-bold text-slate-700 dark:text-slate-100 truncate max-w-[200px]" title={r.custom_project_name || 'ของกลางบริษัท'}>
+                                      {r.custom_project_name || 'ของกลางบริษัท'}
+                                    </div>
+                                  )}
                                   <div className="text-[11px] text-slate-600 dark:text-slate-400 truncate max-w-[200px]" title={r.projects?.project_name || (r.custom_project_name ? 'โครงการคีย์เอง' : 'สต็อกส่วนกลาง')}>
                                     {r.projects?.project_name || (r.custom_project_name ? 'โครงการคีย์เอง' : 'สต็อกส่วนกลาง')}
                                   </div>

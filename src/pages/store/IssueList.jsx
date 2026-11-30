@@ -423,77 +423,82 @@ export default function IssueList() {
 
       {/* 2. Sub-Tabs & Filter Card (จัดเลย์เอาต์มาตรฐานเหมือนทั้งโมดูล) */}
       <div className="rounded-2xl border border-steel-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-4">
-        {/* แถวบน: หมวดหมู่แท็บ (ซ้าย) + ค้นหาด่วน & เรียงลำดับมาตรฐาน & สลับมุมมอง (ขวา) */}
+        {/* แถวบน: หมวดหมู่แท็บแยกกรอบสีอิสระ (ซ้าย) + ค้นหาด่วน & เรียงลำดับมาตรฐาน & สลับมุมมอง (ขวา) */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-steel-100 dark:border-slate-800 pb-3">
-          <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100/80 dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700/60">
-            {/* แท็บ: ทั้งหมด */}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* แท็บ 1: ทั้งหมด (Slate) */}
             <button
               type="button"
               onClick={() => setActiveTab('all')}
-              className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 border ${
+              className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer flex items-center gap-2 border shadow-2xs ${
                 activeTab === 'all'
-                  ? 'bg-slate-900 text-white border-slate-900 dark:bg-slate-100 dark:text-slate-950 dark:border-white shadow-xs'
-                  : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500'
+                  ? 'bg-slate-900 text-white border-slate-900 dark:bg-slate-100 dark:text-slate-950 dark:border-white ring-2 ring-slate-800/20 shadow-sm'
+                  : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800'
               }`}
             >
               <span>ทั้งหมด</span>
-              <span className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
-                activeTab === 'all' ? 'bg-white/20 text-white dark:bg-black/20 dark:text-slate-950' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+              <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                activeTab === 'all' ? 'bg-white/20 text-white dark:bg-black/20 dark:text-slate-950' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
               }`}>
                 {unifiedRecords.length}
               </span>
             </button>
 
-            {/* แท็บ: ประวัติการเบิก */}
+            {/* แท็บ 2: ประวัติการเบิก (Amber) */}
             <button
               type="button"
               onClick={() => setActiveTab('issue')}
-              className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 border ${
+              className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer flex items-center gap-2 border shadow-2xs ${
                 activeTab === 'issue'
-                  ? 'bg-amber-500 text-slate-950 border-amber-600 shadow-xs font-black'
-                  : 'bg-white dark:bg-slate-900 text-amber-800 dark:text-amber-400 border-amber-300 dark:border-amber-700/60 hover:bg-amber-50/50 dark:hover:bg-amber-950/20'
+                  ? 'bg-amber-500 text-slate-950 border-amber-600 ring-2 ring-amber-400/30 shadow-sm font-black'
+                  : 'bg-amber-50/70 dark:bg-amber-950/30 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-800 hover:border-amber-500 hover:bg-amber-100/80 dark:hover:bg-amber-950/60'
               }`}
             >
-              <ArrowUpFromLine className="h-3.5 w-3.5" />
+              <ArrowUpFromLine className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" />
               <span>ประวัติการเบิก</span>
-              <span className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
-                activeTab === 'issue' ? 'bg-black/15 text-slate-950' : 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300'
+              <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                activeTab === 'issue' ? 'bg-black/15 text-slate-950' : 'bg-white dark:bg-slate-900 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700'
               }`}>
                 {issues.length}
               </span>
             </button>
 
-            {/* แท็บ: ประวัติการคืน */}
+            {/* แท็บ 3: ประวัติการคืน (Emerald) */}
             <button
               type="button"
               onClick={() => setActiveTab('return')}
-              className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 border ${
+              className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer flex items-center gap-2 border shadow-2xs ${
                 activeTab === 'return'
-                  ? 'bg-emerald-600 text-white border-emerald-700 shadow-xs font-black'
-                  : 'bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-400 border-emerald-300 dark:border-emerald-700/60 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/20'
+                  ? 'bg-emerald-600 text-white border-emerald-700 ring-2 ring-emerald-400/30 shadow-sm font-black'
+                  : 'bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 hover:border-emerald-500 hover:bg-emerald-100/80 dark:hover:bg-emerald-950/60'
               }`}
             >
-              <RotateCcw className="h-3.5 w-3.5" />
+              <RotateCcw className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
               <span>ประวัติการคืน</span>
-              <span className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
-                activeTab === 'return' ? 'bg-white/20 text-white' : 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300'
+              <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                activeTab === 'return' ? 'bg-white/20 text-white' : 'bg-white dark:bg-slate-900 text-emerald-900 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700'
               }`}>
                 {adjustments.filter((a) => Number(a.qty_after) > Number(a.qty_before) || (a.reason && a.reason.includes('คืนของ'))).length}
               </span>
             </button>
 
-            {/* แท็บ: ตัดชำรุด/ปรับยอด */}
+            {/* แท็บ 4: ตัดชำรุด/ปรับยอด (Rose) */}
             <button
               type="button"
               onClick={() => setActiveTab('adjust')}
-              className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 border ${
+              className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer flex items-center gap-2 border shadow-2xs ${
                 activeTab === 'adjust'
-                  ? 'bg-rose-600 text-white border-rose-700 shadow-xs font-black'
-                  : 'bg-white dark:bg-slate-900 text-rose-800 dark:text-rose-400 border-rose-300 dark:border-rose-700/60 hover:bg-rose-50/50 dark:hover:bg-rose-950/20'
+                  ? 'bg-rose-600 text-white border-rose-700 ring-2 ring-rose-400/30 shadow-sm font-black'
+                  : 'bg-rose-50/70 dark:bg-rose-950/30 text-rose-900 dark:text-rose-300 border-rose-300 dark:border-rose-800 hover:border-rose-500 hover:bg-rose-100/80 dark:hover:bg-rose-950/60'
               }`}
             >
-              <TrendingDown className="h-3.5 w-3.5" />
+              <TrendingDown className="h-3.5 w-3.5 text-rose-700 dark:text-rose-400" />
               <span>ตัดชำรุด/ปรับยอด</span>
+              <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                activeTab === 'adjust' ? 'bg-white/20 text-white' : 'bg-white dark:bg-slate-900 text-rose-900 dark:text-rose-300 border border-rose-300 dark:border-rose-700'
+              }`}>
+                {adjustments.filter((a) => !(Number(a.qty_after) > Number(a.qty_before) || (a.reason && a.reason.includes('คืนของ')))).length}
+              </span>
             </button>
           </div>
 

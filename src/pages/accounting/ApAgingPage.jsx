@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { fetchUnifiedVendors, buildEntityLookupMap } from '../../lib/contactsSync'
 import { formatBaht, formatThaiDate, calculateAging, exportToCSV } from '../../lib/accounting'
@@ -28,7 +29,7 @@ export default function ApAgingPage() {
       const [apRes, vndRes] = await Promise.all([
         supabase
           .from('accounts_payable')
-          .select('*, vendors(id, vendor_code, vendor_name, tax_id), purchase_orders(po_no, project_id, projects(project_code, project_name))')
+          .select('*, vendors(id, vendor_code, vendor_name, tax_id), purchase_orders(id, po_no, project_id, projects(id, project_code, project_name))')
           .order('due_date', { ascending: true }),
         fetchUnifiedVendors().catch(() => []),
       ]).then(([rawApRes, unifiedVnds]) => {
@@ -95,6 +96,8 @@ export default function ApAgingPage() {
           credit_days: ap.credit_days || 30,
           vendor_name: ap.vendor_name || ap.vendors?.vendor_name || 'ผู้จำหน่าย/คู่ค้า',
           vendor_tax_id: ap.vendors?.tax_id || '-',
+          po_id: ap.purchase_orders?.id || ap.po_id || null,
+          project_id: ap.purchase_orders?.project_id || ap.purchase_orders?.projects?.id || null,
           project_code: ap.purchase_orders?.projects?.project_code || 'ส่วนกลาง',
           total_debt: Number(ap.total_debt || 0),
           paid_amount: Number(ap.paid_amount || 0),
@@ -322,7 +325,13 @@ export default function ApAgingPage() {
                 agingRows.map((row) => (
                   <tr key={row.id} className="hover:bg-steel-50/50 transition">
                     <td className="px-3.5 py-2.5 font-mono font-bold text-sky-800 whitespace-nowrap">
-                      {row.doc_no}
+                      {row.po_id ? (
+                        <Link to={`/purchasing/po/${row.po_id}`} className="hover:underline flex items-center gap-1">
+                          <span>{row.doc_no}</span>
+                        </Link>
+                      ) : (
+                        <span>{row.doc_no}</span>
+                      )}
                     </td>
                     <td className="px-3 py-2.5 whitespace-nowrap font-mono font-bold text-ink">
                       {row.due_date}
@@ -331,7 +340,17 @@ export default function ApAgingPage() {
                       {row.vendor_name}
                     </td>
                     <td className="px-3 py-2.5 text-sky-700 whitespace-nowrap">
-                      {row.project_code}
+                      {row.project_id ? (
+                        <Link
+                          to={`/projects/${row.project_id}`}
+                          className="hover:underline font-semibold inline-flex items-center gap-1"
+                        >
+                          <Building2 className="h-3 w-3 text-sky-500 shrink-0" />
+                          <span>[{row.project_code}]</span>
+                        </Link>
+                      ) : (
+                        <span>{row.project_code}</span>
+                      )}
                     </td>
                     <td className="px-3 py-2.5 text-center font-mono whitespace-nowrap">
                       {row.credit_days}

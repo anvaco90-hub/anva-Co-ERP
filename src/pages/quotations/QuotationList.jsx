@@ -44,6 +44,7 @@ import {
   X,
   Clock,
   AlertCircle,
+  Building2,
 } from 'lucide-react'
 
 const STATUS_CONFIG = {
@@ -839,12 +840,18 @@ export default function QuotationList() {
                           {q.customer_name || '-'}
                         </div>
 
-                        {/* บรรทัดที่ 2 & 3: แยกบรรทัดใหม่ รหัสโครงการ และ ชื่อโครงการ ไม่ทับซ้อนกัน */}
+                        {/* บรรทัดที่ 2 & 3: แยกบรรทัดใหม่ รหัสโครงการ (ลิงก์ได้) และ ชื่อโครงการ ไม่ทับซ้อนกัน */}
                         {q.projects ? (
                           <div className="mt-1 space-y-0.5">
-                            <div className="font-mono text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
-                              {q.projects.project_code}
-                            </div>
+                            <Link
+                              to={`/projects/${q.project_id || q.projects.id}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="font-mono text-[11px] font-bold text-sky-700 dark:text-sky-400 hover:text-sky-900 hover:underline inline-flex items-center gap-1"
+                              title={`เปิดดูโครงการ [${q.projects.project_code}] ${q.projects.project_name || ''}`}
+                            >
+                              <Building2 className="h-3 w-3 text-sky-500 shrink-0" />
+                              <span>[{q.projects.project_code}]</span>
+                            </Link>
                             <div className="text-[11px] text-slate-600 dark:text-slate-400 truncate max-w-[280px]" title={q.projects.project_name}>
                               {q.projects.project_name}
                             </div>

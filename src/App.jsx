@@ -81,6 +81,7 @@ export default function App() {
         <Route path="boq/:id/edit" element={guard('/boq', <BOQForm />)} />
         <Route path="purchasing" element={guard('/purchasing', <PurchasingLayout />)}>
           <Route index element={<PurchasingHub />} />
+          <Route path="pr" element={<Navigate to="/purchasing?tab=pr" replace />} />
           <Route path="pr/new" element={<PRForm />} />
           <Route path="pr/:id" element={<PRDetail />} />
           <Route path="pr/:id/edit" element={<ProtectedRoute roles={['purchasing', 'store', 'admin']}><PRForm /></ProtectedRoute>} />

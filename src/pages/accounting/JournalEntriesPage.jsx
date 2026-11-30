@@ -1,10 +1,11 @@
 import { useState, useEffect, useMemo, Fragment } from 'react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { formatBaht, formatThaiDate } from '../../lib/accounting'
 import Pagination from '../../components/Pagination'
 import {
   BookOpen, Plus, CheckCircle2, Lock, AlertCircle, ChevronDown, ChevronRight,
-  Search, Filter, RefreshCw, FileText, Check, Trash2, Calendar
+  Search, Filter, RefreshCw, FileText, Check, Trash2, Calendar, Building2
 } from 'lucide-react'
 
 export default function JournalEntriesPage() {
@@ -31,7 +32,7 @@ export default function JournalEntriesPage() {
           .from('journal_entries')
           .select(`
             *,
-            projects(project_code, project_name),
+            projects(id, project_code, project_name),
             journal_entry_lines(
               id, account_id, contact_id, debit, credit, line_description,
               chart_of_accounts(account_code, account_name_th, account_category)
@@ -333,9 +334,14 @@ export default function JournalEntriesPage() {
                         </td>
                         <td className="px-3 py-2.5 whitespace-nowrap">
                           {entry.projects?.project_code ? (
-                            <span className="text-sky-700 font-semibold">
-                              {entry.projects.project_code}
-                            </span>
+                            <Link
+                              to={`/projects/${entry.project_id || entry.projects.id}`}
+                              className="text-sky-700 hover:text-sky-900 hover:underline font-semibold inline-flex items-center gap-1"
+                              title={`[${entry.projects.project_code}] ${entry.projects.project_name || ''}`}
+                            >
+                              <Building2 className="h-3 w-3 text-sky-500 shrink-0" />
+                              <span>[{entry.projects.project_code}]</span>
+                            </Link>
                           ) : (
                             <span className="text-steel-400">ส่วนกลางบริษัท</span>
                           )}

@@ -15,6 +15,7 @@ import {
   ExternalLink,
   Package,
   Printer,
+  Building2,
 } from 'lucide-react'
 import SearchableItemSelect from '../../components/SearchableItemSelect'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'

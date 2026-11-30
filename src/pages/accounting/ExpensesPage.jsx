@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
 import ExpenseFormModal from './ExpenseFormModal'
 import Pagination from '../../components/Pagination'
-import { Plus, Search, Filter, CheckCircle2, Clock, DollarSign, ArrowRightLeft } from 'lucide-react'
+import { Plus, Search, Filter, CheckCircle2, Clock, DollarSign, ArrowRightLeft, Building2 } from 'lucide-react'
 
 export default function ExpensesPage() {
   const [expenses, setExpenses] = useState([])
@@ -400,7 +401,14 @@ export default function ExpensesPage() {
                     <td className="py-2.5 px-3 whitespace-nowrap">
                       {row.projects ? (
                         <div className="text-xs">
-                          <span className="font-semibold text-ink">{row.projects.project_code}</span>
+                          <Link
+                            to={`/projects/${row.project_id || row.projects.id}`}
+                            className="font-semibold text-sky-700 hover:text-sky-900 hover:underline inline-flex items-center gap-1"
+                            title={`[${row.projects.project_code}] ${row.projects.project_name || ''}`}
+                          >
+                            <Building2 className="h-3 w-3 text-sky-500 shrink-0" />
+                            <span>[{row.projects.project_code}]</span>
+                          </Link>
                           <span className="text-steel-400 block text-[10px] line-clamp-1">{row.projects.project_name}</span>
                         </div>
                       ) : (

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import {
   fetchUnifiedCustomers,
@@ -9,7 +10,7 @@ import {
 import { formatBaht, formatThaiDate, calculateAging, exportToCSV } from '../../lib/accounting'
 import {
   Users, Calendar, Filter, Search, Download, Plus, RefreshCw, FileText,
-  AlertCircle, CheckCircle2, ChevronRight, Check, X
+  AlertCircle, CheckCircle2, ChevronRight, Check, X, Building2
 } from 'lucide-react'
 
 export default function ArAgingPage() {
@@ -37,7 +38,7 @@ export default function ArAgingPage() {
       const [invRes, custRes, prjRes] = await Promise.all([
         supabase
           .from('sales_invoices')
-          .select('*, projects(project_code, project_name)')
+          .select('*, projects(id, project_code, project_name)')
           .order('issue_date', { ascending: false }),
         fetchUnifiedCustomers().catch(() => []),
         supabase
@@ -110,6 +111,7 @@ export default function ArAgingPage() {
           due_date: inv.due_date,
           customer_name: inv.customers?.company_name || 'ลูกค้าทั่วไป',
           customer_tax_id: inv.customers?.tax_id || '-',
+          project_id: inv.project_id || inv.projects?.id || null,
           project_code: inv.projects?.project_code || '-',
           is_opening_balance: inv.is_opening_balance,
           total_amount: Number(inv.total_amount || 0),
@@ -384,7 +386,18 @@ export default function ArAgingPage() {
                     <td className="px-3 py-2.5 whitespace-nowrap font-mono">{row.due_date || '-'}</td>
                     <td className="px-3.5 py-2.5 min-w-[180px]">
                       <span className="font-semibold text-ink block">{row.customer_name}</span>
-                      <span className="text-[10px] text-sky-700">{row.project_code}</span>
+                      {row.project_id ? (
+                        <Link
+                          to={`/projects/${row.project_id}`}
+                          className="text-[11px] text-sky-700 hover:text-sky-900 hover:underline font-semibold inline-flex items-center gap-1"
+                          title={`โครงการ [${row.project_code}]`}
+                        >
+                          <Building2 className="h-3 w-3 text-sky-500 shrink-0" />
+                          <span>[{row.project_code}]</span>
+                        </Link>
+                      ) : (
+                        <span className="text-[10px] text-steel-400">{row.project_code}</span>
+                      )}
                     </td>
                     <td className="px-3 py-2.5 text-center font-mono font-bold whitespace-nowrap">
                       {row.diffDays > 0 ? (

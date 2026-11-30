@@ -16,6 +16,7 @@ import {
   Printer,
   ChevronRight,
   Eye,
+  Building2,
 } from 'lucide-react'
 
 const STATUS_MAP = {
@@ -255,8 +256,19 @@ export default function BOQList() {
                           {b.customer_name || '-'}
                         </div>
                         {b.projects && (
-                          <div className="text-[11px] text-sky-700 dark:text-sky-300 font-mono truncate max-w-[200px] mt-0.5" title={`[${b.projects.project_code}] ${b.projects.project_name}`}>
-                            [{b.projects.project_code}] {b.projects.project_name}
+                          <div className="mt-0.5">
+                            <Link
+                              to={`/projects/${b.project_id || b.projects.id}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="text-[11px] text-sky-700 dark:text-sky-400 hover:text-sky-900 hover:underline font-mono font-bold truncate max-w-[200px] inline-flex items-center gap-1"
+                              title={`[${b.projects.project_code}] ${b.projects.project_name}`}
+                            >
+                              <Building2 className="h-3 w-3 text-sky-500 shrink-0" />
+                              <span>[{b.projects.project_code}]</span>
+                            </Link>
+                            <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate max-w-[200px]" title={b.projects.project_name}>
+                              {b.projects.project_name}
+                            </div>
                           </div>
                         )}
                       </td>

@@ -31,6 +31,7 @@ import {
   ShieldCheck,
   Building2,
   ExternalLink,
+  Plus,
 } from 'lucide-react'
 
 export default function StockList() {
@@ -60,6 +61,90 @@ export default function StockList() {
   const [selectedDetailItem, setSelectedDetailItem] = useState(null)
   const [showReport, setShowReport] = useState(false)
   const [error, setError] = useState('')
+
+  // Quick Add Item Modal (ไม่ต้องเด้งไปหน้าอื่น แบบ Shopee Quick Add)
+  const [showQuickAddModal, setShowQuickAddModal] = useState(false)
+  const [quickForm, setQuickForm] = useState({
+    name: '',
+    category_id: '',
+    unit: 'ชิ้น',
+    reorder_point: 5,
+    initial_qty: 0,
+    avg_cost: 0,
+  })
+  const [quickSaving, setQuickSaving] = useState(false)
+  const [quickError, setQuickError] = useState('')
+
+  const handleQuickSaveItem = async (e) => {
+    e.preventDefault()
+    if (!quickForm.name.trim()) {
+      setQuickError('กรุณาระบุชื่อพัสดุ / อุปกรณ์')
+      return
+    }
+    const catId = quickForm.category_id || cats[0]?.id
+    if (!catId) {
+      setQuickError('กรุณาเลือกหมวดหมู่วัสดุ')
+      return
+    }
+
+    setQuickSaving(true)
+    setQuickError('')
+    try {
+      const selectedCat = cats.find((c) => c.id === catId)
+      const prefix = selectedCat?.code_prefix || 'ITM'
+
+      const { count } = await supabase
+        .from('inventory_items')
+        .select('id', { count: 'exact', head: true })
+        .eq('category_id', catId)
+
+      const genCode = `${prefix}-${String((count || 0) + 1).padStart(3, '0')}`
+
+      const payload = {
+        item_code: genCode,
+        item_name: quickForm.name.trim(),
+        category_id: catId,
+        unit: quickForm.unit.trim() || 'ชิ้น',
+        qty_on_hand: Number(quickForm.initial_qty || 0),
+        avg_unit_cost: Number(quickForm.avg_cost || 0),
+        reorder_point: Number(quickForm.reorder_point || 5),
+      }
+
+      const { data: newIt, error: insErr } = await supabase
+        .from('inventory_items')
+        .insert(payload)
+        .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, reorder_point, category_id, image_url, updated_at, created_at, item_categories(id, name, code_prefix)')
+        .single()
+
+      if (insErr) throw insErr
+
+      // ถ้ามีการระบุจำนวนตั้งต้น > 0 ให้สร้าง stock_lot สำหรับของกลาง
+      if (Number(quickForm.initial_qty || 0) > 0) {
+        await supabase.from('stock_lots').insert({
+          item_id: newIt.id,
+          source_project_id: null,
+          qty_remaining: Number(quickForm.initial_qty || 0),
+          unit_cost: Number(quickForm.avg_cost || 0),
+        })
+      }
+
+      setItems((prev) => [newIt, ...prev])
+      setShowQuickAddModal(false)
+      setQuickForm({
+        name: '',
+        category_id: cats[0]?.id || '',
+        unit: 'ชิ้น',
+        reorder_point: 5,
+        initial_qty: 0,
+        avg_cost: 0,
+      })
+    } catch (err) {
+      console.error('Quick add item failed:', err)
+      setQuickError(err.message || 'บันทึกพัสดุไม่สำเร็จ')
+    } finally {
+      setQuickSaving(false)
+    }
+  }
 
   useEffect(() => {
     setLoading(true)
@@ -222,18 +307,31 @@ export default function StockList() {
             <Printer className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
             <span>พิมพ์รายงานสต็อก (PDF)</span>
           </button>
-          <Link
-            to="/store/items"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-amber-500 dark:hover:bg-amber-400 px-3.5 py-1.5 text-xs font-semibold text-white dark:text-slate-950 shadow-xs transition"
+          <button
+            type="button"
+            onClick={() => {
+              setQuickForm({
+                name: '',
+                category_id: cats[0]?.id || '',
+                unit: 'ชิ้น',
+                reorder_point: 5,
+                initial_qty: 0,
+                avg_cost: 0,
+              })
+              setQuickError('')
+              setShowQuickAddModal(true)
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-amber-500 dark:hover:bg-amber-400 px-3.5 py-1.5 text-xs font-semibold text-white dark:text-slate-950 shadow-xs transition cursor-pointer"
           >
+            <Plus className="h-3.5 w-3.5" />
             <span>+ เพิ่มพัสดุใหม่</span>
-          </Link>
+          </button>
         </div>
       </div>
 
       {/* 2. Interactive KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {/* การ์ด 1: พัสดุทั้งหมด */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {/* การ์ด 1: พัสดุทั้งหมด (Slate) */}
         <button
           type="button"
           onClick={() => {
@@ -241,19 +339,22 @@ export default function StockList() {
             setOnlyOut(false)
             setOnlyReady(false)
           }}
-          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden ${
+          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between ${
             !onlyLow && !onlyOut && !onlyReady
-              ? 'border-slate-800 dark:border-slate-300 bg-slate-50/80 dark:bg-slate-800/60 ring-2 ring-slate-800/15 dark:ring-slate-300/20 shadow-sm'
-              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-slate-400 dark:hover:border-slate-600 shadow-2xs'
+              ? 'border-slate-800 dark:border-slate-200 bg-slate-50 dark:bg-slate-800/80 ring-2 ring-slate-800/20 dark:ring-slate-200/20 shadow-md'
+              : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-slate-400 dark:hover:border-slate-600 shadow-2xs'
           }`}
         >
-          <div className="text-xs font-semibold text-slate-600 dark:text-slate-400">พัสดุทั้งหมด</div>
-          <div className="mt-1 text-2xl font-bold font-mono text-slate-900 dark:text-white tabular-nums">
-            {items.length} <span className="text-xs font-normal text-slate-400">รายการ</span>
+          <div>
+            <div className="text-xs font-bold text-slate-700 dark:text-slate-300">พัสดุทั้งหมด</div>
+            <div className="mt-1 text-2xl font-bold font-mono text-slate-900 dark:text-white tabular-nums">
+              {items.length} <span className="text-xs font-normal text-slate-400">รายการ</span>
+            </div>
           </div>
+          <div className="mt-3 h-1 w-12 rounded-full bg-slate-500 dark:bg-slate-400" />
         </button>
 
-        {/* การ์ด 2: พร้อมเบิกใช้งาน */}
+        {/* การ์ด 2: พร้อมเบิกใช้งาน (Emerald) */}
         <button
           type="button"
           onClick={() => {
@@ -261,19 +362,22 @@ export default function StockList() {
             setOnlyLow(false)
             setOnlyOut(false)
           }}
-          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden ${
+          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between ${
             onlyReady
-              ? 'border-emerald-600 dark:border-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/40 ring-2 ring-emerald-500/20 shadow-sm'
-              : 'border-emerald-200 dark:border-emerald-900/40 bg-white dark:bg-slate-900/80 hover:border-emerald-400 dark:hover:border-emerald-700 shadow-2xs'
+              ? 'border-emerald-600 dark:border-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 ring-2 ring-emerald-500/30 shadow-md'
+              : 'border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-900 hover:border-emerald-400 dark:hover:border-emerald-700 shadow-2xs'
           }`}
         >
-          <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">พร้อมเบิกใช้งาน</div>
-          <div className="mt-1 text-2xl font-bold font-mono text-emerald-700 dark:text-emerald-400 tabular-nums">
-            {readyCount} <span className="text-xs font-normal text-slate-400">รายการ</span>
+          <div>
+            <div className="text-xs font-bold text-emerald-800 dark:text-emerald-300">พร้อมเบิกใช้งาน</div>
+            <div className="mt-1 text-2xl font-bold font-mono text-emerald-700 dark:text-emerald-400 tabular-nums">
+              {readyCount} <span className="text-xs font-normal text-slate-400">รายการ</span>
+            </div>
           </div>
+          <div className="mt-3 h-1 w-12 rounded-full bg-emerald-500" />
         </button>
 
-        {/* การ์ด 3: ใกล้หมด (เตือนสั่งซื้อ) */}
+        {/* การ์ด 3: ใกล้หมด เตือนสั่งซื้อ (Amber) */}
         <button
           type="button"
           onClick={() => {
@@ -281,19 +385,22 @@ export default function StockList() {
             setOnlyOut(false)
             setOnlyReady(false)
           }}
-          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden ${
+          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between ${
             onlyLow
-              ? 'border-amber-600 dark:border-amber-400 bg-amber-50/70 dark:bg-amber-950/40 ring-2 ring-amber-500/20 shadow-sm'
-              : 'border-amber-200 dark:border-amber-900/40 bg-white dark:bg-slate-900/80 hover:border-amber-400 dark:hover:border-amber-700 shadow-2xs'
+              ? 'border-amber-600 dark:border-amber-400 bg-amber-50 dark:bg-amber-950/50 ring-2 ring-amber-500/30 shadow-md'
+              : 'border-amber-300 dark:border-amber-800 bg-white dark:bg-slate-900 hover:border-amber-400 dark:hover:border-amber-700 shadow-2xs'
           }`}
         >
-          <div className="text-xs font-semibold text-amber-700 dark:text-amber-400">ใกล้หมด (เตือนสั่งซื้อ)</div>
-          <div className="mt-1 text-2xl font-bold font-mono text-amber-700 dark:text-amber-400 tabular-nums">
-            {lowCount} <span className="text-xs font-normal text-slate-400">รายการ</span>
+          <div>
+            <div className="text-xs font-bold text-amber-800 dark:text-amber-300">ใกล้หมด (เตือนสั่งซื้อ)</div>
+            <div className="mt-1 text-2xl font-bold font-mono text-amber-700 dark:text-amber-400 tabular-nums">
+              {lowCount} <span className="text-xs font-normal text-slate-400">รายการ</span>
+            </div>
           </div>
+          <div className="mt-3 h-1 w-12 rounded-full bg-amber-500" />
         </button>
 
-        {/* การ์ด 4: หมดสต็อก (ต้องออก PR) */}
+        {/* การ์ด 4: หมดสต็อก ต้องออก PR (Rose) */}
         <button
           type="button"
           onClick={() => {
@@ -301,16 +408,19 @@ export default function StockList() {
             setOnlyLow(false)
             setOnlyReady(false)
           }}
-          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden ${
+          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between ${
             onlyOut
-              ? 'border-rose-600 dark:border-rose-400 bg-rose-50/70 dark:bg-rose-950/40 ring-2 ring-rose-500/20 shadow-sm'
-              : 'border-rose-200 dark:border-rose-900/40 bg-white dark:bg-slate-900/80 hover:border-rose-400 dark:hover:border-rose-700 shadow-2xs'
+              ? 'border-rose-600 dark:border-rose-400 bg-rose-50 dark:bg-rose-950/50 ring-2 ring-rose-500/30 shadow-md'
+              : 'border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-900 hover:border-rose-400 dark:hover:border-rose-700 shadow-2xs'
           }`}
         >
-          <div className="text-xs font-semibold text-rose-700 dark:text-rose-400">หมดสต็อก (ต้องออก PR)</div>
-          <div className="mt-1 text-2xl font-bold font-mono text-rose-700 dark:text-rose-400 tabular-nums">
-            {outCount} <span className="text-xs font-normal text-slate-400">รายการ</span>
+          <div>
+            <div className="text-xs font-bold text-rose-800 dark:text-rose-300">หมดสต็อก (ต้องออก PR)</div>
+            <div className="mt-1 text-2xl font-bold font-mono text-rose-700 dark:text-rose-400 tabular-nums">
+              {outCount} <span className="text-xs font-normal text-slate-400">รายการ</span>
+            </div>
           </div>
+          <div className="mt-3 h-1 w-12 rounded-full bg-rose-500" />
         </button>
       </div>
 
@@ -1108,6 +1218,159 @@ export default function StockList() {
             >
               <X className="h-4 w-4" />
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Quick Add Item Modal (Shopee-like Fast Entry) */}
+      {showQuickAddModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs animate-in fade-in">
+          <div className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-6 py-4 bg-slate-50/80 dark:bg-slate-800/60">
+              <div className="flex items-center gap-2">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300">
+                  <Package className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">เพิ่มพัสดุใหม่ด่วนเข้าคลัง</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">กรอกข้อมูลพื้นฐานเพื่อสร้างพัสดุและเริ่มนับสต็อกได้ทันที</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowQuickAddModal(false)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleQuickSaveItem} className="p-6 space-y-4 overflow-y-auto">
+              {quickError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>{quickError}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  ชื่อวัสดุ / อุปกรณ์ <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="เช่น สายไฟ THW 1x2.5 sq.mm., ท่อ PVC 1/2 นิ้ว"
+                  value={quickForm.name}
+                  onChange={(e) => setQuickForm({ ...quickForm, name: e.target.value })}
+                  className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 shadow-2xs"
+                  autoFocus
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    หมวดหมู่พัสดุ <span className="text-rose-500">*</span>
+                  </label>
+                  <select
+                    value={quickForm.category_id || cats[0]?.id || ''}
+                    onChange={(e) => setQuickForm({ ...quickForm, category_id: e.target.value })}
+                    className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 shadow-2xs cursor-pointer"
+                  >
+                    {cats.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name} ({c.code_prefix || 'ITM'})</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    หน่วยนับ
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="เช่น ชิ้น, ตัว, ม้วน, เมตร"
+                    value={quickForm.unit}
+                    onChange={(e) => setQuickForm({ ...quickForm, unit: e.target.value })}
+                    className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 shadow-2xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    จำนวนตั้งต้นในคลัง
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={quickForm.initial_qty}
+                    onChange={(e) => setQuickForm({ ...quickForm, initial_qty: Math.max(0, parseInt(e.target.value) || 0) })}
+                    className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 shadow-2xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    ราคาเฉลี่ย / หน่วย (บาท)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={quickForm.avg_cost}
+                    onChange={(e) => setQuickForm({ ...quickForm, avg_cost: Math.max(0, parseFloat(e.target.value) || 0) })}
+                    className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 shadow-2xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    จุดเตือนสั่งซื้อ (Min)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={quickForm.reorder_point}
+                    onChange={(e) => setQuickForm({ ...quickForm, reorder_point: Math.max(0, parseInt(e.target.value) || 0) })}
+                    className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 shadow-2xs"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 flex items-center justify-between text-[11px] text-slate-500">
+                <span>ต้องการตั้งค่าสเปกรูปภาพหรือบาร์โค้ดละเอียด?</span>
+                <Link
+                  to="/store/items"
+                  className="font-bold text-emerald-600 hover:text-emerald-700 hover:underline flex items-center gap-1"
+                >
+                  <span>ไปทะเบียนพัสดุเต็ม</span>
+                  <ExternalLink className="h-3 w-3" />
+                </Link>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setShowQuickAddModal(false)}
+                  disabled={quickSaving}
+                  className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer transition"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="submit"
+                  disabled={quickSaving}
+                  className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm cursor-pointer transition disabled:opacity-50"
+                >
+                  {quickSaving ? 'กำลังบันทึก...' : '+ บันทึกพัสดุใหม่'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
