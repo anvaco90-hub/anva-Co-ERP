@@ -51,6 +51,7 @@ export default function StockList() {
   const [sortBy, setSortBy] = useState('name_asc')
   const [onlyLow, setOnlyLow] = useState(false)
   const [onlyOut, setOnlyOut] = useState(false)
+  const [onlyReady, setOnlyReady] = useState(false)
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(20) // 10 | 20 | 50 | 100
   const [open, setOpen] = useState(null)
@@ -114,7 +115,7 @@ export default function StockList() {
   // รีเซ็ตหน้ากลับไปหน้าที่ 1 เมื่อตัวกรองหรือคำค้นหาเปลี่ยน (ต้องอยู่ก่อน Early Return ตามกฎของ React Hooks)
   useEffect(() => {
     setCurrentPage(1)
-  }, [cat, search, onlyLow, onlyOut])
+  }, [cat, search, onlyLow, onlyOut, onlyReady])
 
   // ตัวเลือกการเรียงลำดับมาตรฐานสำหรับคลังวัสดุ
   const STOCK_SORT_OPTIONS = [
@@ -135,6 +136,7 @@ export default function StockList() {
       if (cat && i.category_id !== cat) return false
       if (onlyLow && !isLow(i)) return false
       if (onlyOut && !isOut(i)) return false
+      if (onlyReady && (isLow(i) || isOut(i))) return false
       if (!q) return true
       return `${i.item_name} ${i.item_code} ${i.unit || ''}`
         .toLowerCase()
@@ -151,7 +153,7 @@ export default function StockList() {
       if (sortBy === 'cost_desc') return Number(b.avg_unit_cost || 0) - Number(a.avg_unit_cost || 0)
       return 0
     })
-  }, [items, cat, onlyLow, onlyOut, search, sortBy])
+  }, [items, cat, onlyLow, onlyOut, onlyReady, search, sortBy])
 
   // คำนวณรายการเฉพาะหน้าปัจจุบัน (ต้องอยู่ก่อน Early Return)
   const paginatedItems = useMemo(() => {
@@ -231,41 +233,58 @@ export default function StockList() {
 
       {/* 2. Interactive KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {/* การ์ด 1: พัสดุทั้งหมด */}
         <button
           type="button"
           onClick={() => {
             setOnlyLow(false)
             setOnlyOut(false)
+            setOnlyReady(false)
           }}
-          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer ${
-            !onlyLow && !onlyOut
-              ? 'border-slate-800 dark:border-emerald-400 bg-white dark:bg-slate-900 ring-2 ring-slate-800/15 dark:ring-emerald-400/20 shadow-sm'
-              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-slate-300 dark:hover:border-slate-700 shadow-2xs'
+          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden ${
+            !onlyLow && !onlyOut && !onlyReady
+              ? 'border-slate-800 dark:border-slate-300 bg-slate-50/80 dark:bg-slate-800/60 ring-2 ring-slate-800/15 dark:ring-slate-300/20 shadow-sm'
+              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-slate-400 dark:hover:border-slate-600 shadow-2xs'
           }`}
         >
-          <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">พัสดุทั้งหมด</div>
+          <div className="text-xs font-semibold text-slate-600 dark:text-slate-400">พัสดุทั้งหมด</div>
           <div className="mt-1 text-2xl font-bold font-mono text-slate-900 dark:text-white tabular-nums">
             {items.length} <span className="text-xs font-normal text-slate-400">รายการ</span>
           </div>
         </button>
 
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs">
+        {/* การ์ด 2: พร้อมเบิกใช้งาน */}
+        <button
+          type="button"
+          onClick={() => {
+            setOnlyReady(!onlyReady)
+            setOnlyLow(false)
+            setOnlyOut(false)
+          }}
+          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden ${
+            onlyReady
+              ? 'border-emerald-600 dark:border-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/40 ring-2 ring-emerald-500/20 shadow-sm'
+              : 'border-emerald-200 dark:border-emerald-900/40 bg-white dark:bg-slate-900/80 hover:border-emerald-400 dark:hover:border-emerald-700 shadow-2xs'
+          }`}
+        >
           <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">พร้อมเบิกใช้งาน</div>
           <div className="mt-1 text-2xl font-bold font-mono text-emerald-700 dark:text-emerald-400 tabular-nums">
             {readyCount} <span className="text-xs font-normal text-slate-400">รายการ</span>
           </div>
-        </div>
+        </button>
 
+        {/* การ์ด 3: ใกล้หมด (เตือนสั่งซื้อ) */}
         <button
           type="button"
           onClick={() => {
             setOnlyLow(!onlyLow)
             setOnlyOut(false)
+            setOnlyReady(false)
           }}
-          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer ${
+          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden ${
             onlyLow
-              ? 'border-amber-500 dark:border-amber-400 bg-white dark:bg-slate-900 ring-2 ring-amber-500/20 shadow-sm'
-              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-amber-300 dark:hover:border-amber-700 shadow-2xs'
+              ? 'border-amber-600 dark:border-amber-400 bg-amber-50/70 dark:bg-amber-950/40 ring-2 ring-amber-500/20 shadow-sm'
+              : 'border-amber-200 dark:border-amber-900/40 bg-white dark:bg-slate-900/80 hover:border-amber-400 dark:hover:border-amber-700 shadow-2xs'
           }`}
         >
           <div className="text-xs font-semibold text-amber-700 dark:text-amber-400">ใกล้หมด (เตือนสั่งซื้อ)</div>
@@ -274,16 +293,18 @@ export default function StockList() {
           </div>
         </button>
 
+        {/* การ์ด 4: หมดสต็อก (ต้องออก PR) */}
         <button
           type="button"
           onClick={() => {
             setOnlyOut(!onlyOut)
             setOnlyLow(false)
+            setOnlyReady(false)
           }}
-          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer ${
+          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden ${
             onlyOut
-              ? 'border-rose-500 dark:border-rose-400 bg-white dark:bg-slate-900 ring-2 ring-rose-500/20 shadow-sm'
-              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-rose-300 dark:hover:border-rose-700 shadow-2xs'
+              ? 'border-rose-600 dark:border-rose-400 bg-rose-50/70 dark:bg-rose-950/40 ring-2 ring-rose-500/20 shadow-sm'
+              : 'border-rose-200 dark:border-rose-900/40 bg-white dark:bg-slate-900/80 hover:border-rose-400 dark:hover:border-rose-700 shadow-2xs'
           }`}
         >
           <div className="text-xs font-semibold text-rose-700 dark:text-rose-400">หมดสต็อก (ต้องออก PR)</div>
@@ -468,7 +489,7 @@ export default function StockList() {
             <span>หมดสต็อก ({outCount})</span>
           </button>
 
-          {(cat || search || onlyLow || onlyOut) && (
+          {(cat || search || onlyLow || onlyOut || onlyReady) && (
             <button
               type="button"
               onClick={() => {
@@ -476,6 +497,7 @@ export default function StockList() {
                 setSearch('')
                 setOnlyLow(false)
                 setOnlyOut(false)
+                setOnlyReady(false)
               }}
               className="text-xs font-bold text-rose-600 dark:text-rose-400 hover:underline px-2 cursor-pointer"
             >

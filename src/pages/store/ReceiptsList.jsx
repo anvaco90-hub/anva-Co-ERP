@@ -795,69 +795,68 @@ export default function ReceiptsList() {
       )}
 
       {/* แท็บหลัก: รับเข้าสโตร์แล้ว (ประวัติ RI) vs ใบสั่งซื้อรอรับเข้า (Pending Deliveries) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-steel-200 dark:border-slate-800 pb-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setActiveMainTab('received')
-              setCurrentPage(1)
-            }}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer ${
-              activeMainTab === 'received'
-                ? 'bg-sky-700 text-white shadow-sm dark:bg-sky-600'
-                : 'bg-white dark:bg-slate-800 text-steel-700 dark:text-slate-300 hover:bg-steel-50 dark:hover:bg-slate-700 border border-steel-200 dark:border-slate-700'
-            }`}
-          >
-            <span></span>
-            <span>ประวัติรับเข้าสโตร์แล้ว (Goods Receipts - RI)</span>
-            <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
-              activeMainTab === 'received' ? 'bg-white/20 text-white' : 'bg-steel-200 dark:bg-slate-700 text-steel-700 dark:text-slate-200'
-            }`}>
-              {shown.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setActiveMainTab('pending_po')
-              setCurrentPage(1)
-            }}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer ${
-              activeMainTab === 'pending_po'
-                ? 'bg-amber-600 text-white shadow-sm dark:bg-amber-500'
-                : 'bg-white dark:bg-slate-800 text-steel-700 dark:text-slate-300 hover:bg-steel-50 dark:hover:bg-slate-700 border border-steel-200 dark:border-slate-700'
-            }`}
-          >
-            <span></span>
-            <span>นำเข้า / ตรวจรับของเข้าสโตร์</span>
-            {pendingPos.length > 0 ? (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-mono font-black bg-rose-500 text-white shadow-sm animate-pulse">
-                <span></span>
-                <span>({pendingPos.length})</span>
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveMainTab('received')
+                setCurrentPage(1)
+              }}
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${
+                activeMainTab === 'received'
+                  ? 'bg-sky-600 text-white border-sky-700 shadow-xs'
+                  : 'bg-white dark:bg-slate-900 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-800 hover:bg-sky-50 dark:hover:bg-sky-950/30'
+              }`}
+            >
+              <span>ประวัติรับเข้าสโตร์แล้ว (Goods Receipts - RI)</span>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                activeMainTab === 'received' ? 'bg-white/20 text-white' : 'bg-sky-100 dark:bg-sky-900/40 text-sky-800 dark:text-sky-300'
+              }`}>
+                {shown.length}
               </span>
-            ) : (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono text-steel-400">0</span>
-            )}
-          </button>
-        </div>
+            </button>
 
-        {/* ช่องค้นหาด่วน & ตัวเลือกการเรียงลำดับมาตรฐาน */}
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <input
-            className="input text-xs w-full sm:w-64"
-            placeholder={activeMainTab === 'received' ? "ค้นหารหัส / ชื่อพัสดุ / เลขที่ RI..." : "ค้นหาเลขที่ PO / ผู้ขาย / วัสดุ..."}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {activeMainTab === 'received' && (
-            <TableSortFilter
-              value={sortBy}
-              onChange={setSortBy}
-              options={RECEIPTS_SORT_OPTIONS}
+            <button
+              type="button"
+              onClick={() => {
+                setActiveMainTab('pending_po')
+                setCurrentPage(1)
+              }}
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${
+                activeMainTab === 'pending_po'
+                  ? 'bg-amber-500 text-slate-950 border-amber-600 font-black shadow-xs'
+                  : 'bg-white dark:bg-slate-900 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800 hover:bg-amber-50 dark:hover:bg-amber-950/30'
+              }`}
+            >
+              <span>นำเข้า / ตรวจรับของเข้าสโตร์</span>
+              {pendingPos.length > 0 ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.2 rounded-full text-xs font-mono font-black bg-rose-500 text-white shadow-xs">
+                  <span>({pendingPos.length})</span>
+                </span>
+              ) : (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono text-slate-400">0</span>
+              )}
+            </button>
+          </div>
+
+          {/* ช่องค้นหาด่วน & ตัวเลือกการเรียงลำดับมาตรฐาน */}
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <input
+              className="input text-xs w-full sm:w-64"
+              placeholder={activeMainTab === 'received' ? "ค้นหารหัส / ชื่อพัสดุ / เลขที่ RI..." : "ค้นหาเลขที่ PO / ผู้ขาย / วัสดุ..."}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
             />
-          )}
+            {activeMainTab === 'received' && (
+              <TableSortFilter
+                value={sortBy}
+                onChange={setSortBy}
+                options={RECEIPTS_SORT_OPTIONS}
+              />
+            )}
+          </div>
         </div>
       </div>
 
@@ -1302,16 +1301,20 @@ export default function ReceiptsList() {
                       )}
                     </td>
 
-                    {/* โครงการต้นทาง (จำกัดความยาวพอดี ไม่ล้น พร้อม Tooltip แสดงชื่อเต็ม) */}
+                    {/* โครงการต้นทาง (จำกัดความยาวพอดี ไม่ล้น พร้อม Tooltip และลิงก์ไปหน้าโครงการ) */}
                     <td className="py-3 px-3 text-xs max-w-[150px]">
                       {r.projects ? (
                         <div
-                          className="truncate font-medium text-slate-800 dark:text-slate-200 cursor-help"
+                          className="truncate font-medium text-slate-800 dark:text-slate-200"
                           title={`${r.projects.project_code} - ${r.projects.project_name}`}
                         >
-                          <span className="font-mono font-bold text-sky-700 dark:text-sky-400 mr-1">
-                            {r.projects.project_code}
-                          </span>
+                          <Link
+                            to={`/projects/${r.projects.id || ''}`}
+                            className="font-mono font-bold text-sky-700 dark:text-sky-400 hover:underline mr-1 inline-flex items-center gap-1"
+                          >
+                            <Building2 className="h-3 w-3 text-sky-500 shrink-0" />
+                            <span>{r.projects.project_code}</span>
+                          </Link>
                           <span>{r.projects.project_name}</span>
                         </div>
                       ) : (
