@@ -138,11 +138,39 @@ export default function IssueForm() {
         ])
         const qt = qtRes.data
         setLinkedQuotation(qt)
-        const issuableLines = buildIssuableStockLines(qItemsRes.data || [], fetchedItems).filter((line) =>
-          fetchedItems.some((inv) => inv.id === line.item_id)
-        )
+
+        let alreadyIssuedQtyByItemId = new Map()
+        if (qt?.quotation_no) {
+          try {
+            const { data: matchedIssues } = await supabase
+              .from('stock_issues')
+              .select('id, stock_issue_items(item_id, quantity)')
+              .ilike('notes', `%${qt.quotation_no}%`)
+            if (matchedIssues && Array.isArray(matchedIssues)) {
+              for (const iss of matchedIssues) {
+                for (const sit of iss.stock_issue_items || []) {
+                  if (sit.item_id) {
+                    const c = alreadyIssuedQtyByItemId.get(sit.item_id) || 0
+                    alreadyIssuedQtyByItemId.set(sit.item_id, c + Number(sit.quantity || 0))
+                  }
+                }
+              }
+            }
+          } catch {
+            // keep safe empty map
+          }
+        }
+
+        const issuableLines = buildIssuableStockLines(
+          qItemsRes.data || [],
+          fetchedItems,
+          alreadyIssuedQtyByItemId
+        ).filter((line) => fetchedItems.some((inv) => inv.id === line.item_id))
+
         if (issuableLines.length > 0) {
           setLines(issuableLines)
+        } else if (alreadyIssuedQtyByItemId.size > 0) {
+          setError(`สินค้าตามใบเสนอราคา ${qt.quotation_no} ได้รับการเบิกจ่ายส่งมอบลูกค้าครบถ้วนแล้ว ไม่สามารถเบิกซ้ำได้`)
         }
 
         // เมื่อมาจากใบเสนอราคา ให้เป็นงานขายส่งให้ลูกค้าทันที (ไม่ต้องบังคับเลือกโครงการ)
