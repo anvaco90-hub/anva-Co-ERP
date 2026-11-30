@@ -472,7 +472,11 @@ export default function ProcurementWorkflowStepper({
                 {stepStates.s4 === 'cancelled'
                   ? 'ยกเลิกแล้ว'
                   : stepStates.s4 === 'done'
-                  ? 'ปิดงานจัดซื้อ 100%'
+                  ? po?.deposit_type === 'deposit'
+                    ? 'รับของครบ (มีมัดจำ)'
+                    : po?.payment_type === 'credit'
+                    ? 'รับของครบ (เครดิตเทอม)'
+                    : 'ปิดงานจัดซื้อ 100%'
                   : 'ปลายทางจัดซื้อ'}
               </span>
             </div>
@@ -483,7 +487,11 @@ export default function ProcurementWorkflowStepper({
               {flow.isCancelled
                 ? 'เอกสารถูกยกเลิก'
                 : flow.isComplete
-                ? 'รับครบ · ปิดงานจัดซื้อแล้ว'
+                ? po?.deposit_type === 'deposit'
+                  ? `รับของครบแล้ว · รอยอดคงเหลือ ${100 - Number(po.deposit_percent || 0)}%`
+                  : po?.payment_type === 'credit'
+                  ? 'รับของครบแล้ว · รอจ่ายตามรอบเครดิต'
+                  : 'รับครบ · ส่งข้อมูลฝ่ายบัญชีแล้ว'
                 : 'รอตรวจรับเข้าสโตร์ครบ'}
             </div>
             <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-1">

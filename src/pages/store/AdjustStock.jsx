@@ -186,11 +186,15 @@ export default function AdjustStock() {
     const initialProjectId = queryParams.get('project') || queryParams.get('project_id')
     const initialItemId = queryParams.get('item_id')
 
-    if (initialTab === 'return_stock' || initialTab === 'reduce_stock') {
-      setActiveTab(initialTab)
+    if (initialTab === 'return_stock' || initialTab === 'return' || initialTab === 'reduce_stock') {
+      const mode = initialTab === 'reduce_stock' ? 'reduce_stock' : 'return_stock'
+      setActiveTab(mode)
       setSelectedReason(
-        initialTab === 'return_stock' ? 'ของเหลือใช้จากโครงการ (ปิดงาน)' : 'สินค้าชำรุด/เสื่อมสภาพ'
+        mode === 'return_stock' ? 'ของเหลือใช้จากโครงการ (ปิดงาน)' : 'สินค้าชำรุด/เสื่อมสภาพ'
       )
+      if (mode === 'return_stock') {
+        setHistKind('return')
+      }
     }
 
     loadItems()
@@ -335,12 +339,16 @@ export default function AdjustStock() {
         ? `บันทึกคืนของสำเร็จ: ยอดในสโตร์รวมเป็น ${formatIntQty(calculatedTotal)} ${item?.unit || ''} เรียบร้อยแล้ว`
         : `บันทึกตัดยอดสำเร็จ: ยอดคงเหลือในสโตร์เป็น ${formatIntQty(calculatedTotal)} ${item?.unit || ''} เรียบร้อยแล้ว`
     )
+    if (activeTab === 'return_stock') {
+      setHistKind('return')
+      setHistSort('latest')
+    }
     setReturnedQty('')
     setReducedQty('')
     setNotes('')
     setErrors({})
     loadItems()
-    loadHistory()
+    await loadHistory()
   }
 
   const projectMap = useMemo(() => {
