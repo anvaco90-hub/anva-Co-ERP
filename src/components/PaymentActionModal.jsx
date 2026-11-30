@@ -1,7 +1,11 @@
 import { useState, useEffect } from 'react'
-import { AlertTriangle, CheckCircle2 } from 'lucide-react'
+import {
+  AlertTriangle, CheckCircle2, Paperclip, Upload, FileText,
+  Percent, DollarSign, Building2, CreditCard, X, ArrowRight
+} from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { baht } from '../lib/projects'
+import { uploadFile } from '../lib/files'
 import {
   ADVANCE_DEPOSIT_ACCOUNT_CODE,
   computePoPaymentAccountingPlan,
@@ -93,9 +97,28 @@ export default function PaymentActionModal({
   const [paymentStage, setPaymentStage] = useState(defaultStage)
   const [paymentMethod, setPaymentMethod] = useState(requestedChannel || 'transfer')
 
+  // คำนวณมัดจำตาม % หรือ จำนวนเงิน
+  const [depositInputMode, setDepositInputMode] = useState('percent') // 'percent' | 'baht'
+  const [depositPercent, setDepositPercent] = useState(() => {
+    if (depositAmount && totalAmount) {
+      const p = Math.round((Number(depositAmount) / Number(totalAmount)) * 100)
+      return p > 0 ? String(p) : '30'
+    }
+    return '30'
+  })
+
+  // State สำหรับไฟล์แนบหลักฐานการชำระเงิน
+  const [attachedFile, setAttachedFile] = useState(null)
+  const [uploadingAttachment, setUploadingAttachment] = useState(false)
+
   // ยอดชำระเริ่มต้นตาม Stage (อ้างอิงยอดค้างจริง outstanding เสมอ)
   const getInitialAmount = (st) => {
-    if (st === 'deposit' && hasUnpaidDeposit) return String(unpaidDepositRemaining)
+    if (st === 'deposit') {
+      if (hasUnpaidDeposit) return String(unpaidDepositRemaining)
+      const pct = Number(depositPercent) || 30
+      const calcDep = Math.round((Number(totalAmount) * (pct / 100)) * 100) / 100
+      return String(Math.min(calcDep, outstanding))
+    }
     return String(outstanding)
   }
 
@@ -279,6 +302,7 @@ export default function PaymentActionModal({
     vendorName: poPayCtx.vendorName || contactName,
     entityType: poPayCtx.entityType,
     whtFormHint: whtFormOverride,
+    isExplicitDeposit: paymentStage === 'deposit',
   })
 
   // หากมียอดจ่ายมาแล้วบางส่วน ให้ตรวจจากยอดคงเหลือจริง (outstanding) เสมอ เพื่อไม่ให้ค้างสถานะปิดรับเงินเมื่อยังค้างจ่าย

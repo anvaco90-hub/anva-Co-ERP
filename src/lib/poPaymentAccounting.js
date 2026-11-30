@@ -11,6 +11,7 @@ export function detectWhtFormType({
   vendorName = '',
   entityType = '',
   whtFormHint = '',
+  isExplicitDeposit = false,
 }) {
   if (whtFormHint === 'WHT_3' || whtFormHint === 'WHT_53') {
     return {
@@ -60,6 +61,7 @@ export function computePoPaymentAccountingPlan({
   vendorName = '',
   entityType = '',
   whtFormHint = '',
+  isExplicitDeposit = false,
 }) {
   const numericPay = Math.max(0, round2(payAmount))
   const numericFee = Math.max(0, round2(bankFee))
@@ -94,7 +96,9 @@ export function computePoPaymentAccountingPlan({
     }
   }
 
-  const isPreReceiptDeposit = type === 'disburse' && docType === 'PO' && !hasGoodsReceipt
+  const isPreReceiptDeposit =
+    (type === 'disburse' && docType === 'PO' && (!hasGoodsReceipt || isExplicitDeposit)) ||
+    (type === 'disburse' && isExplicitDeposit)
   const settledObligation = round2(numericPay + whtForThisPayment)
   const depositToClear =
     type === 'disburse' && docType === 'PO' && !isPreReceiptDeposit
