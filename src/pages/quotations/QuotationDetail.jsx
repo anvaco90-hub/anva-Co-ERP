@@ -1868,6 +1868,16 @@ export default function QuotationDetail() {
           }}
         />
       )}
+
+      {/* Backorder & Delivery Tracking Modal */}
+      {showBackorderModal && (
+        <BackorderNoticeModal
+          quotation={quotation}
+          items={items}
+          stockRows={stockRows}
+          onClose={() => setShowBackorderModal(false)}
+        />
+      )}
     </div>
   )
 }
