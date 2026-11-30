@@ -349,8 +349,10 @@ export default function SearchableSelect({
                       </span>
                     )}
                     <div className="min-w-0 flex-1">
-                      <div className="font-semibold text-xs sm:text-sm text-steel-900 dark:text-slate-100 leading-snug">{opt.label}</div>
-                      {opt.subLabel && (
+                      <div className="font-semibold text-xs sm:text-sm text-steel-900 dark:text-slate-100 leading-snug">
+                        {opt.label && String(opt.label).toLowerCase() !== 'null' ? opt.label : (opt.badge || '-')}
+                      </div>
+                      {opt.subLabel && String(opt.subLabel).toLowerCase() !== 'null' && (
                         <div className="text-[11px] text-steel-500 dark:text-slate-400 font-normal mt-0.5">{opt.subLabel}</div>
                       )}
                     </div>

@@ -39,7 +39,7 @@ export default function JournalEntriesPage() {
             projects(id, project_code, project_name),
             journal_entry_lines(
               id, account_id, contact_id, debit, credit, line_description,
-              chart_of_accounts(account_code, account_name_th, account_category)
+              chart_of_accounts(account_code, account_name, account_name_th, account_name_en, account_category)
             )
           `)
           .order('entry_date', { ascending: false })
@@ -474,7 +474,7 @@ export default function JournalEntriesPage() {
                                         {l.chart_of_accounts?.account_code}
                                       </td>
                                       <td className="py-2 px-2 text-steel-800 font-semibold">
-                                        {l.chart_of_accounts?.account_name_th}
+                                        {l.chart_of_accounts?.account_name_th || l.chart_of_accounts?.account_name || l.chart_of_accounts?.account_name_en || '-'}
                                       </td>
                                       <td className="py-2 px-2 text-steel-600 text-[11px] whitespace-nowrap">
                                         {l.contacts?.company_name || '-'}
@@ -705,7 +705,7 @@ export default function JournalEntriesPage() {
                           {l.chart_of_accounts?.account_code || l.account_code || '-'}
                         </td>
                         <td className="py-2.5 px-3 font-medium text-slate-900 dark:text-slate-100">
-                          <div>{l.chart_of_accounts?.account_name_th || '-'}</div>
+                          <div>{l.chart_of_accounts?.account_name_th || l.chart_of_accounts?.account_name || l.chart_of_accounts?.account_name_en || '-'}</div>
                           {l.line_description && (
                             <div className="text-[11px] text-slate-400">{l.line_description}</div>
                           )}
@@ -1306,13 +1306,18 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                         value={line.account_id}
                         onChange={(val) => handleLineChange(idx, 'account_id', val)}
                         options={coaList.map((acc) => {
-                          const name = acc.account_name_th || acc.account_name_en || ''
+                          const name = [acc.account_name_th, acc.account_name, acc.account_name_en]
+                            .map((v) => (v && String(v).trim().toLowerCase() !== 'null' ? String(v).trim() : ''))
+                            .find(Boolean) || ''
+                          const category = (acc.account_category && String(acc.account_category).toLowerCase() !== 'null')
+                            ? acc.account_category
+                            : (acc.account_type && String(acc.account_type).toLowerCase() !== 'null' ? acc.account_type : '')
                           return {
                             value: acc.id,
-                            label: name ? `${acc.account_code} · ${name}` : acc.account_code,
+                            label: name || acc.account_code,
                             badge: acc.account_code,
-                            subLabel: acc.account_category || '',
-                            keywords: `${acc.account_code} ${name} ${acc.account_category || ''}`,
+                            subLabel: category,
+                            keywords: `${acc.account_code} ${name} ${category}`,
                           }
                         })}
                         placeholder="พิมพ์รหัส หรือค้นหาชื่อผังบัญชี..."

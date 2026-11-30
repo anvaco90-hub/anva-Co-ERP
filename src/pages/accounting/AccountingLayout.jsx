@@ -66,8 +66,8 @@ export default function AccountingLayout() {
         {/* Top Brand Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-700/80 pb-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-600 text-white font-black shadow-md shadow-sky-600/30 shrink-0">
-              <Sun className="h-5 w-5 text-white" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500 text-slate-950 font-black shadow-md shadow-amber-500/30 shrink-0">
+              <Sun className="h-5 w-5 text-slate-950 fill-slate-950" />
             </div>
             <div>
               <h1 className="text-sm sm:text-base font-extrabold tracking-tight text-white flex items-center gap-2">
@@ -94,7 +94,7 @@ export default function AccountingLayout() {
                       inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition cursor-pointer border shadow-2xs
                       ${
                         isActive
-                          ? 'bg-sky-600 text-white font-bold shadow-sm border-sky-400 ring-2 ring-sky-500/20'
+                          ? 'bg-amber-500 text-slate-950 font-bold shadow-sm border-amber-400 ring-2 ring-amber-500/20'
                           : 'border-slate-700/80 bg-slate-900/60 text-slate-300 hover:bg-slate-800 hover:text-white hover:border-slate-600'
                       }
                     `}
