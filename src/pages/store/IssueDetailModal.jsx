@@ -213,7 +213,11 @@ export default function IssueDetailModal({ record, onClose }) {
                 <div className="flex flex-col gap-1 text-xs">
                   <span className="text-[11px] text-steel-500 dark:text-slate-400 font-medium">วัตถุประสงค์ปลายทาง:</span>
                   <div className="font-semibold text-steel-800 dark:text-slate-200">
-                    {record.targetType === 'office' ? (
+                    {record.targetType === 'customer' ? (
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-bold">
+                        <Users className="h-3.5 w-3.5" /> งานขายส่งมอบลูกค้า
+                      </span>
+                    ) : record.targetType === 'office' ? (
                       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 font-bold">
                         <Building2 className="h-3.5 w-3.5" /> ออฟฟิศส่วนกลาง
                       </span>
