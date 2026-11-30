@@ -227,9 +227,11 @@ export default function SearchableSelect({
                     </span>
                   )}
                   <span className={`font-semibold text-steel-900 dark:text-slate-100 truncate ${size === 'sm' ? 'text-xs' : 'text-xs sm:text-sm'}`}>
-                    {selectedOption.label}
+                    {selectedOption.label && String(selectedOption.label).toLowerCase() !== 'null'
+                      ? selectedOption.label
+                      : (selectedOption.badge || '-')}
                   </span>
-                  {selectedOption.subLabel && (
+                  {selectedOption.subLabel && String(selectedOption.subLabel).toLowerCase() !== 'null' && (
                     <span className="text-[11px] text-steel-400 dark:text-slate-400 truncate hidden sm:inline">
                       · {selectedOption.subLabel}
                     </span>
