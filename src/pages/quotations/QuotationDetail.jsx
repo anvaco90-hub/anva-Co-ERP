@@ -147,7 +147,7 @@ export default function QuotationDetail() {
       }
       await refreshLinkedDocs(quotation)
       const [invRes, lotsRes] = await Promise.all([
-        supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, cost_price'),
+        supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost'),
         supabase.from('stock_lots').select('item_id, qty_remaining, source_project_id, projects(project_code, project_name)').gt('qty_remaining', 0),
       ])
       if (invRes.data) setInventoryItems(invRes.data)
@@ -2094,7 +2094,7 @@ export default function QuotationDetail() {
             setQuotation(updatedQt)
             await refreshLinkedDocs(updatedQt)
             const [invRes, lotsRes] = await Promise.all([
-              supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, cost_price'),
+              supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost'),
               supabase.from('stock_lots').select('item_id, qty_remaining, source_project_id, projects(project_code, project_name)').gt('qty_remaining', 0),
             ])
             if (invRes.data) setInventoryItems(invRes.data)

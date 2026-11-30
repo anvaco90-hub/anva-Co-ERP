@@ -27,6 +27,7 @@ import {
   MapPin,
   Phone,
   Building,
+  Building2,
   CreditCard,
   Grid,
   List,

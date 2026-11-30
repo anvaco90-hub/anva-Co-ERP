@@ -45,7 +45,7 @@ export default function CustomerPoModal({
     if (!itemsProp || !inventoryItemsProp) {
       Promise.all([
         supabase.from('quotation_items').select('*').eq('quotation_id', quotation.id),
-        supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, cost_price'),
+        supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost'),
       ]).then(([qiRes, invRes]) => {
         if (!active) return
         if (qiRes.data) setItems(qiRes.data)

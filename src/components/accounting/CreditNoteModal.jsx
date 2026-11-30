@@ -42,6 +42,8 @@ export default function CreditNoteModal({
   const [selectedInvoice, setSelectedInvoice] = useState(targetInvoice || null)
   const [invoiceItems, setInvoiceItems] = useState([])
   const [loadingItems, setLoadingItems] = useState(false)
+  const [existingCreditNote, setExistingCreditNote] = useState(null)
+  const [checkingExistingCn, setCheckingExistingCn] = useState(false)
 
   // Credit Note Form State
   const [creditNoteNo, setCreditNoteNo] = useState(generateCreditNoteNo(today))
@@ -70,6 +72,51 @@ export default function CreditNoteModal({
     const matched = (invoicesList || []).find((i) => i.id === selectedInvoiceId)
     const inv = matched || targetInvoice
     setSelectedInvoice(inv)
+
+    // ตรวจสอบว่าใบแจ้งหนี้นี้เคยออกใบลดหนี้ไปแล้วหรือไม่ (กฎความปลอดภัย: ออกใบลดหนี้ได้เพียง 1 ครั้ง)
+    setCheckingExistingCn(true)
+    const checkCn = async () => {
+      try {
+        const { data: cns } = await supabase
+          .from('credit_notes')
+          .select('id, cn_no, total_amount, issue_date, reason')
+          .eq('invoice_id', inv.id)
+          .limit(1)
+
+        if (cns && cns.length > 0) {
+          setExistingCreditNote(cns[0])
+          return
+        }
+
+        if (inv.notes && inv.notes.includes('ออกใบลดหนี้')) {
+          const match = inv.notes.match(/ออกใบลดหนี้\s+([A-Za-z0-9-]+)/)
+          setExistingCreditNote({
+            cn_no: match ? match[1] : 'CN-RECORDED',
+            total_amount: Number(inv.total_amount || 0) - Number(inv.remaining_amount || 0),
+          })
+          return
+        }
+
+        if (inv.status === 'ลดหนี้ครบถ้วน') {
+          setExistingCreditNote({
+            cn_no: 'CN-COMPLETED',
+            total_amount: Number(inv.total_amount || 0),
+          })
+          return
+        }
+
+        setExistingCreditNote(null)
+      } catch {
+        if (inv.notes && inv.notes.includes('ออกใบลดหนี้')) {
+          setExistingCreditNote({ cn_no: 'CN-RECORDED' })
+        } else {
+          setExistingCreditNote(null)
+        }
+      } finally {
+        setCheckingExistingCn(false)
+      }
+    }
+    checkCn()
 
     if (inv?.quotation_id) {
       setLoadingItems(true)
@@ -186,6 +233,11 @@ export default function CreditNoteModal({
       return
     }
 
+    if (existingCreditNote) {
+      setErrorMsg(`ใบแจ้งหนี้นี้เคยออกใบลดหนี้แล้ว (${existingCreditNote.cn_no}) ระบบจำกัดให้ออกได้เพียง 1 ครั้ง เพื่อป้องกันการลดยอดหนี้เกิน`)
+      return
+    }
+
     if (amounts.totalAmount <= 0) {
       setErrorMsg('ยอดเงินใบลดหนี้ต้องมากกว่า 0.00 บาท กรุณาระบุจำนวนสินค้าที่คืนหรือระบุจำนวนเงินที่ต้องการลดหนี้')
       return
@@ -255,6 +307,18 @@ export default function CreditNoteModal({
             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-medium flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
               <span>{errorMsg}</span>
+            </div>
+          )}
+
+          {existingCreditNote && (
+            <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-xs space-y-1">
+              <div className="font-bold flex items-center gap-1.5 text-amber-800 dark:text-amber-300">
+                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>ใบแจ้งหนี้นี้เคยออกใบลดหนี้แล้ว (จำกัด 1 ครั้งต่อเอกสาร)</span>
+              </div>
+              <p className="text-[11px] leading-relaxed">
+                เอกสารนี้มีใบลดหนี้เลขที่ <b className="font-mono text-amber-950 dark:text-amber-100">{existingCreditNote.cn_no}</b> อยู่ในระบบแล้ว เพื่อป้องกันการลดยอดหนี้ซ้ำซ้อนและการออกใบลดหนี้เกิน ระบบจึงไม่อนุญาตให้ออกใบลดหนี้ซ้ำอีก
+              </p>
             </div>
           )}
 
@@ -753,11 +817,17 @@ export default function CreditNoteModal({
             </button>
             <button
               type="submit"
-              disabled={submitting || amounts.totalAmount <= 0}
+              disabled={submitting || amounts.totalAmount <= 0 || Boolean(existingCreditNote)}
               className="flex items-center gap-2 px-5 py-2 text-xs font-bold text-white bg-rose-700 hover:bg-rose-800 rounded-lg shadow-md transition disabled:opacity-50 cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4" />
-              <span>{submitting ? 'กำลังบันทึกใบลดหนี้...' : ' ยืนยันออกใบลดหนี้'}</span>
+              <span>
+                {existingCreditNote
+                  ? 'ออกใบลดหนี้ไปแล้ว (ล็อกไม่ให้ออกซ้ำ)'
+                  : submitting
+                  ? 'กำลังบันทึกใบลดหนี้...'
+                  : 'ยืนยันออกใบลดหนี้'}
+              </span>
             </button>
           </div>
         </form>
