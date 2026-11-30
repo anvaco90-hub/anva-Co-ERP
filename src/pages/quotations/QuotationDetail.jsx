@@ -126,6 +126,40 @@ export default function QuotationDetail() {
     }
   }
 
+  const [issuingDirectly, setIssuingDirectly] = useState(false)
+  const handleDirectStockIssue = async () => {
+    if (!quotation?.id) return
+    const confirmMsg = `ยืนยันการเบิกจ่ายสินค้าที่พร้อมส่งมอบ (${stockSummary.issuableCount} รายการ) ตัดสต็อกสโตร์ส่งลูกค้าทันทีใช่หรือไม่?`
+    if (!window.confirm(confirmMsg)) return
+
+    setIssuingDirectly(true)
+    try {
+      const res = await executeQuotationDirectStockIssue({
+        quotation,
+        quotationItems: items,
+        inventoryItems,
+        alreadyIssuedQtyByItemId,
+        actor: profile,
+      })
+      if (!res.ok) {
+        alert(res.message || 'ไม่มีสินค้าพร้อมตัดสต็อก')
+        return
+      }
+      await refreshLinkedDocs(quotation)
+      const [invRes, lotsRes] = await Promise.all([
+        supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, cost_price'),
+        supabase.from('stock_lots').select('item_id, qty_remaining, source_project_id, projects(project_code, project_name)').gt('qty_remaining', 0),
+      ])
+      if (invRes.data) setInventoryItems(invRes.data)
+      if (lotsRes.data) setStockLots(lotsRes.data)
+      alert(`สำเร็จ: ${res.message}\nยอดคงคลังในสโตร์ลดลงแล้วทันที`)
+    } catch (err) {
+      alert('ตัดสต็อกไม่สำเร็จ: ' + (err.message || ''))
+    } finally {
+      setIssuingDirectly(false)
+    }
+  }
+
   const fetchDetail = async () => {
     setLoading(true)
     try {
