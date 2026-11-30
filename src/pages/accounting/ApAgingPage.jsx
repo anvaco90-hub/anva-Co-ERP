@@ -5,7 +5,7 @@ import { fetchUnifiedVendors, buildEntityLookupMap } from '../../lib/contactsSyn
 import { formatBaht, formatThaiDate, calculateAging, exportToCSV } from '../../lib/accounting'
 import {
   Building2, Calendar, Filter, Search, Download, RefreshCw, FileText,
-  AlertCircle, CheckCircle2, ChevronRight, Check
+  AlertCircle, CheckCircle2, ChevronRight, Check, Eye, X, Printer, ExternalLink
 } from 'lucide-react'
 
 export default function ApAgingPage() {
@@ -22,6 +22,7 @@ export default function ApAgingPage() {
   const [vendors, setVendors] = useState([])
   const [loading, setLoading] = useState(true)
   const [toastMsg, setToastMsg] = useState({ text: '', type: '' })
+  const [selectedApDetail, setSelectedApDetail] = useState(null)
 
   const loadData = async () => {
     setLoading(true)
@@ -306,27 +307,36 @@ export default function ApAgingPage() {
                 <th className="px-3 py-2.5 text-right whitespace-nowrap text-orange-800">61-90 วัน</th>
                 <th className="px-3 py-2.5 text-right whitespace-nowrap text-rose-800">&gt; 90 วัน</th>
                 <th className="px-3.5 py-2.5 text-right whitespace-nowrap font-bold text-ink">ค้างจ่ายสุทธิ</th>
+                <th className="px-3 py-2.5 text-center whitespace-nowrap">ดูข้อมูล</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-steel-100">
               {loading ? (
                 <tr>
-                  <td colSpan="12" className="text-center py-12 text-steel-400">
+                  <td colSpan="13" className="text-center py-12 text-steel-400">
                     กำลังโหลดข้อมูลเจ้าหนี้คงค้าง...
                   </td>
                 </tr>
               ) : agingRows.length === 0 ? (
                 <tr>
-                  <td colSpan="12" className="text-center py-12 text-steel-400">
+                  <td colSpan="13" className="text-center py-12 text-steel-400">
                     ไม่พบรายการเจ้าหนี้คงค้าง ณ วันที่เลือก
                   </td>
                 </tr>
               ) : (
                 agingRows.map((row) => (
-                  <tr key={row.id} className="hover:bg-steel-50/50 transition">
+                  <tr
+                    key={row.id}
+                    onClick={() => setSelectedApDetail(row)}
+                    className="hover:bg-sky-50/60 dark:hover:bg-slate-800/80 cursor-pointer transition group"
+                  >
                     <td className="px-3.5 py-2.5 font-mono font-bold text-sky-800 whitespace-nowrap">
                       {row.po_id ? (
-                        <Link to={`/purchasing/po/${row.po_id}`} className="hover:underline flex items-center gap-1">
+                        <Link
+                          to={`/purchasing/po/${row.po_id}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="hover:underline flex items-center gap-1"
+                        >
                           <span>{row.doc_no}</span>
                         </Link>
                       ) : (
@@ -343,6 +353,7 @@ export default function ApAgingPage() {
                       {row.project_id ? (
                         <Link
                           to={`/projects/${row.project_id}`}
+                          onClick={(e) => e.stopPropagation()}
                           className="hover:underline font-semibold inline-flex items-center gap-1"
                         >
                           <Building2 className="h-3 w-3 text-sky-500 shrink-0" />
@@ -380,6 +391,17 @@ export default function ApAgingPage() {
                     <td className="px-3.5 py-2.5 text-right font-mono font-bold text-ink bg-steel-50/50 whitespace-nowrap tabular-nums">
                       {formatBaht(row.remaining)}
                     </td>
+                    <td className="px-3 py-2.5 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedApDetail(row)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-sky-700 bg-sky-50 hover:bg-sky-100 rounded-lg border border-sky-200 transition"
+                        title="ดูรายละเอียดเจ้าหนี้"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>รายละเอียด</span>
+                      </button>
+                    </td>
                   </tr>
                 ))
               )}
@@ -409,10 +431,167 @@ export default function ApAgingPage() {
                   <td className="px-3.5 py-2.5 text-right font-mono text-ink text-sm bg-steel-200/50 whitespace-nowrap tabular-nums">
                     {formatBaht(totals.remaining)}
                   </td>
+                  <td className="px-3 py-2.5 bg-steel-100/75"></td>
                 </tr>
               </tfoot>
             )}
           </table>
+        </div>
+      </div>
+
+      {/* Detail Modal for AP Record */}
+      {selectedApDetail && (
+        <ApDetailModal
+          row={selectedApDetail}
+          onClose={() => setSelectedApDetail(null)}
+        />
+      )}
+    </div>
+  )
+}
+
+function ApDetailModal({ row, onClose }) {
+  if (!row) return null
+
+  const isOverdue = row.diffDays > 0
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-steel-200 dark:border-slate-800 w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
+        {/* Modal Header */}
+        <div className="px-6 py-4 bg-gradient-to-r from-slate-900 to-steel-900 text-white flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center">
+              <FileText className="w-5 h-5 text-sky-300" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-base font-bold text-white font-mono">{row.doc_no}</h3>
+                <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+                  isOverdue ? 'bg-rose-500/30 text-rose-300 border border-rose-400/40' : 'bg-emerald-500/30 text-emerald-300 border border-emerald-400/40'
+                }`}>
+                  {isOverdue ? `เกินกำหนด ${row.diffDays} วัน` : 'ปกติ (ยังไม่ถึงกำหนด)'}
+                </span>
+              </div>
+              <p className="text-xs text-steel-300">
+                รายละเอียดเจ้าหนี้การค้า (Accounts Payable Aging Detail)
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-steel-400 hover:text-white hover:bg-white/10 transition"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Modal Body */}
+        <div className="p-6 overflow-y-auto space-y-5 text-xs text-steel-700 dark:text-slate-300">
+          {/* Vendor & Project Info Card */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-steel-50/80 dark:bg-slate-800/50 p-4 rounded-xl border border-steel-200 dark:border-slate-700">
+            <div>
+              <p className="text-[11px] font-bold text-steel-500 dark:text-slate-400">ผู้จำหน่าย / เจ้าหนี้</p>
+              <p className="text-sm font-bold text-steel-900 dark:text-white mt-0.5">{row.vendor_name}</p>
+              <p className="text-[11px] text-steel-500 font-mono mt-0.5">เลขประจำตัวผู้เสียภาษี: {row.vendor_tax_id}</p>
+            </div>
+            <div>
+              <p className="text-[11px] font-bold text-steel-500 dark:text-slate-400">โครงการ / ไซต์งาน</p>
+              {row.project_id ? (
+                <Link
+                  to={`/projects/${row.project_id}`}
+                  className="inline-flex items-center gap-1.5 text-sm font-bold text-sky-700 dark:text-sky-400 hover:underline mt-0.5"
+                >
+                  <Building2 className="w-3.5 h-3.5 text-sky-500" />
+                  <span>[{row.project_code}]</span>
+                  <ExternalLink className="w-3 h-3 text-steel-400" />
+                </Link>
+              ) : (
+                <p className="text-sm font-semibold text-steel-700 dark:text-slate-300 mt-0.5">{row.project_code}</p>
+              )}
+            </div>
+            <div>
+              <p className="text-[11px] font-bold text-steel-500 dark:text-slate-400">วันครบกำหนดชำระ (Due Date)</p>
+              <p className="text-sm font-mono font-bold text-steel-900 dark:text-white mt-0.5">{row.due_date}</p>
+              <p className="text-[11px] text-steel-500 mt-0.5">เครดิตเทอม: {row.credit_days} วัน</p>
+            </div>
+            <div>
+              <p className="text-[11px] font-bold text-steel-500 dark:text-slate-400">วันที่เอกสาร / บันทึกหนี้</p>
+              <p className="text-sm font-mono text-steel-900 dark:text-white mt-0.5">{row.doc_date || '-'}</p>
+              <p className="text-[11px] text-steel-500 mt-0.5">ช่วงอายุ: {row.bucket}</p>
+            </div>
+          </div>
+
+          {/* Debt Summary Cards */}
+          <div className="grid grid-cols-3 gap-3">
+            <div className="p-3 rounded-xl bg-steel-100/70 dark:bg-slate-800 text-center">
+              <span className="text-[11px] text-steel-500 dark:text-slate-400 block font-bold">ยอดหนี้ตั้งต้น</span>
+              <span className="text-sm font-mono font-bold text-steel-900 dark:text-white tabular-nums">
+                {formatBaht(row.total_debt || row.remaining)}
+              </span>
+            </div>
+            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-center border border-emerald-200 dark:border-emerald-800">
+              <span className="text-[11px] text-emerald-700 dark:text-emerald-400 block font-bold">จ่ายชำระแล้ว</span>
+              <span className="text-sm font-mono font-bold text-emerald-800 dark:text-emerald-300 tabular-nums">
+                {formatBaht(row.paid_amount || 0)}
+              </span>
+            </div>
+            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-center border border-rose-200 dark:border-rose-800">
+              <span className="text-[11px] text-rose-700 dark:text-rose-400 block font-bold">ยอดคงค้างสุทธิ</span>
+              <span className="text-base font-mono font-bold text-rose-800 dark:text-rose-300 tabular-nums">
+                {formatBaht(row.remaining)}
+              </span>
+            </div>
+          </div>
+
+          {/* Aging Distribution */}
+          <div>
+            <h4 className="text-xs font-bold text-steel-900 dark:text-white mb-2">การกระจายตามช่วงอายุหนี้ (Aging Distribution)</h4>
+            <div className="grid grid-cols-5 gap-2 text-center text-xs">
+              <div className={`p-2 rounded-lg border ${row.current > 0 ? 'bg-emerald-50 border-emerald-300 dark:bg-emerald-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
+                <span className="text-[10px] text-steel-500 block font-bold">ยังไม่ถึงกำหนด</span>
+                <span className="font-mono font-bold text-emerald-800 dark:text-emerald-400">{row.current > 0 ? formatBaht(row.current) : '-'}</span>
+              </div>
+              <div className={`p-2 rounded-lg border ${row.d1_30 > 0 ? 'bg-sky-50 border-sky-300 dark:bg-sky-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
+                <span className="text-[10px] text-steel-500 block font-bold">1-30 วัน</span>
+                <span className="font-mono font-bold text-sky-800 dark:text-sky-400">{row.d1_30 > 0 ? formatBaht(row.d1_30) : '-'}</span>
+              </div>
+              <div className={`p-2 rounded-lg border ${row.d31_60 > 0 ? 'bg-amber-50 border-amber-300 dark:bg-amber-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
+                <span className="text-[10px] text-steel-500 block font-bold">31-60 วัน</span>
+                <span className="font-mono font-bold text-amber-800 dark:text-amber-400">{row.d31_60 > 0 ? formatBaht(row.d31_60) : '-'}</span>
+              </div>
+              <div className={`p-2 rounded-lg border ${row.d61_90 > 0 ? 'bg-orange-50 border-orange-300 dark:bg-orange-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
+                <span className="text-[10px] text-steel-500 block font-bold">61-90 วัน</span>
+                <span className="font-mono font-bold text-orange-800 dark:text-orange-400">{row.d61_90 > 0 ? formatBaht(row.d61_90) : '-'}</span>
+              </div>
+              <div className={`p-2 rounded-lg border ${row.over90 > 0 ? 'bg-rose-50 border-rose-300 dark:bg-rose-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
+                <span className="text-[10px] text-steel-500 block font-bold">&gt; 90 วัน</span>
+                <span className="font-mono font-bold text-rose-800 dark:text-rose-400">{row.over90 > 0 ? formatBaht(row.over90) : '-'}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Modal Footer */}
+        <div className="px-6 py-3 bg-steel-50 dark:bg-slate-800/80 border-t border-steel-200 dark:border-slate-700 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            {row.po_id && (
+              <Link
+                to={`/purchasing/po/${row.po_id}`}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-sky-700 bg-white border border-sky-300 rounded-lg hover:bg-sky-50 shadow-sm"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>ไปที่ใบสั่งซื้อ (PO)</span>
+              </Link>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 text-xs font-bold text-steel-700 bg-white border border-steel-300 rounded-lg hover:bg-steel-100 shadow-sm transition"
+          >
+            ปิดหน้าต่าง
+          </button>
         </div>
       </div>
     </div>
