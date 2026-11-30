@@ -18,7 +18,8 @@ import {
   Layers,
   Info,
   Warehouse,
-  FolderGit2
+  FolderGit2,
+  Users
 } from 'lucide-react'
 import { baht } from '../../lib/projects'
 import { formatIntQty } from '../../lib/store'
