@@ -1,9 +1,10 @@
-import { Fragment, useEffect, useState, useMemo } from 'react'
+import { Fragment, useEffect, useRef, useState, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { baht } from '../../lib/projects'
-import { formatIntQty } from '../../lib/store'
+import { formatIntQty, toIntQty, uploadItemImage } from '../../lib/store'
+import { discardFile } from '../../lib/files'
 import ItemProjectUsageModal from '../../components/ItemProjectUsageModal'
 import InventoryReportModal from '../../components/reports/InventoryReportModal'
 import Pagination from '../../components/Pagination'
@@ -61,6 +62,119 @@ export default function StockList() {
   const [previewImg, setPreviewImg] = useState(null)
   const [selectedUsageItem, setSelectedUsageItem] = useState(null)
   const [selectedDetailItem, setSelectedDetailItem] = useState(null)
+  const [isEditingDetail, setIsEditingDetail] = useState(false)
+  const [detailEditForm, setDetailEditForm] = useState({
+    item_name: '',
+    category_id: '',
+    unit: 'ชิ้น',
+    qty_on_hand: 0,
+    reorder_point: 0,
+    avg_unit_cost: 0,
+    image_url: '',
+  })
+  const [detailEditImageFile, setDetailEditImageFile] = useState(null)
+  const [detailEditImagePreview, setDetailEditImagePreview] = useState(null)
+  const [detailEditSaving, setDetailEditSaving] = useState(false)
+  const [detailEditError, setDetailEditError] = useState('')
+  const [detailEditSuccess, setDetailEditSuccess] = useState('')
+  const detailEditFileInputRef = useRef(null)
+
+  const openDetailModal = (item) => {
+    setSelectedDetailItem(item)
+    setIsEditingDetail(false)
+    setDetailEditError('')
+    setDetailEditSuccess('')
+    setDetailEditImageFile(null)
+    setDetailEditImagePreview(null)
+  }
+
+  const closeDetailModal = () => {
+    setSelectedDetailItem(null)
+    setIsEditingDetail(false)
+    setDetailEditError('')
+    setDetailEditSuccess('')
+    setDetailEditImageFile(null)
+    setDetailEditImagePreview(null)
+  }
+
+  const startEditDetail = () => {
+    if (!selectedDetailItem) return
+    setDetailEditForm({
+      item_name: selectedDetailItem.item_name || '',
+      category_id: selectedDetailItem.category_id || '',
+      unit: selectedDetailItem.unit || 'ชิ้น',
+      qty_on_hand: selectedDetailItem.qty_on_hand ?? 0,
+      reorder_point: selectedDetailItem.reorder_point ?? 0,
+      avg_unit_cost: selectedDetailItem.avg_unit_cost ?? 0,
+      image_url: selectedDetailItem.image_url || '',
+    })
+    setDetailEditImageFile(null)
+    setDetailEditImagePreview(null)
+    setDetailEditError('')
+    setDetailEditSuccess('')
+    setIsEditingDetail(true)
+  }
+
+  const handleSaveDetailEdit = async (e) => {
+    e.preventDefault()
+    if (!selectedDetailItem) return
+    setDetailEditError('')
+    setDetailEditSuccess('')
+
+    if (!detailEditForm.item_name?.trim()) {
+      setDetailEditError('กรุณาระบุชื่อวัสดุ / อุปกรณ์')
+      return
+    }
+
+    const editCost = Number(detailEditForm.avg_unit_cost)
+    if (detailEditForm.avg_unit_cost === '' || detailEditForm.avg_unit_cost === null || isNaN(editCost) || editCost < 0) {
+      setDetailEditError('กรุณาระบุราคา / ต้นทุนให้ถูกต้อง (ไม่ติดลบ)')
+      return
+    }
+
+    setDetailEditSaving(true)
+    try {
+      let finalImageUrl = detailEditForm.image_url
+      if (detailEditImageFile) {
+        finalImageUrl = await uploadItemImage(detailEditImageFile)
+      }
+
+      const nowIso = new Date().toISOString()
+      const { data: updatedRow, error: updErr } = await supabase
+        .from('inventory_items')
+        .update({
+          item_name: detailEditForm.item_name.trim(),
+          category_id: detailEditForm.category_id || null,
+          qty_on_hand: Math.max(0, toIntQty(detailEditForm.qty_on_hand)),
+          unit: detailEditForm.unit?.trim() || 'ชิ้น',
+          reorder_point: Math.max(0, toIntQty(detailEditForm.reorder_point)),
+          avg_unit_cost: editCost,
+          image_url: finalImageUrl || null,
+          updated_at: nowIso,
+        })
+        .eq('id', selectedDetailItem.id)
+        .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, reorder_point, category_id, image_url, updated_at, created_at, item_categories(id, name, code_prefix)')
+        .single()
+
+      if (updErr) throw updErr
+
+      if (selectedDetailItem.image_url !== finalImageUrl) {
+        discardFile(selectedDetailItem.image_url, finalImageUrl)
+      }
+
+      setItems((prev) => (prev || []).map((x) => (x.id === updatedRow.id ? updatedRow : x)))
+      setSelectedDetailItem(updatedRow)
+      setIsEditingDetail(false)
+      setDetailEditImageFile(null)
+      setDetailEditImagePreview(null)
+      setDetailEditSuccess('บันทึกการแก้ไขข้อมูลพัสดุเรียบร้อยแล้ว')
+    } catch (err) {
+      setDetailEditError(err.message || 'บันทึกการแก้ไขไม่สำเร็จ')
+    } finally {
+      setDetailEditSaving(false)
+    }
+  }
+
   const [showReport, setShowReport] = useState(false)
   const [error, setError] = useState('')
 
@@ -757,13 +871,14 @@ export default function StockList() {
             return (
               <div
                 key={it.id}
-                className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs transition hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-md"
+                onClick={(e) => {
+                  if (e.target.closest('a, button')) return
+                  openDetailModal(it)
+                }}
+                className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs transition hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-md cursor-pointer"
               >
                 {/* 1. Thumbnail Image & Floating Stock Status Pill (ไม่ทับซ้อนกัน) */}
-                <div
-                  className="relative aspect-video sm:aspect-square w-full overflow-hidden bg-slate-100 dark:bg-slate-800 cursor-pointer"
-                  onClick={() => setSelectedDetailItem(it)}
-                >
+                <div className="relative aspect-video sm:aspect-square w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
                   {it.image_url ? (
                     <R2Image
                       fileKey={it.image_url}
@@ -811,8 +926,7 @@ export default function StockList() {
 
                     {/* ชื่อวัสดุ */}
                     <h3
-                      className="text-sm font-bold text-slate-900 dark:text-slate-100 line-clamp-2 leading-snug cursor-pointer group-hover:text-sky-700 dark:group-hover:text-amber-400 transition"
-                      onClick={() => setSelectedDetailItem(it)}
+                      className="text-sm font-bold text-slate-900 dark:text-slate-100 line-clamp-2 leading-snug group-hover:text-sky-700 dark:group-hover:text-amber-400 transition"
                       title={it.item_name}
                     >
                       {it.item_name}
@@ -857,8 +971,8 @@ export default function StockList() {
                   </div>
                 </div>
 
-                {/* 3. Action Footer (3 ปุ่มชัดเจน: เบิก, สั่ง PR, แก้ไขไปยังรายการนั้น) */}
-                <div className="p-2.5 pt-2 grid grid-cols-3 gap-1.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/60">
+                {/* 3. Action Footer (2 ปุ่มชัดเจน: เบิก และ สั่ง PR — กดการ์ดเพื่อดูรายละเอียดและแก้ไข) */}
+                <div className="p-2.5 pt-2 grid grid-cols-2 gap-1.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/60">
                   <Link
                     to={`/store/issue/new?item_id=${it.id}`}
                     className={`flex items-center justify-center gap-1 rounded-xl py-1.5 text-xs font-bold transition text-center shadow-2xs ${
@@ -879,15 +993,6 @@ export default function StockList() {
                   >
                     <ShoppingCart className="h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
                     <span>สั่ง PR</span>
-                  </Link>
-
-                  <Link
-                    to={`/store/items?edit_id=${it.id}`}
-                    className="flex items-center justify-center gap-1 rounded-xl bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900 border border-sky-200 dark:border-sky-800 py-1.5 text-xs font-bold text-sky-700 dark:text-sky-300 transition shadow-2xs text-center"
-                    title="แก้ไขข้อมูลพัสดุนี้ในทะเบียน"
-                  >
-                    <Edit3 className="h-3.5 w-3.5" />
-                    <span>แก้ไข</span>
                   </Link>
                 </div>
               </div>
@@ -925,7 +1030,7 @@ export default function StockList() {
                     <tr
                       onClick={(e) => {
                         if (e.target.closest('button, a, input, select, img, [data-lot-toggle]')) return
-                        setSelectedDetailItem(i)
+                        openDetailModal(i)
                       }}
                       className={`cursor-pointer transition border-b border-slate-200 dark:border-slate-800 ${
                         isOpen
@@ -969,7 +1074,7 @@ export default function StockList() {
                       {/* ชื่อวัสดุ */}
                       <td
                         className="py-3 px-3.5 font-bold text-slate-900 dark:text-slate-100 cursor-pointer max-w-[280px] border-r border-slate-200/60 dark:border-slate-800/60"
-                        onClick={() => setSelectedDetailItem(i)}
+                        onClick={() => openDetailModal(i)}
                       >
                         <span className="hover:text-sky-700 dark:hover:text-amber-400 transition">{i.item_name}</span>
                       </td>
@@ -1042,15 +1147,6 @@ export default function StockList() {
                           >
                             <ShoppingCart className="h-3 w-3" />
                             <span>สั่ง PR</span>
-                          </Link>
-
-                          <Link
-                            to={`/store/items?edit_id=${i.id}`}
-                            className="rounded-lg bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 p-1 cursor-pointer transition flex items-center gap-1 px-2 text-xs font-bold"
-                            title="ไปยังรายการนี้ในทะเบียนพัสดุเพื่อแก้ไข"
-                          >
-                            <Edit3 className="h-3 w-3" />
-                            <span>แก้ไข</span>
                           </Link>
 
                           <button
@@ -1137,139 +1233,345 @@ export default function StockList() {
         </div>
       )}
 
-      {/* 5. Modal รายละเอียดวัสดุ */}
+      {/* 5. Modal รายละเอียดวัสดุ (พร้อมไอคอนแก้ไขและฟอร์มแก้ไขในตัว) */}
       {selectedDetailItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !detailEditSaving) closeDetailModal()
+          }}
+        >
           <div className="relative w-full max-w-lg overflow-hidden rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-slate-800 p-4 bg-[#0f172a] text-white">
-              <div className="flex items-center gap-2">
-                <Package className="h-4 w-4 text-emerald-400" />
-                <span className="text-sm font-bold text-white">
-                  รายละเอียดวัสดุวิศวกรรม: {selectedDetailItem.item_code}
+              <div className="flex items-center gap-2 min-w-0">
+                {isEditingDetail ? (
+                  <Edit3 className="h-4 w-4 text-amber-400 shrink-0" />
+                ) : (
+                  <Package className="h-4 w-4 text-emerald-400 shrink-0" />
+                )}
+                <span className="text-sm font-bold text-white truncate">
+                  {isEditingDetail
+                    ? `แก้ไขข้อมูลวัสดุ: ${selectedDetailItem.item_code}`
+                    : `รายละเอียดวัสดุวิศวกรรม: ${selectedDetailItem.item_code}`}
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedDetailItem(null)}
-                className="rounded-full p-1 text-slate-400 hover:text-white transition cursor-pointer"
-                title="ปิด"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {!isEditingDetail && (
+                  <button
+                    type="button"
+                    onClick={startEditDetail}
+                    className="inline-flex items-center justify-center rounded-lg bg-slate-800 hover:bg-sky-600 p-1.5 text-sky-300 hover:text-white transition cursor-pointer"
+                    title="แก้ไขข้อมูลวัสดุ"
+                  >
+                    <Edit3 className="h-4 w-4" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={closeDetailModal}
+                  disabled={detailEditSaving}
+                  className="rounded-full p-1 text-slate-400 hover:text-white transition cursor-pointer disabled:opacity-50"
+                  title="ปิด"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
             {/* Body */}
             <div className="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
-              <div className="flex flex-col sm:flex-row gap-4 items-center sm:items-start">
-                <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
-                  {selectedDetailItem.image_url ? (
-                    <R2Image
-                      fileKey={selectedDetailItem.image_url}
-                      alt={selectedDetailItem.item_name}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center text-slate-400 dark:text-slate-500">
-                      <Boxes className="h-10 w-10 text-slate-300 dark:text-slate-600" />
+              {detailEditSuccess && (
+                <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <span>{detailEditSuccess}</span>
+                </div>
+              )}
+
+              {isEditingDetail ? (
+                <form onSubmit={handleSaveDetailEdit} className="space-y-4 text-xs sm:text-sm">
+                  {detailEditError && (
+                    <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center gap-2">
+                      <AlertCircle className="h-4 w-4 shrink-0" />
+                      <span>{detailEditError}</span>
                     </div>
                   )}
-                </div>
 
-                <div className="space-y-1.5 text-center sm:text-left flex-1">
-                  <div className="flex items-center justify-center sm:justify-start gap-2">
-                    <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-mono font-bold text-slate-900 dark:text-amber-400 border border-slate-200 dark:border-slate-700">
-                      {selectedDetailItem.item_code}
-                    </span>
-                    <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
-                      {selectedDetailItem.item_categories?.name || 'วัสดุทั่วไป'}
-                    </span>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      ชื่อวัสดุ / อุปกรณ์ <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={detailEditForm.item_name}
+                      onChange={(e) => setDetailEditForm({ ...detailEditForm, item_name: e.target.value })}
+                      className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 shadow-2xs"
+                    />
                   </div>
-                  <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-snug">
-                    {selectedDetailItem.item_name}
-                  </h2>
-                  <div className="flex items-baseline justify-center sm:justify-start gap-1 pt-1">
-                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">ราคาเฉลี่ย:</span>
-                    <span className="text-lg font-black font-mono text-slate-900 dark:text-white">
-                      {baht(selectedDetailItem.avg_unit_cost)}
-                    </span>
-                    <span className="text-xs text-slate-400 dark:text-slate-400">บาท / {selectedDetailItem.unit}</span>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        หมวดหมู่ (พิมพ์ค้นหาได้)
+                      </label>
+                      <SearchableSelect
+                        options={quickCatOptions}
+                        value={detailEditForm.category_id}
+                        onChange={(val) => setDetailEditForm({ ...detailEditForm, category_id: val })}
+                        placeholder="-- เลือกหมวดหมู่ --"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        หน่วยนับ
+                      </label>
+                      <input
+                        type="text"
+                        value={detailEditForm.unit}
+                        onChange={(e) => setDetailEditForm({ ...detailEditForm, unit: e.target.value })}
+                        className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 shadow-2xs"
+                      />
+                    </div>
                   </div>
-                </div>
-              </div>
 
-              {/* Stats Box */}
-              <div className="grid grid-cols-3 gap-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 p-3.5 border border-slate-100 dark:border-slate-700 text-center">
-                <div>
-                  <div className="text-[10px] text-slate-400 dark:text-slate-400">คงเหลือในคลัง</div>
-                  <div className="mt-0.5 font-mono text-lg font-black text-slate-900 dark:text-slate-100">
-                    {formatIntQty(selectedDetailItem.qty_on_hand)}{' '}
-                    <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
-                      {selectedDetailItem.unit}
-                    </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        จำนวนคงเหลือ
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={detailEditForm.qty_on_hand}
+                        onChange={(e) =>
+                          setDetailEditForm({
+                            ...detailEditForm,
+                            qty_on_hand: e.target.value === '' ? '' : String(Math.max(0, parseInt(e.target.value, 10) || 0)),
+                          })
+                        }
+                        className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 shadow-2xs"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        จุดเตือนสั่งซื้อ
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={detailEditForm.reorder_point}
+                        onChange={(e) =>
+                          setDetailEditForm({
+                            ...detailEditForm,
+                            reorder_point: e.target.value === '' ? '' : String(Math.max(0, parseInt(e.target.value, 10) || 0)),
+                          })
+                        }
+                        className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 shadow-2xs"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        ราคาเฉลี่ย / ต้นทุน (บ.)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        required
+                        value={detailEditForm.avg_unit_cost}
+                        onChange={(e) => setDetailEditForm({ ...detailEditForm, avg_unit_cost: e.target.value })}
+                        className="w-full h-9 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/30 dark:bg-slate-800 px-3 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 shadow-2xs"
+                      />
+                    </div>
                   </div>
-                </div>
-                <div>
-                  <div className="text-[10px] text-slate-400 dark:text-slate-400">จุดเตือนสั่งซื้อ</div>
-                  <div className="mt-0.5 font-mono text-lg font-bold text-slate-700 dark:text-slate-200">
-                    {selectedDetailItem.reorder_point ? formatIntQty(selectedDetailItem.reorder_point) : 0}{' '}
-                    <span className="text-xs font-normal text-slate-400 dark:text-slate-400">
-                      {selectedDetailItem.unit}
-                    </span>
+
+                  {/* เปลี่ยนรูปภาพ */}
+                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">รูปภาพพัสดุ</label>
+                    <div className="flex items-center gap-3">
+                      {detailEditImagePreview ? (
+                        <img
+                          src={detailEditImagePreview}
+                          alt="Edit Preview"
+                          className="h-12 w-12 rounded-xl border border-slate-200 dark:border-slate-700 object-cover"
+                        />
+                      ) : detailEditForm.image_url ? (
+                        <R2Image
+                          fileKey={detailEditForm.image_url}
+                          alt="Current"
+                          className="h-12 w-12 rounded-xl border border-slate-200 dark:border-slate-700 object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-400 font-mono text-[10px]">
+                          ไร้รูป
+                        </div>
+                      )}
+
+                      <input
+                        type="file"
+                        accept="image/*"
+                        ref={detailEditFileInputRef}
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0]
+                          if (f) {
+                            setDetailEditImageFile(f)
+                            setDetailEditImagePreview(URL.createObjectURL(f))
+                          }
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => detailEditFileInputRef.current?.click()}
+                        className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 transition cursor-pointer"
+                      >
+                        อัปโหลดรูปใหม่
+                      </button>
+                    </div>
                   </div>
-                </div>
-                <div>
-                  <div className="text-[10px] text-slate-400 dark:text-slate-400">มูลค่าคงคลังรวม</div>
-                  <div className="mt-0.5 font-mono text-lg font-black text-slate-900 dark:text-slate-100">
-                    {baht(
-                      Number(selectedDetailItem.qty_on_hand || 0) *
-                        Number(selectedDetailItem.avg_unit_cost || 0)
-                    )}
+
+                  {/* Action Buttons */}
+                  <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsEditingDetail(false)
+                        setDetailEditError('')
+                      }}
+                      disabled={detailEditSaving}
+                      className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-300 transition cursor-pointer disabled:opacity-50"
+                    >
+                      ยกเลิก
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={detailEditSaving}
+                      className="rounded-xl bg-slate-900 dark:bg-amber-500 hover:bg-slate-800 dark:hover:bg-amber-400 text-white dark:text-slate-950 font-bold px-5 py-2 text-xs transition shadow-sm cursor-pointer disabled:opacity-50"
+                    >
+                      {detailEditSaving ? 'กำลังบันทึก...' : 'บันทึกการแก้ไข'}
+                    </button>
                   </div>
-                </div>
-              </div>
+                </form>
+              ) : (
+                <>
+                  <div className="flex flex-col sm:flex-row gap-4 items-center sm:items-start">
+                    <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                      {selectedDetailItem.image_url ? (
+                        <R2Image
+                          fileKey={selectedDetailItem.image_url}
+                          alt={selectedDetailItem.item_name}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-slate-400 dark:text-slate-500">
+                          <Boxes className="h-10 w-10 text-slate-300 dark:text-slate-600" />
+                        </div>
+                      )}
+                    </div>
 
-              {/* Actions */}
-              <div className="pt-2 grid grid-cols-2 gap-2">
-                <Link
-                  to={`/store/issue/new?item_id=${selectedDetailItem.id}`}
-                  className="flex items-center justify-center gap-1.5 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-amber-500 dark:hover:bg-amber-400 text-amber-400 dark:text-slate-950 dark:font-black py-2.5 text-xs font-bold transition shadow-xs"
-                >
-                  <ArrowUpFromLine className="h-4 w-4" />
-                  <span>เบิกใช้วัสดุนี้</span>
-                </Link>
+                    <div className="space-y-1.5 text-center sm:text-left flex-1">
+                      <div className="flex items-center justify-center sm:justify-start gap-2">
+                        <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-mono font-bold text-slate-900 dark:text-amber-400 border border-slate-200 dark:border-slate-700">
+                          {selectedDetailItem.item_code}
+                        </span>
+                        <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                          {selectedDetailItem.item_categories?.name || 'วัสดุทั่วไป'}
+                        </span>
+                      </div>
+                      <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-snug">
+                        {selectedDetailItem.item_name}
+                      </h2>
+                      <div className="flex items-baseline justify-center sm:justify-start gap-1 pt-1">
+                        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">ราคาเฉลี่ย:</span>
+                        <span className="text-lg font-black font-mono text-slate-900 dark:text-white">
+                          {baht(selectedDetailItem.avg_unit_cost)}
+                        </span>
+                        <span className="text-xs text-slate-400 dark:text-slate-400">บาท / {selectedDetailItem.unit}</span>
+                      </div>
+                    </div>
+                  </div>
 
-                <Link
-                  to={`/purchasing/pr/new?item_id=${selectedDetailItem.id}`}
-                  className="flex items-center justify-center gap-1.5 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 py-2.5 text-xs font-bold transition"
-                >
-                  <ShoppingCart className="h-4 w-4" />
-                  <span>เปิดใบขอซื้อ (PR)</span>
-                </Link>
-              </div>
+                  {/* Stats Box */}
+                  <div className="grid grid-cols-3 gap-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 p-3.5 border border-slate-100 dark:border-slate-700 text-center">
+                    <div>
+                      <div className="text-[10px] text-slate-400 dark:text-slate-400">คงเหลือในคลัง</div>
+                      <div className="mt-0.5 font-mono text-lg font-black text-slate-900 dark:text-slate-100">
+                        {formatIntQty(selectedDetailItem.qty_on_hand)}{' '}
+                        <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
+                          {selectedDetailItem.unit}
+                        </span>
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-slate-400 dark:text-slate-400">จุดเตือนสั่งซื้อ</div>
+                      <div className="mt-0.5 font-mono text-lg font-bold text-slate-700 dark:text-slate-200">
+                        {selectedDetailItem.reorder_point ? formatIntQty(selectedDetailItem.reorder_point) : 0}{' '}
+                        <span className="text-xs font-normal text-slate-400 dark:text-slate-400">
+                          {selectedDetailItem.unit}
+                        </span>
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-slate-400 dark:text-slate-400">มูลค่าคงคลังรวม</div>
+                      <div className="mt-0.5 font-mono text-lg font-black text-slate-900 dark:text-slate-100">
+                        {baht(
+                          Number(selectedDetailItem.qty_on_hand || 0) *
+                            Number(selectedDetailItem.avg_unit_cost || 0)
+                        )}
+                      </div>
+                    </div>
+                  </div>
 
-              <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const item = selectedDetailItem
-                    setSelectedDetailItem(null)
-                    setSelectedUsageItem(item)
-                  }}
-                  className="text-sky-700 dark:text-sky-400 font-bold hover:underline flex items-center gap-1 cursor-pointer"
-                >
-                  <Eye className="h-3.5 w-3.5" />
-                  <span>ดูประวัติการเบิกใช้ในโครงการ</span>
-                </button>
+                  {/* Actions */}
+                  <div className="pt-2 grid grid-cols-2 gap-2">
+                    <Link
+                      to={`/store/issue/new?item_id=${selectedDetailItem.id}`}
+                      className="flex items-center justify-center gap-1.5 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-amber-500 dark:hover:bg-amber-400 text-amber-400 dark:text-slate-950 dark:font-black py-2.5 text-xs font-bold transition shadow-xs"
+                    >
+                      <ArrowUpFromLine className="h-4 w-4" />
+                      <span>เบิกใช้วัสดุนี้</span>
+                    </Link>
 
-                <Link
-                  to={`/store/items?edit_id=${selectedDetailItem.id}`}
-                  className="text-sky-700 dark:text-sky-400 hover:text-sky-900 dark:hover:text-sky-300 font-bold hover:underline flex items-center gap-1.5"
-                >
-                  <Edit3 className="h-3.5 w-3.5" />
-                  <span>แก้ไขข้อมูลพัสดุนี้ในทะเบียน →</span>
-                </Link>
-              </div>
+                    <Link
+                      to={`/purchasing/pr/new?item_id=${selectedDetailItem.id}`}
+                      className="flex items-center justify-center gap-1.5 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 py-2.5 text-xs font-bold transition"
+                    >
+                      <ShoppingCart className="h-4 w-4" />
+                      <span>เปิดใบขอซื้อ (PR)</span>
+                    </Link>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const item = selectedDetailItem
+                        closeDetailModal()
+                        setSelectedUsageItem(item)
+                      }}
+                      className="text-sky-700 dark:text-sky-400 font-bold hover:underline flex items-center gap-1 cursor-pointer"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      <span>ดูประวัติการเบิกใช้ในโครงการ</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={startEditDetail}
+                      className="text-sky-700 dark:text-sky-400 hover:text-sky-900 dark:hover:text-sky-300 font-bold hover:underline flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                      <span>แก้ไขข้อมูลพัสดุนี้</span>
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </div>
