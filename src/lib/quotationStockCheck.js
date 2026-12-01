@@ -64,12 +64,35 @@ export function isServiceOrLaborItem(item) {
 }
 
 /**
+ * รวมจำนวนสินค้าที่เคยเบิกออกจากสโตร์ส่งมอบลูกค้าไปแล้ว (อ้างอิงตาม item_id)
+ * ใช้หักลบเพื่อไม่ให้เบิกซ้ำหรือสั่งซื้อเกินยอดขาย
+ */
+export function buildIssuedQtyByItemId(issues = []) {
+  const map = new Map()
+  for (const iss of issues || []) {
+    for (const it of iss?.stock_issue_items || []) {
+      if (!it?.item_id) continue
+      const cur = map.get(it.item_id) || 0
+      map.set(it.item_id, round2(cur + Math.max(0, Number(it.quantity) || 0)))
+    }
+  }
+  return map
+}
+
+/**
  * เทียบรายการใบเสนอราคากับยอดคงเหลือจริงใน `inventory_items.qty_on_hand` รายบรรทัด
+ * หากส่ง `alreadyIssuedQtyByItemId` มาด้วย ระบบจะหักยอดที่เคยเบิกส่งมอบลูกค้าไปแล้วออกก่อน
+ * (เช่น ขาย 5 เบิกไปแล้ว 4 -> ต้องการเพิ่มอีก 1, ถ้าสโตร์มี 0 -> ขาดแค่ 1 ไม่ใช่ 5)
  * @param {Array} quotationItems
  * @param {Array} inventoryItems
+ * @param {Map|Object} alreadyIssuedQtyByItemId
  * @returns {Array}
  */
-export function checkQuotationStock(quotationItems = [], inventoryItems = []) {
+export function checkQuotationStock(
+  quotationItems = [],
+  inventoryItems = [],
+  alreadyIssuedQtyByItemId = new Map()
+) {
   const invById = new Map()
   const invByName = new Map()
 
@@ -80,10 +103,21 @@ export function checkQuotationStock(quotationItems = [], inventoryItems = []) {
     if (key && !invByName.has(key)) invByName.set(key, inv)
   }
 
+  const remainingIssuedById = new Map()
+  if (alreadyIssuedQtyByItemId instanceof Map) {
+    for (const [k, v] of alreadyIssuedQtyByItemId.entries()) {
+      remainingIssuedById.set(k, Math.max(0, Number(v) || 0))
+    }
+  } else if (alreadyIssuedQtyByItemId && typeof alreadyIssuedQtyByItemId === 'object') {
+    for (const [k, v] of Object.entries(alreadyIssuedQtyByItemId)) {
+      remainingIssuedById.set(k, Math.max(0, Number(v) || 0))
+    }
+  }
+
   return (quotationItems || []).map((qItem) => {
     const itemName = String(qItem?.item_name || '').trim()
     const unit = String(qItem?.unit || '').trim()
-    const needed = Math.max(0, round2(Number(qItem?.quantity) || 0))
+    const totalOrdered = Math.max(0, round2(Number(qItem?.quantity) || 0))
     const trackedInvById = qItem?.item_id ? invById.get(qItem.item_id) || null : null
 
     if (!trackedInvById && isServiceOrLaborItem(qItem)) {
@@ -91,7 +125,9 @@ export function checkQuotationStock(quotationItems = [], inventoryItems = []) {
         quotationItemId: qItem?.id || null,
         itemName,
         unit,
-        needed,
+        needed: totalOrdered,
+        totalOrdered,
+        alreadyIssued: 0,
         inStock: null,
         issueQty: 0,
         shortfall: 0,
@@ -109,10 +145,12 @@ export function checkQuotationStock(quotationItems = [], inventoryItems = []) {
         quotationItemId: qItem?.id || null,
         itemName,
         unit,
-        needed,
+        needed: totalOrdered,
+        totalOrdered,
+        alreadyIssued: 0,
         inStock: 0,
         issueQty: 0,
-        shortfall: needed,
+        shortfall: totalOrdered,
         status: 'not_in_inventory',
         itemId: null,
         itemCode: null,
@@ -120,12 +158,19 @@ export function checkQuotationStock(quotationItems = [], inventoryItems = []) {
       }
     }
 
+    const availIssued = Number(remainingIssuedById.get(inv.id) || 0)
+    const alreadyIssued = Math.min(totalOrdered, round2(Math.max(0, availIssued)))
+    if (availIssued > 0) {
+      remainingIssuedById.set(inv.id, round2(Math.max(0, availIssued - alreadyIssued)))
+    }
+
+    const needed = Math.max(0, round2(totalOrdered - alreadyIssued))
     const inStock = Math.max(0, round2(Number(inv.qty_on_hand) || 0))
     const issueQty = round2(Math.min(needed, inStock))
     const shortfall = round2(Math.max(0, needed - inStock))
 
     let status = 'out_of_stock'
-    if (inStock >= needed) {
+    if (needed <= 0 || inStock >= needed) {
       status = 'enough'
     } else if (inStock > 0) {
       status = 'partial'
@@ -136,6 +181,8 @@ export function checkQuotationStock(quotationItems = [], inventoryItems = []) {
       itemName,
       unit,
       needed,
+      totalOrdered,
+      alreadyIssued,
       inStock,
       issueQty,
       shortfall,
@@ -193,9 +240,10 @@ export function buildShortfallPrItems({
   quotationItems = [],
   boqItems = [],
   inventoryItems = [],
+  alreadyIssuedQtyByItemId = new Map(),
   mode = 'cost_baseline',
 }) {
-  const stockRows = checkQuotationStock(quotationItems, inventoryItems)
+  const stockRows = checkQuotationStock(quotationItems, inventoryItems, alreadyIssuedQtyByItemId)
   const shortagePairs = []
 
   ;(quotationItems || []).forEach((qIt, idx) => {

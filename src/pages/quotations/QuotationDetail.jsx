@@ -4,7 +4,7 @@ import {
   FileText, Send, CheckCircle2, ShoppingCart, Truck, FileCheck, Printer,
   Edit3, Trash2, ExternalLink, X, Building2, User, FolderGit2,
   Calendar, AlertCircle, AlertTriangle, Eye, Plus, Check,
-  ArrowLeft, ArrowUpFromLine, Clock, Package, Paperclip, ReceiptText,
+  ArrowLeft, ArrowUpFromLine, Clock, Package, PackageCheck, Paperclip, ReceiptText,
   Warehouse, FileSpreadsheet, MapPin, MoreVertical, Copy
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -18,11 +18,14 @@ import {
   checkQuotationStock,
   summarizeQuotationStock,
   summarizeItemLotSources,
+  buildIssuedQtyByItemId,
   buildShortfallPrItems,
   summarizeQuotationPrCoverage,
   isServiceOrLaborItem,
   executeQuotationDirectStockIssue,
 } from '../../lib/quotationStockCheck'
+import { buildReceivePayloadItems } from '../../lib/goodsReceiptUtils'
+import { executePoGoodsReceipt } from '../../lib/goodsReceiptAccounting'
 import { buildQuotationTaxUpdatePayload, resolveQuotationType } from '../../lib/quotationPrintUtils'
 import { getQuotationTypeMeta } from '../../lib/quotationListUtils'
 import {
@@ -89,6 +92,91 @@ export default function QuotationDetail() {
   // Modal บันทึกการอนุมัติ / เอกสารเซ็นรับของลูกค้า
   const [showPoModal, setShowPoModal] = useState(false)
   const [showCustomerPoDoc, setShowCustomerPoDoc] = useState(false)
+
+  // Modal รับของตาม PO เข้าสโตร์ & ส่งมอบลูกค้าทันทีในหน้าเดียว (ลดการกดไป-มา)
+  const [receivingPoModal, setReceivingPoModal] = useState(null)
+  const [receivePoItems, setReceivePoItems] = useState([])
+  const [receiveQtyMap, setReceiveQtyMap] = useState({})
+  const [autoIssueAfterReceive, setAutoIssueAfterReceive] = useState(true)
+  const [receivingPoBusy, setReceivingPoBusy] = useState(false)
+  const [receivingPoError, setReceivingPoError] = useState('')
+
+  const openQuickReceiveModal = async (poObj) => {
+    if (!poObj?.id) return
+    setReceivingPoError('')
+    setAutoIssueAfterReceive(true)
+    try {
+      const [{ data: fullPo }, { data: poItems }] = await Promise.all([
+        supabase.from('purchase_orders').select('*').eq('id', poObj.id).single(),
+        supabase.from('purchase_order_items').select('*').eq('po_id', poObj.id).order('item_name'),
+      ])
+      const list = poItems || poObj.purchase_order_items || []
+      const initialQty = {}
+      for (const it of list) {
+        const rem = Math.max(0, Number(it.quantity || 0) - Number(it.qty_received || 0))
+        if (rem > 0) initialQty[it.id] = String(rem)
+      }
+      setReceivingPoModal(fullPo || poObj)
+      setReceivePoItems(list)
+      setReceiveQtyMap(initialQty)
+    } catch (err) {
+      alert('ไม่สามารถโหลดรายการใน PO ได้: ' + (err.message || ''))
+    }
+  }
+
+  const handleConfirmQuickReceive = async (e) => {
+    e.preventDefault()
+    if (!receivingPoModal?.id) return
+    setReceivingPoError('')
+
+    const payloadItems = buildReceivePayloadItems({
+      po: receivingPoModal,
+      poItems: receivePoItems,
+      receiveQtyMap,
+    })
+
+    if (payloadItems.length === 0) {
+      setReceivingPoError('กรุณาระบุจำนวนสินค้าที่ต้องการรับเข้าสโตร์อย่างน้อย 1 รายการ')
+      return
+    }
+
+    setReceivingPoBusy(true)
+    try {
+      await executePoGoodsReceipt({
+        po: receivingPoModal,
+        poItems: receivePoItems,
+        receiveItems: payloadItems,
+        actorId: profile?.id || null,
+      })
+
+      let issueSummaryMsg = ''
+      if (autoIssueAfterReceive) {
+        const { data: latestInv } = await supabase
+          .from('inventory_items')
+          .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost')
+        const latestDocs = await fetchQuotationLinkedDocs(quotation)
+        const latestIssuedMap = buildIssuedQtyByItemId(latestDocs.issues || [])
+        const issueRes = await executeQuotationDirectStockIssue({
+          quotation,
+          quotationItems: items,
+          inventoryItems: latestInv || inventoryItems,
+          alreadyIssuedQtyByItemId: latestIssuedMap,
+          actor: profile,
+        })
+        if (issueRes?.ok) {
+          issueSummaryMsg = `\nและ${issueRes.message}`
+        }
+      }
+
+      setReceivingPoModal(null)
+      await fetchDetail()
+      alert(`รับของตาม ${receivingPoModal.po_no} เข้าสโตร์และลงบัญชีเรียบร้อยแล้ว${issueSummaryMsg}`)
+    } catch (err) {
+      setReceivingPoError(err.message || 'บันทึกรับของไม่สำเร็จ')
+    } finally {
+      setReceivingPoBusy(false)
+    }
+  }
 
   const openPoModal = () => {
     setShowPoModal(true)
@@ -293,9 +381,15 @@ export default function QuotationDetail() {
     }
   }
 
+  // คำนวณจำนวนที่เคยเบิกจ่ายจากสโตร์ส่งมอบลูกค้าไปแล้ว (ป้องกันการเบิกซ้ำ/สั่งซื้อเกิน)
+  const alreadyIssuedQtyByItemId = useMemo(
+    () => buildIssuedQtyByItemId(linkedDocs.issues || []),
+    [linkedDocs.issues]
+  )
+
   const stockRows = useMemo(
-    () => checkQuotationStock(items, inventoryItems),
-    [items, inventoryItems]
+    () => checkQuotationStock(items, inventoryItems, alreadyIssuedQtyByItemId),
+    [items, inventoryItems, alreadyIssuedQtyByItemId]
   )
   const stockSummary = useMemo(() => summarizeQuotationStock(stockRows), [stockRows])
   const lotSourcesByItem = useMemo(() => summarizeItemLotSources(stockLots), [stockLots])
@@ -305,6 +399,7 @@ export default function QuotationDetail() {
       quotationItems: items,
       boqItems: [],
       inventoryItems,
+      alreadyIssuedQtyByItemId,
       mode: 'cost_baseline',
     })
     const activePoList = (linkedDocs.pos || []).filter(
@@ -332,21 +427,8 @@ export default function QuotationDetail() {
       ),
     ]
     return summarizeQuotationPrCoverage(shortfallItems, existingOrderedItems)
-  }, [quotation, items, inventoryItems, linkedDocs.prs, linkedDocs.pos])
+  }, [quotation, items, inventoryItems, linkedDocs.prs, linkedDocs.pos, alreadyIssuedQtyByItemId])
   const userCanIssueStock = canIssueStock(profile?.role)
-
-  // คำนวณจำนวนที่เคยเบิกจ่ายจากสโตร์ส่งมอบลูกค้าไปแล้ว (ป้องกันการเบิกซ้ำ/เบิกเกิน)
-  const alreadyIssuedQtyByItemId = useMemo(() => {
-    const map = new Map()
-    for (const iss of linkedDocs.issues || []) {
-      for (const it of iss.stock_issue_items || []) {
-        if (!it.item_id) continue
-        const cur = map.get(it.item_id) || 0
-        map.set(it.item_id, cur + Number(it.quantity || 0))
-      }
-    }
-    return map
-  }, [linkedDocs.issues])
 
   // ตรวจสอบว่าสินค้าทุกรายการได้รับการเบิกจ่ายส่งมอบลูกค้าครบ 100% แล้วหรือไม่
   const allItemsFullyIssued = useMemo(() => {
@@ -413,6 +495,13 @@ export default function QuotationDetail() {
       : null
   const prIdByNo = new Map(flow.activePRs.map((p) => [p.pr_no, p.id]))
   const poIdByNo = new Map(flow.activePOs.map((p) => [p.po_no, p.id]))
+  const unreceivedPOs = flow.activePOs.filter((po) => {
+    const st = String(po?.status || '').trim().toLowerCase()
+    if (['received', 'รับครบ', 'รับครบแล้ว', 'cancelled', 'ยกเลิก'].includes(st)) return false
+    const poIts = po?.purchase_order_items || []
+    if (poIts.length === 0) return ['open', 'partial', 'รอรับของ', 'รับบางส่วน'].includes(st)
+    return poIts.some((pi) => Number(pi.qty_received || 0) < Number(pi.quantity || 0))
+  })
   const approval = getCustomerApprovalDisplay(quotation)
   const qtType = resolveQuotationType(quotation)
   const typeMeta = getQuotationTypeMeta(quotation)

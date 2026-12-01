@@ -14,8 +14,13 @@ import { getItemVendorHistory } from '../../lib/purchasingHistory'
 import { baht } from '../../lib/projects'
 import { calculateTaxBreakdown, inferPoTaxType, inferQuotationTaxType } from '../../lib/tax'
 import { buildPurchaseItemsFromQuotation, computeRemainingPrItems } from '../../lib/purchasingPricing'
-import { extractPrSourceQuotation, buildQuotationPoQuerySpecs } from '../../lib/salesFlowUtils'
-import { buildShortfallPrItems, summarizeQuotationPrCoverage } from '../../lib/quotationStockCheck'
+import { extractPrSourceQuotation } from '../../lib/salesFlowUtils'
+import { fetchQuotationLinkedDocs } from '../../lib/salesBilling'
+import {
+  buildIssuedQtyByItemId,
+  buildShortfallPrItems,
+  summarizeQuotationPrCoverage,
+} from '../../lib/quotationStockCheck'
 import { uploadQuotationFile, openFile } from '../../lib/files'
 import ItemsEditor from './ItemsEditor'
 import ItemProjectUsageModal from '../../components/ItemProjectUsageModal'
@@ -157,7 +162,7 @@ export default function POForm() {
       Promise.all([
         supabase.from('quotations').select('*, projects(id, project_code, project_name)').eq('id', qId).single(),
         supabase.from('quotation_items').select('*').eq('quotation_id', qId),
-        supabase.from('inventory_items').select('id, item_code, item_name, unit, avg_unit_cost'),
+        supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost'),
       ]).then(async ([qRes, itemsRes, invRes]) => {
         const qt = qRes.data
         const qItems = itemsRes.data || []
@@ -188,48 +193,54 @@ export default function POForm() {
           }
         }
 
+        // ดึงประวัติการเบิกสโตร์ + PO/PR เดิมของใบเสนอราคานี้ เพื่อไม่ให้สั่งซื้อเกินหรือซ้ำ
+        let alreadyIssuedQtyByItemId = new Map()
+        let existingOrderedItems = []
+        if (qt?.id) {
+          try {
+            const linked = await fetchQuotationLinkedDocs(qt)
+            alreadyIssuedQtyByItemId = buildIssuedQtyByItemId(linked.issues || [])
+            const activePos = (linked.pos || []).filter(
+              (p) => p && !['cancelled', 'ยกเลิก'].includes(String(p.status || '').trim().toLowerCase())
+            )
+            const poPrIds = new Set(activePos.map((po) => po.pr_id).filter(Boolean))
+            const activePrs = (linked.prs || []).filter(
+              (p) =>
+                p &&
+                !['cancelled', 'ยกเลิก'].includes(String(p.status || '').trim().toLowerCase()) &&
+                !poPrIds.has(p.id)
+            )
+            existingOrderedItems = [
+              ...activePos.flatMap((po) =>
+                (po.purchase_order_items || []).map((pi) => ({ ...pi, pr_no: po.po_no }))
+              ),
+              ...activePrs.flatMap((pr) =>
+                (pr.purchase_requisition_items || []).map((pi) => ({ ...pi, pr_no: pr.pr_no }))
+              ),
+            ]
+          } catch (e) {
+            console.warn('POForm check linked docs notice:', e)
+          }
+        }
+
         const meta = {
           quotation: qt || {},
           quotationItems: qItems,
           boqItems,
           inventoryItems: invItems,
+          alreadyIssuedQtyByItemId,
+          existingOrderedItems,
         }
         setQuotationPricingMeta(meta)
         setPoPriceMode('cost_baseline')
 
-        // ตรวจสอบสต็อกในคลัง และดึงเฉพาะส่วนที่ขาดจริง (shortfall = needed - inStock)
-        // เพื่อป้องกันการสั่งซื้อเกิน (เช่น ลูกค้าสั่ง 10 ในสโตร์มี 5 ก็สั่งแค่ 5)
+        // ตรวจสอบสต็อกในคลัง + ยอดที่เบิกแล้ว เพื่อดึงเฉพาะส่วนที่ขาดจริง (เช่น ขาย 5 มี 4 -> สั่งแค่ 1)
         const shortfallItems = buildShortfallPrItems({
           ...meta,
           mode: 'cost_baseline',
         })
 
-        // ตรวจสอบ PO เดิมที่เคยออกไปแล้วสำหรับใบเสนอราคานี้ เพื่อไม่ให้สั่งซื้อซ้ำ
-        let existingPoItems = []
-        if (qt?.id) {
-          try {
-            const poSpecs = buildQuotationPoQuerySpecs(qt)
-            if (poSpecs.primaryOr) {
-              const { data: poRows } = await supabase
-                .from('purchase_orders')
-                .select('id, po_no, status')
-                .or(poSpecs.primaryOr)
-              const activePos = (poRows || []).filter((p) => p && p.status !== 'cancelled')
-              const poIds = activePos.map((p) => p.id).filter(Boolean)
-              if (poIds.length > 0) {
-                const { data: piRows } = await supabase
-                  .from('purchase_order_items')
-                  .select('*')
-                  .in('po_id', poIds)
-                existingPoItems = piRows || []
-              }
-            }
-          } catch (e) {
-            console.warn('POForm check existing POs notice:', e)
-          }
-        }
-
-        const coverage = summarizeQuotationPrCoverage(shortfallItems, existingPoItems)
+        const coverage = summarizeQuotationPrCoverage(shortfallItems, existingOrderedItems)
         const finalItems = coverage.uncoveredItems
 
         if (finalItems.length > 0) {
@@ -788,7 +799,12 @@ export default function POForm() {
 
         if (newId) {
           await applyExtraFields(newId)
-          navigate(`/purchasing/po/${newId}`)
+          const qtBackId = params.get('from_qt') || salesQuotationId
+          const qtBackNo = params.get('from_qt_no') || salesQuotationNo
+          const suffix = qtBackId
+            ? `?from_qt=${encodeURIComponent(qtBackId)}${qtBackNo ? `&from_qt_no=${encodeURIComponent(qtBackNo)}` : ''}`
+            : ''
+          navigate(`/purchasing/po/${newId}${suffix}`)
         } else {
           throw new Error('ไม่สามารถสร้างรหัสใบสั่งซื้อ (PO) ได้')
         }
@@ -1304,12 +1320,15 @@ export default function POForm() {
                       type="button"
                       onClick={() => {
                         setPoPriceMode('cost_baseline')
-                        setItems(
-                          buildShortfallPrItems({
-                            ...quotationPricingMeta,
-                            mode: 'cost_baseline',
-                          })
-                        )
+                        const nextShortfall = buildShortfallPrItems({
+                          ...quotationPricingMeta,
+                          mode: 'cost_baseline',
+                        })
+                        const nextUncovered = summarizeQuotationPrCoverage(
+                          nextShortfall,
+                          quotationPricingMeta.existingOrderedItems || []
+                        ).uncoveredItems
+                        if (nextUncovered.length > 0) setItems(nextUncovered)
                       }}
                       className={`rounded px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
                         poPriceMode === 'cost_baseline' ? 'bg-emerald-700 text-white' : 'text-emerald-800 hover:bg-emerald-50'
@@ -1321,12 +1340,15 @@ export default function POForm() {
                       type="button"
                       onClick={() => {
                         setPoPriceMode('selling_ref')
-                        setItems(
-                          buildShortfallPrItems({
-                            ...quotationPricingMeta,
-                            mode: 'selling_ref',
-                          })
-                        )
+                        const nextShortfall = buildShortfallPrItems({
+                          ...quotationPricingMeta,
+                          mode: 'selling_ref',
+                        })
+                        const nextUncovered = summarizeQuotationPrCoverage(
+                          nextShortfall,
+                          quotationPricingMeta.existingOrderedItems || []
+                        ).uncoveredItems
+                        if (nextUncovered.length > 0) setItems(nextUncovered)
                       }}
                       className={`rounded px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
                         poPriceMode === 'selling_ref' ? 'bg-sky-700 text-white' : 'text-sky-700 hover:bg-sky-50'

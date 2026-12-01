@@ -6,7 +6,12 @@ import { PO_STATUS, canCreatePurchasing, canReceiveGoods } from '../../lib/purch
 import { baht } from '../../lib/projects'
 import { computePoTotals } from '../../lib/tax'
 import { buildReceivePayloadItems } from '../../lib/goodsReceiptUtils'
-import { ensureGrnAccountingAndAp } from '../../lib/goodsReceiptAccounting'
+import { executePoGoodsReceipt } from '../../lib/goodsReceiptAccounting'
+import {
+  buildIssuedQtyByItemId,
+  executeQuotationDirectStockIssue,
+} from '../../lib/quotationStockCheck'
+import { fetchQuotationLinkedDocs } from '../../lib/salesBilling'
 import StatusBadge from '../../components/common/StatusBadge'
 import AuditPanel from './AuditPanel'
 import ItemProjectUsageModal from '../../components/ItemProjectUsageModal'
@@ -123,6 +128,7 @@ export default function PODetail() {
   const [po, setPo] = useState(null)
   const originQuotationId = searchParams.get('from_qt') || location.state?.fromQuotationId || po?.quotation_id
   const originQuotationNo = searchParams.get('from_qt_no') || location.state?.fromQuotationNo || po?.sales_quotation_no
+  const [autoDeliverToQuotation, setAutoDeliverToQuotation] = useState(true)
   const [items, setItems] = useState([])
   const [grns, setGrns] = useState([])
   const [pr, setPr] = useState(null)
@@ -250,7 +256,12 @@ export default function PODetail() {
       alert('ใบสั่งซื้อนี้ตรวจรับสินค้าครบถ้วน 100% แล้ว ไม่สามารถรับเพิ่มได้')
       return
     }
-    if (!confirm('ยืนยันรับของเข้าสโตร์หลัก? ระบบจะอัปเดตสต็อกและลงบัญชีอัตโนมัติ')) return
+    const willAutoDeliver = Boolean(autoDeliverToQuotation && originQuotationId)
+    const confirmMsg = willAutoDeliver
+      ? `ยืนยันรับของเข้าสโตร์หลัก และเบิกจ่ายส่งมอบลูกค้าตาม ${originQuotationNo || 'ใบเสนอราคา'} ทันที?`
+      : 'ยืนยันรับของเข้าสโตร์หลัก? ระบบจะอัปเดตสต็อกและลงบัญชีอัตโนมัติ'
+    if (!confirm(confirmMsg)) return
+
     setBusy(true); setError(''); setDone('')
 
     const receiveItems = buildReceivePayloadItems({
@@ -265,195 +276,46 @@ export default function PODetail() {
       return
     }
 
-    const syncItemToStore = async (it, grnItemId) => {
-      const currentItem = items.find((x) => x.id === it.po_item_id)
-      if (!currentItem) return
-
-      let targetItemId = currentItem.item_id || null
-
-      if (!targetItemId) {
-        const { data: foundItems } = await supabase
-          .from('inventory_items')
-          .select('id, qty_on_hand, avg_unit_cost')
-          .ilike('item_name', currentItem.item_name.trim())
-          .limit(1)
-
-        if (foundItems && foundItems.length > 0) {
-          targetItemId = foundItems[0].id
-        }
-      }
-
-      let itemRow = null
-      if (targetItemId) {
-        const { data: existing } = await supabase
-          .from('inventory_items')
-          .select('id, qty_on_hand, avg_unit_cost')
-          .eq('id', targetItemId)
-          .single()
-        itemRow = existing
-      } else {
-        const itemCode = `MAT-${Date.now().toString().slice(-6)}`
-        const { data: newInv, error: newInvErr } = await supabase
-          .from('inventory_items')
-          .insert({
-            item_code: itemCode,
-            item_name: currentItem.item_name.trim(),
-            unit: currentItem.unit || 'หน่วย',
-            qty_on_hand: 0,
-            avg_unit_cost: it.unit_cost,
-          })
-          .select('id, qty_on_hand, avg_unit_cost')
-          .single()
-
-        if (!newInvErr && newInv) {
-          targetItemId = newInv.id
-          itemRow = newInv
-        }
-      }
-
-      if (targetItemId) {
-        const itemPatch = { item_id: targetItemId }
-        if (!(Number(currentItem.unit_price) > 0) && it.unit_cost > 0) {
-          itemPatch.unit_price = it.unit_cost
-        }
-        await supabase
-          .from('purchase_order_items')
-          .update(itemPatch)
-          .eq('id', it.po_item_id)
-
-        await supabase.from('stock_lots').insert({
-          item_id: targetItemId,
-          source_project_id: po.project_id || null,
-          grn_item_id: grnItemId || null,
-          lot_type: 'receipt',
-          received_date: new Date().toISOString().slice(0, 10),
-          qty_received: it.qty_received,
-          qty_remaining: it.qty_received,
-          unit_cost: it.unit_cost,
-        })
-
-        const curQty = Number(itemRow?.qty_on_hand || 0)
-        const curAvg = Number(itemRow?.avg_unit_cost || 0)
-        const nextQty = curQty + it.qty_received
-        const nextAvg =
-          nextQty > 0
-            ? Math.round(((curQty * curAvg) + (it.qty_received * it.unit_cost)) / nextQty * 100) / 100
-            : it.unit_cost
-
-        await supabase
-          .from('inventory_items')
-          .update({
-            qty_on_hand: nextQty,
-            avg_unit_cost: nextAvg,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', targetItemId)
-      }
-    }
-
     try {
-      const { data: rpcGrnId, error: rpcErr } = await supabase.rpc('confirm_goods_receipt', {
-        p_po_id: id,
-        p_items: receiveItems,
-      })
-      if (rpcErr) throw rpcErr
-
-      // หมายเหตุ: ไม่ต้องเรียก syncItemToStore ซ้ำที่นี่
-      // เพราะฟังก์ชัน confirm_goods_receipt ในฐานข้อมูลจัดการทั้ง stock_lots และ inventory_items แล้ว
-      // เรียก ensureGrnAccountingAndAp เพื่อรับประกันว่า GL, ภาษีซื้อ (INPUT_VAT) และเจ้าหนี้ (AP) ครบถ้วนแม้ยังไม่ได้รัน Migration 042
-      await ensureGrnAccountingAndAp({
-        grnId: rpcGrnId || null,
+      await executePoGoodsReceipt({
         po,
         poItems: items,
-        itemsReceived: receiveItems,
-        userId: profile?.id || null,
+        receiveItems,
+        actorId: profile?.id || null,
       })
 
-      setDone('บันทึกรับของเข้าสโตร์ ลงบัญชี GL และตั้งเจ้าหนี้ (AP) เรียบร้อยแล้ว')
-      load()
-    } catch (rpcErr) {
-      console.warn('RPC confirm_goods_receipt failed, running full direct synchronization:', rpcErr)
-      try {
-        let grnNo = `RI${new Date().toISOString().slice(2, 4)}${String(new Date().getMonth() + 1).padStart(2, '0')}${String(Math.floor(Math.random() * 9000) + 1000)}`
+      let deliverMsg = ''
+      if (willAutoDeliver) {
         try {
-          const { data: noData } = await supabase.rpc('next_doc_no', { p_prefix: 'RI' })
-          if (noData) grnNo = noData
-        } catch (_) { }
-
-        const { data: grnRow, error: grnErr } = await supabase
-          .from('goods_receipts')
-          .insert({
-            grn_no: grnNo,
-            po_id: id,
-            received_date: new Date().toISOString().slice(0, 10),
-            received_by: profile?.id || null,
-          })
-          .select('id')
-          .single()
-
-        if (grnErr) throw grnErr
-        const grnId = grnRow.id
-
-        for (const it of receiveItems) {
-          let griId = null
-          const { data: griRow, error: itErr } = await supabase
-            .from('goods_receipt_items')
-            .insert({
-              grn_id: grnId,
-              po_item_id: it.po_item_id,
-              qty_received: it.qty_received,
-              unit_cost: it.unit_cost,
+          const [qtRes, qiRes, invRes] = await Promise.all([
+            supabase.from('quotations').select('*').eq('id', originQuotationId).single(),
+            supabase.from('quotation_items').select('*').eq('quotation_id', originQuotationId),
+            supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost'),
+          ])
+          if (qtRes.data && qiRes.data) {
+            const linked = await fetchQuotationLinkedDocs(qtRes.data)
+            const issuedMap = buildIssuedQtyByItemId(linked.issues || [])
+            const issueRes = await executeQuotationDirectStockIssue({
+              quotation: qtRes.data,
+              quotationItems: qiRes.data,
+              inventoryItems: invRes.data || [],
+              alreadyIssuedQtyByItemId: issuedMap,
+              actor: profile,
             })
-            .select('id')
-            .single()
-
-          if (!itErr && griRow) {
-            griId = griRow.id
-          } else {
-            const { data: fallbackGri } = await supabase
-              .from('goods_receipt_items')
-              .insert({
-                grn_id: grnId,
-                po_item_id: it.po_item_id,
-                qty_received: it.qty_received,
-              })
-              .select('id')
-              .single()
-            if (fallbackGri) griId = fallbackGri.id
+            if (issueRes?.ok) {
+              deliverMsg = ` และ${issueRes.message}`
+            }
           }
-
-          await syncItemToStore(it, griId)
-
-          const currentItem = items.find((x) => x.id === it.po_item_id)
-          const newReceived = (Number(currentItem?.qty_received) || 0) + it.qty_received
-          await supabase.from('purchase_order_items').update({ qty_received: newReceived }).eq('id', it.po_item_id)
+        } catch (deliverErr) {
+          console.warn('Auto-deliver after RI warning:', deliverErr)
         }
-
-        const allReceived = items.every((x) => {
-          const adding = receiveItems.find((r) => r.po_item_id === x.id)?.qty_received || 0
-          return (Number(x.qty_received) || 0) + adding >= Number(x.quantity)
-        })
-
-        await supabase.from('purchase_orders').update({
-          status: allReceived ? 'received' : 'partial',
-          updated_at: new Date().toISOString(),
-        }).eq('id', id)
-
-        await ensureGrnAccountingAndAp({
-          grnId,
-          grnNo,
-          po,
-          poItems: items,
-          itemsReceived: receiveItems,
-          userId: profile?.id || null,
-        })
-
-        setDone('บันทึกรับของเข้าสโตร์ ลงบัญชี GL และตั้งเจ้าหนี้ (AP) เรียบร้อยแล้ว')
-        load()
-      } catch (directErr) {
-        console.error('Direct fallback failed:', directErr)
-        setError(rpcErr.message || directErr.message || 'บันทึกรับของไม่สำเร็จ')
       }
+
+      setDone(`บันทึกรับของเข้าสโตร์ ลงบัญชี GL/AP เรียบร้อยแล้ว${deliverMsg}`)
+      load()
+    } catch (err) {
+      console.error('PO goods receipt failed:', err)
+      setError(err.message || 'บันทึกรับของไม่สำเร็จ')
     } finally {
       setBusy(false)
     }
@@ -851,8 +713,17 @@ export default function PODetail() {
           </div>
         )}
         {done && (
-          <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-xs font-semibold shadow-xs">
-            {done}
+          <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-xs font-semibold shadow-xs flex flex-wrap items-center justify-between gap-2">
+            <span>{done}</span>
+            {originQuotationId && (
+              <Link
+                to={`/quotations/${originQuotationId}`}
+                className="inline-flex items-center gap-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 text-xs font-bold transition shadow-2xs"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>กลับใบเสนอราคา ({originQuotationNo || 'QT'}) →</span>
+              </Link>
+            )}
           </div>
         )}
 
@@ -1357,23 +1228,39 @@ export default function PODetail() {
 
               {/* Action Bar for Goods Receiving */}
               {canReceive && (
-                <div className="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-sky-50 to-emerald-50 dark:from-sky-950/40 dark:to-emerald-950/30 p-4 rounded-2xl border border-sky-200 dark:border-sky-800">
-                  <div>
-                    <div className="font-bold text-xs text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                      <PackageCheck className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-                      <span>ฝ่ายสโตร์และพัสดุ: ตรวจรับของเข้าสโตร์หลัก</span>
+                <div className="space-y-3 bg-gradient-to-r from-sky-50 to-emerald-50 dark:from-sky-950/40 dark:to-emerald-950/30 p-4 rounded-2xl border border-sky-200 dark:border-sky-800">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <div className="font-bold text-xs text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                        <PackageCheck className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+                        <span>ฝ่ายสโตร์และพัสดุ: ตรวจรับของเข้าสโตร์หลัก</span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+                        ระบบจะสร้างใบตรวจรับของ (RI), เพิ่มสต็อกสโตร์ (`inventory_items`) และลงบัญชีสมุดรายวันอัตโนมัติ
+                      </p>
                     </div>
-                    <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
-                      ระบบจะสร้างใบตรวจรับของ (RI), เพิ่มสต็อกสโตร์ (`inventory_items`) และลงบัญชีสมุดรายวันอัตโนมัติ
-                    </p>
+                    <button
+                      className="btn-primary !bg-sky-700 hover:!bg-sky-800 shadow-sm font-bold text-xs !py-2.5 !px-5 cursor-pointer"
+                      onClick={receive}
+                      disabled={busy || !anyQty}
+                    >
+                      {busy ? 'กำลังบันทึก...' : 'ยืนยันรับของเข้าสโตร์ (ออก RI)'}
+                    </button>
                   </div>
-                  <button
-                    className="btn-primary !bg-sky-700 hover:!bg-sky-800 shadow-sm font-bold text-xs !py-2.5 !px-5 cursor-pointer"
-                    onClick={receive}
-                    disabled={busy || !anyQty}
-                  >
-                    {busy ? 'กำลังบันทึก...' : 'ยืนยันรับของเข้าสโตร์ (ออก RI)'}
-                  </button>
+
+                  {originQuotationId && (
+                    <label className="flex items-center gap-2 pt-2 border-t border-sky-200/70 dark:border-sky-800/70 text-xs font-bold text-emerald-800 dark:text-emerald-300 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={autoDeliverToQuotation}
+                        onChange={(e) => setAutoDeliverToQuotation(e.target.checked)}
+                        className="h-4 w-4 rounded border-emerald-400 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                      />
+                      <span>
+                        รับเข้าสโตร์แล้ว เบิกจ่ายส่งมอบลูกค้าตามใบเสนอราคา ({originQuotationNo || 'QT'}) ทันที (ไม่ต้องกดสลับหน้าไปมา)
+                      </span>
+                    </label>
+                  )}
                 </div>
               )}
             </div>
