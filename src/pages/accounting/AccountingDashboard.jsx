@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
@@ -19,6 +20,7 @@ export default function AccountingDashboard() {
   // Modals & Actions
   const [showExpenseModal, setShowExpenseModal] = useState(false)
   const [paymentModalData, setPaymentModalData] = useState(null)
+  const [selectedDetail, setSelectedDetail] = useState(null) // { type: 'expense' | 'ap' | 'retention' | 'fleet', data }
   const [actionLoading, setActionLoading] = useState(null)
 
   // Dual-status filter for Expenses
@@ -294,7 +296,12 @@ export default function AccountingDashboard() {
                       const whtForm = exp.wht_rate > 0 ? (isJuristic ? 'ภ.ง.ด.53' : 'ภ.ง.ด.3') : null
 
                       return (
-                        <tr key={exp.id} className="hover:bg-slate-50 transition-colors">
+                        <tr
+                          key={exp.id}
+                          onClick={() => setSelectedDetail({ type: 'expense', data: exp })}
+                          className="hover:bg-sky-50/50 transition-colors cursor-pointer"
+                          title="คลิกเพื่อดูรายละเอียดค่าใช้จ่าย"
+                        >
                           <td className="px-3 py-2.5 whitespace-nowrap">
                             <span className="font-mono font-bold text-sky-800 block">{exp.expense_no}</span>
                             <span className="text-[10px] text-steel-400 font-mono">{exp.expense_date}</span>
@@ -366,7 +373,10 @@ export default function AccountingDashboard() {
                               {/* Approve action if pending */}
                               {exp.status === 'รอดำเนินการ' && (
                                 <button
-                                  onClick={() => handleApproveExpense(exp)}
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    handleApproveExpense(exp)
+                                  }}
                                   disabled={actionLoading === exp.id}
                                   className="px-2.5 py-1 bg-sky-600 text-white rounded-lg text-[11px] font-semibold hover:bg-sky-700 disabled:opacity-50 whitespace-nowrap cursor-pointer"
                                 >
@@ -377,7 +387,8 @@ export default function AccountingDashboard() {
                               {/* Pay action if not paid */}
                               {exp.status !== 'จ่ายเงินแล้ว' && exp.status !== 'ยกเลิก' && (
                                 <button
-                                  onClick={() =>
+                                  onClick={(e) => {
+                                    e.stopPropagation()
                                     setPaymentModalData({
                                       docId: exp.id,
                                       docNo: exp.expense_no,
@@ -388,7 +399,7 @@ export default function AccountingDashboard() {
                                       projectName: exp.projects?.project_name || '',
                                       whtDeducted: exp.wht_amount || 0,
                                     })
-                                  }
+                                  }}
                                   className="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-[11px] font-semibold hover:bg-emerald-700 shadow-2xs inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
                                 >
                                   จ่ายชำระ

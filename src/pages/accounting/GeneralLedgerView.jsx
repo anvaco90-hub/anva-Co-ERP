@@ -158,8 +158,8 @@ export default function GeneralLedgerView() {
         <div className="p-12 text-center text-steel-400">กำลังโหลดข้อมูลบัญชีและสมุดรายวัน...</div>
       ) : subTab === 'journals' ? (
         /* JOURNAL ENTRIES TABLE */
-        <div className="rounded-xl border border-steel-200 bg-white shadow-sm overflow-hidden">
-          <div className="p-3 bg-steel-50 border-b border-steel-200 flex items-center justify-between">
+        <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+          <div className="p-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
             <span className="font-bold text-ink text-xs">
               สมุดรายวันทั่วไป (General Ledger Journal) - รวม {filteredEntries.length} รายการ
             </span>
@@ -169,21 +169,21 @@ export default function GeneralLedgerView() {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-steel-600">
-              <thead className="bg-steel-50/75 font-semibold text-steel-700 border-b border-steel-200">
+            <table className="table-auto w-full text-left text-xs text-steel-600">
+              <thead className="bg-slate-50 font-semibold text-slate-600 border-b border-slate-200">
                 <tr>
-                  <th className="px-3 py-2.5">เลขที่ JV</th>
-                  <th className="px-3 py-2.5">วันที่</th>
-                  <th className="px-3 py-2.5 text-center">ประเภท</th>
-                  <th className="px-3 py-2.5">โครงการ</th>
+                  <th className="px-3 py-2.5 whitespace-nowrap">เลขที่ JV</th>
+                  <th className="px-3 py-2.5 whitespace-nowrap">วันที่</th>
+                  <th className="px-3 py-2.5 text-center whitespace-nowrap">ประเภท</th>
+                  <th className="px-3 py-2.5 whitespace-nowrap">โครงการ</th>
                   <th className="px-3 py-2.5">คำอธิบายรายการ</th>
-                  <th className="px-3 py-2.5 text-right">เดบิต (Dr.)</th>
-                  <th className="px-3 py-2.5 text-right">เครดิต (Cr.)</th>
-                  <th className="px-3 py-2.5 text-center">สถานะบัญชี</th>
-                  <th className="px-3 py-2.5 text-center">จัดการ</th>
+                  <th className="px-3 py-2.5 text-right whitespace-nowrap">เดบิต (Dr.)</th>
+                  <th className="px-3 py-2.5 text-right whitespace-nowrap">เครดิต (Cr.)</th>
+                  <th className="px-3 py-2.5 text-center whitespace-nowrap">สถานะบัญชี</th>
+                  <th className="px-3 py-2.5 text-center whitespace-nowrap">จัดการ</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-steel-100">
+              <tbody className="divide-y divide-slate-100">
                 {filteredEntries.length === 0 ? (
                   <tr>
                     <td colSpan="9" className="text-center py-8 text-steel-400">
@@ -200,44 +200,44 @@ export default function GeneralLedgerView() {
 
                     return (
                       <Fragment key={entry.id}>
-                        <tr className="hover:bg-steel-50/40">
-                          <td className="px-3 py-2.5 font-mono font-bold text-sky-800">
+                        <tr className="hover:bg-slate-50 transition-colors">
+                          <td className="px-3 py-2.5 font-mono font-bold text-sky-800 whitespace-nowrap">
                             {entry.entry_no}
                           </td>
-                          <td className="px-3 py-2.5 font-mono">{entry.entry_date}</td>
-                          <td className="px-3 py-2.5 text-center">
-                            <span className="px-2 py-0.5 rounded font-mono font-bold bg-steel-100 text-steel-700 text-[10px]">
+                          <td className="px-3 py-2.5 font-mono whitespace-nowrap">{entry.entry_date}</td>
+                          <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                            <span className="inline-block whitespace-nowrap px-2 py-0.5 rounded font-mono font-bold bg-slate-100 text-slate-700 text-[10px]">
                               {entry.reference_type}
                             </span>
                           </td>
-                          <td className="px-3 py-2.5 font-medium text-steel-700">
+                          <td className="px-3 py-2.5 font-medium text-steel-700 whitespace-nowrap">
                             {entry.projects?.project_code || 'ส่วนกลาง'}
                           </td>
-                          <td className="px-3 py-2.5 text-ink max-w-xs truncate" title={entry.description}>
+                          <td className="px-3 py-2.5 text-ink min-w-[200px] max-w-[320px] truncate" title={entry.description}>
                             {entry.description}
                           </td>
-                          <td className="px-3 py-2.5 text-right font-mono font-bold text-ink">
+                          <td className="px-3 py-2.5 text-right font-sans tabular-nums font-bold text-ink whitespace-nowrap">
                             {baht(totalDr)}
                           </td>
-                          <td className="px-3 py-2.5 text-right font-mono font-bold text-ink">
+                          <td className="px-3 py-2.5 text-right font-sans tabular-nums font-bold text-ink whitespace-nowrap">
                             {baht(totalCr)}
                           </td>
-                          <td className="px-3 py-2.5 text-center">
+                          <td className="px-3 py-2.5 text-center whitespace-nowrap">
                             {entry.accounting_status === 'อนุมัติแล้ว' ? (
-                              <span className="bg-emerald-100 text-emerald-800 text-[10px] px-2 py-0.5 rounded-full font-bold">
+                              <span className="inline-block whitespace-nowrap bg-emerald-100 text-emerald-800 text-[10px] px-2.5 py-0.5 rounded-full font-bold">
                                 บันทึกแล้ว
                               </span>
                             ) : (
-                              <span className="bg-amber-100 text-amber-800 text-[10px] px-2 py-0.5 rounded-full font-bold">
+                              <span className="inline-block whitespace-nowrap bg-amber-100 text-amber-800 text-[10px] px-2.5 py-0.5 rounded-full font-bold">
                                 รอดำเนินการ
                               </span>
                             )}
                           </td>
-                          <td className="px-3 py-2.5 text-center">
-                            <div className="flex items-center justify-center gap-1.5">
+                          <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                            <div className="flex items-center justify-center gap-2">
                               <button
                                 onClick={() => setExpandedId(isExpanded ? null : entry.id)}
-                                className="text-sky-700 hover:text-sky-900 font-medium text-[11px] underline"
+                                className="text-sky-700 hover:text-sky-900 font-medium text-[11px] underline whitespace-nowrap cursor-pointer"
                               >
                                 {isExpanded ? 'ซ่อน' : 'ผัง Dr/Cr'}
                               </button>
@@ -246,7 +246,7 @@ export default function GeneralLedgerView() {
                                   onClick={() => handleApproveEntry(entry)}
                                   disabled={actionLoading === entry.id || !isBalanced}
                                   title={isBalanced ? 'ผ่านรายการสมุดรายวัน' : 'เดบิตและเครดิตไม่สมดุล'}
-                                  className="px-2 py-0.5 bg-emerald-600 text-white rounded text-[10px] font-bold hover:bg-emerald-700 disabled:opacity-40"
+                                  className="px-2.5 py-0.5 bg-emerald-600 text-white rounded-md text-[11px] font-semibold hover:bg-emerald-700 disabled:opacity-40 whitespace-nowrap cursor-pointer"
                                 >
                                   {actionLoading === entry.id ? '...' : 'อนุมัติ'}
                                 </button>
@@ -323,8 +323,8 @@ export default function GeneralLedgerView() {
         </div>
       ) : (
         /* CHART OF ACCOUNTS TABLE */
-        <div className="rounded-xl border border-steel-200 bg-white shadow-sm overflow-hidden">
-          <div className="p-3 bg-steel-50 border-b border-steel-200 flex items-center justify-between">
+        <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+          <div className="p-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
             <span className="font-bold text-ink text-xs">
               ผังบัญชีมาตรฐานสำหรับธุรกิจก่อสร้างและพัฒนาโครงการ (SME Thai Chart of Accounts)
             </span>
@@ -333,20 +333,20 @@ export default function GeneralLedgerView() {
             </span>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-steel-600">
-              <thead className="bg-steel-50/75 font-semibold text-steel-700 border-b border-steel-200">
+            <table className="table-auto w-full text-left text-xs text-steel-600">
+              <thead className="bg-slate-50 font-semibold text-slate-600 border-b border-slate-200">
                 <tr>
-                  <th className="px-4 py-2.5">รหัสบัญชี</th>
-                  <th className="px-4 py-2.5">ชื่อบัญชี (ภาษาไทย)</th>
-                  <th className="px-4 py-2.5">ชื่อบัญชี (English)</th>
-                  <th className="px-4 py-2.5 text-center">หมวดหมู่บัญชี</th>
-                  <th className="px-4 py-2.5 text-center">ระบบกำหนด</th>
+                  <th className="px-4 py-2.5 whitespace-nowrap">รหัสบัญชี</th>
+                  <th className="px-4 py-2.5 whitespace-nowrap">ชื่อบัญชี (ภาษาไทย)</th>
+                  <th className="px-4 py-2.5 whitespace-nowrap">ชื่อบัญชี (English)</th>
+                  <th className="px-4 py-2.5 text-center whitespace-nowrap">หมวดหมู่บัญชี</th>
+                  <th className="px-4 py-2.5 text-center whitespace-nowrap">ระบบกำหนด</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-steel-100">
+              <tbody className="divide-y divide-slate-100">
                 {coaList.map((item) => (
-                  <tr key={item.id} className="hover:bg-steel-50/50">
-                    <td className="px-4 py-2.5 font-mono font-bold text-sky-800">
+                  <tr key={item.id} className="hover:bg-slate-50 transition-colors">
+                    <td className="px-4 py-2.5 font-mono font-bold text-sky-800 whitespace-nowrap">
                       {item.account_code}
                     </td>
                     <td className="px-4 py-2.5 font-semibold text-ink">
@@ -355,12 +355,12 @@ export default function GeneralLedgerView() {
                     <td className="px-4 py-2.5 text-steel-500 font-mono text-[11px]">
                       {item.account_name_en || '-'}
                     </td>
-                    <td className="px-4 py-2.5 text-center">
+                    <td className="px-4 py-2.5 text-center whitespace-nowrap">
                       {getCategoryBadge(item.account_category)}
                     </td>
-                    <td className="px-4 py-2.5 text-center">
+                    <td className="px-4 py-2.5 text-center whitespace-nowrap">
                       {item.is_system_default ? (
-                        <span className="text-emerald-700 text-[10px] font-bold"> ค่าเริ่มต้น</span>
+                        <span className="text-emerald-700 text-[10px] font-bold whitespace-nowrap">ค่าเริ่มต้น</span>
                       ) : (
                         <span className="text-steel-400 text-[10px]">-</span>
                       )}
