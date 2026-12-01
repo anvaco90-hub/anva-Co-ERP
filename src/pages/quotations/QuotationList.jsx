@@ -2,7 +2,6 @@ import { useEffect, useState, useMemo } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
-import { ensureSalesInvoiceForQuotation } from '../../lib/salesBilling'
 import { getCustomerApprovalDisplay } from '../../lib/salesFlowUtils'
 import {
   buildQuotationPurchasingMap,
@@ -18,7 +17,6 @@ import QuotationPrintModal from '../../components/reports/QuotationPrintModal'
 import EnvelopePrintModal from '../../components/reports/EnvelopePrintModal'
 import QuotationShareModal from '../../components/quotations/QuotationShareModal'
 import CustomerPoModal from '../../components/quotations/CustomerPoModal'
-import PaymentActionModal from '../../components/PaymentActionModal'
 import Pagination from '../../components/Pagination'
 import TableSortFilter from '../../components/TableSortFilter'
 import {
@@ -30,7 +28,6 @@ import {
   Trash2,
   MoreVertical,
   FileText,
-  DollarSign,
   Search,
   Plus,
   RefreshCw,
@@ -150,7 +147,6 @@ export default function QuotationList() {
   const [envelopeTarget, setEnvelopeTarget] = useState(null)
   const [shareTarget, setShareTarget] = useState(null)
   const [customerPoTarget, setCustomerPoTarget] = useState(null)
-  const [paymentTarget, setPaymentTarget] = useState(null)
 
   // รองรับลิงก์เก่า ?tab=signed / ?tab=pipeline โดยแปลงเป็น filter แล้วล้าง URL ให้สะอาด
   useEffect(() => {
@@ -300,26 +296,6 @@ export default function QuotationList() {
       setActionMenuId(null)
     } catch (err) {
       alert('ไม่สามารถลบใบเสนอราคาได้: ' + (err.message || 'โปรดตรวจสอบสิทธิ์'))
-    }
-  }
-
-  const handleOpenReceivePayment = async (q) => {
-    setActionMenuId(null)
-    try {
-      const { invoice } = await ensureSalesInvoiceForQuotation({ quotation: q })
-      setPaymentTarget({ quotation: q, invoice })
-    } catch (err) {
-      console.error('Failed to prepare AR invoice for payment:', err)
-      setPaymentTarget({
-        quotation: q,
-        invoice: {
-          id: q.id,
-          invoice_no: q.quotation_no,
-          total_amount: q.grand_total || q.net_amount || q.total_amount || 0,
-          paid_amount: 0,
-          contact_id: null,
-        },
-      })
     }
   }
 
@@ -551,7 +527,7 @@ export default function QuotationList() {
           </div>
           <div className="mt-1.5 text-[11px] space-y-0.5">
             <div className="text-emerald-800/90 dark:text-emerald-400/90 font-medium">
-              พร้อมเปิด PR จัดซื้อ / เบิกของสโตร์
+              พร้อมเบิกสโตร์ / เปิด PO จัดซื้อ
             </div>
             <div className="text-emerald-700 dark:text-emerald-300 font-bold">
               อัตราอนุมัติสำเร็จ {stats.winRate}% (มูลค่า ฿{baht(stats.signedAmount)})
@@ -964,7 +940,7 @@ export default function QuotationList() {
                                     className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-amber-900 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/50 font-semibold transition"
                                   >
                                     <ShoppingCart className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-                                    <span>ส่งต่อจัดซื้อ / เช็กสต็อก</span>
+                                    <span>เบิกสโตร์ / สั่งซื้อ (PO)</span>
                                   </Link>
                                 )}
 
@@ -1013,17 +989,6 @@ export default function QuotationList() {
                                   <Copy className="h-3.5 w-3.5 text-blue-500 dark:text-blue-400" />
                                   <span>ทำซ้ำใบเสนอราคา (Duplicate)</span>
                                 </Link>
-
-                                {isApproved && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleOpenReceivePayment(q)}
-                                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 font-semibold cursor-pointer transition"
-                                  >
-                                    <DollarSign className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                                    <span>บันทึกรับชำระเงิน (AR)</span>
-                                  </button>
-                                )}
 
                                 <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
 
@@ -1101,31 +1066,6 @@ export default function QuotationList() {
         <CustomerPoModal
           quotation={customerPoTarget}
           onClose={() => setCustomerPoTarget(null)}
-          onSuccess={() => fetchQuotations()}
-        />
-      )}
-
-      {/* โมดัลบันทึกรับชำระเงิน */}
-      {paymentTarget && (
-        <PaymentActionModal
-          isOpen={true}
-          type="receive"
-          docType="INV"
-          docId={paymentTarget.invoice?.id || paymentTarget.quotation?.id}
-          docNo={paymentTarget.invoice?.invoice_no || paymentTarget.quotation?.quotation_no}
-          contactId={paymentTarget.invoice?.contact_id || null}
-          contactName={paymentTarget.quotation?.customer_name}
-          totalAmount={Number(
-            paymentTarget.invoice?.total_amount ||
-              paymentTarget.quotation?.grand_total ||
-              paymentTarget.quotation?.net_amount ||
-              paymentTarget.quotation?.total_amount ||
-              0
-          )}
-          alreadyPaid={Number(paymentTarget.invoice?.paid_amount || 0)}
-          projectId={paymentTarget.quotation?.project_id}
-          projectName={paymentTarget.quotation?.projects?.project_name}
-          onClose={() => setPaymentTarget(null)}
           onSuccess={() => fetchQuotations()}
         />
       )}
