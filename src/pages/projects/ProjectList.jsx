@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../context/AuthContext";
 import { baht, canEditProjects } from "../../lib/projects";
@@ -22,6 +22,7 @@ function formatDateOnly(dateString) {
 }
 
 export default function ProjectList() {
+  const navigate = useNavigate();
   const { profile } = useAuth();
   const [projects, setProjects] = useState([]);
   const [search, setSearch] = useState("");
@@ -247,7 +248,12 @@ export default function ProjectList() {
             return (
               <div
                 key={p.id}
-                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs transition hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-md flex flex-col justify-between"
+                onClick={(e) => {
+                  if (e.target.closest("a, button")) return;
+                  navigate(`/projects/${p.id}`);
+                }}
+                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs transition hover:border-sky-300 dark:hover:border-slate-700 hover:shadow-md flex flex-col justify-between cursor-pointer"
+                title="คลิกเพื่อดูรายละเอียดโครงการ"
               >
                 <div>
                   <div className="flex items-start justify-between gap-3">
@@ -269,25 +275,25 @@ export default function ProjectList() {
                     <span className="font-bold text-slate-800 dark:text-slate-100">{p.client_name || p.customer_name || "-"}</span>
                   </div>
 
-                    {/* Financial Mini Grid */}
-                    <div className="mt-3.5 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3.5 border border-slate-200/80 dark:border-slate-700/80 text-xs">
-                      <div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">มูลค่าสัญญา (Contract)</div>
-                        <div className="font-bold font-mono text-slate-900 dark:text-white text-sm tabular-nums mt-0.5">
-                          {contractAmt > 0 ? `${baht(contractAmt)} บ.` : "-"}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">งบประมาณควบคุม (Budget)</div>
-                        <div className="font-bold font-mono text-indigo-700 dark:text-indigo-400 text-sm tabular-nums mt-0.5">{baht(budgetAmt)} บ.</div>
-                      </div>
-                      <div className="col-span-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between text-[11px]">
-                        <span className="text-slate-500 dark:text-slate-400">กำไรขั้นต้นคาดการณ์:</span>
-                        <span className={`font-bold font-mono tabular-nums ${grossMargin >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
-                          {contractAmt > 0 ? `${baht(grossMargin)} บ. (${grossMarginPct}%)` : "รอเชื่อมสัญญา"}
-                        </span>
+                  {/* Financial Mini Grid */}
+                  <div className="mt-3.5 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3.5 border border-slate-200/80 dark:border-slate-700/80 text-xs">
+                    <div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">มูลค่าสัญญา (Contract)</div>
+                      <div className="font-bold font-mono text-slate-900 dark:text-white text-sm tabular-nums mt-0.5">
+                        {contractAmt > 0 ? `${baht(contractAmt)} บ.` : "-"}
                       </div>
                     </div>
+                    <div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">งบประมาณควบคุม (Budget)</div>
+                      <div className="font-bold font-mono text-indigo-700 dark:text-indigo-400 text-sm tabular-nums mt-0.5">{baht(budgetAmt)} บ.</div>
+                    </div>
+                    <div className="col-span-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between text-[11px]">
+                      <span className="text-slate-500 dark:text-slate-400">กำไรขั้นต้นคาดการณ์:</span>
+                      <span className={`font-bold font-mono tabular-nums ${grossMargin >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                        {contractAmt > 0 ? `${baht(grossMargin)} บ. (${grossMarginPct}%)` : "รอเชื่อมสัญญา"}
+                      </span>
+                    </div>
+                  </div>
 
                   <div className="mt-3 flex items-center justify-between text-[11px] text-slate-400 dark:text-slate-500">
                     <span className="flex items-center gap-1">

@@ -1488,159 +1488,159 @@ export default function QuotationDetail() {
         )}
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm text-slate-600 dark:text-slate-300">
-            <thead className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/50 text-xs font-bold text-slate-700 dark:text-slate-300">
-              <tr>
-                <th className="px-4 py-3 text-center w-12">#</th>
-                <th className="px-4 py-3">ชื่อสินค้า / สเปกวิศวกรรม</th>
-                <th className="px-4 py-3 text-right w-24">จำนวน</th>
-                <th className="px-4 py-3 text-center w-20">หน่วย</th>
-                <th className="px-4 py-3 text-right w-36">ราคาขาย/หน่วย</th>
-                {showPerItemDiscountCol && <th className="px-4 py-3 text-right w-24">ส่วนลด (%)</th>}
-                <th className="px-4 py-3 text-right w-36">ราคารวม ({quotation.currency || 'THB'})</th>
-                <th className="px-4 py-3 text-right w-56 no-print">เช็กสต็อกภายใน</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {items.map((it, idx) => {
-                const stock = stockRows[idx]
-                const projectQuery = quotation.project_id ? `&project_id=${quotation.project_id}` : ''
-                const issuedQty = Number(alreadyIssuedQtyByItemId.get(stock?.itemId) || 0)
-                const remainingToIssue = Math.max(0, Number(it.quantity || 0) - issuedQty)
-                const isItemFullyIssued = issuedQty >= Number(it.quantity || 0) && Number(it.quantity || 0) > 0
-                const issueQtyCap = Math.min(remainingToIssue, Math.floor(stock?.issueQty || 0))
-                const issueUrl = stock?.itemId && issueQtyCap > 0
-                  ? `/store/issue/new?item_id=${stock.itemId}&qty=${Math.max(1, issueQtyCap)}&quotation_id=${quotation.id}&target=customer${projectQuery}&from_qt=${quotation.id}&from_qt_no=${encodeURIComponent(quotation.quotation_no)}`
-                  : ''
+            <table className="table-auto w-full text-left text-sm text-slate-600 dark:text-slate-300">
+              <thead className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/50 text-xs font-bold text-slate-700 dark:text-slate-300">
+                <tr>
+                  <th className="px-4 py-3 text-center w-12">#</th>
+                  <th className="px-4 py-3 min-w-[200px]">ชื่อสินค้า / สเปกวิศวกรรม</th>
+                  <th className="px-4 py-3 text-right whitespace-nowrap">จำนวน</th>
+                  <th className="px-4 py-3 text-center whitespace-nowrap">หน่วย</th>
+                  <th className="px-4 py-3 text-right whitespace-nowrap">ราคาขาย/หน่วย</th>
+                  {showPerItemDiscountCol && <th className="px-4 py-3 text-right whitespace-nowrap">ส่วนลด (%)</th>}
+                  <th className="px-4 py-3 text-right whitespace-nowrap">ราคารวม ({quotation.currency || 'THB'})</th>
+                  <th className="px-4 py-3 text-right whitespace-nowrap no-print">เช็กสต็อกภายใน</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {items.map((it, idx) => {
+                  const stock = stockRows[idx]
+                  const projectQuery = quotation.project_id ? `&project_id=${quotation.project_id}` : ''
+                  const issuedQty = Number(alreadyIssuedQtyByItemId.get(stock?.itemId) || 0)
+                  const remainingToIssue = Math.max(0, Number(it.quantity || 0) - issuedQty)
+                  const isItemFullyIssued = issuedQty >= Number(it.quantity || 0) && Number(it.quantity || 0) > 0
+                  const issueQtyCap = Math.min(remainingToIssue, Math.floor(stock?.issueQty || 0))
+                  const issueUrl = stock?.itemId && issueQtyCap > 0
+                    ? `/store/issue/new?item_id=${stock.itemId}&qty=${Math.max(1, issueQtyCap)}&quotation_id=${quotation.id}&target=customer${projectQuery}&from_qt=${quotation.id}&from_qt_no=${encodeURIComponent(quotation.quotation_no)}`
+                    : ''
 
-                return (
-                  <tr key={it.id || idx} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition">
-                    <td className="px-4 py-3.5 text-center text-xs font-mono text-slate-400">{idx + 1}</td>
-                    <td className="px-4 py-3.5">
-                      <div className="font-bold text-slate-900 dark:text-white">{it.item_name}</div>
-                      {it.description && (
-                        <div className="text-xs text-slate-600 dark:text-slate-300 mt-1 whitespace-pre-line leading-relaxed font-normal bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700">
-                          {it.description}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-mono font-bold text-slate-900 dark:text-white">
-                      {formatIntQty(it.quantity)}
-                    </td>
-                    <td className="px-4 py-3.5 text-center text-xs text-slate-500 dark:text-slate-400">
-                      {it.unit || 'หน่วย'}
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-mono text-slate-700 dark:text-slate-300">
-                      <div>{baht(it.unit_price || 0)}</div>
-                      {Number(it.base_cost || 0) > 0 && (
-                        <div className="no-print text-[10px] text-amber-700 dark:text-amber-400 font-semibold">
-                          ทุน {baht(it.base_cost)}
-                        </div>
-                      )}
-                    </td>
-                    {showPerItemDiscountCol && (
-                      <td className="px-4 py-3.5 text-right text-xs">
-                        {Number(it.discount_percent || 0) > 0 ? (
-                          <span className="text-rose-600 dark:text-rose-400 font-bold">{it.discount_percent}%</span>
-                        ) : (
-                          <span className="text-slate-400">-</span>
+                  return (
+                    <tr key={it.id || idx} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition">
+                      <td className="px-4 py-3.5 text-center text-xs font-mono text-slate-400">{idx + 1}</td>
+                      <td className="px-4 py-3.5">
+                        <div className="font-bold text-slate-900 dark:text-white">{it.item_name}</div>
+                        {it.description && (
+                          <div className="text-xs text-slate-600 dark:text-slate-300 mt-1 whitespace-pre-line leading-relaxed font-normal bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700">
+                            {it.description}
+                          </div>
                         )}
                       </td>
-                    )}
-                    <td className="px-4 py-3.5 text-right font-mono font-bold text-slate-900 dark:text-white">
-                      {baht(it.total_amount || 0)}
-                    </td>
-                    <td className="px-4 py-3.5 text-right text-xs no-print">
-                      {isItemFullyIssued ? (
-                        <div className="flex flex-col items-end gap-1">
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-950/80 border border-emerald-300 dark:border-emerald-700 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-200">
-                            <CheckCircle2 className="h-3 w-3 text-emerald-600" />
-                            <span>ส่งมอบครบ ({formatIntQty(issuedQty)}/{formatIntQty(it.quantity)})</span>
-                          </span>
-                          <span className="text-[10px] text-slate-400 font-medium">
-                            {flow.activeIssues.length > 1
-                              ? `แบ่งจ่าย ${flow.activeIssues.length} รอบ · ล็อกไม่ให้เบิกซ้ำ`
-                              : 'ล็อกไม่ให้เบิกซ้ำ'}
-                          </span>
-                          {renderLotSourceChips(stock.itemId)}
-                        </div>
-                      ) : stock?.status === 'service' ? (
-                        <span className="text-[11px] text-slate-400 dark:text-slate-500">
-                          ค่าแรง/บริการ (ข้ามเช็ก)
-                        </span>
-                      ) : stock?.status === 'enough' ? (
-                        <div className="flex flex-col items-end gap-1">
-                          {issuedQty > 0 && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 px-2.5 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-300">
-                              <AlertTriangle className="h-3 w-3 text-amber-600 shrink-0" />
-                              <span>ส่งแล้ว {formatIntQty(issuedQty)}/{formatIntQty(it.quantity)} · ยังค้างส่ง {formatIntQty(remainingToIssue)} (ต้องส่ง!)</span>
+                      <td className="px-4 py-3.5 text-right font-mono font-bold text-slate-900 dark:text-white">
+                        {formatIntQty(it.quantity)}
+                      </td>
+                      <td className="px-4 py-3.5 text-center text-xs text-slate-500 dark:text-slate-400">
+                        {it.unit || 'หน่วย'}
+                      </td>
+                      <td className="px-4 py-3.5 text-right font-mono text-slate-700 dark:text-slate-300">
+                        <div>{baht(it.unit_price || 0)}</div>
+                        {Number(it.base_cost || 0) > 0 && (
+                          <div className="no-print text-[10px] text-amber-700 dark:text-amber-400 font-semibold">
+                            ทุน {baht(it.base_cost)}
+                          </div>
+                        )}
+                      </td>
+                      {showPerItemDiscountCol && (
+                        <td className="px-4 py-3.5 text-right text-xs">
+                          {Number(it.discount_percent || 0) > 0 ? (
+                            <span className="text-rose-600 dark:text-rose-400 font-bold">{it.discount_percent}%</span>
+                          ) : (
+                            <span className="text-slate-400">-</span>
+                          )}
+                        </td>
+                      )}
+                      <td className="px-4 py-3.5 text-right font-mono font-bold text-slate-900 dark:text-white">
+                        {baht(it.total_amount || 0)}
+                      </td>
+                      <td className="px-4 py-3.5 text-right text-xs no-print">
+                        {isItemFullyIssued ? (
+                          <div className="flex flex-col items-end gap-1">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-950/80 border border-emerald-300 dark:border-emerald-700 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-200">
+                              <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                              <span>ส่งมอบครบ ({formatIntQty(issuedQty)}/{formatIntQty(it.quantity)})</span>
                             </span>
-                          )}
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                            <CheckCircle2 className="h-3 w-3" />
-                            <span>พร้อมเบิก (มี {formatIntQty(stock.inStock)})</span>
-                          </span>
-                          {canOpenPr && userCanIssueStock && issueUrl && (
-                            <Link
-                              to={issueUrl}
-                              className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
-                            >
-                              <ArrowUpFromLine className="h-3 w-3" />
-                              <span>เบิกจ่าย ({formatIntQty(issueQtyCap)}) →</span>
-                            </Link>
-                          )}
-                          {renderLotSourceChips(stock.itemId)}
-                        </div>
-                      ) : stock?.status === 'partial' ? (
-                        <div className="flex flex-col items-end gap-1">
-                          {issuedQty > 0 && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 px-2.5 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-300">
-                              <AlertTriangle className="h-3 w-3 text-amber-600 shrink-0" />
-                              <span>ส่งแล้ว {formatIntQty(issuedQty)}/{formatIntQty(it.quantity)} · ยังค้างส่ง {formatIntQty(remainingToIssue)} (ต้องส่ง!)</span>
+                            <span className="text-[10px] text-slate-400 font-medium">
+                              {flow.activeIssues.length > 1
+                                ? `แบ่งจ่าย ${flow.activeIssues.length} รอบ · ล็อกไม่ให้เบิกซ้ำ`
+                                : 'ล็อกไม่ให้เบิกซ้ำ'}
                             </span>
-                          )}
-                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 dark:text-amber-300">
-                            <AlertTriangle className="h-3 w-3" />
-                            <span>มี {formatIntQty(stock.inStock)} / ขาด {formatIntQty(stock.shortfall)}</span>
+                            {renderLotSourceChips(stock.itemId)}
+                          </div>
+                        ) : stock?.status === 'service' ? (
+                          <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                            ค่าแรง/บริการ (ข้ามเช็ก)
                           </span>
-                          <div className="flex items-center gap-2 text-[11px]">
+                        ) : stock?.status === 'enough' ? (
+                          <div className="flex flex-col items-end gap-1">
+                            {issuedQty > 0 && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 px-2.5 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-300">
+                                <AlertTriangle className="h-3 w-3 text-amber-600 shrink-0" />
+                                <span>ส่งแล้ว {formatIntQty(issuedQty)}/{formatIntQty(it.quantity)} · ยังค้างส่ง {formatIntQty(remainingToIssue)} (ต้องส่ง!)</span>
+                              </span>
+                            )}
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                              <CheckCircle2 className="h-3 w-3" />
+                              <span>พร้อมเบิก (มี {formatIntQty(stock.inStock)})</span>
+                            </span>
                             {canOpenPr && userCanIssueStock && issueUrl && (
                               <Link
                                 to={issueUrl}
-                                className="font-bold text-emerald-700 dark:text-emerald-400 hover:underline"
+                                className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
                               >
-                                เบิก {formatIntQty(issueQtyCap)}
+                                <ArrowUpFromLine className="h-3 w-3" />
+                                <span>เบิกจ่าย ({formatIntQty(issueQtyCap)}) →</span>
                               </Link>
                             )}
-                            {renderShortfallOrderLink(it.item_name, stock.shortfall, 'text-amber-800 dark:text-amber-300')}
+                            {renderLotSourceChips(stock.itemId)}
                           </div>
-                          {renderLotSourceChips(stock.itemId)}
-                        </div>
-                      ) : (
-                        <div className="flex flex-col items-end gap-1">
-                          {issuedQty > 0 && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 px-2.5 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-300">
-                              <AlertTriangle className="h-3 w-3 text-amber-600 shrink-0" />
-                              <span>ส่งแล้ว {formatIntQty(issuedQty)}/{formatIntQty(it.quantity)} · ยังค้างส่ง {formatIntQty(remainingToIssue)} (ต้องส่ง!)</span>
+                        ) : stock?.status === 'partial' ? (
+                          <div className="flex flex-col items-end gap-1">
+                            {issuedQty > 0 && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 px-2.5 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-300">
+                                <AlertTriangle className="h-3 w-3 text-amber-600 shrink-0" />
+                                <span>ส่งแล้ว {formatIntQty(issuedQty)}/{formatIntQty(it.quantity)} · ยังค้างส่ง {formatIntQty(remainingToIssue)} (ต้องส่ง!)</span>
+                              </span>
+                            )}
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 dark:text-amber-300">
+                              <AlertTriangle className="h-3 w-3" />
+                              <span>มี {formatIntQty(stock.inStock)} / ขาด {formatIntQty(stock.shortfall)}</span>
                             </span>
-                          )}
-                          <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 px-2.5 py-0.5 text-[11px] font-bold text-rose-700 dark:text-rose-300">
-                            <AlertCircle className="h-3 w-3" />
-                            <span>
-                              {stock?.status === 'not_in_inventory'
-                                ? `ไม่มีในคลัง (ขาด ${formatIntQty(stock?.shortfall || 0)})`
-                                : `ของหมด (ขาด ${formatIntQty(stock?.shortfall || 0)})`}
+                            <div className="flex items-center gap-2 text-[11px]">
+                              {canOpenPr && userCanIssueStock && issueUrl && (
+                                <Link
+                                  to={issueUrl}
+                                  className="font-bold text-emerald-700 dark:text-emerald-400 hover:underline"
+                                >
+                                  เบิก {formatIntQty(issueQtyCap)}
+                                </Link>
+                              )}
+                              {renderShortfallOrderLink(it.item_name, stock.shortfall, 'text-amber-800 dark:text-amber-300')}
+                            </div>
+                            {renderLotSourceChips(stock.itemId)}
+                          </div>
+                        ) : (
+                          <div className="flex flex-col items-end gap-1">
+                            {issuedQty > 0 && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 px-2.5 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-300">
+                                <AlertTriangle className="h-3 w-3 text-amber-600 shrink-0" />
+                                <span>ส่งแล้ว {formatIntQty(issuedQty)}/{formatIntQty(it.quantity)} · ยังค้างส่ง {formatIntQty(remainingToIssue)} (ต้องส่ง!)</span>
+                              </span>
+                            )}
+                            <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 px-2.5 py-0.5 text-[11px] font-bold text-rose-700 dark:text-rose-300">
+                              <AlertCircle className="h-3 w-3" />
+                              <span>
+                                {stock?.status === 'not_in_inventory'
+                                  ? `ไม่มีในคลัง (ขาด ${formatIntQty(stock?.shortfall || 0)})`
+                                  : `ของหมด (ขาด ${formatIntQty(stock?.shortfall || 0)})`}
+                              </span>
                             </span>
-                          </span>
-                          {renderShortfallOrderLink(it.item_name, stock?.shortfall || 0, 'text-rose-700 dark:text-rose-400')}
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+                            {renderShortfallOrderLink(it.item_name, stock?.shortfall || 0, 'text-rose-700 dark:text-rose-400')}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
         </div>
 
         {/* สรุปการเงินระดับบริหาร (Financial Summary Calculation Panel) */}
@@ -1841,116 +1841,116 @@ export default function QuotationDetail() {
           }}
         >
           <div className="relative w-full max-w-lg overflow-hidden rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between border-b border-slate-800 p-4 bg-[#0f172a] text-white">
-              <div className="flex items-center gap-2 min-w-0">
-                <PackageCheck className="h-4 w-4 text-sky-400 shrink-0" />
-                <span className="text-sm font-bold text-white truncate">
-                  รับของเข้าสโตร์ &amp; ส่งมอบ ({receivingPoModal.po_no})
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setReceivingPoModal(null)}
-                disabled={receivingPoBusy}
-                className="rounded-full p-1 text-slate-400 hover:text-white transition cursor-pointer disabled:opacity-50"
-                title="ปิด"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleConfirmQuickReceive} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto text-xs">
-              {receivingPoError && (
-                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
-                  <AlertCircle className="h-4 w-4 shrink-0" />
-                  <span>{receivingPoError}</span>
+              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 p-4 bg-slate-50 dark:bg-slate-800/70 text-slate-900 dark:text-white">
+                <div className="flex items-center gap-2 min-w-0">
+                    <PackageCheck className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0" />
+                    <span className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                      รับของเข้าสโตร์ &amp; ส่งมอบ ({receivingPoModal.po_no})
+                    </span>
                 </div>
-              )}
-
-              <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-3 space-y-2">
-                <div className="font-bold text-slate-800 dark:text-slate-100">
-                  รายการสินค้าตาม {receivingPoModal.po_no}
-                </div>
-                <div className="divide-y divide-slate-200 dark:divide-slate-700">
-                  {receivePoItems.map((pi) => {
-                    const remain = Math.max(0, Number(pi.quantity || 0) - Number(pi.qty_received || 0))
-                    return (
-                      <div key={pi.id} className="py-2 flex items-center justify-between gap-3">
-                        <div className="min-w-0 flex-1">
-                          <div className="font-bold text-slate-900 dark:text-white truncate">{pi.item_name}</div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                            สั่ง {formatIntQty(pi.quantity)} {pi.unit} · รับแล้ว {formatIntQty(pi.qty_received)} · ค้างรับ {formatIntQty(remain)}
-                          </div>
-                        </div>
-                        <div className="w-24 shrink-0">
-                          <input
-                            type="number"
-                            min="0"
-                            max={remain}
-                            step="1"
-                            disabled={remain <= 0}
-                            value={receiveQtyMap[pi.id] ?? ''}
-                            onChange={(e) => setReceiveQtyMap({ ...receiveQtyMap, [pi.id]: e.target.value })}
-                            className="w-full h-8 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 text-right font-mono font-bold text-slate-900 dark:text-white"
-                          />
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-
-              <label className="flex items-start gap-2.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/40 p-3 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={autoIssueAfterReceive}
-                  onChange={(e) => setAutoIssueAfterReceive(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-emerald-400 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
-                />
-                <div className="text-emerald-900 dark:text-emerald-200">
-                  <div className="font-bold">รับเข้าสโตร์แล้ว เบิกจ่ายส่งมอบลูกค้าทันที (รวมครบ 100%)</div>
-                  <div className="text-[11px] opacity-80">
-                    ระบบจะรับเข้าสโตร์ (ออก RI + ลงบัญชี GL/AP) แล้วตัดจ่ายให้ลูกค้าตาม {quotation.quotation_no} ในคลิกเดียว
-                  </div>
-                </div>
-              </label>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setReceivingPoModal(null)}
                   disabled={receivingPoBusy}
-                  className="rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2 font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+                  className="rounded-full p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 transition cursor-pointer disabled:opacity-50"
+                  title="ปิด"
                 >
-                  ยกเลิก
-                </button>
-                <button
-                  type="submit"
-                  disabled={receivingPoBusy}
-                  className="rounded-xl bg-sky-700 hover:bg-sky-800 text-white px-5 py-2 font-bold shadow-sm transition cursor-pointer disabled:opacity-50"
-                >
-                  {receivingPoBusy
-                    ? 'กำลังดำเนินการ...'
-                    : autoIssueAfterReceive
-                      ? 'ยืนยันรับเข้าสโตร์ & ส่งมอบลูกค้า'
-                      : 'ยืนยันรับเข้าสโตร์ (RI)'}
+                  <X className="h-4 w-4" />
                 </button>
               </div>
-            </form>
+
+              <form onSubmit={handleConfirmQuickReceive} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto text-xs">
+                {receivingPoError && (
+                  <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    <span>{receivingPoError}</span>
+                  </div>
+                )}
+
+                <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-3 space-y-2">
+                  <div className="font-bold text-slate-800 dark:text-slate-100">
+                    รายการสินค้าตาม {receivingPoModal.po_no}
+                  </div>
+                  <div className="divide-y divide-slate-200 dark:divide-slate-700">
+                    {receivePoItems.map((pi) => {
+                      const remain = Math.max(0, Number(pi.quantity || 0) - Number(pi.qty_received || 0))
+                      return (
+                        <div key={pi.id} className="py-2 flex items-center justify-between gap-3">
+                          <div className="min-w-0 flex-1">
+                            <div className="font-bold text-slate-900 dark:text-white truncate">{pi.item_name}</div>
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                              สั่ง {formatIntQty(pi.quantity)} {pi.unit} · รับแล้ว {formatIntQty(pi.qty_received)} · ค้างรับ {formatIntQty(remain)}
+                            </div>
+                          </div>
+                          <div className="w-24 shrink-0">
+                            <input
+                              type="number"
+                              min="0"
+                              max={remain}
+                              step="1"
+                              disabled={remain <= 0}
+                              value={receiveQtyMap[pi.id] ?? ''}
+                              onChange={(e) => setReceiveQtyMap({ ...receiveQtyMap, [pi.id]: e.target.value })}
+                              className="w-full h-8 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 text-right font-mono font-bold text-slate-900 dark:text-white"
+                            />
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                <label className="flex items-start gap-2.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/40 p-3 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={autoIssueAfterReceive}
+                    onChange={(e) => setAutoIssueAfterReceive(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded border-emerald-400 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                  />
+                  <div className="text-emerald-900 dark:text-emerald-200">
+                    <div className="font-bold">รับเข้าสโตร์แล้ว เบิกจ่ายส่งมอบลูกค้าทันที (รวมครบ 100%)</div>
+                    <div className="text-[11px] opacity-80">
+                      ระบบจะรับเข้าสโตร์ (ออก RI + ลงบัญชี GL/AP) แล้วตัดจ่ายให้ลูกค้าตาม {quotation.quotation_no} ในคลิกเดียว
+                    </div>
+                  </div>
+                </label>
+
+                <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setReceivingPoModal(null)}
+                    disabled={receivingPoBusy}
+                    className="rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2 font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+                  >
+                    ยกเลิก
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={receivingPoBusy}
+                    className="rounded-xl bg-sky-700 hover:bg-sky-800 text-white px-5 py-2 font-bold shadow-sm transition cursor-pointer disabled:opacity-50"
+                  >
+                    {receivingPoBusy
+                      ? 'กำลังดำเนินการ...'
+                      : autoIssueAfterReceive
+                        ? 'ยืนยันรับเข้าสโตร์ & ส่งมอบลูกค้า'
+                        : 'ยืนยันรับเข้าสโตร์ (RI)'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
       )}
 
-      {/* Backorder & Delivery Tracking Modal */}
-      {showBackorderModal && (
-        <BackorderNoticeModal
-          quotation={quotation}
-          items={items}
-          stockRows={stockRows}
-          onClose={() => setShowBackorderModal(false)}
-        />
-      )}
-    </div>
-  )
-}
+          {/* Backorder & Delivery Tracking Modal */}
+          {showBackorderModal && (
+            <BackorderNoticeModal
+              quotation={quotation}
+              items={items}
+              stockRows={stockRows}
+              onClose={() => setShowBackorderModal(false)}
+            />
+          )}
+        </div>
+      )
+      }
 

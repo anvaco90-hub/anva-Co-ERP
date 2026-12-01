@@ -765,13 +765,12 @@ export default function ProjectDetail() {
               )}
             </div>
             <div className="mt-2">
-              <span className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold ${
-                remainingBudget < 0
+              <span className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold ${remainingBudget < 0
                   ? "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200 dark:border-rose-800"
                   : Number(budgetUsagePct) > 85
-                  ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
-                  : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
-              }`}>
+                    ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
+                    : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
+                }`}>
                 {remainingBudget < 0 ? "ใช้เกินงบประมาณ (Over Budget)" : Number(budgetUsagePct) > 85 ? "ใช้ใกล้เต็มงบ (>85%)" : "ควบคุมงบได้ตามแผน (On Track)"}
               </span>
             </div>
@@ -805,22 +804,20 @@ export default function ProjectDetail() {
               <button
                 type="button"
                 onClick={() => setViewMode("categories")}
-                className={`rounded-lg px-3 py-1.5 transition ${
-                  viewMode === "categories"
+                className={`rounded-lg px-3 py-1.5 transition ${viewMode === "categories"
                     ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs"
                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                }`}
+                  }`}
               >
                 สรุปภาพรวม 6 หมวด
               </button>
               <button
                 type="button"
                 onClick={() => setViewMode("itemized")}
-                className={`rounded-lg px-3 py-1.5 transition ${
-                  viewMode === "itemized"
+                className={`rounded-lg px-3 py-1.5 transition ${viewMode === "itemized"
                     ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs"
                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                }`}
+                  }`}
               >
                 รายการงบย่อย ({items.length})
               </button>
@@ -1058,166 +1055,166 @@ export default function ProjectDetail() {
           </div>
         ) : (
           <div className="mt-5 overflow-x-auto rounded-xl border border-steel-200 dark:border-slate-800">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-steel-200 dark:border-slate-800 bg-steel-50 dark:bg-slate-800 text-steel-600 dark:text-slate-300 font-bold uppercase tracking-wider">
-                  <th className="py-3 px-3">หมวดงบประมาณ</th>
-                  <th className="py-3 px-2 text-center">รหัส</th>
-                  <th className="py-3 px-3">รายการอุปกรณ์ / บริการ</th>
-                  <th className="py-3 px-2 text-right">จำนวน</th>
-                  <th className="py-3 px-2 text-center">หน่วย</th>
-                  <th className="py-3 px-3 text-right">ราคา/หน่วย (บ.)</th>
-                  <th className="py-3 px-3 text-right">งบรวม (บ.)</th>
-                  <th className="py-3 px-2 text-center">อ้างอิง</th>
-                  {canEdit && <th className="py-3 px-2 text-center w-20">จัดการ</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-steel-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
-                {items.map((item) => {
-                  const isRowEditing = editingId === item.id;
-                  return (
-                    <tr key={item.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
-                      <td className="py-2.5 px-3 font-semibold text-steel-700 dark:text-slate-300 max-w-[160px]" title={item.category}>
-                        {isRowEditing ? (
-                          <select
-                            className="w-full rounded border border-steel-300 px-2 py-1 text-xs"
-                            value={normalizeBudgetCategory(editItem.category)}
-                            onChange={(e) => setEditItem({ ...editItem, category: e.target.value })}
-                          >
-                            {BUDGET_CATEGORIES.map((c) => (
-                              <option key={c} value={c}>{c}</option>
-                            ))}
-                          </select>
-                        ) : (
-                          <span className="truncate block">{item.category}</span>
-                        )}
-                      </td>
-                      <td className="py-2.5 px-2 text-center font-mono text-[11px] text-steel-500 dark:text-slate-400 font-bold">
-                        {isRowEditing ? (
-                          <input
-                            className="w-20 rounded border border-steel-300 px-1.5 py-1 text-xs"
-                            value={editItem.item_code || ""}
-                            onChange={(e) => setEditItem({ ...editItem, item_code: e.target.value })}
-                          />
-                        ) : (
-                          item.item_code || "-"
-                        )}
-                      </td>
-                      <td className="py-2.5 px-3 font-bold text-steel-900 dark:text-slate-100 max-w-xs" title={item.item_name || item.category}>
-                        {isRowEditing ? (
-                          <input
-                            className="w-full rounded border border-steel-300 px-2 py-1 text-xs"
-                            value={editItem.item_name || ""}
-                            onChange={(e) => setEditItem({ ...editItem, item_name: e.target.value })}
-                          />
-                        ) : (
-                          item.item_name || item.category
-                        )}
-                      </td>
-                      <td className="py-2.5 px-2 text-right font-mono font-medium text-steel-800 dark:text-slate-200">
-                        {isRowEditing ? (
-                          <input
-                            type="number"
-                            min="0.01"
-                            step="0.01"
-                            className="w-20 rounded border border-steel-300 px-1.5 py-1 text-right text-xs"
-                            value={editItem.quantity ?? 1}
-                            onChange={(e) => setEditItem({ ...editItem, quantity: e.target.value })}
-                          />
-                        ) : (
-                          Number(item.quantity || 1).toLocaleString("th-TH")
-                        )}
-                      </td>
-                      <td className="py-2.5 px-2 text-center text-steel-500 dark:text-slate-400">
-                        {isRowEditing ? (
-                          <input
-                            className="w-16 rounded border border-steel-300 px-1.5 py-1 text-center text-xs"
-                            value={editItem.unit || "รายการ"}
-                            onChange={(e) => setEditItem({ ...editItem, unit: e.target.value })}
-                          />
-                        ) : (
-                          item.unit || "รายการ"
-                        )}
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-mono text-steel-700 dark:text-slate-300">
-                        {isRowEditing ? (
-                          <input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            className="w-24 rounded border border-steel-300 px-1.5 py-1 text-right text-xs"
-                            value={editItem.unit_cost ?? editItem.budgeted_amount ?? 0}
-                            onChange={(e) => setEditItem({ ...editItem, unit_cost: e.target.value })}
-                          />
-                        ) : (
-                          baht(item.unit_cost || item.budgeted_amount)
-                        )}
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-mono font-bold text-steel-900 dark:text-slate-100">
-                        {isRowEditing
-                          ? baht((Number(editItem.quantity) || 1) * (Number(editItem.unit_cost) || 0))
-                          : baht(item.budgeted_amount)}
-                      </td>
-                      <td className="py-2.5 px-2 text-center">
-                        {item.po_ref && item.po_ref !== "-" ? (
-                          <span className="rounded bg-amber-50 dark:bg-amber-950/60 px-1.5 py-0.5 text-[10px] font-mono font-bold text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                            {item.po_ref}
-                          </span>
-                        ) : (
-                          <span className="text-steel-300 dark:text-slate-600">-</span>
-                        )}
-                      </td>
-                      {canEdit && (
-                        <td className="py-2.5 px-2 text-center">
+              <table className="table-auto w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-steel-200 dark:border-slate-800 bg-steel-50 dark:bg-slate-800 text-steel-600 dark:text-slate-300 font-bold uppercase tracking-wider">
+                    <th className="py-3 px-3 whitespace-nowrap">หมวดงบประมาณ</th>
+                    <th className="py-3 px-2 text-center whitespace-nowrap">รหัส</th>
+                    <th className="py-3 px-3 min-w-[180px]">รายการอุปกรณ์ / บริการ</th>
+                    <th className="py-3 px-2 text-right whitespace-nowrap">จำนวน</th>
+                    <th className="py-3 px-2 text-center whitespace-nowrap">หน่วย</th>
+                    <th className="py-3 px-3 text-right whitespace-nowrap">ราคา/หน่วย (บ.)</th>
+                    <th className="py-3 px-3 text-right whitespace-nowrap">งบรวม (บ.)</th>
+                    <th className="py-3 px-2 text-center whitespace-nowrap">อ้างอิง</th>
+                    {canEdit && <th className="py-3 px-2 text-center w-20 whitespace-nowrap">จัดการ</th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-steel-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
+                  {items.map((item) => {
+                    const isRowEditing = editingId === item.id;
+                    return (
+                      <tr key={item.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
+                        <td className="py-2.5 px-3 font-semibold text-steel-700 dark:text-slate-300 max-w-[160px]" title={item.category}>
                           {isRowEditing ? (
-                            <div className="flex items-center justify-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => handleSaveEdit(item.id)}
-                                className="rounded p-1 text-emerald-700 hover:bg-emerald-50"
-                                title="บันทึก"
-                              >
-                                <Check className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingId(null);
-                                  setEditItem(null);
-                                }}
-                                className="rounded p-1 text-steel-500 hover:bg-steel-100"
-                                title="ยกเลิก"
-                              >
-                                <X className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
+                            <select
+                              className="w-full rounded border border-steel-300 px-2 py-1 text-xs"
+                              value={normalizeBudgetCategory(editItem.category)}
+                              onChange={(e) => setEditItem({ ...editItem, category: e.target.value })}
+                            >
+                              {BUDGET_CATEGORIES.map((c) => (
+                                <option key={c} value={c}>{c}</option>
+                              ))}
+                            </select>
                           ) : (
-                            <div className="flex items-center justify-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => handleStartEdit(item)}
-                                className="rounded p-1 text-steel-400 hover:text-amber-700 transition"
-                                title="แก้ไขรายการ"
-                              >
-                                <Edit2 className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveItem(item.id)}
-                                className="rounded p-1 text-steel-400 hover:text-rose-600 transition"
-                                title="ลบรายการ"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
+                            <span className="truncate block">{item.category}</span>
                           )}
                         </td>
-                      )}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                        <td className="py-2.5 px-2 text-center font-mono text-[11px] text-steel-500 dark:text-slate-400 font-bold">
+                          {isRowEditing ? (
+                            <input
+                              className="w-20 rounded border border-steel-300 px-1.5 py-1 text-xs"
+                              value={editItem.item_code || ""}
+                              onChange={(e) => setEditItem({ ...editItem, item_code: e.target.value })}
+                            />
+                          ) : (
+                            item.item_code || "-"
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 font-bold text-steel-900 dark:text-slate-100 max-w-xs" title={item.item_name || item.category}>
+                          {isRowEditing ? (
+                            <input
+                              className="w-full rounded border border-steel-300 px-2 py-1 text-xs"
+                              value={editItem.item_name || ""}
+                              onChange={(e) => setEditItem({ ...editItem, item_name: e.target.value })}
+                            />
+                          ) : (
+                            item.item_name || item.category
+                          )}
+                        </td>
+                        <td className="py-2.5 px-2 text-right font-mono font-medium text-steel-800 dark:text-slate-200">
+                          {isRowEditing ? (
+                            <input
+                              type="number"
+                              min="0.01"
+                              step="0.01"
+                              className="w-20 rounded border border-steel-300 px-1.5 py-1 text-right text-xs"
+                              value={editItem.quantity ?? 1}
+                              onChange={(e) => setEditItem({ ...editItem, quantity: e.target.value })}
+                            />
+                          ) : (
+                            Number(item.quantity || 1).toLocaleString("th-TH")
+                          )}
+                        </td>
+                        <td className="py-2.5 px-2 text-center text-steel-500 dark:text-slate-400">
+                          {isRowEditing ? (
+                            <input
+                              className="w-16 rounded border border-steel-300 px-1.5 py-1 text-center text-xs"
+                              value={editItem.unit || "รายการ"}
+                              onChange={(e) => setEditItem({ ...editItem, unit: e.target.value })}
+                            />
+                          ) : (
+                            item.unit || "รายการ"
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono text-steel-700 dark:text-slate-300">
+                          {isRowEditing ? (
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              className="w-24 rounded border border-steel-300 px-1.5 py-1 text-right text-xs"
+                              value={editItem.unit_cost ?? editItem.budgeted_amount ?? 0}
+                              onChange={(e) => setEditItem({ ...editItem, unit_cost: e.target.value })}
+                            />
+                          ) : (
+                            baht(item.unit_cost || item.budgeted_amount)
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono font-bold text-steel-900 dark:text-slate-100">
+                          {isRowEditing
+                            ? baht((Number(editItem.quantity) || 1) * (Number(editItem.unit_cost) || 0))
+                            : baht(item.budgeted_amount)}
+                        </td>
+                        <td className="py-2.5 px-2 text-center">
+                          {item.po_ref && item.po_ref !== "-" ? (
+                            <span className="rounded bg-amber-50 dark:bg-amber-950/60 px-1.5 py-0.5 text-[10px] font-mono font-bold text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                              {item.po_ref}
+                            </span>
+                          ) : (
+                            <span className="text-steel-300 dark:text-slate-600">-</span>
+                          )}
+                        </td>
+                        {canEdit && (
+                          <td className="py-2.5 px-2 text-center">
+                            {isRowEditing ? (
+                              <div className="flex items-center justify-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleSaveEdit(item.id)}
+                                  className="rounded p-1 text-emerald-700 hover:bg-emerald-50"
+                                  title="บันทึก"
+                                >
+                                  <Check className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingId(null);
+                                    setEditItem(null);
+                                  }}
+                                  className="rounded p-1 text-steel-500 hover:bg-steel-100"
+                                  title="ยกเลิก"
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="flex items-center justify-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleStartEdit(item)}
+                                  className="rounded p-1 text-steel-400 hover:text-amber-700 transition"
+                                  title="แก้ไขรายการ"
+                                >
+                                  <Edit2 className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveItem(item.id)}
+                                  className="rounded p-1 text-steel-400 hover:text-rose-600 transition"
+                                  title="ลบรายการ"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            )}
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
           </div>
         )}
       </div>
@@ -1243,11 +1240,10 @@ export default function ProjectDetail() {
                   key={num}
                   type="button"
                   onClick={() => setDocLimit(num)}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
-                    docLimit === num
+                  className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${docLimit === num
                       ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs"
                       : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                  }`}
+                    }`}
                 >
                   {num === 0 ? "ทั้งหมด" : `${num} รายการ`}
                 </button>
@@ -1308,8 +1304,8 @@ export default function ProjectDetail() {
                 {(docLimit > 0 && quotations.length < docLimit
                   ? boqs.slice(0, docLimit - quotations.length)
                   : docLimit === 0
-                  ? boqs
-                  : []
+                    ? boqs
+                    : []
                 ).map((b) => (
                   <Link
                     key={b.id}
@@ -1373,9 +1369,8 @@ export default function ProjectDetail() {
                     <Link
                       key={po.id || po.po_no}
                       to={po.id ? `/purchasing/po/${po.id}` : "/purchasing"}
-                      className={`rounded-xl border p-3 transition flex items-center justify-between ${
-                        cancelled ? "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 opacity-60" : "border-slate-200 dark:border-slate-800 hover:bg-slate-50/70 dark:hover:bg-slate-800/60"
-                      }`}
+                      className={`rounded-xl border p-3 transition flex items-center justify-between ${cancelled ? "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 opacity-60" : "border-slate-200 dark:border-slate-800 hover:bg-slate-50/70 dark:hover:bg-slate-800/60"
+                        }`}
                     >
                       <div className="min-w-0 pr-2">
                         <div className="flex items-center gap-1.5">
@@ -1389,13 +1384,12 @@ export default function ProjectDetail() {
                       </div>
                       <div className="text-right shrink-0">
                         <div className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100 tabular-nums">{baht(poAmt)} บ.</div>
-                        <span className={`inline-block rounded-full px-2 py-0.5 text-[9px] font-bold ${
-                          cancelled
+                        <span className={`inline-block rounded-full px-2 py-0.5 text-[9px] font-bold ${cancelled
                             ? "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"
                             : po.status === "รับของครบ" || po.status === "received"
-                            ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                            : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-                        }`}>
+                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                              : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                          }`}>
                           {po.status_th || po.status || "สั่งซื้อแล้ว"}
                         </span>
                       </div>
@@ -1406,8 +1400,8 @@ export default function ProjectDetail() {
                 {(docLimit > 0 && purchaseOrders.length < docLimit
                   ? purchaseRequisitions.slice(0, docLimit - purchaseOrders.length)
                   : docLimit === 0
-                  ? purchaseRequisitions
-                  : []
+                    ? purchaseRequisitions
+                    : []
                 ).map((pr) => (
                   <Link
                     key={pr.id}
@@ -1488,8 +1482,8 @@ export default function ProjectDetail() {
                 {(docLimit > 0 && expenses.length < docLimit
                   ? salesInvoices.slice(0, docLimit - expenses.length)
                   : docLimit === 0
-                  ? salesInvoices
-                  : []
+                    ? salesInvoices
+                    : []
                 ).map((inv) => (
                   <div key={inv.id} className="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/30 dark:bg-emerald-950/20 p-3 flex items-center justify-between">
                     <div>
@@ -1580,11 +1574,11 @@ export default function ProjectDetail() {
 
                 {(docLimit > 0 && stockIssues.length < docLimit
                   ? stockAdjustments
-                      .filter((adj) => Number(adj.qty_after || 0) > Number(adj.qty_before || 0))
-                      .slice(0, docLimit - stockIssues.length)
+                    .filter((adj) => Number(adj.qty_after || 0) > Number(adj.qty_before || 0))
+                    .slice(0, docLimit - stockIssues.length)
                   : docLimit === 0
-                  ? stockAdjustments.filter((adj) => Number(adj.qty_after || 0) > Number(adj.qty_before || 0))
-                  : []
+                    ? stockAdjustments.filter((adj) => Number(adj.qty_after || 0) > Number(adj.qty_before || 0))
+                    : []
                 ).map((ret) => {
                   const qtyReturned = Number(ret.qty_after || 0) - Number(ret.qty_before || 0);
                   const retUnitCost = Number(ret.unit_cost) > 0 ? Number(ret.unit_cost) : Number(ret.inventory_items?.avg_unit_cost || 0);

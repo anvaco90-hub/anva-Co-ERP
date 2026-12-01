@@ -537,11 +537,10 @@ export default function StockList() {
             setOnlyOut(false)
             setOnlyReady(false)
           }}
-          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between ${
-            !onlyLow && !onlyOut && !onlyReady
+          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between ${!onlyLow && !onlyOut && !onlyReady
               ? 'border-slate-800 dark:border-slate-200 bg-slate-50 dark:bg-slate-800/80 ring-2 ring-slate-800/20 dark:ring-slate-200/20 shadow-md'
               : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-slate-400 dark:hover:border-slate-600 shadow-2xs'
-          }`}
+            }`}
         >
           <div>
             <div className="text-xs font-bold text-slate-700 dark:text-slate-300">พัสดุทั้งหมด</div>
@@ -560,11 +559,10 @@ export default function StockList() {
             setOnlyLow(false)
             setOnlyOut(false)
           }}
-          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between ${
-            onlyReady
+          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between ${onlyReady
               ? 'border-emerald-600 dark:border-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 ring-2 ring-emerald-500/30 shadow-md'
               : 'border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-900 hover:border-emerald-400 dark:hover:border-emerald-700 shadow-2xs'
-          }`}
+            }`}
         >
           <div>
             <div className="text-xs font-bold text-emerald-800 dark:text-emerald-300">พร้อมเบิกใช้งาน</div>
@@ -583,11 +581,10 @@ export default function StockList() {
             setOnlyOut(false)
             setOnlyReady(false)
           }}
-          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between ${
-            onlyLow
+          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between ${onlyLow
               ? 'border-amber-600 dark:border-amber-400 bg-amber-50 dark:bg-amber-950/50 ring-2 ring-amber-500/30 shadow-md'
               : 'border-amber-300 dark:border-amber-800 bg-white dark:bg-slate-900 hover:border-amber-400 dark:hover:border-amber-700 shadow-2xs'
-          }`}
+            }`}
         >
           <div>
             <div className="text-xs font-bold text-amber-800 dark:text-amber-300">ใกล้หมด (เตือนสั่งซื้อ)</div>
@@ -606,11 +603,10 @@ export default function StockList() {
             setOnlyLow(false)
             setOnlyReady(false)
           }}
-          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between ${
-            onlyOut
+          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between ${onlyOut
               ? 'border-rose-600 dark:border-rose-400 bg-rose-50 dark:bg-rose-950/50 ring-2 ring-rose-500/30 shadow-md'
               : 'border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-900 hover:border-rose-400 dark:hover:border-rose-700 shadow-2xs'
-          }`}
+            }`}
         >
           <div>
             <div className="text-xs font-bold text-rose-800 dark:text-rose-300">หมดสต็อก (ต้องออก PR)</div>
@@ -652,17 +648,15 @@ export default function StockList() {
           <button
             type="button"
             onClick={() => setCat('')}
-            className={`rounded-xl px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-              cat === ''
+            className={`rounded-xl px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${cat === ''
                 ? 'bg-slate-900 dark:bg-amber-500 text-white dark:text-slate-950 font-bold shadow-xs'
                 : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
-            }`}
+              }`}
           >
             <span>ทั้งหมด</span>
             <span
-              className={`rounded-full px-1.5 py-0.2 text-[10px] ${
-                cat === '' ? 'bg-white/20 text-white dark:bg-slate-950/15 dark:text-slate-950' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
-              }`}
+              className={`rounded-full px-1.5 py-0.2 text-[10px] ${cat === '' ? 'bg-white/20 text-white dark:bg-slate-950/15 dark:text-slate-950' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
+                }`}
             >
               {items.length}
             </span>
@@ -677,17 +671,15 @@ export default function StockList() {
                 key={c.id}
                 type="button"
                 onClick={() => setCat(c.id)}
-                className={`rounded-xl px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                  isSelected
+                className={`rounded-xl px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${isSelected
                     ? 'bg-slate-900 dark:bg-amber-500 text-white dark:text-slate-950 font-bold shadow-xs'
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
-                }`}
+                  }`}
               >
                 <span>{c.name}</span>
                 <span
-                  className={`rounded-full px-1.5 py-0.2 text-[10px] ${
-                    isSelected ? 'bg-white/20 text-white dark:bg-slate-950/15 dark:text-slate-950' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
-                  }`}
+                  className={`rounded-full px-1.5 py-0.2 text-[10px] ${isSelected ? 'bg-white/20 text-white dark:bg-slate-950/15 dark:text-slate-950' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
+                    }`}
                 >
                   {count}
                 </span>
@@ -745,11 +737,10 @@ export default function StockList() {
               setOnlyLow(!onlyLow)
               setOnlyOut(false)
             }}
-            className={`rounded-xl px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 border cursor-pointer ${
-              onlyLow
+            className={`rounded-xl px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 border cursor-pointer ${onlyLow
                 ? 'bg-amber-500 text-slate-950 font-black border-amber-600 shadow-xs'
                 : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
-            }`}
+              }`}
           >
             <AlertTriangle className="h-3.5 w-3.5" />
             <span>ใกล้หมด ({lowCount})</span>
@@ -761,11 +752,10 @@ export default function StockList() {
               setOnlyOut(!onlyOut)
               setOnlyLow(false)
             }}
-            className={`rounded-xl px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 border cursor-pointer ${
-              onlyOut
+            className={`rounded-xl px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 border cursor-pointer ${onlyOut
                 ? 'bg-rose-600 text-white border-rose-700 shadow-xs'
                 : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
-            }`}
+              }`}
           >
             <AlertCircle className="h-3.5 w-3.5" />
             <span>หมดสต็อก ({outCount})</span>
@@ -792,11 +782,10 @@ export default function StockList() {
             <button
               type="button"
               onClick={() => setViewMode('grid')}
-              className={`rounded-lg px-2.5 py-1 transition flex items-center gap-1 cursor-pointer ${
-                viewMode === 'grid'
+              className={`rounded-lg px-2.5 py-1 transition flex items-center gap-1 cursor-pointer ${viewMode === 'grid'
                   ? 'bg-white dark:bg-slate-700 text-slate-950 dark:text-white shadow-xs font-bold'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-              }`}
+                }`}
               title="มุมมองการ์ดวัสดุ"
             >
               <Grid className="h-3.5 w-3.5" />
@@ -805,11 +794,10 @@ export default function StockList() {
             <button
               type="button"
               onClick={() => setViewMode('table')}
-              className={`rounded-lg px-2.5 py-1 transition flex items-center gap-1 cursor-pointer ${
-                viewMode === 'table'
+              className={`rounded-lg px-2.5 py-1 transition flex items-center gap-1 cursor-pointer ${viewMode === 'table'
                   ? 'bg-white dark:bg-slate-700 text-slate-950 dark:text-white shadow-xs font-bold'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-              }`}
+                }`}
               title="มุมมองตารางพัสดุ"
             >
               <List className="h-3.5 w-3.5" />
@@ -950,13 +938,12 @@ export default function StockList() {
                       <div className="flex items-center gap-1 font-mono text-xs">
                         <span className="text-slate-400 dark:text-slate-400 text-[11px]">คงเหลือ:</span>
                         <span
-                          className={`font-bold ${
-                            itemOut
+                          className={`font-bold ${itemOut
                               ? 'text-rose-600 dark:text-rose-400 font-black'
                               : itemLow
-                              ? 'text-amber-600 dark:text-amber-400 font-bold'
-                              : 'text-slate-900 dark:text-slate-100'
-                          }`}
+                                ? 'text-amber-600 dark:text-amber-400 font-bold'
+                                : 'text-slate-900 dark:text-slate-100'
+                            }`}
                         >
                           {formatIntQty(qty)} {it.unit}
                         </span>
@@ -975,11 +962,10 @@ export default function StockList() {
                 <div className="p-2.5 pt-2 grid grid-cols-2 gap-1.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/60">
                   <Link
                     to={`/store/issue/new?item_id=${it.id}`}
-                    className={`flex items-center justify-center gap-1 rounded-xl py-1.5 text-xs font-bold transition text-center shadow-2xs ${
-                      itemOut
+                    className={`flex items-center justify-center gap-1 rounded-xl py-1.5 text-xs font-bold transition text-center shadow-2xs ${itemOut
                         ? 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-600 cursor-not-allowed pointer-events-none'
                         : 'bg-slate-900 hover:bg-slate-800 dark:bg-amber-500 dark:hover:bg-amber-400 text-amber-400 dark:text-slate-950 dark:font-black'
-                    }`}
+                      }`}
                     title="เบิกวัสดุเข้าโครงการ"
                   >
                     <ArrowUpFromLine className="h-3.5 w-3.5" />
@@ -1004,215 +990,213 @@ export default function StockList() {
         /* Table View Mode                                                      */
         /* -------------------------------------------------------------------- */
         <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-          <table className="table-auto w-full text-xs sm:text-sm border-collapse">
-            <thead>
-              <tr className="border-b-2 border-slate-300 dark:border-slate-700 bg-slate-100/90 dark:bg-slate-800 text-left text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider">
-                <th className="py-3.5 pl-4 pr-3 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">รหัสพัสดุ</th>
-                <th className="py-3.5 px-3 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">รูปภาพ</th>
-                <th className="py-3.5 px-3.5 min-w-[200px] border-r border-slate-200/70 dark:border-slate-700/60">ชื่อวัสดุ / อุปกรณ์</th>
-                <th className="py-3.5 px-3 text-right whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">คงเหลือในคลัง</th>
-                <th className="py-3.5 px-2.5 text-center whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">หน่วย</th>
-                <th className="py-3.5 px-3 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">หมวดหมู่</th>
-                <th className="py-3.5 px-3 text-right whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">ราคาเฉลี่ย</th>
-                <th className="py-3.5 px-3 text-right whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">มูลค่ารวม</th>
-                <th className="py-3.5 px-3 text-right whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">จุดเตือน</th>
-                <th className="py-3.5 text-center pr-4 whitespace-nowrap">จัดการด่วน</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-              {paginatedItems.map((i, rowIdx) => {
-                const isItemLow = isLow(i)
-                const isItemOut = isOut(i)
-                const isOpen = open === i.id
+            <table className="table-auto w-full text-xs sm:text-sm border-collapse">
+              <thead>
+                <tr className="border-b-2 border-slate-300 dark:border-slate-700 bg-slate-100/90 dark:bg-slate-800 text-left text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider">
+                  <th className="py-3.5 pl-4 pr-3 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">รหัสพัสดุ</th>
+                  <th className="py-3.5 px-3 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">รูปภาพ</th>
+                  <th className="py-3.5 px-3.5 min-w-[200px] border-r border-slate-200/70 dark:border-slate-700/60">ชื่อวัสดุ / อุปกรณ์</th>
+                  <th className="py-3.5 px-3 text-right whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">คงเหลือในคลัง</th>
+                  <th className="py-3.5 px-2.5 text-center whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">หน่วย</th>
+                  <th className="py-3.5 px-3 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">หมวดหมู่</th>
+                  <th className="py-3.5 px-3 text-right whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">ราคาเฉลี่ย</th>
+                  <th className="py-3.5 px-3 text-right whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">มูลค่ารวม</th>
+                  <th className="py-3.5 px-3 text-right whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">จุดเตือน</th>
+                  <th className="py-3.5 text-center pr-4 whitespace-nowrap">จัดการด่วน</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                {paginatedItems.map((i, rowIdx) => {
+                  const isItemLow = isLow(i)
+                  const isItemOut = isOut(i)
+                  const isOpen = open === i.id
 
-                return (
-                  <Fragment key={i.id}>
-                    <tr
-                      onClick={(e) => {
-                        if (e.target.closest('button, a, input, select, img, [data-lot-toggle]')) return
-                        openDetailModal(i)
-                      }}
-                      className={`cursor-pointer transition border-b border-slate-200 dark:border-slate-800 ${
-                        isOpen
-                          ? 'bg-amber-50/60 dark:bg-slate-800/80'
-                          : rowIdx % 2 === 0
-                            ? 'bg-white dark:bg-slate-900'
-                            : 'bg-slate-50/70 dark:bg-slate-800/40'
-                      } hover:!bg-amber-50/70 dark:hover:!bg-slate-750`}
-                    >
-                      {/* รหัส */}
-                      <td
-                        data-lot-toggle="true"
-                        className="py-3 pl-4 font-mono font-bold text-slate-900 dark:text-amber-400 cursor-pointer border-r border-slate-200/60 dark:border-slate-800/60 hover:text-sky-700 dark:hover:text-amber-300 transition"
+                  return (
+                    <Fragment key={i.id}>
+                      <tr
                         onClick={(e) => {
-                          e.stopPropagation()
-                          setOpen(isOpen ? null : i.id)
+                          if (e.target.closest('button, a, input, select, img, [data-lot-toggle]')) return
+                          openDetailModal(i)
                         }}
-                        title="คลิกเพื่อขยาย/ย่อล็อตที่มาของวัสดุ"
+                        className={`cursor-pointer transition border-b border-slate-200 dark:border-slate-800 ${isOpen
+                            ? 'bg-amber-50/60 dark:bg-slate-800/80'
+                            : rowIdx % 2 === 0
+                              ? 'bg-white dark:bg-slate-900'
+                              : 'bg-slate-50/70 dark:bg-slate-800/40'
+                          } hover:!bg-amber-50/70 dark:hover:!bg-slate-750`}
                       >
-                        <span className="mr-1 text-slate-400 dark:text-slate-500">{isOpen ? '▾' : '▸'}</span>
-                        {i.item_code}
-                      </td>
-
-                      {/* รูปภาพ */}
-                      <td className="py-3 px-3 border-r border-slate-200/60 dark:border-slate-800/60">
-                        {i.image_url ? (
-                          <R2Image
-                            fileKey={i.image_url}
-                            alt={i.item_name}
-                            className="h-10 w-10 rounded-xl border border-slate-200 dark:border-slate-700 object-cover shadow-xs cursor-pointer hover:opacity-80 transition"
-                            onClick={() => setPreviewImg(i.image_url)}
-                            title="คลิกดูรูปใหญ่"
-                          />
-                        ) : (
-                          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[10px] text-slate-400 dark:text-slate-500 font-mono">
-                            -
-                          </div>
-                        )}
-                      </td>
-
-                      {/* ชื่อวัสดุ */}
-                      <td
-                        className="py-3 px-3.5 font-bold text-slate-900 dark:text-slate-100 cursor-pointer max-w-[280px] border-r border-slate-200/60 dark:border-slate-800/60"
-                        onClick={() => openDetailModal(i)}
-                      >
-                        <span className="hover:text-sky-700 dark:hover:text-amber-400 transition">{i.item_name}</span>
-                      </td>
-
-                      {/* คงเหลือ */}
-                      <td className="py-3 px-3 text-right font-mono font-bold border-r border-slate-200/60 dark:border-slate-800/60">
-                        <span
-                          className={
-                            isItemOut
-                              ? 'text-rose-600 dark:text-rose-400 font-black'
-                              : isItemLow
-                              ? 'text-amber-600 dark:text-amber-400'
-                              : 'text-slate-900 dark:text-slate-100'
-                          }
+                        {/* รหัส */}
+                        <td
+                          data-lot-toggle="true"
+                          className="py-3 pl-4 font-mono font-bold text-slate-900 dark:text-amber-400 cursor-pointer border-r border-slate-200/60 dark:border-slate-800/60 hover:text-sky-700 dark:hover:text-amber-300 transition"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setOpen(isOpen ? null : i.id)
+                          }}
+                          title="คลิกเพื่อขยาย/ย่อล็อตที่มาของวัสดุ"
                         >
-                          {formatIntQty(i.qty_on_hand)}
-                        </span>
-                        {isItemOut ? (
-                          <span className="ml-1 rounded bg-rose-100 dark:bg-rose-950/80 px-1.5 py-0.5 text-[9px] font-bold text-rose-800 dark:text-rose-300">
-                            หมด
-                          </span>
-                        ) : isItemLow ? (
-                          <span className="ml-1 rounded bg-amber-100 dark:bg-amber-950/80 px-1.5 py-0.5 text-[9px] font-bold text-amber-800 dark:text-amber-300">
-                            ใกล้หมด
-                          </span>
-                        ) : null}
-                      </td>
+                          <span className="mr-1 text-slate-400 dark:text-slate-500">{isOpen ? '▾' : '▸'}</span>
+                          {i.item_code}
+                        </td>
 
-                      {/* หน่วย */}
-                      <td className="py-3 px-2.5 text-center text-slate-600 dark:text-slate-400 text-xs border-r border-slate-200/60 dark:border-slate-800/60">{i.unit || '-'}</td>
-
-                      {/* หมวด */}
-                      <td className="py-3 px-3 text-slate-600 dark:text-slate-300 text-xs border-r border-slate-200/60 dark:border-slate-800/60">
-                        <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
-                          {i.item_categories?.name ?? '-'}
-                        </span>
-                      </td>
-
-                      {/* ราคา/หน่วย */}
-                      <td className="py-3 px-3 text-right font-mono text-xs text-slate-800 dark:text-slate-300 border-r border-slate-200/60 dark:border-slate-800/60">{baht(i.avg_unit_cost)} บ.</td>
-
-                      {/* มูลค่า */}
-                      <td className="py-3 px-3 text-right font-mono font-bold text-xs text-slate-900 dark:text-slate-100 border-r border-slate-200/60 dark:border-slate-800/60">
-                        {baht(Number(i.qty_on_hand || 0) * Number(i.avg_unit_cost || 0))} บ.
-                      </td>
-
-                      {/* จุดเตือน */}
-                      <td className="py-3 px-3 text-right font-mono text-xs text-slate-400 dark:text-slate-500 border-r border-slate-200/60 dark:border-slate-800/60">
-                        {i.reorder_point ? formatIntQty(i.reorder_point) : '-'}
-                      </td>
-
-                      {/* ปุ่มจัดการ */}
-                      <td className="py-3 text-center pr-4">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <Link
-                            to={`/store/issue/new?item_id=${i.id}`}
-                            className={`rounded-lg px-2.5 py-1 text-xs font-bold transition flex items-center gap-1 ${
-                              isItemOut
-                                ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-600 pointer-events-none'
-                                : 'bg-slate-900 hover:bg-slate-800 dark:bg-amber-500 dark:hover:bg-amber-400 text-amber-400 dark:text-slate-950 dark:font-black'
-                            }`}
-                          >
-                            <ArrowUpFromLine className="h-3 w-3" />
-                            <span>เบิก</span>
-                          </Link>
-
-                          <Link
-                            to={`/purchasing/pr/new?item_id=${i.id}`}
-                            className="rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-xs font-bold transition flex items-center gap-1"
-                          >
-                            <ShoppingCart className="h-3 w-3" />
-                            <span>สั่ง PR</span>
-                          </Link>
-
-                          <button
-                            type="button"
-                            onClick={() => setSelectedUsageItem(i)}
-                            className="rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 p-1 cursor-pointer"
-                            title="ดูประวัติการใช้โครงการ"
-                          >
-                            <Eye className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-
-                    {/* รายละเอียดล็อตโครงการเมื่อกดเปิด */}
-                    {isOpen && (
-                      <tr className="bg-slate-50/50 dark:bg-slate-950/40">
-                        <td colSpan={10} className="p-4 pl-8">
-                          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2 shadow-2xs">
-                            <div className="flex items-center justify-between text-xs font-bold text-slate-900 dark:text-slate-100">
-                              <span className="flex items-center gap-1.5">
-                                <Boxes className="h-4 w-4 text-sky-600 dark:text-amber-400" />
-                                <span>ล็อตที่มาของวัสดุ (ตามโครงการ / สต็อกส่วนกลาง)</span>
-                              </span>
-                              <Link
-                                to="/store/adjust"
-                                className="text-sky-700 dark:text-sky-400 hover:underline flex items-center gap-1"
-                              >
-                                <span>ปรับปรุงสต็อก / รับคืนจากโครงการ</span>
-                                <ChevronRight className="h-3.5 w-3.5" />
-                              </Link>
+                        {/* รูปภาพ */}
+                        <td className="py-3 px-3 border-r border-slate-200/60 dark:border-slate-800/60">
+                          {i.image_url ? (
+                            <R2Image
+                              fileKey={i.image_url}
+                              alt={i.item_name}
+                              className="h-10 w-10 rounded-xl border border-slate-200 dark:border-slate-700 object-cover shadow-xs cursor-pointer hover:opacity-80 transition"
+                              onClick={() => setPreviewImg(i.image_url)}
+                              title="คลิกดูรูปใหญ่"
+                            />
+                          ) : (
+                            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[10px] text-slate-400 dark:text-slate-500 font-mono">
+                              -
                             </div>
+                          )}
+                        </td>
 
-                            {origins(i.id).length === 0 ? (
-                              <p className="text-xs text-slate-400 dark:text-slate-500">
-                                ไม่มีล็อตแยกตามโครงการ (ยอดทั้งหมดอยู่ในสต็อกหลักของบริษัท)
-                              </p>
-                            ) : (
-                              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 pt-1">
-                                {origins(i.id).map((o, idx) => (
-                                  <div
-                                    key={idx}
-                                    className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80 p-2 text-xs"
-                                  >
-                                    <span
-                                      className="font-medium text-slate-700 dark:text-slate-200 truncate max-w-[170px] cursor-help"
-                                      title={o.name}
-                                    >
-                                      {o.name}
-                                    </span>
-                                    <span className="font-mono font-bold text-slate-900 dark:text-slate-100 shrink-0">
-                                      {formatIntQty(o.qty)} {i.unit}
-                                    </span>
-                                  </div>
-                                ))}
-                              </div>
-                            )}
+                        {/* ชื่อวัสดุ */}
+                        <td
+                          className="py-3 px-3.5 font-bold text-slate-900 dark:text-slate-100 cursor-pointer max-w-[280px] border-r border-slate-200/60 dark:border-slate-800/60"
+                          onClick={() => openDetailModal(i)}
+                        >
+                          <span className="hover:text-sky-700 dark:hover:text-amber-400 transition">{i.item_name}</span>
+                        </td>
+
+                        {/* คงเหลือ */}
+                        <td className="py-3 px-3 text-right font-mono font-bold border-r border-slate-200/60 dark:border-slate-800/60">
+                          <span
+                            className={
+                              isItemOut
+                                ? 'text-rose-600 dark:text-rose-400 font-black'
+                                : isItemLow
+                                  ? 'text-amber-600 dark:text-amber-400'
+                                  : 'text-slate-900 dark:text-slate-100'
+                            }
+                          >
+                            {formatIntQty(i.qty_on_hand)}
+                          </span>
+                          {isItemOut ? (
+                            <span className="ml-1 rounded bg-rose-100 dark:bg-rose-950/80 px-1.5 py-0.5 text-[9px] font-bold text-rose-800 dark:text-rose-300">
+                              หมด
+                            </span>
+                          ) : isItemLow ? (
+                            <span className="ml-1 rounded bg-amber-100 dark:bg-amber-950/80 px-1.5 py-0.5 text-[9px] font-bold text-amber-800 dark:text-amber-300">
+                              ใกล้หมด
+                            </span>
+                          ) : null}
+                        </td>
+
+                        {/* หน่วย */}
+                        <td className="py-3 px-2.5 text-center text-slate-600 dark:text-slate-400 text-xs border-r border-slate-200/60 dark:border-slate-800/60">{i.unit || '-'}</td>
+
+                        {/* หมวด */}
+                        <td className="py-3 px-3 text-slate-600 dark:text-slate-300 text-xs border-r border-slate-200/60 dark:border-slate-800/60">
+                          <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                            {i.item_categories?.name ?? '-'}
+                          </span>
+                        </td>
+
+                        {/* ราคา/หน่วย */}
+                        <td className="py-3 px-3 text-right font-mono text-xs text-slate-800 dark:text-slate-300 border-r border-slate-200/60 dark:border-slate-800/60">{baht(i.avg_unit_cost)} บ.</td>
+
+                        {/* มูลค่า */}
+                        <td className="py-3 px-3 text-right font-mono font-bold text-xs text-slate-900 dark:text-slate-100 border-r border-slate-200/60 dark:border-slate-800/60">
+                          {baht(Number(i.qty_on_hand || 0) * Number(i.avg_unit_cost || 0))} บ.
+                        </td>
+
+                        {/* จุดเตือน */}
+                        <td className="py-3 px-3 text-right font-mono text-xs text-slate-400 dark:text-slate-500 border-r border-slate-200/60 dark:border-slate-800/60">
+                          {i.reorder_point ? formatIntQty(i.reorder_point) : '-'}
+                        </td>
+
+                        {/* ปุ่มจัดการ */}
+                        <td className="py-3 text-center pr-4">
+                          <div className="flex items-center justify-center gap-1.5">
+                            <Link
+                              to={`/store/issue/new?item_id=${i.id}`}
+                              className={`rounded-lg px-2.5 py-1 text-xs font-bold transition flex items-center gap-1 ${isItemOut
+                                  ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-600 pointer-events-none'
+                                  : 'bg-slate-900 hover:bg-slate-800 dark:bg-amber-500 dark:hover:bg-amber-400 text-amber-400 dark:text-slate-950 dark:font-black'
+                                }`}
+                            >
+                              <ArrowUpFromLine className="h-3 w-3" />
+                              <span>เบิก</span>
+                            </Link>
+
+                            <Link
+                              to={`/purchasing/pr/new?item_id=${i.id}`}
+                              className="rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-xs font-bold transition flex items-center gap-1"
+                            >
+                              <ShoppingCart className="h-3 w-3" />
+                              <span>สั่ง PR</span>
+                            </Link>
+
+                            <button
+                              type="button"
+                              onClick={() => setSelectedUsageItem(i)}
+                              className="rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 p-1 cursor-pointer"
+                              title="ดูประวัติการใช้โครงการ"
+                            >
+                              <Eye className="h-3.5 w-3.5" />
+                            </button>
                           </div>
                         </td>
                       </tr>
-                    )}
-                  </Fragment>
-                )
-              })}
-            </tbody>
-          </table>
+
+                      {/* รายละเอียดล็อตโครงการเมื่อกดเปิด */}
+                      {isOpen && (
+                        <tr className="bg-slate-50/50 dark:bg-slate-950/40">
+                          <td colSpan={10} className="p-4 pl-8">
+                            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2 shadow-2xs">
+                              <div className="flex items-center justify-between text-xs font-bold text-slate-900 dark:text-slate-100">
+                                <span className="flex items-center gap-1.5">
+                                  <Boxes className="h-4 w-4 text-sky-600 dark:text-amber-400" />
+                                  <span>ล็อตที่มาของวัสดุ (ตามโครงการ / สต็อกส่วนกลาง)</span>
+                                </span>
+                                <Link
+                                  to="/store/adjust"
+                                  className="text-sky-700 dark:text-sky-400 hover:underline flex items-center gap-1"
+                                >
+                                  <span>ปรับปรุงสต็อก / รับคืนจากโครงการ</span>
+                                  <ChevronRight className="h-3.5 w-3.5" />
+                                </Link>
+                              </div>
+
+                              {origins(i.id).length === 0 ? (
+                                <p className="text-xs text-slate-400 dark:text-slate-500">
+                                  ไม่มีล็อตแยกตามโครงการ (ยอดทั้งหมดอยู่ในสต็อกหลักของบริษัท)
+                                </p>
+                              ) : (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 pt-1">
+                                  {origins(i.id).map((o, idx) => (
+                                    <div
+                                      key={idx}
+                                      className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80 p-2 text-xs"
+                                    >
+                                      <span
+                                        className="font-medium text-slate-700 dark:text-slate-200 truncate max-w-[170px] cursor-help"
+                                        title={o.name}
+                                      >
+                                        {o.name}
+                                      </span>
+                                      <span className="font-mono font-bold text-slate-900 dark:text-slate-100 shrink-0">
+                                        {formatIntQty(o.qty)} {i.unit}
+                                      </span>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  )
+                })}
+              </tbody>
+            </table>
         </div>
       )}
 
@@ -1522,7 +1506,7 @@ export default function StockList() {
                       <div className="mt-0.5 font-mono text-lg font-black text-slate-900 dark:text-slate-100">
                         {baht(
                           Number(selectedDetailItem.qty_on_hand || 0) *
-                            Number(selectedDetailItem.avg_unit_cost || 0)
+                          Number(selectedDetailItem.avg_unit_cost || 0)
                         )}
                       </div>
                     </div>
