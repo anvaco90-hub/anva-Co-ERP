@@ -249,11 +249,12 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
           .insert({
             entry_no: jvNo,
             entry_date: jvDate,
+            source_module: 'manual',
             reference_type: 'EXP',
             reference_id: expData.id,
             project_id: projectId || null,
             description: `บันทึกค่าใช้จ่าย ${expenseNo}: ${description.trim()} (${!isAdvance ? 'ตัดบัญชีบริษัท' : `สำรองจ่ายโดย ${payerName}`})${attachNote}`,
-            accounting_status: accStatus,
+            accounting_status: 'รอดำเนินการ',
           })
           .select()
           .single()
@@ -302,7 +303,13 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
             })
           }
           if (lines.length > 0) {
-            await supabase.from('journal_entry_lines').insert(lines)
+            const { error: linesErr } = await supabase.from('journal_entry_lines').insert(lines)
+            if (!linesErr && accStatus === 'อนุมัติแล้ว') {
+              await supabase
+                .from('journal_entries')
+                .update({ accounting_status: 'อนุมัติแล้ว' })
+                .eq('id', jvRow.id)
+            }
           }
         }
       } catch (jvErr) {
