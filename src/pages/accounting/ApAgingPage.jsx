@@ -3,6 +3,7 @@ import { Link, useOutletContext } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
+import SearchableSelect from '../../components/SearchableSelect'
 import { fetchUnifiedVendors, buildEntityLookupMap } from '../../lib/contactsSync'
 import { formatBaht, formatThaiDate, calculateAging, exportToCSV } from '../../lib/accounting'
 import {
@@ -269,20 +270,22 @@ export default function ApAgingPage() {
           </div>
 
           {/* Vendor Selection */}
-          <div className="flex items-center gap-1.5 text-xs">
-            <span className="font-bold text-steel-700">ผู้จำหน่าย:</span>
-            <select
+          <div className="flex items-center gap-1.5 text-xs min-w-[240px]">
+            <span className="font-bold text-steel-700 shrink-0">ผู้จำหน่าย:</span>
+            <SearchableSelect
               value={selectedVendorId}
-              onChange={(e) => setSelectedVendorId(e.target.value)}
-              className="px-2.5 py-1.5 border border-steel-200 rounded-lg text-xs text-ink bg-white max-w-[220px]"
-            >
-              <option value="ALL">ทุกผู้จำหน่าย (All Vendors)</option>
-              {vendors.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.vendor_name}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setSelectedVendorId(val)}
+              options={[
+                { value: 'ALL', label: 'ทุกผู้จำหน่าย (All Vendors)' },
+                ...vendors.map((v) => ({
+                  value: v.id,
+                  label: v.vendor_name,
+                  subLabel: v.tax_id || '',
+                  keywords: `${v.vendor_name} ${v.tax_id || ''}`,
+                })),
+              ]}
+              size="sm"
+            />
           </div>
         </div>
 

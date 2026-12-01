@@ -27,12 +27,17 @@ export default function SearchableSelect({
   const [query, setQuery] = useState('')
   const [highlightedIndex, setHighlightedIndex] = useState(0)
   const [dropUp, setDropUp] = useState(false)
+  const [alignRight, setAlignRight] = useState(false)
   const containerRef = useRef(null)
   const inputRef = useRef(null)
 
-  // ตรวจจับตำแหน่งเพื่อเปิด Dropdown ขึ้นด้านบน (Dropup) เมื่ออยู่ใกล้ขอบล่างของหน้าจอ
+  // ตรวจจับตำแหน่งเพื่อเปิด Dropdown ขึ้นด้านบน (Dropup) และชิดขวาอัตโนมัติเมื่ออยู่ใกล้ขอบขวาของหน้าจอ
   useEffect(() => {
     if (isOpen && containerRef.current) {
+      const rect = containerRef.current.getBoundingClientRect()
+      const estWidth = Math.max(rect.width, window.innerWidth >= 768 ? 400 : rect.width)
+      setAlignRight(rect.left + estWidth > window.innerWidth - 16)
+
       if (placement === 'top') {
         setDropUp(true)
         return
@@ -41,7 +46,6 @@ export default function SearchableSelect({
         setDropUp(false)
         return
       }
-      const rect = containerRef.current.getBoundingClientRect()
       const spaceBelow = window.innerHeight - rect.bottom
       const spaceAbove = rect.top
       if (spaceBelow < 320 && spaceAbove > 180) {
@@ -286,7 +290,7 @@ export default function SearchableSelect({
       {/* Dropdown ผลการค้นหา - ปรับให้ทึบแสง 100% กว้างชัดเจน และรองรับเปิดขึ้นด้านบน (Dropup) ไม่ให้ล้นขอบจอ */}
       {isOpen && (
         <div
-          className={`absolute left-0 z-[100] w-full min-w-full md:min-w-[460px] max-h-72 overflow-y-auto rounded-xl border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl animate-in fade-in zoom-in-95 duration-100 ${
+          className={`absolute ${alignRight ? 'right-0' : 'left-0'} z-[100] w-full min-w-[260px] md:min-w-[400px] max-w-[calc(100vw-2rem)] max-h-72 overflow-y-auto rounded-xl border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl animate-in fade-in zoom-in-95 duration-100 ${
             dropUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
           }`}
         >

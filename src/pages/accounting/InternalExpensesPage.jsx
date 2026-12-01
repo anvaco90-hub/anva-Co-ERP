@@ -17,6 +17,7 @@ import {
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import ExpenseFormModal, { EXPENSE_ACCOUNTS } from './ExpenseFormModal'
 import Pagination from '../../components/Pagination'
+import SearchableSelect from '../../components/SearchableSelect'
 import {
   Plus,
   Search,
@@ -651,17 +652,16 @@ export default function InternalExpensesPage() {
                 <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
                   ผูกหมวดบัญชี (Chart of Accounts)
                 </label>
-                <select
+                <SearchableSelect
                   value={newCategoryAccount}
-                  onChange={(e) => setNewCategoryAccount(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                >
-                  {EXPENSE_ACCOUNTS.map((acc) => (
-                    <option key={acc.code} value={acc.code}>
-                      {acc.code} - {acc.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setNewCategoryAccount(val)}
+                  options={EXPENSE_ACCOUNTS.map((acc) => ({
+                    value: acc.code,
+                    label: acc.name,
+                    badge: acc.code,
+                    keywords: `${acc.code} ${acc.name}`,
+                  }))}
+                />
               </div>
             </div>
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">

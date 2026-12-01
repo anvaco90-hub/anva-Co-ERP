@@ -462,7 +462,7 @@ export default function ExpensesPage() {
           <button
             type="button"
             onClick={handlePrintExpensesReport}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 shadow-2xs transition cursor-pointer"
             title="พิมพ์รายงานค่าใช้จ่ายตามตัวกรองปัจจุบัน"
           >
             <Printer className="h-4 w-4" />
@@ -471,21 +471,10 @@ export default function ExpensesPage() {
           <button
             type="button"
             onClick={() => {
-              setCreateInternalMode(true)
-              setShowCreateModal(true)
-            }}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 px-3.5 py-2 text-xs font-bold text-slate-950 shadow-2xs transition cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            <span>บันทึกค่าใช้จ่ายภายใน (น้ำ/ไฟ/ซ่อม)</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
               setCreateInternalMode(false)
               setShowCreateModal(true)
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-sky-700 px-4 py-2 text-xs font-bold text-white shadow hover:bg-sky-800 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-700 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-sky-800 transition cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             <span>บันทึกค่าใช้จ่ายใหม่ (New EXP)</span>
@@ -598,7 +587,7 @@ export default function ExpensesPage() {
             />
           </div>
 
-          <div className="flex items-center gap-1.5 min-w-[240px]">
+          <div className="flex items-center gap-1.5 w-full sm:w-[320px]">
             <span className="text-xs font-bold text-steel-700 shrink-0">โครงการ:</span>
             <SearchableSelect
               value={selectedProject}
@@ -630,7 +619,7 @@ export default function ExpensesPage() {
             <span className="font-semibold text-slate-700">ประเภทค่าใช้จ่าย:</span>
             {[
               { key: 'all', label: 'ทั้งหมด' },
-              { key: 'internal', label: 'ค่าใช้จ่ายภายในบริษัท (ไม่ผ่านจัดซื้อ)' },
+              { key: 'internal', label: 'ค่าใช้จ่ายสำนักงาน (OPEX)' },
               { key: 'project', label: 'ค่าใช้จ่ายโครงการ' },
             ].map((sc) => (
               <button

@@ -1,4 +1,5 @@
 import { Calendar, RotateCcw } from 'lucide-react'
+import SearchableSelect from '../SearchableSelect'
 import {
   THAI_MONTHS,
   createDefaultAccountingDateFilter,
@@ -78,43 +79,52 @@ export default function AccountingDateFilter({
 
         {filter.mode === 'month' && (
           <div className="flex items-center gap-1.5">
-            <select
-              value={filter.month}
-              onChange={(e) => update({ month: Number(e.target.value) })}
-              className="px-2.5 py-1 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-amber-500"
-            >
-              {THAI_MONTHS.map((name, idx) => (
-                <option key={idx + 1} value={idx + 1}>
-                  {name}
-                </option>
-              ))}
-            </select>
-            <select
-              value={filter.year}
-              onChange={(e) => update({ year: Number(e.target.value) })}
-              className="px-2.5 py-1 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-amber-500 tabular-nums"
-            >
-              {years.map((y) => (
-                <option key={y} value={y}>
-                  พ.ศ. {y + 543} ({y})
-                </option>
-              ))}
-            </select>
+            <div className="min-w-[130px]">
+              <SearchableSelect
+                value={String(filter.month)}
+                onChange={(val) => {
+                  if (val) update({ month: Number(val) })
+                }}
+                size="sm"
+                options={THAI_MONTHS.map((name, idx) => ({
+                  value: String(idx + 1),
+                  label: name,
+                  keywords: `${name} ${idx + 1}`,
+                }))}
+              />
+            </div>
+            <div className="min-w-[145px]">
+              <SearchableSelect
+                value={String(filter.year)}
+                onChange={(val) => {
+                  if (val) update({ year: Number(val) })
+                }}
+                size="sm"
+                options={years.map((y) => ({
+                  value: String(y),
+                  label: `พ.ศ. ${y + 543} (${y})`,
+                  keywords: `${y} ${y + 543}`,
+                }))}
+              />
+            </div>
           </div>
         )}
 
         {filter.mode === 'year' && (
-          <select
-            value={filter.year}
-            onChange={(e) => update({ year: Number(e.target.value) })}
-            className="px-2.5 py-1 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-amber-500 tabular-nums"
-          >
-            {years.map((y) => (
-              <option key={y} value={y}>
-                ปี พ.ศ. {y + 543} ({y})
-              </option>
-            ))}
-          </select>
+          <div className="min-w-[160px]">
+            <SearchableSelect
+              value={String(filter.year)}
+              onChange={(val) => {
+                if (val) update({ year: Number(val) })
+              }}
+              size="sm"
+              options={years.map((y) => ({
+                value: String(y),
+                label: `ปี พ.ศ. ${y + 543} (${y})`,
+                keywords: `${y} ${y + 543}`,
+              }))}
+            />
+          </div>
         )}
 
         {filter.mode === 'range' && (

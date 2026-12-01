@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../../lib/supabase'
 import { formatBaht, formatThaiDate, exportToCSV, exportRDPrepWHT } from '../../lib/accounting'
+import SearchableSelect from '../../components/SearchableSelect'
 import {
   FileText, Calendar, Filter, Download, Printer, RefreshCw,
   Building2, Percent, CheckCircle2, Search, ArrowUpDown, Eye, X, ExternalLink
@@ -302,33 +303,45 @@ export default function TaxReportsPage() {
           </div>
 
           {/* Period Selector (Month / Year) */}
-          <div className="flex items-center gap-2 bg-steel-50 p-2 rounded-xl border border-steel-200">
-            <Calendar className="h-4 w-4 text-steel-500" />
-            <span className="text-xs font-bold text-steel-700">งวดภาษี:</span>
-            <select
-              value={selectedMonth}
-              onChange={(e) => setSelectedMonth(Number(e.target.value))}
-              className="px-2 py-1 text-xs font-semibold rounded border border-steel-200 bg-white"
-            >
-              {[
-                'มกราคม (01)', 'กุมภาพันธ์ (02)', 'มีนาคม (03)', 'เมษายน (04)',
-                'พฤษภาคม (05)', 'มิถุนายน (06)', 'กรกฎาคม (07)', 'สิงหาคม (08)',
-                'กันยายน (09)', 'ตุลาคม (10)', 'พฤศจิกายน (11)', 'ธันวาคม (12)'
-              ].map((m, idx) => (
-                <option key={idx + 1} value={idx + 1}>{m}</option>
-              ))}
-            </select>
-            <select
-              value={selectedYear}
-              onChange={(e) => setSelectedYear(Number(e.target.value))}
-              className="px-2 py-1 text-xs font-semibold rounded border border-steel-200 bg-white font-mono"
-            >
-              <option value={currentYear}>{currentYear} (พ.ศ. {currentYear + 543})</option>
-              <option value={currentYear - 1}>{currentYear - 1} (พ.ศ. {currentYear + 542})</option>
-            </select>
+          <div className="flex flex-wrap items-center gap-2 bg-slate-50 dark:bg-slate-800/60 p-2 rounded-xl border border-slate-200 dark:border-slate-700 shrink-0">
+            <Calendar className="h-4 w-4 text-slate-500 shrink-0" />
+            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 shrink-0">งวดภาษี:</span>
+            <div className="w-[155px]">
+              <SearchableSelect
+                value={String(selectedMonth)}
+                onChange={(val) => {
+                  if (val) setSelectedMonth(Number(val))
+                }}
+                size="sm"
+                options={[
+                  'มกราคม (01)', 'กุมภาพันธ์ (02)', 'มีนาคม (03)', 'เมษายน (04)',
+                  'พฤษภาคม (05)', 'มิถุนายน (06)', 'กรกฎาคม (07)', 'สิงหาคม (08)',
+                  'กันยายน (09)', 'ตุลาคม (10)', 'พฤศจิกายน (11)', 'ธันวาคม (12)',
+                ].map((m, idx) => ({
+                  value: String(idx + 1),
+                  label: m,
+                  keywords: `${m} ${idx + 1}`,
+                }))}
+              />
+            </div>
+            <div className="w-[175px]">
+              <SearchableSelect
+                value={String(selectedYear)}
+                onChange={(val) => {
+                  if (val) setSelectedYear(Number(val))
+                }}
+                size="sm"
+                options={[currentYear + 1, currentYear, currentYear - 1, currentYear - 2].map((y) => ({
+                  value: String(y),
+                  label: `${y} (พ.ศ. ${y + 543})`,
+                  keywords: `${y} ${y + 543}`,
+                }))}
+              />
+            </div>
             <button
+              type="button"
               onClick={loadData}
-              className="p-1 text-steel-500 hover:text-sky-700 rounded transition"
+              className="p-1.5 text-slate-500 hover:text-sky-700 rounded-lg hover:bg-white transition cursor-pointer"
               title="รีเฟรชข้อมูล"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -348,120 +361,132 @@ export default function TaxReportsPage() {
 
       {/* VAT Summary Comparison Bar (ภ.พ.30 Net) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="p-3.5 bg-sky-50 rounded-xl border border-sky-200 shadow-sm flex items-center justify-between">
+        <div className="p-4 bg-sky-50/70 rounded-xl border border-sky-200 shadow-2xs flex items-center justify-between">
           <div>
             <span className="text-[11px] text-sky-700 font-medium block">ภาษีขายเดือนนี้ (Output VAT)</span>
-            <span className="text-lg font-bold text-sky-900 font-mono">{formatBaht(totalOutputVat)}</span>
+            <span className="text-lg font-bold text-sky-900 font-sans tabular-nums">{formatBaht(totalOutputVat)}</span>
           </div>
-          <span className="text-xs bg-sky-200/70 text-sky-800 px-2 py-0.5 rounded font-bold">
+          <span className="text-xs bg-sky-200/70 text-sky-800 px-2.5 py-0.5 rounded-full font-semibold">
             {outputVatRows.length} ใบกำกับ
           </span>
         </div>
 
-        <div className="p-3.5 bg-emerald-50 rounded-xl border border-emerald-200 shadow-sm flex items-center justify-between">
+        <div className="p-4 bg-emerald-50/70 rounded-xl border border-emerald-200 shadow-2xs flex items-center justify-between">
           <div>
             <span className="text-[11px] text-emerald-700 font-medium block">ภาษีซื้อเดือนนี้ (Input VAT)</span>
-            <span className="text-lg font-bold text-emerald-900 font-mono">{formatBaht(totalInputVat)}</span>
+            <span className="text-lg font-bold text-emerald-900 font-sans tabular-nums">{formatBaht(totalInputVat)}</span>
           </div>
-          <span className="text-xs bg-emerald-200/70 text-emerald-800 px-2 py-0.5 rounded font-bold">
+          <span className="text-xs bg-emerald-200/70 text-emerald-800 px-2.5 py-0.5 rounded-full font-semibold">
             {inputVatRows.length} ใบกำกับ
           </span>
         </div>
 
-        <div className={`p-3.5 rounded-xl border shadow-sm flex items-center justify-between ${
-          netVatPayable >= 0 ? 'bg-amber-50 border-amber-200' : 'bg-purple-50 border-purple-200'
+        <div className={`p-4 rounded-xl border shadow-2xs flex items-center justify-between ${
+          netVatPayable >= 0 ? 'bg-amber-50/70 border-amber-200' : 'bg-purple-50/70 border-purple-200'
         }`}>
           <div>
             <span className={`text-[11px] font-medium block ${netVatPayable >= 0 ? 'text-amber-700' : 'text-purple-700'}`}>
               {netVatPayable >= 0 ? 'ภาษีมูลค่าเพิ่มที่ต้องชำระ (ภ.พ.30)' : 'ภาษีชำระเกิน (ขอคืน/เครดิตยกไป)'}
             </span>
-            <span className={`text-lg font-bold font-mono ${netVatPayable >= 0 ? 'text-amber-900' : 'text-purple-900'}`}>
+            <span className={`text-lg font-bold font-sans tabular-nums ${netVatPayable >= 0 ? 'text-amber-900' : 'text-purple-900'}`}>
               {formatBaht(Math.abs(netVatPayable))}
             </span>
           </div>
-          <span className="text-xs font-bold text-steel-500">
+          <span className="text-xs font-semibold text-slate-500">
             {netVatPayable >= 0 ? 'ยื่นแบบนำส่ง' : 'เครดิตภาษี'}
           </span>
         </div>
       </div>
 
       {/* Tabs Navigation */}
-      <div className="flex items-center justify-between border-b border-steel-200 pb-2">
-        <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
+            type="button"
             onClick={() => setActiveTab('output_vat')}
-            className={`px-4 py-2 text-xs font-bold rounded-xl border transition shadow-2xs ${
+            className={`px-3.5 py-2 text-xs font-semibold rounded-xl border whitespace-nowrap transition cursor-pointer ${
               activeTab === 'output_vat'
-                ? 'bg-sky-700 text-white border-sky-800 shadow-md ring-2 ring-sky-500/20'
-                : 'bg-white text-steel-700 hover:border-sky-300 hover:bg-sky-50/60 border-steel-200'
+                ? 'bg-sky-700 text-white border-sky-800 shadow-2xs'
+                : 'bg-white text-slate-700 hover:border-sky-300 hover:bg-sky-50/60 border-slate-200'
             }`}
           >
-            รายงานภาษีขาย (Output VAT - ภ.พ.30)
+            ภาษีขาย (ภ.พ.30)
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('input_vat')}
-            className={`px-4 py-2 text-xs font-bold rounded-xl border transition shadow-2xs ${
+            className={`px-3.5 py-2 text-xs font-semibold rounded-xl border whitespace-nowrap transition cursor-pointer ${
               activeTab === 'input_vat'
-                ? 'bg-sky-700 text-white border-sky-800 shadow-md ring-2 ring-sky-500/20'
-                : 'bg-white text-steel-700 hover:border-sky-300 hover:bg-sky-50/60 border-steel-200'
+                ? 'bg-sky-700 text-white border-sky-800 shadow-2xs'
+                : 'bg-white text-slate-700 hover:border-sky-300 hover:bg-sky-50/60 border-slate-200'
             }`}
           >
-            รายงานภาษีซื้อ (Input VAT - ภ.พ.30)
+            ภาษีซื้อ (ภ.พ.30)
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('wht')}
-            className={`px-4 py-2 text-xs font-bold rounded-xl border transition shadow-2xs ${
+            className={`px-3.5 py-2 text-xs font-semibold rounded-xl border whitespace-nowrap transition cursor-pointer ${
               activeTab === 'wht'
-                ? 'bg-sky-700 text-white border-sky-800 shadow-md ring-2 ring-sky-500/20'
-                : 'bg-white text-steel-700 hover:border-sky-300 hover:bg-sky-50/60 border-steel-200'
+                ? 'bg-sky-700 text-white border-sky-800 shadow-2xs'
+                : 'bg-white text-slate-700 hover:border-sky-300 hover:bg-sky-50/60 border-slate-200'
             }`}
           >
-            รายงานภาษีหัก ณ ที่จ่าย (WHT - ภ.ง.ด.3 / 53)
+            หัก ณ ที่จ่าย (ภ.ง.ด.3/53)
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('credit_notes')}
-            className={`px-4 py-2 text-xs font-bold rounded-xl border transition shadow-2xs ${
+            className={`px-3.5 py-2 text-xs font-semibold rounded-xl border whitespace-nowrap transition cursor-pointer ${
               activeTab === 'credit_notes'
-                ? 'bg-rose-700 text-white border-rose-800 shadow-md ring-2 ring-rose-500/20'
-                : 'bg-white text-steel-700 hover:border-rose-300 hover:bg-rose-50/60 border-steel-200'
+                ? 'bg-rose-700 text-white border-rose-800 shadow-2xs'
+                : 'bg-white text-slate-700 hover:border-rose-300 hover:bg-rose-50/60 border-slate-200'
             }`}
           >
-            รายงานใบลดหนี้ (CN · {creditNotes.length})
+            ใบลดหนี้ (CN · {creditNotes.length})
           </button>
         </div>
 
         {/* Action Button for Current Tab */}
-        <div>
+        <div className="shrink-0">
           {activeTab === 'output_vat' && (
             <button
+              type="button"
               onClick={handleExportOutputVAT}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 text-white rounded-lg text-xs font-bold hover:bg-emerald-800 transition shadow-sm"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-700 text-white rounded-xl text-xs font-semibold hover:bg-emerald-800 transition shadow-2xs whitespace-nowrap cursor-pointer"
             >
-              <Download className="h-3.5 w-3.5" /> Export ภ.พ.30 ภาษีขาย
+              <Download className="h-3.5 w-3.5" />
+              <span>Export ภ.พ.30 ภาษีขาย</span>
             </button>
           )}
           {activeTab === 'input_vat' && (
             <button
+              type="button"
               onClick={handleExportInputVAT}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 text-white rounded-lg text-xs font-bold hover:bg-emerald-800 transition shadow-sm"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-700 text-white rounded-xl text-xs font-semibold hover:bg-emerald-800 transition shadow-2xs whitespace-nowrap cursor-pointer"
             >
-              <Download className="h-3.5 w-3.5" /> Export ภ.พ.30 ภาษีซื้อ
+              <Download className="h-3.5 w-3.5" />
+              <span>Export ภ.พ.30 ภาษีซื้อ</span>
             </button>
           )}
           {activeTab === 'wht' && (
             <button
+              type="button"
               onClick={handleExportRDPrep}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-700 text-white rounded-lg text-xs font-bold hover:bg-purple-800 transition shadow-sm"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-purple-700 text-white rounded-xl text-xs font-semibold hover:bg-purple-800 transition shadow-2xs whitespace-nowrap cursor-pointer"
             >
-              <Download className="h-3.5 w-3.5" /> ส่งออกไฟล์ยื่นแบบออนไลน์ (RD Prep TXT/CSV)
+              <Download className="h-3.5 w-3.5" />
+              <span>ส่งออก RD Prep (TXT/CSV)</span>
             </button>
           )}
           {activeTab === 'credit_notes' && (
             <button
+              type="button"
               onClick={handleExportCreditNotes}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-700 text-white rounded-lg text-xs font-bold hover:bg-rose-800 transition shadow-sm"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-rose-700 text-white rounded-xl text-xs font-semibold hover:bg-rose-800 transition shadow-2xs whitespace-nowrap cursor-pointer"
             >
-              <Download className="h-3.5 w-3.5" /> Export รายงานใบลดหนี้ (CN)
+              <Download className="h-3.5 w-3.5" />
+              <span>Export ใบลดหนี้ (CN)</span>
             </button>
           )}
         </div>

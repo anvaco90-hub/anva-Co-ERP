@@ -202,8 +202,6 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
         is_asset: isAsset,
         status: expStatus,
         accounting_status: accStatus,
-        attachment_url: uploadedAttachmentUrl || null,
-        receipt_url: uploadedAttachmentUrl || null,
       }
 
       let expData = null
@@ -326,9 +324,7 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
             payment_date: expenseDate,
             company_bank_account: companyBankAccount,
             slip_reference_no: companyBankSlipRef || uploadedAttachmentUrl || null,
-            attachment_url: uploadedAttachmentUrl || null,
-            attachment_name: attachedFile?.name || null,
-            notes: `จ่ายค่าใช้จ่าย ${expenseNo}: ${description.trim()}`,
+            notes: `จ่ายค่าใช้จ่าย ${expenseNo}: ${description.trim()}${attachedFile?.name ? ` [ไฟล์แนบ: ${attachedFile.name}]` : ''}`,
             journal_entry_id: currentJvId || null,
           }
           await supabase.from('payment_transactions').insert(ptPayload)
@@ -429,17 +425,19 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
                     onChange={(e) => setNewCatName(e.target.value)}
                     className="flex-1 min-w-[200px] px-2.5 py-1.5 border border-amber-300 rounded-lg text-xs bg-white text-slate-900"
                   />
-                  <select
-                    value={newCatAccount}
-                    onChange={(e) => setNewCatAccount(e.target.value)}
-                    className="px-2.5 py-1.5 border border-amber-300 rounded-lg text-xs bg-white text-slate-900"
-                  >
-                    {EXPENSE_ACCOUNTS.map((acc) => (
-                      <option key={acc.code} value={acc.code}>
-                        {acc.code} - {acc.name}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="min-w-[240px]">
+                    <SearchableSelect
+                      value={newCatAccount}
+                      onChange={(val) => setNewCatAccount(val)}
+                      size="sm"
+                      options={EXPENSE_ACCOUNTS.map((acc) => ({
+                        value: acc.code,
+                        label: acc.name,
+                        badge: acc.code,
+                        keywords: `${acc.code} ${acc.name}`,
+                      }))}
+                    />
+                  </div>
                   <button
                     type="button"
                     onClick={() => {

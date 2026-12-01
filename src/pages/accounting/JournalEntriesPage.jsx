@@ -262,21 +262,24 @@ export default function JournalEntriesPage() {
           </div>
 
           {/* Type Filter */}
-          <select
-            value={refTypeFilter}
-            onChange={(e) => setRefTypeFilter(e.target.value)}
-            className="px-2.5 py-1.5 text-xs border border-steel-200 rounded-lg bg-white font-medium text-steel-700"
-          >
-            <option value="ALL">ประเภทเอกสาร: ทั้งหมด</option>
-            <option value="INV">INV - ขายและลูกหนี้</option>
-            <option value="RI">RI - รับวัสดุเข้าสโตร์</option>
-            <option value="ISS">ISS - เบิกวัสดุเข้าโครงการ/หน้างาน</option>
-            <option value="ADJ">ADJ - คืนวัสดุ/ปรับปรุงสต็อก</option>
-            <option value="EXP">EXP - ค่าใช้จ่าย</option>
-            <option value="RC">RC - รับชำระเงิน</option>
-            <option value="PAY">PAY - จ่ายชำระเงิน</option>
-            <option value="MANUAL">MANUAL - ปรับปรุงทั่วไป</option>
-          </select>
+          <div className="min-w-[220px]">
+            <SearchableSelect
+              value={refTypeFilter}
+              onChange={(val) => setRefTypeFilter(val)}
+              size="sm"
+              options={[
+                { value: 'ALL', label: 'ประเภทเอกสาร: ทั้งหมด' },
+                { value: 'INV', label: 'INV - ขายและลูกหนี้', badge: 'INV' },
+                { value: 'RI', label: 'RI - รับวัสดุเข้าสโตร์', badge: 'RI' },
+                { value: 'ISS', label: 'ISS - เบิกวัสดุเข้าโครงการ/หน้างาน', badge: 'ISS' },
+                { value: 'ADJ', label: 'ADJ - คืนวัสดุ/ปรับปรุงสต็อก', badge: 'ADJ' },
+                { value: 'EXP', label: 'EXP - ค่าใช้จ่าย', badge: 'EXP' },
+                { value: 'RC', label: 'RC - รับชำระเงิน', badge: 'RC' },
+                { value: 'PAY', label: 'PAY - จ่ายชำระเงิน', badge: 'PAY' },
+                { value: 'MANUAL', label: 'MANUAL - ปรับปรุงทั่วไป', badge: 'MANUAL' },
+              ]}
+            />
+          </div>
         </div>
 
         <button

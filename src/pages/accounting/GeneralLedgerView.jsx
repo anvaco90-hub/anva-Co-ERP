@@ -1,6 +1,7 @@
 import { useState, useEffect, Fragment } from 'react'
 import { supabase } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
+import SearchableSelect from '../../components/SearchableSelect'
 
 export default function GeneralLedgerView() {
   const [subTab, setSubTab] = useState('journals') // 'journals' | 'coa'
@@ -124,22 +125,23 @@ export default function GeneralLedgerView() {
         </div>
 
         {subTab === 'journals' && (
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-steel-500 font-medium">ประเภทเอกสาร:</span>
-            <select
+          <div className="flex items-center gap-2 min-w-[240px]">
+            <span className="text-xs text-steel-500 font-medium shrink-0">ประเภทเอกสาร:</span>
+            <SearchableSelect
               value={filterType}
-              onChange={(e) => setFilterType(e.target.value)}
-              className="px-2.5 py-1 text-xs border border-steel-200 rounded-lg text-steel-700 bg-white"
-            >
-              <option value="ALL">ทั้งหมด (All)</option>
-              <option value="INV">INV - ใบแจ้งหนี้/ขาย</option>
-              <option value="RI">RI - ใบรับของเข้าคลัง</option>
-              <option value="ISS">ISS - เบิกวัสดุเข้าหน้างาน/โครงการ</option>
-              <option value="ADJ">ADJ - คืนวัสดุ/ปรับปรุงสต็อก</option>
-              <option value="EXP">EXP - ค่าใช้จ่าย</option>
-              <option value="RC">RC - ใบเสร็จรับเงิน</option>
-              <option value="PAY">PAY - ใบสำคัญจ่าย</option>
-            </select>
+              onChange={(val) => setFilterType(val)}
+              size="sm"
+              options={[
+                { value: 'ALL', label: 'ทั้งหมด (All)' },
+                { value: 'INV', label: 'INV - ใบแจ้งหนี้/ขาย', badge: 'INV' },
+                { value: 'RI', label: 'RI - ใบรับของเข้าคลัง', badge: 'RI' },
+                { value: 'ISS', label: 'ISS - เบิกวัสดุเข้าหน้างาน/โครงการ', badge: 'ISS' },
+                { value: 'ADJ', label: 'ADJ - คืนวัสดุ/ปรับปรุงสต็อก', badge: 'ADJ' },
+                { value: 'EXP', label: 'EXP - ค่าใช้จ่าย', badge: 'EXP' },
+                { value: 'RC', label: 'RC - ใบเสร็จรับเงิน', badge: 'RC' },
+                { value: 'PAY', label: 'PAY - ใบสำคัญจ่าย', badge: 'PAY' },
+              ]}
+            />
           </div>
         )}
       </div>
