@@ -123,7 +123,7 @@ export default function SourceItemsBreakdown({
 
         if (resolvedInvId) {
           const { data: inv, error: invErr } = await supabase
-            .from('ar_invoices')
+            .from('sales_invoices')
             .select('id, invoice_no, quotation_id, subtotal, vat_amount, total_amount, notes')
             .eq('id', resolvedInvId)
             .maybeSingle()
