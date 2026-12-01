@@ -113,6 +113,25 @@ export default function Layout() {
     }
   }
 
+  const handleSmartBack = () => {
+    const searchParams = new URLSearchParams(location.search)
+    const fromQt = searchParams.get('from_qt')
+    if (fromQt) {
+      navigate(`/quotations/${fromQt}`)
+      return
+    }
+    if (location.state?.fromQuotationId) {
+      navigate(`/quotations/${location.state.fromQuotationId}`)
+      return
+    }
+    if (window.history.state && window.history.state.idx > 0) {
+      navigate(-1)
+    } else {
+      const locInfo = getLocationBreadcrumb(location.pathname, location.search)
+      navigate(locInfo.modulePath || '/')
+    }
+  }
+
   return (
     <div className="min-h-screen md:flex bg-[#F8FAFC] dark:bg-[#0B0F19] text-slate-900 dark:text-slate-100 transition-colors duration-200">
       {/* Mobile Top Header */}
@@ -315,7 +334,7 @@ export default function Layout() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => navigate(-1)}
+                onClick={handleSmartBack}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-600 dark:border-amber-500/40 bg-emerald-600 dark:bg-slate-800 hover:bg-emerald-700 dark:hover:bg-slate-700 px-3.5 py-1.5 text-xs font-bold text-white dark:text-amber-400 shadow-xs shadow-emerald-600/20 transition cursor-pointer active:scale-95"
                 title="ย้อนกลับไปหน้าก่อนหน้า (คลิกได้ตลอดเวลา)"
               >
@@ -335,8 +354,24 @@ export default function Layout() {
 
               {(() => {
                 const locInfo = getLocationBreadcrumb(location.pathname, location.search)
+                const searchParams = new URLSearchParams(location.search)
+                const fromQtId = searchParams.get('from_qt') || location.state?.fromQuotationId
+                const fromQtNo = searchParams.get('from_qt_no') || location.state?.fromQuotationNo
+
                 return (
                   <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-50/70 dark:bg-slate-800/90 border border-emerald-100 dark:border-slate-700 text-xs">
+                    {fromQtId && (
+                      <>
+                        <Link
+                          to={`/quotations/${fromQtId}`}
+                          className="font-bold text-amber-700 dark:text-amber-400 hover:underline flex items-center gap-1"
+                          title="คลิกเพื่อกลับไปที่ใบเสนอราคางานขาย"
+                        >
+                          <span>{fromQtNo || 'QT งานขาย'}</span>
+                        </Link>
+                        <ChevronRight className="h-3.5 w-3.5 text-amber-500/70 dark:text-slate-500" />
+                      </>
+                    )}
                     <Link
                       to={locInfo.modulePath || '/'}
                       className="font-semibold text-slate-700 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-400 transition hidden md:inline hover:underline"

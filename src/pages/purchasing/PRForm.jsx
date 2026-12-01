@@ -401,7 +401,17 @@ export default function PRForm() {
     <div className="max-w-5xl mx-auto space-y-5 pb-12">
       {/* แถบนำทางและหัวเรื่อง */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {(params.get('quotation_id') || params.get('from_qt')) && (
+            <Link
+              to={`/quotations/${params.get('quotation_id') || params.get('from_qt')}`}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 text-amber-900 dark:text-amber-200 px-3.5 py-1.5 text-xs font-bold shadow-2xs transition"
+              title="กลับไปยังใบเสนอราคางานขาย"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+              <span>← กลับใบเสนอราคา ({params.get('from_qt_no') || 'QT'})</span>
+            </Link>
+          )}
           <Link
             to={id ? `/purchasing/pr/${id}` : '/purchasing?tab=pr'}
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-2xs transition"

@@ -110,6 +110,19 @@ export default function IssueDetailModal({ record, onClose }) {
                     </span>
                   </>
                 )}
+                {(() => {
+                  const qMatch = (record.notes || record.reason || '').match(/QT-[A-Z0-9-]+/)
+                  if (!qMatch) return null
+                  return (
+                    <>
+                      <span>·</span>
+                      <span className="flex items-center gap-1 text-amber-300 font-medium">
+                        <FileText className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                        <span>ใบเสนอราคา: <strong className="text-amber-200 font-mono">{qMatch[0]}</strong></span>
+                      </span>
+                    </>
+                  )
+                })()}
               </div>
             </div>
           </div>

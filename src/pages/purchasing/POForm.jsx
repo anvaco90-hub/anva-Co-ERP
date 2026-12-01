@@ -904,7 +904,17 @@ export default function POForm() {
 
       {/* แถบนำทางและหัวเรื่องหน้าฟอร์ม */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {(params.get('quotation_id') || params.get('from_qt') || salesQuotationId) && (
+            <Link
+              to={`/quotations/${params.get('quotation_id') || params.get('from_qt') || salesQuotationId}`}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 text-amber-900 dark:text-amber-200 px-3.5 py-1.5 text-xs font-bold shadow-2xs transition"
+              title="กลับไปยังใบเสนอราคางานขาย"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+              <span>← กลับใบเสนอราคา ({params.get('from_qt_no') || salesQuotationNo || 'QT'})</span>
+            </Link>
+          )}
           <Link
             to="/purchasing?tab=po"
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-2xs transition"
