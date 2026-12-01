@@ -32,6 +32,7 @@ export default function GeneralLedgerView() {
             )
           `)
           .order('entry_date', { ascending: false })
+          .order('created_at', { ascending: false })
           .order('entry_no', { ascending: false }),
         supabase
           .from('chart_of_accounts')

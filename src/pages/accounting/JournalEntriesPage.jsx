@@ -51,6 +51,7 @@ export default function JournalEntriesPage() {
             )
           `)
           .order('entry_date', { ascending: false })
+          .order('created_at', { ascending: false })
           .order('entry_no', { ascending: false }),
         supabase.from('chart_of_accounts').select('*').eq('is_active', true).order('account_code'),
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),

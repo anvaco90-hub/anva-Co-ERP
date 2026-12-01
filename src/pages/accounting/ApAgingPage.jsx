@@ -41,7 +41,7 @@ export default function ApAgingPage() {
         supabase
           .from('accounts_payable')
           .select('*, vendors(id, vendor_code, vendor_name, tax_id), purchase_orders(id, po_no, project_id, projects(id, project_code, project_name))')
-          .order('due_date', { ascending: true }),
+          .order('created_at', { ascending: false }),
         fetchUnifiedVendors().catch(() => []),
       ]).then(([rawApRes, unifiedVnds]) => {
         const vndList = unifiedVnds || []

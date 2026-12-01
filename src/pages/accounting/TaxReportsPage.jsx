@@ -59,7 +59,8 @@ export default function TaxReportsPage() {
         .select('*')
         .eq('tax_year', selectedYear)
         .eq('tax_month', selectedMonth)
-        .order('document_date', { ascending: true })
+        .order('document_date', { ascending: false })
+        .order('created_at', { ascending: false })
 
       if (taxErr) {
         console.warn('Cannot load tax_records:', taxErr)
@@ -78,7 +79,8 @@ export default function TaxReportsPage() {
         .select('*, sales_invoices(invoice_no)')
         .gte('issue_date', startIso)
         .lte('issue_date', endIso)
-        .order('issue_date', { ascending: true })
+        .order('issue_date', { ascending: false })
+        .order('created_at', { ascending: false })
         .then((res) => (res.error ? [] : res.data || []))
         .catch(() => [])
 
