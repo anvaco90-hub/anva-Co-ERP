@@ -310,25 +310,25 @@ export default function IssueForm() {
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-12 font-sans text-slate-800 dark:text-slate-100">
       {/* 1. Header Banner */}
-      <div className="rounded-2xl bg-[#0f172a] p-5 sm:p-6 text-white shadow-sm border border-slate-800">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-2xs">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-start gap-3.5">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-400/25 text-emerald-300 shrink-0 mt-0.5">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 shrink-0 mt-0.5">
               <Boxes className="h-5 w-5" />
             </div>
             <div className="space-y-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/25 font-mono font-bold px-2.5 py-0.5 text-[10px] uppercase tracking-wider">
+                <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-mono font-bold px-2.5 py-0.5 text-[10px] uppercase tracking-wider">
                   STOCK ISSUE
                 </span>
-                <span className="text-xs text-slate-400">
+                <span className="text-xs text-slate-500 dark:text-slate-400">
                   เบิกพัสดุออกจากคลังเพื่อไปใช้งานจริง (จำนวนเต็ม int)
                 </span>
               </div>
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
                 เบิกของ (Material Requisition)
               </h1>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 หยิบของไปใช้งานที่โครงการ ออฟฟิศ หรือหน้างาน ระบบจะตัดยอดคงคลังทันที
               </p>
             </div>

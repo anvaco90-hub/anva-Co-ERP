@@ -1004,19 +1004,19 @@ export default function StockList() {
         /* Table View Mode                                                      */
         /* -------------------------------------------------------------------- */
         <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-          <table className="w-full text-xs sm:text-sm border-collapse">
+          <table className="table-auto w-full text-xs sm:text-sm border-collapse">
             <thead>
               <tr className="border-b-2 border-slate-300 dark:border-slate-700 bg-slate-100/90 dark:bg-slate-800 text-left text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider">
-                <th className="py-3.5 pl-4 border-r border-slate-200/70 dark:border-slate-700/60">รหัสพัสดุ</th>
-                <th className="py-3.5 px-3 border-r border-slate-200/70 dark:border-slate-700/60">รูปภาพ</th>
-                <th className="py-3.5 px-3.5 min-w-[220px] border-r border-slate-200/70 dark:border-slate-700/60">ชื่อวัสดุ / อุปกรณ์</th>
-                <th className="py-3.5 px-3 text-right border-r border-slate-200/70 dark:border-slate-700/60">คงเหลือในคลัง</th>
-                <th className="py-3.5 px-2.5 text-center border-r border-slate-200/70 dark:border-slate-700/60">หน่วย</th>
-                <th className="py-3.5 px-3 border-r border-slate-200/70 dark:border-slate-700/60">หมวดหมู่</th>
-                <th className="py-3.5 px-3 text-right border-r border-slate-200/70 dark:border-slate-700/60">ราคาเฉลี่ย</th>
-                <th className="py-3.5 px-3 text-right border-r border-slate-200/70 dark:border-slate-700/60">มูลค่ารวม</th>
-                <th className="py-3.5 px-3 text-right border-r border-slate-200/70 dark:border-slate-700/60">จุดเตือน</th>
-                <th className="py-3.5 text-center pr-4">จัดการด่วน</th>
+                <th className="py-3.5 pl-4 pr-3 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">รหัสพัสดุ</th>
+                <th className="py-3.5 px-3 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">รูปภาพ</th>
+                <th className="py-3.5 px-3.5 min-w-[200px] border-r border-slate-200/70 dark:border-slate-700/60">ชื่อวัสดุ / อุปกรณ์</th>
+                <th className="py-3.5 px-3 text-right whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">คงเหลือในคลัง</th>
+                <th className="py-3.5 px-2.5 text-center whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">หน่วย</th>
+                <th className="py-3.5 px-3 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">หมวดหมู่</th>
+                <th className="py-3.5 px-3 text-right whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">ราคาเฉลี่ย</th>
+                <th className="py-3.5 px-3 text-right whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">มูลค่ารวม</th>
+                <th className="py-3.5 px-3 text-right whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">จุดเตือน</th>
+                <th className="py-3.5 text-center pr-4 whitespace-nowrap">จัดการด่วน</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
