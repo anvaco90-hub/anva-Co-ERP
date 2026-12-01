@@ -3,6 +3,7 @@ import { X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
 import SearchableSelect from '../../components/SearchableSelect'
+import SourceItemsBreakdown from '../../components/accounting/SourceItemsBreakdown'
 
 export default function GeneralLedgerView() {
   const [subTab, setSubTab] = useState('journals') // 'journals' | 'coa'
@@ -462,6 +463,11 @@ export default function GeneralLedgerView() {
                     </tbody>
                   </table>
                 </div>
+                <SourceItemsBreakdown
+                  sourceType={selectedEntry.reference_type}
+                  sourceId={selectedEntry.reference_id}
+                  title="ที่มาของยอดเงิน (รายการสินค้า / ค่าใช้จ่ายต้นทาง)"
+                />
               </div>
               <div className="flex justify-end border-t border-slate-200 bg-slate-50 px-5 py-3">
                 <button

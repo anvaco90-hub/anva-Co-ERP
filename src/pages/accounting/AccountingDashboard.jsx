@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
 import PaymentActionModal from '../../components/PaymentActionModal'
+import SourceItemsBreakdown from '../../components/accounting/SourceItemsBreakdown'
 import ExpenseFormModal from './ExpenseFormModal'
 import GeneralLedgerView from './GeneralLedgerView'
 
@@ -656,15 +657,24 @@ export default function AccountingDashboard() {
               {selectedDetail.type === 'ap' && (() => {
                 const item = selectedDetail.data
                 return (
-                  <div className="grid grid-cols-2 gap-3">
-                    <div><span className="text-slate-400 block">ผู้จำหน่าย / คู่ค้า</span><span className="font-semibold text-slate-800">{item.vendor_name}</span></div>
-                    <div><span className="text-slate-400 block">เลขที่ใบกำกับ / PO</span><span className="font-mono font-semibold text-slate-800">{item.invoice_no || item.po_no || '-'}</span></div>
-                    <div><span className="text-slate-400 block">วันครบกำหนดจ่าย</span><span className="font-mono font-bold text-slate-800">{item.due_date}</span></div>
-                    <div><span className="text-slate-400 block">เครดิตเทอม</span><span className="font-sans tabular-nums text-slate-800">{item.credit_days || 30} วัน</span></div>
-                    <div><span className="text-slate-400 block">ยอดหนี้สุทธิ</span><span className="font-sans tabular-nums font-semibold text-slate-800">{baht(item.total_debt)} บาท</span></div>
-                    <div><span className="text-slate-400 block">จ่ายแล้ว</span><span className="font-sans tabular-nums font-semibold text-emerald-700">{baht(item.paid_amount || 0)} บาท</span></div>
-                    <div><span className="text-slate-400 block">ยอดคงค้าง</span><span className="font-sans tabular-nums font-bold text-base text-rose-600">{baht(item.remaining_amount)} บาท</span></div>
-                    <div><span className="text-slate-400 block">สถานะนัดจ่าย</span>{getDueBadge(item.due_date, item.remaining_amount)}</div>
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div><span className="text-slate-400 block">ผู้จำหน่าย / คู่ค้า</span><span className="font-semibold text-slate-800">{item.vendor_name}</span></div>
+                      <div><span className="text-slate-400 block">เลขที่ใบกำกับ / PO</span><span className="font-mono font-semibold text-slate-800">{item.invoice_no || item.po_no || '-'}</span></div>
+                      <div><span className="text-slate-400 block">วันครบกำหนดจ่าย</span><span className="font-mono font-bold text-slate-800">{item.due_date}</span></div>
+                      <div><span className="text-slate-400 block">เครดิตเทอม</span><span className="font-sans tabular-nums text-slate-800">{item.credit_days || 30} วัน</span></div>
+                      <div><span className="text-slate-400 block">ยอดหนี้สุทธิ</span><span className="font-sans tabular-nums font-semibold text-slate-800">{baht(item.total_debt)} บาท</span></div>
+                      <div><span className="text-slate-400 block">จ่ายแล้ว</span><span className="font-sans tabular-nums font-semibold text-emerald-700">{baht(item.paid_amount || 0)} บาท</span></div>
+                      <div><span className="text-slate-400 block">ยอดคงค้าง</span><span className="font-sans tabular-nums font-bold text-base text-rose-600">{baht(item.remaining_amount)} บาท</span></div>
+                      <div><span className="text-slate-400 block">สถานะนัดจ่าย</span>{getDueBadge(item.due_date, item.remaining_amount)}</div>
+                    </div>
+                    {item.po_id && (
+                      <SourceItemsBreakdown
+                        sourceType="PO"
+                        poId={item.po_id}
+                        title={`รายการสินค้าที่สั่งซื้อ (${item.po_no || 'PO'})`}
+                      />
+                    )}
                   </div>
                 )
               })()}

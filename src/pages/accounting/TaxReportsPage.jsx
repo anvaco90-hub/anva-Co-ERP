@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { formatBaht, formatThaiDate, exportToCSV, exportRDPrepWHT } from '../../lib/accounting'
 import SearchableSelect from '../../components/SearchableSelect'
+import SourceItemsBreakdown from '../../components/accounting/SourceItemsBreakdown'
 import {
   FileText, Calendar, Filter, Download, Printer, RefreshCw,
   Building2, Percent, CheckCircle2, Search, ArrowUpDown, Eye, X, ExternalLink
@@ -1147,6 +1148,16 @@ function TaxRecordDetailModal({ row, onClose }) {
               </span>
             </div>
           </div>
+
+          {/* Source Line Items Breakdown */}
+          <SourceItemsBreakdown
+            sourceType={row.reference_type}
+            sourceId={row.reference_id}
+            poId={row.po_id}
+            invoiceId={row.invoice_id}
+            expenseId={row.expense_id}
+            title="ที่มาของฐานภาษี (รายละเอียดสินค้า / ค่าใช้จ่าย)"
+          />
 
           {row.isCreditNote && (
             <div className="p-3.5 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50/70 dark:bg-rose-950/30 text-xs space-y-1">

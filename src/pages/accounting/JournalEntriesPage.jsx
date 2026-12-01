@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { formatBaht, formatThaiDate, thaiBahtText, getThaiDigitScale } from '../../lib/accounting'
 import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
+import SourceItemsBreakdown from '../../components/accounting/SourceItemsBreakdown'
 import Pagination from '../../components/Pagination'
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
@@ -705,6 +706,13 @@ export default function JournalEntriesPage() {
                   {entry.description || '-'}
                 </div>
               </div>
+
+              {/* Source Document Items Breakdown */}
+              <SourceItemsBreakdown
+                sourceType={entry.reference_type}
+                sourceId={entry.reference_id}
+                title="ที่มาของยอดเงิน (รายการสินค้า / ค่าใช้จ่ายต้นทาง)"
+              />
 
               {/* Double Entry Lines Table */}
               <div className="rounded-xl border border-steel-200 dark:border-slate-800 overflow-hidden shadow-2xs">

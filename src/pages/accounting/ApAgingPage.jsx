@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import SearchableSelect from '../../components/SearchableSelect'
+import SourceItemsBreakdown from '../../components/accounting/SourceItemsBreakdown'
 import { fetchUnifiedVendors, buildEntityLookupMap } from '../../lib/contactsSync'
 import { formatBaht, formatThaiDate, calculateAging, exportToCSV } from '../../lib/accounting'
 import {
@@ -761,6 +762,15 @@ function ApDetailModal({ row, onClose }) {
               </div>
             </div>
           </div>
+
+          {/* Source PO Items Breakdown */}
+          {row.po_id && (
+            <SourceItemsBreakdown
+              sourceType="PO"
+              poId={row.po_id}
+              title={`รายการสินค้าที่สั่งซื้อตาม PO (${row.po_no || row.doc_no})`}
+            />
+          )}
         </div>
 
         {/* Modal Footer */}
