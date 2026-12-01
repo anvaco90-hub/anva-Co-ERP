@@ -1,9 +1,15 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
 import { uploadFile } from '../../lib/files'
+import {
+  createDefaultAccountingDateFilter,
+  matchesAccountingDateFilter,
+  formatAccountingDateFilterLabel,
+} from '../../lib/accountingDateFilter'
+import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import ExpenseFormModal from './ExpenseFormModal'
 import Pagination from '../../components/Pagination'
 import SearchableSelect from '../../components/SearchableSelect'
@@ -30,6 +36,11 @@ import {
 } from 'lucide-react'
 
 export default function ExpensesPage() {
+  const outletCtx = useOutletContext() || {}
+  const [localDateFilter, setLocalDateFilter] = useState(createDefaultAccountingDateFilter)
+  const dateFilter = outletCtx.dateFilter || localDateFilter
+  const setDateFilter = outletCtx.setDateFilter || setLocalDateFilter
+
   const [expenses, setExpenses] = useState([])
   const [projects, setProjects] = useState([])
   const [vendors, setVendors] = useState([])
@@ -40,12 +51,15 @@ export default function ExpensesPage() {
   const [docViewMode, setDocViewMode] = useState('business') // 'business' | 'accounting'
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all') // 'all' | 'pending_reimburse' | 'paid' | 'pending'
+  const [expenseScopeFilter, setExpenseScopeFilter] = useState('all') // 'all' | 'internal' | 'project'
+  const [internalSubFilter, setInternalSubFilter] = useState('all') // 'all' | 'water' | 'electric' | 'repair' | 'internet' | 'other'
   const [selectedProject, setSelectedProject] = useState('all')
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(15) // 10 | 15 | 30 | 50
 
   // Modals
   const [showCreateModal, setShowCreateModal] = useState(false)
+  const [createInternalMode, setCreateInternalMode] = useState(false)
   const [selectedExpenseDetail, setSelectedExpenseDetail] = useState(null)
   const [reimburseTarget, setReimburseTarget] = useState(null)
   const [reimburseBank, setReimburseBank] = useState('1110-02')
@@ -219,8 +233,36 @@ export default function ExpensesPage() {
     }
   }
 
+  const matchesInternalSubFilter = (exp, subKey) => {
+    if (subKey === 'all') return true
+    const desc = (exp.description || '').toLowerCase()
+    if (subKey === 'water') return desc.includes('น้ำประปา') || desc.includes('ค่าน้ำ')
+    if (subKey === 'electric') return desc.includes('ไฟฟ้า') || desc.includes('ค่าไฟ')
+    if (subKey === 'repair') return exp.account_code === '5260-01' || desc.includes('ซ่อม') || desc.includes('บำรุง')
+    if (subKey === 'internet') return desc.includes('อินเทอร์เน็ต') || desc.includes('เน็ต') || desc.includes('โทรศัพท์')
+    if (subKey === 'other') {
+      const isKnown =
+        desc.includes('น้ำประปา') ||
+        desc.includes('ค่าน้ำ') ||
+        desc.includes('ไฟฟ้า') ||
+        desc.includes('ค่าไฟ') ||
+        exp.account_code === '5260-01' ||
+        desc.includes('ซ่อม') ||
+        desc.includes('บำรุง') ||
+        desc.includes('อินเทอร์เน็ต') ||
+        desc.includes('เน็ต') ||
+        desc.includes('โทรศัพท์')
+      return !isKnown
+    }
+    return true
+  }
+
   // ตัวกรองรายการ
   const filteredExpenses = expenses.filter((e) => {
+    if (!matchesAccountingDateFilter(e.expense_date, dateFilter)) return false
+    if (expenseScopeFilter === 'internal' && e.project_id) return false
+    if (expenseScopeFilter === 'project' && !e.project_id) return false
+    if (expenseScopeFilter === 'internal' && !matchesInternalSubFilter(e, internalSubFilter)) return false
     if (selectedProject !== 'all' && e.project_id !== selectedProject) return false
 
     if (statusFilter === 'pending_reimburse') {
@@ -246,7 +288,159 @@ export default function ExpensesPage() {
   // รีเซ็ตหน้ากลับไปหน้าที่ 1 เมื่อตัวกรองหรือคำค้นหาเปลี่ยน
   useEffect(() => {
     setCurrentPage(1)
-  }, [search, statusFilter, selectedProject])
+  }, [search, statusFilter, selectedProject, dateFilter, expenseScopeFilter, internalSubFilter])
+
+  const escHtml = (val) =>
+    String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+
+  const handlePrintExpensesReport = () => {
+    const win = window.open('', '_blank', 'width=1024,height=760')
+    if (!win) return
+    const scopeTitle =
+      expenseScopeFilter === 'internal'
+        ? 'รายงานค่าใช้จ่ายภายในบริษัท (ไม่ผ่านจัดซื้อ)'
+        : expenseScopeFilter === 'project'
+        ? 'รายงานค่าใช้จ่ายโครงการ'
+        : 'รายงานค่าใช้จ่ายบริษัททั้งหมด'
+    const periodLabel = formatAccountingDateFilterLabel(dateFilter)
+    const sumSubtotal = filteredExpenses.reduce((s, e) => s + Number(e.subtotal || 0), 0)
+    const sumVat = filteredExpenses.reduce((s, e) => s + Number(e.vat_amount || 0), 0)
+    const sumTotal = filteredExpenses.reduce((s, e) => s + Number(e.total_amount || 0), 0)
+
+    const rowsHtml = filteredExpenses
+      .map(
+        (r, i) => `
+        <tr>
+          <td style="text-align:center;">${i + 1}</td>
+          <td>${escHtml(r.expense_date)}</td>
+          <td style="font-weight:bold;">${escHtml(r.expense_no)}</td>
+          <td>${escHtml(r.description || '-')}</td>
+          <td>${escHtml(r.projects ? `[${r.projects.project_code}] ${r.projects.project_name || ''}` : 'ส่วนกลางบริษัท')}</td>
+          <td>${escHtml(r.advance_payer_name || r.vendors?.vendor_name || r.payment_method || '-')}</td>
+          <td style="text-align:right;">${baht(r.subtotal || 0)}</td>
+          <td style="text-align:right;">${baht(r.vat_amount || 0)}</td>
+          <td style="text-align:right;font-weight:bold;">${baht(r.total_amount || 0)}</td>
+        </tr>`
+      )
+      .join('')
+
+    win.document.write(`<!doctype html>
+<html lang="th"><head><meta charset="utf-8" /><title>${scopeTitle}</title>
+<style>
+  body { font-family: 'Sarabun', 'Prompt', sans-serif; color: #0f172a; padding: 24px; font-size: 12px; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .meta { font-size: 11px; color: #475569; margin-bottom: 14px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  th, td { border: 1px solid #cbd5e1; padding: 6px 8px; vertical-align: top; }
+  th { background: #f1f5f9; font-weight: bold; text-align: left; font-size: 11px; }
+  tfoot td { background: #f8fafc; font-weight: bold; }
+  .sigs { display: flex; justify-content: space-between; margin-top: 40px; text-align: center; font-size: 11px; }
+  .sig-box { width: 28%; border-top: 1px solid #64748b; padding-top: 6px; }
+  @media print { body { padding: 0; } }
+</style></head><body>
+  <h1>บริษัท อันวาแอนด์โค จำกัด (ANVA &amp; CO.)</h1>
+  <div class="meta"><strong>${scopeTitle}</strong> · ช่วงเวลา: ${escHtml(periodLabel)} · จำนวน ${filteredExpenses.length} รายการ</div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:32px;text-align:center;">#</th>
+        <th style="width:82px;">วันที่</th>
+        <th style="width:110px;">เลขที่เอกสาร</th>
+        <th>รายละเอียดรายการ</th>
+        <th style="width:130px;">หน่วยงาน / โครงการ</th>
+        <th style="width:120px;">ผู้รับเงิน / แหล่งจ่าย</th>
+        <th style="width:85px;text-align:right;">ก่อน VAT</th>
+        <th style="width:75px;text-align:right;">VAT 7%</th>
+        <th style="width:95px;text-align:right;">รวมสุทธิ</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml || '<tr><td colspan="9" style="text-align:center;">ไม่มีรายการ</td></tr>'}</tbody>
+    <tfoot>
+      <tr>
+        <td colspan="6" style="text-align:right;">รวมทั้งสิ้น (${filteredExpenses.length} รายการ)</td>
+        <td style="text-align:right;">${baht(sumSubtotal)}</td>
+        <td style="text-align:right;">${baht(sumVat)}</td>
+        <td style="text-align:right;">${baht(sumTotal)} บาท</td>
+      </tr>
+    </tfoot>
+  </table>
+  <div class="sigs">
+    <div class="sig-box">ผู้จัดทำ / ผู้เบิกจ่าย</div>
+    <div class="sig-box">ผู้ตรวจสอบ (ฝ่ายบัญชี)</div>
+    <div class="sig-box">ผู้อนุมัติ</div>
+  </div>
+</body></html>`)
+    win.document.close()
+    win.focus()
+    setTimeout(() => win.print(), 250)
+  }
+
+  const handlePrintSingleExpense = (row) => {
+    if (!row) return
+    const win = window.open('', '_blank', 'width=840,height=700')
+    if (!win) return
+    win.document.write(`<!doctype html>
+<html lang="th"><head><meta charset="utf-8" /><title>ใบสำคัญจ่าย ${escHtml(row.expense_no)}</title>
+<style>
+  body { font-family: 'Sarabun', 'Prompt', sans-serif; color: #0f172a; padding: 28px; font-size: 13px; }
+  .head { display: flex; justify-content: space-between; border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 16px; }
+  h1 { font-size: 18px; margin: 0; }
+  .badge { font-size: 12px; font-weight: bold; border: 1px solid #0f172a; padding: 4px 10px; border-radius: 6px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; background: #f8fafc; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  th, td { border: 1px solid #cbd5e1; padding: 8px 10px; }
+  th { background: #f1f5f9; text-align: left; }
+  .sigs { display: flex; justify-content: space-between; margin-top: 52px; text-align: center; font-size: 12px; }
+  .sig-box { width: 28%; border-top: 1px solid #475569; padding-top: 6px; }
+</style></head><body>
+  <div class="head">
+    <div>
+      <h1>บริษัท อันวาแอนด์โค จำกัด (ANVA &amp; CO.)</h1>
+      <div>ใบสำคัญจ่าย / ใบเบิกค่าใช้จ่าย (${row.project_id ? 'ค่าใช้จ่ายโครงการ' : 'ค่าใช้จ่ายภายในบริษัท'})</div>
+    </div>
+    <div class="badge">${escHtml(row.expense_no)}</div>
+  </div>
+  <div class="grid">
+    <div><strong>วันที่เอกสาร:</strong> ${escHtml(row.expense_date)}</div>
+    <div><strong>สถานะ:</strong> ${escHtml(row.status)}</div>
+    <div><strong>หน่วยงาน / โครงการ:</strong> ${escHtml(row.projects ? `[${row.projects.project_code}] ${row.projects.project_name || ''}` : 'ส่วนกลางบริษัท (ไม่ผ่านจัดซื้อ)')}</div>
+    <div><strong>รหัสบัญชี:</strong> ${escHtml(row.account_code || '-')}</div>
+    <div><strong>ผู้รับเงิน / ผู้สำรองจ่าย:</strong> ${escHtml(row.advance_payer_name || row.vendors?.vendor_name || '-')}</div>
+    <div><strong>วิธีชำระ:</strong> ${escHtml(row.payment_method || '-')}</div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>รายละเอียดค่าใช้จ่าย</th>
+        <th style="width:120px;text-align:right;">ยอดก่อน VAT</th>
+        <th style="width:100px;text-align:right;">VAT 7%</th>
+        <th style="width:110px;text-align:right;">หัก ณ ที่จ่าย</th>
+        <th style="width:130px;text-align:right;">รวมสุทธิ</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>${escHtml(row.description || '-')}</td>
+        <td style="text-align:right;">${baht(row.subtotal || 0)}</td>
+        <td style="text-align:right;">${baht(row.vat_amount || 0)}</td>
+        <td style="text-align:right;">${baht(row.wht_amount || 0)}</td>
+        <td style="text-align:right;font-weight:bold;">${baht(row.total_amount || 0)} บาท</td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="sigs">
+    <div class="sig-box">ผู้เบิก / ผู้บันทึก<br/>วันที่ ....../....../......</div>
+    <div class="sig-box">ผู้ตรวจสอบ (บัญชี)<br/>วันที่ ....../....../......</div>
+    <div class="sig-box">ผู้อนุมัติจ่าย<br/>วันที่ ....../....../......</div>
+  </div>
+</body></html>`)
+    win.document.close()
+    win.focus()
+    setTimeout(() => win.print(), 250)
+  }
 
   // คำนวณรายการเฉพาะหน้าปัจจุบัน
   const paginatedExpenses = useMemo(() => {
@@ -264,14 +458,39 @@ export default function ExpensesPage() {
             บริหารจัดการค่าใช้จ่ายหน้างาน โครงการ EPC โซลาร์รูฟท็อป แหล่งเงินบริษัท และการเคลียร์คืนเงินสำรองจ่าย
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowCreateModal(true)}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-sky-700 px-4 py-2 text-xs font-bold text-white shadow hover:bg-sky-800 transition"
-        >
-          <Plus className="h-4 w-4" />
-          <span>บันทึกค่าใช้จ่ายใหม่ (New EXP)</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handlePrintExpensesReport}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition cursor-pointer"
+            title="พิมพ์รายงานค่าใช้จ่ายตามตัวกรองปัจจุบัน"
+          >
+            <Printer className="h-4 w-4" />
+            <span>พิมพ์รายงาน (PDF)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setCreateInternalMode(true)
+              setShowCreateModal(true)
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 px-3.5 py-2 text-xs font-bold text-slate-950 shadow-2xs transition cursor-pointer"
+          >
+            <Plus className="h-4 w-4" />
+            <span>บันทึกค่าใช้จ่ายภายใน (น้ำ/ไฟ/ซ่อม)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setCreateInternalMode(false)
+              setShowCreateModal(true)
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-sky-700 px-4 py-2 text-xs font-bold text-white shadow hover:bg-sky-800 transition cursor-pointer"
+          >
+            <Plus className="h-4 w-4" />
+            <span>บันทึกค่าใช้จ่ายใหม่ (New EXP)</span>
+          </button>
+        </div>
       </div>
 
       {/* KPI Cards */}
@@ -396,6 +615,68 @@ export default function ExpensesPage() {
               size="sm"
             />
           </div>
+        </div>
+
+        {/* Date / Month / Year Filter */}
+        <AccountingDateFilter
+          value={dateFilter}
+          onChange={setDateFilter}
+          dateLabel="วันที่ค่าใช้จ่าย"
+        />
+
+        {/* Scope & Internal Company Expense Category Filter */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="font-semibold text-slate-700">ประเภทค่าใช้จ่าย:</span>
+            {[
+              { key: 'all', label: 'ทั้งหมด' },
+              { key: 'internal', label: 'ค่าใช้จ่ายภายในบริษัท (ไม่ผ่านจัดซื้อ)' },
+              { key: 'project', label: 'ค่าใช้จ่ายโครงการ' },
+            ].map((sc) => (
+              <button
+                key={sc.key}
+                type="button"
+                onClick={() => {
+                  setExpenseScopeFilter(sc.key)
+                  if (sc.key !== 'internal') setInternalSubFilter('all')
+                }}
+                className={`rounded-full px-3 py-1 text-xs font-medium border transition cursor-pointer ${
+                  expenseScopeFilter === sc.key
+                    ? 'bg-slate-900 text-white border-slate-900 font-semibold'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                {sc.label}
+              </button>
+            ))}
+          </div>
+
+          {expenseScopeFilter === 'internal' && (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="text-slate-500 font-medium">หมวดย่อย:</span>
+              {[
+                { key: 'all', label: 'ทุกหมวด' },
+                { key: 'water', label: 'ค่าน้ำ' },
+                { key: 'electric', label: 'ค่าไฟ' },
+                { key: 'repair', label: 'ค่าซ่อม' },
+                { key: 'internet', label: 'เน็ต/โทร' },
+                { key: 'other', label: 'อื่นๆ' },
+              ].map((sub) => (
+                <button
+                  key={sub.key}
+                  type="button"
+                  onClick={() => setInternalSubFilter(sub.key)}
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium border transition cursor-pointer ${
+                    internalSubFilter === sub.key
+                      ? 'bg-amber-500 text-slate-950 border-amber-600 font-semibold'
+                      : 'bg-amber-50/70 text-amber-800 border-amber-200 hover:bg-amber-100'
+                  }`}
+                >
+                  {sub.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
@@ -542,11 +823,11 @@ export default function ExpensesPage() {
                             e.stopPropagation()
                             setSelectedExpenseDetail(row)
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 px-2 py-1 text-xs font-bold transition shadow-2xs group-hover:scale-105 cursor-pointer"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-sky-50 dark:hover:bg-slate-700 hover:text-sky-600 hover:border-sky-200 transition cursor-pointer"
                           title="ดูรายละเอียดค่าใช้จ่าย"
+                          aria-label="ดูรายละเอียดค่าใช้จ่าย"
                         >
-                          <Eye className="h-3 w-3" />
-                          <span>รายละเอียด</span>
+                          <Eye className="h-4 w-4" />
                         </button>
                         {isReimbursable && (
                           <button
@@ -593,6 +874,7 @@ export default function ExpensesPage() {
       {showCreateModal && (
         <ExpenseFormModal
           isOpen={true}
+          initialInternalMode={createInternalMode}
           onClose={() => setShowCreateModal(false)}
           onSuccess={() => {
             loadData()
@@ -969,6 +1251,14 @@ export default function ExpensesPage() {
                   รหัสอ้างอิง: <span className="font-mono font-bold text-slate-600 dark:text-slate-300">{row.id?.slice(0, 8)}</span>
                 </div>
                 <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handlePrintSingleExpense(row)}
+                    className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 font-semibold px-3.5 py-2 text-xs transition flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    <span>พิมพ์ใบสำคัญจ่าย (PDF)</span>
+                  </button>
                   {isReimbursable && (
                     <button
                       type="button"

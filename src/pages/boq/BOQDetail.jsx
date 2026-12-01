@@ -893,7 +893,7 @@ export default function BOQDetail() {
 
                 <div className="flex items-center gap-3 text-xs">
                   <span className="text-slate-500 dark:text-slate-400">
-                    รวมเฉพาะหมวดนี้: <b className="font-mono text-slate-900 dark:text-slate-100 text-sm">฿{baht(catTotal)}</b>
+                    รวมเฉพาะหมวดนี้: <b className="font-sans tabular-nums text-slate-900 dark:text-slate-100 text-sm">฿{baht(catTotal)}</b>
                   </span>
                   <div className="flex items-center justify-center h-6 w-6 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
                     {isCollapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
@@ -1025,7 +1025,7 @@ export default function BOQDetail() {
             </div>
             <div className="border-t-2 border-emerald-500 pt-2 flex items-center justify-between font-black text-emerald-950 dark:text-emerald-100">
               <span className="text-sm">ราคารวมเสนอขายสุทธิ (Grand Total):</span>
-              <span className="font-mono text-xl text-emerald-700 dark:text-emerald-400">฿{baht(boq.grand_total || 0)}</span>
+              <span className="font-sans font-bold tabular-nums text-xl text-emerald-700 dark:text-emerald-400">฿{baht(boq.grand_total || 0)}</span>
             </div>
           </div>
         </div>

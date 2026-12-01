@@ -32,6 +32,8 @@ export const EXPENSE_ACCOUNTS = [
   { code: '5210-01', name: 'เงินเดือนและค่าตอบแทนพนักงาน', category: 'Salaries & Benefits' },
   { code: '5220-01', name: 'ค่าน้ำมันเชื้อเพลิงและค่าเดินทาง (Fleet Card)', category: 'Fuel & Travel' },
   { code: '5230-01', name: 'ค่าสาธารณูปโภค ค่าโทรศัพท์ และอินเทอร์เน็ต', category: 'Utilities' },
+  { code: '5260-01', name: 'ค่าซ่อมแซมและบำรุงรักษา (Repairs & Maintenance)', category: 'Repairs & Maintenance' },
+  { code: '5270-01', name: 'ค่าวัสดุสำนักงานและค่าใช้จ่ายเบ็ดเตล็ดภายใน', category: 'Office & Misc' },
   { code: '5240-01', name: 'ค่าเสื่อมราคาและค่าตัดจำหน่าย', category: 'Depreciation' },
   { code: '5250-01', name: 'ค่าธรรมเนียมธนาคารและค่าที่ปรึกษา', category: 'Bank Charges & Fees' },
   { code: '1520-01', name: 'ยานพาหนะและเครื่องจักรกลหนัก (สินทรัพย์ถาวร)', category: 'Fixed Asset' },
@@ -46,7 +48,15 @@ export const WHT_RATES = [
   { rate: 5, label: '5% - ค่าเช่าทรัพย์สิน / ยานพาหนะ', formHint: 'ภ.ง.ด.3 / ภ.ง.ด.53' },
 ]
 
-export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects = [], vendors = [] }) {
+export const INTERNAL_EXPENSE_PRESETS = [
+  { key: 'water', label: 'ค่าน้ำประปา', accountCode: '5230-01', desc: 'ค่าน้ำประปาสำนักงาน/บริษัท ประจำเดือน ' },
+  { key: 'electric', label: 'ค่าไฟฟ้า', accountCode: '5230-01', desc: 'ค่าไฟฟ้าสำนักงาน/บริษัท ประจำเดือน ' },
+  { key: 'repair', label: 'ค่าซ่อมแซม', accountCode: '5260-01', desc: 'ค่าซ่อมแซมและบำรุงรักษา ' },
+  { key: 'internet', label: 'ค่าเน็ต/โทรศัพท์', accountCode: '5230-01', desc: 'ค่าโทรศัพท์และอินเทอร์เน็ตบริษัท ' },
+  { key: 'other', label: 'ค่าใช้จ่ายภายในอื่นๆ', accountCode: '5270-01', desc: 'ค่าใช้จ่ายเบ็ดเตล็ดภายในบริษัท ' },
+]
+
+export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects = [], vendors = [], initialInternalMode = false }) {
   if (!isOpen) return null
 
   const today = new Date().toISOString().slice(0, 10)
@@ -57,7 +67,7 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
   const [vendorId, setVendorId] = useState('')
   const [vendorNameCustom, setVendorNameCustom] = useState('')
   const [projectId, setProjectId] = useState('')
-  const [accountCode, setAccountCode] = useState('5110-01')
+  const [accountCode, setAccountCode] = useState(initialInternalMode ? '5230-01' : '5110-01')
   const [description, setDescription] = useState('')
   const [paymentMethod, setPaymentMethod] = useState('โอนเงิน')
 
@@ -74,7 +84,7 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
 
   // Tax & Amount states
   const [subtotal, setSubtotal] = useState('')
-  const [hasVat, setHasVat] = useState(true)
+  const [hasVat, setHasVat] = useState(!initialInternalMode)
   const [vendorTaxInvoiceNo, setVendorTaxInvoiceNo] = useState('')
   const [taxInvoiceDate, setTaxInvoiceDate] = useState(today)
   const [whtRate, setWhtRate] = useState(0)
@@ -337,508 +347,503 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 overflow-y-auto">
-      <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl border border-steel-200 my-8 animate-in fade-in zoom-in duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4 backdrop-blur-xs overflow-y-auto">
+      <div className="w-full max-w-4xl rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-800 my-4 overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-steel-200 pb-3">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-800 font-bold">
+        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400">
               <Receipt className="h-5 w-5" />
             </span>
             <div>
-              <h3 className="font-bold text-ink text-base">
-                บันทึกค่าใช้จ่ายใหม่ (New Expense - EXP)
+              <h3 className="font-bold text-slate-900 dark:text-white text-base">
+                {initialInternalMode ? 'บันทึกค่าใช้จ่ายภายในบริษัท (ไม่ผ่านจัดซื้อ)' : 'บันทึกค่าใช้จ่ายใหม่ (EXP)'}
               </h3>
-              <p className="text-xs text-steel-500">
-                รองรับภาษีมูลค่าเพิ่ม (VAT 7%), หัก ณ ที่จ่าย (WHT), และการลงทะเบียนสินทรัพย์ถาวร
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {initialInternalMode
+                  ? 'กรอกค่าน้ำ ค่าไฟฟ้า ค่าซ่อมแซม หรือค่าใช้จ่ายสำนักงานทั่วไปใน 3 ขั้นตอน'
+                  : 'กรอกข้อมูลรายการ ยอดเงิน/ภาษี และการชำระเงิน'}
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="text-steel-400 hover:text-steel-600 rounded-lg p-1.5 transition cursor-pointer"
+            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg p-1.5 transition cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        {error && (
-          <div className="mt-3 p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4 text-xs">
-          {/* Row 1: Document No, Date, Payment Method */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="font-bold text-steel-700 block mb-1">เลขที่เอกสาร (EXP No.) *</label>
-              <input
-                type="text"
-                required
-                value={expenseNo}
-                onChange={(e) => setExpenseNo(e.target.value)}
-                className="w-full px-3 py-2 border border-steel-300 rounded-lg font-mono font-bold text-ink focus:ring-2 focus:ring-sky-500"
-              />
-            </div>
-            <div>
-              <label className="font-bold text-steel-700 block mb-1">วันที่บันทึกค่าใช้จ่าย *</label>
-              <input
-                type="date"
-                required
-                value={expenseDate}
-                onChange={(e) => setExpenseDate(e.target.value)}
-                className="w-full px-3 py-2 border border-steel-300 rounded-lg text-ink focus:ring-2 focus:ring-sky-500"
-              />
-            </div>
-            <div>
-              <label className="font-bold text-steel-700 block mb-1">ช่องทางชำระเงิน *</label>
-              <select
-                value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value)}
-                className="w-full px-3 py-2 border border-steel-300 rounded-lg text-ink focus:ring-2 focus:ring-sky-500 bg-white"
-              >
-                <option value="โอนเงิน">โอนเงินผ่านธนาคาร</option>
-                <option value="เงินสด">เงินสด / เงินสดย่อย</option>
-                <option value="เจ้าหนี้การค้า">ตั้งเจ้าหนี้การค้า (AP)</option>
-              </select>
-            </div>
-          </div>
-
-          {/* แหล่งที่มาของเงิน (Payment Source): โอนบัญชีบริษัท vs เงินสำรองจ่าย */}
-          <div className="rounded-xl border border-steel-200 bg-steel-50/70 p-3.5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="font-bold text-steel-800 text-xs flex items-center gap-1.5">
-                <CreditCard className="h-4 w-4 text-sky-700" />
-                <span>แหล่งที่มาของเงิน (Payment Source) *</span>
-              </label>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setPaymentSource('company_bank')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition border cursor-pointer flex items-center gap-1.5 ${
-                    paymentSource === 'company_bank'
-                      ? 'bg-sky-700 text-white border-sky-800 shadow-sm'
-                      : 'bg-white text-steel-700 border-steel-200 hover:bg-steel-100'
-                  }`}
-                >
-                  <Building2 className="h-3.5 w-3.5" />
-                  <span>โอน — บัญชีบริษัท</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPaymentSource('advance_payment')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition border cursor-pointer flex items-center gap-1.5 ${
-                    paymentSource === 'advance_payment'
-                      ? 'bg-amber-600 text-white border-amber-700 shadow-sm'
-                      : 'bg-white text-steel-700 border-steel-200 hover:bg-steel-100'
-                  }`}
-                >
-                  <UserCheck className="h-3.5 w-3.5" />
-                  <span>เงินสำรองจ่าย (พนักงาน)</span>
-                </button>
-              </div>
-            </div>
-
-            {paymentSource === 'company_bank' ? (
-              <div className="p-3 bg-white rounded-lg border border-sky-200 grid grid-cols-1 sm:grid-cols-2 gap-3 animate-in fade-in duration-150">
-                <div>
-                  <label className="font-bold text-sky-950 block mb-1">
-                    เลือกบัญชีธนาคารบริษัทที่ใช้จ่ายเงิน *
-                  </label>
-                  <select
-                    value={companyBankAccount}
-                    onChange={(e) => setCompanyBankAccount(e.target.value)}
-                    className="w-full px-3 py-1.5 border border-sky-300 rounded-lg text-xs font-semibold text-ink bg-white"
-                  >
-                    <option value="1110-02">ธ.กสิกรไทย 045-8-12345-6 บจก. แอนวา แอนด์ โค (1110-02)</option>
-                    <option value="1110-03">ธ.ไทยพาณิชย์ 123-4-56789-0 บจก. แอนวา แอนด์ โค (1110-03)</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="font-bold text-sky-950 block mb-1">
-                    เลขที่สลิปโอนเงิน / Slip Reference
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="เช่น #KBANK-982144"
-                    value={companyBankSlipRef}
-                    onChange={(e) => setCompanyBankSlipRef(e.target.value)}
-                    className="w-full px-3 py-1.5 border border-steel-300 rounded-lg text-xs font-mono"
-                  />
-                  <span className="text-[10px] text-emerald-700 font-semibold mt-0.5 block flex items-center gap-1">
-                    <CheckCircle2 className="h-3 w-3 inline" />
-                    <span>ตัดเงินจากบัญชีบริษัททันที และลงสมุดรายวัน (GL) สำเร็จ</span>
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <div className="p-3 bg-amber-50/70 rounded-lg border border-amber-200 space-y-2.5 animate-in fade-in duration-150">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-bold text-amber-950 text-xs flex items-center gap-1">
-                    <User className="h-3.5 w-3.5 text-amber-800" />
-                    <span>ระบุผู้สำรองจ่ายเงิน (Advance Payer):</span>
-                  </span>
-                  <div className="flex items-center gap-3">
-                    <label className="flex items-center gap-1.5 cursor-pointer font-bold text-amber-900 text-xs">
-                      <input
-                        type="radio"
-                        name="advancePayer"
-                        checked={advancePayerType === 'manager'}
-                        onChange={() => setAdvancePayerType('manager')}
-                        className="text-amber-600 focus:ring-amber-500"
-                      />
-                      หัวหน้างานโครงการ (Project Manager)
-                    </label>
-                    <label className="flex items-center gap-1.5 cursor-pointer font-bold text-amber-900 text-xs">
-                      <input
-                        type="radio"
-                        name="advancePayer"
-                        checked={advancePayerType === 'other'}
-                        onChange={() => setAdvancePayerType('other')}
-                        className="text-amber-600 focus:ring-amber-500"
-                      />
-                      พนักงาน / ช่างหน้างาน (ระบุชื่อ)
-                    </label>
-                  </div>
-                </div>
-
-                {advancePayerType === 'other' && (
-                  <div className="pt-1">
-                    <input
-                      type="text"
-                      required={advancePayerType === 'other'}
-                      placeholder="ระบุชื่อ-นามสกุล หรือตำแหน่งผู้สำรองจ่าย เช่น สมชาย ช่างไฟฟ้าหน้างาน..."
-                      value={advancePayerName}
-                      onChange={(e) => setAdvancePayerName(e.target.value)}
-                      className="w-full px-3 py-1.5 border border-amber-300 rounded-lg text-xs bg-white"
-                    />
-                  </div>
-                )}
-
-                <div className="flex items-center gap-2 text-[11px] text-amber-800 bg-amber-100/70 p-2 rounded-lg border border-amber-200 font-medium">
-                  <Clock className="h-3.5 w-3.5 text-amber-700 shrink-0" />
-                  <span>ระบบจะตั้งสถานะเป็น <b>"รอคืนเงินสำรองจ่าย"</b> เพื่อให้ฝ่ายบัญชีกดปุ่ม <b>"โอนเงินคืนสำรองจ่าย"</b> หลังตรวจสอบเอกสาร</span>
-                </div>
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
+          <div className="p-5 sm:p-6 overflow-y-auto space-y-5 text-xs flex-1">
+            {error && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+                {error}
               </div>
             )}
-          </div>
 
-          {/* Row 2: Vendor & Project */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="font-bold text-steel-700 block mb-1">ผู้รับเงิน / คู่ค้า (Vendor) *</label>
-              <SearchableSelect
-                value={vendorId}
-                onChange={(val, opt) => {
-                  setVendorId(val)
-                  if (opt?.label) setVendorNameCustom('')
-                }}
-                options={[
-                  { value: '', label: '-- เลือกจากทะเบียนผู้จำหน่าย --' },
-                  ...vendors.map((v) => ({
-                    value: v.id,
-                    label: v.vendor_name,
-                    badge: v.vendor_code || 'คู่ค้า',
-                    keywords: `${v.vendor_name} ${v.vendor_code || ''}`,
-                  })),
-                ]}
-                placeholder="พิมพ์ค้นหาคู่ค้า หรือระบุชื่อเอง..."
-                allowCustom={true}
-                customPlaceholder="กด Enter เพื่อใช้ชื่อผู้รับเงินนี้"
-                onCustomChange={(customVal) => {
-                  setVendorId('')
-                  setVendorNameCustom(customVal)
-                }}
-              />
-              {!vendorId && (
-                <input
-                  type="text"
-                  placeholder="หรือพิมพ์ชื่อผู้รับเงิน / ร้านค้าโดยตรง..."
-                  value={vendorNameCustom}
-                  onChange={(e) => setVendorNameCustom(e.target.value)}
-                  className="w-full mt-1.5 px-3 py-1.5 border border-steel-200 rounded-lg text-xs"
-                />
-              )}
-            </div>
-            <div>
-              <label className="font-bold text-steel-700 block mb-1">
-                ศูนย์ต้นทุนโครงการ (Project Cost Center)
-              </label>
-              <SearchableSelect
-                value={projectId}
-                onChange={(val) => setProjectId(val)}
-                options={[
-                  { value: '', label: 'ค่าใช้จ่ายส่วนกลางบริษัท (Overhead / General)', badge: 'HQ' },
-                  ...projects.map((p) => ({
-                    value: p.id,
-                    label: p.project_name,
-                    badge: p.project_code,
-                    keywords: `${p.project_code} ${p.project_name}`,
-                  })),
-                ]}
-                placeholder="พิมพ์ค้นหาโครงการ..."
-              />
-              <span className="text-[10px] text-steel-500 mt-0.5 block">
-                เลือกโครงการเพื่อให้ต้นทุนสรุปเข้า Project P&L อัตโนมัติ
+            {/* Quick Presets */}
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/50 dark:bg-amber-950/20 px-3.5 py-2.5">
+              <span className="text-[11px] font-semibold text-amber-900 dark:text-amber-300 mr-1">
+                เลือกหมวดด่วน:
               </span>
-            </div>
-          </div>
-
-          {/* Row 3: Account Code & Fixed Asset Flag */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-amber-50/50 rounded-xl border border-amber-200">
-            <div>
-              <label className="font-bold text-amber-900 block mb-1">หมวดบัญชี (Chart of Account) *</label>
-              <SearchableSelect
-                value={accountCode}
-                onChange={(val) => setAccountCode(val)}
-                options={EXPENSE_ACCOUNTS.map((acc) => ({
-                  value: acc.code,
-                  label: acc.name,
-                  badge: acc.code,
-                  subLabel: acc.category,
-                  keywords: `${acc.code} ${acc.name} ${acc.category}`,
-                }))}
-                placeholder="พิมพ์ค้นหาหมวดบัญชี..."
-              />
-            </div>
-            <div className="flex flex-col justify-center">
-              <label className="flex items-center gap-2 cursor-pointer font-bold text-ink">
-                <input
-                  type="checkbox"
-                  checked={isAsset}
-                  onChange={(e) => setIsAsset(e.target.checked)}
-                  className="h-4 w-4 rounded border-steel-300 text-sky-600 focus:ring-sky-500"
-                />
-                <span>บันทึกเป็นสินทรัพย์ถาวร (Record as Fixed Asset)</span>
-              </label>
-              <p className="text-[10px] text-steel-500 ml-6 mt-1">
-                ทำเครื่องหมายหากเป็นการซื้อเครื่องจักร ยานพาหนะ หรืออุปกรณ์เพื่อลงทะเบียนทรัพย์สินบริษัท
-              </p>
-            </div>
-          </div>
-
-          {/* Description */}
-          <div>
-            <label className="font-bold text-steel-700 block mb-1">รายละเอียดค่าใช้จ่าย *</label>
-            <input
-              type="text"
-              placeholder="เช่น ค่าจัดซื้อเหล็กข้ออ้อยหน้างานงวดที่ 1, ค่าน้ำมันรถโฟล์คลิฟท์..."
-              value={description}
-              onChange={(e) => {
-                setDescription(e.target.value)
-                if (errors.description) setErrors((prev) => ({ ...prev, description: '' }))
-              }}
-              className={fieldErrorClass(errors.description, "w-full px-3 py-2 border border-steel-300 rounded-lg text-ink focus:ring-2 focus:ring-sky-500")}
-            />
-            <FieldError error={errors.description} />
-          </div>
-
-          {/* Tax & Amounts Section */}
-          <div className="p-4 bg-steel-50 rounded-xl border border-steel-200 space-y-3">
-            <h4 className="font-bold text-ink text-xs flex items-center gap-1.5">
-              <DollarSign className="h-4 w-4 text-emerald-700" />
-              <span>รายละเอียดภาษีและการคำนวณเงินสุทธิ</span>
-            </h4>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="font-bold text-steel-700 block mb-1">ยอดมูลค่าก่อนภาษี (บาท) *</label>
-                <CurrencyInput
-                  placeholder="0.00"
-                  value={subtotal}
-                  onChange={(val) => {
-                    setSubtotal(val)
-                    if (errors.subtotal) setErrors((prev) => ({ ...prev, subtotal: '' }))
+              {INTERNAL_EXPENSE_PRESETS.map((p) => (
+                <button
+                  key={p.key}
+                  type="button"
+                  onClick={() => {
+                    setProjectId('')
+                    setAccountCode(p.accountCode)
+                    setDescription(p.desc)
                   }}
-                  color="sky"
-                  className={fieldErrorClass(errors.subtotal, "w-full px-3 py-2 border border-steel-300 rounded-lg font-mono font-bold text-ink focus:ring-2 focus:ring-sky-500")}
-                />
-                <FieldError error={errors.subtotal} />
-              </div>
-
-              <div>
-                <label className="font-bold text-steel-700 block mb-1">ภาษีมูลค่าเพิ่ม (VAT 7%)</label>
-                <div className="flex items-center gap-3 pt-2">
-                  <label className="flex items-center gap-1.5 cursor-pointer font-medium text-steel-700">
-                    <input
-                      type="radio"
-                      name="vatOption"
-                      checked={hasVat}
-                      onChange={() => setHasVat(true)}
-                      className="text-sky-600 focus:ring-sky-500"
-                    />
-                    VAT 7% ({baht(vatAmount)} บ.)
-                  </label>
-                  <label className="flex items-center gap-1.5 cursor-pointer font-medium text-steel-700">
-                    <input
-                      type="radio"
-                      name="vatOption"
-                      checked={!hasVat}
-                      onChange={() => setHasVat(false)}
-                      className="text-sky-600 focus:ring-sky-500"
-                    />
-                    ไม่มี / ยกเว้น VAT
-                  </label>
-                </div>
-              </div>
-
-              <div>
-                <label className="font-bold text-steel-700 block mb-1">
-                  หัก ณ ที่จ่าย (Withholding Tax - WHT)
-                </label>
-                <select
-                  value={whtRate}
-                  onChange={(e) => setWhtRate(Number(e.target.value))}
-                  className="w-full px-3 py-2 border border-steel-300 rounded-lg text-ink focus:ring-2 focus:ring-sky-500 bg-white"
+                  className={`rounded-full px-3 py-1 text-[11px] font-medium border transition cursor-pointer ${
+                    accountCode === p.accountCode && description.startsWith(p.desc.trim())
+                      ? 'bg-amber-500 text-slate-950 border-amber-600 font-semibold shadow-2xs'
+                      : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-amber-200 dark:border-slate-700 hover:bg-amber-100'
+                  }`}
                 >
-                  {WHT_RATES.map((w) => (
-                    <option key={w.rate} value={w.rate}>
-                      {w.label}
-                    </option>
-                  ))}
-                </select>
-                {whtFormType && (
-                  <span className="text-[10px] text-sky-800 font-bold block mt-1">
-                    แบบฟอร์ม: {whtFormType}
-                  </span>
-                )}
-              </div>
+                  {p.label}
+                </button>
+              ))}
             </div>
 
-            {/* Vendor Tax Invoice Details (Required when VAT is active) */}
-            {hasVat && (
-              <div className="p-3 bg-sky-50/70 rounded-lg border border-sky-200 grid grid-cols-1 sm:grid-cols-2 gap-3 animate-in fade-in duration-150">
-                <div>
-                  <label className="font-bold text-sky-950 block mb-1">
-                    เลขที่ใบกำกับภาษีอ้างอิงของผู้ขาย (Vendor Tax Inv No.) <span className="text-rose-600">*</span>
+            {/* Step 1: ข้อมูลรายการ */}
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-slate-900 text-white text-[11px] font-bold">1</span>
+                <h4 className="font-bold text-slate-900 dark:text-white text-xs">ข้อมูลรายการค่าใช้จ่าย</h4>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+                <div className="md:col-span-6">
+                  <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                    รายละเอียดค่าใช้จ่าย <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="text"
-                    placeholder="เช่น INV-2026-98765"
-                    value={vendorTaxInvoiceNo}
+                    placeholder="เช่น ค่าไฟฟ้าสำนักงานเดือน ธ.ค., ค่าซ่อมแอร์..."
+                    value={description}
                     onChange={(e) => {
-                      setVendorTaxInvoiceNo(e.target.value)
-                      if (errors.vendorTaxInvoiceNo) setErrors((prev) => ({ ...prev, vendorTaxInvoiceNo: '' }))
+                      setDescription(e.target.value)
+                      if (errors.description) setErrors((prev) => ({ ...prev, description: '' }))
                     }}
-                    className={fieldErrorClass(errors.vendorTaxInvoiceNo, "w-full px-3 py-2 border border-sky-300 rounded-lg font-mono font-semibold text-ink focus:ring-2 focus:ring-sky-500 bg-white")}
+                    className={fieldErrorClass(errors.description, 'w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500')}
                   />
-                  <FieldError error={errors.vendorTaxInvoiceNo} />
-                  <span className="text-[10px] text-sky-700 mt-0.5 block">
-                    ใช้บันทึกในรายงานภาษีซื้อ (ภ.พ.30)
-                  </span>
+                  <FieldError error={errors.description} />
                 </div>
-                <div>
-                  <label className="font-bold text-sky-950 block mb-1">
-                    วันที่ใบกำกับภาษีของผู้ขาย <span className="text-rose-600">*</span>
+
+                <div className="md:col-span-3">
+                  <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                    วันที่จ่าย <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="date"
-                    required={hasVat}
-                    value={taxInvoiceDate}
-                    onChange={(e) => setTaxInvoiceDate(e.target.value)}
-                    className="w-full px-3 py-2 border border-sky-300 rounded-lg text-ink focus:ring-2 focus:ring-sky-500 bg-white"
+                    required
+                    value={expenseDate}
+                    onChange={(e) => setExpenseDate(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  />
+                </div>
+
+                <div className="md:col-span-3">
+                  <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                    เลขที่เอกสาร
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={expenseNo}
+                    onChange={(e) => setExpenseNo(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 font-semibold text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500"
                   />
                 </div>
               </div>
-            )}
 
-            {/* Calculation Summary Box */}
-            <div className="pt-2 border-t border-steel-200 space-y-2">
-              <div className="grid grid-cols-4 gap-2 text-center">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
-                  <span className="text-[10px] text-steel-500 block">มูลค่าก่อนภาษี</span>
-                  <span className="font-mono font-bold text-ink">{baht(numericSubtotal)} บ.</span>
+                  <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                    ผู้รับเงิน / ร้านค้า
+                  </label>
+                  <SearchableSelect
+                    value={vendorId}
+                    onChange={(val, opt) => {
+                      setVendorId(val)
+                      if (opt?.label) setVendorNameCustom('')
+                    }}
+                    options={[
+                      { value: '', label: '-- เลือกจากทะเบียน หรือพิมพ์ชื่อด้านล่าง --' },
+                      ...vendors.map((v) => ({
+                        value: v.id,
+                        label: v.vendor_name,
+                        badge: v.vendor_code || 'คู่ค้า',
+                        keywords: `${v.vendor_name} ${v.vendor_code || ''}`,
+                      })),
+                    ]}
+                    placeholder="พิมพ์ค้นหาร้านค้า..."
+                    allowCustom={true}
+                    customPlaceholder="กด Enter เพื่อใช้ชื่อนี้"
+                    onCustomChange={(customVal) => {
+                      setVendorId('')
+                      setVendorNameCustom(customVal)
+                    }}
+                  />
+                  {!vendorId && (
+                    <input
+                      type="text"
+                      placeholder="หรือพิมพ์ชื่อร้านค้า / การไฟฟ้า / การประปา..."
+                      value={vendorNameCustom}
+                      onChange={(e) => setVendorNameCustom(e.target.value)}
+                      className="w-full mt-1.5 px-3 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg text-xs bg-white dark:bg-slate-800"
+                    />
+                  )}
                 </div>
-                <div>
-                  <span className="text-[10px] text-steel-500 block">ภาษีซื้อ (7%)</span>
-                  <span className="font-mono font-bold text-sky-700">+{baht(vatAmount)} บ.</span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-steel-500 block">หัก ณ ที่จ่าย ({whtRate}%)</span>
-                  <span className="font-mono font-bold text-amber-700">-{baht(whtAmount)} บ.</span>
-                </div>
-                <div className="bg-emerald-50 rounded-lg p-1.5 border border-emerald-200">
-                  <span className="text-[10px] text-emerald-800 font-bold block">ยอดสุทธิจ่ายชำระ</span>
-                  <span className="font-mono font-bold text-emerald-700 text-sm">{baht(netPayable)} บ.</span>
+
+                <div className="space-y-2">
+                  <div>
+                    <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                      หมวดบัญชี <span className="text-rose-500">*</span>
+                    </label>
+                    <SearchableSelect
+                      value={accountCode}
+                      onChange={(val) => setAccountCode(val)}
+                      options={EXPENSE_ACCOUNTS.map((acc) => ({
+                        value: acc.code,
+                        label: acc.name,
+                        badge: acc.code,
+                        keywords: `${acc.code} ${acc.name} ${acc.category}`,
+                      }))}
+                      placeholder="เลือกหมวดบัญชี..."
+                    />
+                  </div>
+                  {!initialInternalMode && projects.length > 0 && (
+                    <div>
+                      <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                        โครงการ (เว้นว่าง = ส่วนกลางบริษัท)
+                      </label>
+                      <SearchableSelect
+                        value={projectId}
+                        onChange={(val) => setProjectId(val)}
+                        options={[
+                          { value: '', label: 'ค่าใช้จ่ายส่วนกลางบริษัท (HQ)', badge: 'HQ' },
+                          ...projects.map((p) => ({
+                            value: p.id,
+                            label: p.project_name,
+                            badge: p.project_code,
+                            keywords: `${p.project_code} ${p.project_name}`,
+                          })),
+                        ]}
+                        placeholder="เลือกโครงการ..."
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
-              {netPayable > 0 && (
-                <div className="text-[11px] font-semibold text-emerald-800 bg-emerald-50/70 p-2 rounded-lg border border-emerald-200 flex items-center justify-between">
-                  <span>ระดับหลัก: <b>{getThaiDigitScale(netPayable).scaleName}</b></span>
-                  <span className="text-right">คำอ่าน: <b>{thaiBahtText(netPayable)}</b></span>
+            </div>
+
+            {/* Step 2: ยอดเงินและภาษี */}
+            <div className="space-y-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-slate-900 text-white text-[11px] font-bold">2</span>
+                  <h4 className="font-bold text-slate-900 dark:text-white text-xs">ยอดเงินและภาษี</h4>
+                </div>
+                {!initialInternalMode && (
+                  <label className="flex items-center gap-1.5 cursor-pointer text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                    <input
+                      type="checkbox"
+                      checked={isAsset}
+                      onChange={(e) => setIsAsset(e.target.checked)}
+                      className="h-3.5 w-3.5 rounded border-slate-300 text-sky-600"
+                    />
+                    <span>บันทึกเป็นสินทรัพย์ถาวร</span>
+                  </label>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-start">
+                <div>
+                  <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                    จำนวนเงิน (บาท) <span className="text-rose-500">*</span>
+                  </label>
+                  <CurrencyInput
+                    placeholder="0.00"
+                    value={subtotal}
+                    onChange={(val) => {
+                      setSubtotal(val)
+                      if (errors.subtotal) setErrors((prev) => ({ ...prev, subtotal: '' }))
+                    }}
+                    color="sky"
+                    className={fieldErrorClass(errors.subtotal, 'w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg font-sans tabular-nums font-bold text-slate-900 dark:text-white bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500')}
+                  />
+                  <FieldError error={errors.subtotal} />
+                </div>
+
+                <div>
+                  <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                    ภาษีมูลค่าเพิ่ม (VAT 7%)
+                  </label>
+                  <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5 w-full">
+                    <button
+                      type="button"
+                      onClick={() => setHasVat(false)}
+                      className={`flex-1 py-1.5 rounded-md text-xs font-medium transition cursor-pointer ${
+                        !hasVat ? 'bg-slate-900 text-white font-semibold' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      ไม่มี VAT
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setHasVat(true)}
+                      className={`flex-1 py-1.5 rounded-md text-xs font-medium transition cursor-pointer ${
+                        hasVat ? 'bg-sky-600 text-white font-semibold' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      มี VAT 7%
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                    หัก ณ ที่จ่าย (ถ้ามี)
+                  </label>
+                  <select
+                    value={whtRate}
+                    onChange={(e) => setWhtRate(Number(e.target.value))}
+                    className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  >
+                    {WHT_RATES.map((w) => (
+                      <option key={w.rate} value={w.rate}>
+                        {w.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {hasVat && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-200 dark:border-slate-700">
+                  <div>
+                    <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                      เลขที่ใบกำกับภาษี <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="เช่น INV-2026-98765"
+                      value={vendorTaxInvoiceNo}
+                      onChange={(e) => {
+                        setVendorTaxInvoiceNo(e.target.value)
+                        if (errors.vendorTaxInvoiceNo) setErrors((prev) => ({ ...prev, vendorTaxInvoiceNo: '' }))
+                      }}
+                      className={fieldErrorClass(errors.vendorTaxInvoiceNo, 'w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-900 tabular-nums')}
+                    />
+                    <FieldError error={errors.vendorTaxInvoiceNo} />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                      วันที่ใบกำกับภาษี <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="date"
+                      required={hasVat}
+                      value={taxInvoiceDate}
+                      onChange={(e) => setTaxInvoiceDate(e.target.value)}
+                      className="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-900"
+                    />
+                  </div>
                 </div>
               )}
             </div>
-          </div>
 
-          {/* แนบเอกสารหลักฐาน (ใบเสร็จ / ใบกำกับภาษี / สลิปโอนเงิน) */}
-          <div className="space-y-1.5">
-            <label className="font-bold text-steel-700 block text-xs flex items-center justify-between">
-              <span className="flex items-center gap-1.5">
-                <Paperclip className="h-4 w-4 text-steel-600" />
-                <span>แนบหลักฐานค่าใช้จ่าย (ใบเสร็จ / บิลเงินสด / สลิปโอน)</span>
-              </span>
-              <span className="text-[10px] text-steel-400 font-normal">รองรับ JPG, PNG, PDF ขนาดไม่เกิน 15MB</span>
-            </label>
-
-            {attachedFile ? (
-              <div className="flex items-center justify-between p-2.5 rounded-lg bg-sky-50 border border-sky-300 shadow-2xs">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="h-8 w-8 rounded-lg bg-sky-100 flex items-center justify-center text-sky-700 shrink-0 font-bold">
-                    <Paperclip className="h-4 w-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="font-bold text-xs text-slate-900 truncate">{attachedFile.name}</div>
-                    <div className="text-[10px] text-slate-500 font-mono">{(attachedFile.size / 1024).toFixed(1)} KB</div>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setAttachedFile(null)}
-                  className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
-                  title="ลบไฟล์แนบ"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+            {/* Step 3: การจ่ายเงิน & แนบหลักฐาน */}
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-slate-900 text-white text-[11px] font-bold">3</span>
+                <h4 className="font-bold text-slate-900 dark:text-white text-xs">การจ่ายเงินและหลักฐาน</h4>
               </div>
-            ) : (
-              <label className="flex items-center justify-center gap-2 p-3 rounded-lg border-2 border-dashed border-steel-200 hover:border-sky-400 hover:bg-sky-50/40 bg-white transition cursor-pointer group">
-                <Upload className="h-4 w-4 text-steel-400 group-hover:text-sky-600 transition" />
-                <span className="text-xs font-semibold text-steel-600 group-hover:text-sky-700 transition">
-                  คลิกเพื่อแนบรูปใบเสร็จ/สลิป หรือลากไฟล์มาวางที่นี่
-                </span>
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,application/pdf"
-                  className="hidden"
-                  onChange={(e) => {
-                    if (e.target.files && e.target.files[0]) {
-                      setAttachedFile(e.target.files[0])
-                    }
-                  }}
-                />
-              </label>
-            )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPaymentSource('company_bank')
+                        setPaymentMethod('โอนเงิน')
+                      }}
+                      className={`flex-1 py-2 px-3 rounded-lg text-xs font-semibold border transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                        paymentSource === 'company_bank'
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      <Building2 className="h-3.5 w-3.5" />
+                      <span>จ่ายจากบริษัท</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPaymentSource('advance_payment')}
+                      className={`flex-1 py-2 px-3 rounded-lg text-xs font-semibold border transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                        paymentSource === 'advance_payment'
+                          ? 'bg-amber-500 text-slate-950 border-amber-600'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      <UserCheck className="h-3.5 w-3.5" />
+                      <span>พนักงานสำรองจ่าย</span>
+                    </button>
+                  </div>
+
+                  {paymentSource === 'company_bank' ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <select
+                        value={paymentMethod}
+                        onChange={(e) => setPaymentMethod(e.target.value)}
+                        className="px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs bg-white"
+                      >
+                        <option value="โอนเงิน">โอนเงินผ่านธนาคาร</option>
+                        <option value="เงินสด">เงินสด / เงินสดย่อย</option>
+                        <option value="เจ้าหนี้การค้า">ตั้งเจ้าหนี้ (AP)</option>
+                      </select>
+                      <select
+                        value={companyBankAccount}
+                        onChange={(e) => setCompanyBankAccount(e.target.value)}
+                        className="px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs bg-white"
+                      >
+                        <option value="1110-02">กสิกรไทย (1110-02)</option>
+                        <option value="1110-03">ไทยพาณิชย์ (1110-03)</option>
+                      </select>
+                      <input
+                        type="text"
+                        placeholder="เลขที่สลิป / อ้างอิง (ถ้ามี)"
+                        value={companyBankSlipRef}
+                        onChange={(e) => setCompanyBankSlipRef(e.target.value)}
+                        className="sm:col-span-2 px-3 py-1.5 border border-slate-200 rounded-lg text-xs"
+                      />
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-3 text-xs">
+                        <label className="flex items-center gap-1.5 cursor-pointer">
+                          <input
+                            type="radio"
+                            name="advancePayer"
+                            checked={advancePayerType === 'manager'}
+                            onChange={() => setAdvancePayerType('manager')}
+                          />
+                          <span>ผู้จัดการ / หัวหน้างาน</span>
+                        </label>
+                        <label className="flex items-center gap-1.5 cursor-pointer">
+                          <input
+                            type="radio"
+                            name="advancePayer"
+                            checked={advancePayerType === 'other'}
+                            onChange={() => setAdvancePayerType('other')}
+                          />
+                          <span>พนักงาน (ระบุชื่อ)</span>
+                        </label>
+                      </div>
+                      {advancePayerType === 'other' && (
+                        <input
+                          type="text"
+                          required
+                          placeholder="ระบุชื่อผู้สำรองจ่าย..."
+                          value={advancePayerName}
+                          onChange={(e) => setAdvancePayerName(e.target.value)}
+                          className="w-full px-3 py-1.5 border border-amber-300 rounded-lg text-xs bg-white"
+                        />
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* แนบหลักฐาน */}
+                <div>
+                  {attachedFile ? (
+                    <div className="flex items-center justify-between p-3 rounded-xl bg-sky-50 border border-sky-200">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Paperclip className="h-4 w-4 text-sky-700 shrink-0" />
+                        <div className="min-w-0">
+                          <div className="font-semibold text-xs text-slate-900 truncate">{attachedFile.name}</div>
+                          <div className="text-[10px] text-slate-500">{(attachedFile.size / 1024).toFixed(1)} KB</div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setAttachedFile(null)}
+                        className="p-1 rounded-md text-slate-400 hover:text-rose-600 cursor-pointer"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <label className="flex flex-col items-center justify-center gap-1 p-3.5 rounded-xl border-2 border-dashed border-slate-200 hover:border-amber-400 hover:bg-amber-50/30 bg-white transition cursor-pointer h-full min-h-[76px]">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+                        <Upload className="h-4 w-4 text-slate-400" />
+                        <span>แนบรูปบิล / สลิปโอน (ไม่บังคับ)</span>
+                      </div>
+                      <span className="text-[10px] text-slate-400">JPG, PNG, PDF ไม่เกิน 15MB</span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,application/pdf"
+                        className="hidden"
+                        onChange={(e) => {
+                          if (e.target.files && e.target.files[0]) {
+                            setAttachedFile(e.target.files[0])
+                          }
+                        }}
+                      />
+                    </label>
+                  )}
+                </div>
+              </div>
+            </div>
           </div>
 
-          {/* Action Buttons */}
-          <div className="flex justify-end gap-2 pt-3 border-t border-steel-200">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 border border-steel-300 text-steel-600 rounded-lg hover:bg-steel-50 font-medium transition cursor-pointer"
-            >
-              ยกเลิก
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="px-5 py-2 bg-sky-700 text-white rounded-lg hover:bg-sky-800 font-bold shadow flex items-center gap-1.5 disabled:opacity-50 transition cursor-pointer"
-            >
-              <CheckCircle2 className="h-4 w-4" />
-              <span>{saving ? 'กำลังบันทึก...' : 'บันทึกค่าใช้จ่าย'}</span>
-            </button>
+          {/* Sticky Footer Summary + Actions */}
+          <div className="px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80 flex flex-wrap items-center justify-between gap-3 shrink-0">
+            <div className="flex flex-wrap items-center gap-4 text-xs">
+              <div>
+                <span className="text-slate-500 block text-[10px]">ก่อน VAT</span>
+                <strong className="font-sans tabular-nums text-slate-800 dark:text-slate-200">฿{baht(numericSubtotal)}</strong>
+              </div>
+              <div>
+                <span className="text-slate-500 block text-[10px]">VAT 7%</span>
+                <strong className="font-sans tabular-nums text-sky-700">+฿{baht(vatAmount)}</strong>
+              </div>
+              {whtAmount > 0 && (
+                <div>
+                  <span className="text-slate-500 block text-[10px]">หัก ณ ที่จ่าย</span>
+                  <strong className="font-sans tabular-nums text-amber-700">-฿{baht(whtAmount)}</strong>
+                </div>
+              )}
+              <div className="pl-3 border-l border-slate-300 dark:border-slate-700">
+                <span className="text-emerald-700 dark:text-emerald-400 block text-[10px] font-semibold">ยอดสุทธิจ่ายชำระ</span>
+                <strong className="font-sans tabular-nums text-base font-bold text-emerald-700 dark:text-emerald-300">
+                  ฿{baht(netPayable)} บาท
+                </strong>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 transition cursor-pointer"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs flex items-center gap-1.5 disabled:opacity-50 transition cursor-pointer"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                <span>{saving ? 'กำลังบันทึก...' : 'บันทึกค่าใช้จ่าย'}</span>
+              </button>
+            </div>
           </div>
         </form>
       </div>

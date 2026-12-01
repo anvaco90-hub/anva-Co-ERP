@@ -795,52 +795,43 @@ export default function QuotationForm() {
 
   return (
     <div className="w-full space-y-6 pb-16">
-      {/* 0. แบนเนอร์หัวหน้าเอกสาร (Executive Corporate ERP Banner พร้อมระบุประเภทชัดเจน) */}
-      <div
-        className={`rounded-2xl border p-6 text-white shadow-md relative overflow-hidden ${
-          isProductMode
-            ? 'border-sky-800/60 bg-gradient-to-r from-slate-900 via-sky-950 to-slate-900'
-            : 'border-amber-800/60 bg-gradient-to-r from-slate-900 via-amber-950 to-slate-900'
-        }`}
-      >
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+      {/* 0. Header Card (Modern ERP Clean Design) */}
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 text-slate-900 dark:text-slate-100 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <div
-              className={`flex h-12 w-12 items-center justify-center rounded-2xl border backdrop-blur-xs ${
+              className={`flex h-11 w-11 items-center justify-center rounded-xl border shrink-0 ${
                 isProductMode
-                  ? 'bg-sky-500/20 border-sky-400/40 text-sky-300'
-                  : 'bg-amber-500/20 border-amber-400/40 text-amber-300'
+                  ? 'bg-sky-50 dark:bg-sky-950/50 border-sky-200 dark:border-sky-800 text-sky-600 dark:text-sky-400'
+                  : 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400'
               }`}
             >
-              {isProductMode ? <Package className="h-6 w-6" /> : <Briefcase className="h-6 w-6" />}
+              {isProductMode ? <Package className="h-5 w-5" /> : <Briefcase className="h-5 w-5" />}
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-800/80 text-slate-300 border border-slate-700 font-bold">
-                  Quotation Management
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  จัดการใบเสนอราคา
                 </span>
                 <span
-                  className={`text-xs font-bold px-3 py-0.5 rounded-full border flex items-center gap-1.5 shadow-xs ${
+                  className={`text-xs font-medium px-2.5 py-0.5 rounded-full border inline-flex items-center gap-1 ${
                     isProductMode
-                      ? 'bg-sky-500/30 text-sky-200 border-sky-400/50'
-                      : 'bg-amber-500/30 text-amber-200 border-amber-400/50'
+                      ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800'
+                      : 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
                   }`}
                 >
-                  {isProductMode ? <Package className="h-3.5 w-3.5" /> : <Briefcase className="h-3.5 w-3.5" />}
-                  <span>{isProductMode ? 'ประเภท: งานขายสินค้า (Store · QT-S)' : 'ประเภท: งานโครงการ (BOQ · QT-P)'}</span>
-                </span>
-                <span className="text-[10px] text-slate-400 font-mono bg-slate-800/70 px-2 py-0.5 rounded-md border border-slate-700">
-                  {id ? `ID: ${id}` : 'Draft Mode'}
+                  {isProductMode ? <Package className="h-3 w-3" /> : <Briefcase className="h-3 w-3" />}
+                  <span>{isProductMode ? 'งานขายสินค้า (Store · QT-S)' : 'งานโครงการ (BOQ · QT-P)'}</span>
                 </span>
               </div>
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white mt-1.5">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white mt-1">
                 {id
-                  ? `แก้ไขใบเสนอราคา ${quotationNo} [${isProductMode ? 'งานขายสินค้า (Store)' : 'งานโครงการ (BOQ)'}]`
+                  ? `แก้ไขใบเสนอราคา ${quotationNo}`
                   : isProductMode
-                  ? 'สร้างใบเสนอราคา: งานขายสินค้าจากสโตร์ (Sales Quotation · QT-S)'
-                  : 'สร้างใบเสนอราคา: งานโครงการ (Project Quotation · QT-P)'}
+                  ? 'สร้างใบเสนอราคา: งานขายสินค้าจากสโตร์ (QT-S)'
+                  : 'สร้างใบเสนอราคา: งานโครงการ (QT-P)'}
               </h1>
-              <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
                 {isProductMode
                   ? 'โหมดขายสินค้าตรงจากสโตร์: คิดราคาขายจากต้นทุนสินค้า + มาร์กอัปกำไรมาตรฐาน % และกำหนดส่วนลดทั้งใบหรือต่อรายการ'
                   : 'โหมดงานโครงการ: อ้างอิงราคาเสนอขายสุทธิตามเอกสารประมาณราคา (BOQ) ผูกกับโครงการวิศวกรรม'}
@@ -848,10 +839,10 @@ export default function QuotationForm() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <Link
               to="/quotations"
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800/80 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700/80 hover:text-white transition shadow-2xs"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition shadow-2xs"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>กลับหน้ารายการ</span>

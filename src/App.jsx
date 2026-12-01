@@ -35,6 +35,7 @@ import JournalEntriesPage from './pages/accounting/JournalEntriesPage'
 import ArAgingPage from './pages/accounting/ArAgingPage'
 import ApAgingPage from './pages/accounting/ApAgingPage'
 import ExpensesPage from './pages/accounting/ExpensesPage'
+import InternalExpensesPage from './pages/accounting/InternalExpensesPage'
 import TaxReportsPage from './pages/accounting/TaxReportsPage'
 import ChartOfAccountsPage from './pages/accounting/ChartOfAccountsPage'
 import HRDashboard from './pages/hr/HRDashboard'
@@ -105,6 +106,7 @@ export default function App() {
           <Route path="ar-aging" element={<ArAgingPage />} />
           <Route path="ap-aging" element={<ApAgingPage />} />
           <Route path="expenses" element={<ExpensesPage />} />
+          <Route path="internal-expenses" element={<InternalExpensesPage />} />
           <Route path="tax-reports" element={<TaxReportsPage />} />
           <Route path="chart-of-accounts" element={<ChartOfAccountsPage />} />
           <Route path="dashboard" element={<AccountingDashboard />} />

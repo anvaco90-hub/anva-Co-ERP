@@ -441,45 +441,45 @@ export default function PODetail() {
           </div>
         </div>
 
-        {/* 1. แบนเนอร์หัวเอกสารระดับบริหาร (#0f172a สไตล์เดียวกับ QuotationDetail & BOQDetail) */}
-        <div className="rounded-2xl border border-slate-800 bg-[#0f172a] p-5 text-white shadow-sm space-y-4">
+        {/* 1. Header Card (Modern ERP Clean Design) */}
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 text-slate-900 dark:text-slate-100 shadow-xs space-y-4">
           {/* ชั้นที่ 1: หัวเรื่อง รหัส ป้ายสถานะ (ซ้าย) และ ปุ่มจัดการ (ขวา) */}
           <div className="flex flex-col xl:flex-row xl:items-start xl:justify-between gap-4">
             <div className="flex items-start gap-3.5 min-w-0">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-500/15 border border-sky-400/20 text-sky-400 shrink-0 mt-0.5">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 shrink-0 mt-0.5">
                 <ShoppingCart className="h-5 w-5" />
               </div>
 
               <div className="min-w-0 space-y-1.5">
                 {/* แถบป้ายกำกับ (Badge Row) */}
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[10px] font-mono uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/25 font-bold whitespace-nowrap">
-                    PURCHASE ORDER
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                    ใบสั่งซื้อ (PO)
                   </span>
                   <StatusBadge status={po.status} />
 
                   {po.status !== 'cancelled' && isFullyReceived && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-bold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 whitespace-nowrap">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-medium rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap">
                       <CheckCircle2 className="h-3 w-3" />
-                      <span>รับของครบ 100% · ปิดงานจัดซื้อ</span>
+                      <span>รับของครบ 100%</span>
                     </span>
                   )}
 
                   {po.status !== 'cancelled' && (
                     <Link
                       to="/accounting/ap"
-                      className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-bold rounded-full border border-sky-400/30 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25 transition whitespace-nowrap"
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-medium rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition whitespace-nowrap"
                       title="โมดูลจัดซื้อไม่ยุ่งเกี่ยวกับการจ่ายเงิน · การชำระเงินดำเนินการที่ฝ่ายบัญชี (เจ้าหนี้ AP)"
                     >
-                      <Building2 className="h-3 w-3 text-sky-400" />
-                      <span>ฝ่ายบัญชี (AP): {po.payment_status === 'ชำระครบแล้ว' ? 'ชำระครบแล้ว' : 'ส่งต่อตั้งหนี้รอชำระ'} →</span>
+                      <Building2 className="h-3 w-3 text-slate-500" />
+                      <span>AP: {po.payment_status === 'ชำระครบแล้ว' ? 'ชำระครบแล้ว' : 'ตั้งหนี้รอชำระ'} →</span>
                     </Link>
                   )}
 
                   {pr && (
                     <Link
                       to={`/purchasing/pr/${pr.id}`}
-                      className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-bold rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 hover:underline whitespace-nowrap"
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-medium rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:underline whitespace-nowrap"
                       title="คลิกเปิดดูใบขอซื้อต้นทาง"
                     >
                       <FileText className="h-3 w-3" />
@@ -488,7 +488,7 @@ export default function PODetail() {
                   )}
 
                   {dueStatus && po.status !== 'cancelled' && po.status !== 'received' && (
-                    <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-bold border whitespace-nowrap ${dueStatus.badgeCls}`}>
+                    <span className={`text-xs px-2.5 py-0.5 rounded-full font-medium border whitespace-nowrap ${dueStatus.badgeCls}`}>
                       {dueStatus.label}
                     </span>
                   )}
@@ -496,27 +496,27 @@ export default function PODetail() {
 
                 {/* เลขที่ PO & ยอดรวม */}
                 <div className="flex flex-wrap items-baseline gap-3">
-                  <h1 className="text-2xl font-black tracking-tight text-white font-mono whitespace-nowrap">
+                  <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
                     {po.po_no}
                   </h1>
-                  <span className="font-mono text-sm font-bold text-amber-300">
+                  <span className="font-sans text-base font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
                     ฿{baht(grandTotalVal)} บาท
                   </span>
                 </div>
 
-                <p className="text-xs text-slate-400 truncate">
-                  ผู้ขาย / ร้านค้า: <strong className="text-slate-200">{vendorDisplayName}</strong> · {items.length} รายการพัสดุ ({thaiBahtText(grandTotalVal)})
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                  ผู้ขาย / ร้านค้า: <strong className="text-slate-800 dark:text-slate-200">{vendorDisplayName}</strong> · {items.length} รายการพัสดุ ({thaiBahtText(grandTotalVal)})
                 </p>
               </div>
             </div>
 
-            {/* แถบปุ่ม Action ด้านขวา (สัดส่วนคงที่ h-9 - Option A: แก้ไขข้างนอก ลบใน ⋮) */}
+            {/* แถบปุ่ม Action ด้านขวา */}
             <div className="flex items-center gap-2 flex-wrap xl:justify-end shrink-0">
               {canReceive && (
                 <button
                   type="button"
                   onClick={scrollToReceive}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white h-9 px-3.5 text-xs font-bold shadow-xs transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white h-9 px-3.5 text-xs font-semibold shadow-2xs transition cursor-pointer"
                 >
                   <PackageCheck className="h-3.5 w-3.5" />
                   <span>ตรวจรับของ (ออก RI)</span>
@@ -526,7 +526,7 @@ export default function PODetail() {
               <button
                 type="button"
                 onClick={() => setShowPoPdf(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/30 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 h-9 px-3.5 text-xs font-bold shadow-xs transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 h-9 px-3.5 text-xs font-medium shadow-2xs transition cursor-pointer"
                 title="พิมพ์ใบสั่งซื้อ (PO) ขนาด A4 หรือบันทึก PDF"
               >
                 <Printer className="h-3.5 w-3.5" />
@@ -536,7 +536,7 @@ export default function PODetail() {
               {canEdit && (
                 <Link
                   to={`/purchasing/po/${po.id}/edit`}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/90 hover:bg-slate-700 h-9 px-3 text-xs font-bold text-slate-200 hover:text-white transition shadow-xs"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 h-9 px-3 text-xs font-medium text-slate-700 dark:text-slate-200 transition shadow-2xs"
                 >
                   <Edit3 className="h-3.5 w-3.5" />
                   <span>แก้ไข</span>
@@ -548,10 +548,10 @@ export default function PODetail() {
                 <button
                   type="button"
                   onClick={() => setShowMoreActions(!showMoreActions)}
-                  className={`inline-flex items-center justify-center rounded-xl border h-9 w-9 text-xs transition cursor-pointer shadow-xs ${
+                  className={`inline-flex items-center justify-center rounded-xl border h-9 w-9 text-xs transition cursor-pointer shadow-2xs ${
                     showMoreActions
-                      ? 'border-sky-400 bg-sky-500/20 text-sky-300'
-                      : 'border-slate-700 bg-slate-800/90 hover:bg-slate-700 text-slate-300'
+                      ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
+                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300'
                   }`}
                   title="ตัวเลือกเพิ่มเติม"
                 >
@@ -564,16 +564,16 @@ export default function PODetail() {
                       className="fixed inset-0 z-20"
                       onClick={() => setShowMoreActions(false)}
                     />
-                    <div className="absolute right-0 top-full mt-2 z-50 w-52 rounded-xl border border-slate-700 bg-slate-800 py-1.5 text-xs shadow-xl space-y-0.5 animate-in fade-in zoom-in-95 duration-100">
+                    <div className="absolute right-0 top-full mt-2 z-50 w-52 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 py-1.5 text-xs shadow-lg space-y-0.5 animate-in fade-in zoom-in-95 duration-100">
                       <button
                         type="button"
                         onClick={() => {
                           setShowMoreActions(false)
                           navigate(`/purchasing/po/new?duplicate_from=${po.id}`)
                         }}
-                        className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-slate-200 hover:bg-slate-700/80 transition cursor-pointer"
+                        className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/80 transition cursor-pointer"
                       >
-                        <Copy className="h-3.5 w-3.5 text-sky-400" />
+                        <Copy className="h-3.5 w-3.5 text-slate-500" />
                         <span>ทำสำเนา / สร้างซ้ำ</span>
                       </button>
 
@@ -583,9 +583,9 @@ export default function PODetail() {
                           setShowMoreActions(false)
                           setShowEnvelope(true)
                         }}
-                        className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-slate-200 hover:bg-slate-700/80 transition cursor-pointer"
+                        className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/80 transition cursor-pointer"
                       >
-                        <Mail className="h-3.5 w-3.5 text-amber-400" />
+                        <Mail className="h-3.5 w-3.5 text-slate-500" />
                         <span>พิมพ์หน้าซองจดหมาย</span>
                       </button>
 
@@ -595,9 +595,9 @@ export default function PODetail() {
                           setShowMoreActions(false)
                           setShowShare(true)
                         }}
-                        className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-slate-200 hover:bg-slate-700/80 transition cursor-pointer"
+                        className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/80 transition cursor-pointer"
                       >
-                        <Share2 className="h-3.5 w-3.5 text-emerald-400" />
+                        <Share2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                         <span>คัดลอกลิงก์ / แชร์ LINE</span>
                       </button>
 
@@ -607,24 +607,24 @@ export default function PODetail() {
                           setShowMoreActions(false)
                           setViewStyle((v) => (v === 'portal' ? 'paper' : 'portal'))
                         }}
-                        className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-slate-200 hover:bg-slate-700/80 transition cursor-pointer"
+                        className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/80 transition cursor-pointer"
                       >
-                        <FileText className="h-3.5 w-3.5 text-purple-400" />
+                        <FileText className="h-3.5 w-3.5 text-slate-500" />
                         <span>{viewStyle === 'portal' ? 'สลับเป็นแบบฟอร์ม A4' : 'สลับเป็นมุมมองระบบ'}</span>
                       </button>
 
                       {canCreatePurchasing(profile.role) && !isFullyReceived && po.status !== 'cancelled' && (
                         <>
-                          <div className="my-1 border-t border-slate-700/70" />
+                          <div className="my-1 border-t border-slate-100 dark:border-slate-700" />
                           <button
                             type="button"
                             onClick={() => {
                               setShowMoreActions(false)
                               cancelPo()
                             }}
-                            className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-amber-300 hover:bg-amber-500/15 transition cursor-pointer font-semibold"
+                            className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-500/15 transition cursor-pointer font-medium"
                           >
-                            <X className="h-3.5 w-3.5 text-amber-400" />
+                            <X className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
                             <span>ยกเลิกใบสั่งซื้อ</span>
                           </button>
                         </>
@@ -637,9 +637,9 @@ export default function PODetail() {
                             setShowMoreActions(false)
                             removePo()
                           }}
-                          className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-rose-400 hover:bg-rose-500/15 transition cursor-pointer font-bold"
+                          className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15 transition cursor-pointer font-semibold"
                         >
-                          <Trash2 className="h-3.5 w-3.5 text-rose-400" />
+                          <Trash2 className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
                           <span>ลบใบสั่งซื้อ</span>
                         </button>
                       )}
@@ -651,46 +651,46 @@ export default function PODetail() {
           </div>
 
           {/* ชั้นที่ 2: แถบข้อมูลสรุปอ้างอิงเต็มความกว้าง */}
-          <div className="pt-3 border-t border-slate-800/80 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-300">
+          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-600 dark:text-slate-400">
             <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-              <Calendar className="h-3.5 w-3.5 text-sky-400 shrink-0" />
-              <span>วันที่สั่งซื้อ: <strong className="text-white font-mono">{formatThaiDate(po.order_date)}</strong></span>
+              <Calendar className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+              <span>วันที่สั่งซื้อ: <strong className="text-slate-900 dark:text-white tabular-nums">{formatThaiDate(po.order_date)}</strong></span>
             </span>
 
             <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-              <Clock className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-              <span>กำหนดส่งมอบ: <strong className="text-white font-mono">{po.expected_delivery_date ? formatThaiDate(po.expected_delivery_date) : 'ตามตกลง'}</strong></span>
+              <Clock className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+              <span>กำหนดส่งมอบ: <strong className="text-slate-900 dark:text-white tabular-nums">{po.expected_delivery_date ? formatThaiDate(po.expected_delivery_date) : 'ตามตกลง'}</strong></span>
             </span>
 
             <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-              <Store className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-              <span>ผู้ขาย: <strong className="text-white">{vendorDisplayName}</strong></span>
+              <Store className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+              <span>ผู้ขาย: <strong className="text-slate-900 dark:text-white">{vendorDisplayName}</strong></span>
             </span>
 
             <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-              <FolderGit2 className="h-3.5 w-3.5 text-purple-400 shrink-0" />
-              <span>โครงการ: <strong className="text-sky-300">{projectDisplayName}</strong></span>
+              <FolderGit2 className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+              <span>โครงการ: <strong className="text-slate-900 dark:text-white">{projectDisplayName}</strong></span>
             </span>
 
             {po.customer_name && (
               <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-                <Building className="h-3.5 w-3.5 text-teal-400 shrink-0" />
-                <span>ลูกค้า: <strong className="text-white">{po.customer_name}</strong></span>
+                <Building className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                <span>ลูกค้า: <strong className="text-slate-900 dark:text-white">{po.customer_name}</strong></span>
               </span>
             )}
 
             {(po.quotation_id || po.sales_quotation_no) && (
               <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-                <FileText className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+                <FileText className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 {po.quotation_id ? (
                   <Link
                     to={`/quotations/${po.quotation_id}`}
-                    className="text-amber-300 hover:underline font-mono font-bold"
+                    className="text-emerald-700 dark:text-emerald-400 hover:underline font-semibold tabular-nums"
                   >
                     QT ขาย: {po.sales_quotation_no || 'ดูใบเสนอราคา'}
                   </Link>
                 ) : (
-                  <span>QT ขาย: <strong className="text-amber-300 font-mono">{po.sales_quotation_no}</strong></span>
+                  <span>QT ขาย: <strong className="text-slate-900 dark:text-white tabular-nums">{po.sales_quotation_no}</strong></span>
                 )}
               </span>
             )}

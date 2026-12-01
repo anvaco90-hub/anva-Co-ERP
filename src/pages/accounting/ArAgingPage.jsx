@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
+import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import {
   fetchUnifiedCustomers,
   buildEntityLookupMap,
@@ -16,12 +18,18 @@ import CreditNoteModal from '../../components/accounting/CreditNoteModal'
 import SearchableSelect from '../../components/SearchableSelect'
 
 export default function ArAgingPage() {
+  const outletCtx = useOutletContext() || {}
+  const [localDateFilter, setLocalDateFilter] = useState(createDefaultAccountingDateFilter)
+  const dateFilter = outletCtx.dateFilter || localDateFilter
+  const setDateFilter = outletCtx.setDateFilter || setLocalDateFilter
+
   const today = new Date().toISOString().slice(0, 10)
 
   // Filters
   const [asOfDate, setAsOfDate] = useState(today)
   const [agingMethod, setAgingMethod] = useState('due_date') // 'due_date' | 'doc_date'
   const [selectedCustomerId, setSelectedCustomerId] = useState('ALL')
+  const [cnFilter, setCnFilter] = useState('all') // 'all' | 'no_cn' | 'with_cn'
   const [showInvoicesOnly, setShowInvoicesOnly] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
 
@@ -50,20 +58,63 @@ export default function ArAgingPage() {
           .from('projects')
           .select('id, project_code, project_name')
           .order('project_code'),
-      ]).then(([rawInvRes, unifiedCusts, rawPrjRes]) => {
+        supabase
+          .from('credit_notes')
+          .select('id, cn_no, invoice_id, quotation_id, total_amount, subtotal, vat_amount, issue_date, reason, mode, return_scope, refund_method')
+          .then((res) => (res.error ? [] : res.data || []))
+          .catch(() => []),
+      ]).then(async ([rawInvRes, unifiedCusts, rawPrjRes, cnList]) => {
         const custList = unifiedCusts || []
         const custMap = buildEntityLookupMap(custList)
+        const cnMap = new Map()
+        ;(cnList || []).forEach((cn) => {
+          if (cn.invoice_id && !cnMap.has(cn.invoice_id)) {
+            cnMap.set(cn.invoice_id, cn)
+          }
+        })
+
+        // ดึงรายการสินค้าที่ขายจาก quotation_items สำหรับทุกใบแจ้งหนี้ที่อ้างอิงใบเสนอราคา
+        const qtIds = [...new Set((rawInvRes?.data || []).map((inv) => inv.quotation_id).filter(Boolean))]
+        const itemsByQtId = new Map()
+        if (qtIds.length > 0) {
+          const { data: qtItems } = await supabase
+            .from('quotation_items')
+            .select('id, quotation_id, item_name, description, quantity, unit, unit_price, total_amount')
+            .in('quotation_id', qtIds)
+            .order('id', { ascending: true })
+          ;(qtItems || []).forEach((it) => {
+            if (!itemsByQtId.has(it.quotation_id)) itemsByQtId.set(it.quotation_id, [])
+            itemsByQtId.get(it.quotation_id).push(it)
+          })
+        }
+
         const enriched = (rawInvRes?.data || []).map((inv) => {
           const matched =
             custMap.get(inv.customer_id) ||
             custMap.get(inv.contact_id) ||
             null
+          const matchedCn = cnMap.get(inv.id) || null
+          const noteMatch = inv.notes?.match(/ออกใบลดหนี้\s+([A-Za-z0-9-]+)/)
+          const hasCn =
+            Boolean(matchedCn) ||
+            inv.status === 'ลดหนี้ครบถ้วน' ||
+            Boolean(inv.notes && inv.notes.includes('ออกใบลดหนี้'))
           return {
             ...inv,
             customer_id: inv.customer_id || matched?.id || null,
             customers: matched
               ? { ...matched, company_name: matched.name }
               : inv.customers || null,
+            items: itemsByQtId.get(inv.quotation_id) || [],
+            hasCn,
+            cnNo: matchedCn?.cn_no || (noteMatch ? noteMatch[1] : null),
+            cnAmount: matchedCn ? Number(matchedCn.total_amount || 0) : 0,
+            cnSubtotal: matchedCn ? Number(matchedCn.subtotal || 0) : 0,
+            cnVatAmount: matchedCn ? Number(matchedCn.vat_amount || 0) : 0,
+            cnIssueDate: matchedCn?.issue_date || null,
+            cnRefundMethod: matchedCn?.refund_method || null,
+            cnMode: matchedCn?.mode || null,
+            cnReason: matchedCn?.reason || null,
           }
         })
         return [
@@ -88,20 +139,39 @@ export default function ArAgingPage() {
     loadData()
   }, [])
 
+  // Base filtered invoices (before CN filter) so we can show accurate CN counts
+  const baseScopedInvoices = useMemo(() => {
+    return invoices.filter((inv) => {
+      if (inv.status === 'ยกเลิก' || inv.status === 'เก็บเงินแล้ว') return false
+      const docDate = agingMethod === 'due_date' ? (inv.due_date || inv.issue_date) : inv.issue_date
+      if (!matchesAccountingDateFilter(docDate, dateFilter)) return false
+      if (selectedCustomerId !== 'ALL' && inv.customer_id !== selectedCustomerId) return false
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase()
+        const matchNo = (inv.invoice_no || '').toLowerCase().includes(q)
+        const matchCust = (inv.customers?.company_name || '').toLowerCase().includes(q)
+        const matchPrj = (inv.projects?.project_code || '').toLowerCase().includes(q)
+        if (!matchNo && !matchCust && !matchPrj) return false
+      }
+      return true
+    })
+  }, [invoices, selectedCustomerId, searchQuery, agingMethod, dateFilter])
+
+  const cnCounts = useMemo(() => {
+    const withCn = baseScopedInvoices.filter((inv) => inv.hasCn).length
+    return {
+      all: baseScopedInvoices.length,
+      no_cn: baseScopedInvoices.length - withCn,
+      with_cn: withCn,
+    }
+  }, [baseScopedInvoices])
+
   // Process invoices and calculate aging buckets
   const agingRows = useMemo(() => {
-    return invoices
+    return baseScopedInvoices
       .filter((inv) => {
-        // Exclude fully paid or cancelled unless wanted
-        if (inv.status === 'ยกเลิก' || inv.status === 'เก็บเงินแล้ว') return false
-        if (selectedCustomerId !== 'ALL' && inv.customer_id !== selectedCustomerId) return false
-        if (searchQuery.trim()) {
-          const q = searchQuery.toLowerCase()
-          const matchNo = (inv.invoice_no || '').toLowerCase().includes(q)
-          const matchCust = (inv.customers?.company_name || '').toLowerCase().includes(q)
-          const matchPrj = (inv.projects?.project_code || '').toLowerCase().includes(q)
-          if (!matchNo && !matchCust && !matchPrj) return false
-        }
+        if (cnFilter === 'with_cn') return inv.hasCn
+        if (cnFilter === 'no_cn') return !inv.hasCn
         return true
       })
       .map((inv) => {
@@ -118,7 +188,19 @@ export default function ArAgingPage() {
           customer_tax_id: inv.customers?.tax_id || '-',
           project_id: inv.project_id || inv.projects?.id || null,
           project_code: inv.projects?.project_code || '-',
+          project_name: inv.projects?.project_name || null,
+          quotation_id: inv.quotation_id || null,
+          items: inv.items || [],
           is_opening_balance: inv.is_opening_balance,
+          hasCn: Boolean(inv.hasCn),
+          cnNo: inv.cnNo || null,
+          cnAmount: Number(inv.cnAmount || 0),
+          cnSubtotal: Number(inv.cnSubtotal || 0),
+          cnVatAmount: Number(inv.cnVatAmount || 0),
+          cnIssueDate: inv.cnIssueDate || null,
+          cnRefundMethod: inv.cnRefundMethod || null,
+          cnMode: inv.cnMode || null,
+          cnReason: inv.cnReason || null,
           total_amount: Number(inv.total_amount || 0),
           paid_amount: Number(inv.paid_amount || 0),
           outstanding,
@@ -131,7 +213,7 @@ export default function ArAgingPage() {
           over90: bucket === 'over90' ? outstanding : 0,
         }
       })
-  }, [invoices, selectedCustomerId, searchQuery, agingMethod, asOfDate])
+  }, [baseScopedInvoices, cnFilter, agingMethod, asOfDate])
 
   // Aggregate totals
   const totals = useMemo(() => {
@@ -352,6 +434,58 @@ export default function ArAgingPage() {
         </div>
       </div>
 
+      {/* Date / Month / Year Filter */}
+      <AccountingDateFilter
+        value={dateFilter}
+        onChange={setDateFilter}
+        dateLabel={agingMethod === 'due_date' ? 'วันครบกำหนด' : 'วันที่เอกสาร'}
+      />
+
+      {/* Credit Note (CN) Status Filter */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 shadow-2xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+            <Receipt className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
+            <span>แยกสถานะใบลดหนี้ (CN):</span>
+          </span>
+          <div className="inline-flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setCnFilter('all')}
+              className={`px-3 py-1 rounded-full text-xs font-medium border transition cursor-pointer ${
+                cnFilter === 'all'
+                  ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900 dark:border-slate-100 font-semibold'
+                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+              }`}
+            >
+              ทั้งหมด ({cnCounts.all})
+            </button>
+            <button
+              type="button"
+              onClick={() => setCnFilter('no_cn')}
+              className={`px-3 py-1 rounded-full text-xs font-medium border transition cursor-pointer ${
+                cnFilter === 'no_cn'
+                  ? 'bg-emerald-600 text-white border-emerald-600 font-semibold'
+                  : 'bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100'
+              }`}
+            >
+              ยังไม่ออก CN ({cnCounts.no_cn})
+            </button>
+            <button
+              type="button"
+              onClick={() => setCnFilter('with_cn')}
+              className={`px-3 py-1 rounded-full text-xs font-medium border transition cursor-pointer ${
+                cnFilter === 'with_cn'
+                  ? 'bg-rose-600 text-white border-rose-600 font-semibold'
+                  : 'bg-rose-50/70 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800 hover:bg-rose-100'
+              }`}
+            >
+              ออกใบลดหนี้แล้ว ({cnCounts.with_cn})
+            </button>
+          </div>
+        </div>
+      </div>
+
       {/* AR Aging Table */}
       <div className="rounded-xl border border-steel-200 bg-white shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
@@ -394,32 +528,45 @@ export default function ArAgingPage() {
                   >
                     <td className="px-3.5 py-2.5 whitespace-nowrap">
                       <span className="font-mono font-bold text-sky-800 block">{row.invoice_no}</span>
-                      {row.is_opening_balance ? (
-                        <span className="inline-block text-[9px] bg-purple-100 text-purple-800 px-1.5 py-0.2 rounded font-bold">
-                          ยอดยกมา
-                        </span>
-                      ) : (
-                        <span className="inline-block text-[9px] bg-sky-100 text-sky-800 px-1.5 py-0.2 rounded font-bold">
-                          ใบแจ้งหนี้จริง
-                        </span>
-                      )}
+                      <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                        {row.is_opening_balance ? (
+                          <span className="inline-block text-[9px] bg-purple-100 text-purple-800 px-1.5 py-0.2 rounded font-bold">
+                            ยอดยกมา
+                          </span>
+                        ) : (
+                          <span className="inline-block text-[9px] bg-sky-100 text-sky-800 px-1.5 py-0.2 rounded font-bold">
+                            ใบแจ้งหนี้จริง
+                          </span>
+                        )}
+                        {row.hasCn && (
+                          <span className="inline-block text-[9px] bg-rose-50 text-rose-700 border border-rose-200 px-1.5 py-0.2 rounded-full font-bold">
+                            ออก CN แล้ว{row.cnNo ? ` (${row.cnNo})` : ''}
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-3 py-2.5 whitespace-nowrap">{formatThaiDate(row.issue_date, false)}</td>
                     <td className="px-3 py-2.5 whitespace-nowrap font-mono">{row.due_date || '-'}</td>
-                    <td className="px-3.5 py-2.5 min-w-[180px]">
+                    <td className="px-3.5 py-2.5 min-w-[200px]">
                       <span className="font-semibold text-ink block">{row.customer_name}</span>
                       {row.project_id ? (
                         <Link
                           to={`/projects/${row.project_id}`}
                           onClick={(e) => e.stopPropagation()}
                           className="text-[11px] text-sky-700 hover:text-sky-900 hover:underline font-semibold inline-flex items-center gap-1"
-                          title={`โครงการ [${row.project_code}]`}
+                          title={`โครงการ [${row.project_code}] ${row.project_name || ''}`}
                         >
                           <Building2 className="h-3 w-3 text-sky-500 shrink-0" />
-                          <span>[{row.project_code}]</span>
+                          <span>[{row.project_code}]{row.project_name ? ` ${row.project_name}` : ''}</span>
                         </Link>
                       ) : (
                         <span className="text-[10px] text-steel-400">{row.project_code}</span>
+                      )}
+                      {row.items && row.items.length > 0 && (
+                        <p className="text-[11px] text-slate-500 truncate max-w-[240px] mt-0.5" title={row.items.map((it) => `${it.item_name} (${it.quantity} ${it.unit || ''})`).join(', ')}>
+                          รายการ: {row.items[0].item_name}
+                          {row.items.length > 1 ? ` (+${row.items.length - 1} รายการ)` : ''}
+                        </p>
                       )}
                     </td>
                     <td className="px-3 py-2.5 text-center font-mono font-bold whitespace-nowrap">
@@ -429,22 +576,22 @@ export default function ArAgingPage() {
                         <span className="text-emerald-600">0</span>
                       )}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono font-semibold text-emerald-700 whitespace-nowrap tabular-nums">
+                    <td className="px-3 py-2.5 text-right font-sans tabular-nums font-semibold text-emerald-700 whitespace-nowrap">
                       {row.current > 0 ? formatBaht(row.current) : '-'}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono font-semibold text-sky-700 whitespace-nowrap tabular-nums">
+                    <td className="px-3 py-2.5 text-right font-sans tabular-nums font-semibold text-sky-700 whitespace-nowrap">
                       {row.d1_30 > 0 ? formatBaht(row.d1_30) : '-'}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono font-semibold text-amber-700 whitespace-nowrap tabular-nums">
+                    <td className="px-3 py-2.5 text-right font-sans tabular-nums font-semibold text-amber-700 whitespace-nowrap">
                       {row.d31_60 > 0 ? formatBaht(row.d31_60) : '-'}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono font-semibold text-orange-700 whitespace-nowrap tabular-nums">
+                    <td className="px-3 py-2.5 text-right font-sans tabular-nums font-semibold text-orange-700 whitespace-nowrap">
                       {row.d61_90 > 0 ? formatBaht(row.d61_90) : '-'}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono font-semibold text-rose-700 whitespace-nowrap tabular-nums">
+                    <td className="px-3 py-2.5 text-right font-sans tabular-nums font-semibold text-rose-700 whitespace-nowrap">
                       {row.over90 > 0 ? formatBaht(row.over90) : '-'}
                     </td>
-                    <td className="px-3.5 py-2.5 text-right font-mono font-bold text-ink bg-steel-50/50 whitespace-nowrap tabular-nums">
+                    <td className="px-3.5 py-2.5 text-right font-sans tabular-nums font-bold text-ink bg-steel-50/50 whitespace-nowrap">
                       {formatBaht(row.outstanding)}
                     </td>
                     <td className="px-3 py-2.5 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
@@ -452,21 +599,13 @@ export default function ArAgingPage() {
                         <button
                           type="button"
                           onClick={() => setSelectedArDetail(row)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-sky-700 bg-sky-50 hover:bg-sky-100 rounded-lg border border-sky-200 transition cursor-pointer"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-sky-50 dark:hover:bg-slate-700 hover:text-sky-600 hover:border-sky-200 transition cursor-pointer"
                           title="ดูรายละเอียดลูกหนี้"
+                          aria-label="ดูรายละเอียดลูกหนี้"
                         >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>รายละเอียด</span>
+                          <Eye className="w-4 h-4" />
                         </button>
-                        {row.notes?.includes('ออกใบลดหนี้') || row.status === 'ลดหนี้ครบถ้วน' ? (
-                          <span
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-rose-800 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 rounded-lg border border-rose-200 dark:border-rose-800 cursor-not-allowed opacity-80"
-                            title="เอกสารนี้เคยออกใบลดหนี้แล้ว (ระบบจำกัดให้ออกได้เพียง 1 ครั้ง/บิล)"
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5 text-rose-600" />
-                            <span>ออกใบลดหนี้แล้ว</span>
-                          </span>
-                        ) : (
+                        {!row.hasCn && (
                           <button
                             type="button"
                             onClick={() => {
@@ -524,11 +663,15 @@ export default function ArAgingPage() {
         <ArDetailModal
           row={selectedArDetail}
           onClose={() => setSelectedArDetail(null)}
-          onOpenCreditNote={() => {
-            setTargetCnInvoice(selectedArDetail)
-            setShowCreditNoteModal(true)
-            setSelectedArDetail(null)
-          }}
+          onOpenCreditNote={
+            selectedArDetail.hasCn
+              ? null
+              : () => {
+                  setTargetCnInvoice(selectedArDetail)
+                  setShowCreditNoteModal(true)
+                  setSelectedArDetail(null)
+                }
+          }
         />
       )}
 
@@ -1078,8 +1221,8 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
                   to={`/projects/${row.project_id}`}
                   className="inline-flex items-center gap-1.5 text-sm font-bold text-sky-700 dark:text-sky-400 hover:underline mt-0.5"
                 >
-                  <Building2 className="w-3.5 h-3.5 text-sky-500" />
-                  <span>[{row.project_code}]</span>
+                  <Building2 className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                  <span>[{row.project_code}]{row.project_name ? ` ${row.project_name}` : ''}</span>
                   <ExternalLink className="w-3 h-3 text-steel-400" />
                 </Link>
               ) : (
@@ -1142,10 +1285,93 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
               </div>
               <div className={`p-2 rounded-lg border ${row.over90 > 0 ? 'bg-rose-50 border-rose-300 dark:bg-rose-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
                 <span className="text-[10px] text-steel-500 block font-bold">&gt; 90 วัน</span>
-                <span className="font-mono font-bold text-rose-800 dark:text-rose-400">{row.over90 > 0 ? formatBaht(row.over90) : '-'}</span>
+                <span className="font-sans tabular-nums font-bold text-rose-800 dark:text-rose-400">{row.over90 > 0 ? formatBaht(row.over90) : '-'}</span>
               </div>
             </div>
           </div>
+
+          {/* Credit Note Details (if issued) */}
+          {row.hasCn && (
+            <div className="p-4 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50/70 dark:bg-rose-950/30 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-xs font-bold text-rose-800 dark:text-rose-300 flex items-center gap-1.5">
+                  <Receipt className="w-3.5 h-3.5" />
+                  <span>รายละเอียดใบลดหนี้ (Credit Note)</span>
+                </h4>
+                <span className="rounded-full bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-200 px-2.5 py-0.5 text-[11px] font-bold">
+                  {row.cnNo || 'CN-RECORDED'}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                <div>
+                  <span className="text-slate-500 dark:text-slate-400 block text-[11px]">วันที่ออกใบลดหนี้</span>
+                  <strong className="text-slate-900 dark:text-white">{row.cnIssueDate ? formatThaiDate(row.cnIssueDate, false) : '-'}</strong>
+                </div>
+                <div>
+                  <span className="text-slate-500 dark:text-slate-400 block text-[11px]">วิธีรับ / คืนเงิน</span>
+                  <strong className="text-slate-900 dark:text-white">
+                    {row.cnRefundMethod === 'cash'
+                      ? 'คืนเงินสด'
+                      : row.cnRefundMethod === 'bank'
+                      ? 'คืนเงินโอนธนาคาร'
+                      : 'หักลดยอดลูกหนี้ (AR)'}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-slate-500 dark:text-slate-400 block text-[11px]">ยอดลดหนี้รวม</span>
+                  <strong className="font-sans tabular-nums text-rose-700 dark:text-rose-300">
+                    {row.cnAmount > 0 ? formatBaht(row.cnAmount) : '-'}
+                  </strong>
+                </div>
+              </div>
+              {row.cnReason && (
+                <p className="text-xs text-slate-700 dark:text-slate-300 pt-1 border-t border-rose-200/70 dark:border-rose-800/60">
+                  เหตุผล: <strong>{row.cnReason}</strong>
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Sold Items List */}
+          {row.items && row.items.length > 0 && (
+            <div>
+              <h4 className="text-xs font-bold text-steel-900 dark:text-white mb-2">
+                รายการสินค้า / บริการที่ขาย ({row.items.length} รายการ)
+              </h4>
+              <div className="rounded-xl border border-steel-200 dark:border-slate-700 overflow-hidden">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-steel-50 dark:bg-slate-800 text-steel-700 dark:text-slate-300 font-bold border-b border-steel-200 dark:border-slate-700">
+                    <tr>
+                      <th className="px-3 py-2 w-10 text-center">#</th>
+                      <th className="px-3 py-2">รายการ</th>
+                      <th className="px-3 py-2 text-right">จำนวน</th>
+                      <th className="px-3 py-2 text-right">ราคา/หน่วย</th>
+                      <th className="px-3 py-2 text-right">รวม</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-steel-100 dark:divide-slate-800">
+                    {row.items.map((it, idx) => (
+                      <tr key={it.id || idx}>
+                        <td className="px-3 py-2 text-center text-slate-400">{idx + 1}</td>
+                        <td className="px-3 py-2 font-medium text-slate-800 dark:text-slate-200">
+                          {it.item_name || it.description || '-'}
+                        </td>
+                        <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">
+                          {Number(it.quantity || 0).toLocaleString('th-TH')} {it.unit || ''}
+                        </td>
+                        <td className="px-3 py-2 text-right font-sans tabular-nums whitespace-nowrap">
+                          {formatBaht(it.unit_price || 0)}
+                        </td>
+                        <td className="px-3 py-2 text-right font-sans tabular-nums font-semibold whitespace-nowrap">
+                          {formatBaht(it.total_amount || Number(it.quantity || 0) * Number(it.unit_price || 0))}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Modal Footer */}

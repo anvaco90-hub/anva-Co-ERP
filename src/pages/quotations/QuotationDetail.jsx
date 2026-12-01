@@ -610,29 +610,29 @@ export default function QuotationDetail() {
 
   return (
     <div className="w-full space-y-6 pb-16">
-      {/* 1. แบนเนอร์หัวหน้าเอกสารระดับบริหาร (Executive Corporate ERP Banner - เลย์เอาต์ 2 ชั้น สมดุลเต็มความกว้าง) */}
-      <div className="rounded-2xl border border-slate-800 bg-[#0f172a] p-5 text-white shadow-sm space-y-4">
+      {/* 1. Header Card (Modern ERP Clean Design) */}
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 text-slate-900 dark:text-slate-100 shadow-xs space-y-4">
         {/* ชั้นที่ 1: ส่วนหัวเรื่อง + ป้ายกำกับ (ซ้าย) และ แถบเครื่องมือคำสั่ง Action Toolbar (ขวา) */}
         <div className="flex flex-col xl:flex-row xl:items-start xl:justify-between gap-4">
           {/* ข้อมูลหัวเรื่อง รหัส และป้ายสถานะ */}
           <div className="flex items-start gap-3.5 min-w-0">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-500/15 border border-sky-400/20 text-sky-400 shrink-0 mt-0.5">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 shrink-0 mt-0.5">
               <ReceiptText className="h-5 w-5" />
             </div>
             <div className="min-w-0 space-y-1.5">
-              {/* แถบป้ายกำกับด้านบน (Badge Row) - แยกบรรทัดอย่างเป็นระเบียบ ไม่โดนปุ่มขวาเบียด */}
+              {/* แถบป้ายกำกับด้านบน (Badge Row) */}
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[10px] font-mono uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/25 font-bold whitespace-nowrap">
-                  QUOTATION DOCUMENT
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                  ใบเสนอราคา
                 </span>
-                <span className={`inline-flex items-center px-2.5 py-0.5 text-xs font-bold rounded-full border whitespace-nowrap ${typeMeta.badgeCls}`}>
+                <span className={`inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full border whitespace-nowrap ${typeMeta.badgeCls}`}>
                   {typeMeta.label}
                 </span>
-                <span className={`inline-flex items-center px-2.5 py-0.5 text-xs font-bold rounded-full border shadow-2xs whitespace-nowrap ${statusInfo.color}`}>
+                <span className={`inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full border shadow-2xs whitespace-nowrap ${statusInfo.color}`}>
                   {statusInfo.label}
                 </span>
                 {quotation.customer_po_no && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-bold rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 whitespace-nowrap">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-medium rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap">
                     <FileCheck className="h-3 w-3" />
                     <span>{approval.shortLabel}</span>
                   </span>
@@ -640,11 +640,11 @@ export default function QuotationDetail() {
               </div>
 
               {/* รหัสเอกสารใบเสนอราคา */}
-              <h1 className="text-2xl font-black tracking-tight text-white font-mono whitespace-nowrap">
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
                 {quotation.quotation_no}
               </h1>
 
-              <p className="text-xs text-slate-400 truncate">
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                 {isProductMode
                   ? 'เอกสารเสนอราคาขายสินค้าและอุปกรณ์จากคลังสโตร์ (Product Sales)'
                   : 'เอกสารเสนอราคาโครงการวิศวกรรมและติดตั้งระบบโซลาร์เซลล์ (BOQ Project)'}
@@ -652,13 +652,13 @@ export default function QuotationDetail() {
             </div>
           </div>
 
-          {/* แถบปุ่มจัดการเอกสาร (เฉพาะคำสั่งระดับเอกสาร — ขั้นตอนงานขายทั้งหมดอยู่ในผัง 1–5 ด้านล่าง) */}
+          {/* แถบปุ่มจัดการเอกสาร */}
           <div className="flex items-center gap-2 flex-wrap xl:justify-end shrink-0">
             {/* ปุ่มพิมพ์ PDF */}
             <button
               type="button"
               onClick={() => setShowPrintModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/30 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 h-9 px-3.5 text-xs font-bold shadow-xs transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 h-9 px-3.5 text-xs font-medium shadow-2xs transition cursor-pointer"
               title="พิมพ์เอกสารใบเสนอราคามาตรฐาน หรือบันทึก PDF"
             >
               <Printer className="h-3.5 w-3.5" />
@@ -670,7 +670,7 @@ export default function QuotationDetail() {
               value={quotation.status}
               onChange={(e) => handleStatusChange(e.target.value)}
               disabled={updatingStatus}
-              className="rounded-xl border border-slate-700 bg-slate-800/90 text-slate-100 h-9 px-3 text-xs font-bold shadow-xs focus:outline-none cursor-pointer"
+              className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 h-9 px-3 text-xs font-medium shadow-2xs focus:outline-none cursor-pointer"
             >
               <option value="draft">ฉบับร่าง (Draft)</option>
               <option value="sent">ส่งลูกค้าแล้ว (Sent)</option>
@@ -679,23 +679,23 @@ export default function QuotationDetail() {
               <option value="expired">หมดอายุ (Expired)</option>
             </select>
 
-            {/* ทางเลือก A: ปุ่มแก้ไข อยู่ด้านนอก เป็น 1-Click Action */}
+            {/* ปุ่มแก้ไข */}
             <Link
               to={`/quotations/${quotation.id}/edit`}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/90 hover:bg-slate-700 h-9 px-3 text-xs font-bold text-slate-200 hover:text-white transition shadow-xs"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 h-9 px-3 text-xs font-medium text-slate-700 dark:text-slate-200 transition shadow-2xs"
             >
               <Edit3 className="h-3.5 w-3.5" />
               <span>แก้ไข</span>
             </Link>
 
-            {/* ทางเลือก A: เมนูเพิ่มเติม [ ⋮ ] รวมปุ่มทำสำเนา และปุ่มลบเอกสาร */}
+            {/* เมนูเพิ่มเติม [ ⋮ ] */}
             <div className="relative" ref={moreMenuRef}>
               <button
                 type="button"
                 onClick={() => setShowMoreMenu((prev) => !prev)}
-                className={`inline-flex items-center justify-center rounded-xl border h-9 w-9 text-xs transition cursor-pointer shadow-xs ${showMoreMenu
-                  ? 'border-sky-400 bg-sky-500/20 text-sky-300'
-                  : 'border-slate-700 bg-slate-800/90 hover:bg-slate-700 text-slate-300'
+                className={`inline-flex items-center justify-center rounded-xl border h-9 w-9 text-xs transition cursor-pointer shadow-2xs ${showMoreMenu
+                  ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
+                  : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300'
                   }`}
                 title="ตัวเลือกเพิ่มเติม"
               >
@@ -703,19 +703,19 @@ export default function QuotationDetail() {
               </button>
 
               {showMoreMenu && (
-                <div className="absolute right-0 mt-2 w-48 rounded-xl border border-slate-700 bg-slate-800 py-1.5 text-xs shadow-xl z-50 animate-in fade-in zoom-in-95">
+                <div className="absolute right-0 mt-2 w-48 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 py-1.5 text-xs shadow-lg z-50 animate-in fade-in zoom-in-95">
                   <button
                     type="button"
                     onClick={() => {
                       setShowMoreMenu(false)
                       navigate(`/quotations/new?duplicate_from=${quotation.id}`)
                     }}
-                    className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-slate-200 hover:bg-slate-700/80 transition cursor-pointer"
+                    className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/80 transition cursor-pointer"
                   >
-                    <Copy className="h-3.5 w-3.5 text-sky-400" />
+                    <Copy className="h-3.5 w-3.5 text-slate-500" />
                     <span>ทำสำเนาใบเสนอราคา</span>
                   </button>
-                  <div className="my-1 border-t border-slate-700/70" />
+                  <div className="my-1 border-t border-slate-100 dark:border-slate-700" />
                   <button
                     type="button"
                     onClick={() => {
@@ -723,9 +723,9 @@ export default function QuotationDetail() {
                       handleDelete()
                     }}
                     disabled={deleting}
-                    className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-rose-400 hover:bg-rose-500/15 transition cursor-pointer font-bold"
+                    className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15 transition cursor-pointer font-semibold"
                   >
-                    <Trash2 className="h-3.5 w-3.5 text-rose-400" />
+                    <Trash2 className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
                     <span>ลบใบเสนอราคา</span>
                   </button>
                 </div>
@@ -734,37 +734,37 @@ export default function QuotationDetail() {
           </div>
         </div>
 
-        {/* ชั้นที่ 2: แถบข้อมูลสรุปอ้างอิงเต็มความกว้าง (โครงการและข้อมูลทั้งหมดอยู่บรรทัดเดียวกันแบบเต็มจอ ไม่โดนปุ่มบีบ) */}
-        <div className="pt-3 border-t border-slate-800/80 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-300">
+        {/* ชั้นที่ 2: แถบข้อมูลสรุปอ้างอิงเต็มความกว้าง */}
+        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-600 dark:text-slate-400">
           <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-            <Calendar className="h-3.5 w-3.5 text-sky-400 shrink-0" />
-            <span>วันที่ออก: <strong className="text-white font-mono">{quotation.issue_date ? new Date(quotation.issue_date).toLocaleDateString('th-TH') : '-'}</strong></span>
+            <Calendar className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+            <span>วันที่ออก: <strong className="text-slate-900 dark:text-white tabular-nums">{quotation.issue_date ? new Date(quotation.issue_date).toLocaleDateString('th-TH') : '-'}</strong></span>
           </span>
 
           <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-            <Clock className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-            <span>ยืนราคา: <strong className="text-white">{quotation.validity_days || '30'} วัน</strong> (ถึง {quotation.expiry_date || '-'})</span>
+            <Clock className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+            <span>ยืนราคา: <strong className="text-slate-900 dark:text-white tabular-nums">{quotation.validity_days || '30'} วัน</strong> (ถึง {quotation.expiry_date || '-'})</span>
           </span>
 
           <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-            <Building2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-            <span>ลูกค้า: <strong className="text-white">{quotation.customer_name}</strong></span>
+            <Building2 className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+            <span>ลูกค้า: <strong className="text-slate-900 dark:text-white">{quotation.customer_name}</strong></span>
           </span>
 
           {quotation.projects && (
             <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-              <FolderGit2 className="h-3.5 w-3.5 text-purple-400 shrink-0" />
-              <span>โครงการ: <strong className="text-sky-300">[{quotation.projects.project_code}] {quotation.projects.project_name}</strong></span>
+              <FolderGit2 className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+              <span>โครงการ: <strong className="text-slate-900 dark:text-white">[{quotation.projects.project_code}] {quotation.projects.project_name}</strong></span>
             </span>
           )}
 
           {sourceBoq && (
             <Link
               to={`/boq/${sourceBoq.id}`}
-              className="flex items-center gap-1.5 shrink-0 whitespace-nowrap rounded-full bg-amber-500/15 border border-amber-400/30 px-2.5 py-0.5 text-amber-300 hover:bg-amber-500/25 transition"
+              className="flex items-center gap-1.5 shrink-0 whitespace-nowrap rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 px-2.5 py-0.5 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition"
             >
               <FileSpreadsheet className="h-3 w-3 shrink-0" />
-              <span>BOQ ต้นทาง: <strong className="font-mono">{sourceBoq.boq_no}</strong></span>
+              <span>BOQ ต้นทาง: <strong className="tabular-nums">{sourceBoq.boq_no}</strong></span>
               <ExternalLink className="h-3 w-3 shrink-0" />
             </Link>
           )}
@@ -772,7 +772,7 @@ export default function QuotationDetail() {
           {(quotation.issued_by_name || quotation.sales_person) && (
             <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
               <User className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-              <span>ผู้ออกใบ: <strong className="text-white">{quotation.issued_by_name || quotation.sales_person}</strong></span>
+              <span>ผู้ออกใบ: <strong className="text-slate-900 dark:text-white">{quotation.issued_by_name || quotation.sales_person}</strong></span>
             </span>
           )}
         </div>

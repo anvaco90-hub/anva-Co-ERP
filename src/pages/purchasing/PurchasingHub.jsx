@@ -2438,7 +2438,7 @@ export default function PurchasingHub() {
                 >
                   <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">4. รับของครบ · ปิดงานจัดซื้อ</div>
                   <div className="mt-1 text-2xl font-black text-emerald-900 dark:text-emerald-300">{receivedPos.length} <span className="text-xs font-normal">ใบ</span></div>
-                  <div className="mt-1 text-[11px] text-emerald-700 dark:text-emerald-400 font-mono">ยอดจัดซื้อรวม ฿{baht(totalSpend)}</div>
+                  <div className="mt-1 text-[11px] text-emerald-700 dark:text-emerald-400 font-sans tabular-nums">ยอดจัดซื้อรวม ฿{baht(totalSpend)}</div>
                 </div>
               </div>
 
@@ -2938,7 +2938,7 @@ export default function PurchasingHub() {
                 {/* Header */}
                 <div className="px-2.5 py-1.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
                   <span className="font-bold text-slate-800 dark:text-slate-200 font-mono">{po.po_no}</span>
-                  <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">฿{baht(poPayable)}</span>
+                  <span className="font-sans tabular-nums text-emerald-600 dark:text-emerald-400 font-bold">฿{baht(poPayable)}</span>
                 </div>
 
                 {/* Section 1: Documents & Print */}

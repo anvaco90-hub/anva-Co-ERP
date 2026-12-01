@@ -1,7 +1,9 @@
 import { useState, useEffect, useMemo, Fragment } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { formatBaht, formatThaiDate, thaiBahtText, getThaiDigitScale } from '../../lib/accounting'
+import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
+import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import Pagination from '../../components/Pagination'
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
@@ -12,6 +14,11 @@ import {
 } from 'lucide-react'
 
 export default function JournalEntriesPage() {
+  const outletCtx = useOutletContext() || {}
+  const [localDateFilter, setLocalDateFilter] = useState(createDefaultAccountingDateFilter)
+  const dateFilter = outletCtx.dateFilter || localDateFilter
+  const setDateFilter = outletCtx.setDateFilter || setLocalDateFilter
+
   const [entries, setEntries] = useState([])
   const [coaList, setCoaList] = useState([])
   const [projects, setProjects] = useState([])
@@ -103,7 +110,12 @@ export default function JournalEntriesPage() {
   }
 
   // Filter entries
-  const filteredEntries = entries.filter((e) => {
+  const dateScopedEntries = useMemo(
+    () => entries.filter((e) => matchesAccountingDateFilter(e.entry_date, dateFilter)),
+    [entries, dateFilter]
+  )
+
+  const filteredEntries = dateScopedEntries.filter((e) => {
     if (statusFilter !== 'ALL' && e.accounting_status !== statusFilter) return false
     if (refTypeFilter !== 'ALL' && e.reference_type !== refTypeFilter) return false
     if (searchQuery.trim()) {
@@ -124,7 +136,7 @@ export default function JournalEntriesPage() {
   // รีเซ็ตหน้ากลับไปหน้าที่ 1 เมื่อตัวกรองหรือคำค้นหาเปลี่ยน
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, statusFilter, refTypeFilter])
+  }, [searchQuery, statusFilter, refTypeFilter, dateFilter])
 
   // คำนวณรายการเฉพาะหน้าปัจจุบัน
   const paginatedEntries = useMemo(() => {
@@ -133,8 +145,8 @@ export default function JournalEntriesPage() {
   }, [filteredEntries, currentPage, pageSize])
 
   // Calculations for summary stats
-  const totalApproved = entries.filter((e) => e.accounting_status === 'อนุมัติแล้ว').length
-  const totalPending = entries.filter((e) => e.accounting_status === 'รอดำเนินการ').length
+  const totalApproved = dateScopedEntries.filter((e) => e.accounting_status === 'อนุมัติแล้ว').length
+  const totalPending = dateScopedEntries.filter((e) => e.accounting_status === 'รอดำเนินการ').length
   const grandDebit = filteredEntries.reduce((sum, e) => {
     const lines = e.journal_entry_lines || []
     return sum + lines.reduce((s, l) => s + Number(l.debit || 0), 0)
@@ -277,6 +289,13 @@ export default function JournalEntriesPage() {
         </button>
       </div>
 
+      {/* Date / Month / Year Filter */}
+      <AccountingDateFilter
+        value={dateFilter}
+        onChange={setDateFilter}
+        dateLabel="วันที่ลงบัญชี"
+      />
+
       {/* Main Journal Table */}
       <div className="rounded-xl border border-steel-200 bg-white shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
@@ -399,11 +418,11 @@ export default function JournalEntriesPage() {
                                 e.stopPropagation()
                                 setSelectedEntryDetail(entry)
                               }}
-                              className="inline-flex items-center gap-1 px-2 py-1 bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 rounded-lg text-[11px] font-bold hover:bg-sky-100 transition shadow-2xs group-hover:scale-105 cursor-pointer"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-sky-50 dark:hover:bg-slate-700 hover:text-sky-600 hover:border-sky-200 transition cursor-pointer"
                               title="ดูรายละเอียดใบสำคัญรายวันทั้งหมด"
+                              aria-label="ดูรายละเอียดใบสำคัญรายวันทั้งหมด"
                             >
-                              <Eye className="h-3 w-3" />
-                              <span>รายละเอียด</span>
+                              <Eye className="h-4 w-4" />
                             </button>
                             <button
                               type="button"

@@ -1380,11 +1380,11 @@ export default function ReceiptsList() {
                           e.stopPropagation()
                           setSelectedReceiptDetail(r)
                         }}
-                        className="rounded-lg bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 p-1.5 cursor-pointer transition inline-flex items-center gap-1 text-xs font-bold shadow-2xs group-hover:scale-105"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-sky-50 dark:hover:bg-slate-700 hover:text-sky-600 hover:border-sky-200 cursor-pointer transition"
                         title="ดูรายละเอียดการรับเข้า"
+                        aria-label="ดูรายละเอียดการรับเข้า"
                       >
-                        <Eye className="h-3.5 w-3.5" />
-                        <span>รายละเอียด</span>
+                        <Eye className="h-4 w-4" />
                       </button>
                     </td>
                   </tr>

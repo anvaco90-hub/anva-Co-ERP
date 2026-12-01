@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
+import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import { fetchUnifiedVendors, buildEntityLookupMap } from '../../lib/contactsSync'
 import { formatBaht, formatThaiDate, calculateAging, exportToCSV } from '../../lib/accounting'
 import {
@@ -9,6 +11,11 @@ import {
 } from 'lucide-react'
 
 export default function ApAgingPage() {
+  const outletCtx = useOutletContext() || {}
+  const [localDateFilter, setLocalDateFilter] = useState(createDefaultAccountingDateFilter)
+  const dateFilter = outletCtx.dateFilter || localDateFilter
+  const setDateFilter = outletCtx.setDateFilter || setLocalDateFilter
+
   const today = new Date().toISOString().slice(0, 10)
 
   // Filters
@@ -73,6 +80,9 @@ export default function ApAgingPage() {
       .filter((ap) => {
         const remaining = Number(ap.remaining_amount ?? ap.total_debt ?? 0)
         if (remaining <= 0.01) return false // Already fully paid
+        const docDate = ap.created_at ? ap.created_at.slice(0, 10) : ap.due_date
+        const targetDate = agingMethod === 'due_date' ? ap.due_date : docDate
+        if (!matchesAccountingDateFilter(targetDate, dateFilter)) return false
         if (selectedVendorId !== 'ALL' && ap.vendor_id !== selectedVendorId) return false
         if (searchQuery.trim()) {
           const q = searchQuery.toLowerCase()
@@ -112,7 +122,7 @@ export default function ApAgingPage() {
           over90: bucket === 'over90' ? remaining : 0,
         }
       })
-  }, [apList, selectedVendorId, searchQuery, agingMethod, asOfDate])
+  }, [apList, selectedVendorId, searchQuery, agingMethod, asOfDate, dateFilter])
 
   // Aggregate totals
   const totals = useMemo(() => {
@@ -289,6 +299,13 @@ export default function ApAgingPage() {
         </div>
       </div>
 
+      {/* Date / Month / Year Filter */}
+      <AccountingDateFilter
+        value={dateFilter}
+        onChange={setDateFilter}
+        dateLabel={agingMethod === 'due_date' ? 'วันครบกำหนด' : 'วันที่ตั้งหนี้'}
+      />
+
       {/* AP Aging Table */}
       <div className="rounded-xl border border-steel-200 bg-white shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
@@ -395,11 +412,11 @@ export default function ApAgingPage() {
                       <button
                         type="button"
                         onClick={() => setSelectedApDetail(row)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-sky-700 bg-sky-50 hover:bg-sky-100 rounded-lg border border-sky-200 transition"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-sky-50 dark:hover:bg-slate-700 hover:text-sky-600 hover:border-sky-200 transition cursor-pointer"
                         title="ดูรายละเอียดเจ้าหนี้"
+                        aria-label="ดูรายละเอียดเจ้าหนี้"
                       >
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>รายละเอียด</span>
+                        <Eye className="w-4 h-4" />
                       </button>
                     </td>
                   </tr>

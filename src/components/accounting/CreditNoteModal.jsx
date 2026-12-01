@@ -77,17 +77,6 @@ export default function CreditNoteModal({
     setCheckingExistingCn(true)
     const checkCn = async () => {
       try {
-        const { data: cns } = await supabase
-          .from('credit_notes')
-          .select('id, cn_no, total_amount, issue_date, reason')
-          .eq('invoice_id', inv.id)
-          .limit(1)
-
-        if (cns && cns.length > 0) {
-          setExistingCreditNote(cns[0])
-          return
-        }
-
         if (inv.notes && inv.notes.includes('ออกใบลดหนี้')) {
           const match = inv.notes.match(/ออกใบลดหนี้\s+([A-Za-z0-9-]+)/)
           setExistingCreditNote({
@@ -103,6 +92,24 @@ export default function CreditNoteModal({
             total_amount: Number(inv.total_amount || 0),
           })
           return
+        }
+
+        const cnMissing = typeof window !== 'undefined' && window.__anvaCreditNotesMissing
+        if (!cnMissing) {
+          const { data: cns, error: cnErr } = await supabase
+            .from('credit_notes')
+            .select('id, cn_no, total_amount, issue_date, reason')
+            .eq('invoice_id', inv.id)
+            .limit(1)
+
+          if (cnErr) {
+            if (cnErr.code === 'PGRST205' || String(cnErr.message || '').includes('404') || cnErr.status === 404) {
+              if (typeof window !== 'undefined') window.__anvaCreditNotesMissing = true
+            }
+          } else if (cns && cns.length > 0) {
+            setExistingCreditNote(cns[0])
+            return
+          }
         }
 
         setExistingCreditNote(null)
@@ -124,7 +131,7 @@ export default function CreditNoteModal({
         .from('quotation_items')
         .select('*')
         .eq('quotation_id', inv.quotation_id)
-        .order('item_order', { ascending: true })
+        .order('id', { ascending: true })
         .then(({ data, error }) => {
           if (!error && Array.isArray(data) && data.length > 0) {
             setInvoiceItems(

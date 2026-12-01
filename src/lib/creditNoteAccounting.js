@@ -198,20 +198,36 @@ export async function createCreditNote(
   let journalEntryId = null
   if (revenueAccId && creditAccId) {
     const jvDescription = `ใบลดหนี้ ${cnNo} (อ้างอิง ${invoice.invoice_no}): ${effectiveReason}`
-    const { data: jvRow, error: jvErr } = await client
+    const jvPayload = {
+      entry_no: `JV-${cnNo}`,
+      entry_date: issueDate,
+      source_module: 'manual',
+      reference_type: 'MANUAL',
+      reference_id: invoice.id,
+      project_id: invoice.project_id || null,
+      description: jvDescription,
+      accounting_status: 'รอดำเนินการ',
+      ...(userId ? { created_by: userId } : {}),
+    }
+
+    let { data: jvRow, error: jvErr } = await client
       .from('journal_entries')
-      .insert({
-        entry_no: `JV-${cnNo}`,
-        entry_date: issueDate,
-        reference_type: 'CN',
-        reference_id: invoice.id,
-        project_id: invoice.project_id || null,
-        description: jvDescription,
-        accounting_status: 'ผ่านรายการ',
-        created_by: userId,
-      })
+      .insert(jvPayload)
       .select('id')
       .single()
+
+    if (jvErr) {
+      const retryRes = await client
+        .from('journal_entries')
+        .insert({
+          ...jvPayload,
+          entry_no: `JV-${cnNo}-${String(Date.now()).slice(-4)}`,
+        })
+        .select('id')
+        .single()
+      jvRow = retryRes.data
+      jvErr = retryRes.error
+    }
 
     if (!jvErr && jvRow?.id) {
       journalEntryId = jvRow.id
@@ -250,7 +266,13 @@ export async function createCreditNote(
             : `คืนเงินลูกค้าตามใบลดหนี้ ${cnNo}`,
       })
 
-      await client.from('journal_entry_lines').insert(lines)
+      const { error: linesErr } = await client.from('journal_entry_lines').insert(lines)
+      if (!linesErr) {
+        await client
+          .from('journal_entries')
+          .update({ accounting_status: 'อนุมัติแล้ว' })
+          .eq('id', journalEntryId)
+      }
     }
   }
 
@@ -268,9 +290,9 @@ export async function createCreditNote(
     contact_id: invoice.contact_id || invoice.customer_id || null,
     project_id: invoice.project_id || null,
     base_amount: -Math.abs(amounts.subtotal),
-    vat_rate: amounts.vatRate,
     vat_amount: -Math.abs(amounts.vatAmount),
-    notes: `ใบลดหนี้อ้างอิง ${invoice.invoice_no}: ${effectiveReason}`,
+    status: 'รอยื่นภาษี',
+    journal_entry_id: journalEntryId,
   })
 
   // Step 4: Update sales_invoices remaining amount and note/status
@@ -290,31 +312,38 @@ export async function createCreditNote(
 
   // Step 5: Self-healing insert into credit_notes table if present
   let creditNoteRow = null
-  try {
-    const cnPayload = {
-      cn_no: cnNo,
-      invoice_id: invoice.id,
-      quotation_id: invoice.quotation_id || null,
-      customer_id: invoice.customer_id || null,
-      contact_id: invoice.contact_id || null,
-      project_id: invoice.project_id || null,
-      issue_date: issueDate,
-      mode,
-      return_scope: returnScope,
-      reason: effectiveReason,
-      refund_method: refundMethod,
-      subtotal: amounts.subtotal,
-      vat_rate: amounts.vatRate,
-      vat_amount: amounts.vatAmount,
-      total_amount: amounts.totalAmount,
-      journal_entry_id: journalEntryId,
-      created_by: userId,
-    }
+  const cnMissing = typeof window !== 'undefined' && window.__anvaCreditNotesMissing
+  if (!cnMissing) {
+    try {
+      const cnPayload = {
+        cn_no: cnNo,
+        invoice_id: invoice.id,
+        quotation_id: invoice.quotation_id || null,
+        customer_id: invoice.customer_id || null,
+        contact_id: invoice.contact_id || null,
+        project_id: invoice.project_id || null,
+        issue_date: issueDate,
+        mode,
+        return_scope: returnScope,
+        reason: effectiveReason,
+        refund_method: refundMethod,
+        subtotal: amounts.subtotal,
+        vat_rate: amounts.vatRate,
+        vat_amount: amounts.vatAmount,
+        total_amount: amounts.totalAmount,
+        journal_entry_id: journalEntryId,
+        created_by: userId,
+      }
 
-    const { data: savedCn } = await client.from('credit_notes').insert([cnPayload]).select('*').single()
-    creditNoteRow = savedCn || null
-  } catch {
-    // If credit_notes table does not exist yet in Supabase, the GL journal and tax_records persist the financial truth
+      const { data: savedCn, error: cnErr } = await client.from('credit_notes').insert([cnPayload]).select('*').single()
+      if (cnErr && (cnErr.code === 'PGRST205' || String(cnErr.message || '').includes('404') || cnErr.status === 404)) {
+        if (typeof window !== 'undefined') window.__anvaCreditNotesMissing = true
+      } else {
+        creditNoteRow = savedCn || null
+      }
+    } catch {
+      // If credit_notes table does not exist yet in Supabase, the GL journal and tax_records persist the financial truth
+    }
   }
 
   return {
