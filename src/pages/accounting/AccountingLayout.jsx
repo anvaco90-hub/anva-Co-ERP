@@ -8,6 +8,7 @@ import {
   Receipt,
   FileText,
   Wallet,
+  ShieldCheck,
 } from 'lucide-react'
 import { createDefaultAccountingDateFilter } from '../../lib/accountingDateFilter'
 
@@ -61,6 +62,11 @@ const accountingNavGroups = [
         label: 'ผังบัญชี',
         icon: FileText,
       },
+      {
+        to: '/accounting/dashboard',
+        label: 'Fleet & ประกันผลงาน',
+        icon: ShieldCheck,
+      },
     ],
   },
 ]
@@ -82,11 +88,11 @@ export default function AccountingLayout() {
                     key={t.to}
                     to={t.to}
                     className={({ isActive }) => `
-                      inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition cursor-pointer
+                      inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap border transition cursor-pointer
                       ${
                         isActive
-                          ? 'bg-amber-500 text-slate-950 font-semibold shadow-2xs'
-                          : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+                          ? 'bg-amber-500 text-slate-950 border-amber-600 font-semibold shadow-2xs'
+                          : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:border-amber-400 hover:bg-amber-50/40 dark:hover:bg-slate-800'
                       }
                     `}
                   >

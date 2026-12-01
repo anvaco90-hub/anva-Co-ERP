@@ -270,13 +270,13 @@ export default function ArAgingPage() {
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-steel-200 shadow-sm">
+      <div className="flex flex-col gap-3 bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs">
         <div>
           <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-100 text-sky-700">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-100 text-sky-700 shrink-0">
               <Users className="h-4 w-4" />
             </span>
-            <h1 className="text-xl font-bold text-ink">
+            <h1 className="text-lg sm:text-xl font-bold text-ink">
               รายงานลูกหนี้ตามเอกสาร (Accounts Receivable Aging Report)
             </h1>
           </div>
@@ -285,37 +285,41 @@ export default function ArAgingPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
           <button
+            type="button"
+            onClick={() => setShowInvoiceModal(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-sky-700 text-white rounded-xl text-xs font-semibold hover:bg-sky-800 shadow-2xs transition whitespace-nowrap cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>ออกใบแจ้งหนี้ใหม่</span>
+          </button>
+          <button
+            type="button"
             onClick={() => {
               setTargetCnInvoice(null)
               setShowCreditNoteModal(true)
             }}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-rose-700 text-white rounded-lg text-xs font-bold hover:bg-rose-800 shadow transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-rose-300 text-rose-700 rounded-xl text-xs font-semibold hover:bg-rose-50 hover:border-rose-400 transition whitespace-nowrap cursor-pointer"
           >
             <Receipt className="h-3.5 w-3.5" />
-            ออกใบลดหนี้ (Credit Note)
+            <span>ออกใบลดหนี้ (CN)</span>
           </button>
           <button
-            onClick={() => setShowInvoiceModal(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-sky-700 text-white rounded-lg text-xs font-bold hover:bg-sky-800 shadow transition"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            ออกใบแจ้งหนี้ใหม่ (New Invoice)
-          </button>
-          <button
+            type="button"
             onClick={() => setShowOpeningModal(true)}
-            className="flex items-center gap-1.5 px-3 py-2 bg-white border border-steel-300 text-steel-700 rounded-lg text-xs font-bold hover:bg-steel-50 shadow-sm transition"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-slate-300 text-slate-700 rounded-xl text-xs font-semibold hover:bg-slate-50 hover:border-slate-400 transition whitespace-nowrap cursor-pointer"
           >
-            <Plus className="h-3.5 w-3.5 text-purple-700" />
-            ยอดยกมา (Opening Balance)
+            <Plus className="h-3.5 w-3.5 text-purple-600" />
+            <span>ยอดยกมา (Opening Balance)</span>
           </button>
           <button
+            type="button"
             onClick={handleExportCSV}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-700 text-white rounded-lg text-xs font-bold hover:bg-emerald-800 shadow transition"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-emerald-300 text-emerald-700 rounded-xl text-xs font-semibold hover:bg-emerald-50 hover:border-emerald-400 transition whitespace-nowrap cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
-            Export Excel
+            <span>Export Excel</span>
           </button>
         </div>
       </div>
@@ -337,27 +341,27 @@ export default function ArAgingPage() {
       <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
         <div className="p-3 bg-white rounded-xl border border-steel-200 shadow-sm">
           <div className="text-[10px] text-steel-500 font-medium">ยอดลูกหนี้รวม (Total AR)</div>
-          <div className="text-base font-bold text-ink font-mono mt-0.5">{formatBaht(totals.outstanding)}</div>
+          <div className="text-base font-bold text-ink font-sans tabular-nums mt-0.5">{formatBaht(totals.outstanding)}</div>
         </div>
         <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200 shadow-sm">
           <div className="text-[10px] text-emerald-700 font-medium">ยังไม่ครบกำหนด (Current)</div>
-          <div className="text-base font-bold text-emerald-800 font-mono mt-0.5">{formatBaht(totals.current)}</div>
+          <div className="text-base font-bold text-emerald-800 font-sans tabular-nums mt-0.5">{formatBaht(totals.current)}</div>
         </div>
         <div className="p-3 bg-sky-50 rounded-xl border border-sky-200 shadow-sm">
           <div className="text-[10px] text-sky-700 font-medium">เกิน 1-30 วัน</div>
-          <div className="text-base font-bold text-sky-800 font-mono mt-0.5">{formatBaht(totals.d1_30)}</div>
+          <div className="text-base font-bold text-sky-800 font-sans tabular-nums mt-0.5">{formatBaht(totals.d1_30)}</div>
         </div>
         <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 shadow-sm">
           <div className="text-[10px] text-amber-700 font-medium">เกิน 31-60 วัน</div>
-          <div className="text-base font-bold text-amber-800 font-mono mt-0.5">{formatBaht(totals.d31_60)}</div>
+          <div className="text-base font-bold text-amber-800 font-sans tabular-nums mt-0.5">{formatBaht(totals.d31_60)}</div>
         </div>
         <div className="p-3 bg-orange-50 rounded-xl border border-orange-200 shadow-sm">
           <div className="text-[10px] text-orange-700 font-medium">เกิน 61-90 วัน</div>
-          <div className="text-base font-bold text-orange-800 font-mono mt-0.5">{formatBaht(totals.d61_90)}</div>
+          <div className="text-base font-bold text-orange-800 font-sans tabular-nums mt-0.5">{formatBaht(totals.d61_90)}</div>
         </div>
         <div className="p-3 bg-rose-50 rounded-xl border border-rose-200 shadow-sm">
           <div className="text-[10px] text-rose-700 font-medium">มากกว่า 90 วัน</div>
-          <div className="text-base font-bold text-rose-800 font-mono mt-0.5">{formatBaht(totals.over90)}</div>
+          <div className="text-base font-bold text-rose-800 font-sans tabular-nums mt-0.5">{formatBaht(totals.over90)}</div>
         </div>
       </div>
 
@@ -452,10 +456,10 @@ export default function ArAgingPage() {
             <button
               type="button"
               onClick={() => setCnFilter('all')}
-              className={`px-3 py-1 rounded-full text-xs font-medium border transition cursor-pointer ${
+              className={`px-3 py-1 rounded-full text-xs font-medium border transition cursor-pointer whitespace-nowrap ${
                 cnFilter === 'all'
                   ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900 dark:border-slate-100 font-semibold'
-                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                  : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:border-slate-400 hover:bg-slate-50'
               }`}
             >
               ทั้งหมด ({cnCounts.all})
@@ -463,10 +467,10 @@ export default function ArAgingPage() {
             <button
               type="button"
               onClick={() => setCnFilter('no_cn')}
-              className={`px-3 py-1 rounded-full text-xs font-medium border transition cursor-pointer ${
+              className={`px-3 py-1 rounded-full text-xs font-medium border transition cursor-pointer whitespace-nowrap ${
                 cnFilter === 'no_cn'
-                  ? 'bg-emerald-600 text-white border-emerald-600 font-semibold'
-                  : 'bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100'
+                  ? 'bg-emerald-600 text-white border-emerald-700 font-semibold'
+                  : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:border-emerald-400 hover:text-emerald-700'
               }`}
             >
               ยังไม่ออก CN ({cnCounts.no_cn})
@@ -474,10 +478,10 @@ export default function ArAgingPage() {
             <button
               type="button"
               onClick={() => setCnFilter('with_cn')}
-              className={`px-3 py-1 rounded-full text-xs font-medium border transition cursor-pointer ${
+              className={`px-3 py-1 rounded-full text-xs font-medium border transition cursor-pointer whitespace-nowrap ${
                 cnFilter === 'with_cn'
-                  ? 'bg-rose-600 text-white border-rose-600 font-semibold'
-                  : 'bg-rose-50/70 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800 hover:bg-rose-100'
+                  ? 'bg-rose-600 text-white border-rose-700 font-semibold'
+                  : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:border-rose-400 hover:text-rose-700'
               }`}
             >
               ออกใบลดหนี้แล้ว ({cnCounts.with_cn})
@@ -1119,15 +1123,15 @@ function ArCreateInvoiceModal({ isOpen, onClose, onSuccess, customers = [], proj
             <div className="p-3 bg-steel-50 rounded-lg border border-steel-200 text-xs space-y-1">
               <div className="flex justify-between text-steel-600">
                 <span>มูลค่าก่อน VAT:</span>
-                <span className="font-mono">{formatBaht(finalSubtotal)}</span>
+                <span className="font-sans tabular-nums">{formatBaht(finalSubtotal)}</span>
               </div>
               <div className="flex justify-between text-steel-600">
                 <span>ภาษีขาย VAT (7%):</span>
-                <span className="font-mono">{formatBaht(vatAmount)}</span>
+                <span className="font-sans tabular-nums">{formatBaht(vatAmount)}</span>
               </div>
               <div className="flex justify-between font-bold text-ink border-t border-steel-200 pt-1">
                 <span>ยอดรวมทั้งสิ้น (Total AR):</span>
-                <span className="font-mono text-sky-800">{formatBaht(totalAmount)}</span>
+                <span className="font-sans tabular-nums text-sky-800">{formatBaht(totalAmount)}</span>
               </div>
             </div>
           )}
@@ -1269,19 +1273,19 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
             <div className="grid grid-cols-5 gap-2 text-center text-xs">
               <div className={`p-2 rounded-lg border ${row.current > 0 ? 'bg-emerald-50 border-emerald-300 dark:bg-emerald-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
                 <span className="text-[10px] text-steel-500 block font-bold">ยังไม่ถึงกำหนด</span>
-                <span className="font-mono font-bold text-emerald-800 dark:text-emerald-400">{row.current > 0 ? formatBaht(row.current) : '-'}</span>
+                <span className="font-sans tabular-nums font-bold text-emerald-800 dark:text-emerald-400">{row.current > 0 ? formatBaht(row.current) : '-'}</span>
               </div>
               <div className={`p-2 rounded-lg border ${row.d1_30 > 0 ? 'bg-sky-50 border-sky-300 dark:bg-sky-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
                 <span className="text-[10px] text-steel-500 block font-bold">1-30 วัน</span>
-                <span className="font-mono font-bold text-sky-800 dark:text-sky-400">{row.d1_30 > 0 ? formatBaht(row.d1_30) : '-'}</span>
+                <span className="font-sans tabular-nums font-bold text-sky-800 dark:text-sky-400">{row.d1_30 > 0 ? formatBaht(row.d1_30) : '-'}</span>
               </div>
               <div className={`p-2 rounded-lg border ${row.d31_60 > 0 ? 'bg-amber-50 border-amber-300 dark:bg-amber-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
                 <span className="text-[10px] text-steel-500 block font-bold">31-60 วัน</span>
-                <span className="font-mono font-bold text-amber-800 dark:text-amber-400">{row.d31_60 > 0 ? formatBaht(row.d31_60) : '-'}</span>
+                <span className="font-sans tabular-nums font-bold text-amber-800 dark:text-amber-400">{row.d31_60 > 0 ? formatBaht(row.d31_60) : '-'}</span>
               </div>
               <div className={`p-2 rounded-lg border ${row.d61_90 > 0 ? 'bg-orange-50 border-orange-300 dark:bg-orange-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
                 <span className="text-[10px] text-steel-500 block font-bold">61-90 วัน</span>
-                <span className="font-mono font-bold text-orange-800 dark:text-orange-400">{row.d61_90 > 0 ? formatBaht(row.d61_90) : '-'}</span>
+                <span className="font-sans tabular-nums font-bold text-orange-800 dark:text-orange-400">{row.d61_90 > 0 ? formatBaht(row.d61_90) : '-'}</span>
               </div>
               <div className={`p-2 rounded-lg border ${row.over90 > 0 ? 'bg-rose-50 border-rose-300 dark:bg-rose-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
                 <span className="text-[10px] text-steel-500 block font-bold">&gt; 90 วัน</span>

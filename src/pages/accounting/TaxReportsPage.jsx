@@ -31,6 +31,23 @@ export default function TaxReportsPage() {
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedTaxDetail, setSelectedTaxDetail] = useState(null)
 
+  // เครดิตภาษียกมาจากเดือนก่อน (ภ.พ.30)
+  const carryKey = `anva_vat_carryforward_${selectedYear}_${selectedMonth}`
+  const [vatCarryForward, setVatCarryForward] = useState(() => {
+    try {
+      return Number(window.localStorage.getItem(`anva_vat_carryforward_${currentYear}_${currentMonth}`) || 0)
+    } catch {
+      return 0
+    }
+  })
+  useEffect(() => {
+    try {
+      setVatCarryForward(Number(window.localStorage.getItem(carryKey) || 0))
+    } catch {
+      setVatCarryForward(0)
+    }
+  }, [carryKey])
+
   const loadData = async () => {
     setLoading(true)
     try {
@@ -201,8 +218,8 @@ export default function TaxReportsPage() {
   const totalWhtBase = whtRows.reduce((s, r) => s + Number(r.base_amount || 0), 0)
   const totalWhtAmount = whtRows.reduce((s, r) => s + Number(r.wht_amount || 0), 0)
 
-  // Net VAT payable or refundable (ภาษีขาย - ภาษีซื้อ)
-  const netVatPayable = totalOutputVat - totalInputVat
+  // Net VAT payable or refundable (ภาษีขาย - ภาษีซื้อ - เครดิตภาษียกมาจากเดือนก่อน)
+  const netVatPayable = totalOutputVat - totalInputVat - Number(vatCarryForward || 0)
 
   const totalCnSubtotal = creditNotes.reduce((s, c) => s + Number(c.subtotal || 0), 0)
   const totalCnVat = creditNotes.reduce((s, c) => s + Number(c.vat_amount || 0), 0)
@@ -381,20 +398,40 @@ export default function TaxReportsPage() {
           </span>
         </div>
 
-        <div className={`p-4 rounded-xl border shadow-2xs flex items-center justify-between ${
+        <div className={`p-4 rounded-xl border shadow-2xs flex flex-col justify-between gap-2 ${
           netVatPayable >= 0 ? 'bg-amber-50/70 border-amber-200' : 'bg-purple-50/70 border-purple-200'
         }`}>
-          <div>
-            <span className={`text-[11px] font-medium block ${netVatPayable >= 0 ? 'text-amber-700' : 'text-purple-700'}`}>
-              {netVatPayable >= 0 ? 'ภาษีมูลค่าเพิ่มที่ต้องชำระ (ภ.พ.30)' : 'ภาษีชำระเกิน (ขอคืน/เครดิตยกไป)'}
-            </span>
-            <span className={`text-lg font-bold font-sans tabular-nums ${netVatPayable >= 0 ? 'text-amber-900' : 'text-purple-900'}`}>
-              {formatBaht(Math.abs(netVatPayable))}
+          <div className="flex items-center justify-between">
+            <div>
+              <span className={`text-[11px] font-medium block ${netVatPayable >= 0 ? 'text-amber-700' : 'text-purple-700'}`}>
+                {netVatPayable >= 0 ? 'ภาษีมูลค่าเพิ่มที่ต้องชำระ (ภ.พ.30)' : 'ภาษีชำระเกิน (ขอคืน/เครดิตยกไป)'}
+              </span>
+              <span className={`text-lg font-bold font-sans tabular-nums ${netVatPayable >= 0 ? 'text-amber-900' : 'text-purple-900'}`}>
+                {formatBaht(Math.abs(netVatPayable))}
+              </span>
+            </div>
+            <span className="text-xs font-semibold text-slate-500">
+              {netVatPayable >= 0 ? 'ยื่นแบบนำส่ง' : 'เครดิตภาษี'}
             </span>
           </div>
-          <span className="text-xs font-semibold text-slate-500">
-            {netVatPayable >= 0 ? 'ยื่นแบบนำส่ง' : 'เครดิตภาษี'}
-          </span>
+          <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-amber-200/70 text-[11px]">
+            <span className="text-slate-600">เครดิตภาษียกมาจากเดือนก่อน:</span>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              value={vatCarryForward || ''}
+              placeholder="0.00"
+              onChange={(e) => {
+                const v = Math.max(0, Number(e.target.value || 0))
+                setVatCarryForward(v)
+                try {
+                  window.localStorage.setItem(carryKey, String(v))
+                } catch {}
+              }}
+              className="w-24 px-2 py-0.5 text-right border border-amber-300 rounded bg-white text-slate-900 font-semibold tabular-nums"
+            />
+          </div>
         </div>
       </div>
 
@@ -407,7 +444,7 @@ export default function TaxReportsPage() {
             className={`px-3.5 py-2 text-xs font-semibold rounded-xl border whitespace-nowrap transition cursor-pointer ${
               activeTab === 'output_vat'
                 ? 'bg-sky-700 text-white border-sky-800 shadow-2xs'
-                : 'bg-white text-slate-700 hover:border-sky-300 hover:bg-sky-50/60 border-slate-200'
+                : 'bg-white text-slate-700 hover:border-sky-400 hover:text-sky-700 hover:bg-sky-50/40 border-slate-300'
             }`}
           >
             ภาษีขาย (ภ.พ.30)
@@ -418,7 +455,7 @@ export default function TaxReportsPage() {
             className={`px-3.5 py-2 text-xs font-semibold rounded-xl border whitespace-nowrap transition cursor-pointer ${
               activeTab === 'input_vat'
                 ? 'bg-sky-700 text-white border-sky-800 shadow-2xs'
-                : 'bg-white text-slate-700 hover:border-sky-300 hover:bg-sky-50/60 border-slate-200'
+                : 'bg-white text-slate-700 hover:border-sky-400 hover:text-sky-700 hover:bg-sky-50/40 border-slate-300'
             }`}
           >
             ภาษีซื้อ (ภ.พ.30)
@@ -429,7 +466,7 @@ export default function TaxReportsPage() {
             className={`px-3.5 py-2 text-xs font-semibold rounded-xl border whitespace-nowrap transition cursor-pointer ${
               activeTab === 'wht'
                 ? 'bg-sky-700 text-white border-sky-800 shadow-2xs'
-                : 'bg-white text-slate-700 hover:border-sky-300 hover:bg-sky-50/60 border-slate-200'
+                : 'bg-white text-slate-700 hover:border-sky-400 hover:text-sky-700 hover:bg-sky-50/40 border-slate-300'
             }`}
           >
             หัก ณ ที่จ่าย (ภ.ง.ด.3/53)
@@ -440,7 +477,7 @@ export default function TaxReportsPage() {
             className={`px-3.5 py-2 text-xs font-semibold rounded-xl border whitespace-nowrap transition cursor-pointer ${
               activeTab === 'credit_notes'
                 ? 'bg-rose-700 text-white border-rose-800 shadow-2xs'
-                : 'bg-white text-slate-700 hover:border-rose-300 hover:bg-rose-50/60 border-slate-200'
+                : 'bg-white text-slate-700 hover:border-rose-400 hover:text-rose-700 hover:bg-rose-50/40 border-slate-300'
             }`}
           >
             ใบลดหนี้ (CN · {creditNotes.length})
@@ -641,8 +678,8 @@ export default function TaxReportsPage() {
                       <td className="px-3 py-2.5 font-semibold text-ink min-w-[180px]">{row.contacts?.company_name || 'ผู้จำหน่าย/คู่ค้า'}</td>
                       <td className="px-3 py-2.5 text-steel-600 whitespace-nowrap">{row.projects?.project_code || '-'}</td>
                       <td className="px-3 py-2.5 font-mono text-[11px] text-steel-500 whitespace-nowrap">{row.contacts?.tax_id || '-'}</td>
-                      <td className="px-3 py-2.5 text-right font-mono font-bold text-ink whitespace-nowrap tabular-nums">{formatBaht(row.base_amount)}</td>
-                      <td className="px-3 py-2.5 text-right font-mono font-bold text-emerald-800 whitespace-nowrap tabular-nums">{formatBaht(row.vat_amount)}</td>
+                      <td className="px-3 py-2.5 text-right font-sans tabular-nums font-bold text-ink whitespace-nowrap">{formatBaht(row.base_amount)}</td>
+                      <td className="px-3 py-2.5 text-right font-sans tabular-nums font-bold text-emerald-800 whitespace-nowrap">{formatBaht(row.vat_amount)}</td>
                       <td className="px-3 py-2.5 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                         <button
                           type="button"
@@ -762,8 +799,8 @@ export default function TaxReportsPage() {
                         <td className="px-3 py-2.5 font-semibold text-ink min-w-[180px]">{row.contacts?.company_name || 'คู่ค้า'}</td>
                         <td className="px-3 py-2.5 font-mono text-[11px] text-steel-500 whitespace-nowrap">{row.contacts?.tax_id || '-'}</td>
                         <td className="px-3 py-2.5 text-center font-mono font-bold text-amber-700 whitespace-nowrap">{row.wht_rate || 3}%</td>
-                        <td className="px-3 py-2.5 text-right font-mono font-bold text-ink whitespace-nowrap tabular-nums">{formatBaht(row.base_amount)}</td>
-                        <td className="px-3 py-2.5 text-right font-mono font-bold text-purple-800 whitespace-nowrap tabular-nums">{formatBaht(row.wht_amount)}</td>
+                        <td className="px-3 py-2.5 text-right font-sans tabular-nums font-bold text-ink whitespace-nowrap">{formatBaht(row.base_amount)}</td>
+                        <td className="px-3 py-2.5 text-right font-sans tabular-nums font-bold text-purple-800 whitespace-nowrap">{formatBaht(row.wht_amount)}</td>
                         <td className="px-3 py-2.5 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                           <button
                             type="button"

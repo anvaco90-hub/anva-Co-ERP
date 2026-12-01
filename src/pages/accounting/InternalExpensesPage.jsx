@@ -10,8 +10,9 @@ import {
 } from '../../lib/accountingDateFilter'
 import {
   loadInternalCategories,
-  addInternalCategory,
-  removeInternalCategory,
+  syncInternalCategoriesFromDb,
+  addInternalCategoryDb,
+  removeInternalCategoryDb,
   matchInternalCategoryKey,
 } from '../../lib/internalExpenseCategories'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
@@ -80,7 +81,7 @@ export default function InternalExpensesPage() {
     setLoading(true)
     setError('')
     try {
-      const latestCats = loadInternalCategories()
+      const latestCats = await syncInternalCategoriesFromDb()
       setCategories(latestCats)
 
       const [expRes, venRes] = await Promise.all([
@@ -168,10 +169,10 @@ export default function InternalExpensesPage() {
     return { total, utilities, repairAndTravel, officeAndOther }
   }, [dateScopedExpenses])
 
-  const handleAddCategory = (e) => {
+  const handleAddCategory = async (e) => {
     e.preventDefault()
     if (!newCategoryName.trim()) return
-    const updated = addInternalCategory({
+    const updated = await addInternalCategoryDb({
       label: newCategoryName.trim(),
       accountCode: newCategoryAccount,
     })
@@ -181,10 +182,10 @@ export default function InternalExpensesPage() {
     loadData()
   }
 
-  const handleDeleteCustomCategory = (key) => {
-    const updated = removeInternalCategory(key)
+  const handleDeleteCustomCategory = async (catObj) => {
+    const updated = await removeInternalCategoryDb(catObj)
     setCategories(updated)
-    if (categoryFilter === key) setCategoryFilter('all')
+    if (categoryFilter === catObj?.key) setCategoryFilter('all')
   }
 
   const escHtml = (val) =>
@@ -436,10 +437,10 @@ export default function InternalExpensesPage() {
             <button
               type="button"
               onClick={() => setCategoryFilter('all')}
-              className={`rounded-full px-3 py-1 text-xs font-medium border transition cursor-pointer ${
+              className={`rounded-full px-3 py-1 text-xs font-medium border transition cursor-pointer whitespace-nowrap ${
                 categoryFilter === 'all'
                   ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900 dark:border-slate-100 font-semibold'
-                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50'
+                  : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:border-slate-400 hover:bg-slate-50'
               }`}
             >
               ทั้งหมด
@@ -452,10 +453,10 @@ export default function InternalExpensesPage() {
                   <button
                     type="button"
                     onClick={() => setCategoryFilter(c.key)}
-                    className={`rounded-full px-3 py-1 text-xs font-medium border transition cursor-pointer inline-flex items-center gap-1.5 ${
+                    className={`rounded-full px-3 py-1 text-xs font-medium border transition cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap ${
                       active
                         ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900 dark:border-slate-100 font-semibold'
-                        : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50'
+                        : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:border-slate-400 hover:bg-slate-50'
                     }`}
                   >
                     <span>{c.label}</span>
@@ -465,7 +466,7 @@ export default function InternalExpensesPage() {
                         tabIndex={0}
                         onClick={(e) => {
                           e.stopPropagation()
-                          handleDeleteCustomCategory(c.key)
+                          handleDeleteCustomCategory(c)
                         }}
                         className="ml-0.5 text-slate-400 hover:text-rose-500"
                         title="ลบหมวดหมู่นี้"

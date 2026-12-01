@@ -208,7 +208,7 @@ export default function JournalEntriesPage() {
         </div>
         <div className="p-3.5 bg-sky-50 rounded-xl border border-sky-200 shadow-sm">
           <div className="text-[11px] text-sky-700 font-medium">ยอดเดบิตรวมในมุมมองนี้</div>
-          <div className="text-lg font-bold text-sky-800 font-mono mt-0.5">{formatBaht(grandDebit)}</div>
+          <div className="text-lg font-bold text-sky-800 font-sans tabular-nums mt-0.5">{formatBaht(grandDebit)}</div>
         </div>
       </div>
 
@@ -679,7 +679,7 @@ export default function JournalEntriesPage() {
                   <div className="flex items-center justify-between pt-1">
                     <span className="text-slate-500">ยอดรวมเดบิต / เครดิต:</span>
                     <div className="text-right">
-                      <span className="font-mono font-bold text-ink dark:text-white block">{formatBaht(totalDr)}</span>
+                      <span className="font-sans tabular-nums font-bold text-ink dark:text-white block">{formatBaht(totalDr)}</span>
                       {totalDr > 0 && (
                         <span className="text-[10px] text-sky-700 dark:text-sky-400 font-bold block">
                           {getThaiDigitScale(totalDr).scaleName}

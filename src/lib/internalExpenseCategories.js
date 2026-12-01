@@ -1,3 +1,5 @@
+import { supabase } from './supabase'
+
 export const DEFAULT_INTERNAL_CATEGORIES = [
   {
     key: 'utilities',
@@ -110,4 +112,74 @@ export function matchInternalCategoryKey(exp, categories = DEFAULT_INTERNAL_CATE
   if (byAcc) return byAcc.key
 
   return 'office'
+}
+
+/**
+ * ซิงค์หมวดหมู่ที่สร้างเพิ่มจาก Supabase (ถ้ามีตาราง internal_expense_categories)
+ * พร้อม fallback กลับไปใช้ localStorage อย่างปลอดภัย
+ */
+export async function syncInternalCategoriesFromDb(client = supabase) {
+  try {
+    if (typeof window !== 'undefined' && window.__anvaOpexCatMissing) {
+      return loadInternalCategories()
+    }
+    const { data, error } = await client
+      .from('internal_expense_categories')
+      .select('id, label, account_code')
+      .order('created_at', { ascending: true })
+
+    if (error) {
+      if (error.code === 'PGRST205' || error.status === 404) {
+        if (typeof window !== 'undefined') window.__anvaOpexCatMissing = true
+      }
+      return loadInternalCategories()
+    }
+
+    const dbCustom = (data || []).map((row) => ({
+      key: `db_${row.id}`,
+      dbId: row.id,
+      label: row.label,
+      accountCode: row.account_code || '5270-01',
+      keywords: [String(row.label || '').toLowerCase()],
+      isDefault: false,
+    }))
+    const merged = [...DEFAULT_INTERNAL_CATEGORIES, ...dbCustom]
+    saveCustomInternalCategories(merged)
+    return merged
+  } catch {
+    return loadInternalCategories()
+  }
+}
+
+export async function addInternalCategoryDb({ label, accountCode = '5270-01' }, client = supabase) {
+  const localUpdated = addInternalCategory({ label, accountCode })
+  try {
+    if (typeof window !== 'undefined' && window.__anvaOpexCatMissing) return localUpdated
+    const { data, error } = await client
+      .from('internal_expense_categories')
+      .insert({ label: String(label || '').trim(), account_code: accountCode || '5270-01' })
+      .select('id, label, account_code')
+      .single()
+
+    if (!error && data) {
+      return await syncInternalCategoriesFromDb(client)
+    }
+  } catch {
+    // fallback to localUpdated
+  }
+  return localUpdated
+}
+
+export async function removeInternalCategoryDb(cat, client = supabase) {
+  const key = typeof cat === 'string' ? cat : cat?.key
+  const dbId = typeof cat === 'object' ? cat?.dbId : null
+  const localUpdated = removeInternalCategory(key)
+  try {
+    if (dbId && !(typeof window !== 'undefined' && window.__anvaOpexCatMissing)) {
+      await client.from('internal_expense_categories').delete().eq('id', dbId)
+    }
+  } catch {
+    // ignore
+  }
+  return localUpdated
 }

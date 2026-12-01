@@ -8,7 +8,7 @@ import { fetchUnifiedVendors, buildEntityLookupMap } from '../../lib/contactsSyn
 import { formatBaht, formatThaiDate, calculateAging, exportToCSV } from '../../lib/accounting'
 import {
   Building2, Calendar, Filter, Search, Download, RefreshCw, FileText,
-  AlertCircle, CheckCircle2, ChevronRight, Check, Eye, X, Printer, ExternalLink
+  AlertCircle, CheckCircle2, ChevronRight, Check, Eye, X, Printer, ExternalLink, Plus
 } from 'lucide-react'
 
 export default function ApAgingPage() {
@@ -31,6 +31,7 @@ export default function ApAgingPage() {
   const [loading, setLoading] = useState(true)
   const [toastMsg, setToastMsg] = useState({ text: '', type: '' })
   const [selectedApDetail, setSelectedApDetail] = useState(null)
+  const [showOpeningModal, setShowOpeningModal] = useState(false)
 
   const loadData = async () => {
     setLoading(true)
@@ -197,8 +198,16 @@ export default function ApAgingPage() {
 
         <div className="flex items-center gap-2">
           <button
+            type="button"
+            onClick={() => setShowOpeningModal(true)}
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-amber-500 text-slate-950 rounded-lg text-xs font-bold hover:bg-amber-600 shadow transition cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>ยอดยกมาเจ้าหนี้</span>
+          </button>
+          <button
             onClick={handleExportCSV}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-700 text-white rounded-lg text-xs font-bold hover:bg-emerald-800 shadow transition"
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-700 text-white rounded-lg text-xs font-bold hover:bg-emerald-800 shadow transition cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
             Export Excel
@@ -216,27 +225,27 @@ export default function ApAgingPage() {
       <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
         <div className="p-3 bg-white rounded-xl border border-steel-200 shadow-sm">
           <div className="text-[10px] text-steel-500 font-medium">ยอดหนี้ AP รวม (Total AP)</div>
-          <div className="text-base font-bold text-ink font-mono mt-0.5">{formatBaht(totals.remaining)}</div>
+          <div className="text-base font-bold text-ink font-sans tabular-nums mt-0.5">{formatBaht(totals.remaining)}</div>
         </div>
         <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200 shadow-sm">
           <div className="text-[10px] text-emerald-700 font-medium">ยังไม่ครบกำหนด (Current)</div>
-          <div className="text-base font-bold text-emerald-800 font-mono mt-0.5">{formatBaht(totals.current)}</div>
+          <div className="text-base font-bold text-emerald-800 font-sans tabular-nums mt-0.5">{formatBaht(totals.current)}</div>
         </div>
         <div className="p-3 bg-sky-50 rounded-xl border border-sky-200 shadow-sm">
           <div className="text-[10px] text-sky-700 font-medium">เกิน 1-30 วัน</div>
-          <div className="text-base font-bold text-sky-800 font-mono mt-0.5">{formatBaht(totals.d1_30)}</div>
+          <div className="text-base font-bold text-sky-800 font-sans tabular-nums mt-0.5">{formatBaht(totals.d1_30)}</div>
         </div>
         <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 shadow-sm">
           <div className="text-[10px] text-amber-700 font-medium">เกิน 31-60 วัน</div>
-          <div className="text-base font-bold text-amber-800 font-mono mt-0.5">{formatBaht(totals.d31_60)}</div>
+          <div className="text-base font-bold text-amber-800 font-sans tabular-nums mt-0.5">{formatBaht(totals.d31_60)}</div>
         </div>
         <div className="p-3 bg-orange-50 rounded-xl border border-orange-200 shadow-sm">
           <div className="text-[10px] text-orange-700 font-medium">เกิน 61-90 วัน</div>
-          <div className="text-base font-bold text-orange-800 font-mono mt-0.5">{formatBaht(totals.d61_90)}</div>
+          <div className="text-base font-bold text-orange-800 font-sans tabular-nums mt-0.5">{formatBaht(totals.d61_90)}</div>
         </div>
         <div className="p-3 bg-rose-50 rounded-xl border border-rose-200 shadow-sm">
           <div className="text-[10px] text-rose-700 font-medium">มากกว่า 90 วัน</div>
-          <div className="text-base font-bold text-rose-800 font-mono mt-0.5">{formatBaht(totals.over90)}</div>
+          <div className="text-base font-bold text-rose-800 font-sans tabular-nums mt-0.5">{formatBaht(totals.over90)}</div>
         </div>
       </div>
 
@@ -466,6 +475,168 @@ export default function ApAgingPage() {
           onClose={() => setSelectedApDetail(null)}
         />
       )}
+
+      {/* AP Opening Balance Modal */}
+      {showOpeningModal && (
+        <ApOpeningBalanceModal
+          vendors={vendors}
+          onClose={() => setShowOpeningModal(false)}
+          onSuccess={() => {
+            setShowOpeningModal(false)
+            setToastMsg({ text: 'บันทึกยอดยกมาเจ้าหนี้เริ่มต้นสำเร็จ', type: 'success' })
+            loadData()
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+function ApOpeningBalanceModal({ vendors, onClose, onSuccess }) {
+  const today = new Date().toISOString().slice(0, 10)
+  const [vendorId, setVendorId] = useState('')
+  const [customVendorName, setCustomVendorName] = useState('')
+  const [docNo, setDocNo] = useState(`OB-AP-${new Date().toISOString().slice(2, 7).replace('-', '')}`)
+  const [invoiceDate, setInvoiceDate] = useState(today)
+  const [dueDate, setDueDate] = useState(today)
+  const [amount, setAmount] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [err, setErr] = useState('')
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    const numAmt = Number(amount || 0)
+    const selectedVendor = vendors.find((v) => v.id === vendorId)
+    const resolvedVendorName = selectedVendor?.vendor_name || customVendorName.trim()
+    if (!resolvedVendorName || numAmt <= 0) {
+      setErr('กรุณาระบุชื่อผู้จำหน่าย และยอดหนี้ยกมามากกว่า 0')
+      return
+    }
+    setSaving(true)
+    setErr('')
+    try {
+      const { error: insErr } = await supabase.from('accounts_payable').insert({
+        ap_no: `AP-OB-${Date.now().toString().slice(-6)}`,
+        vendor_id: selectedVendor?.id || null,
+        vendor_name: resolvedVendorName,
+        invoice_no: docNo.trim() || `OB-AP-${Date.now().toString().slice(-4)}`,
+        invoice_date: invoiceDate,
+        due_date: dueDate,
+        total_debt: numAmt,
+        paid_amount: 0,
+        remaining_amount: numAmt,
+        status: 'pending',
+        credit_days: 30,
+      })
+      if (insErr) throw insErr
+      onSuccess()
+    } catch (error) {
+      setErr(error.message || 'บันทึกยอดยกมาเจ้าหนี้ไม่สำเร็จ')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+      <form
+        onSubmit={handleSubmit}
+        className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-5 space-y-4 text-xs"
+      >
+        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+          <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+            บันทึกยอดยกมาเจ้าหนี้ (AP Opening Balance)
+          </h3>
+          <button type="button" onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        {err && <div className="p-2.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200">{err}</div>}
+        <div className="space-y-3">
+          <div>
+            <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">ผู้จำหน่าย / เจ้าหนี้ *</label>
+            <SearchableSelect
+              value={vendorId}
+              onChange={(val) => setVendorId(val)}
+              options={[
+                { value: '', label: '-- เลือกจากทะเบียน หรือพิมพ์ชื่อด้านล่าง --' },
+                ...vendors.map((v) => ({
+                  value: v.id,
+                  label: v.vendor_name,
+                  keywords: `${v.vendor_name} ${v.tax_id || ''}`,
+                })),
+              ]}
+            />
+            {!vendorId && (
+              <input
+                type="text"
+                placeholder="หรือพิมพ์ชื่อเจ้าหนี้ / ร้านค้า..."
+                value={customVendorName}
+                onChange={(e) => setCustomVendorName(e.target.value)}
+                className="w-full mt-1.5 px-3 py-1.5 border border-slate-200 rounded-lg bg-white text-slate-900"
+              />
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">เลขที่เอกสารอ้างอิง *</label>
+              <input
+                type="text"
+                required
+                value={docNo}
+                onChange={(e) => setDocNo(e.target.value)}
+                className="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-900"
+              />
+            </div>
+            <div>
+              <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">ยอดค้างจ่ายยกมา (บาท) *</label>
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                required
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder="0.00"
+                className="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-900 font-bold"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">วันที่บิลเดิม</label>
+              <input
+                type="date"
+                value={invoiceDate}
+                onChange={(e) => setInvoiceDate(e.target.value)}
+                className="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-900"
+              />
+            </div>
+            <div>
+              <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">วันครบกำหนดชำระ *</label>
+              <input
+                type="date"
+                required
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+                className="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-900"
+              />
+            </div>
+          </div>
+        </div>
+        <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onClick={onClose} className="px-3.5 py-1.5 rounded-xl border border-slate-200 text-slate-600 cursor-pointer">
+            ยกเลิก
+          </button>
+          <button
+            type="submit"
+            disabled={saving}
+            className="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold cursor-pointer disabled:opacity-50"
+          >
+            {saving ? 'กำลังบันทึก...' : 'บันทึกยอดยกมา'}
+          </button>
+        </div>
+      </form>
     </div>
   )
 }
@@ -570,23 +741,23 @@ function ApDetailModal({ row, onClose }) {
             <div className="grid grid-cols-5 gap-2 text-center text-xs">
               <div className={`p-2 rounded-lg border ${row.current > 0 ? 'bg-emerald-50 border-emerald-300 dark:bg-emerald-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
                 <span className="text-[10px] text-steel-500 block font-bold">ยังไม่ถึงกำหนด</span>
-                <span className="font-mono font-bold text-emerald-800 dark:text-emerald-400">{row.current > 0 ? formatBaht(row.current) : '-'}</span>
+                <span className="font-sans tabular-nums font-bold text-emerald-800 dark:text-emerald-400">{row.current > 0 ? formatBaht(row.current) : '-'}</span>
               </div>
               <div className={`p-2 rounded-lg border ${row.d1_30 > 0 ? 'bg-sky-50 border-sky-300 dark:bg-sky-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
                 <span className="text-[10px] text-steel-500 block font-bold">1-30 วัน</span>
-                <span className="font-mono font-bold text-sky-800 dark:text-sky-400">{row.d1_30 > 0 ? formatBaht(row.d1_30) : '-'}</span>
+                <span className="font-sans tabular-nums font-bold text-sky-800 dark:text-sky-400">{row.d1_30 > 0 ? formatBaht(row.d1_30) : '-'}</span>
               </div>
               <div className={`p-2 rounded-lg border ${row.d31_60 > 0 ? 'bg-amber-50 border-amber-300 dark:bg-amber-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
                 <span className="text-[10px] text-steel-500 block font-bold">31-60 วัน</span>
-                <span className="font-mono font-bold text-amber-800 dark:text-amber-400">{row.d31_60 > 0 ? formatBaht(row.d31_60) : '-'}</span>
+                <span className="font-sans tabular-nums font-bold text-amber-800 dark:text-amber-400">{row.d31_60 > 0 ? formatBaht(row.d31_60) : '-'}</span>
               </div>
               <div className={`p-2 rounded-lg border ${row.d61_90 > 0 ? 'bg-orange-50 border-orange-300 dark:bg-orange-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
                 <span className="text-[10px] text-steel-500 block font-bold">61-90 วัน</span>
-                <span className="font-mono font-bold text-orange-800 dark:text-orange-400">{row.d61_90 > 0 ? formatBaht(row.d61_90) : '-'}</span>
+                <span className="font-sans tabular-nums font-bold text-orange-800 dark:text-orange-400">{row.d61_90 > 0 ? formatBaht(row.d61_90) : '-'}</span>
               </div>
               <div className={`p-2 rounded-lg border ${row.over90 > 0 ? 'bg-rose-50 border-rose-300 dark:bg-rose-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
                 <span className="text-[10px] text-steel-500 block font-bold">&gt; 90 วัน</span>
-                <span className="font-mono font-bold text-rose-800 dark:text-rose-400">{row.over90 > 0 ? formatBaht(row.over90) : '-'}</span>
+                <span className="font-sans tabular-nums font-bold text-rose-800 dark:text-rose-400">{row.over90 > 0 ? formatBaht(row.over90) : '-'}</span>
               </div>
             </div>
           </div>

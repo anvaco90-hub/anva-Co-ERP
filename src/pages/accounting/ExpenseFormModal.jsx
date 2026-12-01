@@ -23,7 +23,7 @@ import { uploadFile } from '../../lib/files'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
-import { loadInternalCategories, addInternalCategory } from '../../lib/internalExpenseCategories'
+import { loadInternalCategories, syncInternalCategoriesFromDb, addInternalCategoryDb } from '../../lib/internalExpenseCategories'
 
 export const EXPENSE_ACCOUNTS = [
   { code: '5110-01', name: 'ต้นทุนวัสดุก่อสร้างและอุปกรณ์', category: 'Cost of Materials' },
@@ -60,6 +60,10 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
   const [showAddCat, setShowAddCat] = useState(false)
   const [newCatName, setNewCatName] = useState('')
   const [newCatAccount, setNewCatAccount] = useState('5270-01')
+
+  useEffect(() => {
+    syncInternalCategoriesFromDb().then((cats) => setCategories(cats))
+  }, [])
 
   const [expenseNo, setExpenseNo] = useState(defaultDocNo)
   const [expenseDate, setExpenseDate] = useState(today)
@@ -447,9 +451,9 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
                   </div>
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       if (!newCatName.trim()) return
-                      const updated = addInternalCategory({ label: newCatName, accountCode: newCatAccount })
+                      const updated = await addInternalCategoryDb({ label: newCatName, accountCode: newCatAccount })
                       setCategories(updated)
                       setSelectedCategoryLabel(newCatName.trim())
                       setAccountCode(newCatAccount)
