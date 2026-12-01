@@ -8,8 +8,14 @@ import {
   matchesAccountingDateFilter,
   formatAccountingDateFilterLabel,
 } from '../../lib/accountingDateFilter'
+import {
+  loadInternalCategories,
+  addInternalCategory,
+  removeInternalCategory,
+  matchInternalCategoryKey,
+} from '../../lib/internalExpenseCategories'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
-import ExpenseFormModal from './ExpenseFormModal'
+import ExpenseFormModal, { EXPENSE_ACCOUNTS } from './ExpenseFormModal'
 import Pagination from '../../components/Pagination'
 import {
   Plus,
@@ -18,45 +24,29 @@ import {
   Eye,
   X,
   Building2,
-  Droplets,
   Zap,
   Wrench,
-  Wifi,
+  Briefcase,
   Receipt,
   CheckCircle2,
   Clock,
+  Tag,
 } from 'lucide-react'
 
-const CATEGORIES = [
-  { key: 'all', label: 'ทั้งหมด' },
-  { key: 'water', label: 'ค่าน้ำประปา' },
-  { key: 'electric', label: 'ค่าไฟฟ้า' },
-  { key: 'repair', label: 'ค่าซ่อมแซม' },
-  { key: 'internet', label: 'ค่าเน็ต/โทรศัพท์' },
-  { key: 'other', label: 'อื่นๆ' },
-]
-
-function detectInternalCategory(exp) {
-  const desc = (exp?.description || '').toLowerCase()
-  if (desc.includes('น้ำประปา') || desc.includes('ค่าน้ำ')) return 'water'
-  if (desc.includes('ไฟฟ้า') || desc.includes('ค่าไฟ')) return 'electric'
-  if (exp?.account_code === '5260-01' || desc.includes('ซ่อม') || desc.includes('บำรุง')) return 'repair'
-  if (desc.includes('อินเทอร์เน็ต') || desc.includes('เน็ต') || desc.includes('โทรศัพท์')) return 'internet'
-  return 'other'
-}
-
-function getCategoryMeta(key) {
+function getCategoryBadgeCls(key) {
   switch (key) {
-    case 'water':
-      return { label: 'ค่าน้ำประปา', cls: 'bg-sky-50 text-sky-700 border-sky-200' }
-    case 'electric':
-      return { label: 'ค่าไฟฟ้า', cls: 'bg-amber-50 text-amber-700 border-amber-200' }
+    case 'utilities':
+      return 'bg-sky-50 text-sky-700 border-sky-200'
     case 'repair':
-      return { label: 'ค่าซ่อมแซม', cls: 'bg-orange-50 text-orange-700 border-orange-200' }
-    case 'internet':
-      return { label: 'ค่าเน็ต/โทรศัพท์', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' }
+      return 'bg-orange-50 text-orange-700 border-orange-200'
+    case 'travel':
+      return 'bg-amber-50 text-amber-700 border-amber-200'
+    case 'fees':
+      return 'bg-indigo-50 text-indigo-700 border-indigo-200'
+    case 'office':
+      return 'bg-slate-100 text-slate-700 border-slate-200'
     default:
-      return { label: 'ค่าใช้จ่ายภายในอื่นๆ', cls: 'bg-slate-100 text-slate-700 border-slate-200' }
+      return 'bg-emerald-50 text-emerald-700 border-emerald-200'
   }
 }
 
@@ -66,6 +56,7 @@ export default function InternalExpensesPage() {
   const dateFilter = outletCtx.dateFilter || localDateFilter
   const setDateFilter = outletCtx.setDateFilter || setLocalDateFilter
 
+  const [categories, setCategories] = useState(loadInternalCategories)
   const [expenses, setExpenses] = useState([])
   const [vendors, setVendors] = useState([])
   const [loading, setLoading] = useState(true)
@@ -79,10 +70,18 @@ export default function InternalExpensesPage() {
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [selectedDetail, setSelectedDetail] = useState(null)
 
+  // Add custom category modal
+  const [showCategoryModal, setShowCategoryModal] = useState(false)
+  const [newCategoryName, setNewCategoryName] = useState('')
+  const [newCategoryAccount, setNewCategoryAccount] = useState('5270-01')
+
   const loadData = useCallback(async () => {
     setLoading(true)
     setError('')
     try {
+      const latestCats = loadInternalCategories()
+      setCategories(latestCats)
+
       const [expRes, venRes] = await Promise.all([
         supabase
           .from('expenses')
@@ -97,14 +96,18 @@ export default function InternalExpensesPage() {
       const vendorMap = new Map((venRes.data || []).map((v) => [v.id, v]))
       const enriched = (expRes.data || []).map((e) => ({
         ...e,
-        categoryKey: detectInternalCategory(e),
-        vendorName: e.advance_payer_name || vendorMap.get(e.vendor_id)?.name || vendorMap.get(e.vendor_id)?.vendor_name || '-',
+        categoryKey: matchInternalCategoryKey(e, latestCats),
+        vendorName:
+          e.advance_payer_name ||
+          vendorMap.get(e.vendor_id)?.name ||
+          vendorMap.get(e.vendor_id)?.vendor_name ||
+          '-',
       }))
       setExpenses(enriched)
       setVendors(venRes.data || [])
     } catch (err) {
-      console.error('Failed to load internal expenses:', err)
-      setError('ไม่สามารถโหลดข้อมูลค่าใช้จ่ายภายในบริษัทได้')
+      console.error('Failed to load office/operating expenses:', err)
+      setError('ไม่สามารถโหลดข้อมูลค่าใช้จ่ายสำนักงานและดำเนินงานได้')
     } finally {
       setLoading(false)
     }
@@ -113,6 +116,11 @@ export default function InternalExpensesPage() {
   useEffect(() => {
     loadData()
   }, [loadData])
+
+  const getCategoryLabel = useCallback(
+    (key) => categories.find((c) => c.key === key)?.label || 'ค่าใช้จ่ายสำนักงาน',
+    [categories]
+  )
 
   const dateScopedExpenses = useMemo(
     () => expenses.filter((e) => matchesAccountingDateFilter(e.expense_date, dateFilter)),
@@ -147,17 +155,36 @@ export default function InternalExpensesPage() {
   const kpis = useMemo(() => {
     let total = 0
     let utilities = 0
-    let repair = 0
-    let other = 0
+    let repairAndTravel = 0
+    let officeAndOther = 0
     dateScopedExpenses.forEach((e) => {
       const amt = Number(e.total_amount || 0)
       total += amt
-      if (e.categoryKey === 'water' || e.categoryKey === 'electric') utilities += amt
-      else if (e.categoryKey === 'repair') repair += amt
-      else other += amt
+      if (e.categoryKey === 'utilities') utilities += amt
+      else if (e.categoryKey === 'repair' || e.categoryKey === 'travel') repairAndTravel += amt
+      else officeAndOther += amt
     })
-    return { total, utilities, repair, other }
+    return { total, utilities, repairAndTravel, officeAndOther }
   }, [dateScopedExpenses])
+
+  const handleAddCategory = (e) => {
+    e.preventDefault()
+    if (!newCategoryName.trim()) return
+    const updated = addInternalCategory({
+      label: newCategoryName.trim(),
+      accountCode: newCategoryAccount,
+    })
+    setCategories(updated)
+    setNewCategoryName('')
+    setShowCategoryModal(false)
+    loadData()
+  }
+
+  const handleDeleteCustomCategory = (key) => {
+    const updated = removeInternalCategory(key)
+    setCategories(updated)
+    if (categoryFilter === key) setCategoryFilter('all')
+  }
 
   const escHtml = (val) =>
     String(val ?? '')
@@ -169,7 +196,7 @@ export default function InternalExpensesPage() {
     const win = window.open('', '_blank', 'width=1024,height=760')
     if (!win) return
     const periodLabel = formatAccountingDateFilterLabel(dateFilter)
-    const catLabel = CATEGORIES.find((c) => c.key === categoryFilter)?.label || 'ทั้งหมด'
+    const catLabel = categoryFilter === 'all' ? 'ทั้งหมด' : getCategoryLabel(categoryFilter)
     const sumSub = filteredExpenses.reduce((s, e) => s + Number(e.subtotal || 0), 0)
     const sumVat = filteredExpenses.reduce((s, e) => s + Number(e.vat_amount || 0), 0)
     const sumTotal = filteredExpenses.reduce((s, e) => s + Number(e.total_amount || 0), 0)
@@ -181,7 +208,7 @@ export default function InternalExpensesPage() {
           <td style="text-align:center;">${i + 1}</td>
           <td>${escHtml(r.expense_date)}</td>
           <td style="font-weight:bold;">${escHtml(r.expense_no)}</td>
-          <td>${escHtml(getCategoryMeta(r.categoryKey).label)}</td>
+          <td>${escHtml(getCategoryLabel(r.categoryKey))}</td>
           <td>${escHtml(r.description || '-')}</td>
           <td>${escHtml(r.vendorName || '-')}</td>
           <td style="text-align:right;">${baht(r.subtotal || 0)}</td>
@@ -192,7 +219,7 @@ export default function InternalExpensesPage() {
       .join('')
 
     win.document.write(`<!doctype html>
-<html lang="th"><head><meta charset="utf-8" /><title>รายงานค่าใช้จ่ายภายในบริษัท</title>
+<html lang="th"><head><meta charset="utf-8" /><title>รายงานค่าใช้จ่ายสำนักงานและดำเนินงาน</title>
 <style>
   body { font-family: 'Sarabun', 'Prompt', sans-serif; color: #0f172a; padding: 24px; font-size: 12px; }
   h1 { font-size: 18px; margin: 0 0 4px; }
@@ -206,14 +233,14 @@ export default function InternalExpensesPage() {
   @media print { body { padding: 0; } }
 </style></head><body>
   <h1>บริษัท อันวาแอนด์โค จำกัด (ANVA &amp; CO.)</h1>
-  <div class="meta"><strong>รายงานค่าใช้จ่ายภายในบริษัท (ไม่ผ่านจัดซื้อ)</strong> · หมวด: ${escHtml(catLabel)} · ช่วงเวลา: ${escHtml(periodLabel)} · จำนวน ${filteredExpenses.length} รายการ</div>
+  <div class="meta"><strong>รายงานค่าใช้จ่ายสำนักงานและดำเนินงาน (OPEX)</strong> · หมวด: ${escHtml(catLabel)} · ช่วงเวลา: ${escHtml(periodLabel)} · จำนวน ${filteredExpenses.length} รายการ</div>
   <table>
     <thead>
       <tr>
         <th style="width:32px;text-align:center;">#</th>
         <th style="width:82px;">วันที่</th>
         <th style="width:110px;">เลขที่เอกสาร</th>
-        <th style="width:110px;">หมวดหมู่</th>
+        <th style="width:130px;">หมวดหมู่</th>
         <th>รายละเอียดรายการ</th>
         <th style="width:120px;">ผู้รับเงิน/ร้านค้า</th>
         <th style="width:85px;text-align:right;">ก่อน VAT</th>
@@ -246,7 +273,7 @@ export default function InternalExpensesPage() {
     if (!row) return
     const win = window.open('', '_blank', 'width=840,height=700')
     if (!win) return
-    const cat = getCategoryMeta(row.categoryKey).label
+    const cat = getCategoryLabel(row.categoryKey)
     win.document.write(`<!doctype html>
 <html lang="th"><head><meta charset="utf-8" /><title>ใบสำคัญจ่าย ${escHtml(row.expense_no)}</title>
 <style>
@@ -264,13 +291,13 @@ export default function InternalExpensesPage() {
   <div class="head">
     <div>
       <h1>บริษัท อันวาแอนด์โค จำกัด (ANVA &amp; CO.)</h1>
-      <div>ใบสำคัญจ่ายค่าใช้จ่ายภายในบริษัท (ไม่ผ่านจัดซื้อ)</div>
+      <div>ใบสำคัญจ่ายค่าใช้จ่ายสำนักงานและดำเนินงาน (Payment Voucher)</div>
     </div>
     <div class="badge">${escHtml(row.expense_no)}</div>
   </div>
   <div class="grid">
     <div><strong>วันที่จ่าย:</strong> ${escHtml(row.expense_date)}</div>
-    <div><strong>หมวดค่าใช้จ่าย:</strong> ${escHtml(cat)}</div>
+    <div><strong>หมวดหมู่:</strong> ${escHtml(cat)}</div>
     <div><strong>ผู้รับเงิน / ร้านค้า:</strong> ${escHtml(row.vendorName || '-')}</div>
     <div><strong>ช่องทางชำระเงิน:</strong> ${escHtml(row.payment_method || '-')}</div>
     <div><strong>เลขที่ใบกำกับภาษี:</strong> ${escHtml(row.vendor_tax_invoice_no || '-')}</div>
@@ -309,7 +336,7 @@ export default function InternalExpensesPage() {
 
   return (
     <div className="space-y-4">
-      {/* Header Card (Modern ERP Clean Design) */}
+      {/* Header Card */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400 shrink-0">
@@ -317,10 +344,10 @@ export default function InternalExpensesPage() {
           </div>
           <div>
             <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
-              ค่าใช้จ่ายภายในบริษัท (ไม่ผ่านจัดซื้อ)
+              ค่าใช้จ่ายสำนักงานและดำเนินงาน (OPEX)
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              แยกจัดการค่าน้ำ ค่าไฟฟ้า ค่าซ่อมแซม ค่าอินเทอร์เน็ต และค่าใช้จ่ายสำนักงานส่วนกลาง พร้อมสั่งพิมพ์ใบสำคัญจ่าย
+              บริหารจัดการค่าสาธารณูปโภค ค่าซ่อมบำรุง ค่าเดินทาง วัสดุสำนักงาน และค่าใช้จ่ายดำเนินงานส่วนกลาง
             </p>
           </div>
         </div>
@@ -340,7 +367,7 @@ export default function InternalExpensesPage() {
             className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 px-4 py-2 text-xs font-semibold text-slate-950 shadow-2xs transition cursor-pointer"
           >
             <Plus className="h-4 w-4" />
-            <span>บันทึกค่าใช้จ่ายภายใน</span>
+            <span>บันทึกค่าใช้จ่ายสำนักงาน</span>
           </button>
         </div>
       </div>
@@ -356,7 +383,7 @@ export default function InternalExpensesPage() {
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs">
           <div className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
             <Receipt className="h-3.5 w-3.5 text-slate-400" />
-            <span>รวมค่าใช้จ่ายภายใน</span>
+            <span>รวมค่าใช้จ่ายดำเนินงาน</span>
           </div>
           <div className="mt-1.5 text-xl font-bold text-slate-900 dark:text-white font-sans tabular-nums">
             ฿{baht(kpis.total)}
@@ -367,8 +394,7 @@ export default function InternalExpensesPage() {
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs">
           <div className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
             <Zap className="h-3.5 w-3.5 text-amber-500" />
-            <Droplets className="h-3.5 w-3.5 text-sky-500" />
-            <span>ค่าน้ำ + ค่าไฟฟ้า</span>
+            <span>สาธารณูปโภค (น้ำ/ไฟ/เน็ต)</span>
           </div>
           <div className="mt-1.5 text-xl font-bold text-slate-900 dark:text-white font-sans tabular-nums">
             ฿{baht(kpis.utilities)}
@@ -378,25 +404,25 @@ export default function InternalExpensesPage() {
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs">
           <div className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
             <Wrench className="h-3.5 w-3.5 text-orange-500" />
-            <span>ค่าซ่อมแซมและบำรุงรักษา</span>
+            <span>ซ่อมบำรุงและเดินทาง</span>
           </div>
           <div className="mt-1.5 text-xl font-bold text-slate-900 dark:text-white font-sans tabular-nums">
-            ฿{baht(kpis.repair)}
+            ฿{baht(kpis.repairAndTravel)}
           </div>
         </div>
 
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs">
           <div className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
-            <Wifi className="h-3.5 w-3.5 text-indigo-500" />
-            <span>ค่าเน็ต / โทรศัพท์ / อื่นๆ</span>
+            <Briefcase className="h-3.5 w-3.5 text-indigo-500" />
+            <span>สำนักงานและค่าธรรมเนียม</span>
           </div>
           <div className="mt-1.5 text-xl font-bold text-slate-900 dark:text-white font-sans tabular-nums">
-            ฿{baht(kpis.other)}
+            ฿{baht(kpis.officeAndOther)}
           </div>
         </div>
       </div>
 
-      {/* Filters */}
+      {/* Filters & Category Management */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs space-y-3">
         <AccountingDateFilter
           value={dateFilter}
@@ -406,20 +432,59 @@ export default function InternalExpensesPage() {
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-1.5">
-            {CATEGORIES.map((c) => (
-              <button
-                key={c.key}
-                type="button"
-                onClick={() => setCategoryFilter(c.key)}
-                className={`rounded-full px-3 py-1 text-xs font-medium border transition cursor-pointer ${
-                  categoryFilter === c.key
-                    ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900 dark:border-slate-100 font-semibold'
-                    : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                {c.label}
-              </button>
-            ))}
+            <button
+              type="button"
+              onClick={() => setCategoryFilter('all')}
+              className={`rounded-full px-3 py-1 text-xs font-medium border transition cursor-pointer ${
+                categoryFilter === 'all'
+                  ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900 dark:border-slate-100 font-semibold'
+                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              ทั้งหมด
+            </button>
+
+            {categories.map((c) => {
+              const active = categoryFilter === c.key
+              return (
+                <div key={c.key} className="inline-flex items-center">
+                  <button
+                    type="button"
+                    onClick={() => setCategoryFilter(c.key)}
+                    className={`rounded-full px-3 py-1 text-xs font-medium border transition cursor-pointer inline-flex items-center gap-1.5 ${
+                      active
+                        ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900 dark:border-slate-100 font-semibold'
+                        : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span>{c.label}</span>
+                    {!c.isDefault && (
+                      <span
+                        role="button"
+                        tabIndex={0}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleDeleteCustomCategory(c.key)
+                        }}
+                        className="ml-0.5 text-slate-400 hover:text-rose-500"
+                        title="ลบหมวดหมู่นี้"
+                      >
+                        ×
+                      </span>
+                    )}
+                  </button>
+                </div>
+              )
+            })}
+
+            <button
+              type="button"
+              onClick={() => setShowCategoryModal(true)}
+              className="rounded-full px-3 py-1 text-xs font-semibold border border-dashed border-amber-400 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition cursor-pointer inline-flex items-center gap-1"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>เพิ่มหมวดหมู่</span>
+            </button>
           </div>
 
           <div className="relative min-w-[240px]">
@@ -455,18 +520,17 @@ export default function InternalExpensesPage() {
               {loading ? (
                 <tr>
                   <td colSpan="8" className="text-center py-12 text-slate-400">
-                    กำลังโหลดข้อมูลค่าใช้จ่ายภายใน...
+                    กำลังโหลดข้อมูลค่าใช้จ่ายสำนักงาน...
                   </td>
                 </tr>
               ) : paginatedExpenses.length === 0 ? (
                 <tr>
                   <td colSpan="8" className="text-center py-12 text-slate-400">
-                    ไม่พบรายการค่าใช้จ่ายภายในบริษัทตามเงื่อนไขที่เลือก
+                    ไม่พบรายการค่าใช้จ่ายตามเงื่อนไขที่เลือก
                   </td>
                 </tr>
               ) : (
                 paginatedExpenses.map((row) => {
-                  const cat = getCategoryMeta(row.categoryKey)
                   const isPaid = row.status === 'จ่ายเงินแล้ว'
                   return (
                     <tr
@@ -479,8 +543,8 @@ export default function InternalExpensesPage() {
                       </td>
                       <td className="py-2.5 px-3 whitespace-nowrap tabular-nums">{row.expense_date}</td>
                       <td className="py-2.5 px-3 whitespace-nowrap">
-                        <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium border ${cat.cls}`}>
-                          {cat.label}
+                        <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium border ${getCategoryBadgeCls(row.categoryKey)}`}>
+                          {getCategoryLabel(row.categoryKey)}
                         </span>
                       </td>
                       <td className="py-2.5 px-3 text-slate-800 dark:text-slate-200 font-medium">
@@ -549,7 +613,77 @@ export default function InternalExpensesPage() {
         )}
       </div>
 
-      {/* Create Internal Expense Modal */}
+      {/* Add Category Modal */}
+      {showCategoryModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+          <form
+            onSubmit={handleAddCategory}
+            className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-5 space-y-4 text-xs"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div className="flex items-center gap-2">
+                <Tag className="h-4 w-4 text-amber-600" />
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">เพิ่มหมวดหมู่ค่าใช้จ่ายใหม่</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCategoryModal(false)}
+                className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-3">
+              <div>
+                <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                  ชื่อหมวดหมู่ <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="เช่น ค่าเช่าสำนักงาน, ค่ารับรองลูกค้า, ค่าประกันภัย..."
+                  value={newCategoryName}
+                  onChange={(e) => setNewCategoryName(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                  ผูกหมวดบัญชี (Chart of Accounts)
+                </label>
+                <select
+                  value={newCategoryAccount}
+                  onChange={(e) => setNewCategoryAccount(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                >
+                  {EXPENSE_ACCOUNTS.map((acc) => (
+                    <option key={acc.code} value={acc.code}>
+                      {acc.code} - {acc.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setShowCategoryModal(false)}
+                className="px-3.5 py-1.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-1.5 rounded-xl bg-slate-900 text-white font-semibold hover:bg-slate-800 cursor-pointer"
+              >
+                บันทึกหมวดหมู่
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Create Expense Modal */}
       {showCreateModal && (
         <ExpenseFormModal
           isOpen={true}
@@ -571,7 +705,7 @@ export default function InternalExpensesPage() {
                   {selectedDetail.expense_no}
                 </h3>
                 <p className="text-[11px] text-slate-500">
-                  {getCategoryMeta(selectedDetail.categoryKey).label} · วันที่ {selectedDetail.expense_date}
+                  {getCategoryLabel(selectedDetail.categoryKey)} · วันที่ {selectedDetail.expense_date}
                 </p>
               </div>
               <button

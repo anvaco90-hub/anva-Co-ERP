@@ -23,6 +23,7 @@ import { uploadFile } from '../../lib/files'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
+import { loadInternalCategories, addInternalCategory } from '../../lib/internalExpenseCategories'
 
 export const EXPENSE_ACCOUNTS = [
   { code: '5110-01', name: 'ต้นทุนวัสดุก่อสร้างและอุปกรณ์', category: 'Cost of Materials' },
@@ -48,19 +49,17 @@ export const WHT_RATES = [
   { rate: 5, label: '5% - ค่าเช่าทรัพย์สิน / ยานพาหนะ', formHint: 'ภ.ง.ด.3 / ภ.ง.ด.53' },
 ]
 
-export const INTERNAL_EXPENSE_PRESETS = [
-  { key: 'water', label: 'ค่าน้ำประปา', accountCode: '5230-01', desc: 'ค่าน้ำประปาสำนักงาน/บริษัท ประจำเดือน ' },
-  { key: 'electric', label: 'ค่าไฟฟ้า', accountCode: '5230-01', desc: 'ค่าไฟฟ้าสำนักงาน/บริษัท ประจำเดือน ' },
-  { key: 'repair', label: 'ค่าซ่อมแซม', accountCode: '5260-01', desc: 'ค่าซ่อมแซมและบำรุงรักษา ' },
-  { key: 'internet', label: 'ค่าเน็ต/โทรศัพท์', accountCode: '5230-01', desc: 'ค่าโทรศัพท์และอินเทอร์เน็ตบริษัท ' },
-  { key: 'other', label: 'ค่าใช้จ่ายภายในอื่นๆ', accountCode: '5270-01', desc: 'ค่าใช้จ่ายเบ็ดเตล็ดภายในบริษัท ' },
-]
-
 export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects = [], vendors = [], initialInternalMode = false }) {
   if (!isOpen) return null
 
   const today = new Date().toISOString().slice(0, 10)
   const defaultDocNo = `EXP${today.replace(/-/g, '').slice(0, 6)}${Math.floor(1000 + Math.random() * 9000)}`
+
+  const [categories, setCategories] = useState(loadInternalCategories)
+  const [selectedCategoryLabel, setSelectedCategoryLabel] = useState('')
+  const [showAddCat, setShowAddCat] = useState(false)
+  const [newCatName, setNewCatName] = useState('')
+  const [newCatAccount, setNewCatAccount] = useState('5270-01')
 
   const [expenseNo, setExpenseNo] = useState(defaultDocNo)
   const [expenseDate, setExpenseDate] = useState(today)
@@ -181,7 +180,9 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
         expense_date: expenseDate,
         vendor_id: resolvedVendorId || null,
         project_id: projectId || null,
-        expense_category: isAsset ? 'สินทรัพย์ถาวร' : 'งานก่อสร้างและดำเนินงาน',
+        expense_category: isAsset
+          ? 'สินทรัพย์ถาวร'
+          : selectedCategoryLabel || (initialInternalMode ? 'ค่าใช้จ่ายสำนักงานและดำเนินงาน' : 'งานก่อสร้างและดำเนินงาน'),
         account_code: accountCode,
         description: description.trim(),
         payment_method: paymentMethod,
@@ -357,11 +358,11 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
             </span>
             <div>
               <h3 className="font-bold text-slate-900 dark:text-white text-base">
-                {initialInternalMode ? 'บันทึกค่าใช้จ่ายภายในบริษัท (ไม่ผ่านจัดซื้อ)' : 'บันทึกค่าใช้จ่ายใหม่ (EXP)'}
+                {initialInternalMode ? 'บันทึกค่าใช้จ่ายสำนักงานและดำเนินงาน' : 'บันทึกค่าใช้จ่ายใหม่ (EXP)'}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {initialInternalMode
-                  ? 'กรอกค่าน้ำ ค่าไฟฟ้า ค่าซ่อมแซม หรือค่าใช้จ่ายสำนักงานทั่วไปใน 3 ขั้นตอน'
+                  ? 'กรอกค่าสาธารณูปโภค ค่าซ่อมแซม ค่าเดินทาง หรือค่าใช้จ่ายสำนักงานใน 3 ขั้นตอน'
                   : 'กรอกข้อมูลรายการ ยอดเงิน/ภาษี และการชำระเงิน'}
               </p>
             </div>
@@ -383,29 +384,79 @@ export default function ExpenseFormModal({ isOpen, onClose, onSuccess, projects 
               </div>
             )}
 
-            {/* Quick Presets */}
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/50 dark:bg-amber-950/20 px-3.5 py-2.5">
-              <span className="text-[11px] font-semibold text-amber-900 dark:text-amber-300 mr-1">
-                เลือกหมวดด่วน:
-              </span>
-              {INTERNAL_EXPENSE_PRESETS.map((p) => (
+            {/* Quick Categories + Add Category */}
+            <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/50 dark:bg-amber-950/20 px-3.5 py-2.5 space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-semibold text-amber-900 dark:text-amber-300 mr-1">
+                  หมวดหมู่ค่าใช้จ่าย:
+                </span>
+                {categories.map((cat) => {
+                  const active = selectedCategoryLabel === cat.label
+                  return (
+                    <button
+                      key={cat.key}
+                      type="button"
+                      onClick={() => {
+                        setProjectId('')
+                        setAccountCode(cat.accountCode)
+                        setSelectedCategoryLabel(cat.label)
+                      }}
+                      className={`rounded-full px-3 py-1 text-[11px] font-medium border transition cursor-pointer ${
+                        active
+                          ? 'bg-amber-500 text-slate-950 border-amber-600 font-semibold shadow-2xs'
+                          : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-amber-200 dark:border-slate-700 hover:bg-amber-100'
+                      }`}
+                    >
+                      {cat.label}
+                    </button>
+                  )
+                })}
                 <button
-                  key={p.key}
                   type="button"
-                  onClick={() => {
-                    setProjectId('')
-                    setAccountCode(p.accountCode)
-                    setDescription(p.desc)
-                  }}
-                  className={`rounded-full px-3 py-1 text-[11px] font-medium border transition cursor-pointer ${
-                    accountCode === p.accountCode && description.startsWith(p.desc.trim())
-                      ? 'bg-amber-500 text-slate-950 border-amber-600 font-semibold shadow-2xs'
-                      : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-amber-200 dark:border-slate-700 hover:bg-amber-100'
-                  }`}
+                  onClick={() => setShowAddCat((prev) => !prev)}
+                  className="rounded-full px-2.5 py-1 text-[11px] font-semibold border border-dashed border-amber-400 text-amber-800 dark:text-amber-300 hover:bg-amber-100 transition cursor-pointer"
                 >
-                  {p.label}
+                  + เพิ่มหมวดหมู่
                 </button>
-              ))}
+              </div>
+
+              {showAddCat && (
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-amber-200/80">
+                  <input
+                    type="text"
+                    placeholder="ชื่อหมวดหมู่ใหม่ เช่น ค่ารับรอง, ค่าเช่าคลัง..."
+                    value={newCatName}
+                    onChange={(e) => setNewCatName(e.target.value)}
+                    className="flex-1 min-w-[200px] px-2.5 py-1.5 border border-amber-300 rounded-lg text-xs bg-white text-slate-900"
+                  />
+                  <select
+                    value={newCatAccount}
+                    onChange={(e) => setNewCatAccount(e.target.value)}
+                    className="px-2.5 py-1.5 border border-amber-300 rounded-lg text-xs bg-white text-slate-900"
+                  >
+                    {EXPENSE_ACCOUNTS.map((acc) => (
+                      <option key={acc.code} value={acc.code}>
+                        {acc.code} - {acc.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!newCatName.trim()) return
+                      const updated = addInternalCategory({ label: newCatName, accountCode: newCatAccount })
+                      setCategories(updated)
+                      setSelectedCategoryLabel(newCatName.trim())
+                      setAccountCode(newCatAccount)
+                      setNewCatName('')
+                      setShowAddCat(false)
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 cursor-pointer"
+                  >
+                    บันทึกหมวดหมู่
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Step 1: ข้อมูลรายการ */}
