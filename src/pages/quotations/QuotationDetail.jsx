@@ -522,6 +522,29 @@ export default function QuotationDetail() {
   const isBelowCost = computedTotalCost > 0 && effectiveAfterDiscount < computedTotalCost
   const belowCostAmount = isBelowCost ? round2(computedTotalCost - effectiveAfterDiscount) : 0
 
+  // สรุปยอดส่งมอบสินค้ารวม (ระบุชัดเจนเมื่อจ่ายไปบางส่วน / แบ่งจ่ายหลายรอบ)
+  const deliveryProgress = (() => {
+    let totalOrdered = 0
+    let totalIssued = 0
+    for (let idx = 0; idx < items.length; idx++) {
+      const it = items[idx]
+      const stock = stockRows[idx]
+      if (!stock || stock.status === 'service') continue
+      const ord = Math.max(0, Number(it?.quantity || 0))
+      const iss = Math.min(ord, Number(stock.alreadyIssued || 0))
+      totalOrdered += ord
+      totalIssued += iss
+    }
+    const totalRemaining = Math.max(0, round2(totalOrdered - totalIssued))
+    return {
+      totalOrdered: round2(totalOrdered),
+      totalIssued: round2(totalIssued),
+      totalRemaining,
+      isPartialDelivered: totalIssued > 0 && totalRemaining > 0,
+      isSplitDeliveryDone: allItemsFullyIssued && flow.activeIssues.length > 1,
+    }
+  })()
+
   const renderLotSourceChips = (itemId) => {
     const lots = itemId ? lotSourcesByItem[itemId] : null
     if (!lots || lots.length === 0) return null
@@ -987,6 +1010,20 @@ export default function QuotationDetail() {
               <div className="text-[11px] text-slate-500 mt-1">
                 {flow.step4Detail}
               </div>
+              {deliveryProgress.isPartialDelivered && (
+                <div className="mt-1.5 inline-flex items-center gap-1 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 px-2 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-300">
+                  <span>
+                    จ่ายบางส่วนแล้ว {formatIntQty(deliveryProgress.totalIssued)}/{formatIntQty(deliveryProgress.totalOrdered)} · ค้างส่ง {formatIntQty(deliveryProgress.totalRemaining)}
+                  </span>
+                </div>
+              )}
+              {deliveryProgress.isSplitDeliveryDone && (
+                <div className="mt-1.5 inline-flex items-center gap-1 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/40 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:text-emerald-300">
+                  <span>
+                    แบ่งจ่าย {flow.activeIssues.length} รอบ ({formatIntQty(deliveryProgress.totalIssued)}/{formatIntQty(deliveryProgress.totalOrdered)}) ครบแล้ว
+                  </span>
+                </div>
+              )}
               {(flow.activePRs.length > 0 || flow.activePOs.length > 0 || flow.activeIssues.length > 0) && (
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   {flow.activePOs.map((poItem) => (
@@ -1000,17 +1037,20 @@ export default function QuotationDetail() {
                       <ExternalLink className="h-2.5 w-2.5" />
                     </Link>
                   ))}
-                  {flow.activeIssues.map((iss) => (
-                    <Link
-                      key={iss.id}
-                      to={`/store/issues?from_qt=${quotation.id}&from_qt_no=${encodeURIComponent(quotation.quotation_no)}`}
-                      state={{ fromQuotationId: quotation.id, fromQuotationNo: quotation.quotation_no }}
-                      className="inline-flex items-center gap-0.5 rounded bg-teal-100/80 dark:bg-teal-950/60 px-1.5 py-0.5 text-[10px] font-mono font-bold text-teal-800 dark:text-teal-300 hover:underline"
-                      title={iss.notes || 'ใบเบิกสต็อก'}
-                    >
-                      <span>เบิก {iss.issue_no}</span>
-                    </Link>
-                  ))}
+                  {flow.activeIssues.map((iss) => {
+                    const issQty = (iss.stock_issue_items || []).reduce((s, x) => s + Number(x.quantity || 0), 0)
+                    return (
+                      <Link
+                        key={iss.id}
+                        to={`/store/issues?from_qt=${quotation.id}&from_qt_no=${encodeURIComponent(quotation.quotation_no)}`}
+                        state={{ fromQuotationId: quotation.id, fromQuotationNo: quotation.quotation_no }}
+                        className="inline-flex items-center gap-0.5 rounded bg-teal-100/80 dark:bg-teal-950/60 px-1.5 py-0.5 text-[10px] font-mono font-bold text-teal-800 dark:text-teal-300 hover:underline"
+                        title={iss.notes || 'ใบเบิกสต็อก'}
+                      >
+                        <span>เบิก {iss.issue_no}{issQty > 0 ? ` (${formatIntQty(issQty)})` : ''}</span>
+                      </Link>
+                    )
+                  })}
                   {flow.activePRs.map((prItem) => (
                     <Link
                       key={prItem.id}
@@ -1039,7 +1079,11 @@ export default function QuotationDetail() {
               ) : allItemsFullyIssued ? (
                 <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
                   <Check className="h-3.5 w-3.5" />
-                  <span>ส่งมอบครบ 100% (ล็อก)</span>
+                  <span>
+                    {flow.activeIssues.length > 1
+                      ? `ส่งมอบครบ 100% (แบ่งจ่าย ${flow.activeIssues.length} รอบ · ล็อก)`
+                      : 'ส่งมอบครบ 100% (ล็อก)'}
+                  </span>
                 </span>
               ) : (
                 <>
@@ -1405,6 +1449,11 @@ export default function QuotationDetail() {
                   ค่าแรง/บริการ {stockSummary.serviceCount}
                 </span>
               )}
+              {deliveryProgress.isPartialDelivered && (
+                <span className="rounded bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 px-2 py-0.5 text-sky-800 dark:text-sky-300 font-bold">
+                  จ่ายบางส่วนแล้ว {formatIntQty(deliveryProgress.totalIssued)}/{formatIntQty(deliveryProgress.totalOrdered)} (ค้างส่ง {formatIntQty(deliveryProgress.totalRemaining)})
+                </span>
+              )}
               {!canOpenPr && (
                 <span className="text-amber-700 dark:text-amber-300 font-semibold">
                   · รอลูกค้าอนุมัติ (ขั้นที่ 3) ก่อนเบิกหรือสั่งซื้อ
@@ -1493,7 +1542,11 @@ export default function QuotationDetail() {
                             <CheckCircle2 className="h-3 w-3 text-emerald-600" />
                             <span>ส่งมอบครบ ({formatIntQty(issuedQty)}/{formatIntQty(it.quantity)})</span>
                           </span>
-                          <span className="text-[10px] text-slate-400 font-medium">ล็อกไม่ให้เบิกซ้ำ</span>
+                          <span className="text-[10px] text-slate-400 font-medium">
+                            {flow.activeIssues.length > 1
+                              ? `แบ่งจ่าย ${flow.activeIssues.length} รอบ · ล็อกไม่ให้เบิกซ้ำ`
+                              : 'ล็อกไม่ให้เบิกซ้ำ'}
+                          </span>
                           {renderLotSourceChips(stock.itemId)}
                         </div>
                       ) : stock?.status === 'service' ? (
@@ -1502,15 +1555,15 @@ export default function QuotationDetail() {
                         </span>
                       ) : stock?.status === 'enough' ? (
                         <div className="flex flex-col items-end gap-1">
+                          {issuedQty > 0 && (
+                            <span className="inline-flex items-center rounded-full bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 px-2 py-0.5 text-[10px] font-bold text-sky-800 dark:text-sky-300">
+                              จ่ายบางส่วนแล้ว {formatIntQty(issuedQty)}/{formatIntQty(it.quantity)} (ค้าง {formatIntQty(remainingToIssue)})
+                            </span>
+                          )}
                           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
                             <CheckCircle2 className="h-3 w-3" />
                             <span>พร้อมเบิก (มี {formatIntQty(stock.inStock)})</span>
                           </span>
-                          {issuedQty > 0 && (
-                            <span className="text-[10px] font-semibold text-sky-700 dark:text-sky-300">
-                              ส่งแล้ว {formatIntQty(issuedQty)} / เหลือรอ {formatIntQty(remainingToIssue)}
-                            </span>
-                          )}
                           {canOpenPr && userCanIssueStock && issueUrl && (
                             <Link
                               to={issueUrl}
@@ -1524,15 +1577,15 @@ export default function QuotationDetail() {
                         </div>
                       ) : stock?.status === 'partial' ? (
                         <div className="flex flex-col items-end gap-1">
+                          {issuedQty > 0 && (
+                            <span className="inline-flex items-center rounded-full bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 px-2 py-0.5 text-[10px] font-bold text-sky-800 dark:text-sky-300">
+                              จ่ายบางส่วนแล้ว {formatIntQty(issuedQty)}/{formatIntQty(it.quantity)} (ค้าง {formatIntQty(remainingToIssue)})
+                            </span>
+                          )}
                           <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 dark:text-amber-300">
                             <AlertTriangle className="h-3 w-3" />
                             <span>มี {formatIntQty(stock.inStock)} / ขาด {formatIntQty(stock.shortfall)}</span>
                           </span>
-                          {issuedQty > 0 && (
-                            <span className="text-[10px] font-semibold text-sky-700 dark:text-sky-300">
-                              ส่งแล้ว {formatIntQty(issuedQty)} / เหลือรอ {formatIntQty(remainingToIssue)}
-                            </span>
-                          )}
                           <div className="flex items-center gap-2 text-[11px]">
                             {canOpenPr && userCanIssueStock && issueUrl && (
                               <Link
@@ -1548,6 +1601,11 @@ export default function QuotationDetail() {
                         </div>
                       ) : (
                         <div className="flex flex-col items-end gap-1">
+                          {issuedQty > 0 && (
+                            <span className="inline-flex items-center rounded-full bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 px-2 py-0.5 text-[10px] font-bold text-sky-800 dark:text-sky-300">
+                              จ่ายบางส่วนแล้ว {formatIntQty(issuedQty)}/{formatIntQty(it.quantity)} (ค้าง {formatIntQty(remainingToIssue)})
+                            </span>
+                          )}
                           <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 px-2.5 py-0.5 text-[11px] font-bold text-rose-700 dark:text-rose-300">
                             <AlertCircle className="h-3 w-3" />
                             <span>
@@ -1556,11 +1614,6 @@ export default function QuotationDetail() {
                                 : `ของหมด (ขาด ${formatIntQty(stock?.shortfall || 0)})`}
                             </span>
                           </span>
-                          {issuedQty > 0 && (
-                            <span className="text-[10px] font-semibold text-sky-700 dark:text-sky-300">
-                              ส่งแล้ว {formatIntQty(issuedQty)} / เหลือรอ {formatIntQty(remainingToIssue)}
-                            </span>
-                          )}
                           {renderShortfallOrderLink(it.item_name, stock?.shortfall || 0, 'text-rose-700 dark:text-rose-400')}
                         </div>
                       )}
