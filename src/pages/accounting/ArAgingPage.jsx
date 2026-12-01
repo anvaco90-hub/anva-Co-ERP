@@ -29,6 +29,7 @@ export default function ArAgingPage() {
   const [asOfDate, setAsOfDate] = useState(today)
   const [agingMethod, setAgingMethod] = useState('due_date') // 'due_date' | 'doc_date'
   const [selectedCustomerId, setSelectedCustomerId] = useState('ALL')
+  const [invoiceViewMode, setInvoiceViewMode] = useState('outstanding') // 'outstanding' | 'all' | 'paid'
   const [cnFilter, setCnFilter] = useState('all') // 'all' | 'no_cn' | 'with_cn'
   const [showInvoicesOnly, setShowInvoicesOnly] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
@@ -142,7 +143,11 @@ export default function ArAgingPage() {
   // Base filtered invoices (before CN filter) so we can show accurate CN counts
   const baseScopedInvoices = useMemo(() => {
     return invoices.filter((inv) => {
-      if (inv.status === 'ยกเลิก' || inv.status === 'เก็บเงินแล้ว') return false
+      if (invoiceViewMode === 'outstanding') {
+        if (inv.status === 'ยกเลิก' || inv.status === 'เก็บเงินแล้ว') return false
+      } else if (invoiceViewMode === 'paid') {
+        if (inv.status !== 'เก็บเงินแล้ว') return false
+      }
       const docDate = agingMethod === 'due_date' ? (inv.due_date || inv.issue_date) : inv.issue_date
       if (!matchesAccountingDateFilter(docDate, dateFilter)) return false
       if (selectedCustomerId !== 'ALL' && inv.customer_id !== selectedCustomerId) return false
@@ -155,7 +160,13 @@ export default function ArAgingPage() {
       }
       return true
     })
-  }, [invoices, selectedCustomerId, searchQuery, agingMethod, dateFilter])
+  }, [invoices, invoiceViewMode, selectedCustomerId, searchQuery, agingMethod, dateFilter])
+
+  const viewCounts = useMemo(() => {
+    const outstanding = invoices.filter((i) => i.status !== 'ยกเลิก' && i.status !== 'เก็บเงินแล้ว').length
+    const paid = invoices.filter((i) => i.status === 'เก็บเงินแล้ว').length
+    return { outstanding, paid, all: invoices.length }
+  }, [invoices])
 
   const cnCounts = useMemo(() => {
     const withCn = baseScopedInvoices.filter((inv) => inv.hasCn).length
@@ -182,6 +193,7 @@ export default function ArAgingPage() {
         return {
           id: inv.id,
           invoice_no: inv.invoice_no,
+          status: inv.status,
           issue_date: inv.issue_date,
           due_date: inv.due_date,
           customer_name: inv.customers?.company_name || 'ลูกค้าทั่วไป',
