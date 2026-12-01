@@ -200,8 +200,12 @@ export function computeQuotationWorkflow({
       }
     } else if (receivedPoCount > 0 || partialPoCount > 0) {
       step4State = 'in_progress'
-      step4Badge = `รับแล้ว ${receivedPoCount}/${activePOs.length} PO`
-      step4Detail = `มี PR ${activePRs.length} ใบ · ออก PO ${activePOs.length} ใบ`
+      step4Badge = partialPoCount > 0
+        ? `รับบางส่วน (${receivedPoCount}/${activePOs.length} PO)`
+        : `รับแล้ว ${receivedPoCount}/${activePOs.length} PO`
+      step4Detail = partialPoCount > 0
+        ? `รับของเข้าสโตร์บางส่วนแล้ว (รอรับส่วนที่ค้างให้ครบ)`
+        : `มี PR ${activePRs.length} ใบ · ออก PO ${activePOs.length} ใบ`
     } else {
       step4State = 'in_progress'
       step4Badge = `ออก PO แล้ว (${activePOs.length})`

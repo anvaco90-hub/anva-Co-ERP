@@ -1012,8 +1012,9 @@ export default function QuotationDetail() {
               </div>
               {deliveryProgress.isPartialDelivered && (
                 <div className="mt-1.5 inline-flex items-center gap-1 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 px-2 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-300">
+                  <AlertTriangle className="h-3 w-3 text-amber-600 shrink-0" />
                   <span>
-                    จ่ายบางส่วนแล้ว {formatIntQty(deliveryProgress.totalIssued)}/{formatIntQty(deliveryProgress.totalOrdered)} · ค้างส่ง {formatIntQty(deliveryProgress.totalRemaining)}
+                    ส่งแล้ว {formatIntQty(deliveryProgress.totalIssued)}/{formatIntQty(deliveryProgress.totalOrdered)} · ยังค้างส่งอีก {formatIntQty(deliveryProgress.totalRemaining)} (ต้องส่ง!)
                   </span>
                 </div>
               )}
@@ -1111,17 +1112,28 @@ export default function QuotationDetail() {
                   )}
                   {stockSummary.shortageCount > 0 && (
                     isShortageCovered ? (
-                      unreceivedPOs.length > 0 ? (
-                        <button
-                          type="button"
-                          onClick={() => openQuickReceiveModal(unreceivedPOs[0])}
-                          className="inline-flex items-center gap-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white px-2.5 py-1 text-[11px] font-bold shadow-2xs transition cursor-pointer"
-                          title="รับของตาม PO เข้าสโตร์ และเบิกส่งมอบลูกค้าในคลิกเดียว (ไม่ต้องสลับหน้า)"
-                        >
-                          <PackageCheck className="h-3 w-3" />
-                          <span>รับเข้าสโตร์ &amp; ส่งมอบ ({unreceivedPOs[0].po_no})</span>
-                        </button>
-                      ) : (
+                      unreceivedPOs.length > 0 ? (() => {
+                        const nextPo = unreceivedPOs[0]
+                        const poRemainQty = (nextPo.purchase_order_items || []).reduce(
+                          (s, pi) => s + Math.max(0, Number(pi.quantity || 0) - Number(pi.qty_received || 0)),
+                          0
+                        )
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => openQuickReceiveModal(nextPo)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white px-2.5 py-1 text-[11px] font-bold shadow-2xs transition cursor-pointer"
+                            title="รับของตาม PO เข้าสโตร์ และเบิกส่งมอบลูกค้าในคลิกเดียว (ไม่ต้องสลับหน้า)"
+                          >
+                            <PackageCheck className="h-3 w-3" />
+                            <span>
+                              {deliveryProgress.isPartialDelivered && poRemainQty > 0
+                                ? `รับค้างอีก ${formatIntQty(poRemainQty)} & ส่งมอบ (${nextPo.po_no})`
+                                : `รับเข้าสโตร์ & ส่งมอบ (${nextPo.po_no})`}
+                            </span>
+                          </button>
+                        )
+                      })() : (
                         <span className="text-amber-700 dark:text-amber-400 text-[11px] font-bold flex items-center gap-1">
                           <Check className="h-3 w-3" />
                           <span>สั่ง PO ครบแล้ว (ล็อก)</span>
@@ -1450,8 +1462,11 @@ export default function QuotationDetail() {
                 </span>
               )}
               {deliveryProgress.isPartialDelivered && (
-                <span className="rounded bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 px-2 py-0.5 text-sky-800 dark:text-sky-300 font-bold">
-                  จ่ายบางส่วนแล้ว {formatIntQty(deliveryProgress.totalIssued)}/{formatIntQty(deliveryProgress.totalOrdered)} (ค้างส่ง {formatIntQty(deliveryProgress.totalRemaining)})
+                <span className="inline-flex items-center gap-1 rounded bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 px-2 py-0.5 text-amber-900 dark:text-amber-300 font-bold">
+                  <AlertTriangle className="h-3 w-3 text-amber-600 shrink-0" />
+                  <span>
+                    ส่งแล้ว {formatIntQty(deliveryProgress.totalIssued)}/{formatIntQty(deliveryProgress.totalOrdered)} · ยังค้างส่งอีก {formatIntQty(deliveryProgress.totalRemaining)} (ต้องส่ง!)
+                  </span>
                 </span>
               )}
               {!canOpenPr && (
@@ -1556,8 +1571,9 @@ export default function QuotationDetail() {
                       ) : stock?.status === 'enough' ? (
                         <div className="flex flex-col items-end gap-1">
                           {issuedQty > 0 && (
-                            <span className="inline-flex items-center rounded-full bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 px-2 py-0.5 text-[10px] font-bold text-sky-800 dark:text-sky-300">
-                              จ่ายบางส่วนแล้ว {formatIntQty(issuedQty)}/{formatIntQty(it.quantity)} (ค้าง {formatIntQty(remainingToIssue)})
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 px-2.5 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-300">
+                              <AlertTriangle className="h-3 w-3 text-amber-600 shrink-0" />
+                              <span>ส่งแล้ว {formatIntQty(issuedQty)}/{formatIntQty(it.quantity)} · ยังค้างส่ง {formatIntQty(remainingToIssue)} (ต้องส่ง!)</span>
                             </span>
                           )}
                           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
@@ -1578,8 +1594,9 @@ export default function QuotationDetail() {
                       ) : stock?.status === 'partial' ? (
                         <div className="flex flex-col items-end gap-1">
                           {issuedQty > 0 && (
-                            <span className="inline-flex items-center rounded-full bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 px-2 py-0.5 text-[10px] font-bold text-sky-800 dark:text-sky-300">
-                              จ่ายบางส่วนแล้ว {formatIntQty(issuedQty)}/{formatIntQty(it.quantity)} (ค้าง {formatIntQty(remainingToIssue)})
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 px-2.5 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-300">
+                              <AlertTriangle className="h-3 w-3 text-amber-600 shrink-0" />
+                              <span>ส่งแล้ว {formatIntQty(issuedQty)}/{formatIntQty(it.quantity)} · ยังค้างส่ง {formatIntQty(remainingToIssue)} (ต้องส่ง!)</span>
                             </span>
                           )}
                           <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 dark:text-amber-300">
@@ -1602,8 +1619,9 @@ export default function QuotationDetail() {
                       ) : (
                         <div className="flex flex-col items-end gap-1">
                           {issuedQty > 0 && (
-                            <span className="inline-flex items-center rounded-full bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 px-2 py-0.5 text-[10px] font-bold text-sky-800 dark:text-sky-300">
-                              จ่ายบางส่วนแล้ว {formatIntQty(issuedQty)}/{formatIntQty(it.quantity)} (ค้าง {formatIntQty(remainingToIssue)})
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 px-2.5 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-300">
+                              <AlertTriangle className="h-3 w-3 text-amber-600 shrink-0" />
+                              <span>ส่งแล้ว {formatIntQty(issuedQty)}/{formatIntQty(it.quantity)} · ยังค้างส่ง {formatIntQty(remainingToIssue)} (ต้องส่ง!)</span>
                             </span>
                           )}
                           <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 px-2.5 py-0.5 text-[11px] font-bold text-rose-700 dark:text-rose-300">
