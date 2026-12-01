@@ -850,15 +850,15 @@ export default function PurchasingHub() {
 
   return (
     <div className="space-y-4">
-      {/* 1. Clean Header & Actions (QuotationList Standard) */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* 1. Clean Header & Actions (Modern ERP Design Standard) */}
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs space-y-3">
         <div>
           <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
             จัดซื้อและพัสดุวิศวกรรม (Purchasing Hub)
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             บริหารวงจรจัดซื้อ ออกใบขอซื้อ (PR) อนุมัติคำสั่งซื้อ (PO) ตรวจรับเข้าคลัง (มูลค่า PO รวม{' '}
-            <b className="font-mono text-emerald-700 dark:text-emerald-400 tabular-nums">{baht(totalPoNetValue)}</b> บาท)
+            <b className="font-sans tabular-nums text-emerald-700 dark:text-emerald-400">{baht(totalPoNetValue)}</b> บาท)
           </p>
         </div>
 
@@ -866,14 +866,14 @@ export default function PurchasingHub() {
           <div className="flex flex-wrap items-center gap-2">
             <Link
               to="/purchasing/pr/new"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-sky-400 transition"
             >
               <Plus className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
               <span>ออกใบขอซื้อ (PR)</span>
             </Link>
             <Link
               to="/purchasing/po/new"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-amber-500 dark:hover:bg-amber-400 px-3.5 py-1.5 text-xs font-semibold text-white dark:text-slate-950 shadow-xs transition"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-emerald-700 bg-emerald-600 hover:bg-emerald-700 dark:bg-amber-500 dark:border-amber-600 dark:hover:bg-amber-400 px-3.5 py-1.5 text-xs font-semibold text-white dark:text-slate-950 shadow-2xs transition"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>สร้างใบสั่งซื้อ (PO)</span>

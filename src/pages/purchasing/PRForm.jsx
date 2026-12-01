@@ -418,19 +418,19 @@ export default function PRForm() {
       {/* กรอบเอกสาร PR รูปแบบเป็นขั้นตอนชัดเจน */}
       <div className="space-y-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-7 shadow-sm">
         {/* ส่วนหัวเอกสาร (Masthead) */}
-        <div className="rounded-xl bg-[#0f172a] text-white px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-slate-900 dark:text-white px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="space-y-0.5">
             <div className="flex items-center gap-2">
-              <span className="text-sm font-black tracking-tight text-white">ANVA &amp; CO., LTD.</span>
-              <span className="rounded bg-sky-500/20 border border-sky-400/30 text-sky-300 px-2 py-0.5 text-[10px] font-bold">
+              <span className="text-sm font-black tracking-tight text-slate-900 dark:text-white">ANVA &amp; CO., LTD.</span>
+              <span className="rounded-md bg-sky-50 dark:bg-sky-900/30 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 px-2 py-0.5 text-[10px] font-bold">
                 ใบขอซื้อพัสดุ
               </span>
             </div>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-600 dark:text-slate-400">
               บันทึกความต้องการจัดซื้อวัสดุ/อุปกรณ์โครงการ ส่งต่อฝ่ายจัดซื้อเพื่อเปรียบเทียบราคาและออกใบสั่งซื้อ (PO)
             </p>
           </div>
-          <div className="text-xs text-slate-400 font-mono">
+          <div className="text-xs text-slate-500 dark:text-slate-400 font-mono">
             {id ? 'Mode: Edit PR' : 'Mode: New PR'}
           </div>
         </div>
