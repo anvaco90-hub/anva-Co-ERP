@@ -1067,10 +1067,22 @@ export default function QuotationDetail() {
                   )}
                   {stockSummary.shortageCount > 0 && (
                     isShortageCovered ? (
-                      <span className="text-amber-700 dark:text-amber-400 text-[11px] font-bold flex items-center gap-1">
-                        <Check className="h-3 w-3" />
-                        <span>สั่ง PO ครบแล้ว (ล็อก)</span>
-                      </span>
+                      unreceivedPOs.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => openQuickReceiveModal(unreceivedPOs[0])}
+                          className="inline-flex items-center gap-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white px-2.5 py-1 text-[11px] font-bold shadow-2xs transition cursor-pointer"
+                          title="รับของตาม PO เข้าสโตร์ และเบิกส่งมอบลูกค้าในคลิกเดียว (ไม่ต้องสลับหน้า)"
+                        >
+                          <PackageCheck className="h-3 w-3" />
+                          <span>รับเข้าสโตร์ &amp; ส่งมอบ ({unreceivedPOs[0].po_no})</span>
+                        </button>
+                      ) : (
+                        <span className="text-amber-700 dark:text-amber-400 text-[11px] font-bold flex items-center gap-1">
+                          <Check className="h-3 w-3" />
+                          <span>สั่ง PO ครบแล้ว (ล็อก)</span>
+                        </span>
+                      )
                     ) : (
                       <Link
                         to={`/purchasing/po/new?quotation_id=${quotation.id}&shortfall_only=1&from_qt=${quotation.id}&from_qt_no=${encodeURIComponent(quotation.quotation_no)}`}
@@ -1081,6 +1093,17 @@ export default function QuotationDetail() {
                         <span>เปิด PO ส่วนที่ขาด ({prCoverage.uncoveredCount || stockSummary.shortageCount})</span>
                       </Link>
                     )
+                  )}
+                  {stockSummary.shortageCount === 0 && unreceivedPOs.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => openQuickReceiveModal(unreceivedPOs[0])}
+                      className="inline-flex items-center gap-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white px-2.5 py-1 text-[11px] font-bold shadow-2xs transition cursor-pointer"
+                      title="รับของตาม PO เข้าสโตร์และส่งมอบลูกค้าทันที"
+                    >
+                      <PackageCheck className="h-3 w-3" />
+                      <span>รับเข้าสโตร์ ({unreceivedPOs[0].po_no})</span>
+                    </button>
                   )}
                 </>
               )}
@@ -1533,6 +1556,11 @@ export default function QuotationDetail() {
                                 : `ของหมด (ขาด ${formatIntQty(stock?.shortfall || 0)})`}
                             </span>
                           </span>
+                          {issuedQty > 0 && (
+                            <span className="text-[10px] font-semibold text-sky-700 dark:text-sky-300">
+                              ส่งแล้ว {formatIntQty(issuedQty)} / เหลือรอ {formatIntQty(remainingToIssue)}
+                            </span>
+                          )}
                           {renderShortfallOrderLink(it.item_name, stock?.shortfall || 0, 'text-rose-700 dark:text-rose-400')}
                         </div>
                       )}
@@ -1731,6 +1759,115 @@ export default function QuotationDetail() {
             alert(`บันทึกการอนุมัติใบเสนอราคาเรียบร้อยแล้ว (สถานะ: ลูกค้าอนุมัติ)${invoiceMsg}`)
           }}
         />
+      )}
+
+      {/* Quick In-Place PO Goods Receipt & Auto-Deliver Modal (เชื่อมโยงจัดซื้อ -> สโตร์ -> ขาย ในคลิกเดียว) */}
+      {receivingPoModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !receivingPoBusy) setReceivingPoModal(null)
+          }}
+        >
+          <div className="relative w-full max-w-lg overflow-hidden rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between border-b border-slate-800 p-4 bg-[#0f172a] text-white">
+              <div className="flex items-center gap-2 min-w-0">
+                <PackageCheck className="h-4 w-4 text-sky-400 shrink-0" />
+                <span className="text-sm font-bold text-white truncate">
+                  รับของเข้าสโตร์ &amp; ส่งมอบ ({receivingPoModal.po_no})
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReceivingPoModal(null)}
+                disabled={receivingPoBusy}
+                className="rounded-full p-1 text-slate-400 hover:text-white transition cursor-pointer disabled:opacity-50"
+                title="ปิด"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmQuickReceive} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto text-xs">
+              {receivingPoError && (
+                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>{receivingPoError}</span>
+                </div>
+              )}
+
+              <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-3 space-y-2">
+                <div className="font-bold text-slate-800 dark:text-slate-100">
+                  รายการสินค้าตาม {receivingPoModal.po_no}
+                </div>
+                <div className="divide-y divide-slate-200 dark:divide-slate-700">
+                  {receivePoItems.map((pi) => {
+                    const remain = Math.max(0, Number(pi.quantity || 0) - Number(pi.qty_received || 0))
+                    return (
+                      <div key={pi.id} className="py-2 flex items-center justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="font-bold text-slate-900 dark:text-white truncate">{pi.item_name}</div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                            สั่ง {formatIntQty(pi.quantity)} {pi.unit} · รับแล้ว {formatIntQty(pi.qty_received)} · ค้างรับ {formatIntQty(remain)}
+                          </div>
+                        </div>
+                        <div className="w-24 shrink-0">
+                          <input
+                            type="number"
+                            min="0"
+                            max={remain}
+                            step="1"
+                            disabled={remain <= 0}
+                            value={receiveQtyMap[pi.id] ?? ''}
+                            onChange={(e) => setReceiveQtyMap({ ...receiveQtyMap, [pi.id]: e.target.value })}
+                            className="w-full h-8 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 text-right font-mono font-bold text-slate-900 dark:text-white"
+                          />
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <label className="flex items-start gap-2.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/40 p-3 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={autoIssueAfterReceive}
+                  onChange={(e) => setAutoIssueAfterReceive(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-emerald-400 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                />
+                <div className="text-emerald-900 dark:text-emerald-200">
+                  <div className="font-bold">รับเข้าสโตร์แล้ว เบิกจ่ายส่งมอบลูกค้าทันที (รวมครบ 100%)</div>
+                  <div className="text-[11px] opacity-80">
+                    ระบบจะรับเข้าสโตร์ (ออก RI + ลงบัญชี GL/AP) แล้วตัดจ่ายให้ลูกค้าตาม {quotation.quotation_no} ในคลิกเดียว
+                  </div>
+                </div>
+              </label>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setReceivingPoModal(null)}
+                  disabled={receivingPoBusy}
+                  className="rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2 font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="submit"
+                  disabled={receivingPoBusy}
+                  className="rounded-xl bg-sky-700 hover:bg-sky-800 text-white px-5 py-2 font-bold shadow-sm transition cursor-pointer disabled:opacity-50"
+                >
+                  {receivingPoBusy
+                    ? 'กำลังดำเนินการ...'
+                    : autoIssueAfterReceive
+                      ? 'ยืนยันรับเข้าสโตร์ & ส่งมอบลูกค้า'
+                      : 'ยืนยันรับเข้าสโตร์ (RI)'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       {/* Backorder & Delivery Tracking Modal */}
