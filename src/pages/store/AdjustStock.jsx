@@ -1229,7 +1229,7 @@ export default function AdjustStock() {
           ) : viewMode === 'table' ? (
             /* 1. มุมมองตาราง (Table View) พร้อมคอลัมน์ราคาต่อหน่วยและมูลค่ารวม */
             <div className="overflow-x-auto rounded-xl border border-steel-200 dark:border-slate-800">
-              <table className="w-full text-xs text-left">
+              <table className="table-auto w-full text-xs text-left">
                 <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wider border-b border-slate-200 dark:border-slate-700">
                   <tr>
                     <th className="py-3 px-3.5 w-[120px] whitespace-nowrap">เลขที่</th>
