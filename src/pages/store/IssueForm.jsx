@@ -338,7 +338,7 @@ export default function IssueForm() {
             <button
               type="button"
               onClick={() => navigate(-1)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3.5 py-2 text-xs font-semibold transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 px-3.5 py-2 text-xs font-semibold transition cursor-pointer"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>ย้อนกลับ</span>
@@ -346,7 +346,7 @@ export default function IssueForm() {
 
             <Link
               to="/store/adjust"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 text-xs font-bold transition shadow-xs"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 text-xs font-semibold transition shadow-2xs"
             >
               <span>คืนของเข้าสโตร์</span>
             </Link>
