@@ -1232,7 +1232,6 @@ export default function QuotationDetail() {
       <QuotationInstallmentsPanel
         quotation={quotation}
         canBill={canOpenPr}
-        onChanged={() => refreshLinkedDocs(quotation)}
       />
 
       {/* 4. ข้อมูลหลัก 2 คอลัมน์ (Master Details Grid) */}
