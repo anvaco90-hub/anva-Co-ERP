@@ -695,7 +695,7 @@ export default function POForm() {
           try {
             const { data: noData } = await supabase.rpc('next_doc_no', { p_prefix: 'PO' })
             if (noData) genPoNo = noData
-          } catch (_) {}
+          } catch (_) { }
 
           // Fallback บันทึก PO โดยตรง
           const { data: poRows, error: poErr } = await supabase
