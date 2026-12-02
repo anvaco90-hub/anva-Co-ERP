@@ -102,6 +102,7 @@ export default function SalesDocFormPage({ docType }) {
   const [candidates, setCandidates] = useState([])
   const [projects, setProjects] = useState([])
   const [customers, setCustomers] = useState([])
+  const [catalogItems, setCatalogItems] = useState([])
   const [refDoc, setRefDoc] = useState(null)
   const [refItems, setRefItems] = useState([])
   const [installments, setInstallments] = useState([])
@@ -124,6 +125,11 @@ export default function SalesDocFormPage({ docType }) {
       supabase.from('projects').select('id, project_code, project_name').order('project_code')
         .then(({ data }) => setProjects(data || []))
       fetchUnifiedCustomers().then((l) => setCustomers(l || [])).catch(() => {})
+      supabase
+        .from('inventory_items')
+        .select('id, item_code, item_name, unit, avg_unit_cost, qty_on_hand, item_categories(name)')
+        .order('item_name')
+        .then(({ data }) => setCatalogItems(data || []))
     }
   }, [docType])
 
@@ -284,6 +290,8 @@ export default function SalesDocFormPage({ docType }) {
         })
         const header = { ...buildDocHeader(docType, form), customer_id: customerId, contact_id: contactId }
         const items = form.items.map((it) => ({
+          item_id: it.item_id || null,
+          item_code: it.item_code || null,
           item_name: it.item_name.trim(),
           description: it.description || null,
           quantity: Number(it.quantity),
@@ -475,6 +483,7 @@ export default function SalesDocFormPage({ docType }) {
             <>
               <DocItemsEditor
                 items={form.items}
+                catalogItems={catalogItems}
                 onChange={(items) => {
                   if (discountMode === 'whole_bill') {
                     const gross = computeDocTotals({ items, taxType: form.taxType, vatRate: form.vatRate, discountAmount: 0, whtRate: 0 }).gross
