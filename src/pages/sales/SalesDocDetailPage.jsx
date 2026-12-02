@@ -592,6 +592,16 @@ export default function SalesDocDetailPage({ docType }) {
       {cancelOpen && (
         <CancelDocDialog docType={docType} docId={doc.id} onClose={() => setCancelOpen(false)} onDone={() => { setCancelOpen(false); load() }} />
       )}
+      {backfillOpen && (
+        <BackfillBillingItemsModal
+          open={backfillOpen}
+          doc={doc}
+          docTitleNo={no}
+          partyName={party.customer_name}
+          onClose={() => setBackfillOpen(false)}
+          onSaved={load}
+        />
+      )}
       {previewFileKey && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-xs p-4"
