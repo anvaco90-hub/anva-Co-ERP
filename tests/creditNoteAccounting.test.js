@@ -353,3 +353,38 @@ describe('Credit Note from INV: atomic posting with compensation', () => {
     assert.ok(ops(c.log).includes('delete:journal_entries'))
   })
 })
+
+describe('Credit Note from a cash INV (no BL, no QT)', () => {
+  const inv = {
+    id: 'rc-cash', receipt_no: 'IV2026120010', billing_id: null, quotation_id: null, sale_type: 'product',
+    subtotal: 1000, vat_rate: 7, vat_amount: 70, total_amount: 1070,
+    wht_amount: 0, net_received: 1070, status: 'ออกแล้ว',
+  }
+  it('reverses revenue on the INV sale_type account and never reads or writes sales_invoices / quotations', async () => {
+    const touched = []
+    const log = []
+    const results = {
+      'credit_notes:select': { data: [], error: null },
+      'credit_notes:insert': { data: { id: 'cn-c' }, error: null },
+      chart_of_accounts: { data: ['4120-01', '1110-02', '2130-01'].map((c) => ({ id: `id-${c}`, account_code: c })) },
+      'journal_entries:insert': { data: { id: 'jv-c' }, error: null },
+    }
+    const c = {
+      rpc: async () => ({ data: 'CN2026120010', error: null }),
+      from: (table) => {
+        touched.push(table)
+        const rec = { table, op: 'select' }
+        const q = {}
+        for (const m of ['select', 'eq', 'neq', 'in', 'single', 'maybeSingle', 'order']) q[m] = () => q
+        for (const m of ['insert', 'update', 'delete']) q[m] = (v) => ((rec.op = m), (rec.value = v), log.push(rec), q)
+        q.then = (res) => res(results[`${table}:${rec.op}`] ?? results[table] ?? { data: null, error: null })
+        return q
+      },
+    }
+    await createCreditNote({ taxReceipt: inv, refundMethod: 'bank', refundAccountCode: '1110-02', mode: 'services', returnScope: 'all' }, c)
+    const lines = log.find((r) => r.table === 'journal_entry_lines' && r.op === 'insert').value
+    assert.ok(lines.some((l) => l.account_id === 'id-4120-01' && Number(l.debit) === 1000))
+    assert.ok(!touched.includes('sales_invoices'))
+    assert.ok(!touched.includes('quotations'))
+  })
+})

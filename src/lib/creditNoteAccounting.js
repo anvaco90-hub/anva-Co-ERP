@@ -211,12 +211,18 @@ export async function createCreditNote(
         `ยอดใบลดหนี้ ${amounts.totalAmount.toFixed(2)} บาท เกินยอดคงเหลือที่ลดหนี้ได้ของใบกำกับภาษี ${taxReceipt.receipt_no} (${Math.max(0, remainingCreditable).toFixed(2)} บาท)`
       )
     }
-    // reverse the revenue account the BL posted to: legacy BL -> 4110-01, else by QT type
+    // reverse the revenue account the sale posted to: legacy BL -> 4110-01, else QT type, BL sale_type, cash INV sale_type
+    const none = { data: null }
     const [{ data: qt }, { data: bl }] = await Promise.all([
-      client.from('quotations').select('type').eq('id', taxReceipt.quotation_id).maybeSingle(),
-      client.from('sales_invoices').select('is_legacy').eq('id', taxReceipt.billing_id).maybeSingle(),
+      taxReceipt.quotation_id ? client.from('quotations').select('type').eq('id', taxReceipt.quotation_id).maybeSingle() : none,
+      taxReceipt.billing_id
+        ? client.from('sales_invoices').select('is_legacy, sale_type').eq('id', taxReceipt.billing_id).maybeSingle()
+        : none,
     ])
-    revenueCode = creditNoteRevenueAccountCode({ quotationType: qt?.type, isLegacy: Boolean(bl?.is_legacy) })
+    revenueCode = creditNoteRevenueAccountCode({
+      quotationType: qt?.type ?? bl?.sale_type ?? taxReceipt.sale_type,
+      isLegacy: Boolean(bl?.is_legacy),
+    })
   }
 
   let cnNo = (creditNoteNo || generateCreditNoteNo(issueDate)).trim()

@@ -58,10 +58,6 @@ export async function resolveBillingParties(quotation, client = defaultSupabase)
   return { customerId, contactId }
 }
 
-async function nextBillingNo(issueDate, client) {
-  return unwrap(await client.rpc('next_monthly_doc_no', { p_prefix: 'BL', p_date: issueDate }))
-}
-
 /**
  * Find the active BL for (quotation, installment seq) or create one.
  * The insert fires a DB trigger that posts the journal; never post from JS.
@@ -103,65 +99,62 @@ export async function createBillingForInstallment(
 
   const { customerId, contactId } = await resolveBillingParties(quotation, client)
 
-  const activePayload = {
-    ...buildSalesInvoicePayload({
-      quotation,
-      customerId,
-      contactId,
-      invoiceNo: await nextBillingNo(issueDate, client),
-      issueDate,
-      dueDays,
-      customerPoNo,
-    }),
-    ...buildBillingAmounts({ quotation, installmentAmount: installment.amount }),
+  const payload = buildSalesInvoicePayload({ quotation, customerId, contactId, invoiceNo: null, issueDate, dueDays, customerPoNo })
+  const amounts = buildBillingAmounts({ quotation, installmentAmount: installment.amount })
+  const header = {
+    quotation_id: quotation.id,
     installment_id: installment.id || null,
     installment_seq: installment.seq,
+    customer_id: payload.customer_id,
+    contact_id: payload.contact_id,
+    project_id: payload.project_id,
+    issue_date: payload.issue_date,
+    due_date: payload.due_date,
+    customer_name: quotation.customer_name || null,
+    customer_tax_id: quotation.customer_tax_id || null,
+    customer_address: quotation.customer_address || null,
+    sale_type: SALE_TYPES.includes(quotation.type) ? quotation.type : null,
     vat_point: quotation.vat_point || defaultVatPoint(quotation.type),
-    is_legacy: false,
-    status: 'รอเก็บเงิน',
-    paid_amount: 0,
+    discount_amount: payload.discount_amount,
+    notes: payload.notes,
+    ...amounts,
   }
-  activePayload.remaining_amount = activePayload.total_amount
+  // one descriptive line; the BL amounts come from the header (installment split of the QT total)
+  const items = [{
+    item_name: `งวดที่ ${installment.seq}${installment.label ? ` (${installment.label})` : ''} ตามใบเสนอราคา ${quotation.quotation_no || ''}`.trim(),
+    quantity: 1,
+    unit_price: amounts.subtotal,
+    discount_percent: 0,
+  }]
 
-  for (let attempt = 0; attempt < 6; attempt++) {
-    const { data: inserted, error: insErr } = await client
-      .from('sales_invoices')
-      .insert([activePayload])
-      .select('*')
-      .single()
-
-    if (!insErr && inserted) return { billing: inserted, created: true }
-
-    const msg = insErr?.message || ''
-    // someone else created this installment's BL first: return theirs, never a second BL
-    if (msg.includes('ux_bl_active_installment')) {
-      const winner = await findActive()
-      if (winner) return { billing: winner, created: false }
-      throw insErr
-    }
-    if (msg.includes('duplicate key') || msg.includes('invoice_no')) {
-      activePayload.invoice_no = await nextBillingNo(issueDate, client)
-      continue
-    }
-    const fk = ['customer_id', 'contact_id', 'project_id'].find(
-      (col) => msg.includes(col) && msg.includes('foreign key')
-    )
-    if (fk) {
-      delete activePayload[fk]
-      continue
-    }
-    const colMatch =
-      msg.match(/column "(.*?)" of relation "sales_invoices" does not exist/i) ||
-      msg.match(/Could not find the '(.*?)' column of 'sales_invoices'/i)
-    // never strip columns that decide VAT posting; a missing migration must fail loudly
-    const PROTECTED = ['vat_point', 'installment_seq', 'installment_id', 'is_legacy']
-    if (colMatch && colMatch[1] && !PROTECTED.includes(colMatch[1])) {
-      delete activePayload[colMatch[1]]
-      continue
-    }
-    throw insErr
+  const { data, error } = await client.rpc('create_billing_note', { p_header: header, p_items: items })
+  if (!error && data) return { billing: data, created: true }
+  // someone else created this installment's BL first: return theirs, never a second BL
+  if (String(error?.message || '').includes('ux_bl_active_installment')) {
+    const winner = await findActive()
+    if (winner) return { billing: winner, created: false }
   }
-  throw new Error('ไม่สามารถสร้างใบวางบิล (sales_invoices) ได้')
+  throw error || new Error('ไม่สามารถสร้างใบวางบิลได้')
+}
+
+const SALE_TYPES = ['project', 'product']
+
+/** Unreferenced BL (or any BL): header + items, amounts recomputed server-side when there is no QT. */
+export async function createBillingNote(header, items, client = defaultSupabase) {
+  return unwrap(await client.rpc('create_billing_note', { p_header: header, p_items: items }))
+}
+
+/** Cash sale INV without a BL. */
+export async function createCashTaxReceipt({ header, items, receiveAccountCode, whtRate = 0, slipKeys = [] }, client = defaultSupabase) {
+  return unwrap(
+    await client.rpc('create_cash_tax_receipt', {
+      p_header: header,
+      p_items: items,
+      p_receive_account_code: receiveAccountCode,
+      p_wht_rate: whtRate,
+      p_slip_keys: slipKeys,
+    })
+  )
 }
 
 export async function createTaxReceipt(
@@ -213,21 +206,79 @@ const DOC_LIST = {
 
 export async function fetchSalesDocs(
   docType,
-  { search = '', status = '', page = 1, pageSize = 20 } = {},
+  { search = '', status = '', dateFrom = '', dateTo = '', page = 1, pageSize = 20 } = {},
   client = defaultSupabase
 ) {
   const { table, noCol } = DOC_LIST[docType] || {}
   if (!table) throw new Error(`ไม่รู้จักประเภทเอกสาร ${docType}`)
-  let q = client.from(table).select('*', { count: 'exact' })
   const term = String(search).trim().replace(/[,()%]/g, ' ')
-  if (term) q = q.ilike(noCol, `%${term}%`)
-  if (status) q = q.eq('status', status)
+  const filtered = (q) => {
+    if (term) q = q.ilike(noCol, `%${term}%`)
+    if (dateFrom) q = q.gte('issue_date', dateFrom)
+    if (dateTo) q = q.lte('issue_date', dateTo)
+    return q
+  }
+  let list = filtered(client.from(table).select('*', { count: 'exact' }))
+  if (status) list = list.eq('status', status)
   const from = (Math.max(1, page) - 1) * pageSize
-  const { data, error, count } = await q
-    .order('created_at', { ascending: false })
-    .range(from, from + pageSize - 1)
-  if (error) throw error
-  return { rows: data || [], count: count ?? 0 }
+  // summary ignores the status filter: the metric cards are the status filter
+  const [listRes, sumRes] = await Promise.all([
+    list.order('created_at', { ascending: false }).range(from, from + pageSize - 1),
+    filtered(client.from(table).select('status, total_amount')),
+  ])
+  if (listRes.error) throw listRes.error
+  if (sumRes.error) throw sumRes.error
+  const summary = {}
+  for (const r of sumRes.data || []) {
+    const k = r.status || 'ออกแล้ว'
+    const s = (summary[k] ||= { count: 0, total: 0 })
+    s.count += 1
+    s.total = Math.round((s.total + Number(r.total_amount || 0)) * 100) / 100
+  }
+  return { rows: listRes.data || [], count: listRes.count ?? 0, summary }
+}
+
+/** Docs a new doc of docType can reference: BL -> approved QT, INV -> unpaid BL without INV, CN -> issued INV. */
+export async function fetchReferenceCandidates(docType, client = defaultSupabase) {
+  if (docType === 'BL') {
+    return unwrap(
+      await client.from('quotations').select('*').eq('status', 'approved').order('created_at', { ascending: false })
+    ) || []
+  }
+  if (docType === 'INV') {
+    const bls = unwrap(
+      await client.from('sales_invoices').select('*').eq('status', 'รอเก็บเงิน').order('created_at', { ascending: false })
+    ) || []
+    if (!bls.length) return []
+    const invs = unwrap(
+      await client.from('tax_receipts').select('billing_id, status').in('billing_id', bls.map((b) => b.id)).neq('status', 'ยกเลิก')
+    ) || []
+    const paid = new Set(invs.map((r) => r.billing_id))
+    return bls.filter((b) => !paid.has(b.id))
+  }
+  if (docType === 'CN') {
+    return unwrap(
+      await client.from('tax_receipts').select('*').eq('status', 'ออกแล้ว').order('created_at', { ascending: false })
+    ) || []
+  }
+  throw new Error(`ไม่รู้จักประเภทเอกสาร ${docType}`)
+}
+
+const ITEM_TABLE = {
+  BL: { table: 'sales_invoice_items', fk: 'billing_id' },
+  INV: { table: 'tax_receipt_items', fk: 'tax_receipt_id' },
+}
+
+/** Line items of a doc; docs without stored items (pre-053 rows, CN) get one line from their amounts. */
+export async function fetchDocItems(docType, doc, client = defaultSupabase) {
+  const src = ITEM_TABLE[docType]
+  if (src) {
+    const rows = unwrap(await client.from(src.table).select('*').eq(src.fk, doc.id).order('seq')) || []
+    if (rows.length) return rows
+  }
+  const no = doc[DOC_LIST[docType]?.noCol] || ''
+  const amount = Number(doc.subtotal || 0)
+  return [{ seq: 1, item_name: `ตามเอกสาร ${no}`.trim(), quantity: 1, unit: '', unit_price: amount, discount_percent: 0, total_amount: amount }]
 }
 
 /** Resolve any doc in the chain to the whole QT → BL → INV → CN chain. */
@@ -246,6 +297,11 @@ export async function fetchDocChain(docType, docId, client = defaultSupabase) {
     ? unwrap(await client.from('sales_invoices').select('*').eq('quotation_id', quotationId).order('installment_seq')) || []
     : docType === 'BL' ? [doc] : ownBl ? [ownBl] : []
   const billingIds = billings.map((b) => b.id)
+  // cash INV: no BL and no QT, its chain is itself + its CNs
+  if (docType === 'INV' && !doc.billing_id && !quotationId) {
+    const cns = unwrap(await client.from('credit_notes').select('*').eq('tax_receipt_id', doc.id).order('created_at')) || []
+    return { quotation: null, billings: [], receipts: [doc], creditNotes: cns }
+  }
   const [receipts, creditNotes, quotation] = await Promise.all([
     billingIds.length
       ? client.from('tax_receipts').select('*').in('billing_id', billingIds).order('created_at')

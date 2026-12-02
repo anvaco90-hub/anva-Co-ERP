@@ -7,6 +7,11 @@ import {
   previewCancel,
   createTaxReceipt,
   fetchDocChain,
+  createBillingNote,
+  createCashTaxReceipt,
+  fetchDocItems,
+  fetchSalesDocs,
+  fetchReferenceCandidates,
 } from '../src/lib/salesDocumentsApi.js'
 
 // Chainable thenable fake: records calls, resolves to config[table] (reads) or the inserted row.
@@ -27,6 +32,11 @@ function fakeClient(config = {}) {
         eq: (...a) => (rec.ops.push(['eq', ...a]), b),
         in: (...a) => (rec.ops.push(['in', ...a]), b),
         order: (...a) => (rec.ops.push(['order', ...a]), b),
+        neq: (...a) => (rec.ops.push(['neq', ...a]), b),
+        gte: (...a) => (rec.ops.push(['gte', ...a]), b),
+        lte: (...a) => (rec.ops.push(['lte', ...a]), b),
+        ilike: (...a) => (rec.ops.push(['ilike', ...a]), b),
+        range: (...a) => (rec.ops.push(['range', ...a]), b),
         delete: () => (rec.ops.push(['delete']), b),
         update: (v) => (rec.ops.push(['update', v]), b),
         insert: (v) => (rec.ops.push(['insert', v]), (rec.inserted = v), b),
@@ -82,7 +92,7 @@ describe('createBillingForInstallment', () => {
     const legacy = { id: 'old', status: 'รอเก็บเงิน', installment_seq: null, is_legacy: true }
     const c = fakeClient({
       sales_invoices: { data: [legacy], error: null },
-      rpc: { next_monthly_doc_no: { data: 'BL2026120002', error: null } },
+      rpc: { create_billing_note: { data: { id: 'b2' }, error: null } },
     })
     const r = await createBillingForInstallment(
       { quotation, installment: { seq: 2, label: 'x', amount: 535 }, issueDate: '2026-12-01' },
@@ -91,42 +101,40 @@ describe('createBillingForInstallment', () => {
     assert.equal(r.created, true)
   })
 
-  it('does not strip vat_point when DB reports it missing', async () => {
-    const c = fakeClient({ rpc: { next_monthly_doc_no: { data: 'BL2026120001', error: null } } })
-    const orig = c.from
-    c.from = (t) => {
-      const b = orig(t)
-      if (t === 'sales_invoices') {
-        const ins = b.insert
-        b.insert = (v) => (ins(v), {
-          select: () => ({ single: () => Promise.resolve({ data: null, error: { message: `Could not find the 'vat_point' column of 'sales_invoices'` } }) }),
-        })
-      }
-      return b
-    }
+  it('surfaces create_billing_note errors', async () => {
+    const c = fakeClient({ rpc: { create_billing_note: { data: null, error: { message: 'boom-053' } } } })
     await assert.rejects(
       createBillingForInstallment({ quotation, installment: { seq: 1, label: 'x', amount: 1070 }, issueDate: '2026-12-01' }, c),
-      (e) => /vat_point/.test(e.message)
+      (e) => /boom-053/.test(e.message)
     )
   })
 
-  it('creates new BL with vat_point, installment_seq and RPC doc number', async () => {
-    const c = fakeClient({ rpc: { next_monthly_doc_no: { data: 'BL2026120001', error: null } } })
+  it('creates the BL through create_billing_note with header amounts and one installment line', async () => {
+    const row = { id: 'new', invoice_no: 'BL2026120001' }
+    const c = fakeClient({ rpc: { create_billing_note: { data: row, error: null } } })
     const r = await createBillingForInstallment(
       { quotation, installment: { id: 'i1', seq: 2, label: 'x', amount: 535 }, issueDate: '2026-12-01' },
       c
     )
-    assert.equal(r.created, true)
-    const ins = c.calls.find((x) => x.table === 'sales_invoices' && x.inserted).inserted[0]
-    assert.equal(ins.invoice_no, 'BL2026120001')
-    assert.equal(ins.vat_point, 'bl')
-    assert.equal(ins.installment_seq, 2)
-    assert.equal(ins.installment_id, 'i1')
-    assert.equal(ins.status, 'รอเก็บเงิน')
-    assert.equal(ins.is_legacy, false)
-    assert.equal(ins.total_amount, 535)
-    assert.equal(ins.remaining_amount, 535)
-    assert.deepEqual(c.calls.find((x) => x.rpc).args, { p_prefix: 'BL', p_date: '2026-12-01' })
+    assert.deepEqual(r, { billing: row, created: true })
+    const call = c.calls.find((x) => x.rpc === 'create_billing_note')
+    const h = call.args.p_header
+    assert.equal(h.quotation_id, 'q1')
+    assert.equal(h.installment_seq, 2)
+    assert.equal(h.installment_id, 'i1')
+    assert.equal(h.vat_point, 'bl')
+    assert.equal(h.sale_type, 'product')
+    assert.equal(h.customer_name, 'ACME')
+    assert.equal(h.issue_date, '2026-12-01')
+    assert.equal(h.total_amount, 535)
+    assert.equal(h.subtotal, 500)
+    assert.equal(h.vat_amount, 35)
+    assert.equal('invoice_no' in h, false)
+    assert.equal(call.args.p_items.length, 1)
+    assert.match(call.args.p_items[0].item_name, /งวดที่ 2/)
+    assert.match(call.args.p_items[0].item_name, /QT-1/)
+    assert.equal(call.args.p_items[0].unit_price, 500)
+    assert.ok(!c.calls.some((x) => x.table === 'sales_invoices' && x.inserted))
   })
 })
 
@@ -198,25 +206,21 @@ describe('createBillingForInstallment: guards', () => {
     assert.ok(!c.calls.some((x) => x.table === 'sales_invoices' && x.inserted))
   })
 
-  it('returns the active BL another user just created instead of regenerating the number', async () => {
+  it('returns the active BL another user just created (unique installment index)', async () => {
     const winner = { id: 'b-race', status: 'รอเก็บเงิน', installment_seq: 1 }
     let reads = 0
-    const c = fakeClient({ rpc: { next_monthly_doc_no: { data: 'BL2026120001', error: null } } })
+    const c = fakeClient({
+      rpc: {
+        create_billing_note: {
+          data: null,
+          error: { code: '23505', message: 'duplicate key value violates unique constraint "ux_bl_active_installment"' },
+        },
+      },
+    })
     const orig = c.from
     c.from = (t) => {
       const b = orig(t)
-      if (t === 'sales_invoices') {
-        const ins = b.insert
-        b.insert = (v) => (ins(v), {
-          select: () => ({
-            single: () => Promise.resolve({
-              data: null,
-              error: { code: '23505', message: 'duplicate key value violates unique constraint "ux_bl_active_installment"' },
-            }),
-          }),
-        })
-        b.then = (ok, ko) => Promise.resolve({ data: reads++ === 0 ? [] : [winner], error: null }).then(ok, ko)
-      }
+      if (t === 'sales_invoices') b.then = (ok, ko) => Promise.resolve({ data: reads++ === 0 ? [] : [winner], error: null }).then(ok, ko)
       return b
     }
     const r = await createBillingForInstallment(
@@ -224,7 +228,6 @@ describe('createBillingForInstallment: guards', () => {
       c
     )
     assert.deepEqual(r, { billing: winner, created: false })
-    assert.equal(c.calls.filter((x) => x.rpc === 'next_monthly_doc_no').length, 1)
   })
 })
 
@@ -261,5 +264,102 @@ describe('fetchDocChain without quotation', () => {
     })
     const chain = await fetchDocChain('CN', 'c1', c)
     assert.deepEqual(chain.billings, [bl])
+  })
+})
+
+describe('fetchDocChain for a cash INV', () => {
+  it('returns the INV and its CNs with no BL or QT', async () => {
+    const inv = { id: 'r9', billing_id: null, quotation_id: null }
+    const cn = { id: 'c9', tax_receipt_id: 'r9' }
+    const c = fakeClient({
+      tax_receipts: { data: [inv], error: null },
+      credit_notes: { data: [cn], error: null },
+    })
+    const chain = await fetchDocChain('INV', 'r9', c)
+    assert.deepEqual(chain, { quotation: null, billings: [], receipts: [inv], creditNotes: [cn] })
+    assert.ok(c.calls.some((x) => x.table === 'credit_notes' && x.ops.some((o) => o[0] === 'eq' && o[1] === 'tax_receipt_id' && o[2] === 'r9')))
+  })
+})
+
+describe('standalone creation wrappers', () => {
+  it('createBillingNote calls create_billing_note', async () => {
+    const c = fakeClient({ rpc: { create_billing_note: { data: { id: 'b1' }, error: null } } })
+    const r = await createBillingNote({ customer_name: 'A' }, [{ item_name: 'x', quantity: 1, unit_price: 1 }], c)
+    assert.deepEqual(r, { id: 'b1' })
+    assert.deepEqual(c.calls[0].args, { p_header: { customer_name: 'A' }, p_items: [{ item_name: 'x', quantity: 1, unit_price: 1 }] })
+  })
+  it('createCashTaxReceipt maps args to create_cash_tax_receipt', async () => {
+    const c = fakeClient({ rpc: { create_cash_tax_receipt: { data: { id: 'r1' }, error: null } } })
+    await createCashTaxReceipt({ header: { customer_name: 'A' }, items: [], receiveAccountCode: '1110-02', whtRate: 3, slipKeys: ['k'] }, c)
+    assert.deepEqual(c.calls[0].args, {
+      p_header: { customer_name: 'A' },
+      p_items: [],
+      p_receive_account_code: '1110-02',
+      p_wht_rate: 3,
+      p_slip_keys: ['k'],
+    })
+  })
+})
+
+describe('fetchDocItems', () => {
+  it('returns stored rows', async () => {
+    const rows = [{ seq: 1, item_name: 'แผง', quantity: 2, unit_price: 500, total_amount: 1000 }]
+    const c = fakeClient({ sales_invoice_items: { data: rows, error: null } })
+    assert.deepEqual(await fetchDocItems('BL', { id: 'b1', invoice_no: 'BL1', subtotal: 1000 }, c), rows)
+  })
+  it('falls back to one synthetic line from the doc amounts', async () => {
+    const c = fakeClient({ tax_receipt_items: { data: [], error: null } })
+    const items = await fetchDocItems('INV', { id: 'r1', receipt_no: 'IV1', subtotal: 900 }, c)
+    assert.equal(items.length, 1)
+    assert.equal(items[0].quantity, 1)
+    assert.equal(items[0].unit_price, 900)
+    assert.equal(items[0].total_amount, 900)
+    assert.match(items[0].item_name, /IV1/)
+  })
+  it('CN has no item table: synthetic line without a query', async () => {
+    const c = fakeClient()
+    const items = await fetchDocItems('CN', { id: 'c1', cn_no: 'CN1', subtotal: 100 }, c)
+    assert.equal(items[0].unit_price, 100)
+    assert.equal(c.calls.length, 0)
+  })
+})
+
+describe('fetchSalesDocs', () => {
+  it('filters by date range and returns a per-status summary', async () => {
+    const rows = [
+      { id: 'a', status: 'รอเก็บเงิน', total_amount: 100 },
+      { id: 'b', status: 'ยกเลิก', total_amount: 50 },
+      { id: 'c', status: 'รอเก็บเงิน', total_amount: 25.5 },
+    ]
+    const c = fakeClient({ sales_invoices: { data: rows, error: null, count: 3 } })
+    const r = await fetchSalesDocs('BL', { dateFrom: '2026-12-01', dateTo: '2026-12-31' }, c)
+    assert.equal(r.count, 3)
+    assert.deepEqual(r.summary, { รอเก็บเงิน: { count: 2, total: 125.5 }, ยกเลิก: { count: 1, total: 50 } })
+    const list = c.calls.find((x) => x.table === 'sales_invoices')
+    assert.ok(list.ops.some((o) => o[0] === 'gte' && o[1] === 'issue_date' && o[2] === '2026-12-01'))
+    assert.ok(list.ops.some((o) => o[0] === 'lte' && o[1] === 'issue_date' && o[2] === '2026-12-31'))
+  })
+})
+
+describe('fetchReferenceCandidates', () => {
+  it('INV: BLs waiting for payment without an active INV', async () => {
+    const c = fakeClient({
+      sales_invoices: { data: [{ id: 'b1', status: 'รอเก็บเงิน' }, { id: 'b2', status: 'รอเก็บเงิน' }], error: null },
+      tax_receipts: { data: [{ billing_id: 'b2', status: 'ออกแล้ว' }], error: null },
+    })
+    const rows = await fetchReferenceCandidates('INV', c)
+    assert.deepEqual(rows.map((r) => r.id), ['b1'])
+  })
+  it('CN: issued INVs only', async () => {
+    const c = fakeClient({ tax_receipts: { data: [{ id: 'r1', status: 'ออกแล้ว' }], error: null } })
+    const rows = await fetchReferenceCandidates('CN', c)
+    assert.deepEqual(rows.map((r) => r.id), ['r1'])
+    assert.ok(c.calls[0].ops.some((o) => o[0] === 'eq' && o[1] === 'status' && o[2] === 'ออกแล้ว'))
+  })
+  it('BL: approved quotations', async () => {
+    const c = fakeClient({ quotations: { data: [{ id: 'q1', status: 'approved' }], error: null } })
+    const rows = await fetchReferenceCandidates('BL', c)
+    assert.deepEqual(rows.map((r) => r.id), ['q1'])
+    assert.ok(c.calls[0].ops.some((o) => o[0] === 'eq' && o[1] === 'status' && o[2] === 'approved'))
   })
 })
