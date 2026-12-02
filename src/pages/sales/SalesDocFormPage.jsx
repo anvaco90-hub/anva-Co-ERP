@@ -53,7 +53,17 @@ function Step({ n, title, children }) {
   )
 }
 
-function Field({ id, title, error, children }) {
+// group: the child is not one native control (custom picker, table), so a <label for> would point at nothing
+function Field({ id, title, error, group = false, children }) {
+  if (group) {
+    return (
+      <div role="group" aria-labelledby={`${id}-label`}>
+        <div id={`${id}-label`} className={label}>{title}</div>
+        {children}
+        <FieldError error={error} />
+      </div>
+    )
+  }
   return (
     <div>
       <label htmlFor={id} className={label}>{title}</label>
@@ -332,7 +342,7 @@ export default function SalesDocFormPage({ docType }) {
         </div>
 
         {docType === 'BL' && referenced && (
-          <Field id="installment" title="งวดที่วางบิล" error={errors.installmentSeq}>
+          <Field id="installment" group title="งวดที่วางบิล" error={errors.installmentSeq}>
             {!installmentsLoaded ? (
               <p className="text-xs text-slate-500">กำลังโหลดงวด...</p>
             ) : installments.length === 0 ? (
@@ -387,7 +397,7 @@ export default function SalesDocFormPage({ docType }) {
       {unreferenced && (
         <Step n={++n} title="ลูกค้าและโครงการ">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Field id="customer" title="ลูกค้า *" error={errors.customerName}>
+            <Field id="customer" group title="ลูกค้า *" error={errors.customerName}>
               <CustomerSelectField value={form.customerName} onChange={pickCustomer} className={errors.customerName ? 'ring-2 ring-rose-200 rounded-xl' : ''} />
             </Field>
             <Field id="taxid" title="เลขประจำตัวผู้เสียภาษี">
@@ -400,7 +410,7 @@ export default function SalesDocFormPage({ docType }) {
               <Field id="branch" title="สาขา">
                 <input id="branch" value={form.customerBranch} onChange={(e) => set({ customerBranch: e.target.value })} placeholder="สำนักงานใหญ่" className={input} />
               </Field>
-              <Field id="project" title="โครงการ (ไม่บังคับ)">
+              <Field id="project" group title="โครงการ (ไม่บังคับ)">
                 <SearchableProjectSelect projects={projects} value={form.projectId} onChange={(v) => set({ projectId: v })} />
               </Field>
             </div>
