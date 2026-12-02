@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { FileText, MoreHorizontal, Plus, RefreshCw, Search, X } from 'lucide-react'
+import { Ban, Eye, FilePlus2, FileText, MoreVertical, Plus, Printer, Receipt, RefreshCw, Search, X } from 'lucide-react'
 import StatusBadge from '../../components/common/StatusBadge'
 import Pagination from '../../components/Pagination'
 import CancelDocDialog from '../../components/sales/CancelDocDialog'
@@ -58,7 +58,7 @@ async function attachDisplay(docType, rows) {
   })
 }
 
-const menuItem = 'block w-full px-3 py-2 text-left text-xs hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer'
+const menuItem = 'flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition'
 
 export default function SalesDocListPage({ docType }) {
   const meta = DOC_META[docType]
@@ -107,18 +107,53 @@ export default function SalesDocListPage({ docType }) {
 
   const actions = (row) => {
     const st = docStatus(row)
-    const out = [{ label: 'ดูรายละเอียด', onClick: () => navigate(`${meta.base}/${row.id}`) }]
+    const out = [
+      {
+        label: 'ดูรายละเอียดเอกสาร',
+        icon: Eye,
+        iconCls: 'text-slate-500 dark:text-slate-400',
+        cls: 'text-slate-700 dark:text-slate-200',
+        onClick: () => navigate(`${meta.base}/${row.id}`),
+      },
+    ]
     if (docType === 'BL' && st === 'รอเก็บเงิน') {
       out.push({
         label: `ออก${docTitles(effectiveVatPoint(row)).inv}`,
+        icon: Receipt,
+        iconCls: 'text-emerald-600 dark:text-emerald-400',
+        cls: 'text-emerald-800 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 font-semibold',
         onClick: () => navigate(`${DOC_META.INV.base}/new?billing_id=${row.id}`),
       })
     }
     if (docType === 'INV' && st !== 'ยกเลิก') {
-      out.push({ label: 'ออกใบลดหนี้', onClick: () => navigate(`${DOC_META.CN.base}/new?tax_receipt_id=${row.id}`) })
+      out.push({
+        label: 'ออกใบลดหนี้ (CN)',
+        icon: FilePlus2,
+        iconCls: 'text-amber-600 dark:text-amber-400',
+        cls: 'text-amber-900 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/50 font-semibold',
+        onClick: () => navigate(`${DOC_META.CN.base}/new?tax_receipt_id=${row.id}`),
+      })
     }
-    out.push({ label: 'พิมพ์', onClick: () => openPrint(row) })
-    if (st !== 'ยกเลิก') out.push({ label: 'ยกเลิก', danger: true, onClick: () => setCancelId(row.id) })
+    out.push({
+      label: 'พิมพ์ A4 / ดาวน์โหลด PDF',
+      icon: Printer,
+      iconCls: 'text-slate-500 dark:text-slate-400',
+      cls: 'text-slate-700 dark:text-slate-200',
+      dividerBefore: true,
+      onClick: () => openPrint(row),
+    })
+    if (st !== 'ยกเลิก') {
+      const cancelLabel =
+        docType === 'BL' ? 'ยกเลิกใบวางบิล' : docType === 'INV' ? 'ยกเลิกใบเสร็จ/ใบกำกับภาษี' : 'ยกเลิกใบลดหนี้'
+      out.push({
+        label: cancelLabel,
+        icon: Ban,
+        iconCls: 'text-rose-500 dark:text-rose-400',
+        cls: 'text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40',
+        dividerBefore: true,
+        onClick: () => setCancelId(row.id),
+      })
+    }
     return out
   }
 
@@ -236,7 +271,7 @@ export default function SalesDocListPage({ docType }) {
           <p className="text-xs">กำลังโหลดรายการ...</p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs min-h-[320px] pb-16">
+        <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs min-h-[360px] pb-24">
           <table className="table-auto w-full text-left text-xs divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
             <thead className="bg-slate-100/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 font-bold uppercase tracking-wider text-[11px] border-b-2 border-slate-300 dark:border-slate-700">
               <tr>
@@ -245,7 +280,7 @@ export default function SalesDocListPage({ docType }) {
                 <th className="py-3.5 px-3 text-center w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">เอกสารอ้างอิง</th>
                 <th className="py-3.5 px-3.5 text-right w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">ยอดรวม (บาท)</th>
                 <th className="py-3.5 px-3 text-center w-32 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">สถานะ</th>
-                <th className="py-3.5 px-3.5 text-center w-20 whitespace-nowrap">จัดการ</th>
+                <th className="py-3.5 px-3.5 text-center w-28 whitespace-nowrap">การจัดการ</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -301,33 +336,58 @@ export default function SalesDocListPage({ docType }) {
                       <td className="py-3 px-3 text-center align-middle border-r border-slate-200/60 dark:border-slate-800/60">
                         <StatusBadge group={statusGroup(st)} label={st} />
                       </td>
-                      <td className="relative py-3 px-3.5 text-center align-middle">
-                        <button
-                          type="button"
-                          aria-label="การทำงานเพิ่มเติม"
-                          aria-expanded={open}
-                          onClick={(e) => { e.stopPropagation(); setMenuId(open ? null : row.id) }}
-                          className="rounded-lg p-2 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                        >
-                          <MoreHorizontal className="h-4 w-4" />
-                        </button>
-                        {open && (
-                          <div
-                            onClick={(e) => e.stopPropagation()}
-                            className="absolute right-3 top-11 z-40 w-56 rounded-xl border border-slate-200 bg-white py-1 text-left shadow-lg dark:border-slate-700 dark:bg-slate-900"
+                      <td className="py-3 px-3.5 text-center align-middle whitespace-nowrap">
+                        <div className="flex items-center justify-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            onClick={() => navigate(`${meta.base}/${row.id}`)}
+                            className="inline-flex items-center justify-center p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:border-emerald-300 dark:hover:border-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition shadow-2xs cursor-pointer"
+                            title="ดูรายละเอียดเอกสาร"
                           >
-                            {actions(row).map((a) => (
-                              <button
-                                key={a.label}
-                                type="button"
-                                onClick={() => { setMenuId(null); a.onClick() }}
-                                className={`${menuItem} ${a.danger ? 'text-rose-600 dark:text-rose-400' : 'text-slate-700 dark:text-slate-200'}`}
+                            <Eye className="h-4 w-4" />
+                          </button>
+
+                          <div className="relative inline-block text-left">
+                            <button
+                              type="button"
+                              aria-label="การทำงานเพิ่มเติม"
+                              aria-expanded={open}
+                              onClick={(e) => { e.stopPropagation(); setMenuId(open ? null : row.id) }}
+                              className={`p-1.5 rounded-lg border transition cursor-pointer ${
+                                open
+                                  ? 'bg-slate-900 dark:bg-slate-700 text-white border-slate-900 dark:border-slate-600 shadow-xs'
+                                  : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                              }`}
+                              title="ตัวเลือกเพิ่มเติม"
+                            >
+                              <MoreVertical className="h-3.5 w-3.5" />
+                            </button>
+
+                            {open && (
+                              <div
+                                onClick={(e) => e.stopPropagation()}
+                                className="absolute right-0 top-full mt-1.5 w-60 min-w-[220px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1.5 shadow-2xl z-50 text-left text-xs ring-1 ring-black/5 dark:ring-white/10 space-y-0.5"
                               >
-                                {a.label}
-                              </button>
-                            ))}
+                                {actions(row).map((a) => {
+                                  const Icon = a.icon
+                                  return (
+                                    <div key={a.label}>
+                                      {a.dividerBefore && <div className="my-1 border-t border-slate-100 dark:border-slate-800" />}
+                                      <button
+                                        type="button"
+                                        onClick={() => { setMenuId(null); a.onClick() }}
+                                        className={`${menuItem} ${a.cls || ''}`}
+                                      >
+                                        {Icon && <Icon className={`h-3.5 w-3.5 shrink-0 ${a.iconCls || ''}`} />}
+                                        <span>{a.label}</span>
+                                      </button>
+                                    </div>
+                                  )
+                                })}
+                              </div>
+                            )}
                           </div>
-                        )}
+                        </div>
                       </td>
                     </tr>
                   )

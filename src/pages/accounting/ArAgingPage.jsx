@@ -83,22 +83,40 @@ export default function ArAgingPage() {
           }
         })
 
-        // ดึงรายการสินค้าที่ขายจาก quotation_items สำหรับทุกใบแจ้งหนี้ที่อ้างอิงใบเสนอราคา
-        const qtIds = [...new Set((rawInvRes?.data || []).map((inv) => inv.quotation_id).filter(Boolean))]
+        // ดึงรายการสินค้าที่ขายจาก quotation_items และ sales_invoice_items สำหรับใบแจ้งหนี้ที่ไม่ได้ผูก QT
+        const rawInvs = rawInvRes?.data || []
+        const qtIds = [...new Set(rawInvs.map((inv) => inv.quotation_id).filter(Boolean))]
+        const noQtInvIds = [...new Set(rawInvs.filter((inv) => !inv.quotation_id).map((inv) => inv.id).filter(Boolean))]
         const itemsByQtId = new Map()
-        if (qtIds.length > 0) {
-          const { data: qtItems } = await supabase
-            .from('quotation_items')
-            .select('id, quotation_id, item_name, description, quantity, unit, unit_price, total_amount')
-            .in('quotation_id', qtIds)
-            .order('id', { ascending: true })
-          ;(qtItems || []).forEach((it) => {
-            if (!itemsByQtId.has(it.quotation_id)) itemsByQtId.set(it.quotation_id, [])
-            itemsByQtId.get(it.quotation_id).push(it)
-          })
-        }
+        const itemsByBlId = new Map()
+        const [qtItemsRes, blItemsRes] = await Promise.all([
+          qtIds.length > 0
+            ? supabase
+                .from('quotation_items')
+                .select('id, quotation_id, item_name, description, quantity, unit, unit_price, total_amount')
+                .in('quotation_id', qtIds)
+                .order('id', { ascending: true })
+            : Promise.resolve({ data: [] }),
+          noQtInvIds.length > 0
+            ? supabase
+                .from('sales_invoice_items')
+                .select('id, billing_id, item_name, description, quantity, unit, unit_price, total_amount')
+                .in('billing_id', noQtInvIds)
+                .order('seq', { ascending: true })
+                .then((r) => (r.error ? { data: [] } : r))
+                .catch(() => ({ data: [] }))
+            : Promise.resolve({ data: [] }),
+        ])
+        ;(qtItemsRes?.data || []).forEach((it) => {
+          if (!itemsByQtId.has(it.quotation_id)) itemsByQtId.set(it.quotation_id, [])
+          itemsByQtId.get(it.quotation_id).push(it)
+        })
+        ;(blItemsRes?.data || []).forEach((it) => {
+          if (!itemsByBlId.has(it.billing_id)) itemsByBlId.set(it.billing_id, [])
+          itemsByBlId.get(it.billing_id).push(it)
+        })
 
-        const enriched = (rawInvRes?.data || []).map((inv) => {
+        const enriched = rawInvs.map((inv) => {
           const matched =
             custMap.get(inv.customer_id) ||
             custMap.get(inv.contact_id) ||
@@ -115,7 +133,7 @@ export default function ArAgingPage() {
             customers: matched
               ? { ...matched, company_name: matched.name }
               : inv.customers || null,
-            items: itemsByQtId.get(inv.quotation_id) || [],
+            items: itemsByQtId.get(inv.quotation_id) || itemsByBlId.get(inv.id) || [],
             activeInv: activeInvByBilling.get(inv.id) || null,
             hasCn,
             cnNo: matchedCn?.cn_no || (noteMatch ? noteMatch[1] : null),
@@ -309,14 +327,13 @@ export default function ArAgingPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-          <button
-            type="button"
-            onClick={() => setShowInvoiceModal(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-sky-700 text-white rounded-xl text-xs font-semibold hover:bg-sky-800 shadow-2xs transition whitespace-nowrap cursor-pointer"
+          <Link
+            to="/sales/billing/new"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-sky-700 text-white rounded-xl text-xs font-semibold hover:bg-sky-800 shadow-2xs transition whitespace-nowrap"
           >
             <Plus className="h-3.5 w-3.5" />
-            <span>ออกใบแจ้งหนี้ใหม่</span>
-          </button>
+            <span>ออกใบแจ้งหนี้ใหม่ (แยกรายการ)</span>
+          </Link>
           <button
             type="button"
             onClick={() => setShowOpeningModal(true)}
@@ -1441,8 +1458,15 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
         </div>
 
         {/* Modal Footer */}
-        <div className="px-6 py-3 bg-steel-50 dark:bg-slate-800/80 border-t border-steel-200 dark:border-slate-700 flex items-center justify-between">
-          <div>
+        <div className="px-6 py-3 bg-steel-50 dark:bg-slate-800/80 border-t border-steel-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to={`/sales/billing/${row.id}`}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-sky-700 bg-white border border-sky-300 hover:bg-sky-50 rounded-lg shadow-2xs transition"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>เปิดหน้าเอกสารเต็ม</span>
+            </Link>
             {onOpenCreditNote && (
               <button
                 type="button"

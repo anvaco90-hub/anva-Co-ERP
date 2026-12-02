@@ -40,8 +40,15 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
                 {readOnly ? (
                   <>
                     <td className="py-2 px-2">
-                      <div className="font-semibold text-slate-900 dark:text-slate-100">{it.item_name}</div>
-                      {it.description && <div className="text-[11px] text-slate-500">{it.description}</div>}
+                      <div className="font-semibold text-slate-900 dark:text-slate-100 flex flex-wrap items-center gap-1.5">
+                        {it.item_code && (
+                          <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                            {it.item_code}
+                          </span>
+                        )}
+                        <span>{it.item_name}</span>
+                      </div>
+                      {it.description && <div className="text-[11px] text-slate-500 mt-0.5 whitespace-pre-line">{it.description}</div>}
                     </td>
                     <td className="py-2 px-2 text-right tabular-nums">{Number(it.quantity).toLocaleString('th-TH')}</td>
                     <td className="py-2 px-2">{it.unit}</td>

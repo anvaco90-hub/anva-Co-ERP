@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { Search, X, Building2, CheckCircle2 } from 'lucide-react'
 
 export default function SearchableProjectSelect({
+  id = undefined,
   projects = [],
   value = '',
   onChange,
@@ -51,6 +52,7 @@ export default function SearchableProjectSelect({
             </div>
           </div>
           <button
+            id={id}
             type="button"
             onClick={() => {
               onChange('')
@@ -69,6 +71,7 @@ export default function SearchableProjectSelect({
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-steel-400 dark:text-slate-500" />
           <input
+            id={id}
             type="text"
             required={required}
             placeholder={placeholder}

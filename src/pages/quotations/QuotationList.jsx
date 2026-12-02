@@ -44,6 +44,8 @@ import {
   Clock,
   AlertCircle,
   Building2,
+  Receipt,
+  Ban,
 } from 'lucide-react'
 
 const STATUS_CONFIG = {
@@ -1027,6 +1029,7 @@ export default function QuotationList() {
                                     onClick={() => handleCreateBilling(q)}
                                     className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-sky-800 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/50 font-semibold cursor-pointer transition"
                                   >
+                                    <Receipt className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
                                     <span>สร้างใบวางบิล</span>
                                   </button>
                                 )}
@@ -1039,6 +1042,7 @@ export default function QuotationList() {
                                   }}
                                   className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-medium cursor-pointer transition"
                                 >
+                                  <Ban className="h-3.5 w-3.5 text-rose-500 dark:text-rose-400" />
                                   <span>ยกเลิกใบเสนอราคา</span>
                                 </button>
 

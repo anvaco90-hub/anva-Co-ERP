@@ -371,3 +371,101 @@ export async function saveInstallmentPlan(quotationId, { plan, rows = [], vatPoi
   }
   unwrap(await client.from('quotations').update({ payment_plan: plan, vat_point: vatPoint }).eq('id', quotationId))
 }
+
+/** True when a doc's stored lines are only the single placeholder installment/doc summary row. */
+export function isSummaryInstallmentLine(items = []) {
+  if (!Array.isArray(items) || items.length !== 1) return false
+  const name = String(items[0]?.item_name || '').trim()
+  return /^(งวดที่\s*\d+|ตามเอกสาร\b)/.test(name)
+}
+
+/** Load quotation items, installment plan rows, project, and fallback customer/contact metadata for rich BL/INV/CN display. */
+export async function fetchQuotationSupplementalDetails(
+  { quotation = null, projectId = null, doc = null, chain = null } = {},
+  client = defaultSupabase
+) {
+  const qtId = quotation?.id || null
+  const bl = chain?.billings?.find((b) => b.id === doc?.billing_id || b.id === doc?.invoice_id) || chain?.billings?.[0] || null
+  const prjId = projectId || quotation?.project_id || doc?.project_id || bl?.project_id || null
+  const contactId = doc?.contact_id || bl?.contact_id || null
+  const customerId = doc?.customer_id || quotation?.customer_id || bl?.customer_id || null
+
+  if (!qtId && !prjId && !contactId && !customerId) {
+    return { quotationItems: [], quotationInstallments: [], project: null, partyRecord: null }
+  }
+
+  const [itemsRes, instRes, prjRes, contactRes, custRes] = await Promise.all([
+    qtId
+      ? client
+          .from('quotation_items')
+          .select('id, item_id, item_code, item_name, description, quantity, unit, unit_price, discount_percent, total_amount')
+          .eq('quotation_id', qtId)
+          .order('id', { ascending: true })
+          .then((r) => (r.error ? [] : r.data || []))
+          .catch(() => [])
+      : Promise.resolve([]),
+    qtId
+      ? client
+          .from('quotation_installments')
+          .select('id, seq, label, amount_type, amount_value')
+          .eq('quotation_id', qtId)
+          .order('seq', { ascending: true })
+          .then((r) => (r.error ? [] : r.data || []))
+          .catch(() => [])
+      : Promise.resolve([]),
+    prjId
+      ? client
+          .from('projects')
+          .select('id, project_code, project_name, site_address')
+          .eq('id', prjId)
+          .maybeSingle()
+          .then((r) => (r.error ? null : r.data || null))
+          .catch(() => null)
+      : Promise.resolve(null),
+    contactId
+      ? client
+          .from('contacts')
+          .select('id, contact_code, company_name, branch_code, tax_id, contact_person, phone, email, address')
+          .eq('id', contactId)
+          .maybeSingle()
+          .then((r) => (r.error ? null : r.data || null))
+          .catch(() => null)
+      : Promise.resolve(null),
+    customerId
+      ? client
+          .from('customers')
+          .select('id, customer_code, customer_name, company_name, tax_id, branch_no, address, postal_code, contact_person, contact_name, phone, email')
+          .eq('id', customerId)
+          .maybeSingle()
+          .then((r) => (r.error ? null : r.data || null))
+          .catch(() => null)
+      : Promise.resolve(null),
+  ])
+
+  const partyRecord =
+    contactRes || custRes
+      ? {
+          customer_code: custRes?.customer_code || contactRes?.contact_code || '',
+          customer_name: contactRes?.company_name || custRes?.customer_name || custRes?.company_name || '',
+          customer_tax_id: contactRes?.tax_id || custRes?.tax_id || '',
+          customer_branch:
+            contactRes?.branch_code && contactRes.branch_code !== '00000'
+              ? contactRes.branch_code
+              : custRes?.branch_no && custRes.branch_no !== '00000'
+                ? custRes.branch_no
+                : 'สำนักงานใหญ่',
+          customer_address:
+            contactRes?.address || [custRes?.address, custRes?.postal_code].filter(Boolean).join(' ') || '',
+          contact_person: contactRes?.contact_person || custRes?.contact_person || custRes?.contact_name || '',
+          phone: contactRes?.phone || custRes?.phone || '',
+          email: contactRes?.email || custRes?.email || '',
+        }
+      : null
+
+  return {
+    quotationItems: itemsRes,
+    quotationInstallments: instRes,
+    project: prjRes,
+    partyRecord,
+  }
+}
