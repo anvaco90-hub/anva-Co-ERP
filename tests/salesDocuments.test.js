@@ -228,6 +228,9 @@ describe('printTitle', () => {
     assert.equal(printTitle('INV', { billing_id: 'b1' }, chain), 'ใบเสร็จรับเงิน')
     assert.equal(printTitle('INV', { billing_id: 'b2' }, chain), 'ใบกำกับภาษี/ใบเสร็จรับเงิน')
   })
+  it('cash INV (no BL) is a tax invoice: VAT is posted at the INV', () => {
+    assert.equal(printTitle('INV', { billing_id: null }, { billings: [] }), 'ใบกำกับภาษี/ใบเสร็จรับเงิน')
+  })
   it('INV with billing not in chain never claims to be a tax invoice', () => {
     assert.equal(printTitle('INV', { billing_id: 'zzz' }, chain), 'ใบเสร็จรับเงิน')
   })

@@ -6,7 +6,8 @@ import { printTitle } from '../../lib/salesDocuments'
 import { COMPANY_BANKS, CASH_SOURCES } from '../../lib/companyAccounts'
 import { COMPANY_PROFILE } from '../../lib/companyProfile'
 import { supabase } from '../../lib/supabase'
-import { docNo } from '../sales/docMeta'
+import { docNo, partyOf } from '../sales/docMeta'
+import { fetchDocItems } from '../../lib/salesDocumentsApi'
 
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' }) : '-')
 const accountName = (code) => [...COMPANY_BANKS, ...CASH_SOURCES].find((a) => a.code === code)?.name || code || '-'
@@ -21,10 +22,18 @@ function Row({ label, value, bold }) {
 
 export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
   const [installmentLabel, setInstallmentLabel] = useState('')
+  const [items, setItems] = useState([])
   const q = chain?.quotation
   const bl = docType === 'BL' ? doc : chain?.billings?.find((b) => b.id === doc.billing_id || b.id === doc.invoice_id)
   const title = printTitle(docType, doc, chain)
   const no = docNo(docType, doc)
+  const party = chain ? partyOf(docType, doc, chain) : q || {}
+
+  useEffect(() => {
+    let alive = true
+    fetchDocItems(docType, doc).then((r) => alive && setItems(r)).catch(() => alive && setItems([]))
+    return () => { alive = false }
+  }, [docType, doc])
 
   useEffect(() => {
     if (!q || !bl?.installment_seq) { setInstallmentLabel(q ? 'ชำระเต็มจำนวน' : ''); return }
@@ -70,17 +79,47 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
 
             <div className="my-4 rounded border border-neutral-300 p-3">
               <span className="font-bold underline">ลูกค้า:</span>
-              <div className="text-sm font-bold">{q?.customer_name || '-'}</div>
-              {q?.customer_tax_id && <div>เลขประจำตัวผู้เสียภาษี: <span className="font-mono">{q.customer_tax_id}</span> ({q.customer_branch || 'สำนักงานใหญ่'})</div>}
-              {q?.customer_address && <div className="text-neutral-600">ที่อยู่: {q.customer_address} {q.customer_postal_code}</div>}
+              <div className="text-sm font-bold">{party.customer_name || '-'}</div>
+              {party.customer_tax_id && <div>เลขประจำตัวผู้เสียภาษี: <span className="font-mono">{party.customer_tax_id}</span> ({party.customer_branch || 'สำนักงานใหญ่'})</div>}
+              {party.customer_address && <div className="text-neutral-600">ที่อยู่: {party.customer_address} {party.customer_postal_code || ''}</div>}
             </div>
 
-            <div className="mb-4 rounded border border-neutral-300 bg-neutral-50 p-3">
-              <span className="font-bold">อ้างอิง:</span>
-              {refs.map((r) => <div key={r}>{r}</div>)}
-            </div>
+            {refs.length > 0 && (
+              <div className="mb-4 rounded border border-neutral-300 bg-neutral-50 p-3">
+                <span className="font-bold">อ้างอิง:</span>
+                {refs.map((r) => <div key={r}>{r}</div>)}
+              </div>
+            )}
+
+            <table className="mb-4 w-full border-collapse text-[11px]">
+              <thead>
+                <tr className="border-y-2 border-black bg-neutral-100">
+                  <th className="w-8 p-1.5 text-center">#</th>
+                  <th className="p-1.5 text-left">รายการ</th>
+                  <th className="w-16 p-1.5 text-right">จำนวน</th>
+                  <th className="w-14 p-1.5 text-left">หน่วย</th>
+                  <th className="w-24 p-1.5 text-right">ราคา/หน่วย</th>
+                  <th className="w-14 p-1.5 text-right">ส่วนลด%</th>
+                  <th className="w-24 p-1.5 text-right">จำนวนเงิน</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((it, i) => (
+                  <tr key={i} className="border-b border-neutral-300 align-top">
+                    <td className="p-1.5 text-center">{i + 1}</td>
+                    <td className="p-1.5">{it.item_name}{it.description && <div className="text-[10px] text-neutral-600">{it.description}</div>}</td>
+                    <td className="p-1.5 text-right font-mono">{Number(it.quantity).toLocaleString('th-TH')}</td>
+                    <td className="p-1.5">{it.unit}</td>
+                    <td className="p-1.5 text-right font-mono">{baht(it.unit_price)}</td>
+                    <td className="p-1.5 text-right font-mono">{Number(it.discount_percent || 0) || ''}</td>
+                    <td className="p-1.5 text-right font-mono">{baht(it.total_amount)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
 
             <div className="ml-auto w-1/2 space-y-1.5 rounded border border-neutral-300 p-3">
+              {!doc.quotation_id && Number(doc.discount_amount) > 0 && <Row label="ส่วนลดท้ายบิล" value={`- ${baht(doc.discount_amount)}`} />}
               <Row label="มูลค่าก่อน VAT" value={baht(doc.subtotal)} />
               <Row label="ภาษีมูลค่าเพิ่ม" value={baht(doc.vat_amount)} />
               <Row label="ยอดรวมทั้งสิ้น" value={baht(doc.total_amount)} bold={docType !== 'INV'} />

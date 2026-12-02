@@ -18,3 +18,15 @@ export const statusGroup = (s) =>
 export const docStatus = (row) => row.status || 'ออกแล้ว'
 export const docNo = (docType, row) => row[DOC_META[docType].noKey]
 export const docDate = (row) => row.issue_date
+
+/** Customer shown on a doc: its own snapshot (053), else the source INV (CN), else the QT. */
+export function partyOf(docType, doc, chain) {
+  if (doc.customer_name) return doc
+  if (docType === 'CN') {
+    const inv = chain.receipts.find((r) => r.id === doc.tax_receipt_id)
+    if (inv?.customer_name) return inv
+  }
+  const bl = chain.billings.find((b) => b.id === (docType === 'BL' ? doc.id : doc.billing_id || doc.invoice_id))
+  if (bl?.customer_name) return bl
+  return chain.quotation || {}
+}

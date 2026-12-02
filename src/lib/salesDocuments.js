@@ -25,6 +25,8 @@ export function effectiveVatPoint(billing) {
 export function printTitle(docType, doc, chain) {
   if (docType === 'CN') return 'ใบลดหนี้/ใบกำกับภาษี'
   if (docType === 'BL') return docTitles(effectiveVatPoint(doc)).bl
+  // cash sale INV (053): no BL, output VAT is posted by the INV itself
+  if (doc && doc.billing_id == null) return docTitles('inv').inv
   const bl = chain?.billings?.find((b) => b.id === doc.billing_id)
   return docTitles(effectiveVatPoint(bl)).inv
 }
