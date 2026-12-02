@@ -6,7 +6,7 @@
 
 **Architecture:** Separate tables per document (`sales_invoices` reused as BL, new `tax_receipts`, existing `credit_notes`, new `quotation_installments`). Pure JS helpers own amounts/titles/validation; Postgres owns posting (trigger + RPCs) and cascade cancel so multi-row changes are atomic. One shared list/detail UI configured by doc type.
 
-**Tech Stack:** React 18 + Vite + Tailwind, Supabase (Postgres/RLS/RPC), Cloudflare Pages Functions + R2, tests with `node:test` (`node --test tests/`).
+**Tech Stack:** React 18 + Vite + Tailwind, Supabase (Postgres/RLS/RPC), Cloudflare Pages Functions + R2, tests with `node:test` (`node --test tests/*.test.js`).
 
 **Spec:** `docs/superpowers/specs/2026-12-02-sales-billing-documents-design.md`
 
@@ -93,7 +93,7 @@ it('isQuotationBillingLocked ignores cancelled BLs', () => {})
 
 - [ ] **Step 2: Run** `node --test tests/salesDocuments.test.js` — Expected: FAIL (module not found).
 - [ ] **Step 3: Implement** `src/lib/salesDocuments.js` with the signatures above. Use `inferQuotationTaxType` the same way `buildSalesInvoicePayload` in `src/lib/salesFlowUtils.js` does for the QT breakdown.
-- [ ] **Step 4: Run** `node --test tests/` — Expected: all PASS (existing tests untouched).
+- [ ] **Step 4: Run** `node --test tests/*.test.js` — Expected: all PASS (existing tests untouched).
 - [ ] **Step 5: Commit** `feat(sales): add pure helpers for installments, VAT point and receipt amounts`
 
 ---
@@ -160,7 +160,7 @@ it('isQuotationBillingLocked ignores cancelled BLs', () => {})
 - [ ] **Step 1:** Add a test in `tests/salesDocuments.test.js`: `COMPANY_BANKS` codes are `['1110-02','1110-03']`, `CASH_SOURCES[0].code === '1110-01'`.
 - [ ] **Step 2:** Run `node --test tests/salesDocuments.test.js` — FAIL.
 - [ ] **Step 3:** Move constants, add kind and helper (`uploadFile(file, 'payment-slips')`, same as `uploadQuotationFile`).
-- [ ] **Step 4:** `node --test tests/` PASS and `npm run build` succeeds.
+- [ ] **Step 4:** `node --test tests/*.test.js` PASS and `npm run build` succeeds.
 - [ ] **Step 5: Commit** `feat(files): add payment-slips upload kind and shared company accounts`
 
 ---
@@ -185,7 +185,7 @@ it('isQuotationBillingLocked ignores cancelled BLs', () => {})
 - [ ] **Step 1:** Write tests with a fake client (object recording `.from/.rpc` calls, as other tests in `tests/` mock Supabase): existing active BL reused (`created:false`); new BL gets `vat_point` from QT and `installment_seq`; `saveInstallmentPlan` throws when an active BL exists; `cancelDocument` calls `rpc('cancel_sales_document', { p_preview: false, … })`.
 - [ ] **Step 2:** Run — FAIL.
 - [ ] **Step 3:** Implement.
-- [ ] **Step 4:** `node --test tests/` PASS.
+- [ ] **Step 4:** `node --test tests/*.test.js` PASS.
 - [ ] **Step 5: Commit** `feat(sales): add data-access layer for BL/INV/CN`
 
 ---
@@ -220,7 +220,7 @@ it('isQuotationBillingLocked ignores cancelled BLs', () => {})
 
 - [ ] **Step 1:** Extend nav test: `/accounting/billing`, `/accounting/tax-invoices`, `/accounting/credit-notes` present for roles admin/accounting/management. Run — FAIL.
 - [ ] **Step 2:** Implement list (columns วันที่ · เลขที่ · ลูกค้า/โปรเจกต์ · ยอดสุทธิ · สถานะ · `⋯`; menu per doc/state: BL open → "สร้าง{docTitles(vat_point).inv}", "พิมพ์", "ยกเลิก"; INV → "สร้างใบลดหนี้", "พิมพ์"; CN → "พิมพ์", "ยกเลิก"), detail with chain strip, INV modal (dates, account select banks+cash, WHT %, slip upload ≥1, live `computeReceiptAmounts`), cancel dialog (calls `previewCancel`, lists docs; blockers shown in red with "ต้องออกใบลดหนี้ก่อน" and confirm disabled).
-- [ ] **Step 3:** `node --test tests/` PASS; `npm run build` OK.
+- [ ] **Step 3:** `node --test tests/*.test.js` PASS; `npm run build` OK.
 - [ ] **Step 4: Verify in app:** BL list shows a BL created in Task 8 flow; create INV with slip → BL row shows `เก็บเงินแล้ว`; cancel QT with INV → dialog shows blocker.
 - [ ] **Step 5: Commit** `feat(accounting): sales document lists, detail, INV creation and cancel dialog`
 
@@ -251,7 +251,7 @@ it('isQuotationBillingLocked ignores cancelled BLs', () => {})
 - [ ] **Step 1:** Tests: `calculateCreditNoteAmounts` unchanged results (existing tests stay green); new test that refund method `'ar'` is rejected for INV-sourced CN (`validateCreditNoteRefundMethod('ar') === false`, new exported helper).
 - [ ] **Step 2:** Run — FAIL.
 - [ ] **Step 3:** Implement.
-- [ ] **Step 4:** `node --test tests/` PASS; in app: create CN from INV, refund via KBANK → CN listed in `/accounting/credit-notes`; then cancelling the QT preview shows no blocker when CN total ≥ INV total.
+- [ ] **Step 4:** `node --test tests/*.test.js` PASS; in app: create CN from INV, refund via KBANK → CN listed in `/accounting/credit-notes`; then cancelling the QT preview shows no blocker when CN total ≥ INV total.
 - [ ] **Step 5: Commit** `feat(accounting): credit notes issued from tax receipts with cash/bank refund`
 
 ---
@@ -274,7 +274,7 @@ it('isQuotationBillingLocked ignores cancelled BLs', () => {})
 
 ### Task 11: Final verification
 
-- [ ] `node --test tests/` — all PASS.
+- [ ] `node --test tests/*.test.js` — all PASS.
 - [ ] `npm run build` — succeeds.
 - [ ] Re-run `supabase/tests/051_sales_billing_checks.sql` — completes, ROLLBACK.
 - [ ] Walk the full chain in the app: QT (2 installments) → BL ×2 → INV for BL 1 → CN → cancel QT preview/confirm.
