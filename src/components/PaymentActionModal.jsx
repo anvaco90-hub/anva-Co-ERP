@@ -15,10 +15,11 @@ import {
   recordPoPaymentWhtTax,
 } from '../lib/poPaymentAccounting'
 
+import CreateTaxReceiptModal from './sales/CreateTaxReceiptModal'
 import { COMPANY_BANKS, CASH_SOURCES } from '../lib/companyAccounts'
 export { COMPANY_BANKS, CASH_SOURCES }
 
-export default function PaymentActionModal({
+function PaymentActionModalInner({
   isOpen,
   onClose,
   onSuccess,
@@ -1852,5 +1853,46 @@ export default function PaymentActionModal({
         </form>
       </div>
     </div>
+  )
+}
+
+/** Non-legacy BL receipts go through INV (CreateTaxReceiptModal); legacy and all other docs keep the old path. */
+export default function PaymentActionModal(props) {
+  const { isOpen, type, docType, docId, onClose, onSuccess } = props
+  const [billing, setBilling] = useState(null)
+  const [checked, setChecked] = useState(false)
+  const viaInv = isOpen && type === 'receive' && docType === 'INV' && Boolean(docId)
+
+  useEffect(() => {
+    if (!viaInv) return
+    let active = true
+    setChecked(false)
+    supabase
+      .from('sales_invoices')
+      .select('*')
+      .eq('id', docId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!active) return
+        setBilling(data && data.is_legacy === false ? data : null)
+        setChecked(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [viaInv, docId])
+
+  if (!viaInv) return <PaymentActionModalInner {...props} />
+  if (!checked) return null
+  if (!billing) return <PaymentActionModalInner {...props} />
+  return (
+    <CreateTaxReceiptModal
+      billing={billing}
+      onClose={onClose}
+      onCreated={() => {
+        onSuccess?.()
+        onClose?.()
+      }}
+    />
   )
 }

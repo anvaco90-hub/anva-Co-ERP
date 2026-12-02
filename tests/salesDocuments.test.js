@@ -199,6 +199,16 @@ describe('locks and statuses', () => {
   })
 })
 
+describe('installmentStatus legacy BL', () => {
+  it('legacy BL (installment_seq null) counts as installment 1 only', () => {
+    const legacy = [{ id: 'L', installment_seq: null, is_legacy: true, status: 'รอเก็บเงิน' }]
+    assert.equal(installmentStatus({ seq: 1 }, legacy, []), 'รอเก็บเงิน')
+    assert.equal(installmentStatus({ seq: 2 }, legacy, []), 'ยังไม่วางบิล')
+    assert.equal(installmentStatus({ seq: 1 }, [{ ...legacy[0], status: 'ยกเลิก' }], []), 'ยังไม่วางบิล')
+    assert.equal(installmentStatus({ seq: 1 }, legacy, [{ billing_id: 'L', status: 'ออกแล้ว' }]), 'เก็บเงินแล้ว')
+  })
+})
+
 describe('company accounts', () => {
   it('shared bank and cash codes', () => {
     assert.deepEqual(COMPANY_BANKS.map((b) => b.code), ['1110-02', '1110-03'])

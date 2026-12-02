@@ -107,7 +107,12 @@ export function isQuotationBillingLocked(billings = []) {
 }
 
 export function installmentStatus(installment, billings = [], receipts = []) {
-  const billing = billings.find((b) => b.installment_seq === installment.seq && !isCancelledStatus(b.status))
+  // same rule as createBillingForInstallment: legacy BL (installment_seq null) is installment 1
+  const billing = billings.find(
+    (b) =>
+      !isCancelledStatus(b.status) &&
+      (b.installment_seq === installment.seq || (installment.seq === 1 && (b.installment_seq == null || b.is_legacy)))
+  )
   if (!billing) return 'ยังไม่วางบิล'
   const paid = receipts.some((r) => r.billing_id === billing.id && !isCancelledStatus(r.status))
   return paid ? 'เก็บเงินแล้ว' : 'รอเก็บเงิน'

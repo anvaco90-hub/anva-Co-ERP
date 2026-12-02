@@ -17,6 +17,8 @@ import QuotationPrintModal from '../../components/reports/QuotationPrintModal'
 import EnvelopePrintModal from '../../components/reports/EnvelopePrintModal'
 import QuotationShareModal from '../../components/quotations/QuotationShareModal'
 import CustomerPoModal from '../../components/quotations/CustomerPoModal'
+import CancelDocDialog from '../../components/sales/CancelDocDialog'
+import { createNextInstallmentBilling } from '../../lib/salesBilling'
 import Pagination from '../../components/Pagination'
 import TableSortFilter from '../../components/TableSortFilter'
 import {
@@ -147,6 +149,7 @@ export default function QuotationList() {
   const [envelopeTarget, setEnvelopeTarget] = useState(null)
   const [shareTarget, setShareTarget] = useState(null)
   const [customerPoTarget, setCustomerPoTarget] = useState(null)
+  const [cancelTarget, setCancelTarget] = useState(null)
 
   // รองรับลิงก์เก่า ?tab=signed / ?tab=pipeline โดยแปลงเป็น filter แล้วล้าง URL ให้สะอาด
   useEffect(() => {
@@ -284,6 +287,19 @@ export default function QuotationList() {
       setPrintItems([])
     } finally {
       setLoadingPrint(false)
+    }
+  }
+
+  const handleCreateBilling = async (q) => {
+    setActionMenuId(null)
+    try {
+      const { billing, created } = await createNextInstallmentBilling(q, {
+        issueDate: q.customer_po_date || new Date().toISOString().split('T')[0],
+        customerPoNo: q.customer_po_no || '',
+      })
+      alert(created ? `สร้างใบวางบิล ${billing.invoice_no} แล้ว` : `มีใบวางบิล ${billing.invoice_no} อยู่แล้ว`)
+    } catch (err) {
+      alert('สร้างใบวางบิลไม่สำเร็จ: ' + (err.message || ''))
     }
   }
 
@@ -990,6 +1006,27 @@ export default function QuotationList() {
                                   <span>ทำซ้ำใบเสนอราคา (Duplicate)</span>
                                 </Link>
 
+                                {isApproved && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCreateBilling(q)}
+                                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-sky-800 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/50 font-semibold cursor-pointer transition"
+                                  >
+                                    <span>สร้างใบวางบิล</span>
+                                  </button>
+                                )}
+
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setCancelTarget(q)
+                                    setActionMenuId(null)
+                                  }}
+                                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-medium cursor-pointer transition"
+                                >
+                                  <span>ยกเลิกใบเสนอราคา</span>
+                                </button>
+
                                 <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
 
                                 <button
@@ -1058,6 +1095,18 @@ export default function QuotationList() {
         <QuotationShareModal
           quotation={shareTarget}
           onClose={() => setShareTarget(null)}
+        />
+      )}
+
+      {cancelTarget && (
+        <CancelDocDialog
+          docType="QT"
+          docId={cancelTarget.id}
+          onClose={() => setCancelTarget(null)}
+          onDone={() => {
+            setCancelTarget(null)
+            fetchQuotations()
+          }}
         />
       )}
 

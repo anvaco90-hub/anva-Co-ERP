@@ -11,7 +11,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { baht } from '../../lib/projects'
 import { QUOTATION_TYPES, inferQuotationTaxType, round2 } from '../../lib/tax'
-import { ensureSalesInvoiceForQuotation, fetchQuotationLinkedDocs } from '../../lib/salesBilling'
+import { fetchQuotationLinkedDocs } from '../../lib/salesBilling'
 import { computeQuotationWorkflow, getCustomerApprovalDisplay } from '../../lib/salesFlowUtils'
 import {
   canCreatePrFromQuotation,
@@ -37,6 +37,8 @@ import { openFile } from '../../lib/files'
 import R2Image from '../../components/R2Image'
 import QuotationPrintModal from '../../components/reports/QuotationPrintModal'
 import CustomerPoModal from '../../components/quotations/CustomerPoModal'
+import QuotationInstallmentsPanel from '../../components/sales/QuotationInstallmentsPanel'
+import CancelDocDialog from '../../components/sales/CancelDocDialog'
 import CustomerPoPrintModal from '../../components/reports/CustomerPoPrintModal'
 import BackorderNoticeModal from '../../components/quotations/BackorderNoticeModal'
 import {
@@ -87,7 +89,7 @@ export default function QuotationDetail() {
 
   // ข้อมูลเอกสารเชื่อมโยง (PR, PO, ใบเบิกสโตร์, Sales Invoices)
   const [linkedDocs, setLinkedDocs] = useState({ prs: [], pos: [], invoices: [], issues: [] })
-  const [creatingInvoice, setCreatingInvoice] = useState(false)
+  const [showCancelDialog, setShowCancelDialog] = useState(false)
 
   // Modal บันทึกการอนุมัติ / เอกสารเซ็นรับของลูกค้า
   const [showPoModal, setShowPoModal] = useState(false)
@@ -186,28 +188,6 @@ export default function QuotationDetail() {
     if (!qt?.id) return
     const docs = await fetchQuotationLinkedDocs(qt)
     setLinkedDocs(docs)
-  }
-
-  const handleCreateInvoiceNow = async () => {
-    if (!quotation?.id) return
-    setCreatingInvoice(true)
-    try {
-      const { invoice, created } = await ensureSalesInvoiceForQuotation({
-        quotation,
-        issueDate: quotation.customer_po_date || new Date().toISOString().split('T')[0],
-        customerPoNo: quotation.customer_po_no || '',
-      })
-      await refreshLinkedDocs(quotation)
-      alert(
-        created
-          ? `ออกใบแจ้งหนี้ตั้งลูกหนี้ (AR) เลขที่ ${invoice.invoice_no} และลงบัญชี / ภาษีขาย (ภ.พ.30) เรียบร้อยแล้ว`
-          : `ใบเสนอราคานี้มีใบแจ้งหนี้ AR เลขที่ ${invoice.invoice_no} อยู่ในระบบแล้ว`
-      )
-    } catch (err) {
-      alert('ออกใบแจ้งหนี้ AR ไม่สำเร็จ: ' + (err.message || ''))
-    } finally {
-      setCreatingInvoice(false)
-    }
   }
 
   const [issuingDirectly, setIssuingDirectly] = useState(false)
@@ -678,6 +658,14 @@ export default function QuotationDetail() {
               <option value="rejected">ปฏิเสธ (Rejected)</option>
               <option value="expired">หมดอายุ (Expired)</option>
             </select>
+
+            <button
+              type="button"
+              onClick={() => setShowCancelDialog(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 h-9 px-3 text-xs font-medium shadow-2xs transition cursor-pointer"
+            >
+              <span>ยกเลิกใบเสนอราคา</span>
+            </button>
 
             {/* ปุ่มแก้ไข */}
             <Link
@@ -1214,15 +1202,9 @@ export default function QuotationDetail() {
             <div className="mt-3 pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-[11px]">
               {!flow.latestInvoice ? (
                 canOpenPr ? (
-                  <button
-                    type="button"
-                    disabled={creatingInvoice}
-                    onClick={handleCreateInvoiceNow}
-                    className="inline-flex items-center gap-1 rounded-lg bg-sky-700 hover:bg-sky-800 text-white px-2.5 py-1 text-[11px] font-bold shadow-2xs transition cursor-pointer disabled:opacity-50"
-                  >
-                    <Plus className="h-3 w-3" />
-                    <span>{creatingInvoice ? 'กำลังส่ง...' : 'ส่งบัญชีตั้งหนี้ (AR)'}</span>
-                  </button>
+                  <span className="text-[11px] text-slate-500">
+                    ออกใบวางบิลตามงวดในตาราง &quot;งวดการวางบิล&quot; ด้านล่าง
+                  </span>
                 ) : (
                   <span className="text-[11px] text-slate-400">
                     รอขั้นที่ 3 อนุมัติก่อน
@@ -1246,6 +1228,12 @@ export default function QuotationDetail() {
           </div>
         </div>
       </div>
+
+      <QuotationInstallmentsPanel
+        quotation={quotation}
+        canBill={canOpenPr}
+        onChanged={() => refreshLinkedDocs(quotation)}
+      />
 
       {/* 4. ข้อมูลหลัก 2 คอลัมน์ (Master Details Grid) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -1809,6 +1797,18 @@ export default function QuotationDetail() {
         />
       )}
 
+      {showCancelDialog && (
+        <CancelDocDialog
+          docType="QT"
+          docId={quotation.id}
+          onClose={() => setShowCancelDialog(false)}
+          onDone={() => {
+            setShowCancelDialog(false)
+            fetchDetail()
+          }}
+        />
+      )}
+
       {/* Customer Approval Modal (Shared Component) */}
       {showPoModal && (
         <CustomerPoModal
@@ -1816,7 +1816,6 @@ export default function QuotationDetail() {
           items={items}
           inventoryItems={inventoryItems}
           alreadyIssuedQtyByItemId={alreadyIssuedQtyByItemId}
-          defaultAutoCreateAr={linkedDocs.invoices.length === 0}
           onClose={() => setShowPoModal(false)}
           onSuccess={async (updatedQt, invoiceMsg = '') => {
             setQuotation(updatedQt)

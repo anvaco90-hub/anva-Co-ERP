@@ -1,7 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../../lib/supabase'
 import { uploadQuotationFile, openFile } from '../../lib/files'
-import { ensureSalesInvoiceForQuotation } from '../../lib/salesBilling'
 import { isQuotationDirectApproval, resolveCustomerApprovalRef } from '../../lib/salesFlowUtils'
 import { buildIssuableStockLines, executeQuotationDirectStockIssue } from '../../lib/quotationStockCheck'
 import { X, Check, Upload, FileText, FileCheck2, PackageCheck } from 'lucide-react'
@@ -13,7 +12,6 @@ export default function CustomerPoModal({
   alreadyIssuedQtyByItemId: alreadyIssuedProp = null,
   onClose,
   onSuccess,
-  defaultAutoCreateAr = true,
 }) {
   if (!quotation) return null
 
@@ -30,7 +28,6 @@ export default function CustomerPoModal({
   )
   const [customerSignerName, setCustomerSignerName] = useState(quotation.customer_signer_name || '')
   const [customerPoFileUrl, setCustomerPoFileUrl] = useState(quotation.customer_po_file_url || '')
-  const [autoCreateInvoice, setAutoCreateInvoice] = useState(defaultAutoCreateAr)
   const [autoDeductStock, setAutoDeductStock] = useState(true)
   const [busy, setBusy] = useState(false)
   const [uploading, setUploading] = useState(false)
@@ -119,22 +116,7 @@ export default function CustomerPoModal({
       if (error) throw error
 
       const updatedQt = { ...quotation, ...payload }
-      let invoiceMsg = ''
-      if (autoCreateInvoice) {
-        try {
-          const { invoice, created } = await ensureSalesInvoiceForQuotation({
-            quotation: updatedQt,
-            issueDate: customerPoDate || new Date().toISOString().split('T')[0],
-            customerPoNo: resolvedRefNo,
-          })
-          invoiceMsg = created
-            ? `\n• ออกใบแจ้งหนี้ AR เลขที่ ${invoice.invoice_no} + ตั้งลูกหนี้ / ภาษีขายอัตโนมัติแล้ว`
-            : `\n• เชื่อมต่อใบแจ้งหนี้ AR เดิมเลขที่ ${invoice.invoice_no} แล้ว`
-        } catch (invErr) {
-          console.warn('Auto create AR invoice warning:', invErr)
-          invoiceMsg = '\n• หมายเหตุ: สามารถกดออกใบแจ้งหนี้ AR เพิ่มเติมในขั้นที่ 5 ได้'
-        }
-      }
+      // BLs are created per installment from the quotation page, never on approval
 
       let stockMsg = ''
       if (autoDeductStock && issuableLines.length > 0) {
@@ -154,7 +136,7 @@ export default function CustomerPoModal({
         }
       }
 
-      if (onSuccess) await onSuccess(updatedQt, `${invoiceMsg}${stockMsg}`)
+      if (onSuccess) await onSuccess(updatedQt, stockMsg)
       onClose()
     } catch (err) {
       alert('บันทึกไม่สำเร็จ: ' + err.message)
@@ -334,22 +316,6 @@ export default function CustomerPoModal({
               )}
             </div>
           </div>
-
-          {/* ตัวเลือกสร้าง AR Invoice อัตโนมัติ */}
-          <label className="flex items-start gap-2 rounded-xl border border-sky-200 dark:border-sky-900 bg-sky-50/70 dark:bg-sky-950/30 p-3 text-xs text-sky-900 dark:text-sky-200 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={autoCreateInvoice}
-              onChange={(e) => setAutoCreateInvoice(e.target.checked)}
-              className="mt-0.5 rounded border-steel-300 text-emerald-700"
-            />
-            <div>
-              <div className="font-bold">ออกใบแจ้งหนี้ลูกหนี้ (AR) &amp; ลงภาษีขาย ภ.พ.30 อัตโนมัติทันที</div>
-              <div className="text-[11px] text-sky-700 dark:text-sky-300">
-                สร้างเอกสาร INV ตั้งลูกหนี้ AR Aging, ลงสมุดรายวัน (JV) และภาษีขายตามเงื่อนไข VAT ให้อัตโนมัติ
-              </div>
-            </div>
-          </label>
 
           {/* ตัวเลือกเบิกจ่ายตัดสต็อกในสโตร์ทันที (Auto Stock-Out) */}
           {issuableLines.length > 0 && (

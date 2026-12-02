@@ -1,11 +1,12 @@
 import { supabase as defaultSupabase } from './supabase.js'
+import { isCancelledStatus } from './projectFinancials.js'
 import {
   buildQuotationPoQuerySpecs,
   buildQuotationPrQuerySpecs,
   buildQuotationIssueQuerySpecs,
 } from './salesFlowUtils.js'
-import { createBillingForInstallment } from './salesDocumentsApi.js'
-import { quotationBillingTotal, resolveInstallments } from './salesDocuments.js'
+import { createBillingForInstallment, fetchDocChain } from './salesDocumentsApi.js'
+import { installmentStatus, quotationBillingTotal, resolveInstallments } from './salesDocuments.js'
 
 /**
  * Whole-QT billing kept for existing callers: delegates to the single full installment BL.
@@ -24,6 +25,38 @@ export async function ensureSalesInvoiceForQuotation(
     client
   )
   return { invoice: billing, created }
+}
+
+/** Installments of a QT with status and active BL, plus the receipts/BLs they derive from. */
+export async function loadQuotationInstallments(quotation, client = defaultSupabase) {
+  const [{ data: dbRows, error }, chain] = await Promise.all([
+    client.from('quotation_installments').select('*').eq('quotation_id', quotation.id).order('seq'),
+    fetchDocChain('QT', quotation.id, client),
+  ])
+  if (error) throw error
+  const installments = resolveInstallments({
+    plan: quotation.payment_plan || 'single',
+    rows: dbRows || [],
+    total: quotationBillingTotal(quotation),
+  }).map((inst) => ({
+    ...inst,
+    id: (dbRows || []).find((r) => r.seq === inst.seq)?.id || null,
+    status: installmentStatus(inst, chain.billings, chain.receipts),
+    billing: chain.billings.find(
+      (b) =>
+        !isCancelledStatus(b.status) &&
+        (b.installment_seq === inst.seq || (inst.seq === 1 && (b.installment_seq == null || b.is_legacy)))
+    ),
+  }))
+  return { installments, ...chain }
+}
+
+/** Create the BL for the first installment that has none yet. */
+export async function createNextInstallmentBilling(quotation, opts = {}, client = defaultSupabase) {
+  const { installments } = await loadQuotationInstallments(quotation, client)
+  const next = installments.find((i) => i.status === 'ยังไม่วางบิล')
+  if (!next) throw new Error('ทุกงวดออกใบวางบิลครบแล้ว')
+  return createBillingForInstallment({ quotation, installment: next, ...opts }, client)
 }
 
 /**
