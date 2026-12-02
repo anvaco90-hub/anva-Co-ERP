@@ -25,6 +25,9 @@ import { formatIntQty } from '../../lib/store'
 import { uploadQuotationFile, openFile } from '../../lib/files'
 import R2Image from '../../components/R2Image'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
+import InstallmentPlanEditor from '../../components/sales/InstallmentPlanEditor'
+import { defaultVatPoint, isQuotationBillingLocked, validateInstallmentPlan } from '../../lib/salesDocuments'
+import { saveInstallmentPlan } from '../../lib/salesDocumentsApi'
 import SearchableSelect from '../../components/SearchableSelect'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import SearchableItemSelect from '../../components/SearchableItemSelect'
@@ -157,6 +160,23 @@ export default function QuotationForm() {
   const [signatureUrl, setSignatureUrl] = useState('')
   const [attachmentUrl, setAttachmentUrl] = useState('')
   const [attachmentName, setAttachmentName] = useState('')
+
+  // แผนการชำระเงิน + จุดออกใบกำกับภาษี
+  const [paymentPlan, setPaymentPlan] = useState({
+    plan: 'single',
+    rows: [],
+    vatPoint: defaultVatPoint(initialQuotationType),
+  })
+  const [vatPointTouched, setVatPointTouched] = useState(false)
+  const [planLocked, setPlanLocked] = useState(false)
+  useEffect(() => {
+    if (id || vatPointTouched) return
+    setPaymentPlan((p) => ({ ...p, vatPoint: defaultVatPoint(quotationType) }))
+  }, [quotationType, vatPointTouched, id])
+  const handlePlanChange = (next) => {
+    if (next.vatPoint !== paymentPlan.vatPoint) setVatPointTouched(true)
+    setPaymentPlan(next)
+  }
 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -344,9 +364,22 @@ export default function QuotationForm() {
       Promise.all([
         supabase.from('quotations').select('*').eq('id', id).single(),
         supabase.from('quotation_items').select('*').eq('quotation_id', id).order('id', { ascending: true }),
-      ]).then(([qRes, itRes]) => {
+        supabase.from('quotation_installments').select('*').eq('quotation_id', id).order('seq', { ascending: true }),
+        supabase.from('sales_invoices').select('status').eq('quotation_id', id),
+      ]).then(([qRes, itRes, planRes, blRes]) => {
         if (qRes.error) return setError('ไม่พบใบเสนอราคา')
         const q = qRes.data
+        setPaymentPlan({
+          plan: q.payment_plan === 'installments' ? 'installments' : 'single',
+          rows: (planRes.data || []).map((r) => ({
+            seq: r.seq,
+            label: r.label,
+            amount_type: r.amount_type,
+            amount_value: String(r.amount_value),
+          })),
+          vatPoint: q.vat_point || defaultVatPoint(resolveQuotationType(q)),
+        })
+        setPlanLocked(isQuotationBillingLocked(blRes.data || []))
         const loadedType = resolveQuotationType(q)
         setQuotationType(loadedType)
         setQuotationNo(q.quotation_no)
@@ -638,6 +671,15 @@ export default function QuotationForm() {
       }
     }
 
+    if (!planLocked) {
+      const planCheck = validateInstallmentPlan({
+        plan: paymentPlan.plan,
+        rows: paymentPlan.rows,
+        total: totalWithVat,
+      })
+      if (!planCheck.ok) newErrors.paymentPlan = planCheck.errors.join(', ')
+    }
+
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors)
       setError('ไม่สามารถบันทึกได้: มีช่องที่ยังไม่ได้กรอกครบถ้วน (กรุณาตรวจสอบช่องที่มีข้อความเตือนสีแดง)')
@@ -780,6 +822,21 @@ export default function QuotationForm() {
           if (itErr) console.warn('Items insert warning:', itErr)
         } catch (itEx) {
           console.warn('Items insert exception:', itEx)
+        }
+      }
+
+      if (!planLocked && isUUID(savedId)) {
+        try {
+          await saveInstallmentPlan(savedId, {
+            plan: paymentPlan.plan,
+            rows: paymentPlan.rows.map((r) => ({ ...r, amount_value: Number(r.amount_value) })),
+            vatPoint: paymentPlan.vatPoint,
+          })
+        } catch (planErr) {
+          // QT already saved: send user to its edit page (avoids duplicate create on re-save)
+          window.alert('บันทึกใบเสนอราคาแล้ว แต่บันทึกแผนงวดไม่สำเร็จ: ' + (planErr.message || ''))
+          navigate(`/quotations/${savedId}/edit`)
+          return
         }
       }
 
@@ -1822,6 +1879,20 @@ export default function QuotationForm() {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* การ์ด: แผนการชำระเงิน + จุดออกใบกำกับภาษี */}
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-4">
+        <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100 border-b border-slate-100 dark:border-slate-800 pb-3">
+          แผนการชำระเงิน
+        </h2>
+        <InstallmentPlanEditor
+          value={paymentPlan}
+          total={totalWithVat}
+          locked={planLocked}
+          onChange={handlePlanChange}
+        />
+        <FieldError error={errors.paymentPlan} />
       </div>
 
       {/* การ์ดที่ 5: เงื่อนไข หมายเหตุ และลายเซ็น/ตราประทับ */}

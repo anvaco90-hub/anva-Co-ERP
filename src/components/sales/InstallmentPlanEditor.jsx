@@ -1,0 +1,129 @@
+import CurrencyInput from '../CurrencyInput'
+import { baht } from '../../lib/projects'
+import { resolveInstallments, validateInstallmentPlan } from '../../lib/salesDocuments'
+
+const selectCls =
+  'rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-2 py-1.5 text-xs text-slate-900 dark:text-slate-100 disabled:opacity-60'
+
+/**
+ * Presentational editor for QT payment plan + VAT point.
+ * value = { plan: 'single'|'installments', rows: [{seq,label,amount_type,amount_value}], vatPoint: 'bl'|'inv' }
+ */
+export default function InstallmentPlanEditor({ value, total, locked = false, onChange }) {
+  const { plan, rows = [], vatPoint } = value
+  const set = (patch) => onChange({ ...value, ...patch })
+  const setRows = (next) => set({ rows: next.map((r, i) => ({ ...r, seq: i + 1 })) })
+  const patchRow = (i, patch) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)))
+
+  const resolved = resolveInstallments({ plan, rows, total })
+  const { errors } = validateInstallmentPlan({ plan, rows, total })
+  const sum = resolved.reduce((s, r) => s + r.amount, 0)
+
+  const addRow = () => {
+    const n = rows.length + 1
+    setRows([...rows, { seq: n, label: `งวดที่ ${n}`, amount_type: 'percent', amount_value: '' }])
+  }
+
+  return (
+    <div className="space-y-3 text-xs text-slate-700 dark:text-slate-300">
+      {locked && (
+        <div className="rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-amber-800 dark:text-amber-300">
+          มีใบวางบิลแล้ว — แก้แผนงวดไม่ได้
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-4">
+        <label className="flex items-center gap-1.5">
+          <input
+            type="radio"
+            checked={plan !== 'installments'}
+            disabled={locked}
+            onChange={() => set({ plan: 'single' })}
+          />
+          ก้อนเดียว
+        </label>
+        <label className="flex items-center gap-1.5">
+          <input
+            type="radio"
+            checked={plan === 'installments'}
+            disabled={locked}
+            onChange={() => set({ plan: 'installments', rows: rows.length ? rows : [{ seq: 1, label: 'งวดที่ 1', amount_type: 'percent', amount_value: '' }] })}
+          />
+          แบ่งงวด
+        </label>
+        <label className="flex items-center gap-1.5 sm:ml-auto">
+          <span className="font-semibold">ออกใบกำกับภาษีที่:</span>
+          <select
+            className={selectCls}
+            value={vatPoint}
+            disabled={locked}
+            onChange={(e) => set({ vatPoint: e.target.value })}
+          >
+            <option value="bl">ใบวางบิล</option>
+            <option value="inv">ใบเสร็จ</option>
+          </select>
+        </label>
+      </div>
+
+      {plan === 'installments' && (
+        <div className="space-y-2">
+          {rows.map((r, i) => (
+            <div key={i} className="grid grid-cols-[2rem_1fr_auto_8rem_8rem_2rem] items-center gap-2">
+              <span className="text-center font-mono text-slate-500">{r.seq}</span>
+              <input
+                className="input text-xs"
+                value={r.label}
+                disabled={locked}
+                onChange={(e) => patchRow(i, { label: e.target.value })}
+              />
+              <select
+                className={selectCls}
+                value={r.amount_type}
+                disabled={locked}
+                onChange={(e) => patchRow(i, { amount_type: e.target.value })}
+              >
+                <option value="percent">%</option>
+                <option value="amount">฿</option>
+              </select>
+              <CurrencyInput
+                value={r.amount_value}
+                disabled={locked}
+                showScaleHelper={false}
+                onChange={(v) => patchRow(i, { amount_value: v })}
+              />
+              <span className="text-right font-mono font-semibold">{baht(resolved[i]?.amount || 0)}</span>
+              <button
+                type="button"
+                disabled={locked}
+                onClick={() => setRows(rows.filter((_, j) => j !== i))}
+                className="text-rose-600 dark:text-rose-400 disabled:opacity-40"
+                title="ลบงวด"
+              >
+                ×
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            disabled={locked}
+            onClick={addRow}
+            className="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 font-semibold disabled:opacity-40"
+          >
+            + เพิ่มงวด
+          </button>
+          <div className="flex justify-between border-t border-slate-200 dark:border-slate-700 pt-2 font-semibold">
+            <span>รวมทุกงวด / ยอดใบเสนอราคา</span>
+            <span className="font-mono">
+              {baht(sum)} / {baht(total)}
+            </span>
+          </div>
+          {errors.map((e) => (
+            <p key={e} className="text-rose-600 dark:text-rose-400 font-semibold">
+              {e}
+            </p>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
