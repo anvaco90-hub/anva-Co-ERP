@@ -1,0 +1,844 @@
+import { useState, useEffect, useMemo } from 'react'
+import { supabase } from '../../lib/supabase'
+import { formatBaht, formatThaiDate } from '../../lib/accounting'
+import {
+  calculateCreditNoteAmounts,
+  createCreditNote,
+  generateCreditNoteNo,
+} from '../../lib/creditNoteAccounting'
+import SearchableSelect from '../SearchableSelect'
+import CurrencyInput from '../CurrencyInput'
+import {
+  FileText,
+  Package,
+  Wrench,
+  Percent,
+  Coins,
+  AlertCircle,
+  CheckCircle2,
+  X,
+  Building2,
+  Calendar,
+  ArrowRight,
+  Receipt,
+  Scale,
+} from 'lucide-react'
+
+export default function CreditNoteModal({
+  isOpen,
+  onClose,
+  onSuccess,
+  targetInvoice = null,
+  invoicesList = [],
+}) {
+  if (!isOpen) return null
+
+  const today = new Date().toISOString().slice(0, 10)
+
+  // Invoice selection state
+  const [selectedInvoiceId, setSelectedInvoiceId] = useState(
+    targetInvoice?.id || (invoicesList.length > 0 ? invoicesList[0].id : '')
+  )
+  const [selectedInvoice, setSelectedInvoice] = useState(targetInvoice || null)
+  const [invoiceItems, setInvoiceItems] = useState([])
+  const [loadingItems, setLoadingItems] = useState(false)
+  const [existingCreditNote, setExistingCreditNote] = useState(null)
+  const [checkingExistingCn, setCheckingExistingCn] = useState(false)
+
+  // Credit Note Form State
+  const [creditNoteNo, setCreditNoteNo] = useState(generateCreditNoteNo(today))
+  const [issueDate, setIssueDate] = useState(today)
+  const [mode, setMode] = useState('goods') // 'goods' | 'services'
+  const [returnScope, setReturnScope] = useState('all') // 'all' | 'itemized' (goods) | 'partial' (services)
+  const [partialType, setPartialType] = useState('percentage') // 'percentage' | 'amount'
+  const [partialValue, setPartialValue] = useState(10)
+  const [refundMethod, setRefundMethod] = useState('ar') // 'ar' | 'cash' | 'bank'
+  const [reason, setReason] = useState('ลดหนี้ตามข้อตกลง / คืนสินค้า')
+  const [submitting, setSubmitting] = useState(false)
+  const [errorMsg, setErrorMsg] = useState('')
+
+  // Sync selected invoice if targetInvoice changes
+  useEffect(() => {
+    if (targetInvoice) {
+      setSelectedInvoiceId(targetInvoice.id)
+      setSelectedInvoice(targetInvoice)
+    }
+  }, [targetInvoice])
+
+  // When selectedInvoiceId changes, update selectedInvoice and load its quotation items
+  useEffect(() => {
+    if (!selectedInvoiceId) return
+
+    const matched = (invoicesList || []).find((i) => i.id === selectedInvoiceId)
+    const inv = matched || targetInvoice
+    setSelectedInvoice(inv)
+
+    // ตรวจสอบว่าใบแจ้งหนี้นี้เคยออกใบลดหนี้ไปแล้วหรือไม่ (กฎความปลอดภัย: ออกใบลดหนี้ได้เพียง 1 ครั้ง)
+    setCheckingExistingCn(true)
+    const checkCn = async () => {
+      try {
+        if (inv.notes && inv.notes.includes('ออกใบลดหนี้')) {
+          const match = inv.notes.match(/ออกใบลดหนี้\s+([A-Za-z0-9-]+)/)
+          setExistingCreditNote({
+            cn_no: match ? match[1] : 'CN-RECORDED',
+            total_amount: Number(inv.total_amount || 0) - Number(inv.remaining_amount || 0),
+          })
+          return
+        }
+
+        if (inv.status === 'ลดหนี้ครบถ้วน') {
+          setExistingCreditNote({
+            cn_no: 'CN-COMPLETED',
+            total_amount: Number(inv.total_amount || 0),
+          })
+          return
+        }
+
+        const cnMissing = typeof window !== 'undefined' && window.__anvaCreditNotesMissing
+        if (!cnMissing) {
+          const { data: cns, error: cnErr } = await supabase
+            .from('credit_notes')
+            .select('id, cn_no, total_amount, issue_date, reason')
+            .eq('invoice_id', inv.id)
+            .limit(1)
+
+          if (cnErr) {
+            if (cnErr.code === 'PGRST205' || String(cnErr.message || '').includes('404') || cnErr.status === 404) {
+              if (typeof window !== 'undefined') window.__anvaCreditNotesMissing = true
+            }
+          } else if (cns && cns.length > 0) {
+            setExistingCreditNote(cns[0])
+            return
+          }
+        }
+
+        setExistingCreditNote(null)
+      } catch {
+        if (inv.notes && inv.notes.includes('ออกใบลดหนี้')) {
+          setExistingCreditNote({ cn_no: 'CN-RECORDED' })
+        } else {
+          setExistingCreditNote(null)
+        }
+      } finally {
+        setCheckingExistingCn(false)
+      }
+    }
+    checkCn()
+
+    if (inv?.quotation_id) {
+      setLoadingItems(true)
+      supabase
+        .from('quotation_items')
+        .select('*')
+        .eq('quotation_id', inv.quotation_id)
+        .order('id', { ascending: true })
+        .then(({ data, error }) => {
+          if (!error && Array.isArray(data) && data.length > 0) {
+            setInvoiceItems(
+              data.map((it) => ({
+                id: it.id,
+                item_name: it.item_name || it.description || 'รายการสินค้า',
+                quantity: Number(it.quantity || 1),
+                unit: it.unit || 'ชิ้น',
+                unit_price: Number(it.unit_price || 0),
+                return_qty: 0,
+                selected: false,
+              }))
+            )
+          } else {
+            // Fallback synthetic single item if quotation_items doesn't exist
+            setInvoiceItems([
+              {
+                id: 'syn-1',
+                item_name: inv.notes || `สินค้าตามใบแจ้งหนี้ ${inv.invoice_no}`,
+                quantity: 1,
+                unit: 'รายการ',
+                unit_price: Number(inv.subtotal || 0),
+                return_qty: 0,
+                selected: false,
+              },
+            ])
+          }
+        })
+        .finally(() => setLoadingItems(false))
+    } else if (inv) {
+      setInvoiceItems([
+        {
+          id: 'syn-1',
+          item_name: inv.notes || `สินค้าตามใบแจ้งหนี้ ${inv.invoice_no}`,
+          quantity: 1,
+          unit: 'รายการ',
+          unit_price: Number(inv.subtotal || 0),
+          return_qty: 0,
+          selected: false,
+        },
+      ])
+    }
+  }, [selectedInvoiceId, targetInvoice, invoicesList])
+
+  // Auto-switch mode depending on user choice or default
+  const handleItemReturnQtyChange = (itemId, val) => {
+    const num = Math.max(0, Number(val) || 0)
+    setInvoiceItems((prev) =>
+      prev.map((it) => {
+        if (it.id !== itemId) return it
+        const clamped = Math.min(it.quantity, num)
+        return {
+          ...it,
+          return_qty: clamped,
+          selected: clamped > 0,
+        }
+      })
+    )
+  }
+
+  const handleToggleItemSelect = (itemId) => {
+    setInvoiceItems((prev) =>
+      prev.map((it) => {
+        if (it.id !== itemId) return it
+        const newSel = !it.selected
+        return {
+          ...it,
+          selected: newSel,
+          return_qty: newSel ? it.quantity : 0,
+        }
+      })
+    )
+  }
+
+  // Real-time calculation of Credit Note amounts
+  const amounts = useMemo(() => {
+    if (!selectedInvoice) {
+      return {
+        subtotal: 0,
+        vatRate: 7,
+        vatAmount: 0,
+        totalAmount: 0,
+        remainingAfterCn: 0,
+      }
+    }
+
+    const effectiveItems = invoiceItems.map((it) => ({
+      ...it,
+      return_qty: it.selected ? it.return_qty : 0,
+    }))
+
+    return calculateCreditNoteAmounts({
+      mode,
+      returnScope,
+      invoice: selectedInvoice,
+      items: effectiveItems,
+      partialType,
+      partialValue,
+    })
+  }, [selectedInvoice, mode, returnScope, partialType, partialValue, invoiceItems])
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    if (!selectedInvoice) {
+      setErrorMsg('กรุณาเลือกใบแจ้งหนี้/ใบกำกับภาษีต้นทาง')
+      return
+    }
+
+    if (existingCreditNote) {
+      setErrorMsg(`ใบแจ้งหนี้นี้เคยออกใบลดหนี้แล้ว (${existingCreditNote.cn_no}) ระบบจำกัดให้ออกได้เพียง 1 ครั้ง เพื่อป้องกันการลดยอดหนี้เกิน`)
+      return
+    }
+
+    if (amounts.totalAmount <= 0) {
+      setErrorMsg('ยอดเงินใบลดหนี้ต้องมากกว่า 0.00 บาท กรุณาระบุจำนวนสินค้าที่คืนหรือระบุจำนวนเงินที่ต้องการลดหนี้')
+      return
+    }
+
+    setSubmitting(true)
+    setErrorMsg('')
+
+    try {
+      const result = await createCreditNote({
+        invoice: selectedInvoice,
+        creditNoteNo,
+        issueDate,
+        mode,
+        returnScope,
+        reason,
+        refundMethod,
+        partialType,
+        partialValue,
+        items: invoiceItems.filter((it) => it.selected && it.return_qty > 0),
+      })
+
+      if (onSuccess) {
+        onSuccess(result)
+      }
+      onClose()
+    } catch (err) {
+      console.error('Error creating credit note:', err)
+      setErrorMsg(err.message || 'ไม่สามารถออกใบลดหนี้ได้ กรุณาลองใหม่อีกครั้ง')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-steel-200 dark:border-slate-800 w-full max-w-3xl overflow-hidden flex flex-col max-h-[92vh]">
+        {/* Header */}
+        <div className="px-6 py-4 bg-gradient-to-r from-rose-950 via-slate-900 to-sky-950 text-white flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center">
+              <Receipt className="w-5 h-5 text-rose-300" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-base font-bold text-white">ออกใบลดหนี้ / ใบกำกับภาษี (Credit Note)</h3>
+                <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-500/30 text-rose-300 border border-rose-400/30">
+                  ลดหนี้ &amp; ภ.พ.30
+                </span>
+              </div>
+              <p className="text-xs text-steel-300">
+                ลดมูลค่าหนี้ลูกหนี้ (AR) พร้อมปรับปรุงภาษีขายและลงบัญชีแยกประเภทอัตโนมัติ
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-steel-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Body Form */}
+        <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-5 text-xs text-steel-700 dark:text-slate-300">
+          {errorMsg && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-medium flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          {existingCreditNote && (
+            <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-xs space-y-1">
+              <div className="font-bold flex items-center gap-1.5 text-amber-800 dark:text-amber-300">
+                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>ใบแจ้งหนี้นี้เคยออกใบลดหนี้แล้ว (จำกัด 1 ครั้งต่อเอกสาร)</span>
+              </div>
+              <p className="text-[11px] leading-relaxed">
+                เอกสารนี้มีใบลดหนี้เลขที่ <b className="font-mono text-amber-950 dark:text-amber-100">{existingCreditNote.cn_no}</b> อยู่ในระบบแล้ว เพื่อป้องกันการลดยอดหนี้ซ้ำซ้อนและการออกใบลดหนี้เกิน ระบบจึงไม่อนุญาตให้ออกใบลดหนี้ซ้ำอีก
+              </p>
+            </div>
+          )}
+
+          {/* Section 1: Target Invoice Selection */}
+          <div className="bg-steel-50 dark:bg-slate-800/60 p-4 rounded-xl border border-steel-200 dark:border-slate-700 space-y-3">
+            <div className="flex items-center justify-between">
+              <label className="font-bold text-steel-900 dark:text-white flex items-center gap-1.5">
+                <FileText className="w-4 h-4 text-sky-600" />
+                ใบแจ้งหนี้ / ใบกำกับภาษีต้นทาง (Original Invoice) *
+              </label>
+              {selectedInvoice && (
+                <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                  ยอดค้างรับปัจจุบัน: {formatBaht(selectedInvoice.remaining_amount ?? selectedInvoice.total_amount)}
+                </span>
+              )}
+            </div>
+
+            {targetInvoice ? (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-white dark:bg-slate-800 p-3 rounded-lg border border-steel-200 dark:border-slate-700">
+                <div>
+                  <span className="text-[10px] text-steel-500 block">เลขที่เอกสาร</span>
+                  <span className="font-bold font-mono text-sky-800 dark:text-sky-400">{selectedInvoice.invoice_no}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-steel-500 block">ลูกค้า / โครงการ</span>
+                  <span className="font-semibold text-steel-800 dark:text-slate-200 truncate block">
+                    {selectedInvoice.customers?.company_name || selectedInvoice.customer_name || 'ลูกค้าทั่วไป'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-steel-500 block">ยอดรวมทั้งสิ้น (รวม VAT)</span>
+                  <span className="font-bold font-mono text-steel-900 dark:text-white">
+                    {formatBaht(selectedInvoice.total_amount)}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <SearchableSelect
+                value={selectedInvoiceId}
+                onChange={(val) => setSelectedInvoiceId(val)}
+                options={(invoicesList || []).map((inv) => ({
+                  value: inv.id,
+                  label: `${inv.invoice_no} · ${inv.customers?.company_name || inv.customer_name || 'ลูกค้าทั่วไป'}`,
+                  badge: inv.invoice_no,
+                  subLabel: `ยอดรวม: ${formatBaht(inv.total_amount)} | คงค้าง: ${formatBaht(inv.remaining_amount ?? inv.total_amount)}`,
+                  keywords: `${inv.invoice_no} ${inv.customers?.company_name || inv.customer_name || ''}`,
+                }))}
+                placeholder="พิมพ์ค้นหาเลขที่ใบแจ้งหนี้ หรือชื่อลูกค้า..."
+              />
+            )}
+          </div>
+
+          {/* Section 2: Mode Selection (ขายของ vs จ้างบริการทำของ) */}
+          <div>
+            <label className="font-bold text-steel-900 dark:text-white block mb-2">
+              ประเภทการลดหนี้ (Credit Note Mode)
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('goods')
+                  setReturnScope('all')
+                }}
+                className={`p-3 rounded-xl border flex items-center gap-3 transition cursor-pointer text-left ${
+                  mode === 'goods'
+                    ? 'border-sky-500 bg-sky-50 dark:bg-sky-950/40 text-sky-900 dark:text-sky-300 ring-2 ring-sky-500/20'
+                    : 'border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-steel-50 text-steel-700 dark:text-slate-300'
+                }`}
+              >
+                <div className={`p-2 rounded-lg ${mode === 'goods' ? 'bg-sky-600 text-white' : 'bg-steel-100 dark:bg-slate-700 text-steel-500'}`}>
+                  <Package className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="font-bold text-xs">กรณีขายของ (สินค้า / Goods)</div>
+                  <div className="text-[11px] opacity-75">ลดหนี้จากการคืนสินค้า หรือชำรุดเสียหาย</div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('services')
+                  setReturnScope('all')
+                }}
+                className={`p-3 rounded-xl border flex items-center gap-3 transition cursor-pointer text-left ${
+                  mode === 'services'
+                    ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 ring-2 ring-amber-500/20'
+                    : 'border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-steel-50 text-steel-700 dark:text-slate-300'
+                }`}
+              >
+                <div className={`p-2 rounded-lg ${mode === 'services' ? 'bg-amber-600 text-white' : 'bg-steel-100 dark:bg-slate-700 text-steel-500'}`}>
+                  <Wrench className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="font-bold text-xs">กรณีจ้างบริการทำของ (บริการ / Services)</div>
+                  <div className="text-[11px] opacity-75">ลดค่างวดงานบริการ หรือลดตามข้อตกลง</div>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          {/* Section 3: Sub-mode Breakdown */}
+          {mode === 'goods' ? (
+            /* Mode 1: Goods (ขายของ) */
+            <div className="bg-steel-50 dark:bg-slate-800/40 p-4 rounded-xl border border-steel-200 dark:border-slate-700 space-y-3">
+              <div className="flex items-center gap-4">
+                <label className="flex items-center gap-2 cursor-pointer font-bold text-steel-800 dark:text-slate-200">
+                  <input
+                    type="radio"
+                    name="returnScope"
+                    checked={returnScope === 'all'}
+                    onChange={() => setReturnScope('all')}
+                    className="text-sky-600 focus:ring-sky-500"
+                  />
+                  <span>ทำยอดทั้งหมด (Full Return / ยกเลิกทั้งใบ)</span>
+                </label>
+
+                <label className="flex items-center gap-2 cursor-pointer font-bold text-steel-800 dark:text-slate-200">
+                  <input
+                    type="radio"
+                    name="returnScope"
+                    checked={returnScope === 'itemized'}
+                    onChange={() => setReturnScope('itemized')}
+                    className="text-sky-600 focus:ring-sky-500"
+                  />
+                  <span>ทำยอดเฉพาะของที่คืน (Item-Level Return)</span>
+                </label>
+              </div>
+
+              {returnScope === 'itemized' && (
+                <div className="mt-3 space-y-2 border-t border-steel-200 dark:border-slate-700 pt-3">
+                  <div className="text-[11px] text-steel-600 dark:text-slate-400 font-medium flex items-center justify-between">
+                    <span>เลือกรายการและระบุจำนวนที่ต้องการรับคืน:</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const allSelected = invoiceItems.every((it) => it.selected)
+                        setInvoiceItems((prev) =>
+                          prev.map((it) => ({
+                            ...it,
+                            selected: !allSelected,
+                            return_qty: !allSelected ? it.quantity : 0,
+                          }))
+                        )
+                      }}
+                      className="text-sky-600 hover:underline cursor-pointer"
+                    >
+                      {invoiceItems.every((it) => it.selected) ? 'ยกเลิกการเลือกทั้งหมด' : 'เลือกทั้งหมด'}
+                    </button>
+                  </div>
+
+                  <div className="overflow-x-auto border border-steel-200 dark:border-slate-700 rounded-lg">
+                    <table className="w-full text-left">
+                      <thead className="bg-steel-100/70 dark:bg-slate-800 text-[10px] font-bold text-steel-600 dark:text-slate-400 uppercase">
+                        <tr>
+                          <th className="p-2 w-8 text-center">เลือก</th>
+                          <th className="p-2">รายการสินค้า</th>
+                          <th className="p-2 text-center w-24">ขายเดิม</th>
+                          <th className="p-2 text-center w-28">จำนวนที่คืน</th>
+                          <th className="p-2 text-right w-28">ราคา/หน่วย</th>
+                          <th className="p-2 text-right w-32">ยอดลดหนี้</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-steel-200 dark:divide-slate-700 bg-white dark:bg-slate-900">
+                        {loadingItems ? (
+                          <tr>
+                            <td colSpan="6" className="p-4 text-center text-steel-400">
+                              กำลังโหลดรายการสินค้า...
+                            </td>
+                          </tr>
+                        ) : invoiceItems.length === 0 ? (
+                          <tr>
+                            <td colSpan="6" className="p-4 text-center text-steel-400">
+                              ไม่พบรายการสินค้าย่อยในใบแจ้งหนี้
+                            </td>
+                          </tr>
+                        ) : (
+                          invoiceItems.map((item) => (
+                            <tr key={item.id} className={item.selected ? 'bg-sky-50/40 dark:bg-sky-950/20' : ''}>
+                              <td className="p-2 text-center">
+                                <input
+                                  type="checkbox"
+                                  checked={item.selected}
+                                  onChange={() => handleToggleItemSelect(item.id)}
+                                  className="rounded text-sky-600 focus:ring-sky-500"
+                                />
+                              </td>
+                              <td className="p-2 font-medium text-steel-800 dark:text-slate-200">
+                                {item.item_name}
+                              </td>
+                              <td className="p-2 text-center font-mono text-steel-600 dark:text-slate-400">
+                                {item.quantity} {item.unit}
+                              </td>
+                              <td className="p-2 text-center">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max={item.quantity}
+                                  step="any"
+                                  disabled={!item.selected}
+                                  value={item.selected ? item.return_qty : 0}
+                                  onChange={(e) => handleItemReturnQtyChange(item.id, e.target.value)}
+                                  className="w-20 px-2 py-1 text-center font-mono font-bold border border-steel-300 dark:border-slate-700 rounded text-ink dark:text-white bg-white dark:bg-slate-800 disabled:opacity-40"
+                                />
+                              </td>
+                              <td className="p-2 text-right font-mono text-steel-700 dark:text-slate-300 tabular-nums">
+                                {formatBaht(item.unit_price)}
+                              </td>
+                              <td className="p-2 text-right font-mono font-bold text-rose-700 dark:text-rose-400 tabular-nums">
+                                {formatBaht(item.selected ? item.return_qty * item.unit_price : 0)}
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            /* Mode 2: Services (จ้างบริการทำของ) */
+            <div className="bg-steel-50 dark:bg-slate-800/40 p-4 rounded-xl border border-steel-200 dark:border-slate-700 space-y-4">
+              <div className="flex items-center gap-4">
+                <label className="flex items-center gap-2 cursor-pointer font-bold text-steel-800 dark:text-slate-200">
+                  <input
+                    type="radio"
+                    name="serviceScope"
+                    checked={returnScope === 'all'}
+                    onChange={() => setReturnScope('all')}
+                    className="text-amber-600 focus:ring-amber-500"
+                  />
+                  <span>ทำยอดทั้งหมด (Full Cancellation / ยกเลิกทั้งใบ)</span>
+                </label>
+
+                <label className="flex items-center gap-2 cursor-pointer font-bold text-steel-800 dark:text-slate-200">
+                  <input
+                    type="radio"
+                    name="serviceScope"
+                    checked={returnScope === 'partial'}
+                    onChange={() => setReturnScope('partial')}
+                    className="text-amber-600 focus:ring-amber-500"
+                  />
+                  <span>ทำยอดบางจำนวน (Partial Credit)</span>
+                </label>
+              </div>
+
+              {returnScope === 'partial' && (
+                <div className="border-t border-steel-200 dark:border-slate-700 pt-3 space-y-3">
+                  {/* Toggle between Percentage and Baht */}
+                  <div className="flex items-center gap-3">
+                    <span className="font-bold text-steel-700 dark:text-slate-300">รูปแบบการระบุ:</span>
+                    <button
+                      type="button"
+                      onClick={() => setPartialType('percentage')}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                        partialType === 'percentage'
+                          ? 'bg-amber-600 text-white shadow'
+                          : 'bg-white dark:bg-slate-800 border border-steel-300 text-steel-700 dark:text-slate-300'
+                      }`}
+                    >
+                      <Percent className="w-3.5 h-3.5" />
+                      <span>ระบุเป็นเปอร์เซ็นต์ (%)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPartialType('amount')}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                        partialType === 'amount'
+                          ? 'bg-amber-600 text-white shadow'
+                          : 'bg-white dark:bg-slate-800 border border-steel-300 text-steel-700 dark:text-slate-300'
+                      }`}
+                    >
+                      <Coins className="w-3.5 h-3.5" />
+                      <span>ระบุเป็นตัวเลข (บาท)</span>
+                    </button>
+                  </div>
+
+                  {partialType === 'percentage' ? (
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="any"
+                          value={partialValue}
+                          onChange={(e) => setPartialValue(e.target.value)}
+                          className="w-32 px-3 py-2 text-right font-mono font-bold border border-steel-300 dark:border-slate-700 rounded-lg text-ink dark:text-white bg-white dark:bg-slate-800 text-sm focus:ring-2 focus:ring-amber-500"
+                        />
+                        <span className="font-bold text-steel-700 dark:text-slate-300">% ของยอดบริการ</span>
+                        <div className="flex items-center gap-1.5 ml-3">
+                          {[5, 10, 15, 20, 50].map((pct) => (
+                            <button
+                              key={pct}
+                              type="button"
+                              onClick={() => setPartialValue(pct)}
+                              className="px-2.5 py-1 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 font-bold hover:bg-amber-200 transition cursor-pointer"
+                            >
+                              {pct}%
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <p className="text-[11px] text-steel-500">
+                        ระบบคำนวณจากยอดก่อน VAT ({formatBaht(selectedInvoice?.subtotal || 0)}) = ลดหนี้ก่อน VAT {formatBaht(amounts.subtotal)}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <div className="w-56">
+                          <CurrencyInput
+                            value={partialValue}
+                            onChange={(val) => setPartialValue(val)}
+                            color="amber"
+                            placeholder="0.00"
+                            max={selectedInvoice?.subtotal || 0}
+                          />
+                        </div>
+                        <span className="font-bold text-steel-700 dark:text-slate-300">บาท (ก่อน VAT)</span>
+                      </div>
+                      <p className="text-[11px] text-steel-500">
+                        ระบุยอดเงินที่ลดหนี้ก่อน VAT สูงสุดไม่เกิน {formatBaht(selectedInvoice?.subtotal || 0)}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Section 4: Document Meta (Date, CN No, Reason, Settlement) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="font-bold text-steel-700 dark:text-slate-300 block mb-1">
+                เลขที่ใบลดหนี้ (CN No.) *
+              </label>
+              <input
+                type="text"
+                required
+                value={creditNoteNo}
+                onChange={(e) => setCreditNoteNo(e.target.value)}
+                className="w-full px-3 py-2 border border-steel-300 dark:border-slate-700 rounded-lg font-mono font-bold text-ink dark:text-white bg-white dark:bg-slate-800"
+              />
+            </div>
+
+            <div>
+              <label className="font-bold text-steel-700 dark:text-slate-300 block mb-1">
+                วันที่ออกใบลดหนี้ (Issue Date) *
+              </label>
+              <input
+                type="date"
+                required
+                value={issueDate}
+                onChange={(e) => setIssueDate(e.target.value)}
+                className="w-full px-3 py-2 border border-steel-300 dark:border-slate-700 rounded-lg font-medium text-ink dark:text-white bg-white dark:bg-slate-800"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="font-bold text-steel-700 dark:text-slate-300 block mb-1">
+                เหตุผลในการออกใบลดหนี้ (Reason) *
+              </label>
+              <input
+                type="text"
+                required
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder="เช่น สินค้าชำรุดเสียหาย, คืนสินค้าไม่ตรงสเปก, ปรับลดราคาค่างวดงานบริการตามข้อตกลง"
+                className="w-full px-3 py-2 border border-steel-300 dark:border-slate-700 rounded-lg font-medium text-ink dark:text-white bg-white dark:bg-slate-800"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="font-bold text-steel-700 dark:text-slate-300 block mb-1">
+                วิธีการจัดการยอดลดหนี้ (Settlement &amp; Accounting Treatment)
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRefundMethod('ar')}
+                  className={`p-2.5 rounded-lg border text-center transition cursor-pointer ${
+                    refundMethod === 'ar'
+                      ? 'border-sky-500 bg-sky-50 dark:bg-sky-950/40 text-sky-900 dark:text-sky-300 font-bold'
+                      : 'border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-steel-600'
+                  }`}
+                >
+                  <div className="text-xs">ลดยอดหนี้ค้างชำระ</div>
+                  <div className="text-[10px] opacity-75 font-mono">Cr. 1130-01 ลูกหนี้การค้า</div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setRefundMethod('bank')}
+                  className={`p-2.5 rounded-lg border text-center transition cursor-pointer ${
+                    refundMethod === 'bank'
+                      ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-300 font-bold'
+                      : 'border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-steel-600'
+                  }`}
+                >
+                  <div className="text-xs">โอนเงินคืนลูกค้า</div>
+                  <div className="text-[10px] opacity-75 font-mono">Cr. 1110-02 เงินฝากธนาคาร</div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setRefundMethod('cash')}
+                  className={`p-2.5 rounded-lg border text-center transition cursor-pointer ${
+                    refundMethod === 'cash'
+                      ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 font-bold'
+                      : 'border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-steel-600'
+                  }`}
+                >
+                  <div className="text-xs">จ่ายคืนเงินสด</div>
+                  <div className="text-[10px] opacity-75 font-mono">Cr. 1110-01 เงินสด</div>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Section 5: Financial Calculation & GL Preview Card */}
+          <div className="p-4 rounded-xl bg-gradient-to-br from-rose-50/70 via-white to-steel-50 dark:from-slate-800 dark:to-slate-900 border border-rose-200 dark:border-slate-700 space-y-3">
+            <div className="flex items-center justify-between border-b border-rose-100 dark:border-slate-700 pb-2">
+              <span className="font-bold text-rose-950 dark:text-rose-300 flex items-center gap-1.5">
+                <Scale className="w-4 h-4 text-rose-600" />
+                สรุปยอดใบลดหนี้ &amp; การบันทึกบัญชีแยกประเภท (GL Balance)
+              </span>
+              <span className="text-[11px] font-mono text-steel-500">
+                VAT {amounts.vatRate}%
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="p-2.5 rounded-lg bg-white dark:bg-slate-800 border border-steel-200 dark:border-slate-700">
+                <span className="text-[10px] text-steel-500 block">มูลค่าลดหนี้ก่อน VAT</span>
+                <span className="text-sm font-bold font-mono text-steel-900 dark:text-white tabular-nums">
+                  {formatBaht(amounts.subtotal)}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-lg bg-white dark:bg-slate-800 border border-steel-200 dark:border-slate-700">
+                <span className="text-[10px] text-steel-500 block">ภาษีขายที่ปรับลด (VAT 7%)</span>
+                <span className="text-sm font-bold font-mono text-rose-700 dark:text-rose-400 tabular-nums">
+                  {formatBaht(amounts.vatAmount)}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800">
+                <span className="text-[10px] text-rose-700 dark:text-rose-300 block font-bold">ยอดรวมใบลดหนี้สุทธิ</span>
+                <span className="text-base font-bold font-mono text-rose-800 dark:text-rose-200 tabular-nums">
+                  {formatBaht(amounts.totalAmount)}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
+                <span className="text-[10px] text-emerald-700 dark:text-emerald-300 block font-bold">ยอดหนี้คงเหลือหลังลดหนี้</span>
+                <span className="text-sm font-bold font-mono text-emerald-800 dark:text-emerald-200 tabular-nums">
+                  {formatBaht(amounts.remainingAfterCn)}
+                </span>
+              </div>
+            </div>
+
+            {/* Double-Entry GL Ledger Lines */}
+            <div className="bg-slate-900 text-slate-100 p-3 rounded-lg font-mono text-[11px] space-y-1">
+              <div className="text-slate-400 text-[10px] border-b border-slate-800 pb-1 flex justify-between font-sans">
+                <span>บันทึกบัญชีแยกประเภทอัตโนมัติ (Double-Entry GL):</span>
+                <span className="text-emerald-400 font-bold">Debit == Credit (สมดุล)</span>
+              </div>
+              <div className="flex justify-between pt-1">
+                <span>Dr. 4110-01 รายได้จากสัญญาและงานขาย</span>
+                <span className="text-sky-300 font-bold tabular-nums">{formatBaht(amounts.subtotal)}</span>
+              </div>
+              {amounts.vatAmount > 0 && (
+                <div className="flex justify-between">
+                  <span>Dr. 2130-01 ภาษีขาย (ปรับลดรายงาน ภ.พ.30)</span>
+                  <span className="text-rose-300 font-bold tabular-nums">{formatBaht(amounts.vatAmount)}</span>
+                </div>
+              )}
+              <div className="flex justify-between text-emerald-300">
+                <span className="pl-4">
+                  Cr. {refundMethod === 'cash' ? '1110-01 เงินสด' : refundMethod === 'bank' ? '1110-02 เงินฝากธนาคาร' : '1130-01 ลูกหนี้การค้า'}
+                </span>
+                <span className="font-bold tabular-nums">{formatBaht(amounts.totalAmount)}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Footer Action Buttons */}
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-steel-200 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={submitting}
+              className="px-4 py-2 text-xs font-bold text-steel-700 dark:text-slate-300 bg-white dark:bg-slate-800 border border-steel-300 dark:border-slate-700 rounded-lg hover:bg-steel-50 transition cursor-pointer"
+            >
+              ยกเลิก
+            </button>
+            <button
+              type="submit"
+              disabled={submitting || amounts.totalAmount <= 0 || Boolean(existingCreditNote)}
+              className="flex items-center gap-2 px-5 py-2 text-xs font-bold text-white bg-rose-700 hover:bg-rose-800 rounded-lg shadow-md transition disabled:opacity-50 cursor-pointer"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              <span>
+                {existingCreditNote
+                  ? 'ออกใบลดหนี้ไปแล้ว (ล็อกไม่ให้ออกซ้ำ)'
+                  : submitting
+                  ? 'กำลังบันทึกใบลดหนี้...'
+                  : 'ยืนยันออกใบลดหนี้'}
+              </span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}

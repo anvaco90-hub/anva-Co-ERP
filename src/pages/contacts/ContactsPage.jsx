@@ -274,7 +274,7 @@ export default function ContactsPage() {
           }}
           className={`rounded-2xl border p-4 text-left transition-all cursor-pointer ${
             roleFilter === 'all'
-              ? 'border-slate-800 dark:border-emerald-400 bg-white dark:bg-slate-900 ring-2 ring-slate-800/15 dark:ring-emerald-400/20 shadow-sm'
+              ? 'border-slate-800 dark:border-emerald-400 bg-slate-50/80 dark:bg-slate-800/60 ring-2 ring-slate-800/15 dark:ring-emerald-400/20 shadow-sm'
               : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-slate-300 dark:hover:border-slate-700 shadow-2xs'
           }`}
         >
@@ -295,7 +295,7 @@ export default function ContactsPage() {
           }}
           className={`rounded-2xl border p-4 text-left transition-all cursor-pointer ${
             roleFilter === 'customer'
-              ? 'border-sky-600 dark:border-sky-400 bg-white dark:bg-slate-900 ring-2 ring-sky-500/20 shadow-sm'
+              ? 'border-sky-600 dark:border-sky-400 bg-sky-50/70 dark:bg-sky-950/40 ring-2 ring-sky-500/20 shadow-sm'
               : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-sky-300 dark:hover:border-sky-700 shadow-2xs'
           }`}
         >
@@ -316,7 +316,7 @@ export default function ContactsPage() {
           }}
           className={`rounded-2xl border p-4 text-left transition-all cursor-pointer ${
             roleFilter === 'vendor'
-              ? 'border-emerald-600 dark:border-emerald-400 bg-white dark:bg-slate-900 ring-2 ring-emerald-500/20 shadow-sm'
+              ? 'border-emerald-600 dark:border-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/40 ring-2 ring-emerald-500/20 shadow-sm'
               : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-emerald-300 dark:hover:border-emerald-700 shadow-2xs'
           }`}
         >
@@ -337,7 +337,7 @@ export default function ContactsPage() {
           }}
           className={`rounded-2xl border p-4 text-left transition-all cursor-pointer ${
             roleFilter === 'both'
-              ? 'border-purple-600 dark:border-purple-400 bg-white dark:bg-slate-900 ring-2 ring-purple-500/20 shadow-sm'
+              ? 'border-purple-600 dark:border-purple-400 bg-purple-50/70 dark:bg-purple-950/40 ring-2 ring-purple-500/20 shadow-sm'
               : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-purple-300 dark:hover:border-purple-700 shadow-2xs'
           }`}
         >

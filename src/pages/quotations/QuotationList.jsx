@@ -2,7 +2,6 @@ import { useEffect, useState, useMemo } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
-import { ensureSalesInvoiceForQuotation } from '../../lib/salesBilling'
 import { getCustomerApprovalDisplay } from '../../lib/salesFlowUtils'
 import {
   buildQuotationPurchasingMap,
@@ -18,7 +17,6 @@ import QuotationPrintModal from '../../components/reports/QuotationPrintModal'
 import EnvelopePrintModal from '../../components/reports/EnvelopePrintModal'
 import QuotationShareModal from '../../components/quotations/QuotationShareModal'
 import CustomerPoModal from '../../components/quotations/CustomerPoModal'
-import PaymentActionModal from '../../components/PaymentActionModal'
 import Pagination from '../../components/Pagination'
 import TableSortFilter from '../../components/TableSortFilter'
 import {
@@ -30,7 +28,6 @@ import {
   Trash2,
   MoreVertical,
   FileText,
-  DollarSign,
   Search,
   Plus,
   RefreshCw,
@@ -44,6 +41,7 @@ import {
   X,
   Clock,
   AlertCircle,
+  Building2,
 } from 'lucide-react'
 
 const STATUS_CONFIG = {
@@ -149,7 +147,6 @@ export default function QuotationList() {
   const [envelopeTarget, setEnvelopeTarget] = useState(null)
   const [shareTarget, setShareTarget] = useState(null)
   const [customerPoTarget, setCustomerPoTarget] = useState(null)
-  const [paymentTarget, setPaymentTarget] = useState(null)
 
   // รองรับลิงก์เก่า ?tab=signed / ?tab=pipeline โดยแปลงเป็น filter แล้วล้าง URL ให้สะอาด
   useEffect(() => {
@@ -302,26 +299,6 @@ export default function QuotationList() {
     }
   }
 
-  const handleOpenReceivePayment = async (q) => {
-    setActionMenuId(null)
-    try {
-      const { invoice } = await ensureSalesInvoiceForQuotation({ quotation: q })
-      setPaymentTarget({ quotation: q, invoice })
-    } catch (err) {
-      console.error('Failed to prepare AR invoice for payment:', err)
-      setPaymentTarget({
-        quotation: q,
-        invoice: {
-          id: q.id,
-          invoice_no: q.quotation_no,
-          total_amount: q.grand_total || q.net_amount || q.total_amount || 0,
-          paid_amount: 0,
-          contact_id: null,
-        },
-      })
-    }
-  }
-
   // คำนวณสรุปสถิติ (KPIs) และสถานะเชื่อมโยงจัดซื้อ
   const stats = useMemo(() => computeQuotationKpis(quotations), [quotations])
   const purchasingMap = useMemo(
@@ -423,7 +400,7 @@ export default function QuotationList() {
           }}
           className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden ${
             filterType === 'all' && filterStatus === 'all'
-              ? 'border-slate-800 dark:border-emerald-400 bg-white dark:bg-slate-900 ring-2 ring-slate-800/15 dark:ring-emerald-400/20 shadow-sm'
+              ? 'border-slate-800 dark:border-emerald-400 bg-slate-50/70 dark:bg-slate-800/50 ring-2 ring-slate-800/15 dark:ring-emerald-400/20 shadow-sm'
               : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-slate-400 dark:hover:border-slate-700 shadow-2xs'
           }`}
         >
@@ -550,7 +527,7 @@ export default function QuotationList() {
           </div>
           <div className="mt-1.5 text-[11px] space-y-0.5">
             <div className="text-emerald-800/90 dark:text-emerald-400/90 font-medium">
-              พร้อมเปิด PR จัดซื้อ / เบิกของสโตร์
+              พร้อมเบิกสโตร์ / เปิด PO จัดซื้อ
             </div>
             <div className="text-emerald-700 dark:text-emerald-300 font-bold">
               อัตราอนุมัติสำเร็จ {stats.winRate}% (มูลค่า ฿{baht(stats.signedAmount)})
@@ -565,49 +542,79 @@ export default function QuotationList() {
         <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-1.5">
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1 hidden sm:inline">หมวดค้นหา:</span>
+            
+            {/* หมวด: ทั้งหมด */}
             <button
               type="button"
               onClick={() => setFilterType('all')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 border ${
                 filterType === 'all'
-                  ? 'bg-slate-900 text-white dark:bg-emerald-600 shadow-xs'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  ? 'border-slate-900 bg-slate-900 text-white dark:border-emerald-600 dark:bg-emerald-600 shadow-xs font-bold'
+                  : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:border-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/60 shadow-2xs'
               }`}
             >
               <span>ทั้งหมด</span>
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${filterType === 'all' ? 'bg-white/20 text-white' : 'bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-300'}`}>
+              <span
+                className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                  filterType === 'all'
+                    ? 'bg-white/20 text-white font-bold'
+                    : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600'
+                }`}
+              >
                 {stats.totalCount}
               </span>
             </button>
 
+            {/* หมวด: งานโครงการ */}
             <button
               type="button"
               onClick={() => setFilterType('project')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 border ${
                 filterType === 'project'
-                  ? 'bg-amber-600 text-white dark:bg-amber-500 dark:text-slate-950 shadow-xs'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  ? 'border-amber-600 bg-amber-600 text-white dark:border-amber-500 dark:bg-amber-500 dark:text-slate-950 shadow-xs font-bold'
+                  : 'border-amber-300 dark:border-amber-700/80 bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:border-amber-400 hover:bg-amber-50/50 hover:text-amber-800 dark:hover:bg-amber-950/30 shadow-2xs'
               }`}
             >
-              <Briefcase className="h-3.5 w-3.5" />
+              <Briefcase
+                className={`h-3.5 w-3.5 ${
+                  filterType === 'project' ? 'text-white dark:text-slate-950' : 'text-amber-600 dark:text-amber-400'
+                }`}
+              />
               <span>งานโครงการ</span>
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${filterType === 'project' ? 'bg-white/20 text-white' : 'bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-300'}`}>
+              <span
+                className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                  filterType === 'project'
+                    ? 'bg-white/20 text-white dark:bg-slate-950/20 dark:text-slate-950 font-bold'
+                    : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60'
+                }`}
+              >
                 {stats.projectCount}
               </span>
             </button>
 
+            {/* หมวด: งานขายสินค้า */}
             <button
               type="button"
               onClick={() => setFilterType('product')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 border ${
                 filterType === 'product'
-                  ? 'bg-sky-600 text-white dark:bg-sky-500 shadow-xs'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  ? 'border-sky-600 bg-sky-600 text-white dark:border-sky-500 dark:bg-sky-500 shadow-xs font-bold'
+                  : 'border-sky-300 dark:border-sky-700/80 bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:border-sky-400 hover:bg-sky-50/50 hover:text-sky-800 dark:hover:bg-sky-950/30 shadow-2xs'
               }`}
             >
-              <Package className="h-3.5 w-3.5" />
+              <Package
+                className={`h-3.5 w-3.5 ${
+                  filterType === 'product' ? 'text-white' : 'text-sky-600 dark:text-sky-400'
+                }`}
+              />
               <span>งานขายสินค้า</span>
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${filterType === 'product' ? 'bg-white/20 text-white' : 'bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-300'}`}>
+              <span
+                className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                  filterType === 'product'
+                    ? 'bg-white/20 text-white font-bold'
+                    : 'bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800/60'
+                }`}
+              >
                 {stats.productCount}
               </span>
             </button>
@@ -809,12 +816,18 @@ export default function QuotationList() {
                           {q.customer_name || '-'}
                         </div>
 
-                        {/* บรรทัดที่ 2 & 3: แยกบรรทัดใหม่ รหัสโครงการ และ ชื่อโครงการ ไม่ทับซ้อนกัน */}
+                        {/* บรรทัดที่ 2 & 3: แยกบรรทัดใหม่ รหัสโครงการ (ลิงก์ได้) และ ชื่อโครงการ ไม่ทับซ้อนกัน */}
                         {q.projects ? (
                           <div className="mt-1 space-y-0.5">
-                            <div className="font-mono text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
-                              {q.projects.project_code}
-                            </div>
+                            <Link
+                              to={`/projects/${q.project_id || q.projects.id}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="font-mono text-[11px] font-bold text-sky-700 dark:text-sky-400 hover:text-sky-900 hover:underline inline-flex items-center gap-1"
+                              title={`เปิดดูโครงการ [${q.projects.project_code}] ${q.projects.project_name || ''}`}
+                            >
+                              <Building2 className="h-3 w-3 text-sky-500 shrink-0" />
+                              <span>[{q.projects.project_code}]</span>
+                            </Link>
                             <div className="text-[11px] text-slate-600 dark:text-slate-400 truncate max-w-[280px]" title={q.projects.project_name}>
                               {q.projects.project_name}
                             </div>
@@ -927,7 +940,7 @@ export default function QuotationList() {
                                     className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-amber-900 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/50 font-semibold transition"
                                   >
                                     <ShoppingCart className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-                                    <span>ส่งต่อจัดซื้อ / เช็กสต็อก</span>
+                                    <span>เบิกสโตร์ / สั่งซื้อ (PO)</span>
                                   </Link>
                                 )}
 
@@ -976,17 +989,6 @@ export default function QuotationList() {
                                   <Copy className="h-3.5 w-3.5 text-blue-500 dark:text-blue-400" />
                                   <span>ทำซ้ำใบเสนอราคา (Duplicate)</span>
                                 </Link>
-
-                                {isApproved && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleOpenReceivePayment(q)}
-                                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 font-semibold cursor-pointer transition"
-                                  >
-                                    <DollarSign className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                                    <span>บันทึกรับชำระเงิน (AR)</span>
-                                  </button>
-                                )}
 
                                 <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
 
@@ -1064,31 +1066,6 @@ export default function QuotationList() {
         <CustomerPoModal
           quotation={customerPoTarget}
           onClose={() => setCustomerPoTarget(null)}
-          onSuccess={() => fetchQuotations()}
-        />
-      )}
-
-      {/* โมดัลบันทึกรับชำระเงิน */}
-      {paymentTarget && (
-        <PaymentActionModal
-          isOpen={true}
-          type="receive"
-          docType="INV"
-          docId={paymentTarget.invoice?.id || paymentTarget.quotation?.id}
-          docNo={paymentTarget.invoice?.invoice_no || paymentTarget.quotation?.quotation_no}
-          contactId={paymentTarget.invoice?.contact_id || null}
-          contactName={paymentTarget.quotation?.customer_name}
-          totalAmount={Number(
-            paymentTarget.invoice?.total_amount ||
-              paymentTarget.quotation?.grand_total ||
-              paymentTarget.quotation?.net_amount ||
-              paymentTarget.quotation?.total_amount ||
-              0
-          )}
-          alreadyPaid={Number(paymentTarget.invoice?.paid_amount || 0)}
-          projectId={paymentTarget.quotation?.project_id}
-          projectName={paymentTarget.quotation?.projects?.project_name}
-          onClose={() => setPaymentTarget(null)}
           onSuccess={() => fetchQuotations()}
         />
       )}

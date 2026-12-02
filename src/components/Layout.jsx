@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate, Link } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate, useNavigationType, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
 import { supabase } from '../lib/supabase'
@@ -16,6 +16,7 @@ import {
   BookOpen,
   ShoppingCart,
   ArrowLeft,
+  ArrowRight,
   Home,
   FileText,
   FileSpreadsheet,
@@ -43,7 +44,24 @@ export default function Layout() {
   const [pendingStoreCount, setPendingStoreCount] = useState(0)
   const location = useLocation()
   const navigate = useNavigate()
+  const navigationType = useNavigationType()
   const items = NAV_ITEMS.filter((i) => i.roles.includes(profile.role))
+
+  // ติดตามลำดับ History เพื่อให้ปุ่ม "ย้อนกลับ / ถัดไป" (กลับไป-กลับมา) ทำงานแม่นยำทั้งระบบ
+  const currentHistIdx = window.history.state?.idx ?? 0
+  const [maxHistIdx, setMaxHistIdx] = useState(currentHistIdx)
+
+  useEffect(() => {
+    const idx = window.history.state?.idx ?? 0
+    if (navigationType === 'PUSH') {
+      setMaxHistIdx(idx)
+    } else {
+      setMaxHistIdx((prev) => Math.max(prev, idx))
+    }
+  }, [location.key, navigationType])
+
+  const canGoBack = currentHistIdx > 0
+  const canGoForward = currentHistIdx < maxHistIdx
 
   // ดึงจำนวนใบสั่งซื้อที่รอตรวจรับเข้าสโตร์ (Pending POs) เพื่อแสดง Badge แจ้งเตือนข้างเมนูสโตร์
   useEffect(() => {
@@ -110,6 +128,31 @@ export default function Layout() {
         return <UserCheck className="h-4 w-4 shrink-0" />
       default:
         return <BookOpen className="h-4 w-4 shrink-0" />
+    }
+  }
+
+  const handleSmartBack = () => {
+    if (canGoBack) {
+      navigate(-1)
+      return
+    }
+    const searchParams = new URLSearchParams(location.search)
+    const fromQt = searchParams.get('from_qt')
+    if (fromQt) {
+      navigate(`/quotations/${fromQt}`)
+      return
+    }
+    if (location.state?.fromQuotationId) {
+      navigate(`/quotations/${location.state.fromQuotationId}`)
+      return
+    }
+    const locInfo = getLocationBreadcrumb(location.pathname, location.search)
+    navigate(locInfo.modulePath || '/')
+  }
+
+  const handleSmartForward = () => {
+    if (canGoForward) {
+      navigate(1)
     }
   }
 
@@ -309,53 +352,104 @@ export default function Layout() {
 
       {/* Main Workspace Area */}
       <main className="min-w-0 flex-1 p-4 md:p-6 lg:p-8 space-y-4">
-        {/* Floating Sticky Breadcrumb Bar */}
-        {location.pathname !== '/' && (
-          <div className="sticky top-2 z-40 flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 px-4 py-2.5 shadow-[0_4px_20px_rgba(0,0,0,0.03)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)] backdrop-blur-md transition-all">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => navigate(-1)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-600 dark:border-amber-500/40 bg-emerald-600 dark:bg-slate-800 hover:bg-emerald-700 dark:hover:bg-slate-700 px-3.5 py-1.5 text-xs font-bold text-white dark:text-amber-400 shadow-xs shadow-emerald-600/20 transition cursor-pointer active:scale-95"
-                title="ย้อนกลับไปหน้าก่อนหน้า (คลิกได้ตลอดเวลา)"
-              >
-                <ArrowLeft className="h-3.5 w-3.5 text-white dark:text-amber-400" />
-                <span>ย้อนกลับ</span>
-              </button>
+        {/* Global Clean Navigation Bar (Modern ERP Design: ปุ่มกลับไป-กลับมา + Breadcrumb เรียบง่าย ไม่รกตา) */}
+        {(location.pathname !== '/' || canGoBack || canGoForward) && (() => {
+          const locInfo = getLocationBreadcrumb(location.pathname, location.search)
+          const searchParams = new URLSearchParams(location.search)
+          const fromQtId = searchParams.get('from_qt') || location.state?.fromQuotationId
+          const fromQtNo = searchParams.get('from_qt_no') || location.state?.fromQuotationNo
+          const isBackDisabled = !canGoBack && !fromQtId && location.pathname === '/'
 
-              <button
-                type="button"
-                onClick={() => navigate('/')}
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200 dark:hover:bg-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 transition shadow-2xs cursor-pointer"
-                title="กลับหน้าหลักแดชบอร์ด"
-              >
-                <Home className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
-                <span>หน้าหลัก</span>
-              </button>
+          return (
+            <div className="sticky top-2 z-40 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 px-3.5 py-2 shadow-xs backdrop-blur-md">
+              <div className="flex items-center gap-2.5 min-w-0">
+                {/* กลุ่มปุ่มกลับไป-กลับมา (Segmented Back / Forward) */}
+                <div className="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 overflow-hidden divide-x divide-slate-200 dark:divide-slate-700 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleSmartBack}
+                    disabled={isBackDisabled}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700/70 disabled:opacity-35 disabled:cursor-not-allowed transition cursor-pointer"
+                    title="ย้อนกลับไปหน้าก่อนหน้า"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">ย้อนกลับ</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSmartForward}
+                    disabled={!canGoForward}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700/70 disabled:opacity-35 disabled:cursor-not-allowed transition cursor-pointer"
+                    title="ไปข้างหน้า"
+                  >
+                    <span className="hidden sm:inline">ถัดไป</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
 
-              {(() => {
-                const locInfo = getLocationBreadcrumb(location.pathname, location.search)
-                return (
-                  <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-50/70 dark:bg-slate-800/90 border border-emerald-100 dark:border-slate-700 text-xs">
+                {/* ปุ่มหน้าหลัก (แสดงเฉพาะเมื่อไม่ได้อยู่หน้า /) */}
+                {location.pathname !== '/' && (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/')}
+                    className="inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 p-1.5 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition cursor-pointer shrink-0"
+                    title="หน้าหลักแดชบอร์ด"
+                  >
+                    <Home className="h-3.5 w-3.5" />
+                  </button>
+                )}
+
+                {/* เส้นทางตำแหน่งปัจจุบัน (Clean Breadcrumb) */}
+                {location.pathname !== '/' ? (
+                  <div className="flex items-center gap-1.5 text-xs min-w-0 truncate">
+                    {fromQtId && (
+                      <>
+                        <Link
+                          to={`/quotations/${fromQtId}`}
+                          className="font-semibold text-amber-700 dark:text-amber-400 hover:underline truncate shrink-0"
+                          title="กลับไปใบเสนอราคาต้นทาง"
+                        >
+                          {fromQtNo || 'ใบเสนอราคา'}
+                        </Link>
+                        <ChevronRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                      </>
+                    )}
                     <Link
                       to={locInfo.modulePath || '/'}
-                      className="font-semibold text-slate-700 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-400 transition hidden md:inline hover:underline"
-                      title={`คลิกเพื่อไปยังหน้าหลักของ ${locInfo.module}`}
+                      className="font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition hidden md:inline hover:underline truncate"
                     >
                       {locInfo.module}
                     </Link>
-                    <ChevronRight className="h-3.5 w-3.5 text-emerald-500/70 dark:text-slate-500 hidden md:inline" />
-                    <span className="font-bold text-emerald-700 dark:text-emerald-400">{locInfo.feature}</span>
+                    <ChevronRight className="h-3.5 w-3.5 text-slate-400 shrink-0 hidden md:inline" />
+                    <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                      {locInfo.feature}
+                    </span>
                   </div>
-                )
-              })()}
-            </div>
+                ) : (
+                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    หน้าหลักแดชบอร์ด
+                  </span>
+                )}
+              </div>
 
-            <div className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 hidden sm:flex items-center">
-              <span>ANVA & CO. ERP</span>
+              <div className="flex items-center gap-2 shrink-0">
+                {fromQtId && (
+                  <Link
+                    to={`/quotations/${fromQtId}`}
+                    className="inline-flex items-center gap-1 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 dark:text-amber-300 transition"
+                    title="กลับไปยังใบเสนอราคางานขายต้นทาง"
+                  >
+                    <ArrowLeft className="h-3 w-3" />
+                    <span>กลับ {fromQtNo || 'ใบเสนอราคา'}</span>
+                  </Link>
+                )}
+                <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500 hidden sm:inline">
+                  ANVA &amp; CO. ERP
+                </span>
+              </div>
             </div>
-          </div>
-        )}
+          )
+        })()}
 
         <Outlet />
       </main>

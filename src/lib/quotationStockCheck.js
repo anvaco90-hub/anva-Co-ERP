@@ -3,6 +3,8 @@ import { isCancelledStatus } from './projectFinancials.js'
 import { buildPurchaseItemsFromQuotation } from './purchasingPricing.js'
 import { getCustomerApprovalDisplay } from './salesFlowUtils.js'
 import { round2 } from './tax.js'
+import { supabase as defaultSupabase } from './supabase.js'
+import { ensureStockIssueAccounting } from './storeAccounting.js'
 
 /**
  * Determine whether purchasing can open PRs / withdraw Store stock for a quotation.
@@ -62,12 +64,35 @@ export function isServiceOrLaborItem(item) {
 }
 
 /**
+ * รวมจำนวนสินค้าที่เคยเบิกออกจากสโตร์ส่งมอบลูกค้าไปแล้ว (อ้างอิงตาม item_id)
+ * ใช้หักลบเพื่อไม่ให้เบิกซ้ำหรือสั่งซื้อเกินยอดขาย
+ */
+export function buildIssuedQtyByItemId(issues = []) {
+  const map = new Map()
+  for (const iss of issues || []) {
+    for (const it of iss?.stock_issue_items || []) {
+      if (!it?.item_id) continue
+      const cur = map.get(it.item_id) || 0
+      map.set(it.item_id, round2(cur + Math.max(0, Number(it.quantity) || 0)))
+    }
+  }
+  return map
+}
+
+/**
  * เทียบรายการใบเสนอราคากับยอดคงเหลือจริงใน `inventory_items.qty_on_hand` รายบรรทัด
+ * หากส่ง `alreadyIssuedQtyByItemId` มาด้วย ระบบจะหักยอดที่เคยเบิกส่งมอบลูกค้าไปแล้วออกก่อน
+ * (เช่น ขาย 5 เบิกไปแล้ว 4 -> ต้องการเพิ่มอีก 1, ถ้าสโตร์มี 0 -> ขาดแค่ 1 ไม่ใช่ 5)
  * @param {Array} quotationItems
  * @param {Array} inventoryItems
+ * @param {Map|Object} alreadyIssuedQtyByItemId
  * @returns {Array}
  */
-export function checkQuotationStock(quotationItems = [], inventoryItems = []) {
+export function checkQuotationStock(
+  quotationItems = [],
+  inventoryItems = [],
+  alreadyIssuedQtyByItemId = new Map()
+) {
   const invById = new Map()
   const invByName = new Map()
 
@@ -78,10 +103,21 @@ export function checkQuotationStock(quotationItems = [], inventoryItems = []) {
     if (key && !invByName.has(key)) invByName.set(key, inv)
   }
 
+  const remainingIssuedById = new Map()
+  if (alreadyIssuedQtyByItemId instanceof Map) {
+    for (const [k, v] of alreadyIssuedQtyByItemId.entries()) {
+      remainingIssuedById.set(k, Math.max(0, Number(v) || 0))
+    }
+  } else if (alreadyIssuedQtyByItemId && typeof alreadyIssuedQtyByItemId === 'object') {
+    for (const [k, v] of Object.entries(alreadyIssuedQtyByItemId)) {
+      remainingIssuedById.set(k, Math.max(0, Number(v) || 0))
+    }
+  }
+
   return (quotationItems || []).map((qItem) => {
     const itemName = String(qItem?.item_name || '').trim()
     const unit = String(qItem?.unit || '').trim()
-    const needed = Math.max(0, round2(Number(qItem?.quantity) || 0))
+    const totalOrdered = Math.max(0, round2(Number(qItem?.quantity) || 0))
     const trackedInvById = qItem?.item_id ? invById.get(qItem.item_id) || null : null
 
     if (!trackedInvById && isServiceOrLaborItem(qItem)) {
@@ -89,7 +125,9 @@ export function checkQuotationStock(quotationItems = [], inventoryItems = []) {
         quotationItemId: qItem?.id || null,
         itemName,
         unit,
-        needed,
+        needed: totalOrdered,
+        totalOrdered,
+        alreadyIssued: 0,
         inStock: null,
         issueQty: 0,
         shortfall: 0,
@@ -107,10 +145,12 @@ export function checkQuotationStock(quotationItems = [], inventoryItems = []) {
         quotationItemId: qItem?.id || null,
         itemName,
         unit,
-        needed,
+        needed: totalOrdered,
+        totalOrdered,
+        alreadyIssued: 0,
         inStock: 0,
         issueQty: 0,
-        shortfall: needed,
+        shortfall: totalOrdered,
         status: 'not_in_inventory',
         itemId: null,
         itemCode: null,
@@ -118,12 +158,19 @@ export function checkQuotationStock(quotationItems = [], inventoryItems = []) {
       }
     }
 
+    const availIssued = Number(remainingIssuedById.get(inv.id) || 0)
+    const alreadyIssued = Math.min(totalOrdered, round2(Math.max(0, availIssued)))
+    if (availIssued > 0) {
+      remainingIssuedById.set(inv.id, round2(Math.max(0, availIssued - alreadyIssued)))
+    }
+
+    const needed = Math.max(0, round2(totalOrdered - alreadyIssued))
     const inStock = Math.max(0, round2(Number(inv.qty_on_hand) || 0))
     const issueQty = round2(Math.min(needed, inStock))
     const shortfall = round2(Math.max(0, needed - inStock))
 
     let status = 'out_of_stock'
-    if (inStock >= needed) {
+    if (needed <= 0 || inStock >= needed) {
       status = 'enough'
     } else if (inStock > 0) {
       status = 'partial'
@@ -134,6 +181,8 @@ export function checkQuotationStock(quotationItems = [], inventoryItems = []) {
       itemName,
       unit,
       needed,
+      totalOrdered,
+      alreadyIssued,
       inStock,
       issueQty,
       shortfall,
@@ -191,9 +240,10 @@ export function buildShortfallPrItems({
   quotationItems = [],
   boqItems = [],
   inventoryItems = [],
+  alreadyIssuedQtyByItemId = new Map(),
   mode = 'cost_baseline',
 }) {
-  const stockRows = checkQuotationStock(quotationItems, inventoryItems)
+  const stockRows = checkQuotationStock(quotationItems, inventoryItems, alreadyIssuedQtyByItemId)
   const shortagePairs = []
 
   ;(quotationItems || []).forEach((qIt, idx) => {
@@ -228,25 +278,38 @@ export function buildShortfallPrItems({
 
 /**
  * สร้างรายการสำหรับหน้าเบิกของ (/store/issue/new) จากยอดที่พร้อมเบิกในคลัง
- * รวมรายการที่มี item_id เดียวกันและคุมจำนวนไม่ให้เกิน qty_on_hand ที่เป็นจำนวนเต็ม
+ * รวมรายการที่มี item_id เดียวกัน, หักยอดที่เคยเบิกไปแล้ว (ป้องกันการเบิกซ้ำ/เบิกเกิน),
+ * และคุมจำนวนไม่ให้เกิน qty_on_hand ที่เป็นจำนวนเต็ม
  */
-export function buildIssuableStockLines(quotationItems = [], inventoryItems = []) {
+export function buildIssuableStockLines(
+  quotationItems = [],
+  inventoryItems = [],
+  alreadyIssuedQtyByItemId = new Map()
+) {
   const stockRows = checkQuotationStock(quotationItems, inventoryItems)
   const aggregated = new Map()
 
   for (const row of stockRows) {
     if (!row?.itemId || !(row.inStock > 0) || !(row.needed > 0)) continue
-    const existing = aggregated.get(row.itemId)
     const maxWholeStock = Math.floor(row.inStock)
     if (maxWholeStock <= 0) continue
 
+    const alreadyIssued = Number(
+      alreadyIssuedQtyByItemId instanceof Map
+        ? alreadyIssuedQtyByItemId.get(row.itemId) || 0
+        : alreadyIssuedQtyByItemId?.[row.itemId] || 0
+    )
+    const remainingNeeded = Math.max(0, round2(row.needed - alreadyIssued))
+    if (remainingNeeded <= 0) continue // เบิกจ่ายส่งมอบครบแล้ว ล็อกไม่ให้เบิกซ้ำ!
+
+    const existing = aggregated.get(row.itemId)
     if (existing) {
-      existing.needed = round2(existing.needed + row.needed)
+      existing.needed = round2(existing.needed + remainingNeeded)
       existing.qty = Math.min(Math.round(existing.needed), maxWholeStock)
     } else {
-      const qty = Math.min(Math.round(row.needed), maxWholeStock)
+      const qty = Math.min(Math.round(remainingNeeded), maxWholeStock)
       if (qty > 0) {
-        aggregated.set(row.itemId, { item_id: row.itemId, needed: row.needed, maxWholeStock, qty })
+        aggregated.set(row.itemId, { item_id: row.itemId, needed: remainingNeeded, maxWholeStock, qty })
       }
     }
   }
@@ -374,5 +437,86 @@ export function summarizeQuotationPrCoverage(shortfallItems = [], existingPrItem
     uncoveredCount: uncoveredItems.length,
     coveredCount,
     getItemCoverage,
+  }
+}
+
+/**
+ * ตัดสต็อกสินค้าจากสโตร์ส่งมอบลูกค้าโดยตรง (งานขาย)
+ * เบิกจ่ายตามยอดที่พร้อมเบิก (หักยอดที่เคยเบิกไปแล้ว) และลงบันทึกบัญชี GL + FIFO Stock Lots ทันที
+ */
+export async function executeQuotationDirectStockIssue({
+  quotation,
+  quotationItems = [],
+  inventoryItems = [],
+  alreadyIssuedQtyByItemId = new Map(),
+  actor = null,
+  client = defaultSupabase,
+}) {
+  if (!quotation?.id) throw new Error('ไม่พบข้อมูลใบเสนอราคา')
+
+  const lines = buildIssuableStockLines(quotationItems, inventoryItems, alreadyIssuedQtyByItemId)
+  if (!lines || lines.length === 0) {
+    return {
+      ok: false,
+      reason: 'no_issuable_lines',
+      message: 'ไม่มีสินค้าที่พร้อมเบิกตัดสต็อกในสโตร์ (อาจส่งมอบครบแล้วหรือสต็อกเป็น 0)',
+      lineCount: 0,
+      totalQty: 0,
+    }
+  }
+
+  const payload = lines.map((l) => ({
+    item_id: l.item_id,
+    quantity: Math.max(1, Math.round(Number(l.quantity) || 0)),
+  }))
+
+  const cust = String(quotation.customer_name || 'ลูกค้า').trim()
+  const targetSummary = `งานขายส่งมอบลูกค้า (${cust})${quotation.quotation_no ? ` [QT: ${quotation.quotation_no}]` : ''}`
+  const formattedNotes = `[ปลายทาง: ${targetSummary} | เหตุผล: ขายสินค้า / ส่งมอบให้ลูกค้า] เบิกจ่ายสินค้าส่งมอบลูกค้าตามใบเสนอราคา ${quotation.quotation_no || ''}`.trim()
+
+  const { data: rpcIssueId, error: rpcErr } = await client.rpc('confirm_stock_issue', {
+    p_project_id: quotation.project_id || null,
+    p_items: payload,
+    p_notes: formattedNotes,
+    p_issue_target: 'customer',
+    p_issue_reason: 'ขายสินค้า / ส่งมอบให้ลูกค้า',
+    p_target_location: cust || null,
+  })
+
+  let createdIssueId = rpcIssueId || null
+  if (rpcErr) {
+    const { data: fbIssueId, error: fbErr } = await client.rpc('confirm_stock_issue', {
+      p_project_id: quotation.project_id || null,
+      p_items: payload,
+      p_notes: formattedNotes,
+    })
+    if (fbErr) throw new Error(fbErr.message || rpcErr.message)
+    createdIssueId = fbIssueId || null
+  }
+
+  // Ensure GL Accounting
+  const byId = {}
+  for (const it of inventoryItems || []) {
+    if (it?.id) byId[it.id] = it
+  }
+  await ensureStockIssueAccounting(
+    {
+      issueId: createdIssueId,
+      projectId: quotation.project_id || null,
+      issueTarget: 'customer',
+      lines: payload,
+      itemsMap: byId,
+      userId: actor?.id || null,
+    },
+    client
+  ).catch((accErr) => console.warn('ensureStockIssueAccounting notice:', accErr))
+
+  const totalQty = payload.reduce((sum, l) => sum + l.quantity, 0)
+  return {
+    ok: true,
+    issueId: createdIssueId,
+    lineCount: payload.length,
+    totalQty,
+    message: `เบิกจ่ายตัดสต็อกส่งมอบลูกค้าเรียบร้อยแล้ว (${payload.length} รายการ, รวม ${totalQty} ชิ้น)`,
   }
 }

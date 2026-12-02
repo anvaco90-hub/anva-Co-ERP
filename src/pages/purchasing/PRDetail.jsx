@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { PR_STATUS, canCreatePurchasing, formatDateTimeParts } from '../../lib/purchasing'
@@ -37,10 +37,13 @@ export default function PRDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const location = useLocation()
   const { profile } = useAuth()
   const canEdit = canCreatePurchasing(profile?.role)
 
   const [pr, setPr] = useState(null)
+  const originQuotationId = searchParams.get('from_qt') || location.state?.fromQuotationId || pr?.quotation_id
+  const originQuotationNo = searchParams.get('from_qt_no') || location.state?.fromQuotationNo || pr?.sales_quotation_no
   const [items, setItems] = useState([])
   const [pos, setPos] = useState([])
   const [showPrPdf, setShowPrPdf] = useState(false)
@@ -157,14 +160,16 @@ export default function PRDetail() {
 
         {/* 0. แถบนำทางด้านบน & สลับมุมมอง */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link
-            to="/purchasing?tab=pr"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-2xs transition"
-            title="กลับไปรายการใบขอซื้อ"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>กลับรายการใบขอซื้อ (PR)</span>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/purchasing?tab=pr"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition"
+              title="กลับไปรายการใบขอซื้อ"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>รายการใบขอซื้อ (PR)</span>
+            </Link>
+          </div>
 
           <div className="flex items-center bg-slate-200/70 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-300/70 dark:border-slate-700 text-xs">
             <button
@@ -192,26 +197,26 @@ export default function PRDetail() {
           </div>
         </div>
 
-        {/* 1. แบนเนอร์หัวเอกสารระดับบริหาร (#0f172a สไตล์เดียวกับ QuotationDetail & PODetail) */}
-        <div className="rounded-2xl border border-slate-800 bg-[#0f172a] p-5 text-white shadow-sm space-y-4">
+        {/* 1. Header Card (Modern ERP Clean Design) */}
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 text-slate-900 dark:text-slate-100 shadow-xs space-y-4">
           <div className="flex flex-col xl:flex-row xl:items-start xl:justify-between gap-4">
             {/* ซ้าย: ไอคอน + ป้ายสถานะ + เลขที่เอกสาร */}
             <div className="flex items-start gap-3.5 min-w-0">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-500/15 border border-sky-400/20 text-sky-400 shrink-0 mt-0.5">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 shrink-0 mt-0.5">
                 <FileText className="h-5 w-5" />
               </div>
 
               <div className="min-w-0 space-y-1.5">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[10px] font-mono uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/25 font-bold whitespace-nowrap">
-                    PURCHASE REQUISITION
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                    ใบขอซื้อ (PR)
                   </span>
                   <StatusBadge status={pr.status} />
                   {activePos.map((p) => (
                     <Link
                       key={p.id}
                       to={`/purchasing/po/${p.id}`}
-                      className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-bold rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 hover:underline whitespace-nowrap"
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-medium rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:underline whitespace-nowrap"
                     >
                       <ShoppingCart className="h-3 w-3" />
                       <span>PO: {p.po_no}</span>
@@ -220,15 +225,15 @@ export default function PRDetail() {
                 </div>
 
                 <div className="flex flex-wrap items-baseline gap-3">
-                  <h1 className="text-2xl font-black tracking-tight text-white font-mono whitespace-nowrap">
+                  <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
                     {pr.pr_no}
                   </h1>
-                  <span className="font-mono text-sm font-bold text-emerald-300">
+                  <span className="font-sans text-base font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
                     ฿{baht(totalEstimatedAmount)} บาท
                   </span>
                 </div>
 
-                <p className="text-xs text-slate-400 truncate">
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                   ใบขอซื้อพัสดุและอุปกรณ์โครงการวิศวกรรม · {items.length} รายการ ({thaiBahtText(totalEstimatedAmount)})
                 </p>
               </div>
@@ -239,7 +244,7 @@ export default function PRDetail() {
               {activePos.length > 0 && (
                 <Link
                   to={`/purchasing/po/${activePos[0].id}`}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 h-9 px-3.5 text-xs font-bold transition shadow-xs"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 h-9 px-3.5 text-xs font-semibold transition shadow-2xs"
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
                   <span>
@@ -252,10 +257,10 @@ export default function PRDetail() {
               {canEdit && pr.status !== 'cancelled' && (
                 <Link
                   to={`/purchasing/po/new?pr=${pr.id}`}
-                  className={`inline-flex items-center gap-1.5 rounded-xl h-9 px-3.5 text-xs transition shadow-xs ${
+                  className={`inline-flex items-center gap-1.5 rounded-xl h-9 px-3.5 text-xs font-semibold transition shadow-2xs ${
                     activePos.length > 0
-                      ? 'border border-amber-400/40 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 font-bold'
-                      : 'bg-amber-400 hover:bg-amber-300 text-slate-950 font-black'
+                      ? 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
+                      : 'bg-emerald-600 hover:bg-emerald-700 text-white'
                   }`}
                 >
                   <ShoppingCart className="h-3.5 w-3.5" />
@@ -266,7 +271,7 @@ export default function PRDetail() {
               <button
                 type="button"
                 onClick={() => setShowPrPdf(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/30 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 h-9 px-3.5 text-xs font-bold shadow-xs transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 h-9 px-3.5 text-xs font-medium shadow-2xs transition cursor-pointer"
               >
                 <Printer className="h-3.5 w-3.5" />
                 <span>พิมพ์ใบขอซื้อ (PDF)</span>
@@ -275,7 +280,7 @@ export default function PRDetail() {
               {canEdit && pr.status !== 'cancelled' && (
                 <Link
                   to={`/purchasing/pr/${pr.id}/edit`}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/90 hover:bg-slate-700 h-9 px-3 text-xs font-bold text-slate-200 hover:text-white transition shadow-xs"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 h-9 px-3 text-xs font-medium text-slate-700 dark:text-slate-200 transition shadow-2xs"
                 >
                   <Edit3 className="h-3.5 w-3.5" />
                   <span>แก้ไข</span>
@@ -287,10 +292,10 @@ export default function PRDetail() {
                   <button
                     type="button"
                     onClick={() => setShowMoreMenu((prev) => !prev)}
-                    className={`inline-flex items-center justify-center rounded-xl border h-9 w-9 text-xs transition cursor-pointer shadow-xs ${
+                    className={`inline-flex items-center justify-center rounded-xl border h-9 w-9 text-xs transition cursor-pointer shadow-2xs ${
                       showMoreMenu
-                        ? 'border-sky-400 bg-sky-500/20 text-sky-300'
-                        : 'border-slate-700 bg-slate-800/90 hover:bg-slate-700 text-slate-300'
+                        ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300'
                     }`}
                     title="ตัวเลือกเพิ่มเติม"
                   >
@@ -298,19 +303,19 @@ export default function PRDetail() {
                   </button>
 
                   {showMoreMenu && (
-                    <div className="absolute right-0 mt-2 w-48 rounded-xl border border-slate-700 bg-slate-800 py-1.5 text-xs shadow-xl z-50 animate-in fade-in zoom-in-95">
+                    <div className="absolute right-0 mt-2 w-48 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 py-1.5 text-xs shadow-lg z-50 animate-in fade-in zoom-in-95">
                       <button
                         type="button"
                         onClick={() => {
                           setShowMoreMenu(false)
                           setViewStyle((v) => (v === 'portal' ? 'paper' : 'portal'))
                         }}
-                        className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-slate-200 hover:bg-slate-700/80 transition cursor-pointer"
+                        className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/80 transition cursor-pointer"
                       >
-                        <FileText className="h-3.5 w-3.5 text-sky-400" />
+                        <FileText className="h-3.5 w-3.5 text-slate-500" />
                         <span>{viewStyle === 'portal' ? 'สลับเป็นรายงาน A4' : 'สลับเป็นมุมมองระบบ'}</span>
                       </button>
-                      <div className="my-1 border-t border-slate-700/70" />
+                      <div className="my-1 border-t border-slate-100 dark:border-slate-700" />
                       <button
                         type="button"
                         onClick={() => {
@@ -318,9 +323,9 @@ export default function PRDetail() {
                           remove()
                         }}
                         disabled={deleting}
-                        className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-rose-400 hover:bg-rose-500/15 transition cursor-pointer font-bold"
+                        className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15 transition cursor-pointer font-semibold"
                       >
-                        <Trash2 className="h-3.5 w-3.5 text-rose-400" />
+                        <Trash2 className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
                         <span>{deleting ? 'กำลังลบ...' : 'ลบใบขอซื้อ'}</span>
                       </button>
                     </div>
@@ -331,27 +336,27 @@ export default function PRDetail() {
           </div>
 
           {/* ชั้นที่ 2: แถบข้อมูลสรุปอ้างอิงเต็มความกว้าง */}
-          <div className="pt-3 border-t border-slate-800/80 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-300">
+          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-600 dark:text-slate-400">
             <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-              <Calendar className="h-3.5 w-3.5 text-sky-400 shrink-0" />
-              <span>วันที่ขอซื้อ: <strong className="text-white font-mono">{formatThaiDate(pr.request_date)}</strong></span>
+              <Calendar className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+              <span>วันที่ขอซื้อ: <strong className="text-slate-900 dark:text-white tabular-nums">{formatThaiDate(pr.request_date)}</strong></span>
             </span>
 
             <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-              <Store className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-              <span>ผู้ขายแนะนำ: <strong className="text-white">{pr.suggested_vendor || 'ฝ่ายจัดซื้อเทียบราคา'}</strong></span>
+              <Store className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+              <span>ผู้ขายแนะนำ: <strong className="text-slate-900 dark:text-white">{pr.suggested_vendor || 'ฝ่ายจัดซื้อเทียบราคา'}</strong></span>
             </span>
 
             {pr.customer_name && (
               <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-                <Building2 className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-                <span>ลูกค้า: <strong className="text-white">{pr.customer_name}</strong></span>
+                <Building2 className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                <span>ลูกค้า: <strong className="text-slate-900 dark:text-white">{pr.customer_name}</strong></span>
               </span>
             )}
 
             <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-              <FolderGit2 className="h-3.5 w-3.5 text-purple-400 shrink-0" />
-              <span>โครงการ: <strong className="text-sky-300">{projectName}</strong></span>
+              <FolderGit2 className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+              <span>โครงการ: <strong className="text-slate-900 dark:text-white">{projectName}</strong></span>
             </span>
 
             {(() => {
@@ -359,18 +364,18 @@ export default function PRDetail() {
               if (!sourceQt.quotationId && !sourceQt.quotationNo) return null
               return (
                 <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-                  <FileText className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                  <FileText className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   {sourceQt.quotationId ? (
                     <Link
                       to={`/quotations/${sourceQt.quotationId}`}
-                      className="text-amber-300 hover:text-amber-200 font-mono font-bold hover:underline inline-flex items-center gap-1"
+                      className="text-emerald-700 dark:text-emerald-400 font-semibold tabular-nums hover:underline inline-flex items-center gap-1"
                     >
                       <span>อ้างอิง QT: {sourceQt.quotationNo || 'เปิดดูใบเสนอราคา'}</span>
                       <ExternalLink className="h-3 w-3" />
                     </Link>
                   ) : (
                     <span>
-                      อ้างอิง QT: <strong className="text-amber-300 font-mono">{sourceQt.quotationNo}</strong>
+                      อ้างอิง QT: <strong className="text-slate-900 dark:text-white tabular-nums">{sourceQt.quotationNo}</strong>
                     </span>
                   )}
                 </span>
@@ -716,8 +721,8 @@ export default function PRDetail() {
                         <td className="py-2 px-3 font-semibold border-r border-slate-200">{it.item_name}</td>
                         <td className="py-2 px-3 text-right font-mono font-bold border-r border-slate-200">{it.quantity}</td>
                         <td className="py-2 px-3 border-r border-slate-200">{it.unit}</td>
-                        <td className="py-2 px-3 text-right font-mono border-r border-slate-200">฿{baht(it.estimated_price)}</td>
-                        <td className="py-2 px-3 text-right font-mono font-bold">฿{baht(lineTotal)}</td>
+                        <td className="py-2 px-3 text-right font-sans tabular-nums border-r border-slate-200">฿{baht(it.estimated_price)}</td>
+                        <td className="py-2 px-3 text-right font-sans tabular-nums font-bold">฿{baht(lineTotal)}</td>
                       </tr>
                     )
                   })}

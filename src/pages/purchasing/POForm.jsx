@@ -15,6 +15,12 @@ import { baht } from '../../lib/projects'
 import { calculateTaxBreakdown, inferPoTaxType, inferQuotationTaxType } from '../../lib/tax'
 import { buildPurchaseItemsFromQuotation, computeRemainingPrItems } from '../../lib/purchasingPricing'
 import { extractPrSourceQuotation } from '../../lib/salesFlowUtils'
+import { fetchQuotationLinkedDocs } from '../../lib/salesBilling'
+import {
+  buildIssuedQtyByItemId,
+  buildShortfallPrItems,
+  summarizeQuotationPrCoverage,
+} from '../../lib/quotationStockCheck'
 import { uploadQuotationFile, openFile } from '../../lib/files'
 import ItemsEditor from './ItemsEditor'
 import ItemProjectUsageModal from '../../components/ItemProjectUsageModal'
@@ -87,6 +93,7 @@ export default function POForm() {
   const [salesQuotationId, setSalesQuotationId] = useState('')
   const [salesQuotationNo, setSalesQuotationNo] = useState('')
   const [quotationPricingMeta, setQuotationPricingMeta] = useState(null)
+  const [quotationNotice, setQuotationNotice] = useState('')
   const [poPriceMode, setPoPriceMode] = useState('cost_baseline') // 'cost_baseline' | 'selling_ref'
   const [taxType, setTaxType] = useState('vat_excluded') // 'vat_excluded' (ราคาแยกภาษี +7% มาตรฐานจัดซื้อ) | 'vat_included' | 'vat_exempt'
   const [whtRate, setWhtRate] = useState('0') // '0' | '1' | '2' | '3' | '5'
@@ -155,7 +162,7 @@ export default function POForm() {
       Promise.all([
         supabase.from('quotations').select('*, projects(id, project_code, project_name)').eq('id', qId).single(),
         supabase.from('quotation_items').select('*').eq('quotation_id', qId),
-        supabase.from('inventory_items').select('id, item_code, item_name, unit, avg_unit_cost'),
+        supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost'),
       ]).then(async ([qRes, itemsRes, invRes]) => {
         const qt = qRes.data
         const qItems = itemsRes.data || []
@@ -186,22 +193,65 @@ export default function POForm() {
           }
         }
 
+        // ดึงประวัติการเบิกสโตร์ + PO/PR เดิมของใบเสนอราคานี้ เพื่อไม่ให้สั่งซื้อเกินหรือซ้ำ
+        let alreadyIssuedQtyByItemId = new Map()
+        let existingOrderedItems = []
+        if (qt?.id) {
+          try {
+            const linked = await fetchQuotationLinkedDocs(qt)
+            alreadyIssuedQtyByItemId = buildIssuedQtyByItemId(linked.issues || [])
+            const activePos = (linked.pos || []).filter(
+              (p) => p && !['cancelled', 'ยกเลิก'].includes(String(p.status || '').trim().toLowerCase())
+            )
+            const poPrIds = new Set(activePos.map((po) => po.pr_id).filter(Boolean))
+            const activePrs = (linked.prs || []).filter(
+              (p) =>
+                p &&
+                !['cancelled', 'ยกเลิก'].includes(String(p.status || '').trim().toLowerCase()) &&
+                !poPrIds.has(p.id)
+            )
+            existingOrderedItems = [
+              ...activePos.flatMap((po) =>
+                (po.purchase_order_items || []).map((pi) => ({ ...pi, pr_no: po.po_no }))
+              ),
+              ...activePrs.flatMap((pr) =>
+                (pr.purchase_requisition_items || []).map((pi) => ({ ...pi, pr_no: pr.pr_no }))
+              ),
+            ]
+          } catch (e) {
+            console.warn('POForm check linked docs notice:', e)
+          }
+        }
+
         const meta = {
           quotation: qt || {},
           quotationItems: qItems,
           boqItems,
           inventoryItems: invItems,
+          alreadyIssuedQtyByItemId,
+          existingOrderedItems,
         }
         setQuotationPricingMeta(meta)
         setPoPriceMode('cost_baseline')
 
-        if (qItems.length > 0) {
-          setItems(
-            buildPurchaseItemsFromQuotation({
-              ...meta,
-              mode: 'cost_baseline',
-            })
-          )
+        // ตรวจสอบสต็อกในคลัง + ยอดที่เบิกแล้ว เพื่อดึงเฉพาะส่วนที่ขาดจริง (เช่น ขาย 5 มี 4 -> สั่งแค่ 1)
+        const shortfallItems = buildShortfallPrItems({
+          ...meta,
+          mode: 'cost_baseline',
+        })
+
+        const coverage = summarizeQuotationPrCoverage(shortfallItems, existingOrderedItems)
+        const finalItems = coverage.uncoveredItems
+
+        if (finalItems.length > 0) {
+          setItems(finalItems)
+          setQuotationNotice(`ดึงเฉพาะสินค้าส่วนที่ขาดจากสต็อกสโตร์ (${finalItems.length} รายการ) เพื่อไม่ให้สั่งซื้อเกิน`)
+        } else if (shortfallItems.length === 0) {
+          setItems([{ ...EMPTY_ITEM }])
+          setQuotationNotice('สินค้าตามใบเสนอราคานี้มีสต็อกในสโตร์ครบถ้วนแล้ว ไม่ต้องสั่งซื้อเพิ่ม (สามารถเบิกจ่ายส่งมอบลูกค้าได้ทันที)')
+        } else {
+          setItems([{ ...EMPTY_ITEM }])
+          setQuotationNotice('สินค้าส่วนที่ขาดได้รับการเปิดสั่งซื้อ (PO) ครบถ้วนแล้ว ระบบล็อกไม่ให้สั่งซื้อซ้ำ')
         }
       })
     }
@@ -749,7 +799,12 @@ export default function POForm() {
 
         if (newId) {
           await applyExtraFields(newId)
-          navigate(`/purchasing/po/${newId}`)
+          const qtBackId = params.get('from_qt') || salesQuotationId
+          const qtBackNo = params.get('from_qt_no') || salesQuotationNo
+          const suffix = qtBackId
+            ? `?from_qt=${encodeURIComponent(qtBackId)}${qtBackNo ? `&from_qt_no=${encodeURIComponent(qtBackNo)}` : ''}`
+            : ''
+          navigate(`/purchasing/po/${newId}${suffix}`)
         } else {
           throw new Error('ไม่สามารถสร้างรหัสใบสั่งซื้อ (PO) ได้')
         }
@@ -865,13 +920,13 @@ export default function POForm() {
 
       {/* แถบนำทางและหัวเรื่องหน้าฟอร์ม */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <Link
             to="/purchasing?tab=po"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-2xs transition"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>กลับรายการ PO</span>
+            <span>รายการ PO</span>
           </Link>
           <h2 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
             {id
@@ -886,27 +941,27 @@ export default function POForm() {
       {/* กรอบเอกสาร PO รูปแบบเป็นขั้นตอนชัดเจน */}
       <div className="space-y-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-7 shadow-sm">
         {/* ส่วนหัวเอกสาร (Masthead) */}
-        <div className="rounded-xl bg-[#0f172a] text-white px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-slate-900 dark:text-white px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <span className="text-base font-black tracking-tight text-white">ANVA &amp; CO., LTD.</span>
-              <span className="rounded bg-sky-500/20 border border-sky-400/30 text-sky-300 px-2 py-0.5 text-[10px] font-bold">
+              <span className="text-base font-black tracking-tight text-slate-900 dark:text-white">ANVA &amp; CO., LTD.</span>
+              <span className="rounded-md bg-sky-50 dark:bg-sky-900/30 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 px-2 py-0.5 text-[10px] font-bold">
                 สำนักงานใหญ่
               </span>
             </div>
-            <p className="text-xs text-slate-300">
+            <p className="text-xs text-slate-600 dark:text-slate-300">
               บริษัท อันวาแอนด์โค จำกัด · ผู้ดำเนินการสั่งซื้อ:{' '}
-              <b className="text-white">{buyerName || profile?.full_name || 'ฝ่ายจัดซื้อ'}</b>
+              <b className="text-slate-900 dark:text-white">{buyerName || profile?.full_name || 'ฝ่ายจัดซื้อ'}</b>
             </p>
           </div>
 
-          <div className="sm:text-right border-t sm:border-t-0 sm:border-l border-slate-700/80 pt-3 sm:pt-0 sm:pl-5">
-            <div className="text-[11px] font-semibold text-sky-300">ใบสั่งซื้อ / Purchase Order</div>
-            <div className="font-mono text-lg font-black text-white mt-0.5">
+          <div className="sm:text-right border-t sm:border-t-0 sm:border-l border-slate-200 dark:border-slate-700 pt-3 sm:pt-0 sm:pl-5">
+            <div className="text-[11px] font-semibold text-sky-700 dark:text-sky-300">ใบสั่งซื้อ / Purchase Order</div>
+            <div className="font-mono text-lg font-black text-slate-900 dark:text-white mt-0.5">
               {po?.po_no || 'PO2026-XXXX (สร้างอัตโนมัติ)'}
             </div>
-            <div className="text-[11px] text-slate-400">
-              วันที่เอกสาร: <span className="font-mono text-slate-200">{new Date().toLocaleDateString('th-TH')}</span>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              วันที่เอกสาร: <span className="font-mono text-slate-700 dark:text-slate-200">{new Date().toLocaleDateString('th-TH')}</span>
             </div>
           </div>
         </div>
@@ -1250,12 +1305,15 @@ export default function POForm() {
                       type="button"
                       onClick={() => {
                         setPoPriceMode('cost_baseline')
-                        setItems(
-                          buildPurchaseItemsFromQuotation({
-                            ...quotationPricingMeta,
-                            mode: 'cost_baseline',
-                          })
-                        )
+                        const nextShortfall = buildShortfallPrItems({
+                          ...quotationPricingMeta,
+                          mode: 'cost_baseline',
+                        })
+                        const nextUncovered = summarizeQuotationPrCoverage(
+                          nextShortfall,
+                          quotationPricingMeta.existingOrderedItems || []
+                        ).uncoveredItems
+                        if (nextUncovered.length > 0) setItems(nextUncovered)
                       }}
                       className={`rounded px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${poPriceMode === 'cost_baseline' ? 'bg-emerald-700 text-white' : 'text-emerald-800 hover:bg-emerald-50'
                         }`}
@@ -1266,12 +1324,15 @@ export default function POForm() {
                       type="button"
                       onClick={() => {
                         setPoPriceMode('selling_ref')
-                        setItems(
-                          buildPurchaseItemsFromQuotation({
-                            ...quotationPricingMeta,
-                            mode: 'selling_ref',
-                          })
-                        )
+                        const nextShortfall = buildShortfallPrItems({
+                          ...quotationPricingMeta,
+                          mode: 'selling_ref',
+                        })
+                        const nextUncovered = summarizeQuotationPrCoverage(
+                          nextShortfall,
+                          quotationPricingMeta.existingOrderedItems || []
+                        ).uncoveredItems
+                        if (nextUncovered.length > 0) setItems(nextUncovered)
                       }}
                       className={`rounded px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${poPriceMode === 'selling_ref' ? 'bg-sky-700 text-white' : 'text-sky-700 hover:bg-sky-50'
                         }`}
@@ -1284,6 +1345,13 @@ export default function POForm() {
               <p className="text-[11px] text-emerald-800/80 dark:text-emerald-300/80">
                 ระบุหรือปรับราคาซื้อจริงที่ตกลงกับร้านค้าในตารางด้านล่าง
               </p>
+            </div>
+          )}
+
+          {quotationNotice && (
+            <div className="rounded-xl border border-sky-300 dark:border-sky-800 bg-sky-50/80 dark:bg-sky-950/40 p-3 text-xs text-sky-900 dark:text-sky-200 flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-sky-600 shrink-0" />
+              <span className="font-medium">{quotationNotice}</span>
             </div>
           )}
 
@@ -1320,9 +1388,14 @@ export default function POForm() {
               {/* รูปแบบและเงื่อนไขการชำระเงิน (จัดซื้อกำหนดวิธีจ่าย ไม่ใช่หน้าตัดจ่ายเงินจริง) */}
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 p-4 space-y-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 dark:border-slate-700 pb-2">
-                  <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                    รูปแบบและเงื่อนไขการชำระเงิน (ว่าจะชำระอย่างไร)
-                  </span>
+                  <div>
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-100 block">
+                      รูปแบบและเงื่อนไขทางการค้า (ตกลงกับร้านค้า)
+                    </span>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                      * จัดซื้อกำหนดเงื่อนไขการค้าเท่านั้น — การจ่ายเงินจริงดำเนินการโดย «ฝ่ายบัญชีและการเงิน»
+                    </span>
+                  </div>
                   <div className="flex items-center gap-1 bg-white dark:bg-slate-900 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px]">
                     <button
                       type="button"

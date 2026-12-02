@@ -1,17 +1,17 @@
-import { supabase as defaultSupabase } from './supabase'
+import { supabase as defaultSupabase } from './supabase.js'
 import {
   fetchUnifiedCustomers,
   ensureLegacyCustomerId,
   ensureContactIdForEntity,
-} from './contactsSync'
-import { normalizeName, normalizeTaxId } from './contactsUtils'
-import { isCancelledStatus } from './projectFinancials'
+} from './contactsSync.js'
+import { normalizeName, normalizeTaxId } from './contactsUtils.js'
+import { isCancelledStatus } from './projectFinancials.js'
 import {
   buildQuotationPoQuerySpecs,
   buildQuotationPrQuerySpecs,
   buildQuotationIssueQuerySpecs,
   buildSalesInvoicePayload,
-} from './salesFlowUtils'
+} from './salesFlowUtils.js'
 
 function generateInvoiceNo(issueDate) {
   const ym = String(issueDate || new Date().toISOString().split('T')[0])
@@ -255,7 +255,7 @@ export async function fetchQuotationLinkedDocs(quotation, client = defaultSupaba
       if (poIds.length > 0) {
         const itemsRes = await client
           .from('purchase_order_items')
-          .select('id, po_id, quantity, qty_received, unit_price')
+          .select('id, po_id, item_name, unit, quantity, qty_received, unit_price')
           .in('po_id', poIds)
         if (!itemsRes.error && Array.isArray(itemsRes.data)) {
           const itemsByPo = new Map()
@@ -275,10 +275,37 @@ export async function fetchQuotationLinkedDocs(quotation, client = defaultSupaba
     }
   }
 
+  let enrichedIssues = issuesList
+  if (issuesList && issuesList.length > 0) {
+    try {
+      const issueIds = issuesList.map((iss) => iss.id).filter(Boolean)
+      if (issueIds.length > 0) {
+        const { data: issueItems } = await client
+          .from('stock_issue_items')
+          .select('id, issue_id, item_id, quantity, unit_cost')
+          .in('issue_id', issueIds)
+        if (issueItems && Array.isArray(issueItems)) {
+          const itemsByIssue = new Map()
+          for (const row of issueItems) {
+            const list = itemsByIssue.get(row.issue_id) || []
+            list.push(row)
+            itemsByIssue.set(row.issue_id, list)
+          }
+          enrichedIssues = issuesList.map((iss) => ({
+            ...iss,
+            stock_issue_items: itemsByIssue.get(iss.id) || [],
+          }))
+        }
+      }
+    } catch {
+      // keep safe issuesList
+    }
+  }
+
   return {
     invoices: invRes.error ? [] : invRes.data || [],
     pos: posList,
     prs: enrichedPrs,
-    issues: issuesList,
+    issues: enrichedIssues,
   }
 }

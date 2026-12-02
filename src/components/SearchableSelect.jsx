@@ -7,7 +7,7 @@ import { Search, X, ChevronDown, Check, Plus } from 'lucide-react'
  * และรองรับการพิมพ์ค่าใหม่เอง (allowCustom)
  */
 export default function SearchableSelect({
-  options = [], // [{ value, label, subLabel, badge, keywords }]
+  options = [], // [{ value, label, subLabel, badge, keywords }] or ['string', ...]
   value = '',
   onChange,
   onCustomChange,
@@ -18,19 +18,59 @@ export default function SearchableSelect({
   disabled = false,
   icon: Icon = null,
   className = '',
+  size = 'md', // 'sm' | 'md'
+  placement = 'auto', // 'auto' | 'top' | 'bottom'
   emptyActionLabel = '',
   onEmptyAction = null,
 }) {
   const [isOpen, setIsOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [highlightedIndex, setHighlightedIndex] = useState(0)
+  const [dropUp, setDropUp] = useState(false)
+  const [alignRight, setAlignRight] = useState(false)
   const containerRef = useRef(null)
   const inputRef = useRef(null)
 
+  // ตรวจจับตำแหน่งเพื่อเปิด Dropdown ขึ้นด้านบน (Dropup) และชิดขวาอัตโนมัติเมื่ออยู่ใกล้ขอบขวาของหน้าจอ
+  useEffect(() => {
+    if (isOpen && containerRef.current) {
+      const rect = containerRef.current.getBoundingClientRect()
+      const estWidth = Math.max(rect.width, window.innerWidth >= 768 ? 400 : rect.width)
+      setAlignRight(rect.left + estWidth > window.innerWidth - 16)
+
+      if (placement === 'top') {
+        setDropUp(true)
+        return
+      }
+      if (placement === 'bottom') {
+        setDropUp(false)
+        return
+      }
+      const spaceBelow = window.innerHeight - rect.bottom
+      const spaceAbove = rect.top
+      if (spaceBelow < 320 && spaceAbove > 180) {
+        setDropUp(true)
+      } else {
+        setDropUp(false)
+      }
+    }
+  }, [isOpen, placement])
+
+  // Normalize options to support both [{value, label}] and simple ['string'] arrays
+  const normalizedOptions = useMemo(() => {
+    return (options || []).map((opt) => {
+      if (opt == null) return { value: '', label: '-' }
+      if (typeof opt === 'string' || typeof opt === 'number') {
+        return { value: String(opt), label: String(opt) }
+      }
+      return opt
+    })
+  }, [options])
+
   // หารายการที่ตรงกับ value ปัจจุบัน
   const selectedOption = useMemo(() => {
-    return options.find((opt) => String(opt.value) === String(value))
-  }, [options, value])
+    return normalizedOptions.find((opt) => String(opt.value ?? '') === String(value ?? ''))
+  }, [normalizedOptions, value])
 
   // ปิด dropdown เมื่อคลิกข้างนอก
   useEffect(() => {
@@ -46,16 +86,16 @@ export default function SearchableSelect({
 
   // กรองรายการตาม query
   const filteredOptions = useMemo(() => {
-    if (!query.trim()) return options
+    if (!query.trim()) return normalizedOptions
     const q = query.toLowerCase().trim()
-    return options.filter((opt) => {
+    return normalizedOptions.filter((opt) => {
       const matchLabel = String(opt.label || '').toLowerCase().includes(q)
       const matchSub = String(opt.subLabel || '').toLowerCase().includes(q)
       const matchBadge = String(opt.badge || '').toLowerCase().includes(q)
       const matchKeywords = String(opt.keywords || '').toLowerCase().includes(q)
       return matchLabel || matchSub || matchBadge || matchKeywords
     })
-  }, [options, query])
+  }, [normalizedOptions, query])
 
   // รีเซ็ต highlight index เมื่อผลการค้นหาเปลี่ยน
   useEffect(() => {
@@ -153,8 +193,14 @@ export default function SearchableSelect({
               ref={inputRef}
               type="text"
               disabled={disabled}
-              className="w-full bg-transparent px-3 py-2 text-xs sm:text-sm text-steel-900 dark:text-slate-100 placeholder:text-steel-400 dark:placeholder:text-slate-500 focus:outline-none"
-              placeholder={selectedOption ? `เดิม: ${selectedOption.label}` : placeholder}
+              className={`w-full bg-transparent focus:outline-none placeholder:text-steel-400 dark:placeholder:text-slate-500 text-steel-900 dark:text-slate-100 ${
+                size === 'sm' ? 'px-2 py-1.5 text-xs' : 'px-3 py-2 text-xs sm:text-sm'
+              }`}
+              placeholder={
+                selectedOption && selectedOption.label && String(selectedOption.label).toLowerCase() !== 'null'
+                  ? `ค้นหา (เลือกอยู่: ${selectedOption.badge ? `${selectedOption.badge} · ` : ''}${selectedOption.label})`
+                  : placeholder
+              }
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value)
@@ -173,20 +219,24 @@ export default function SearchableSelect({
                   setTimeout(() => inputRef.current?.focus(), 50)
                 }
               }}
-              className="w-full cursor-pointer px-3 py-2 flex items-center justify-between min-w-0"
+              className={`w-full cursor-pointer flex items-center justify-between min-w-0 ${
+                size === 'sm' ? 'px-2 py-1.5' : 'px-3 py-2'
+              }`}
             >
               {selectedOption ? (
                 <div className="flex items-center gap-1.5 min-w-0 pr-1">
                   {selectedOption.badge && (
-                    <span className="font-mono text-[11px] font-bold text-sky-800 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/70 border border-sky-200 dark:border-sky-800 px-1.5 py-0.2 rounded shrink-0">
+                    <span className="font-mono text-[10px] font-bold text-sky-800 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/70 border border-sky-200 dark:border-sky-800 px-1.5 py-0.2 rounded shrink-0">
                       {selectedOption.badge}
                     </span>
                   )}
-                  <span className="text-xs sm:text-sm font-semibold text-steel-900 dark:text-slate-100 truncate">
-                    {selectedOption.label}
+                  <span className={`font-semibold text-steel-900 dark:text-slate-100 truncate ${size === 'sm' ? 'text-xs' : 'text-xs sm:text-sm'}`}>
+                    {selectedOption.label && String(selectedOption.label).toLowerCase() !== 'null'
+                      ? selectedOption.label
+                      : (selectedOption.badge || '-')}
                   </span>
-                  {selectedOption.subLabel && (
-                    <span className="text-xs text-steel-400 dark:text-slate-400 truncate hidden sm:inline">
+                  {selectedOption.subLabel && String(selectedOption.subLabel).toLowerCase() !== 'null' && (
+                    <span className="text-[11px] text-steel-400 dark:text-slate-400 truncate hidden sm:inline">
                       · {selectedOption.subLabel}
                     </span>
                   )}
@@ -196,12 +246,12 @@ export default function SearchableSelect({
                   <span className="font-mono text-[10px] font-bold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/70 border border-amber-200 dark:border-amber-800 px-1.5 py-0.2 rounded shrink-0">
                     พิมพ์เอง
                   </span>
-                  <span className="text-xs sm:text-sm font-semibold text-steel-900 dark:text-slate-100 truncate">
+                  <span className={`font-semibold text-steel-900 dark:text-slate-100 truncate ${size === 'sm' ? 'text-xs' : 'text-xs sm:text-sm'}`}>
                     {value}
                   </span>
                 </div>
               ) : (
-                <span className="text-xs sm:text-sm text-steel-400 dark:text-slate-400 truncate">
+                <span className={`text-steel-400 dark:text-slate-400 truncate ${size === 'sm' ? 'text-xs' : 'text-xs sm:text-sm'}`}>
                   {placeholder}
                 </span>
               )}
@@ -237,14 +287,18 @@ export default function SearchableSelect({
         </div>
       </div>
 
-      {/* Dropdown ผลการค้นหา */}
+      {/* Dropdown ผลการค้นหา - ปรับให้ทึบแสง 100% กว้างชัดเจน และรองรับเปิดขึ้นด้านบน (Dropup) ไม่ให้ล้นขอบจอ */}
       {isOpen && (
-        <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-64 overflow-y-auto rounded-xl border border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl animate-in fade-in zoom-in-95 duration-100">
-          <div className="sticky top-0 z-10 flex items-center justify-between border-b border-steel-100 dark:border-slate-800 bg-steel-50/95 dark:bg-slate-800/95 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-steel-500 dark:text-slate-400 backdrop-blur-xs">
+        <div
+          className={`absolute ${alignRight ? 'right-0' : 'left-0'} z-[100] w-full min-w-[260px] md:min-w-[400px] max-w-[calc(100vw-2rem)] max-h-72 overflow-y-auto rounded-xl border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl animate-in fade-in zoom-in-95 duration-100 ${
+            dropUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+          }`}
+        >
+          <div className="sticky top-0 z-20 flex items-center justify-between border-b border-steel-200 dark:border-slate-700 bg-steel-100 dark:bg-slate-800 px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-steel-700 dark:text-slate-300 opacity-100 shadow-xs">
             <span>
               {query.trim() ? `ผลการค้นหา (${filteredOptions.length})` : `รายการทั้งหมด (${options.length})`}
             </span>
-            <span className="text-[10px] text-steel-400 dark:text-slate-500 lowercase font-normal">
+            <span className="text-[10px] text-steel-500 dark:text-slate-400 lowercase font-normal">
               พิมพ์เพื่อกรอง หรือใช้ลูกศร ↑ ↓ Enter
             </span>
           </div>
@@ -292,16 +346,18 @@ export default function SearchableSelect({
                       : 'hover:bg-steel-50 dark:hover:bg-slate-800/60 text-steel-800 dark:text-slate-200'
                   }`}
                 >
-                  <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     {opt.badge && (
-                      <span className="font-mono text-[11px] font-bold text-sky-800 dark:text-sky-300 bg-sky-100/70 dark:bg-sky-950/70 border border-sky-200 dark:border-sky-800 px-1.5 py-0.2 rounded shrink-0">
+                      <span className="font-mono text-[11px] font-bold text-sky-800 dark:text-sky-300 bg-sky-100 dark:bg-sky-950 border border-sky-300 dark:border-sky-800 px-2 py-0.5 rounded shrink-0">
                         {opt.badge}
                       </span>
                     )}
-                    <div className="min-w-0">
-                      <div className="truncate font-semibold">{opt.label}</div>
-                      {opt.subLabel && (
-                        <div className="text-[11px] text-steel-500 dark:text-slate-400 truncate">{opt.subLabel}</div>
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold text-xs sm:text-sm text-steel-900 dark:text-slate-100 leading-snug">
+                        {opt.label && String(opt.label).toLowerCase() !== 'null' ? opt.label : (opt.badge || '-')}
+                      </div>
+                      {opt.subLabel && String(opt.subLabel).toLowerCase() !== 'null' && (
+                        <div className="text-[11px] text-steel-500 dark:text-slate-400 font-normal mt-0.5">{opt.subLabel}</div>
                       )}
                     </div>
                   </div>

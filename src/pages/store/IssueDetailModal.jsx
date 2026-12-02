@@ -18,7 +18,8 @@ import {
   Layers,
   Info,
   Warehouse,
-  FolderGit2
+  FolderGit2,
+  Users
 } from 'lucide-react'
 import { baht } from '../../lib/projects'
 import { formatIntQty } from '../../lib/store'
@@ -109,6 +110,19 @@ export default function IssueDetailModal({ record, onClose }) {
                     </span>
                   </>
                 )}
+                {(() => {
+                  const qMatch = (record.notes || record.reason || '').match(/QT-[A-Z0-9-]+/)
+                  if (!qMatch) return null
+                  return (
+                    <>
+                      <span>·</span>
+                      <span className="flex items-center gap-1 text-amber-300 font-medium">
+                        <FileText className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                        <span>ใบเสนอราคา: <strong className="text-amber-200 font-mono">{qMatch[0]}</strong></span>
+                      </span>
+                    </>
+                  )
+                })()}
               </div>
             </div>
           </div>
@@ -212,7 +226,11 @@ export default function IssueDetailModal({ record, onClose }) {
                 <div className="flex flex-col gap-1 text-xs">
                   <span className="text-[11px] text-steel-500 dark:text-slate-400 font-medium">วัตถุประสงค์ปลายทาง:</span>
                   <div className="font-semibold text-steel-800 dark:text-slate-200">
-                    {record.targetType === 'office' ? (
+                    {record.targetType === 'customer' ? (
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-bold">
+                        <Users className="h-3.5 w-3.5" /> งานขายส่งมอบลูกค้า
+                      </span>
+                    ) : record.targetType === 'office' ? (
                       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 font-bold">
                         <Building2 className="h-3.5 w-3.5" /> ออฟฟิศส่วนกลาง
                       </span>
@@ -443,7 +461,7 @@ export default function IssueDetailModal({ record, onClose }) {
                 โครงการ: <b>{record.projectName ? `[${record.projectCode}] ${record.projectName}` : 'ทั่วไป / ไม่ระบุโครงการ'}</b>
               </div>
               <div>
-                ปลายทาง: <b>{record.targetType === 'office' ? 'ออฟฟิศส่วนกลาง' : record.targetType === 'site' ? 'หน้างานโครงการ' : 'งานโครงการวิศวกรรม'}</b>
+                ปลายทาง: <b>{record.targetType === 'customer' ? 'งานขายส่งมอบลูกค้า' : record.targetType === 'office' ? 'ออฟฟิศส่วนกลาง' : record.targetType === 'site' ? 'หน้างานโครงการ' : 'งานโครงการวิศวกรรม'}</b>
               </div>
               {record.targetLocation && (
                 <div>สถานที่ส่งมอบ / แผนก: <b>{record.targetLocation}</b></div>

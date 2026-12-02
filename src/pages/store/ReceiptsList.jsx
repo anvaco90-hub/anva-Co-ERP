@@ -15,6 +15,13 @@ import {
   ExternalLink,
   Package,
   Printer,
+  Building2,
+  Eye,
+  X,
+  Clock,
+  CheckCircle2,
+  FileText,
+  Layers,
 } from 'lucide-react'
 import SearchableItemSelect from '../../components/SearchableItemSelect'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
@@ -50,6 +57,7 @@ export default function ReceiptsList() {
   const [receivingSubmitting, setReceivingSubmitting] = useState(false)
   const [receiveModalError, setReceiveModalError] = useState('')
   const [showReportModal, setShowReportModal] = useState(false)
+  const [selectedReceiptDetail, setSelectedReceiptDetail] = useState(null)
 
   // State สำหรับการขยาย/ย่อแถวรายละเอียดของใบสั่งซื้อรอตรวจรับ (Expandable Accordion Rows)
   const [expandedPendingPoIds, setExpandedPendingPoIds] = useState(new Set())
@@ -128,7 +136,7 @@ export default function ReceiptsList() {
 
   const loadData = useCallback(() => {
     supabase.from('stock_lots')
-      .select('id, item_id, grn_item_id, lot_type, received_date, qty_received, qty_remaining, unit_cost, created_at, inventory_items(id, item_code, item_name, unit), projects(project_code, project_name), goods_receipt_items(goods_receipts(grn_no, purchase_orders(po_no)))')
+      .select('id, item_id, grn_item_id, lot_type, received_date, qty_received, qty_remaining, unit_cost, created_at, inventory_items(id, item_code, item_name, unit, avg_unit_cost), projects(id, project_code, project_name), goods_receipt_items(goods_receipts(id, grn_no, po_id, purchase_orders(id, po_no, vendors(id, vendor_code, vendor_name))))')
       .order('created_at', { ascending: false })
       .order('received_date', { ascending: false })
       .limit(300)
@@ -795,69 +803,68 @@ export default function ReceiptsList() {
       )}
 
       {/* แท็บหลัก: รับเข้าสโตร์แล้ว (ประวัติ RI) vs ใบสั่งซื้อรอรับเข้า (Pending Deliveries) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-steel-200 dark:border-slate-800 pb-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setActiveMainTab('received')
-              setCurrentPage(1)
-            }}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer ${
-              activeMainTab === 'received'
-                ? 'bg-sky-700 text-white shadow-sm dark:bg-sky-600'
-                : 'bg-white dark:bg-slate-800 text-steel-700 dark:text-slate-300 hover:bg-steel-50 dark:hover:bg-slate-700 border border-steel-200 dark:border-slate-700'
-            }`}
-          >
-            <span></span>
-            <span>ประวัติรับเข้าสโตร์แล้ว (Goods Receipts - RI)</span>
-            <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
-              activeMainTab === 'received' ? 'bg-white/20 text-white' : 'bg-steel-200 dark:bg-slate-700 text-steel-700 dark:text-slate-200'
-            }`}>
-              {shown.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setActiveMainTab('pending_po')
-              setCurrentPage(1)
-            }}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer ${
-              activeMainTab === 'pending_po'
-                ? 'bg-amber-600 text-white shadow-sm dark:bg-amber-500'
-                : 'bg-white dark:bg-slate-800 text-steel-700 dark:text-slate-300 hover:bg-steel-50 dark:hover:bg-slate-700 border border-steel-200 dark:border-slate-700'
-            }`}
-          >
-            <span></span>
-            <span>นำเข้า / ตรวจรับของเข้าสโตร์</span>
-            {pendingPos.length > 0 ? (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-mono font-black bg-rose-500 text-white shadow-sm animate-pulse">
-                <span></span>
-                <span>({pendingPos.length})</span>
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveMainTab('received')
+                setCurrentPage(1)
+              }}
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${
+                activeMainTab === 'received'
+                  ? 'bg-sky-600 text-white border-sky-700 shadow-xs'
+                  : 'bg-white dark:bg-slate-900 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-800 hover:bg-sky-50 dark:hover:bg-sky-950/30'
+              }`}
+            >
+              <span>ประวัติรับเข้าสโตร์แล้ว (Goods Receipts - RI)</span>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                activeMainTab === 'received' ? 'bg-white/20 text-white' : 'bg-sky-100 dark:bg-sky-900/40 text-sky-800 dark:text-sky-300'
+              }`}>
+                {shown.length}
               </span>
-            ) : (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono text-steel-400">0</span>
-            )}
-          </button>
-        </div>
+            </button>
 
-        {/* ช่องค้นหาด่วน & ตัวเลือกการเรียงลำดับมาตรฐาน */}
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <input
-            className="input text-xs w-full sm:w-64"
-            placeholder={activeMainTab === 'received' ? "ค้นหารหัส / ชื่อพัสดุ / เลขที่ RI..." : "ค้นหาเลขที่ PO / ผู้ขาย / วัสดุ..."}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {activeMainTab === 'received' && (
-            <TableSortFilter
-              value={sortBy}
-              onChange={setSortBy}
-              options={RECEIPTS_SORT_OPTIONS}
+            <button
+              type="button"
+              onClick={() => {
+                setActiveMainTab('pending_po')
+                setCurrentPage(1)
+              }}
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${
+                activeMainTab === 'pending_po'
+                  ? 'bg-amber-500 text-slate-950 border-amber-600 font-black shadow-xs'
+                  : 'bg-white dark:bg-slate-900 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800 hover:bg-amber-50 dark:hover:bg-amber-950/30'
+              }`}
+            >
+              <span>นำเข้า / ตรวจรับของเข้าสโตร์</span>
+              {pendingPos.length > 0 ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.2 rounded-full text-xs font-mono font-black bg-rose-500 text-white shadow-xs">
+                  <span>({pendingPos.length})</span>
+                </span>
+              ) : (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono text-slate-400">0</span>
+              )}
+            </button>
+          </div>
+
+          {/* ช่องค้นหาด่วน & ตัวเลือกการเรียงลำดับมาตรฐาน */}
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <input
+              className="input text-xs w-full sm:w-64"
+              placeholder={activeMainTab === 'received' ? "ค้นหารหัส / ชื่อพัสดุ / เลขที่ RI..." : "ค้นหาเลขที่ PO / ผู้ขาย / วัสดุ..."}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
             />
-          )}
+            {activeMainTab === 'received' && (
+              <TableSortFilter
+                value={sortBy}
+                onChange={setSortBy}
+                options={RECEIPTS_SORT_OPTIONS}
+              />
+            )}
+          </div>
         </div>
       </div>
 
@@ -915,7 +922,11 @@ export default function ReceiptsList() {
                       <Fragment key={po.id}>
                         {/* แถวหลัก (Collapsed Row) แสดง 4 คอลัมน์สำคัญ สะอาดตา พอดีหน้าจอ 100% */}
                         <tr
-                          className={`transition-colors border-b border-slate-200 dark:border-slate-800 ${
+                          onClick={(e) => {
+                            if (e.target.closest('button, a, input, select')) return
+                            toggleExpandPendingPo(po.id)
+                          }}
+                          className={`cursor-pointer transition-colors border-b border-slate-200 dark:border-slate-800 ${
                             isExpanded
                               ? 'bg-amber-50/70 dark:bg-amber-950/40'
                               : rowIdx % 2 === 0
@@ -1240,12 +1251,13 @@ export default function ReceiptsList() {
               <th className="py-3 px-3 text-right whitespace-nowrap">มูลค่ารับเข้า</th>
               <th className="py-3 px-3 text-center whitespace-nowrap">สถานะธุรกิจ</th>
               <th className="py-3 px-3 text-center whitespace-nowrap">สถานะบัญชี (GL)</th>
+              <th className="py-3 px-3 text-center whitespace-nowrap">ดูข้อมูล</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-steel-100 dark:divide-slate-800">
             {shown.length === 0 ? (
               <tr>
-                <td colSpan={11} className="py-12 text-center text-steel-400 dark:text-slate-500 text-xs">
+                <td colSpan={12} className="py-12 text-center text-steel-400 dark:text-slate-500 text-xs">
                   ไม่พบรายการรับเข้า
                 </td>
               </tr>
@@ -1254,7 +1266,12 @@ export default function ReceiptsList() {
                 const gri = Array.isArray(r.goods_receipt_items) ? r.goods_receipt_items[0] : r.goods_receipt_items
                 const grn = gri?.goods_receipts
                 return (
-                  <tr key={r.id} className="hover:bg-steel-50/80 dark:hover:bg-slate-800/60 transition text-xs">
+                  <tr
+                    key={r.id}
+                    onClick={() => setSelectedReceiptDetail(r)}
+                    className="hover:bg-sky-50/70 dark:hover:bg-slate-800/80 transition text-xs cursor-pointer group"
+                    title="คลิกเพื่อดูรายละเอียดการรับของเข้าล็อตนี้"
+                  >
                     {/* วันที่และเวลารับเข้า (จัดรูปแบบ ชัดเจน สวยงาม) */}
                     <td className="py-2.5 px-3 whitespace-nowrap">
                       <div className="flex flex-col">
@@ -1298,16 +1315,21 @@ export default function ReceiptsList() {
                       )}
                     </td>
 
-                    {/* โครงการต้นทาง (จำกัดความยาวพอดี ไม่ล้น พร้อม Tooltip แสดงชื่อเต็ม) */}
+                    {/* โครงการต้นทาง (จำกัดความยาวพอดี ไม่ล้น พร้อม Tooltip และลิงก์ไปหน้าโครงการ) */}
                     <td className="py-3 px-3 text-xs max-w-[150px]">
                       {r.projects ? (
                         <div
-                          className="truncate font-medium text-slate-800 dark:text-slate-200 cursor-help"
+                          className="truncate font-medium text-slate-800 dark:text-slate-200"
                           title={`${r.projects.project_code} - ${r.projects.project_name}`}
                         >
-                          <span className="font-mono font-bold text-sky-700 dark:text-sky-400 mr-1">
-                            {r.projects.project_code}
-                          </span>
+                          <Link
+                            to={`/projects/${r.projects.id || ''}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="font-mono font-bold text-sky-700 dark:text-sky-400 hover:underline mr-1 inline-flex items-center gap-1"
+                          >
+                            <Building2 className="h-3 w-3 text-sky-500 shrink-0" />
+                            <span>{r.projects.project_code}</span>
+                          </Link>
                           <span>{r.projects.project_name}</span>
                         </div>
                       ) : (
@@ -1348,6 +1370,22 @@ export default function ReceiptsList() {
                       <span className="bg-emerald-50 text-emerald-800 px-2.5 py-1 rounded-full text-[10px] font-bold border border-emerald-200">
                         ลงบัญชีแล้ว (RI)
                       </span>
+                    </td>
+
+                    {/* ปุ่มดูรายละเอียด */}
+                    <td className="py-3 px-3 text-center whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setSelectedReceiptDetail(r)
+                        }}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-sky-50 dark:hover:bg-slate-700 hover:text-sky-600 hover:border-sky-200 cursor-pointer transition"
+                        title="ดูรายละเอียดการรับเข้า"
+                        aria-label="ดูรายละเอียดการรับเข้า"
+                      >
+                        <Eye className="h-4 w-4" />
+                      </button>
                     </td>
                   </tr>
                 )
@@ -1568,9 +1606,10 @@ export default function ReceiptsList() {
               <Link
                 to={`/purchasing/po/${receivingPo.id}`}
                 target="_blank"
-                className="text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline flex items-center gap-1"
+                className="text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline inline-flex items-center gap-1.5"
               >
-                <span>เปิดดูรายละเอียดใบสั่งซื้อเต็มรูปแบบ (PO) ↗</span>
+                <span>เปิดดูรายละเอียดใบสั่งซื้อเต็มรูปแบบ (PO)</span>
+                <ExternalLink className="h-3.5 w-3.5" />
               </Link>
 
               <div className="flex items-center gap-2">
@@ -1595,6 +1634,239 @@ export default function ReceiptsList() {
           </div>
         </div>
       )}
+
+      {/* Modal แสดงรายละเอียดการรับของเข้าสโตร์ (Goods Receipt Lot Detail) เมื่อคลิกที่แถวในตาราง */}
+      {selectedReceiptDetail && (() => {
+        const r = selectedReceiptDetail
+        const gri = Array.isArray(r.goods_receipt_items) ? r.goods_receipt_items[0] : r.goods_receipt_items
+        const grn = gri?.goods_receipts
+        const po = grn?.purchase_orders
+        const vendor = po?.vendors
+        const totalReceivedValue = Number(r.qty_received || 0) * Number(r.unit_cost || 0)
+        const remainingValue = Number(r.qty_remaining || 0) * Number(r.unit_cost || 0)
+        const usedQty = Math.max(Number(r.qty_received || 0) - Number(r.qty_remaining || 0), 0)
+
+        const dateObj = new Date(r.received_date || r.created_at)
+        const dateStr = isNaN(dateObj)
+          ? r.received_date
+          : dateObj.toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' })
+        const timeStr = r.created_at
+          ? new Date(r.created_at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.'
+          : '-'
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+            <div className="w-full max-w-2xl rounded-2xl bg-white dark:bg-slate-900 border border-steel-200 dark:border-slate-800 shadow-2xl overflow-hidden p-6 space-y-5 animate-in zoom-in-95">
+              {/* Header */}
+              <div className="flex items-start justify-between border-b border-steel-100 dark:border-slate-800 pb-4">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-100 dark:bg-sky-950/80 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
+                    <PackageCheck className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="font-bold text-base text-steel-900 dark:text-slate-100">
+                        รายละเอียดการรับของเข้าสโตร์
+                      </h3>
+                      {grn?.grn_no ? (
+                        <span className="font-mono text-xs font-bold bg-emerald-50 dark:bg-emerald-950 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 px-2.5 py-0.5 rounded-lg">
+                          {grn.grn_no}
+                        </span>
+                      ) : (
+                        <span className="text-xs font-bold bg-steel-100 dark:bg-slate-800 text-steel-700 dark:text-slate-300 px-2 py-0.5 rounded-lg">
+                          {TYPE[r.lot_type] ?? r.lot_type}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-steel-500 dark:text-slate-400 mt-0.5 flex items-center gap-2">
+                      <Clock className="h-3 w-3 text-steel-400" />
+                      <span>{dateStr} เวลา {timeStr}</span>
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedReceiptDetail(null)}
+                  className="rounded-lg p-1.5 text-steel-400 hover:text-steel-600 dark:hover:text-slate-200 hover:bg-steel-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* Grid 1: ข้อมูลพัสดุ */}
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    ข้อมูลพัสดุและวัสดุ
+                  </span>
+                  <Link
+                    to={`/store/items?edit_id=${r.item_id}`}
+                    className="text-xs font-bold text-sky-700 dark:text-sky-400 hover:underline flex items-center gap-1"
+                  >
+                    <span>ดูในทะเบียนพัสดุ</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </Link>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <span className="text-slate-500 dark:text-slate-400">รหัสพัสดุ:</span>
+                    <div className="font-mono font-bold text-slate-900 dark:text-slate-100 text-sm mt-0.5">
+                      {r.inventory_items?.item_code || '-'}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 dark:text-slate-400">ชื่อพัสดุ:</span>
+                    <div className="font-bold text-slate-900 dark:text-slate-100 text-sm mt-0.5">
+                      {r.inventory_items?.item_name || '-'}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 dark:text-slate-400">หน่วยนับ:</span>
+                    <div className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
+                      {r.inventory_items?.unit || 'ชิ้น'}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 dark:text-slate-400">ประเภทรายการ:</span>
+                    <div className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
+                      {TYPE[r.lot_type] ?? 'รับเข้าสโตร์'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Grid 2: ข้อมูลที่มาและการจัดซื้อ */}
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  ที่มา / การจัดซื้อ / โครงการ
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <span className="text-slate-500 dark:text-slate-400">ใบสั่งซื้ออ้างอิง (PO):</span>
+                    <div className="mt-0.5">
+                      {po?.po_no ? (
+                        <Link
+                          to={`/purchasing/po/${po.id}`}
+                          className="font-mono font-bold text-sky-700 dark:text-sky-400 hover:underline inline-flex items-center gap-1"
+                        >
+                          <span>{po.po_no}</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </Link>
+                      ) : (
+                        <span className="text-slate-400">รับตรงเข้าสโตร์ (ไม่มี PO)</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="text-slate-500 dark:text-slate-400">ผู้จำหน่าย / ร้านค้า (Vendor):</span>
+                    <div className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
+                      {vendor?.vendor_name || 'ของกลาง / ทั่วไป'}
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="text-slate-500 dark:text-slate-400">โครงการเป้าหมาย:</span>
+                    <div className="mt-0.5">
+                      {r.projects ? (
+                        <Link
+                          to={`/projects/${r.projects.id || ''}`}
+                          className="font-bold text-sky-700 dark:text-sky-400 hover:underline inline-flex items-center gap-1"
+                        >
+                          <Building2 className="h-3.5 w-3.5 text-sky-600 shrink-0" />
+                          <span>[{r.projects.project_code}] {r.projects.project_name}</span>
+                        </Link>
+                      ) : (
+                        <span className="text-slate-700 dark:text-slate-300 font-medium">ของกลางบริษัท</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="text-slate-500 dark:text-slate-400">สถานะบันทึกบัญชี (GL):</span>
+                    <div className="mt-0.5 flex items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded text-[11px] font-bold border border-emerald-300 dark:border-emerald-700">
+                        <CheckCircle2 className="h-3 w-3" />
+                        <span>ลงสมุดรายวันแล้ว (RI)</span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Grid 3: ปริมาณและมูลค่า */}
+              <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/50 dark:bg-emerald-950/20 p-4 space-y-3">
+                <span className="text-xs font-bold uppercase tracking-wider text-emerald-900 dark:text-emerald-300">
+                  จำนวนและมูลค่าในสต็อก (Stock Quantities & Valuation)
+                </span>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                  <div className="rounded-lg bg-white dark:bg-slate-900 p-2.5 border border-emerald-100 dark:border-emerald-900 shadow-2xs">
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">รับเข้าทั้งหมด</span>
+                    <div className="font-mono font-bold text-base text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums">
+                      {formatIntQty(r.qty_received)} <span className="text-xs font-normal text-slate-500">{r.inventory_items?.unit}</span>
+                    </div>
+                  </div>
+
+                  <div className="rounded-lg bg-white dark:bg-slate-900 p-2.5 border border-emerald-100 dark:border-emerald-900 shadow-2xs">
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">คงเหลือในล็อต</span>
+                    <div className="font-mono font-bold text-base text-emerald-700 dark:text-emerald-400 mt-0.5 tabular-nums">
+                      {formatIntQty(r.qty_remaining)} <span className="text-xs font-normal text-slate-500">{r.inventory_items?.unit}</span>
+                    </div>
+                  </div>
+
+                  <div className="rounded-lg bg-white dark:bg-slate-900 p-2.5 border border-emerald-100 dark:border-emerald-900 shadow-2xs">
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">ราคา/ชิ้น</span>
+                    <div className="font-mono font-bold text-base text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums">
+                      {baht(r.unit_cost)} <span className="text-xs font-normal text-slate-500">บ.</span>
+                    </div>
+                  </div>
+
+                  <div className="rounded-lg bg-white dark:bg-slate-900 p-2.5 border border-emerald-100 dark:border-emerald-900 shadow-2xs">
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">มูลค่ารับเข้ารวม</span>
+                    <div className="font-mono font-bold text-base text-emerald-800 dark:text-emerald-300 mt-0.5 tabular-nums">
+                      {baht(totalReceivedValue)} <span className="text-xs font-normal text-slate-500">บ.</span>
+                    </div>
+                  </div>
+                </div>
+
+                {usedQty > 0 && (
+                  <div className="text-[11px] text-slate-600 dark:text-slate-300 pt-1 flex items-center justify-between">
+                    <span>ล็อตนี้ถูกเบิกจ่ายไปแล้ว: <b className="font-mono text-amber-700 dark:text-amber-400">{formatIntQty(usedQty)} {r.inventory_items?.unit}</b></span>
+                    <span>มูลค่าคงเหลือในล็อต: <b className="font-mono text-emerald-700 dark:text-emerald-400">{baht(remainingValue)} บ.</b></span>
+                  </div>
+                )}
+              </div>
+
+              {/* Actions */}
+              <div className="flex items-center justify-between border-t border-steel-100 dark:border-slate-800 pt-4">
+                <div className="text-xs text-slate-400">
+                  รหัสอ้างอิงล็อต: <span className="font-mono font-bold text-slate-600 dark:text-slate-300">{r.id?.slice(0, 8)}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedReceiptDetail(null)
+                      setShowReportModal(true)
+                    }}
+                    className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                  >
+                    <Printer className="h-3.5 w-3.5 text-slate-500" />
+                    <span>พิมพ์รายงานรับเข้า</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedReceiptDetail(null)}
+                    className="rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-950 font-bold px-4 py-2 text-xs transition cursor-pointer shadow-2xs"
+                  >
+                    ปิดหน้าต่าง
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )
+      })()}
 
       {/* Modal พิมพ์รายงานประวัตินำเข้าสโตร์ (เลือกวัน/เดือน/ปี/โครงการ ได้) */}
       {showReportModal && (

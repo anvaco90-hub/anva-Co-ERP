@@ -153,6 +153,16 @@ describe('Quotation Stock Check & Shortfall PR Helpers (src/lib/quotationStockCh
       { item_id: 'inv-1', quantity: '10' },
       { item_id: 'inv-2', quantity: '3' },
     ])
+
+    // Test subtracting already issued quantities (e.g. inv-1 already issued 10 -> 0 remaining, inv-2 already issued 3 -> 2 remaining)
+    const alreadyIssued = new Map([
+      ['inv-1', 10], // fully issued
+      ['inv-2', 3],  // partially issued (5 needed - 3 issued = 2 remaining, capped at stock 3)
+    ])
+    const linesAfterIssue = buildIssuableStockLines(quotationItems, inventoryItems, alreadyIssued)
+    assert.deepEqual(linesAfterIssue, [
+      { item_id: 'inv-2', quantity: '2' }, // only remaining 2 units
+    ])
   })
 
   it('aggregates duplicate item_ids cleanly in buildIssuableStockLines and preserves unit prices in buildShortfallPrItems', () => {
@@ -260,5 +270,57 @@ describe('Quotation Stock Check & Shortfall PR Helpers (src/lib/quotationStockCh
     assert.equal(stockRows[0].status, 'partial')
     assert.equal(stockRows[0].inStock, 2)
     assert.equal(stockRows[0].shortfall, 3)
+  })
+
+  it('tracks partial issue (4 of 5), orders only remaining shortfall (1), and completes final delivery (4 + 1 = 5)', () => {
+    const quotation = { id: 'qt-4of5', tax_type: 'vat_excluded', vat_rate: 7 }
+    const quotationItems = [
+      { id: 'qi-1', item_id: 'inv-1', item_name: '3ทาง ท่อน้ำ 1/2"', quantity: 5, unit: 'อัน', unit_price: 15 },
+    ]
+
+    // Step 1: Store has 4, sell 5 -> issue 4, shortfall 1
+    const invBeforeIssue = [{ id: 'inv-1', item_name: '3ทาง ท่อน้ำ 1/2"', qty_on_hand: 4, avg_unit_cost: 8, unit: 'อัน' }]
+    const rows1 = checkQuotationStock(quotationItems, invBeforeIssue, new Map())
+    assert.equal(rows1[0].status, 'partial')
+    assert.equal(rows1[0].issueQty, 4)
+    assert.equal(rows1[0].shortfall, 1)
+    assert.deepEqual(buildIssuableStockLines(quotationItems, invBeforeIssue, new Map()), [
+      { item_id: 'inv-1', quantity: '4' },
+    ])
+
+    // Step 2: After issuing 4, Store has 0 -> remaining needed is 1, shortfall is ONLY 1 (NOT 5!)
+    const issued4 = new Map([['inv-1', 4]])
+    const invAfterIssue4 = [{ id: 'inv-1', item_name: '3ทาง ท่อน้ำ 1/2"', qty_on_hand: 0, avg_unit_cost: 8, unit: 'อัน' }]
+    const rows2 = checkQuotationStock(quotationItems, invAfterIssue4, issued4)
+    assert.equal(rows2[0].needed, 1)
+    assert.equal(rows2[0].issueQty, 0)
+    assert.equal(rows2[0].shortfall, 1)
+    const shortfallOrder = buildShortfallPrItems({
+      quotation,
+      quotationItems,
+      inventoryItems: invAfterIssue4,
+      alreadyIssuedQtyByItemId: issued4,
+    })
+    assert.equal(shortfallOrder.length, 1)
+    assert.equal(shortfallOrder[0].quantity, '1')
+
+    // Step 3: Ordered 1 arrives in Store (qty_on_hand = 1) -> enough to issue final 1 (total 4 + 1 = 5)
+    const invAfterRi = [{ id: 'inv-1', item_name: '3ทาง ท่อน้ำ 1/2"', qty_on_hand: 1, avg_unit_cost: 8, unit: 'อัน' }]
+    const rows3 = checkQuotationStock(quotationItems, invAfterRi, issued4)
+    assert.equal(rows3[0].status, 'enough')
+    assert.equal(rows3[0].needed, 1)
+    assert.equal(rows3[0].issueQty, 1)
+    assert.equal(rows3[0].shortfall, 0)
+    assert.deepEqual(buildIssuableStockLines(quotationItems, invAfterRi, issued4), [
+      { item_id: 'inv-1', quantity: '1' },
+    ])
+
+    // Step 4: After issuing final 1 (total 5 issued, Store = 0) -> completely fulfilled
+    const issued5 = new Map([['inv-1', 5]])
+    const rows4 = checkQuotationStock(quotationItems, invAfterIssue4, issued5)
+    assert.equal(rows4[0].needed, 0)
+    assert.equal(rows4[0].issueQty, 0)
+    assert.equal(rows4[0].shortfall, 0)
+    assert.deepEqual(buildIssuableStockLines(quotationItems, invAfterRi, issued5), [])
   })
 })

@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { PO_STATUS, canCreatePurchasing, canReceiveGoods } from '../../lib/purchasing'
 import { baht } from '../../lib/projects'
 import { computePoTotals } from '../../lib/tax'
 import { buildReceivePayloadItems } from '../../lib/goodsReceiptUtils'
-import { ensureGrnAccountingAndAp } from '../../lib/goodsReceiptAccounting'
+import { executePoGoodsReceipt } from '../../lib/goodsReceiptAccounting'
+import {
+  buildIssuedQtyByItemId,
+  executeQuotationDirectStockIssue,
+} from '../../lib/quotationStockCheck'
+import { fetchQuotationLinkedDocs } from '../../lib/salesBilling'
 import StatusBadge from '../../components/common/StatusBadge'
 import AuditPanel from './AuditPanel'
 import ItemProjectUsageModal from '../../components/ItemProjectUsageModal'
@@ -27,6 +32,7 @@ import {
   MapPin,
   Phone,
   Building,
+  Building2,
   CreditCard,
   Grid,
   List,
@@ -114,11 +120,15 @@ export default function PODetail() {
   const { id } = useParams()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const location = useLocation()
   const { profile } = useAuth()
   const receiveSectionRef = useRef(null)
   const tabsSectionRef = useRef(null)
 
   const [po, setPo] = useState(null)
+  const originQuotationId = searchParams.get('from_qt') || location.state?.fromQuotationId || po?.quotation_id
+  const originQuotationNo = searchParams.get('from_qt_no') || location.state?.fromQuotationNo || po?.sales_quotation_no
+  const [autoDeliverToQuotation, setAutoDeliverToQuotation] = useState(true)
   const [items, setItems] = useState([])
   const [grns, setGrns] = useState([])
   const [pr, setPr] = useState(null)
@@ -246,7 +256,12 @@ export default function PODetail() {
       alert('ใบสั่งซื้อนี้ตรวจรับสินค้าครบถ้วน 100% แล้ว ไม่สามารถรับเพิ่มได้')
       return
     }
-    if (!confirm('ยืนยันรับของเข้าสโตร์หลัก? ระบบจะอัปเดตสต็อกและลงบัญชีอัตโนมัติ')) return
+    const willAutoDeliver = Boolean(autoDeliverToQuotation && originQuotationId)
+    const confirmMsg = willAutoDeliver
+      ? `ยืนยันรับของเข้าสโตร์หลัก และเบิกจ่ายส่งมอบลูกค้าตาม ${originQuotationNo || 'ใบเสนอราคา'} ทันที?`
+      : 'ยืนยันรับของเข้าสโตร์หลัก? ระบบจะอัปเดตสต็อกและลงบัญชีอัตโนมัติ'
+    if (!confirm(confirmMsg)) return
+
     setBusy(true); setError(''); setDone('')
 
     const receiveItems = buildReceivePayloadItems({
@@ -261,195 +276,46 @@ export default function PODetail() {
       return
     }
 
-    const syncItemToStore = async (it, grnItemId) => {
-      const currentItem = items.find((x) => x.id === it.po_item_id)
-      if (!currentItem) return
-
-      let targetItemId = currentItem.item_id || null
-
-      if (!targetItemId) {
-        const { data: foundItems } = await supabase
-          .from('inventory_items')
-          .select('id, qty_on_hand, avg_unit_cost')
-          .ilike('item_name', currentItem.item_name.trim())
-          .limit(1)
-
-        if (foundItems && foundItems.length > 0) {
-          targetItemId = foundItems[0].id
-        }
-      }
-
-      let itemRow = null
-      if (targetItemId) {
-        const { data: existing } = await supabase
-          .from('inventory_items')
-          .select('id, qty_on_hand, avg_unit_cost')
-          .eq('id', targetItemId)
-          .single()
-        itemRow = existing
-      } else {
-        const itemCode = `MAT-${Date.now().toString().slice(-6)}`
-        const { data: newInv, error: newInvErr } = await supabase
-          .from('inventory_items')
-          .insert({
-            item_code: itemCode,
-            item_name: currentItem.item_name.trim(),
-            unit: currentItem.unit || 'หน่วย',
-            qty_on_hand: 0,
-            avg_unit_cost: it.unit_cost,
-          })
-          .select('id, qty_on_hand, avg_unit_cost')
-          .single()
-
-        if (!newInvErr && newInv) {
-          targetItemId = newInv.id
-          itemRow = newInv
-        }
-      }
-
-      if (targetItemId) {
-        const itemPatch = { item_id: targetItemId }
-        if (!(Number(currentItem.unit_price) > 0) && it.unit_cost > 0) {
-          itemPatch.unit_price = it.unit_cost
-        }
-        await supabase
-          .from('purchase_order_items')
-          .update(itemPatch)
-          .eq('id', it.po_item_id)
-
-        await supabase.from('stock_lots').insert({
-          item_id: targetItemId,
-          source_project_id: po.project_id || null,
-          grn_item_id: grnItemId || null,
-          lot_type: 'receipt',
-          received_date: new Date().toISOString().slice(0, 10),
-          qty_received: it.qty_received,
-          qty_remaining: it.qty_received,
-          unit_cost: it.unit_cost,
-        })
-
-        const curQty = Number(itemRow?.qty_on_hand || 0)
-        const curAvg = Number(itemRow?.avg_unit_cost || 0)
-        const nextQty = curQty + it.qty_received
-        const nextAvg =
-          nextQty > 0
-            ? Math.round(((curQty * curAvg) + (it.qty_received * it.unit_cost)) / nextQty * 100) / 100
-            : it.unit_cost
-
-        await supabase
-          .from('inventory_items')
-          .update({
-            qty_on_hand: nextQty,
-            avg_unit_cost: nextAvg,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', targetItemId)
-      }
-    }
-
     try {
-      const { data: rpcGrnId, error: rpcErr } = await supabase.rpc('confirm_goods_receipt', {
-        p_po_id: id,
-        p_items: receiveItems,
-      })
-      if (rpcErr) throw rpcErr
-
-      // หมายเหตุ: ไม่ต้องเรียก syncItemToStore ซ้ำที่นี่
-      // เพราะฟังก์ชัน confirm_goods_receipt ในฐานข้อมูลจัดการทั้ง stock_lots และ inventory_items แล้ว
-      // เรียก ensureGrnAccountingAndAp เพื่อรับประกันว่า GL, ภาษีซื้อ (INPUT_VAT) และเจ้าหนี้ (AP) ครบถ้วนแม้ยังไม่ได้รัน Migration 042
-      await ensureGrnAccountingAndAp({
-        grnId: rpcGrnId || null,
+      await executePoGoodsReceipt({
         po,
         poItems: items,
-        itemsReceived: receiveItems,
-        userId: profile?.id || null,
+        receiveItems,
+        actorId: profile?.id || null,
       })
 
-      setDone('บันทึกรับของเข้าสโตร์ ลงบัญชี GL และตั้งเจ้าหนี้ (AP) เรียบร้อยแล้ว')
-      load()
-    } catch (rpcErr) {
-      console.warn('RPC confirm_goods_receipt failed, running full direct synchronization:', rpcErr)
-      try {
-        let grnNo = `RI${new Date().toISOString().slice(2, 4)}${String(new Date().getMonth() + 1).padStart(2, '0')}${String(Math.floor(Math.random() * 9000) + 1000)}`
+      let deliverMsg = ''
+      if (willAutoDeliver) {
         try {
-          const { data: noData } = await supabase.rpc('next_doc_no', { p_prefix: 'RI' })
-          if (noData) grnNo = noData
-        } catch (_) { }
-
-        const { data: grnRow, error: grnErr } = await supabase
-          .from('goods_receipts')
-          .insert({
-            grn_no: grnNo,
-            po_id: id,
-            received_date: new Date().toISOString().slice(0, 10),
-            received_by: profile?.id || null,
-          })
-          .select('id')
-          .single()
-
-        if (grnErr) throw grnErr
-        const grnId = grnRow.id
-
-        for (const it of receiveItems) {
-          let griId = null
-          const { data: griRow, error: itErr } = await supabase
-            .from('goods_receipt_items')
-            .insert({
-              grn_id: grnId,
-              po_item_id: it.po_item_id,
-              qty_received: it.qty_received,
-              unit_cost: it.unit_cost,
+          const [qtRes, qiRes, invRes] = await Promise.all([
+            supabase.from('quotations').select('*').eq('id', originQuotationId).single(),
+            supabase.from('quotation_items').select('*').eq('quotation_id', originQuotationId),
+            supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost'),
+          ])
+          if (qtRes.data && qiRes.data) {
+            const linked = await fetchQuotationLinkedDocs(qtRes.data)
+            const issuedMap = buildIssuedQtyByItemId(linked.issues || [])
+            const issueRes = await executeQuotationDirectStockIssue({
+              quotation: qtRes.data,
+              quotationItems: qiRes.data,
+              inventoryItems: invRes.data || [],
+              alreadyIssuedQtyByItemId: issuedMap,
+              actor: profile,
             })
-            .select('id')
-            .single()
-
-          if (!itErr && griRow) {
-            griId = griRow.id
-          } else {
-            const { data: fallbackGri } = await supabase
-              .from('goods_receipt_items')
-              .insert({
-                grn_id: grnId,
-                po_item_id: it.po_item_id,
-                qty_received: it.qty_received,
-              })
-              .select('id')
-              .single()
-            if (fallbackGri) griId = fallbackGri.id
+            if (issueRes?.ok) {
+              deliverMsg = ` และ${issueRes.message}`
+            }
           }
-
-          await syncItemToStore(it, griId)
-
-          const currentItem = items.find((x) => x.id === it.po_item_id)
-          const newReceived = (Number(currentItem?.qty_received) || 0) + it.qty_received
-          await supabase.from('purchase_order_items').update({ qty_received: newReceived }).eq('id', it.po_item_id)
+        } catch (deliverErr) {
+          console.warn('Auto-deliver after RI warning:', deliverErr)
         }
-
-        const allReceived = items.every((x) => {
-          const adding = receiveItems.find((r) => r.po_item_id === x.id)?.qty_received || 0
-          return (Number(x.qty_received) || 0) + adding >= Number(x.quantity)
-        })
-
-        await supabase.from('purchase_orders').update({
-          status: allReceived ? 'received' : 'partial',
-          updated_at: new Date().toISOString(),
-        }).eq('id', id)
-
-        await ensureGrnAccountingAndAp({
-          grnId,
-          grnNo,
-          po,
-          poItems: items,
-          itemsReceived: receiveItems,
-          userId: profile?.id || null,
-        })
-
-        setDone('บันทึกรับของเข้าสโตร์ ลงบัญชี GL และตั้งเจ้าหนี้ (AP) เรียบร้อยแล้ว')
-        load()
-      } catch (directErr) {
-        console.error('Direct fallback failed:', directErr)
-        setError(rpcErr.message || directErr.message || 'บันทึกรับของไม่สำเร็จ')
       }
+
+      setDone(`บันทึกรับของเข้าสโตร์ ลงบัญชี GL/AP เรียบร้อยแล้ว${deliverMsg}`)
+      load()
+    } catch (err) {
+      console.error('PO goods receipt failed:', err)
+      setError(err.message || 'บันทึกรับของไม่สำเร็จ')
     } finally {
       setBusy(false)
     }
@@ -538,14 +404,16 @@ export default function PODetail() {
 
         {/* 0. แถบนำทางด้านบนและปุ่มสลับมุมมอง (Breadcrumb & View Mode Switcher) */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link
-            to="/purchasing?tab=po"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-2xs transition"
-            title="กลับไปรายการใบสั่งซื้อ"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>กลับรายการใบสั่งซื้อ (PO)</span>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/purchasing?tab=po"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition"
+              title="กลับไปรายการใบสั่งซื้อ"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>รายการใบสั่งซื้อ (PO)</span>
+            </Link>
+          </div>
 
           <div className="flex items-center bg-slate-200/70 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-300/70 dark:border-slate-700 text-xs">
             <button
@@ -573,34 +441,45 @@ export default function PODetail() {
           </div>
         </div>
 
-        {/* 1. แบนเนอร์หัวเอกสารระดับบริหาร (#0f172a สไตล์เดียวกับ QuotationDetail & BOQDetail) */}
-        <div className="rounded-2xl border border-slate-800 bg-[#0f172a] p-5 text-white shadow-sm space-y-4">
+        {/* 1. Header Card (Modern ERP Clean Design) */}
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 text-slate-900 dark:text-slate-100 shadow-xs space-y-4">
           {/* ชั้นที่ 1: หัวเรื่อง รหัส ป้ายสถานะ (ซ้าย) และ ปุ่มจัดการ (ขวา) */}
           <div className="flex flex-col xl:flex-row xl:items-start xl:justify-between gap-4">
             <div className="flex items-start gap-3.5 min-w-0">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-500/15 border border-sky-400/20 text-sky-400 shrink-0 mt-0.5">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 shrink-0 mt-0.5">
                 <ShoppingCart className="h-5 w-5" />
               </div>
 
               <div className="min-w-0 space-y-1.5">
                 {/* แถบป้ายกำกับ (Badge Row) */}
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[10px] font-mono uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/25 font-bold whitespace-nowrap">
-                    PURCHASE ORDER
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                    ใบสั่งซื้อ (PO)
                   </span>
                   <StatusBadge status={po.status} />
 
                   {po.status !== 'cancelled' && isFullyReceived && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-bold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 whitespace-nowrap">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-medium rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap">
                       <CheckCircle2 className="h-3 w-3" />
-                      <span>รับของครบ · ปิดงานจัดซื้อ</span>
+                      <span>รับของครบ 100%</span>
                     </span>
+                  )}
+
+                  {po.status !== 'cancelled' && (
+                    <Link
+                      to="/accounting/ap"
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-medium rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition whitespace-nowrap"
+                      title="โมดูลจัดซื้อไม่ยุ่งเกี่ยวกับการจ่ายเงิน · การชำระเงินดำเนินการที่ฝ่ายบัญชี (เจ้าหนี้ AP)"
+                    >
+                      <Building2 className="h-3 w-3 text-slate-500" />
+                      <span>AP: {po.payment_status === 'ชำระครบแล้ว' ? 'ชำระครบแล้ว' : 'ตั้งหนี้รอชำระ'} →</span>
+                    </Link>
                   )}
 
                   {pr && (
                     <Link
                       to={`/purchasing/pr/${pr.id}`}
-                      className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-bold rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 hover:underline whitespace-nowrap"
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-medium rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:underline whitespace-nowrap"
                       title="คลิกเปิดดูใบขอซื้อต้นทาง"
                     >
                       <FileText className="h-3 w-3" />
@@ -609,7 +488,7 @@ export default function PODetail() {
                   )}
 
                   {dueStatus && po.status !== 'cancelled' && po.status !== 'received' && (
-                    <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-bold border whitespace-nowrap ${dueStatus.badgeCls}`}>
+                    <span className={`text-xs px-2.5 py-0.5 rounded-full font-medium border whitespace-nowrap ${dueStatus.badgeCls}`}>
                       {dueStatus.label}
                     </span>
                   )}
@@ -617,27 +496,27 @@ export default function PODetail() {
 
                 {/* เลขที่ PO & ยอดรวม */}
                 <div className="flex flex-wrap items-baseline gap-3">
-                  <h1 className="text-2xl font-black tracking-tight text-white font-mono whitespace-nowrap">
+                  <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
                     {po.po_no}
                   </h1>
-                  <span className="font-mono text-sm font-bold text-amber-300">
+                  <span className="font-sans text-base font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
                     ฿{baht(grandTotalVal)} บาท
                   </span>
                 </div>
 
-                <p className="text-xs text-slate-400 truncate">
-                  ผู้ขาย / ร้านค้า: <strong className="text-slate-200">{vendorDisplayName}</strong> · {items.length} รายการพัสดุ ({thaiBahtText(grandTotalVal)})
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                  ผู้ขาย / ร้านค้า: <strong className="text-slate-800 dark:text-slate-200">{vendorDisplayName}</strong> · {items.length} รายการพัสดุ ({thaiBahtText(grandTotalVal)})
                 </p>
               </div>
             </div>
 
-            {/* แถบปุ่ม Action ด้านขวา (สัดส่วนคงที่ h-9 - Option A: แก้ไขข้างนอก ลบใน ⋮) */}
+            {/* แถบปุ่ม Action ด้านขวา */}
             <div className="flex items-center gap-2 flex-wrap xl:justify-end shrink-0">
               {canReceive && (
                 <button
                   type="button"
                   onClick={scrollToReceive}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white h-9 px-3.5 text-xs font-bold shadow-xs transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white h-9 px-3.5 text-xs font-semibold shadow-2xs transition cursor-pointer"
                 >
                   <PackageCheck className="h-3.5 w-3.5" />
                   <span>ตรวจรับของ (ออก RI)</span>
@@ -647,7 +526,7 @@ export default function PODetail() {
               <button
                 type="button"
                 onClick={() => setShowPoPdf(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/30 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 h-9 px-3.5 text-xs font-bold shadow-xs transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 h-9 px-3.5 text-xs font-medium shadow-2xs transition cursor-pointer"
                 title="พิมพ์ใบสั่งซื้อ (PO) ขนาด A4 หรือบันทึก PDF"
               >
                 <Printer className="h-3.5 w-3.5" />
@@ -657,7 +536,7 @@ export default function PODetail() {
               {canEdit && (
                 <Link
                   to={`/purchasing/po/${po.id}/edit`}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/90 hover:bg-slate-700 h-9 px-3 text-xs font-bold text-slate-200 hover:text-white transition shadow-xs"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 h-9 px-3 text-xs font-medium text-slate-700 dark:text-slate-200 transition shadow-2xs"
                 >
                   <Edit3 className="h-3.5 w-3.5" />
                   <span>แก้ไข</span>
@@ -669,10 +548,10 @@ export default function PODetail() {
                 <button
                   type="button"
                   onClick={() => setShowMoreActions(!showMoreActions)}
-                  className={`inline-flex items-center justify-center rounded-xl border h-9 w-9 text-xs transition cursor-pointer shadow-xs ${
+                  className={`inline-flex items-center justify-center rounded-xl border h-9 w-9 text-xs transition cursor-pointer shadow-2xs ${
                     showMoreActions
-                      ? 'border-sky-400 bg-sky-500/20 text-sky-300'
-                      : 'border-slate-700 bg-slate-800/90 hover:bg-slate-700 text-slate-300'
+                      ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
+                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300'
                   }`}
                   title="ตัวเลือกเพิ่มเติม"
                 >
@@ -685,16 +564,16 @@ export default function PODetail() {
                       className="fixed inset-0 z-20"
                       onClick={() => setShowMoreActions(false)}
                     />
-                    <div className="absolute right-0 top-full mt-2 z-50 w-52 rounded-xl border border-slate-700 bg-slate-800 py-1.5 text-xs shadow-xl space-y-0.5 animate-in fade-in zoom-in-95 duration-100">
+                    <div className="absolute right-0 top-full mt-2 z-50 w-52 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 py-1.5 text-xs shadow-lg space-y-0.5 animate-in fade-in zoom-in-95 duration-100">
                       <button
                         type="button"
                         onClick={() => {
                           setShowMoreActions(false)
                           navigate(`/purchasing/po/new?duplicate_from=${po.id}`)
                         }}
-                        className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-slate-200 hover:bg-slate-700/80 transition cursor-pointer"
+                        className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/80 transition cursor-pointer"
                       >
-                        <Copy className="h-3.5 w-3.5 text-sky-400" />
+                        <Copy className="h-3.5 w-3.5 text-slate-500" />
                         <span>ทำสำเนา / สร้างซ้ำ</span>
                       </button>
 
@@ -704,9 +583,9 @@ export default function PODetail() {
                           setShowMoreActions(false)
                           setShowEnvelope(true)
                         }}
-                        className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-slate-200 hover:bg-slate-700/80 transition cursor-pointer"
+                        className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/80 transition cursor-pointer"
                       >
-                        <Mail className="h-3.5 w-3.5 text-amber-400" />
+                        <Mail className="h-3.5 w-3.5 text-slate-500" />
                         <span>พิมพ์หน้าซองจดหมาย</span>
                       </button>
 
@@ -716,9 +595,9 @@ export default function PODetail() {
                           setShowMoreActions(false)
                           setShowShare(true)
                         }}
-                        className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-slate-200 hover:bg-slate-700/80 transition cursor-pointer"
+                        className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/80 transition cursor-pointer"
                       >
-                        <Share2 className="h-3.5 w-3.5 text-emerald-400" />
+                        <Share2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                         <span>คัดลอกลิงก์ / แชร์ LINE</span>
                       </button>
 
@@ -728,24 +607,24 @@ export default function PODetail() {
                           setShowMoreActions(false)
                           setViewStyle((v) => (v === 'portal' ? 'paper' : 'portal'))
                         }}
-                        className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-slate-200 hover:bg-slate-700/80 transition cursor-pointer"
+                        className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/80 transition cursor-pointer"
                       >
-                        <FileText className="h-3.5 w-3.5 text-purple-400" />
+                        <FileText className="h-3.5 w-3.5 text-slate-500" />
                         <span>{viewStyle === 'portal' ? 'สลับเป็นแบบฟอร์ม A4' : 'สลับเป็นมุมมองระบบ'}</span>
                       </button>
 
                       {canCreatePurchasing(profile.role) && !isFullyReceived && po.status !== 'cancelled' && (
                         <>
-                          <div className="my-1 border-t border-slate-700/70" />
+                          <div className="my-1 border-t border-slate-100 dark:border-slate-700" />
                           <button
                             type="button"
                             onClick={() => {
                               setShowMoreActions(false)
                               cancelPo()
                             }}
-                            className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-amber-300 hover:bg-amber-500/15 transition cursor-pointer font-semibold"
+                            className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-500/15 transition cursor-pointer font-medium"
                           >
-                            <X className="h-3.5 w-3.5 text-amber-400" />
+                            <X className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
                             <span>ยกเลิกใบสั่งซื้อ</span>
                           </button>
                         </>
@@ -758,9 +637,9 @@ export default function PODetail() {
                             setShowMoreActions(false)
                             removePo()
                           }}
-                          className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-rose-400 hover:bg-rose-500/15 transition cursor-pointer font-bold"
+                          className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15 transition cursor-pointer font-semibold"
                         >
-                          <Trash2 className="h-3.5 w-3.5 text-rose-400" />
+                          <Trash2 className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
                           <span>ลบใบสั่งซื้อ</span>
                         </button>
                       )}
@@ -772,46 +651,46 @@ export default function PODetail() {
           </div>
 
           {/* ชั้นที่ 2: แถบข้อมูลสรุปอ้างอิงเต็มความกว้าง */}
-          <div className="pt-3 border-t border-slate-800/80 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-300">
+          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-600 dark:text-slate-400">
             <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-              <Calendar className="h-3.5 w-3.5 text-sky-400 shrink-0" />
-              <span>วันที่สั่งซื้อ: <strong className="text-white font-mono">{formatThaiDate(po.order_date)}</strong></span>
+              <Calendar className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+              <span>วันที่สั่งซื้อ: <strong className="text-slate-900 dark:text-white tabular-nums">{formatThaiDate(po.order_date)}</strong></span>
             </span>
 
             <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-              <Clock className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-              <span>กำหนดส่งมอบ: <strong className="text-white font-mono">{po.expected_delivery_date ? formatThaiDate(po.expected_delivery_date) : 'ตามตกลง'}</strong></span>
+              <Clock className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+              <span>กำหนดส่งมอบ: <strong className="text-slate-900 dark:text-white tabular-nums">{po.expected_delivery_date ? formatThaiDate(po.expected_delivery_date) : 'ตามตกลง'}</strong></span>
             </span>
 
             <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-              <Store className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-              <span>ผู้ขาย: <strong className="text-white">{vendorDisplayName}</strong></span>
+              <Store className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+              <span>ผู้ขาย: <strong className="text-slate-900 dark:text-white">{vendorDisplayName}</strong></span>
             </span>
 
             <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-              <FolderGit2 className="h-3.5 w-3.5 text-purple-400 shrink-0" />
-              <span>โครงการ: <strong className="text-sky-300">{projectDisplayName}</strong></span>
+              <FolderGit2 className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+              <span>โครงการ: <strong className="text-slate-900 dark:text-white">{projectDisplayName}</strong></span>
             </span>
 
             {po.customer_name && (
               <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-                <Building className="h-3.5 w-3.5 text-teal-400 shrink-0" />
-                <span>ลูกค้า: <strong className="text-white">{po.customer_name}</strong></span>
+                <Building className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                <span>ลูกค้า: <strong className="text-slate-900 dark:text-white">{po.customer_name}</strong></span>
               </span>
             )}
 
             {(po.quotation_id || po.sales_quotation_no) && (
               <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-                <FileText className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+                <FileText className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 {po.quotation_id ? (
                   <Link
                     to={`/quotations/${po.quotation_id}`}
-                    className="text-amber-300 hover:underline font-mono font-bold"
+                    className="text-emerald-700 dark:text-emerald-400 hover:underline font-semibold tabular-nums"
                   >
                     QT ขาย: {po.sales_quotation_no || 'ดูใบเสนอราคา'}
                   </Link>
                 ) : (
-                  <span>QT ขาย: <strong className="text-amber-300 font-mono">{po.sales_quotation_no}</strong></span>
+                  <span>QT ขาย: <strong className="text-slate-900 dark:text-white tabular-nums">{po.sales_quotation_no}</strong></span>
                 )}
               </span>
             )}
@@ -824,8 +703,17 @@ export default function PODetail() {
           </div>
         )}
         {done && (
-          <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-xs font-semibold shadow-xs">
-            {done}
+          <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-xs font-semibold shadow-xs flex flex-wrap items-center justify-between gap-2">
+            <span>{done}</span>
+            {originQuotationId && (
+              <Link
+                to={`/quotations/${originQuotationId}`}
+                className="inline-flex items-center gap-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 text-xs font-bold transition shadow-2xs"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>กลับใบเสนอราคา ({originQuotationNo || 'QT'}) →</span>
+              </Link>
+            )}
           </div>
         )}
 
@@ -1330,23 +1218,39 @@ export default function PODetail() {
 
               {/* Action Bar for Goods Receiving */}
               {canReceive && (
-                <div className="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-sky-50 to-emerald-50 dark:from-sky-950/40 dark:to-emerald-950/30 p-4 rounded-2xl border border-sky-200 dark:border-sky-800">
-                  <div>
-                    <div className="font-bold text-xs text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                      <PackageCheck className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-                      <span>ฝ่ายสโตร์และพัสดุ: ตรวจรับของเข้าสโตร์หลัก</span>
+                <div className="space-y-3 bg-gradient-to-r from-sky-50 to-emerald-50 dark:from-sky-950/40 dark:to-emerald-950/30 p-4 rounded-2xl border border-sky-200 dark:border-sky-800">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <div className="font-bold text-xs text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                        <PackageCheck className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+                        <span>ฝ่ายสโตร์และพัสดุ: ตรวจรับของเข้าสโตร์หลัก</span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+                        ระบบจะสร้างใบตรวจรับของ (RI), เพิ่มสต็อกสโตร์ (`inventory_items`) และลงบัญชีสมุดรายวันอัตโนมัติ
+                      </p>
                     </div>
-                    <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
-                      ระบบจะสร้างใบตรวจรับของ (RI), เพิ่มสต็อกสโตร์ (`inventory_items`) และลงบัญชีสมุดรายวันอัตโนมัติ
-                    </p>
+                    <button
+                      className="btn-primary !bg-sky-700 hover:!bg-sky-800 shadow-sm font-bold text-xs !py-2.5 !px-5 cursor-pointer"
+                      onClick={receive}
+                      disabled={busy || !anyQty}
+                    >
+                      {busy ? 'กำลังบันทึก...' : 'ยืนยันรับของเข้าสโตร์ (ออก RI)'}
+                    </button>
                   </div>
-                  <button
-                    className="btn-primary !bg-sky-700 hover:!bg-sky-800 shadow-sm font-bold text-xs !py-2.5 !px-5 cursor-pointer"
-                    onClick={receive}
-                    disabled={busy || !anyQty}
-                  >
-                    {busy ? 'กำลังบันทึก...' : 'ยืนยันรับของเข้าสโตร์ (ออก RI)'}
-                  </button>
+
+                  {originQuotationId && (
+                    <label className="flex items-center gap-2 pt-2 border-t border-sky-200/70 dark:border-sky-800/70 text-xs font-bold text-emerald-800 dark:text-emerald-300 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={autoDeliverToQuotation}
+                        onChange={(e) => setAutoDeliverToQuotation(e.target.checked)}
+                        className="h-4 w-4 rounded border-emerald-400 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                      />
+                      <span>
+                        รับเข้าสโตร์แล้ว เบิกจ่ายส่งมอบลูกค้าตามใบเสนอราคา ({originQuotationNo || 'QT'}) ทันที (ไม่ต้องกดสลับหน้าไปมา)
+                      </span>
+                    </label>
+                  )}
                 </div>
               )}
             </div>
@@ -1419,6 +1323,12 @@ export default function PODetail() {
                             มัดจำ {po.deposit_percent}% = <b>{baht(po.deposit_amount)} บาท</b> (คงเหลือ: {baht(po.remaining_amount)} บาท)
                           </div>
                         )}
+                      </div>
+                      <div className="pt-2 border-t border-slate-200/80 dark:border-slate-700/80 text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-1">
+                        <span>โมดูลจัดซื้อไม่ยุ่งเกี่ยวกับการชำระเงิน (การจ่ายเงินทั้งหมดดำเนินการที่ฝ่ายบัญชี)</span>
+                        <Link to="/accounting/ap" className="font-bold text-sky-700 dark:text-sky-400 hover:underline inline-flex items-center gap-0.5">
+                          <span>ไปที่รายงานเจ้าหนี้ (AP) →</span>
+                        </Link>
                       </div>
                     </div>
 

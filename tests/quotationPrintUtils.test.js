@@ -212,5 +212,24 @@ describe('Customer Quotation Print Summary & VAT Switch Helpers (src/lib/quotati
     assert.equal(projSummary.discountAmount, 0)
     assert.equal('totalCost' in projSummary, false)
     assert.equal('markupPercent' in projSummary, false)
+
+    // Verify custom options: includePricing & priceDisplayMode
+    const customProjectRows = getCustomerPrintItems(rawItems, { type: 'project' }, {
+      includePricing: true,
+      priceDisplayMode: 'pre_vat',
+    })
+    assert.equal(customProjectRows.length, 1)
+    assert.equal(customProjectRows[0].unit_price, 36000)
+    assert.equal(customProjectRows[0].total_amount, 72000)
+    assert.equal('base_cost' in customProjectRows[0], false)
+
+    const postVatProjectRows = getCustomerPrintItems(rawItems, { type: 'project' }, {
+      includePricing: true,
+      priceDisplayMode: 'post_vat',
+      vatRate: 7,
+    })
+    assert.equal(postVatProjectRows[0].unit_price, 38520) // 36000 * 1.07
+    assert.equal(postVatProjectRows[0].total_amount, 77040)
+    assert.equal('base_cost' in postVatProjectRows[0], false)
   })
 })

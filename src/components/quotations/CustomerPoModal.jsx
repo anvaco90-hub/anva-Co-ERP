@@ -1,12 +1,16 @@
-import { useState } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../../lib/supabase'
 import { uploadQuotationFile, openFile } from '../../lib/files'
 import { ensureSalesInvoiceForQuotation } from '../../lib/salesBilling'
 import { isQuotationDirectApproval, resolveCustomerApprovalRef } from '../../lib/salesFlowUtils'
-import { X, Check, Upload, FileText, FileCheck2 } from 'lucide-react'
+import { buildIssuableStockLines, executeQuotationDirectStockIssue } from '../../lib/quotationStockCheck'
+import { X, Check, Upload, FileText, FileCheck2, PackageCheck } from 'lucide-react'
 
 export default function CustomerPoModal({
   quotation,
+  items: itemsProp = null,
+  inventoryItems: inventoryItemsProp = null,
+  alreadyIssuedQtyByItemId: alreadyIssuedProp = null,
   onClose,
   onSuccess,
   defaultAutoCreateAr = true,
@@ -27,8 +31,40 @@ export default function CustomerPoModal({
   const [customerSignerName, setCustomerSignerName] = useState(quotation.customer_signer_name || '')
   const [customerPoFileUrl, setCustomerPoFileUrl] = useState(quotation.customer_po_file_url || '')
   const [autoCreateInvoice, setAutoCreateInvoice] = useState(defaultAutoCreateAr)
+  const [autoDeductStock, setAutoDeductStock] = useState(true)
   const [busy, setBusy] = useState(false)
   const [uploading, setUploading] = useState(false)
+
+  const [items, setItems] = useState(itemsProp || [])
+  const [inventoryItems, setInventoryItems] = useState(inventoryItemsProp || [])
+  const [alreadyIssuedMap, setAlreadyIssuedMap] = useState(alreadyIssuedProp || new Map())
+
+  // โหลดรายการสินค้าและสต็อกหากไม่ได้ส่งผ่าน Props
+  useEffect(() => {
+    let active = true
+    if (!itemsProp || !inventoryItemsProp) {
+      Promise.all([
+        supabase.from('quotation_items').select('*').eq('quotation_id', quotation.id),
+        supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost'),
+      ]).then(([qiRes, invRes]) => {
+        if (!active) return
+        if (qiRes.data) setItems(qiRes.data)
+        if (invRes.data) setInventoryItems(invRes.data)
+      }).catch((e) => console.warn('CustomerPoModal load items notice:', e))
+    }
+    return () => {
+      active = false
+    }
+  }, [quotation.id, itemsProp, inventoryItemsProp])
+
+  // คำนวณรายการสินค้าในสโตร์ที่พร้อมเบิกจ่ายตัดสต็อกทันที
+  const issuableLines = useMemo(() => {
+    return buildIssuableStockLines(items, inventoryItems, alreadyIssuedMap)
+  }, [items, inventoryItems, alreadyIssuedMap])
+
+  const totalIssuableQty = useMemo(() => {
+    return issuableLines.reduce((sum, l) => sum + (Number(l.quantity) || 0), 0)
+  }, [issuableLines])
 
   const resolvedRefNo = resolveCustomerApprovalRef({
     mode: approvalMode,
@@ -100,7 +136,25 @@ export default function CustomerPoModal({
         }
       }
 
-      if (onSuccess) await onSuccess(updatedQt, invoiceMsg)
+      let stockMsg = ''
+      if (autoDeductStock && issuableLines.length > 0) {
+        try {
+          const stockRes = await executeQuotationDirectStockIssue({
+            quotation: updatedQt,
+            quotationItems: items,
+            inventoryItems,
+            alreadyIssuedQtyByItemId: alreadyIssuedMap,
+          })
+          if (stockRes.ok) {
+            stockMsg = `\n• เบิกจ่ายตัดสต็อกในสโตร์ส่งมอบลูกค้าทันทีแล้ว (${stockRes.totalQty} ชิ้น / ยอดคงคลังลดลงแล้ว)`
+          }
+        } catch (stockErr) {
+          console.warn('Auto stock deduction notice:', stockErr)
+          stockMsg = '\n• หมายเหตุ: สามารถกดเบิกของจากสโตร์ส่งมอบลูกค้าเพิ่มเติมได้ในหน้าใบเสนอราคา'
+        }
+      }
+
+      if (onSuccess) await onSuccess(updatedQt, `${invoiceMsg}${stockMsg}`)
       onClose()
     } catch (err) {
       alert('บันทึกไม่สำเร็จ: ' + err.message)
@@ -296,6 +350,27 @@ export default function CustomerPoModal({
               </div>
             </div>
           </label>
+
+          {/* ตัวเลือกเบิกจ่ายตัดสต็อกในสโตร์ทันที (Auto Stock-Out) */}
+          {issuableLines.length > 0 && (
+            <label className="flex items-start gap-2 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/40 p-3 text-xs text-emerald-950 dark:text-emerald-200 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={autoDeductStock}
+                onChange={(e) => setAutoDeductStock(e.target.checked)}
+                className="mt-0.5 rounded border-steel-300 text-emerald-700 focus:ring-emerald-500"
+              />
+              <div>
+                <div className="font-bold flex items-center gap-1.5 text-emerald-900 dark:text-emerald-300">
+                  <PackageCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>ตัดสต็อกสินค้าในสโตร์ทันที (เบิกก่อน — ส่งมอบลูกค้า)</span>
+                </div>
+                <div className="text-[11px] text-emerald-800/90 dark:text-emerald-400 mt-0.5 leading-snug">
+                  เบิกของที่มีในสโตร์ ({issuableLines.length} รายการ, รวม {totalIssuableQty} ชิ้น) ส่งมอบให้ลูกค้าทันที ยอดคงคลังในสโตร์ลดลงจริง
+                </div>
+              </div>
+            </label>
+          )}
 
           {/* Buttons */}
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-steel-100 dark:border-slate-800">
