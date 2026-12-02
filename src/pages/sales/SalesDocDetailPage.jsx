@@ -50,6 +50,7 @@ export default function SalesDocDetailPage({ docType }) {
   const [error, setError] = useState('')
   const [printOpen, setPrintOpen] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
+  const [backfillOpen, setBackfillOpen] = useState(false)
   const [previewFileKey, setPreviewFileKey] = useState(null)
   const { url: previewUrl } = useFileUrl(previewFileKey)
 
@@ -140,8 +141,15 @@ export default function SalesDocDetailPage({ docType }) {
     summaryOnly && qtItems.length === 0 && (doc.notes || doc.reason || doc.is_opening_balance)
       ? items.map((it) => ({
           ...it,
-          item_name: doc.is_opening_balance ? `ยอดยกมาลูกหนี้การค้า (${docNo(docType, doc)})` : it.item_name,
-          description: it.description || doc.notes || doc.reason || '',
+          item_name: doc.is_opening_balance
+            ? `ยอดยกมาลูกหนี้การค้า (${docNo(docType, doc)})`
+            : doc.notes
+              ? doc.notes
+              : it.item_name,
+          description:
+            doc.notes && !doc.is_opening_balance
+              ? `ตามเอกสาร ${docNo(docType, doc)}${doc.reason ? ` · ${doc.reason}` : ''}`
+              : it.description || doc.notes || doc.reason || '',
         }))
       : items
   const displayTaxType = doc.tax_type || (qt ? inferQuotationTaxType(qt) : 'vat_excluded')
@@ -361,14 +369,36 @@ export default function SalesDocDetailPage({ docType }) {
             <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-[11px] font-mono font-bold text-slate-700 dark:text-slate-300">
               {(showQtItemsPrimary ? qtItems : enrichedDocItems).length} รายการ
             </span>
+            {docType === 'BL' && summaryOnly && qtItems.length === 0 && st !== 'ยกเลิก' && (
+              <button
+                type="button"
+                onClick={() => setBackfillOpen(true)}
+                className="inline-flex items-center gap-1 rounded-xl border border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950/60 px-3 py-1 text-[11px] font-bold text-sky-800 dark:text-sky-200 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>ระบุรายการสินค้า / ดึงจาก QT</span>
+              </button>
+            )}
           </div>
         </div>
 
         <DocItemsEditor readOnly items={showQtItemsPrimary ? qtItems : enrichedDocItems} />
 
         {summaryOnly && qtItems.length === 0 && (
-          <div className="rounded-xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/60 dark:bg-amber-950/20 px-3.5 py-2.5 text-[11px] text-amber-900 dark:text-amber-300">
-            เอกสารนี้เป็นรายการยอดรวมเดิมที่ไม่ได้ระบุรายการสินค้าย่อยไว้ในฐานข้อมูล (หรือเป็นรายการยอดยกมา) — เอกสารที่สร้างใหม่จากใบเสนอราคาหรือหน้าออกบิลจะแสดงรายการสินค้า จำนวน และราคาต่อหน่วยครบทุกบรรทัดอัตโนมัติ
+          <div className="rounded-xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/60 dark:bg-amber-950/20 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-900 dark:text-amber-300">
+            <span>
+              เอกสารนี้ถูกสร้างไว้แบบยอดรวมเดิมโดยไม่ได้บันทึกรายการสินค้าย่อยไว้ในฐานข้อมูล — เอกสารที่สร้างใหม่จากใบเสนอราคาหรือหน้าออกบิลจะแสดงรายการสินค้าครบทุกบรรทัดอัตโนมัติ
+            </span>
+            {docType === 'BL' && st !== 'ยกเลิก' && (
+              <button
+                type="button"
+                onClick={() => setBackfillOpen(true)}
+                className="inline-flex items-center gap-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 text-[11px] font-bold transition cursor-pointer shrink-0"
+              >
+                <Plus className="h-3 w-3" />
+                <span>เพิ่มรายการสินค้าลงเอกสารนี้</span>
+              </button>
+            )}
           </div>
         )}
 
