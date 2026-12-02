@@ -596,7 +596,7 @@ export default function SalesDocDetailPage({ docType }) {
         <BackfillBillingItemsModal
           open={backfillOpen}
           doc={doc}
-          docTitleNo={no}
+          docTitleNo={docNo(docType, doc)}
           partyName={party.customer_name}
           onClose={() => setBackfillOpen(false)}
           onSaved={load}

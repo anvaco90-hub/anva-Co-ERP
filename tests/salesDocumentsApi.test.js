@@ -12,6 +12,8 @@ import {
   fetchDocItems,
   fetchSalesDocs,
   fetchReferenceCandidates,
+  isSummaryInstallmentLine,
+  backfillBillingItems,
 } from '../src/lib/salesDocumentsApi.js'
 
 // Chainable thenable fake: records calls, resolves to config[table] (reads) or the inserted row.
@@ -422,5 +424,34 @@ describe('minor fixes', () => {
     const qt = { ...quotation, tax_type: 'vat_included' }
     await createBillingForInstallment({ quotation: qt, installment: { seq: 1, label: 'x', amount: 1070 }, issueDate: '2026-12-01' }, c)
     assert.equal(c.calls.find((x) => x.rpc === 'create_billing_note').args.p_header.tax_type, 'vat_included')
+  })
+
+  it('detects both installment and Thai document summary lines accurately', () => {
+    assert.equal(isSummaryInstallmentLine([{ item_name: 'ตามเอกสาร INV-202612-5738' }]), true)
+    assert.equal(isSummaryInstallmentLine([{ item_name: 'ตามเอกสาร' }]), true)
+    assert.equal(isSummaryInstallmentLine([{ item_name: 'งวดที่ 1 (ชำระเต็มจำนวน) ตามใบเสนอราคา QT-S-202612-2850' }]), true)
+    assert.equal(isSummaryInstallmentLine([{ item_name: 'ไม้กวาดดอกหญ้า' }]), false)
+    assert.equal(isSummaryInstallmentLine([{ item_name: 'ตามเอกสาร A' }, { item_name: 'รายการ B' }]), false)
+  })
+
+  it('resolves QT chain from doc notes when quotation_id is missing on legacy BL', async () => {
+    const bl = { id: 'b-old', invoice_no: 'INV-202612-1000', quotation_id: null, notes: 'ออกใบแจ้งหนี้อ้างอิง QT-S-202612-2850' }
+    const qt = { id: 'qt-found', quotation_no: 'QT-S-202612-2850' }
+    const c = fakeClient({
+      sales_invoices: { data: [bl], error: null },
+      quotations: { data: [qt], error: null },
+    })
+    const chain = await fetchDocChain('BL', 'b-old', c)
+    assert.equal(chain.quotation?.id, 'qt-found')
+  })
+
+  it('backfillBillingItems passes items and optional quotationId to RPC', async () => {
+    const c = fakeClient({ rpc: { backfill_sales_invoice_items: { data: { id: 'b1' }, error: null } } })
+    const items = [{ item_name: 'ปั๊มน้ำ', quantity: 2, unit: 'เครื่อง', unit_price: 2527, discount_percent: 0 }]
+    await backfillBillingItems({ billingId: 'b1', items, quotationId: 'q1' }, c)
+    assert.deepEqual(c.calls[0], {
+      rpc: 'backfill_sales_invoice_items',
+      args: { p_billing_id: 'b1', p_items: items, p_quotation_id: 'q1' },
+    })
   })
 })
