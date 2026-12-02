@@ -4,7 +4,7 @@ import { baht } from '../../lib/projects'
 import { printElement } from '../../lib/printElement'
 import { printTitle } from '../../lib/salesDocuments'
 import { COMPANY_BANKS, CASH_SOURCES } from '../../lib/companyAccounts'
-import { COMPANY_PROFILE } from '../../pages/accounting/TaxReportsPage'
+import { COMPANY_PROFILE } from '../../lib/companyProfile'
 import { supabase } from '../../lib/supabase'
 import { docNo } from '../sales/docMeta'
 

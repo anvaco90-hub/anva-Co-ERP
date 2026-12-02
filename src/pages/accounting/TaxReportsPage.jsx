@@ -9,13 +9,7 @@ import {
   Building2, Percent, CheckCircle2, Search, ArrowUpDown, Eye, X, ExternalLink
 } from 'lucide-react'
 
-export const COMPANY_PROFILE = {
-  name: 'บริษัท แอนวา แอนด์ โค จำกัด (ANVA & CO., LTD.)',
-  taxId: '0105566012345',
-  branch: 'สำนักงานใหญ่ (สาขา 00000)',
-  address: 'เลขที่ 123/45 ถนนพัฒนาการ แขวงสวนหลวง เขตสวนหลวง กรุงเทพมหานคร 10250',
-  tel: '02-123-4567',
-}
+import { COMPANY_PROFILE } from '../../lib/companyProfile'
 
 export default function TaxReportsPage() {
   const currentYear = new Date().getFullYear()

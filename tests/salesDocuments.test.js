@@ -227,6 +227,12 @@ describe('printTitle', () => {
     assert.equal(printTitle('INV', { billing_id: 'b1' }, chain), 'ใบเสร็จรับเงิน')
     assert.equal(printTitle('INV', { billing_id: 'b2' }, chain), 'ใบกำกับภาษี/ใบเสร็จรับเงิน')
   })
+  it('INV with billing not in chain falls back to the inv-point title', () => {
+    assert.equal(printTitle('INV', { billing_id: 'zzz' }, chain), 'ใบกำกับภาษี/ใบเสร็จรับเงิน')
+  })
+  it('CN ignores vat_point', () => {
+    assert.equal(printTitle('CN', { vat_point: 'bl' }, chain), 'ใบลดหนี้/ใบกำกับภาษี')
+  })
   it('CN is fixed', () => {
     assert.equal(printTitle('CN', {}, chain), 'ใบลดหนี้/ใบกำกับภาษี')
   })
