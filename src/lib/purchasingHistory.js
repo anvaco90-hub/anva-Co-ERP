@@ -1,4 +1,4 @@
-import { supabase } from './supabase'
+import { supabase } from './supabase.js'
 
 /**
  * ดึงประวัติการสั่งซื้อของวัสดุ (ร้านค้าเดิม, ราคาที่เคยซื้อ, วันที่, เลข PO)

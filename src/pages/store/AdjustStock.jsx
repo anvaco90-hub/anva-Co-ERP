@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { useAuth } from '../../context/AuthContext'
 import { baht } from '../../lib/projects'
 import { fmtDateTime, formatDateTimeParts } from '../../lib/purchasing'
 import { formatIntQty, toIntQty } from '../../lib/store'
+import { ensureStockAdjustmentAccounting } from '../../lib/storeAccounting'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import SearchableItemSelect from '../../components/SearchableItemSelect'
+import SearchableSelect from '../../components/SearchableSelect'
 import TableSortFilter from '../../components/TableSortFilter'
 import {
   RotateCcw,
@@ -99,6 +102,8 @@ function parseAdjustReason(rawReason = '') {
 
 export default function AdjustStock() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const { profile } = useAuth()
   const [items, setItems] = useState([])
   const [projects, setProjects] = useState([])
   const [history, setHistory] = useState([])
@@ -177,14 +182,41 @@ export default function AdjustStock() {
   }, [])
 
   useEffect(() => {
+    const queryParams = new URLSearchParams(location.search)
+    const initialTab = queryParams.get('tab')
+    const initialProjectId = queryParams.get('project') || queryParams.get('project_id')
+    const initialItemId = queryParams.get('item_id')
+
+    if (initialTab === 'return_stock' || initialTab === 'return' || initialTab === 'reduce_stock') {
+      const mode = initialTab === 'reduce_stock' ? 'reduce_stock' : 'return_stock'
+      setActiveTab(mode)
+      setSelectedReason(
+        mode === 'return_stock' ? 'ของเหลือใช้จากโครงการ (ปิดงาน)' : 'สินค้าชำรุด/เสื่อมสภาพ'
+      )
+      if (mode === 'return_stock') {
+        setHistKind('return')
+      }
+    }
+
     loadItems()
     loadHistory()
     supabase
       .from('projects')
       .select('id, project_code, project_name')
       .order('project_code')
-      .then(({ data }) => setProjects(data ?? []))
-  }, [loadItems, loadHistory])
+      .then(({ data }) => {
+        const list = data ?? []
+        setProjects(list)
+        if (initialProjectId && list.some((p) => p.id === initialProjectId)) {
+          setTargetType('project')
+          setOrigin(initialProjectId)
+        }
+      })
+
+    if (initialItemId) {
+      setItemId(initialItemId)
+    }
+  }, [loadItems, loadHistory, location.search])
 
   // สลับแท็บ ให้เปลี่ยน default reason ให้เหมาะกับโหมด
   const handleTabChange = (tab) => {
@@ -259,7 +291,9 @@ export default function AdjustStock() {
     }
 
     setBusy(true)
-    const unitCostNum = cost !== '' ? Number(cost) : null
+    const fallbackAvg = Number(item?.avg_unit_cost || 0)
+    const unitCostNum =
+      cost !== '' && !Number.isNaN(Number(cost)) ? Number(cost) : fallbackAvg
 
     let targetSummary = ''
     if (targetType === 'project') {
@@ -288,13 +322,17 @@ export default function AdjustStock() {
       return setError(rpcErr.message)
     }
 
-    // อัปเดต avg_unit_cost ถ้ามีการแก้ไขต้นทุน
-    if (unitCostNum !== null && unitCostNum >= 0) {
-      await supabase
-        .from('inventory_items')
-        .update({ avg_unit_cost: unitCostNum, updated_at: new Date().toISOString() })
-        .eq('id', itemId)
-    }
+    await ensureStockAdjustmentAccounting({
+      adjId,
+      itemId,
+      sourceProjectId: targetType === 'project' && origin ? origin : null,
+      prevQty: currentStoreQty,
+      newQty: toIntQty(calculatedTotal),
+      unitCost: unitCostNum,
+      curAvgCost: fallbackAvg,
+      reason: fullReason,
+      userId: profile?.id || null,
+    }).catch((accErr) => console.warn('ensureStockAdjustmentAccounting notice:', accErr))
 
     setBusy(false)
     setDone(
@@ -302,12 +340,16 @@ export default function AdjustStock() {
         ? `บันทึกคืนของสำเร็จ: ยอดในสโตร์รวมเป็น ${formatIntQty(calculatedTotal)} ${item?.unit || ''} เรียบร้อยแล้ว`
         : `บันทึกตัดยอดสำเร็จ: ยอดคงเหลือในสโตร์เป็น ${formatIntQty(calculatedTotal)} ${item?.unit || ''} เรียบร้อยแล้ว`
     )
+    if (activeTab === 'return_stock') {
+      setHistKind('return')
+      setHistSort('latest')
+    }
     setReturnedQty('')
     setReducedQty('')
     setNotes('')
     setErrors({})
     loadItems()
-    loadHistory()
+    await loadHistory()
   }
 
   const projectMap = useMemo(() => {
@@ -371,9 +413,8 @@ export default function AdjustStock() {
 
       if (q) {
         const proj = projectMap.get(h.source_project_id) || h.projects
-        const str = `${h.adj_no || ''} ${h.inventory_items?.item_name || ''} ${
-          h.inventory_items?.item_code || ''
-        } ${proj?.project_code || ''} ${proj?.project_name || ''} ${h.reason || ''}`.toLowerCase()
+        const str = `${h.adj_no || ''} ${h.inventory_items?.item_name || ''} ${h.inventory_items?.item_code || ''
+          } ${proj?.project_code || ''} ${proj?.project_name || ''} ${h.reason || ''}`.toLowerCase()
         if (!str.includes(q)) return false
       }
       return true
@@ -517,39 +558,37 @@ export default function AdjustStock() {
 
       {/* 2. Main Action Card */}
       <div className="rounded-2xl border border-steel-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xs space-y-5">
-        
+
         {/* เลือกแท็บการทำงาน: 1. คืนของเหลือ | 2. ตัดชำรุด/ปรับยอด */}
-        <div className="flex rounded-xl bg-steel-100 dark:bg-slate-800 p-1 max-w-md">
+        <div className="flex items-center gap-2 max-w-md">
           <button
             type="button"
             onClick={() => handleTabChange('return_stock')}
-            className={`flex-1 rounded-lg py-2.5 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
-              activeTab === 'return_stock'
-                ? 'bg-emerald-700 text-white shadow-xs font-black'
-                : 'text-steel-600 dark:text-slate-300 hover:text-steel-900 dark:hover:text-white'
-            }`}
+            className={`flex-1 rounded-xl py-2.5 px-3 text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer border shadow-2xs ${activeTab === 'return_stock'
+                ? 'bg-emerald-600 text-white border-emerald-700 shadow-md font-black ring-2 ring-emerald-500/20'
+                : 'border-emerald-300/80 dark:border-emerald-800/80 bg-white dark:bg-slate-800 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-slate-700'
+              }`}
           >
-            <TrendingUp className="h-4 w-4" />
-            <span>↩️ คืนของเหลือ (บวกเข้าสโตร์)</span>
+            <RotateCcw className="h-4 w-4" />
+            <span>คืนของเหลือ (บวกเข้าสโตร์)</span>
           </button>
 
           <button
             type="button"
             onClick={() => handleTabChange('reduce_stock')}
-            className={`flex-1 rounded-lg py-2.5 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
-              activeTab === 'reduce_stock'
-                ? 'bg-rose-700 text-white shadow-xs font-black'
-                : 'text-steel-600 hover:text-steel-900'
-            }`}
+            className={`flex-1 rounded-xl py-2.5 px-3 text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer border shadow-2xs ${activeTab === 'reduce_stock'
+                ? 'bg-rose-600 text-white border-rose-700 shadow-md font-black ring-2 ring-rose-500/20'
+                : 'border-rose-300/80 dark:border-rose-800/80 bg-white dark:bg-slate-800 text-rose-800 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-slate-700'
+              }`}
           >
             <TrendingDown className="h-4 w-4" />
-            <span> ตัดชำรุด / ปรับลดสต็อก</span>
+            <span>ตัดชำรุด / ปรับลดสต็อก</span>
           </button>
         </div>
 
         {/* ฟอร์มกรอกข้อมูล */}
         <div className="space-y-5 text-sm">
-          
+
           {/* ส่วนที่ 1: เลือกแหล่งที่มา (โครงการ / ออฟฟิศ / หน้างาน) */}
           <div className="space-y-3">
             <span className="text-xs sm:text-sm font-bold text-steel-900 dark:text-slate-100 flex items-center gap-1.5">
@@ -571,22 +610,20 @@ export default function AdjustStock() {
                       if (errors.origin) setErrors((prev) => ({ ...prev, origin: '' }))
                       if (errors.targetLocation) setErrors((prev) => ({ ...prev, targetLocation: '' }))
                     }}
-                    className={`rounded-xl p-3 text-left transition border cursor-pointer ${
-                      isSelected
+                    className={`rounded-xl p-3 text-left transition border cursor-pointer ${isSelected
                         ? activeTab === 'return_stock'
                           ? 'border-emerald-700 dark:border-emerald-500 bg-emerald-900 dark:bg-emerald-950 text-white shadow-sm ring-2 ring-emerald-300 dark:ring-emerald-500/30'
                           : 'border-rose-700 dark:border-rose-500 bg-rose-900 dark:bg-rose-950 text-white shadow-sm ring-2 ring-rose-300 dark:ring-rose-500/30'
                         : 'border-steel-200 dark:border-slate-700/80 bg-white dark:bg-slate-800/40 hover:bg-steel-50 dark:hover:bg-slate-800 text-steel-700 dark:text-slate-300'
-                    }`}
+                      }`}
                   >
                     <div className="text-xs font-black flex items-center justify-between">
                       <span className={isSelected ? 'text-white dark:text-emerald-200' : ''}>{opt.label}</span>
                       {isSelected && <CheckCircle2 className="h-4 w-4 text-hivis dark:text-amber-400" />}
                     </div>
                     <div
-                      className={`text-[11px] mt-1 line-clamp-2 ${
-                        isSelected ? 'text-steel-200 dark:text-slate-300' : 'text-steel-500 dark:text-slate-400'
-                      }`}
+                      className={`text-[11px] mt-1 line-clamp-2 ${isSelected ? 'text-steel-200 dark:text-slate-300' : 'text-steel-500 dark:text-slate-400'
+                        }`}
                     >
                       {opt.desc}
                     </div>
@@ -672,13 +709,12 @@ export default function AdjustStock() {
                     key={r.id}
                     type="button"
                     onClick={() => setSelectedReason(r.id)}
-                    className={`rounded-xl px-3 py-2 text-xs font-bold transition flex items-center gap-2 border cursor-pointer ${
-                      active
+                    className={`rounded-xl px-3 py-2 text-xs font-bold transition flex items-center gap-2 border cursor-pointer ${active
                         ? activeTab === 'return_stock'
                           ? 'bg-emerald-900 dark:bg-emerald-800 text-amber-300 dark:text-amber-200 border-emerald-900 dark:border-emerald-600 shadow-sm'
                           : 'bg-rose-900 dark:bg-rose-800 text-amber-300 dark:text-amber-200 border-rose-900 dark:border-rose-600 shadow-sm'
                         : 'bg-white dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
-                    }`}
+                      }`}
                   >
                     <span className="text-base">{r.icon}</span>
                     <span className="truncate">{r.label}</span>
@@ -713,7 +749,7 @@ export default function AdjustStock() {
           {/* เมื่อเลือกวัสดุแล้ว */}
           {item && (
             <div className="space-y-4 pt-3 border-t border-steel-100 dark:border-slate-800">
-              
+
               {/* แถบยอดคงเหลือเดิม (int) */}
               <div className="rounded-xl bg-steel-50 dark:bg-slate-800 border border-steel-200 dark:border-slate-700 p-3.5 flex items-center justify-between">
                 <div>
@@ -845,11 +881,10 @@ export default function AdjustStock() {
 
               {/* ปุ่มบันทึก */}
               <button
-                className={`rounded-xl w-full sm:w-auto px-6 py-2.5 text-xs font-black shadow-sm flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50 ${
-                  activeTab === 'return_stock'
+                className={`rounded-xl w-full sm:w-auto px-6 py-2.5 text-xs font-black shadow-sm flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50 ${activeTab === 'return_stock'
                     ? 'bg-emerald-800 hover:bg-emerald-700 text-white'
                     : 'bg-rose-800 hover:bg-rose-700 text-white'
-                }`}
+                  }`}
                 onClick={save}
                 disabled={busy}
               >
@@ -858,8 +893,8 @@ export default function AdjustStock() {
                   {busy
                     ? 'กำลังบันทึก...'
                     : activeTab === 'return_stock'
-                    ? `บันทึกคืนของเข้าสโตร์ (รวมเป็น ${formatIntQty(calculatedTotal)} ${item.unit})`
-                    : `บันทึกตัดยอด (คงเหลือ ${formatIntQty(calculatedTotal)} ${item.unit})`}
+                      ? `บันทึกคืนของเข้าสโตร์ (รวมเป็น ${formatIntQty(calculatedTotal)} ${item.unit})`
+                      : `บันทึกตัดยอด (คงเหลือ ${formatIntQty(calculatedTotal)} ${item.unit})`}
                 </span>
               </button>
             </div>
@@ -930,19 +965,17 @@ export default function AdjustStock() {
             <p className="mt-0.5 text-[11px] text-rose-600/80 dark:text-rose-400/70 truncate">มูลค่าตัดจำหน่าย/สูญหาย</p>
           </div>
 
-          <div className={`rounded-xl border p-3.5 shadow-2xs ${
-            metrics.netVal >= 0
+          <div className={`rounded-xl border p-3.5 shadow-2xs ${metrics.netVal >= 0
               ? 'border-indigo-200 dark:border-indigo-900/50 bg-indigo-50/40 dark:bg-indigo-950/20'
               : 'border-amber-200 dark:border-amber-900/50 bg-amber-50/40 dark:bg-amber-950/20'
-          }`}>
+            }`}>
             <div className="flex items-center justify-between text-indigo-700 dark:text-indigo-400">
               <span className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1">
                 <DollarSign className="h-3.5 w-3.5" /> มูลค่าคืนสุทธิ
               </span>
             </div>
-            <div className={`mt-1 flex items-baseline gap-1 font-mono font-black ${
-              metrics.netVal >= 0 ? 'text-indigo-700 dark:text-indigo-300' : 'text-amber-700 dark:text-amber-400'
-            }`}>
+            <div className={`mt-1 flex items-baseline gap-1 font-mono font-black ${metrics.netVal >= 0 ? 'text-indigo-700 dark:text-indigo-300' : 'text-amber-700 dark:text-amber-400'
+              }`}>
               <span className="text-xl">
                 {metrics.netVal > 0 ? '+' : ''}{baht(metrics.netVal)}
               </span>
@@ -971,11 +1004,10 @@ export default function AdjustStock() {
               <button
                 type="button"
                 onClick={() => setHistKind('all')}
-                className={`rounded-lg px-3 py-1 transition flex items-center gap-1.5 cursor-pointer ${
-                  histKind === 'all'
+                className={`rounded-lg px-3 py-1 transition flex items-center gap-1.5 cursor-pointer ${histKind === 'all'
                     ? 'bg-white dark:bg-slate-900 text-steel-900 dark:text-amber-400 font-bold shadow-xs'
                     : 'text-steel-600 dark:text-slate-400 hover:text-steel-900 dark:hover:text-slate-200'
-                }`}
+                  }`}
               >
                 <span>ทั้งหมด</span>
                 <span className="rounded-full bg-steel-200 dark:bg-slate-700 px-1.5 text-[10px]">{history.length}</span>
@@ -983,12 +1015,12 @@ export default function AdjustStock() {
               <button
                 type="button"
                 onClick={() => setHistKind('return')}
-                className={`rounded-lg px-3 py-1 transition flex items-center gap-1.5 cursor-pointer ${
-                  histKind === 'return'
+                className={`rounded-lg px-3 py-1 transition flex items-center gap-1.5 cursor-pointer ${histKind === 'return'
                     ? 'bg-emerald-600 text-white font-bold shadow-xs'
                     : 'text-steel-600 dark:text-slate-400 hover:text-emerald-600'
-                }`}
+                  }`}
               >
+                <RotateCcw className="h-3 w-3" />
                 <span>คืนของ</span>
                 <span className="rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 px-1.5 text-[10px]">
                   {history.filter((h) => Number(h.qty_after) > Number(h.qty_before)).length}
@@ -997,12 +1029,12 @@ export default function AdjustStock() {
               <button
                 type="button"
                 onClick={() => setHistKind('damage')}
-                className={`rounded-lg px-3 py-1 transition flex items-center gap-1.5 cursor-pointer ${
-                  histKind === 'damage'
+                className={`rounded-lg px-3 py-1 transition flex items-center gap-1.5 cursor-pointer ${histKind === 'damage'
                     ? 'bg-rose-600 text-white font-bold shadow-xs'
                     : 'text-steel-600 dark:text-slate-400 hover:text-rose-600'
-                }`}
+                  }`}
               >
+                <TrendingDown className="h-3 w-3" />
                 <span>ตัดชำรุด/ลดยอด</span>
                 <span className="rounded-full bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-300 px-1.5 text-[10px]">
                   {history.filter((h) => Number(h.qty_after) <= Number(h.qty_before)).length}
@@ -1045,11 +1077,10 @@ export default function AdjustStock() {
                 <button
                   type="button"
                   onClick={() => setViewMode('table')}
-                  className={`px-2.5 py-1 text-xs font-bold rounded-md transition flex items-center gap-1 cursor-pointer ${
-                    viewMode === 'table'
+                  className={`px-2.5 py-1 text-xs font-bold rounded-md transition flex items-center gap-1 cursor-pointer ${viewMode === 'table'
                       ? 'bg-white dark:bg-slate-900 text-steel-900 dark:text-amber-400 shadow-2xs'
                       : 'text-steel-600 dark:text-slate-400 hover:text-steel-900 dark:hover:text-slate-200'
-                  }`}
+                    }`}
                   title="มุมมองตาราง"
                 >
                   <List className="h-3.5 w-3.5" />
@@ -1058,11 +1089,10 @@ export default function AdjustStock() {
                 <button
                   type="button"
                   onClick={() => setViewMode('cards')}
-                  className={`px-2.5 py-1 text-xs font-bold rounded-md transition flex items-center gap-1 cursor-pointer ${
-                    viewMode === 'cards'
+                  className={`px-2.5 py-1 text-xs font-bold rounded-md transition flex items-center gap-1 cursor-pointer ${viewMode === 'cards'
                       ? 'bg-white dark:bg-slate-900 text-steel-900 dark:text-amber-400 shadow-2xs'
                       : 'text-steel-600 dark:text-slate-400 hover:text-steel-900 dark:hover:text-slate-200'
-                  }`}
+                    }`}
                   title="มุมมองการ์ด"
                 >
                   <Grid className="h-3.5 w-3.5" />
@@ -1076,20 +1106,22 @@ export default function AdjustStock() {
           <div className="flex flex-wrap items-center justify-between gap-3 text-xs bg-slate-50/70 dark:bg-slate-800/40 p-3 rounded-xl border border-steel-200/80 dark:border-slate-800">
             <div className="flex flex-wrap items-center gap-2">
               {/* เลือกโครงการ */}
-              <div className="relative">
-                <Briefcase className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-steel-400" />
-                <select
+              <div className="min-w-[240px]">
+                <SearchableSelect
                   value={selectedProjectId}
-                  onChange={(e) => setSelectedProjectId(e.target.value)}
-                  className="rounded-lg border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 pl-8 pr-3 py-1.5 text-xs font-semibold text-steel-800 dark:text-slate-100 focus:outline-none focus:border-amber-500 cursor-pointer"
-                >
-                  <option value="all">ทุกโครงการ (หรือของกลาง)</option>
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.project_code} - {p.project_name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setSelectedProjectId(val)}
+                  options={[
+                    { value: 'all', label: 'ทุกโครงการ (หรือของกลาง)' },
+                    ...projects.map((p) => ({
+                      value: p.id,
+                      label: p.project_name,
+                      badge: p.project_code,
+                      keywords: `${p.project_code} ${p.project_name}`,
+                    })),
+                  ]}
+                  size="sm"
+                  placeholder="พิมพ์ค้นหาโครงการ..."
+                />
               </div>
 
               {/* ช่วงเวลา presets */}
@@ -1115,11 +1147,10 @@ export default function AdjustStock() {
                         setStartDate('')
                         setEndDate('')
                       }}
-                      className={`px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer border ${
-                        active
+                      className={`px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer border ${active
                           ? 'bg-sky-600 text-white border-sky-600 shadow-2xs font-bold'
                           : 'border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-steel-700 dark:text-slate-300 hover:bg-steel-100 dark:hover:bg-slate-700'
-                      }`}
+                        }`}
                     >
                       {p.label}
                     </button>
@@ -1183,152 +1214,150 @@ export default function AdjustStock() {
           ) : viewMode === 'table' ? (
             /* 1. มุมมองตาราง (Table View) พร้อมคอลัมน์ราคาต่อหน่วยและมูลค่ารวม */
             <div className="overflow-x-auto rounded-xl border border-steel-200 dark:border-slate-800">
-              <table className="w-full text-xs text-left">
-                <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wider border-b border-slate-200 dark:border-slate-700">
-                  <tr>
-                    <th className="py-3 px-3.5 w-[120px] whitespace-nowrap">เลขที่</th>
-                    <th className="py-3 px-3 w-[140px] whitespace-nowrap">วันที่ / เวลา</th>
-                    <th className="py-3 px-3 w-[220px]">พัสดุ</th>
-                    <th className="py-3 px-3 w-[80px] text-right whitespace-nowrap">ยอดก่อน</th>
-                    <th className="py-3 px-3 w-[100px] text-right whitespace-nowrap">จำนวนปรับ</th>
-                    <th className="py-3 px-3 w-[80px] text-right whitespace-nowrap">ยอดหลัง</th>
-                    <th className="py-3 px-3 w-[100px] text-right whitespace-nowrap">ราคา/หน่วย</th>
-                    <th className="py-3 px-3.5 w-[120px] text-right whitespace-nowrap">มูลค่ารวม (บาท)</th>
-                    <th className="py-3 px-3 w-[190px] whitespace-nowrap">โครงการ / แหล่งที่มา</th>
-                    <th className="py-3 px-3.5 min-w-[200px]">เหตุผล / รายละเอียด</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {filteredHistory.map((h) => {
-                    const isIncrease = Number(h.qty_after) > Number(h.qty_before)
-                    const diffQty = Math.abs(Number(h.qty_after || 0) - Number(h.qty_before || 0))
-                    const unit = h.inventory_items?.unit || ''
-                    const effectiveUnitCost =
-                      h.unit_cost != null && Number(h.unit_cost) > 0
-                        ? Number(h.unit_cost)
-                        : Number(h.inventory_items?.avg_unit_cost || 0)
-                    const lineTotal = diffQty * effectiveUnitCost
+                <table className="table-auto w-full text-xs text-left">
+                  <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wider border-b border-slate-200 dark:border-slate-700">
+                    <tr>
+                      <th className="py-3 px-3.5 w-[120px] whitespace-nowrap">เลขที่</th>
+                      <th className="py-3 px-3 w-[140px] whitespace-nowrap">วันที่ / เวลา</th>
+                      <th className="py-3 px-3 w-[220px]">พัสดุ</th>
+                      <th className="py-3 px-3 w-[80px] text-right whitespace-nowrap">ยอดก่อน</th>
+                      <th className="py-3 px-3 w-[100px] text-right whitespace-nowrap">จำนวนปรับ</th>
+                      <th className="py-3 px-3 w-[80px] text-right whitespace-nowrap">ยอดหลัง</th>
+                      <th className="py-3 px-3 w-[100px] text-right whitespace-nowrap">ราคา/หน่วย</th>
+                      <th className="py-3 px-3.5 w-[120px] text-right whitespace-nowrap">มูลค่ารวม (บาท)</th>
+                      <th className="py-3 px-3 w-[190px] whitespace-nowrap">โครงการ / แหล่งที่มา</th>
+                      <th className="py-3 px-3.5 min-w-[200px]">เหตุผล / รายละเอียด</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {filteredHistory.map((h) => {
+                      const isIncrease = Number(h.qty_after) > Number(h.qty_before)
+                      const diffQty = Math.abs(Number(h.qty_after || 0) - Number(h.qty_before || 0))
+                      const unit = h.inventory_items?.unit || ''
+                      const effectiveUnitCost =
+                        h.unit_cost != null && Number(h.unit_cost) > 0
+                          ? Number(h.unit_cost)
+                          : Number(h.inventory_items?.avg_unit_cost || 0)
+                      const lineTotal = diffQty * effectiveUnitCost
 
-                    const parsed = parseAdjustReason(h.reason)
-                    const badgeColor =
-                      parsed.badge && parsed.badge.includes('คืนของ')
-                        ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
-                        : parsed.badge && (parsed.badge.includes('ตัดชำรุด') || parsed.badge.includes('ลดยอด') || parsed.badge.includes('สูญหาย'))
-                        ? 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-800'
-                        : 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800'
+                      const parsed = parseAdjustReason(h.reason)
+                      const badgeColor =
+                        parsed.badge && parsed.badge.includes('คืนของ')
+                          ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
+                          : parsed.badge && (parsed.badge.includes('ตัดชำรุด') || parsed.badge.includes('ลดยอด') || parsed.badge.includes('สูญหาย'))
+                            ? 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-800'
+                            : 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800'
 
-                    const proj = projectMap.get(h.source_project_id) || h.projects
+                      const proj = projectMap.get(h.source_project_id) || h.projects
 
-                    return (
-                      <tr key={h.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
-                        <td className="py-3 px-3.5 font-mono font-bold text-steel-900 dark:text-amber-400 whitespace-nowrap">
-                          {h.adj_no || '-'}
-                        </td>
-                        <td className="py-3 px-3 text-steel-500 dark:text-slate-400 whitespace-nowrap">
-                          {(() => {
-                            const { date, time } = formatDateTimeParts(h.created_at)
-                            if (date === '-') return '-'
-                            return (
-                              <div className="flex flex-col text-xs leading-tight">
-                                <span className="font-semibold text-steel-800 dark:text-slate-200">{date}</span>
-                                <span className="flex items-center gap-1 text-[11px] text-steel-400 dark:text-slate-500 font-mono mt-0.5">
-                                  <Clock className="h-3 w-3" />
-                                  {time} น.
-                                </span>
-                              </div>
-                            )
-                          })()}
-                        </td>
-                        <td className="py-3 px-3 min-w-[200px]">
-                          <div className="font-bold text-steel-900 dark:text-slate-100 leading-snug">
-                            {h.inventory_items?.item_name || '-'}
-                          </div>
-                          <div className="text-[11px] text-steel-500 dark:text-slate-400 font-mono mt-0.5 flex items-center gap-1.5">
-                            <span className="rounded bg-steel-100 dark:bg-slate-800 px-1 py-0.2 border border-steel-200 dark:border-slate-700">
-                              {h.inventory_items?.item_code || ''}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="py-3 px-3 text-right font-mono text-steel-600 dark:text-slate-300 whitespace-nowrap">
-                          <span className="font-semibold">{formatIntQty(h.qty_before)}</span>{' '}
-                          <span className="text-[11px] text-steel-400">{unit}</span>
-                        </td>
-                        <td className="py-3 px-3 text-right font-mono font-bold whitespace-nowrap">
-                          <span
-                            className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-xs font-black ${
-                              isIncrease
-                                ? 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800'
-                                : 'bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-800'
-                            }`}
-                          >
-                            {isIncrease ? `+${formatIntQty(diffQty)}` : `-${formatIntQty(diffQty)}`} {unit}
-                          </span>
-                        </td>
-                        <td className="py-3 px-3 text-right font-mono font-bold whitespace-nowrap">
-                          <span className="text-steel-900 dark:text-white">
-                            {formatIntQty(h.qty_after)}
-                          </span>{' '}
-                          <span className="text-[11px] text-steel-400 font-normal">{unit}</span>
-                        </td>
-                        <td className="py-3 px-3 text-right font-mono text-steel-600 dark:text-slate-300 whitespace-nowrap">
-                          {effectiveUnitCost > 0 ? (
-                            <span>{baht(effectiveUnitCost)} บ.</span>
-                          ) : (
-                            <span className="text-steel-400">-</span>
-                          )}
-                        </td>
-                        <td className="py-3 px-3.5 text-right font-mono whitespace-nowrap">
-                          {lineTotal > 0 ? (
-                            <span
-                              className={`text-xs font-black ${
-                                isIncrease
-                                  ? 'text-emerald-700 dark:text-emerald-400'
-                                  : 'text-rose-700 dark:text-rose-400'
-                              }`}
-                            >
-                              {baht(lineTotal)} <span className="text-[10px] font-normal text-steel-400">บาท</span>
-                            </span>
-                          ) : (
-                            <span className="text-steel-400">-</span>
-                          )}
-                        </td>
-                        <td className="py-3 px-3 whitespace-nowrap">
-                          {proj ? (
-                            <span
-                              className="inline-flex items-center gap-1 font-semibold text-indigo-900 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 px-2 py-1 rounded-lg border border-indigo-200 dark:border-indigo-900 text-xs max-w-[200px] truncate"
-                              title={`${proj.project_code} - ${proj.project_name}`}
-                            >
-                              <span className="font-mono">{proj.project_code}</span> <span className="truncate">{proj.project_name}</span>
-                            </span>
-                          ) : (h.reason && h.reason.includes('ออฟฟิศ')) ? (
-                            <span className="inline-flex items-center gap-1 text-amber-900 dark:text-amber-300 font-semibold bg-amber-50 dark:bg-amber-950/50 px-2 py-1 rounded-lg border border-amber-200 dark:border-amber-900 text-xs">
-                              ออฟฟิศส่วนกลาง
-                            </span>
-                          ) : (h.reason && h.reason.includes('หน้างาน')) ? (
-                            <span className="inline-flex items-center gap-1 text-cyan-900 dark:text-cyan-300 font-semibold bg-cyan-50 dark:bg-cyan-950/50 px-2 py-1 rounded-lg border border-cyan-200 dark:border-cyan-900 text-xs">
-                              ไซต์หน้างาน
-                            </span>
-                          ) : (
-                            <span className="text-steel-400 text-xs">ของกลาง / สโตร์</span>
-                          )}
-                        </td>
-                        <td className="py-3 px-3.5 min-w-[200px]">
-                          {parsed.badge && (
-                            <div className="mb-1">
-                              <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeColor}`}>
-                                {parsed.badge}
+                      return (
+                        <tr key={h.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                          <td className="py-3 px-3.5 font-mono font-bold text-steel-900 dark:text-amber-400 whitespace-nowrap">
+                            {h.adj_no || '-'}
+                          </td>
+                          <td className="py-3 px-3 text-steel-500 dark:text-slate-400 whitespace-nowrap">
+                            {(() => {
+                              const { date, time } = formatDateTimeParts(h.created_at)
+                              if (date === '-') return '-'
+                              return (
+                                <div className="flex flex-col text-xs leading-tight">
+                                  <span className="font-semibold text-steel-800 dark:text-slate-200">{date}</span>
+                                  <span className="flex items-center gap-1 text-[11px] text-steel-400 dark:text-slate-500 font-mono mt-0.5">
+                                    <Clock className="h-3 w-3" />
+                                    {time} น.
+                                  </span>
+                                </div>
+                              )
+                            })()}
+                          </td>
+                          <td className="py-3 px-3 min-w-[200px]">
+                            <div className="font-bold text-steel-900 dark:text-slate-100 leading-snug">
+                              {h.inventory_items?.item_name || '-'}
+                            </div>
+                            <div className="text-[11px] text-steel-500 dark:text-slate-400 font-mono mt-0.5 flex items-center gap-1.5">
+                              <span className="rounded bg-steel-100 dark:bg-slate-800 px-1 py-0.2 border border-steel-200 dark:border-slate-700">
+                                {h.inventory_items?.item_code || ''}
                               </span>
                             </div>
-                          )}
-                          <div className="text-xs text-steel-600 dark:text-slate-300 leading-relaxed" title={h.reason}>
-                            {parsed.detail || (!parsed.badge ? h.reason : '') || '-'}
-                          </div>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
+                          </td>
+                          <td className="py-3 px-3 text-right font-mono text-steel-600 dark:text-slate-300 whitespace-nowrap">
+                            <span className="font-semibold">{formatIntQty(h.qty_before)}</span>{' '}
+                            <span className="text-[11px] text-steel-400">{unit}</span>
+                          </td>
+                          <td className="py-3 px-3 text-right font-mono font-bold whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-xs font-black ${isIncrease
+                                  ? 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800'
+                                  : 'bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-800'
+                                }`}
+                            >
+                              {isIncrease ? `+${formatIntQty(diffQty)}` : `-${formatIntQty(diffQty)}`} {unit}
+                            </span>
+                          </td>
+                          <td className="py-3 px-3 text-right font-mono font-bold whitespace-nowrap">
+                            <span className="text-steel-900 dark:text-white">
+                              {formatIntQty(h.qty_after)}
+                            </span>{' '}
+                            <span className="text-[11px] text-steel-400 font-normal">{unit}</span>
+                          </td>
+                          <td className="py-3 px-3 text-right font-mono text-steel-600 dark:text-slate-300 whitespace-nowrap">
+                            {effectiveUnitCost > 0 ? (
+                              <span>{baht(effectiveUnitCost)} บ.</span>
+                            ) : (
+                              <span className="text-steel-400">-</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-3.5 text-right font-mono whitespace-nowrap">
+                            {lineTotal > 0 ? (
+                              <span
+                                className={`text-xs font-black ${isIncrease
+                                    ? 'text-emerald-700 dark:text-emerald-400'
+                                    : 'text-rose-700 dark:text-rose-400'
+                                  }`}
+                              >
+                                {baht(lineTotal)} <span className="text-[10px] font-normal text-steel-400">บาท</span>
+                              </span>
+                            ) : (
+                              <span className="text-steel-400">-</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-3 whitespace-nowrap">
+                            {proj ? (
+                              <span
+                                className="inline-flex items-center gap-1 font-semibold text-indigo-900 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 px-2 py-1 rounded-lg border border-indigo-200 dark:border-indigo-900 text-xs max-w-[200px] truncate"
+                                title={`${proj.project_code} - ${proj.project_name}`}
+                              >
+                                <span className="font-mono">{proj.project_code}</span> <span className="truncate">{proj.project_name}</span>
+                              </span>
+                            ) : (h.reason && h.reason.includes('ออฟฟิศ')) ? (
+                              <span className="inline-flex items-center gap-1 text-amber-900 dark:text-amber-300 font-semibold bg-amber-50 dark:bg-amber-950/50 px-2 py-1 rounded-lg border border-amber-200 dark:border-amber-900 text-xs">
+                                ออฟฟิศส่วนกลาง
+                              </span>
+                            ) : (h.reason && h.reason.includes('หน้างาน')) ? (
+                              <span className="inline-flex items-center gap-1 text-cyan-900 dark:text-cyan-300 font-semibold bg-cyan-50 dark:bg-cyan-950/50 px-2 py-1 rounded-lg border border-cyan-200 dark:border-cyan-900 text-xs">
+                                ไซต์หน้างาน
+                              </span>
+                            ) : (
+                              <span className="text-steel-400 text-xs">ของกลาง / สโตร์</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-3.5 min-w-[200px]">
+                            {parsed.badge && (
+                              <div className="mb-1">
+                                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeColor}`}>
+                                  {parsed.badge}
+                                </span>
+                              </div>
+                            )}
+                            <div className="text-xs text-steel-600 dark:text-slate-300 leading-relaxed" title={h.reason}>
+                              {parsed.detail || (!parsed.badge ? h.reason : '') || '-'}
+                            </div>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
             </div>
           ) : (
             /* 2. มุมมองการ์ด (Cards View) */
@@ -1356,11 +1385,10 @@ export default function AdjustStock() {
                     <div className="flex items-start justify-between gap-2 border-b border-steel-100 dark:border-slate-800 pb-2.5">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border ${
-                            isIncrease
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border ${isIncrease
                               ? 'bg-emerald-50 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
                               : 'bg-rose-50 dark:bg-rose-950 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-800'
-                          }`}
+                            }`}
                         >
                           {isIncrease ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
                           <span>{isIncrease ? 'รับคืนสต็อก' : 'ตัดชำรุด/ลดยอด'}</span>
@@ -1407,11 +1435,10 @@ export default function AdjustStock() {
                           {isIncrease ? 'มูลค่ารับคืน:' : 'มูลค่าตัดลด:'}
                         </span>
                         <div
-                          className={`font-mono text-sm font-black mt-0.5 ${
-                            isIncrease
+                          className={`font-mono text-sm font-black mt-0.5 ${isIncrease
                               ? 'text-emerald-600 dark:text-emerald-400'
                               : 'text-rose-600 dark:text-rose-400'
-                          }`}
+                            }`}
                         >
                           {lineTotal > 0 ? baht(lineTotal) : '-'} <span className="text-[10px] font-normal">บาท</span>
                         </div>

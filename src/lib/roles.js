@@ -15,10 +15,8 @@ export const NAV_ITEMS = [
     label: 'งานขายและเสนอราคา',
     roles: ['admin', 'management', 'accounting', 'purchasing', 'store'],
     children: [
-      { path: '/quotations?tab=all', label: 'ศูนย์งานขาย & ใบเสนอราคา', roles: ['admin', 'management', 'accounting', 'purchasing', 'store'] },
-      { path: '/quotations?tab=signed', label: 'ลูกค้าเซ็น PO / อนุมัติแล้ว', roles: ['admin', 'management', 'accounting', 'purchasing', 'store'] },
-      { path: '/quotations?tab=pipeline', label: 'ไปป์ไลน์วงจรขาย  จัดซื้อ', roles: ['admin', 'management', 'accounting', 'purchasing', 'store'] },
-      { path: '/boq', label: 'ระบบประมาณราคา (BOQ)', roles: ['admin', 'management', 'accounting', 'purchasing', 'store'] },
+      { path: '/quotations', label: 'ใบเสนอราคา (QT)', roles: ['admin', 'management', 'accounting', 'purchasing', 'store'] },
+      { path: '/boq', label: 'ประมาณการโครงการ (BOQ)', roles: ['admin', 'management', 'accounting', 'purchasing', 'store'] },
       { path: '/contacts?role=customer', label: 'ทะเบียนลูกค้า (Customers)', roles: ['admin', 'management', 'accounting', 'purchasing', 'store'] },
     ],
   },
@@ -27,7 +25,7 @@ export const NAV_ITEMS = [
     label: 'จัดซื้อและพัสดุ',
     roles: ['admin', 'purchasing', 'store', 'management'],
     children: [
-      { path: '/purchasing?tab=pipeline', label: 'PR  PO (สายงานจัดซื้อ)', roles: ['admin', 'purchasing', 'store', 'management'] },
+      { path: '/purchasing?tab=pipeline', label: 'ศูนย์งานจัดซื้อ (PR / PO)', roles: ['admin', 'purchasing', 'store', 'management'] },
       { path: '/purchasing?tab=pr', label: 'ใบขอซื้อ (PR)', roles: ['admin', 'purchasing', 'store', 'management'] },
       { path: '/purchasing?tab=po', label: 'ใบสั่งซื้อ (PO)', roles: ['admin', 'purchasing', 'store', 'management'] },
       { path: '/purchasing?tab=receipts', label: 'ตรวจรับของเข้า (GR)', roles: ['admin', 'purchasing', 'store', 'management'] },
@@ -41,9 +39,11 @@ export const NAV_ITEMS = [
     roles: ['admin', 'accounting', 'management'],
     children: [
       { path: '/accounting/journals', label: 'สมุดรายวัน & ตรวจสอบบัญชี', roles: ['admin', 'accounting', 'management'] },
+      { path: '/accounting/dashboard', label: 'ศูนย์รวมบัญชี (Fleet / ประกันผลงาน)', roles: ['admin', 'accounting', 'management'] },
       { path: '/accounting/ar-aging', label: 'รายงานลูกหนี้ (AR Aging)', roles: ['admin', 'accounting', 'management'] },
       { path: '/accounting/ap-aging', label: 'รายงานเจ้าหนี้ (AP Aging)', roles: ['admin', 'accounting', 'management'] },
       { path: '/accounting/expenses', label: 'ค่าใช้จ่ายและเงินสำรองจ่าย', roles: ['admin', 'accounting', 'management'] },
+      { path: '/accounting/internal-expenses', label: 'ค่าใช้จ่ายสำนักงาน (OPEX)', roles: ['admin', 'accounting', 'management'] },
       { path: '/accounting/tax-reports', label: 'ระบบภาษีครบวงจร (ภ.พ.30/WHT)', roles: ['admin', 'accounting', 'management'] },
       { path: '/accounting/chart-of-accounts', label: 'ผังบัญชี (Chart of Accounts)', roles: ['admin', 'accounting', 'management'] },
     ],

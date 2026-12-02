@@ -153,3 +153,155 @@ export const exportRDPrepWHT = (filename, records, formType = 'PND53') => {
   document.body.removeChild(link)
 }
 
+/**
+ * แปลงตัวเลขเป็นคำอ่านภาษาไทยตามมาตรฐานบัญชีราชการและการเงิน (Thai Baht Text)
+ * เช่น 100000 -> "หนึ่งแสนบาทถ้วน", 1234567.50 -> "หนึ่งล้านสองแสนสามหมื่นสี่พันห้าร้อยหกสิบเจ็ดบาทห้าสิบสตางค์"
+ * @param {number|string} num
+ * @returns {string}
+ */
+export function thaiBahtText(num) {
+  if (num === null || num === undefined || num === '') return 'ศูนย์บาทถ้วน'
+  const n = Number(num)
+  if (isNaN(n) || n === 0) return 'ศูนย์บาทถ้วน'
+
+  const isNegative = n < 0
+  const absNum = Math.abs(n)
+  const [bahtStr, satangStrRaw] = absNum.toFixed(2).split('.')
+  const satangStr = satangStrRaw || '00'
+
+  const digits = ['ศูนย์', 'หนึ่ง', 'สอง', 'สาม', 'สี่', 'ห้า', 'หก', 'เจ็ด', 'แปด', 'เก้า']
+  const positions = ['', 'สิบ', 'ร้อย', 'พัน', 'หมื่น', 'แสน']
+
+  function convertChunk(chunkStr, hasHigherDigits = false) {
+    let result = ''
+    const len = chunkStr.length
+    let seenPrevNonZero = hasHigherDigits
+    for (let i = 0; i < len; i++) {
+      const digit = parseInt(chunkStr[i], 10)
+      const pos = len - i - 1
+      if (digit !== 0) {
+        if (pos === 1 && digit === 1) {
+          result += 'สิบ'
+        } else if (pos === 1 && digit === 2) {
+          result += 'ยี่สิบ'
+        } else if (pos === 0 && digit === 1 && seenPrevNonZero) {
+          result += 'เอ็ด'
+        } else {
+          result += digits[digit] + positions[pos]
+        }
+        seenPrevNonZero = true
+      }
+    }
+    return result
+  }
+
+  function convertBaht(str, hasHigher = false) {
+    if (parseInt(str, 10) === 0) return ''
+    if (str.length <= 6) return convertChunk(str, hasHigher)
+    const milPos = str.length - 6
+    const high = str.slice(0, milPos)
+    const low = str.slice(milPos)
+    const highHasVal = parseInt(high, 10) > 0
+    return convertBaht(high, hasHigher) + 'ล้าน' + convertChunk(low, highHasVal || hasHigher)
+  }
+
+  let text = isNegative ? 'ลบ' : ''
+  const bahtTextPart = convertBaht(bahtStr, false)
+  text += bahtTextPart ? bahtTextPart + 'บาท' : 'ศูนย์บาท'
+
+  const satangVal = parseInt(satangStr, 10)
+  text += satangVal === 0 ? 'ถ้วน' : convertChunk(satangStr, false) + 'สตางค์'
+
+  return text
+}
+
+/**
+ * วิเคราะห์ระดับหลักตัวเลข (Digit Scale) เพื่อแจ้งผู้ใช้ว่าอยู่หลักใด (เช่น หลักแสน, หลักล้าน)
+ * ช่วยป้องกันการใส่เลขศูนย์ (0) ขาดหรือเกินในระบบการเงินและบัญชี
+ * @param {number|string} num
+ * @returns {object} { scaleName, formatted, bahtText, rawNumber, shortSummary }
+ */
+export function getThaiDigitScale(num) {
+  if (num === null || num === undefined || num === '') {
+    return {
+      scale: '-',
+      scaleName: '0 บาท',
+      formatted: '0.00',
+      shortSummary: '0.00 บาท',
+      rawNumber: 0,
+      bahtText: 'ศูนย์บาทถ้วน',
+    }
+  }
+
+  const n = Number(num)
+  if (isNaN(n)) {
+    return {
+      scale: '-',
+      scaleName: 'ไม่ถูกต้อง',
+      formatted: '0.00',
+      shortSummary: '0.00 บาท',
+      rawNumber: 0,
+      bahtText: 'ศูนย์บาทถ้วน',
+    }
+  }
+
+  const abs = Math.abs(n)
+  let scaleName = 'หลักหน่วย'
+
+  if (abs >= 1000000000000) scaleName = 'หลักล้านล้าน'
+  else if (abs >= 100000000000) scaleName = 'หลักแสนล้าน'
+  else if (abs >= 10000000000) scaleName = 'หลักหมื่นล้าน'
+  else if (abs >= 1000000000) scaleName = 'หลักพันล้าน'
+  else if (abs >= 100000000) scaleName = 'หลักร้อยล้าน'
+  else if (abs >= 10000000) scaleName = 'หลักสิบล้าน'
+  else if (abs >= 1000000) scaleName = 'หลักล้าน'
+  else if (abs >= 100000) scaleName = 'หลักแสน'
+  else if (abs >= 10000) scaleName = 'หลักหมื่น'
+  else if (abs >= 1000) scaleName = 'หลักพัน'
+  else if (abs >= 100) scaleName = 'หลักร้อย'
+  else if (abs >= 10) scaleName = 'หลักสิบ'
+  else if (abs > 0) scaleName = 'หลักหน่วย'
+  else scaleName = '0 บาท'
+
+  const formatted = abs.toLocaleString('th-TH', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+
+  const bahtText = thaiBahtText(n)
+
+  return {
+    scale: scaleName,
+    scaleName,
+    formatted: (n < 0 ? '-' : '') + formatted,
+    shortSummary: `${scaleName} (${(n < 0 ? '-' : '') + formatted} บาท)`,
+    rawNumber: n,
+    bahtText,
+  }
+}
+
+/**
+ * จัดรูปแบบตัวเลขพร้อมจุลภาคคั่นหลักพัน (Thousand Separator) สำหรับช่อง Input
+ */
+export function formatWithCommas(val, keepDecimals = true) {
+  if (val === null || val === undefined || val === '') return ''
+  const str = String(val).replace(/,/g, '')
+  if (isNaN(Number(str))) return str
+
+  const parts = str.split('.')
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  if (parts.length > 1 && keepDecimals) {
+    return `${parts[0]}.${parts[1]}`
+  }
+  return parts[0]
+}
+
+/**
+ * แปลงสตริงตัวเลขที่มีจุลภาคกลับเป็นตัวเลขเพียวๆ
+ */
+export function parseNumberFromCommas(str) {
+  if (str === null || str === undefined || str === '') return ''
+  return String(str).replace(/,/g, '')
+}
+
+

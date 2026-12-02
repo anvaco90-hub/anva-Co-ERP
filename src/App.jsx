@@ -35,6 +35,7 @@ import JournalEntriesPage from './pages/accounting/JournalEntriesPage'
 import ArAgingPage from './pages/accounting/ArAgingPage'
 import ApAgingPage from './pages/accounting/ApAgingPage'
 import ExpensesPage from './pages/accounting/ExpensesPage'
+import InternalExpensesPage from './pages/accounting/InternalExpensesPage'
 import TaxReportsPage from './pages/accounting/TaxReportsPage'
 import ChartOfAccountsPage from './pages/accounting/ChartOfAccountsPage'
 import HRDashboard from './pages/hr/HRDashboard'
@@ -81,6 +82,7 @@ export default function App() {
         <Route path="boq/:id/edit" element={guard('/boq', <BOQForm />)} />
         <Route path="purchasing" element={guard('/purchasing', <PurchasingLayout />)}>
           <Route index element={<PurchasingHub />} />
+          <Route path="pr" element={<Navigate to="/purchasing?tab=pr" replace />} />
           <Route path="pr/new" element={<PRForm />} />
           <Route path="pr/:id" element={<PRDetail />} />
           <Route path="pr/:id/edit" element={<ProtectedRoute roles={['purchasing', 'store', 'admin']}><PRForm /></ProtectedRoute>} />
@@ -90,10 +92,10 @@ export default function App() {
           <Route path="po/:id/edit" element={<ProtectedRoute roles={['purchasing', 'store', 'admin']}><POForm /></ProtectedRoute>} />
           <Route path="vendors" element={<Vendors />} />
         </Route>
-        <Route path="store" element={guard('/store', <StoreLayout />)}>
+        <Route path="store" element={<ProtectedRoute roles={['admin', 'store', 'management', 'purchasing']}><StoreLayout /></ProtectedRoute>}>
           <Route index element={<StockList />} />
           <Route path="receipts" element={<ReceiptsList />} />
-          <Route path="issue/new" element={<ProtectedRoute roles={['store', 'admin']}><IssueForm /></ProtectedRoute>} />
+          <Route path="issue/new" element={<ProtectedRoute roles={['store', 'admin', 'purchasing']}><IssueForm /></ProtectedRoute>} />
           <Route path="issues" element={<IssueList />} />
           <Route path="adjust" element={<ProtectedRoute roles={['store', 'admin']}><AdjustStock /></ProtectedRoute>} />
           <Route path="items" element={<ItemsMaster />} />
@@ -104,6 +106,7 @@ export default function App() {
           <Route path="ar-aging" element={<ArAgingPage />} />
           <Route path="ap-aging" element={<ApAgingPage />} />
           <Route path="expenses" element={<ExpensesPage />} />
+          <Route path="internal-expenses" element={<InternalExpensesPage />} />
           <Route path="tax-reports" element={<TaxReportsPage />} />
           <Route path="chart-of-accounts" element={<ChartOfAccountsPage />} />
           <Route path="dashboard" element={<AccountingDashboard />} />

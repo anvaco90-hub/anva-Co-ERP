@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import {
   Building2, User, Search, Plus, MoreVertical, Eye, Edit3, Trash2,
-  Printer, CheckCircle2, XCircle, FileText, Package, RefreshCw, Filter, Phone, Mail, Users
+  Printer, CheckCircle2, XCircle, FileText, Package, RefreshCw, Filter, Phone, Mail, Users, X
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
@@ -236,143 +236,141 @@ export default function ContactsPage() {
       {/* 1. Header & Title */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-700 text-white shadow-sm">
-              <Users className="h-5 w-5" />
-            </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-black text-steel-900 tracking-tight">
-                ทะเบียนคู่ค้า &amp; ผู้ติดต่อ (Contacts Hub)
-              </h1>
-              <p className="text-xs text-steel-500 mt-0.5">
-                สถาปัตยกรรมรวมศูนย์ (Multi-Role) บันทึกและเรียกดูประวัติลูกค้าจากใบเสนอราคา และผู้จำหน่ายจากใบสั่งซื้อ
-              </p>
-            </div>
-          </div>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
+            ทะเบียนคู่ค้า &amp; ผู้ติดต่อ (Contacts Hub)
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            สถาปัตยกรรมรวมศูนย์ (Multi-Role) บันทึกและเรียกดูประวัติลูกค้าจากใบเสนอราคา และผู้จำหน่ายจากใบสั่งซื้อ
+          </p>
         </div>
 
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={loadData}
-            className="rounded-xl border border-steel-200 bg-white p-2 text-steel-600 hover:bg-steel-50 transition shadow-2xs cursor-pointer"
+            className="inline-flex items-center justify-center rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition shadow-2xs cursor-pointer"
             title="รีเฟรชข้อมูล"
           >
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin text-sky-600' : ''}`} />
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin text-sky-600 dark:text-sky-400' : ''}`} />
           </button>
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-700 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-sky-800 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-amber-500 dark:hover:bg-amber-400 px-3.5 py-1.5 text-xs font-semibold text-white dark:text-slate-950 shadow-xs transition cursor-pointer"
           >
-            <Plus className="h-4 w-4" />
-            <span>+ เพิ่มคู่ค้า / ผู้ติดต่อใหม่</span>
+            <Plus className="h-3.5 w-3.5" />
+            <span>เพิ่มคู่ค้า / ผู้ติดต่อใหม่</span>
           </button>
         </div>
       </div>
 
       {/* 2. Sleek Metric Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div
+        <button
+          type="button"
           onClick={() => {
             setRoleFilter('all')
             setSearchParams({})
           }}
-          className={`rounded-2xl border p-3.5 transition cursor-pointer ${
+          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer ${
             roleFilter === 'all'
-              ? 'bg-steel-900 text-white border-steel-900 shadow-md ring-2 ring-steel-700/20'
-              : 'bg-white text-steel-800 border-steel-200 hover:border-steel-300 shadow-2xs'
+              ? 'border-slate-800 dark:border-emerald-400 bg-slate-50/80 dark:bg-slate-800/60 ring-2 ring-slate-800/15 dark:ring-emerald-400/20 shadow-sm'
+              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-slate-300 dark:hover:border-slate-700 shadow-2xs'
           }`}
         >
-          <div className={`text-[11px] font-bold uppercase tracking-wider ${roleFilter === 'all' ? 'text-steel-300' : 'text-steel-500'}`}>
+          <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
             คู่ค้าทั้งหมด
           </div>
-          <div className="mt-1 flex items-baseline gap-1">
-            <span className="text-xl sm:text-2xl font-black">{totalCount}</span>
-            <span className={`text-xs ${roleFilter === 'all' ? 'text-steel-300' : 'text-steel-400'}`}>ราย</span>
+          <div className="mt-1.5 flex items-baseline gap-1.5">
+            <span className="text-2xl font-bold font-mono text-slate-900 dark:text-white tabular-nums">{totalCount}</span>
+            <span className="text-xs text-slate-400 dark:text-slate-500">ราย</span>
           </div>
-        </div>
+        </button>
 
-        <div
+        <button
+          type="button"
           onClick={() => {
             setRoleFilter('customer')
             setSearchParams({ role: 'customer' })
           }}
-          className={`rounded-2xl border p-3.5 transition cursor-pointer ${
+          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer ${
             roleFilter === 'customer'
-              ? 'bg-sky-700 text-white border-sky-800 shadow-md ring-2 ring-sky-500/20'
-              : 'bg-white text-steel-800 border-steel-200 hover:border-sky-300 shadow-2xs'
+              ? 'border-sky-600 dark:border-sky-400 bg-sky-50/70 dark:bg-sky-950/40 ring-2 ring-sky-500/20 shadow-sm'
+              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-sky-300 dark:hover:border-sky-700 shadow-2xs'
           }`}
         >
-          <div className={`text-[11px] font-bold uppercase tracking-wider ${roleFilter === 'customer' ? 'text-sky-200' : 'text-sky-700'}`}>
+          <div className="text-xs font-semibold text-sky-700 dark:text-sky-400">
             ลูกค้า (Customers)
           </div>
-          <div className="mt-1 flex items-baseline gap-1">
-            <span className="text-xl sm:text-2xl font-black">{customerCount}</span>
-            <span className={`text-xs ${roleFilter === 'customer' ? 'text-sky-200' : 'text-steel-400'}`}>ราย</span>
+          <div className="mt-1.5 flex items-baseline gap-1.5">
+            <span className="text-2xl font-bold font-mono text-sky-700 dark:text-sky-400 tabular-nums">{customerCount}</span>
+            <span className="text-xs text-slate-400 dark:text-slate-500">ราย</span>
           </div>
-        </div>
+        </button>
 
-        <div
+        <button
+          type="button"
           onClick={() => {
             setRoleFilter('vendor')
             setSearchParams({ role: 'vendor' })
           }}
-          className={`rounded-2xl border p-3.5 transition cursor-pointer ${
+          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer ${
             roleFilter === 'vendor'
-              ? 'bg-emerald-700 text-white border-emerald-800 shadow-md ring-2 ring-emerald-500/20'
-              : 'bg-white text-steel-800 border-steel-200 hover:border-emerald-300 shadow-2xs'
+              ? 'border-emerald-600 dark:border-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/40 ring-2 ring-emerald-500/20 shadow-sm'
+              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-emerald-300 dark:hover:border-emerald-700 shadow-2xs'
           }`}
         >
-          <div className={`text-[11px] font-bold uppercase tracking-wider ${roleFilter === 'vendor' ? 'text-emerald-200' : 'text-emerald-700'}`}>
+          <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
             ผู้จำหน่าย / ร้านค้า (Vendors)
           </div>
-          <div className="mt-1 flex items-baseline gap-1">
-            <span className="text-xl sm:text-2xl font-black">{vendorCount}</span>
-            <span className={`text-xs ${roleFilter === 'vendor' ? 'text-emerald-200' : 'text-steel-400'}`}>ราย</span>
+          <div className="mt-1.5 flex items-baseline gap-1.5">
+            <span className="text-2xl font-bold font-mono text-emerald-700 dark:text-emerald-400 tabular-nums">{vendorCount}</span>
+            <span className="text-xs text-slate-400 dark:text-slate-500">ราย</span>
           </div>
-        </div>
+        </button>
 
-        <div
+        <button
+          type="button"
           onClick={() => {
             setRoleFilter('both')
             setSearchParams({ role: 'both' })
           }}
-          className={`rounded-2xl border p-3.5 transition cursor-pointer ${
+          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer ${
             roleFilter === 'both'
-              ? 'bg-purple-700 text-white border-purple-800 shadow-md ring-2 ring-purple-500/20'
-              : 'bg-white text-steel-800 border-steel-200 hover:border-purple-300 shadow-2xs'
+              ? 'border-purple-600 dark:border-purple-400 bg-purple-50/70 dark:bg-purple-950/40 ring-2 ring-purple-500/20 shadow-sm'
+              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-purple-300 dark:hover:border-purple-700 shadow-2xs'
           }`}
         >
-          <div className={`text-[11px] font-bold uppercase tracking-wider ${roleFilter === 'both' ? 'text-purple-200' : 'text-purple-700'}`}>
+          <div className="text-xs font-semibold text-purple-700 dark:text-purple-400">
             ทั้งสองบทบาท (Dual Roles)
           </div>
-          <div className="mt-1 flex items-baseline gap-1">
-            <span className="text-xl sm:text-2xl font-black">{bothCount}</span>
-            <span className={`text-xs ${roleFilter === 'both' ? 'text-purple-200' : 'text-steel-400'}`}>ราย</span>
+          <div className="mt-1.5 flex items-baseline gap-1.5">
+            <span className="text-2xl font-bold font-mono text-purple-700 dark:text-purple-400 tabular-nums">{bothCount}</span>
+            <span className="text-xs text-slate-400 dark:text-slate-500">ราย</span>
           </div>
-        </div>
+        </button>
       </div>
 
       {/* 3. Streamlined Single-Row Toolbar */}
-      <div className="rounded-2xl border border-steel-200 bg-white p-3 shadow-2xs flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 shadow-2xs flex flex-wrap items-center justify-between gap-3 text-xs">
         {/* ค้นหา */}
         <div className="relative flex-1 min-w-[240px] max-w-md">
-          <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-steel-400" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
           <input
             type="text"
             placeholder="ค้นหาชื่อบริษัท, รหัส, เลขผู้เสียภาษี 13 หลัก, ผู้ติดต่อ, โทร..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded-xl border border-steel-200 bg-steel-50/50 pl-8 pr-3 py-1.5 text-xs text-steel-900 focus:outline-none focus:border-sky-600 focus:bg-white"
+            className="input pl-8 pr-8 py-1.5 text-xs"
           />
           {search && (
             <button
               type="button"
               onClick={() => setSearch('')}
-              className="absolute right-2.5 top-2 text-xs text-steel-400 hover:text-steel-600"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+              title="ล้างคำค้นหา"
             >
-              
+              <X className="h-3.5 w-3.5" />
             </button>
           )}
         </div>
@@ -390,53 +388,50 @@ export default function ContactsPage() {
           <select
             value={entityFilter}
             onChange={(e) => setEntityFilter(e.target.value)}
-            className="rounded-xl border border-steel-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-steel-700 focus:outline-none"
+            className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none"
           >
             <option value="all">ทุกประเภทกฎหมาย</option>
             <option value="corporate">นิติบุคคล (Corporate)</option>
-            <option value="individual"> บุคคลธรรมดา (Individual)</option>
+            <option value="individual">บุคคลธรรมดา (Individual)</option>
           </select>
 
           {/* Toggle Inactive */}
-          <label className="flex items-center gap-1.5 cursor-pointer font-medium text-steel-600 bg-steel-50 px-2.5 py-1.5 rounded-xl border border-steel-200">
+          <label className="flex items-center gap-1.5 cursor-pointer font-medium text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
             <input
               type="checkbox"
               checked={showInactive}
               onChange={(e) => setShowInactive(e.target.checked)}
-              className="rounded text-sky-600 focus:ring-sky-500 h-3.5 w-3.5 cursor-pointer"
+              className="rounded text-emerald-600 focus:ring-emerald-500 h-3.5 w-3.5 cursor-pointer"
             />
             <span className="text-[11px]">แสดงที่ระงับ ({contacts.filter(c => c.is_active === false).length})</span>
           </label>
         </div>
       </div>
 
-      {/* 4. Table: Contact List */}
-      <div className="overflow-hidden rounded-2xl border border-steel-200 bg-white shadow-xs">
+      {/* 4. Table: Contact List (จัดระเบียบตารางทางการแบบ Modern ERP 4 คอลัมน์หลัก แสดงจบในหน้าเดียว ไม่ต้องเลื่อน >> <<) */}
+      <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs divide-y divide-steel-200 min-w-[900px]">
-            <thead className="bg-steel-50/90 text-steel-700 font-bold uppercase tracking-wider text-[11px]">
+          <table className="w-full text-left text-xs divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
+            <thead className="bg-slate-100/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 font-bold uppercase tracking-wider text-[11px] border-b-2 border-slate-300 dark:border-slate-700">
               <tr>
-                <th className="py-3 px-3.5 w-32">รหัส / ประเภท</th>
-                <th className="py-3 px-3.5 min-w-[240px]">ชื่อคู่ค้า / บริษัท / ร้านค้า</th>
-                <th className="py-3 px-3.5 w-36">เลขผู้เสียภาษี / สาขา</th>
-                <th className="py-3 px-3.5 min-w-[180px]">ผู้ติดต่อ & เบอร์โทร</th>
-                <th className="py-3 px-3 w-32 text-center">บทบาทในระบบ</th>
-                <th className="py-3 px-3 w-28 text-center">สถานะ</th>
-                <th className="py-3 px-3.5 w-24 text-right">การจัดการ</th>
+                <th className="py-3 px-3.5 text-center w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">รหัส & บทบาท & สถานะ</th>
+                <th className="py-3 px-4 border-r border-slate-200/70 dark:border-slate-700/60">ชื่อคู่ค้า / บริษัท & ข้อมูลภาษี</th>
+                <th className="py-3 px-4 text-left w-56 border-r border-slate-200/70 dark:border-slate-700/60">ผู้ติดต่อ & เบอร์โทร</th>
+                <th className="py-3 px-3 text-center w-24 whitespace-nowrap">การจัดการ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-steel-100 bg-white">
+            <tbody className="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-steel-400">
+                  <td colSpan={4} className="py-12 text-center text-slate-400 dark:text-slate-500">
                     <RefreshCw className="mx-auto h-6 w-6 animate-spin text-sky-600 mb-2" />
                     <p className="text-xs font-semibold">กำลังโหลดข้อมูลทะเบียนคู่ค้า...</p>
                   </td>
                 </tr>
               ) : filteredContacts.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-steel-400">
-                    <Building2 className="mx-auto h-8 w-8 text-steel-300 mb-2" />
+                  <td colSpan={4} className="py-12 text-center text-slate-400 dark:text-slate-500">
+                    <Building2 className="mx-auto h-8 w-8 text-slate-300 dark:text-slate-600 mb-2" />
                     <p className="text-xs font-semibold">ไม่พบข้อมูลคู่ค้าที่ค้นหา</p>
                     <button
                       type="button"
@@ -449,7 +444,7 @@ export default function ContactsPage() {
                   </td>
                 </tr>
               ) : (
-                paginatedContacts.map((c) => {
+                paginatedContacts.map((c, rowIdx) => {
                   const isMenuOpen = actionMenuId === c.id
                   const bName = c.business_name || c.company_name || 'ไม่ระบุชื่อ'
                   const branchText = c.branch_type === 'head_office' || c.branch_code === '00000'
@@ -459,120 +454,123 @@ export default function ContactsPage() {
                   return (
                     <tr
                       key={c.id}
-                      className={`hover:bg-steel-50/70 transition-colors ${
-                        c.is_active === false ? 'opacity-60 bg-steel-50/40' : ''
-                      }`}
+                      className={`transition-colors border-b border-slate-200 dark:border-slate-800 [&>td]:align-middle ${
+                        rowIdx % 2 === 0
+                          ? 'bg-white dark:bg-slate-900'
+                          : 'bg-slate-50/70 dark:bg-slate-800/40'
+                      } ${
+                        c.is_active === false ? 'opacity-60 bg-slate-50/40' : ''
+                      } hover:!bg-amber-50/70 dark:hover:!bg-slate-750`}
                     >
-                      {/* 1. รหัส / ประเภท */}
-                      <td className="py-3 px-3.5 align-top whitespace-nowrap">
-                        <div className="font-mono text-xs font-bold text-sky-700">
-                          {c.contact_code || '-'}
-                        </div>
-                        <div className="text-[10px] text-steel-500 mt-0.5 flex items-center gap-1">
-                          {c.entity_type === 'individual' ? (
-                            <span className="text-amber-700 bg-amber-50 px-1 rounded"> บุคคลธรรมดา</span>
+                      {/* 1. รหัส & บทบาท & สถานะ (2 บรรทัดกึ่งกลาง กะทัดรัด) */}
+                      <td className="py-3 px-3 text-center whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
+                        <div className="flex items-center justify-center gap-1.5">
+                          <span className="font-mono text-xs font-bold text-sky-700 dark:text-sky-400">
+                            {c.contact_code || '-'}
+                          </span>
+                          {c.is_active !== false ? (
+                            <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400" title="สถานะ: ใช้งาน">
+                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                            </span>
                           ) : (
-                            <span className="text-sky-800 bg-sky-50 px-1 rounded">นิติบุคคล</span>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* 2. ชื่อคู่ค้า / บริษัท */}
-                      <td className="py-3 px-3.5 align-top">
-                        <div
-                          onClick={() => setSelectedContactForDetail(c)}
-                          className="font-bold text-steel-900 hover:text-sky-700 hover:underline cursor-pointer truncate max-w-sm text-sm"
-                          title={bName}
-                        >
-                          {bName}
-                        </div>
-                        <div className="text-[11px] text-steel-500 truncate max-w-sm mt-0.5">
-                          {c.registered_address || c.address || 'ไม่ระบุที่อยู่'}
-                        </div>
-                      </td>
-
-                      {/* 3. เลขผู้เสียภาษี / สาขา */}
-                      <td className="py-3 px-3.5 align-top whitespace-nowrap">
-                        <div className="font-mono text-xs font-semibold text-steel-800">
-                          {c.tax_id || '-'}
-                        </div>
-                        <div className="text-[11px] text-steel-500 mt-0.5">
-                          {branchText}
-                        </div>
-                      </td>
-
-                      {/* 4. ผู้ติดต่อ & เบอร์โทร */}
-                      <td className="py-3 px-3.5 align-top">
-                        <div className="font-semibold text-steel-800 truncate max-w-[180px]">
-                          {c.contact_person_name || c.contact_person || '-'}
-                        </div>
-                        <div className="text-[11px] text-steel-500 mt-0.5 flex items-center gap-2">
-                          {(c.office_phone || c.phone || c.contact_person_mobile) && (
-                            <span className="flex items-center gap-0.5">
-                              <Phone className="h-3 w-3 text-steel-400" />
-                              <span>{c.office_phone || c.contact_person_mobile || c.phone}</span>
+                            <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-rose-700 dark:text-rose-400" title="สถานะ: ระงับ">
+                              <span className="h-1.5 w-1.5 rounded-full bg-rose-500"></span>
                             </span>
                           )}
                         </div>
-                      </td>
-
-                      {/* 5. บทบาทคู่ค้า (Badges) */}
-                      <td className="py-3 px-3 align-top text-center whitespace-nowrap">
-                        <div className="flex flex-col items-center gap-1">
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 flex items-center justify-center gap-1 flex-wrap">
                           {c.is_customer && (
-                            <span className="inline-block rounded-full bg-sky-50 text-sky-800 border border-sky-200 px-2 py-0.5 text-[10px] font-bold">
+                            <span className="rounded bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800 px-1.5 py-0.2 font-bold">
                               ลูกค้า
                             </span>
                           )}
                           {c.is_vendor && (
-                            <span className="inline-block rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold">
-                               ผู้จำหน่าย
+                            <span className="rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 px-1.5 py-0.2 font-bold">
+                              ผู้จำหน่าย
                             </span>
                           )}
-                          {!c.is_customer && !c.is_vendor && (
-                            <span className="text-steel-400 text-[10px]">-</span>
+                          <span className="text-slate-400">
+                            {c.entity_type === 'individual' ? 'บุคคล' : 'นิติบุคคล'}
+                          </span>
+                        </div>
+                      </td>
+
+                      {/* 2. ชื่อคู่ค้า / บริษัท & ข้อมูลภาษี (คอลัมน์หลัก อ่านง่าย ชัดเจน 100%) */}
+                      <td className="py-3 px-4 border-r border-slate-200/60 dark:border-slate-800/60">
+                        <div
+                          onClick={() => setSelectedContactForDetail(c)}
+                          className="font-bold text-slate-900 dark:text-slate-100 hover:text-sky-700 dark:hover:text-sky-400 hover:underline cursor-pointer text-sm leading-snug line-clamp-1"
+                          title={bName}
+                        >
+                          {bName}
+                        </div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-2 flex-wrap">
+                          <span>
+                            เลขภาษี: <b className="font-mono text-slate-700 dark:text-slate-300">{c.tax_id || '-'}</b>
+                          </span>
+                          <span>·</span>
+                          <span className="font-medium">{branchText}</span>
+                          {(c.registered_address || c.address) && (
+                            <>
+                              <span>·</span>
+                              <span className="truncate max-w-[260px] text-slate-400" title={c.registered_address || c.address}>
+                                {c.registered_address || c.address}
+                              </span>
+                            </>
                           )}
                         </div>
                       </td>
 
-                      {/* 6. สถานะ */}
-                      <td className="py-3 px-3 align-top text-center whitespace-nowrap">
-                        {c.is_active !== false ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800 border border-emerald-200">
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-                            <span>ใช้งาน</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-800 border border-rose-200">
-                            <span className="h-1.5 w-1.5 rounded-full bg-rose-500"></span>
-                            <span>ระงับ</span>
-                          </span>
-                        )}
+                      {/* 3. ผู้ติดต่อ & เบอร์โทร (2 บรรทัด สะอาดตา) */}
+                      <td className="py-3 px-4 border-r border-slate-200/60 dark:border-slate-800/60">
+                        <div className="font-semibold text-slate-800 dark:text-slate-200 line-clamp-1 text-xs" title={c.contact_person_name || c.contact_person || '-'}>
+                          {c.contact_person_name || c.contact_person || 'ไม่ระบุผู้ติดต่อ'}
+                        </div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          {(c.office_phone || c.phone || c.contact_person_mobile) ? (
+                            <span className="flex items-center gap-1 font-mono">
+                              <Phone className="h-3 w-3 text-slate-400 shrink-0" />
+                              <span>{c.office_phone || c.contact_person_mobile || c.phone}</span>
+                            </span>
+                          ) : (
+                            <span className="text-slate-400">-</span>
+                          )}
+                        </div>
                       </td>
 
-                      {/* 7. การจัดการ (Action Popover) */}
-                      <td className={`py-3 px-3.5 align-top text-right whitespace-nowrap relative ${isMenuOpen ? 'z-40' : 'z-10'}`}>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            setActionMenuId(isMenuOpen ? null : c.id)
-                          }}
-                          className={`rounded-xl p-1.5 transition cursor-pointer border ${
-                            isMenuOpen
-                              ? 'bg-sky-50 text-sky-700 border-sky-300 ring-2 ring-sky-400/20'
-                              : 'text-steel-500 hover:text-steel-800 hover:bg-steel-100 border-transparent'
-                          }`}
-                          title="เมนูการจัดการ"
-                        >
-                          <MoreVertical className="h-4 w-4" />
-                        </button>
+                      {/* 4. การจัดการ (ตัดคำว่า 'ดู' ออกตามคำสั่งผู้ใช้ เหลือเฉพาะไอคอนกะทัดรัด) */}
+                      <td className={`py-3 px-3 text-center whitespace-nowrap relative ${isMenuOpen ? 'z-40' : 'z-10'}`}>
+                        <div className="flex items-center justify-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedContactForDetail(c)}
+                            className="inline-flex items-center justify-center h-7 w-7 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-sky-950 text-slate-600 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 transition border border-slate-200 dark:border-slate-700 hover:border-sky-300 cursor-pointer shadow-2xs"
+                            title="ดูข้อมูลคู่ค้า & ประวัติธุรกรรม"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setActionMenuId(isMenuOpen ? null : c.id)
+                            }}
+                            className={`inline-flex items-center justify-center h-7 w-7 rounded-lg transition cursor-pointer border ${
+                              isMenuOpen
+                                ? 'bg-sky-50 dark:bg-sky-950/80 text-sky-700 dark:text-sky-300 border-sky-300 dark:border-sky-700 ring-2 ring-sky-400/20'
+                                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border-transparent'
+                            }`}
+                            title="เมนูเพิ่มเติม"
+                          >
+                            <MoreVertical className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
 
                         {/* Action Popover Menu */}
                         {isMenuOpen && (
                           <div
                             onClick={(e) => e.stopPropagation()}
-                            className="absolute right-0 top-full mt-1.5 z-50 min-w-[230px] rounded-2xl border border-steel-200 bg-white p-1.5 shadow-2xl text-xs space-y-1 text-left ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-100"
+                            className="absolute right-0 top-full mt-1.5 z-50 min-w-[230px] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1.5 shadow-2xl text-xs space-y-1 text-left ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-100"
                           >
                             <button
                               type="button"
@@ -580,9 +578,9 @@ export default function ContactsPage() {
                                 setActionMenuId(null)
                                 setSelectedContactForDetail(c)
                               }}
-                              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-sky-50 hover:text-sky-950 text-steel-700 transition cursor-pointer font-medium whitespace-nowrap leading-normal"
+                              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-sky-50 dark:hover:bg-sky-950/60 hover:text-sky-950 dark:hover:text-sky-200 text-slate-700 dark:text-slate-200 transition cursor-pointer font-medium whitespace-nowrap leading-normal"
                             >
-                              <Eye className="h-4 w-4 text-sky-600 shrink-0" />
+                              <Eye className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0" />
                               <span>ดูข้อมูล &amp; ประวัติธุรกรรม</span>
                             </button>
 
@@ -592,9 +590,9 @@ export default function ContactsPage() {
                                 setActionMenuId(null)
                                 setSelectedContactForEdit(c)
                               }}
-                              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-amber-50 hover:text-amber-950 text-steel-700 transition cursor-pointer font-medium whitespace-nowrap leading-normal"
+                              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-amber-50 dark:hover:bg-amber-950/60 hover:text-amber-950 dark:hover:text-amber-200 text-slate-700 dark:text-slate-200 transition cursor-pointer font-medium whitespace-nowrap leading-normal"
                             >
-                              <Edit3 className="h-4 w-4 text-amber-600 shrink-0" />
+                              <Edit3 className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
                               <span>แก้ไขข้อมูลคู่ค้า</span>
                             </button>
 
@@ -604,21 +602,21 @@ export default function ContactsPage() {
                                 setActionMenuId(null)
                                 setSelectedContactForEnvelope(c)
                               }}
-                              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-emerald-50 hover:text-emerald-950 text-steel-700 transition cursor-pointer font-medium whitespace-nowrap leading-normal"
+                              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-950/60 hover:text-emerald-950 dark:hover:text-emerald-200 text-slate-700 dark:text-slate-200 transition cursor-pointer font-medium whitespace-nowrap leading-normal"
                             >
-                              <Printer className="h-4 w-4 text-emerald-600 shrink-0" />
+                              <Printer className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                               <span>พิมพ์จ่าหน้าซองจดหมาย</span>
                             </button>
 
-                            <div className="border-t border-steel-100 my-1"></div>
+                            <div className="border-t border-slate-100 dark:border-slate-800 my-1"></div>
 
                             <button
                               type="button"
                               onClick={() => handleToggleActive(c)}
                               className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl transition cursor-pointer font-medium whitespace-nowrap leading-normal ${
                                 c.is_active !== false
-                                  ? 'hover:bg-rose-50 text-rose-700'
-                                  : 'hover:bg-emerald-50 text-emerald-700'
+                                  ? 'hover:bg-rose-50 dark:hover:bg-rose-950/60 text-rose-700 dark:text-rose-400'
+                                  : 'hover:bg-emerald-50 dark:hover:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400'
                               }`}
                             >
                               {c.is_active !== false ? (
@@ -647,7 +645,7 @@ export default function ContactsPage() {
 
       {/* แถบเปลี่ยนหน้า (Pagination < 1 2 3 4 5 6 >) */}
       {!loading && filteredContacts.length > 0 && (
-        <div className="rounded-2xl border border-steel-200 bg-white px-5 py-3 shadow-xs">
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-3 shadow-2xs">
           <Pagination
             currentPage={currentPage}
             totalItems={filteredContacts.length}

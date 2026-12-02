@@ -1,11 +1,109 @@
+import { useState, useMemo } from 'react'
+import {
+  Printer,
+  X,
+  SlidersHorizontal,
+  Check,
+  RotateCcw,
+  Receipt,
+  FileText,
+  Eye,
+  Info,
+} from 'lucide-react'
 import { baht } from '../../lib/projects'
+import {
+  buildCustomerQuotationSummary,
+  buildQuotationTaxUpdatePayload,
+  getCustomerPrintItems,
+  getCustomerPrintMode,
+  resolveQuotationType,
+} from '../../lib/quotationPrintUtils'
+import { inferQuotationTaxType, QUOTATION_TYPES } from '../../lib/tax'
+import { getCustomerApprovalDisplay } from '../../lib/salesFlowUtils'
+import { printElement } from '../../lib/printElement'
 import R2Image from '../R2Image'
 
-export default function QuotationPrintModal({ quotation, items, onClose }) {
+const VAT_OPTIONS = [
+  { value: 'vat_excluded', label: 'แยก VAT +7%', desc: 'ราคาก่อนภาษี + VAT 7%' },
+  { value: 'vat_included', label: 'รวม VAT 7% แล้ว', desc: 'ราคาสุทธิรวม VAT' },
+  { value: 'vat_exempt', label: 'ไม่มี VAT (0%)', desc: 'ยกเว้นภาษีมูลค่าเพิ่ม' },
+]
+
+export default function QuotationPrintModal({
+  quotation,
+  items,
+  onClose,
+  onChangeTaxType = null,
+  updatingVat = false,
+}) {
   if (!quotation) return null
 
+  // 1. ตรวจสอบประเภทเอกสารและโหมดภาษีเริ่มต้น
+  const docType = resolveQuotationType(quotation)
+  const isProjectType = docType === QUOTATION_TYPES.PROJECT
+  const initialTaxType = inferQuotationTaxType(quotation)
+  const basePrintMode = getCustomerPrintMode(quotation)
+
+  // 2. Local State สำหรับปรับแต่งเลย์เอาต์ก่อนพิมพ์/พรีวิว
+  const [selectedTaxType, setSelectedTaxType] = useState(initialTaxType)
+  const [priceDisplayMode, setPriceDisplayMode] = useState(
+    initialTaxType === 'vat_included' ? 'post_vat' : 'pre_vat'
+  )
+  const [showQuantity, setShowQuantity] = useState(true)
+  const [showUnit, setShowUnit] = useState(true)
+  const [showUnitPrice, setShowUnitPrice] = useState(basePrintMode.showUnitPrice)
+  const [showLineTotal, setShowLineTotal] = useState(basePrintMode.showLineTotal)
+  const [showDiscountCol, setShowDiscountCol] = useState(basePrintMode.showPerItemDiscount)
+
+  // คำนวณ quotation และ summary จำลองแบบเรียลไทม์ตามโหมดภาษีที่เลือก
+  const effectiveQuotation = useMemo(() => {
+    if (selectedTaxType === initialTaxType) return quotation
+    const updatedPayload = buildQuotationTaxUpdatePayload(quotation, selectedTaxType)
+    return {
+      ...quotation,
+      ...updatedPayload,
+    }
+  }, [quotation, selectedTaxType, initialTaxType])
+
+  const summary = useMemo(() => {
+    return buildCustomerQuotationSummary(effectiveQuotation)
+  }, [effectiveQuotation])
+
+  // รายการสินค้าที่ปลอดภัยสำหรับส่งลูกค้า (ไม่เปิดเผยต้นทุนหรือสต็อกในทุกกรณี)
+  const printableItems = useMemo(() => {
+    return getCustomerPrintItems(items, effectiveQuotation, {
+      includePricing: showUnitPrice || showLineTotal,
+      priceDisplayMode: selectedTaxType === 'vat_exempt' ? 'pre_vat' : priceDisplayMode,
+      vatRate: summary.vatRate,
+    })
+  }, [items, effectiveQuotation, showUnitPrice, showLineTotal, priceDisplayMode, selectedTaxType, summary.vatRate])
+
+  // สลับโหมดภาษี
+  const handleTaxChange = (nextTaxType) => {
+    setSelectedTaxType(nextTaxType)
+    if (nextTaxType === 'vat_included') {
+      setPriceDisplayMode('post_vat')
+    } else if (nextTaxType === 'vat_excluded') {
+      setPriceDisplayMode('pre_vat')
+    }
+    if (onChangeTaxType) {
+      onChangeTaxType(nextTaxType)
+    }
+  }
+
+  // รีเซ็ตตัวเลือกกลับเป็นค่าเริ่มต้นตามประเภทใบเสนอราคา
+  const handleReset = () => {
+    setSelectedTaxType(initialTaxType)
+    setPriceDisplayMode(initialTaxType === 'vat_included' ? 'post_vat' : 'pre_vat')
+    setShowQuantity(true)
+    setShowUnit(true)
+    setShowUnitPrice(basePrintMode.showUnitPrice)
+    setShowLineTotal(basePrintMode.showLineTotal)
+    setShowDiscountCol(basePrintMode.showPerItemDiscount)
+  }
+
   const handlePrint = () => {
-    window.print()
+    printElement('printable-report', `ใบเสนอราคา-${quotation.quotation_no}`)
   }
 
   const issueDateStr = quotation.issue_date
@@ -18,44 +116,276 @@ export default function QuotationPrintModal({ quotation, items, onClose }) {
 
   const currency = quotation.currency || 'THB'
 
+  // คำนวณจำนวนคอลัมน์ในตารางแบบไดนามิกเพื่อจัด colSpan ให้ตรงเป๊ะ
+  const activeColSpan =
+    2 +
+    (showQuantity ? 1 : 0) +
+    (showUnit ? 1 : 0) +
+    (showUnitPrice ? 1 : 0) +
+    (showDiscountCol ? 1 : 0) +
+    (showLineTotal ? 1 : 0)
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      {/* Modal Container */}
-      <div className="flex max-h-[95vh] w-full max-w-4xl flex-col rounded-xl bg-white shadow-2xl overflow-hidden">
-        {/* แถบควบคุมด้านบน (ไม่แสดงตอนพิมพ์) */}
-        <div className="no-print flex items-center justify-between border-b border-steel-200 bg-steel-100 px-6 py-3">
-          <div className="flex items-center gap-2">
-            <span className="text-xl"></span>
-            <span className="font-bold text-ink">พิมพ์ใบเสนอราคา / บันทึก PDF ({quotation.quotation_no})</span>
-          </div>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-2xs p-3 sm:p-5 overflow-hidden animate-in fade-in duration-150">
+      {/* กล่องโมดัลหลัก */}
+      <div className="flex max-h-[96vh] w-full max-w-5xl flex-col rounded-2xl bg-slate-100 shadow-2xl border border-slate-200 overflow-hidden">
+        {/* หัวโมดัล (Header Bar) */}
+        <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-6 py-3.5">
           <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-700 border border-sky-100">
+              <FileText className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-extrabold text-slate-900 text-sm sm:text-base">
+                  พิมพ์ / ส่งออกใบเสนอราคา
+                </span>
+                <span className="font-mono text-xs font-bold text-sky-800 bg-sky-100 px-2.5 py-0.5 rounded-md">
+                  {quotation.quotation_no}
+                </span>
+                <span
+                  className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                    isProjectType
+                      ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                      : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                  }`}
+                >
+                  {isProjectType ? 'งานโครงการ' : 'งานขายสินค้า'}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                ลูกค้า: <span className="font-medium text-slate-700">{quotation.customer_name || '-'}</span>
+                {quotation.projects ? ` • โครงการ: ${quotation.projects.project_code || ''} ${quotation.projects.project_name || ''}` : ''}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
             <button
               onClick={handlePrint}
-              className="inline-flex items-center gap-2 rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-md hover:bg-sky-800 transition"
+              className="inline-flex items-center gap-2 rounded-lg bg-sky-700 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-sm hover:bg-sky-800 active:bg-sky-900 transition cursor-pointer"
             >
-              <span>️</span>
-              <span>พิมพ์ใบเสนอราคา / บันทึกเป็น PDF</span>
+              <Printer className="h-4 w-4" />
+              <span>พิมพ์เอกสาร / บันทึก PDF</span>
             </button>
             <button
               onClick={onClose}
-              className="rounded-lg border border-steel-300 bg-white px-3 py-2 text-sm font-medium text-steel-700 hover:bg-steel-50"
+              className="rounded-lg border border-slate-300 bg-white p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition cursor-pointer"
+              title="ปิดหน้าต่าง"
             >
-              ปิดหน้าต่าง
+              <X className="h-5 w-5" />
             </button>
           </div>
         </div>
 
-        {/* ส่วนเอกสารที่พิมพ์ (A4 Standard Format) */}
-        <div className="flex-1 overflow-y-auto p-8 bg-steel-50">
+        {/* แถบปรับแต่งเลย์เอาต์ก่อนพรีวิว (Modern ERP Customizer Ribbon) */}
+        <div className="no-print border-b border-slate-200 bg-slate-50/80 px-6 py-3">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-center">
+            {/* ส่วนที่ 1: เลือกคอลัมน์ที่ต้องการแสดงในตาราง */}
+            <div className="md:col-span-6 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                  <SlidersHorizontal className="h-3.5 w-3.5 text-sky-600" />
+                  <span>คอลัมน์ที่ต้องการแสดงในตาราง:</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  className="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-slate-800 font-medium cursor-pointer"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  <span>รีเซ็ต</span>
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {/* ปุ่มเปิด/ปิด: จำนวน */}
+                <button
+                  type="button"
+                  onClick={() => setShowQuantity(!showQuantity)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
+                    showQuantity
+                      ? 'border-sky-300 bg-sky-50 text-sky-800 font-bold shadow-2xs'
+                      : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-100'
+                  }`}
+                >
+                  <span
+                    className={`flex h-3.5 w-3.5 items-center justify-center rounded-xs text-[10px] ${
+                      showQuantity ? 'bg-sky-600 text-white' : 'border border-slate-400'
+                    }`}
+                  >
+                    {showQuantity && <Check className="h-3 w-3" />}
+                  </span>
+                  <span>จำนวน</span>
+                </button>
+
+                {/* ปุ่มเปิด/ปิด: หน่วย */}
+                <button
+                  type="button"
+                  onClick={() => setShowUnit(!showUnit)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
+                    showUnit
+                      ? 'border-sky-300 bg-sky-50 text-sky-800 font-bold shadow-2xs'
+                      : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-100'
+                  }`}
+                >
+                  <span
+                    className={`flex h-3.5 w-3.5 items-center justify-center rounded-xs text-[10px] ${
+                      showUnit ? 'bg-sky-600 text-white' : 'border border-slate-400'
+                    }`}
+                  >
+                    {showUnit && <Check className="h-3 w-3" />}
+                  </span>
+                  <span>หน่วย</span>
+                </button>
+
+                {/* ปุ่มเปิด/ปิด: ราคาต่อหน่วย */}
+                <button
+                  type="button"
+                  onClick={() => setShowUnitPrice(!showUnitPrice)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
+                    showUnitPrice
+                      ? 'border-sky-300 bg-sky-50 text-sky-800 font-bold shadow-2xs'
+                      : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-100'
+                  }`}
+                >
+                  <span
+                    className={`flex h-3.5 w-3.5 items-center justify-center rounded-xs text-[10px] ${
+                      showUnitPrice ? 'bg-sky-600 text-white' : 'border border-slate-400'
+                    }`}
+                  >
+                    {showUnitPrice && <Check className="h-3 w-3" />}
+                  </span>
+                  <span>ราคา/หน่วย</span>
+                </button>
+
+                {/* ปุ่มเปิด/ปิด: จำนวนเงินรวม */}
+                <button
+                  type="button"
+                  onClick={() => setShowLineTotal(!showLineTotal)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
+                    showLineTotal
+                      ? 'border-sky-300 bg-sky-50 text-sky-800 font-bold shadow-2xs'
+                      : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-100'
+                  }`}
+                >
+                  <span
+                    className={`flex h-3.5 w-3.5 items-center justify-center rounded-xs text-[10px] ${
+                      showLineTotal ? 'bg-sky-600 text-white' : 'border border-slate-400'
+                    }`}
+                  >
+                    {showLineTotal && <Check className="h-3 w-3" />}
+                  </span>
+                  <span>จำนวนเงิน</span>
+                </button>
+
+                {/* ปุ่มเปิด/ปิด: ส่วนลด % (ถ้ามี) */}
+                {basePrintMode.showPerItemDiscount && (
+                  <button
+                    type="button"
+                    onClick={() => setShowDiscountCol(!showDiscountCol)}
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
+                      showDiscountCol
+                        ? 'border-sky-300 bg-sky-50 text-sky-800 font-bold shadow-2xs'
+                        : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-100'
+                    }`}
+                  >
+                    <span
+                      className={`flex h-3.5 w-3.5 items-center justify-center rounded-xs text-[10px] ${
+                        showDiscountCol ? 'bg-sky-600 text-white' : 'border border-slate-400'
+                      }`}
+                    >
+                      {showDiscountCol && <Check className="h-3 w-3" />}
+                    </span>
+                    <span>ส่วนลด %</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* ส่วนที่ 2: รูปแบบภาษี และราคาก่อน/หลังภาษี */}
+            <div className="md:col-span-6 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                  <Receipt className="h-3.5 w-3.5 text-sky-600" />
+                  <span>รูปแบบภาษีมูลค่าเพิ่ม (VAT Mode):</span>
+                </span>
+                {updatingVat && (
+                  <span className="text-[10px] text-sky-600 font-medium animate-pulse">กำลังบันทึก...</span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {/* กลุ่มปุ่มสลับโหมดภาษี */}
+                <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5 text-xs shadow-2xs">
+                  {VAT_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      disabled={updatingVat}
+                      onClick={() => handleTaxChange(opt.value)}
+                      className={`rounded-md px-2.5 py-1 text-xs font-bold transition cursor-pointer disabled:opacity-50 ${
+                        summary.taxType === opt.value
+                          ? 'bg-sky-700 text-white shadow-2xs'
+                          : 'text-slate-600 hover:bg-slate-100'
+                      }`}
+                      title={opt.desc}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* สวิตช์สลับราคาก่อน/หลังภาษีในตาราง (เมื่อเปิดแสดงราคา) */}
+                {(showUnitPrice || showLineTotal) && summary.taxType !== 'vat_exempt' && (
+                  <div className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white p-0.5 text-xs shadow-2xs">
+                    <button
+                      type="button"
+                      onClick={() => setPriceDisplayMode('pre_vat')}
+                      className={`rounded-md px-2 py-0.5 text-[11px] font-bold transition cursor-pointer ${
+                        priceDisplayMode === 'pre_vat'
+                          ? 'bg-slate-800 text-white shadow-2xs'
+                          : 'text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      ราคาก่อนภาษี
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPriceDisplayMode('post_vat')}
+                      className={`rounded-md px-2 py-0.5 text-[11px] font-bold transition cursor-pointer ${
+                        priceDisplayMode === 'post_vat'
+                          ? 'bg-slate-800 text-white shadow-2xs'
+                          : 'text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      ราคารวมภาษี
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-2 flex items-center gap-1.5 text-[11px] text-slate-500">
+            <Info className="h-3.5 w-3.5 text-sky-600 shrink-0" />
+            <span>
+              ตัวอย่างเอกสาร A4 ด้านล่างจะปรับเปลี่ยนตามตัวเลือกของคุณทันที เมื่อสั่งพิมพ์หรือบันทึก PDF จะใช้เลย์เอาต์ตามนี้
+            </span>
+          </div>
+        </div>
+
+        {/* ส่วนเอกสารที่พิมพ์ (A4 Standard Format — ลูกค้าเห็นเฉพาะข้อมูลที่เลือก ปราศจากต้นทุน/สต็อก 100%) */}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-8 bg-slate-200/70">
           <div
             id="printable-report"
-            className="mx-auto max-w-[210mm] bg-white p-8 shadow-sm border border-steel-200 rounded text-black font-sans leading-relaxed text-xs"
+            className="mx-auto max-w-[210mm] bg-white p-8 sm:p-10 shadow-md border border-slate-300 rounded-sm text-black font-sans leading-relaxed text-xs"
           >
             {/* หัวบริษัทและชื่อเอกสาร */}
             <div className="flex justify-between items-start border-b-2 border-black pb-4">
               <div>
                 <h1 className="text-lg font-bold">บริษัท แอนวา คอนสตรัคชั่น แอนด์ เอ็นจิเนียริ่ง จำกัด</h1>
-                <p className="text-xs text-neutral-600">ANVA CONSTRUCTION & ENGINEERING CO., LTD.</p>
+                <p className="text-xs text-neutral-600">ANVA CONSTRUCTION &amp; ENGINEERING CO., LTD.</p>
                 <p className="text-[11px] text-neutral-500 mt-1">สำนักงานใหญ่: อาคารเอ็นจิเนียริ่ง คอมเพล็กซ์ กรุงเทพมหานคร</p>
                 <p className="text-[11px] text-neutral-500">เลขประจำตัวผู้เสียภาษีอากร: 0105562000000</p>
               </div>
@@ -92,91 +422,190 @@ export default function QuotationPrintModal({ quotation, items, onClose }) {
                 <div>โครงการ: <b>{quotation.projects ? `${quotation.projects.project_code} ${quotation.projects.project_name}` : 'ทั่วไป / ไม่ระบุโครงการ'}</b></div>
                 {quotation.ref_no && <div>เลขที่อ้างอิง: <span className="font-mono font-semibold">{quotation.ref_no}</span></div>}
                 <div>พนักงานขาย: <b>{quotation.sales_person || 'เจ้าหน้าที่ฝ่ายขาย'}</b></div>
-                <div>สกุลเงิน: <b>{currency}</b> · คลังสินค้า: <b>{quotation.warehouse_name || 'สโตร์หลัก'}</b></div>
-                {quotation.customer_po_no && (
-                  <div className="rounded bg-emerald-50 border border-emerald-300 p-1.5 text-emerald-900 text-[11px] font-bold mt-1">
-                    เลขที่ PO ลูกค้า: <span className="font-mono">{quotation.customer_po_no}</span> {quotation.customer_po_date ? `(ลงวันที่ ${new Date(quotation.customer_po_date).toLocaleDateString('th-TH')})` : ''}
-                  </div>
-                )}
+                <div>สกุลเงิน: <b>{currency}</b></div>
+                {(() => {
+                  const approval = getCustomerApprovalDisplay(quotation)
+                  if (!approval.isApproved) return null
+                  return (
+                    <div className="rounded bg-emerald-50 border border-emerald-300 p-1.5 text-emerald-900 text-[11px] font-bold mt-1">
+                      {approval.isDirectQt ? (
+                        <span>ลูกค้าเซ็นอนุมัติตามใบเสนอราคาแล้ว</span>
+                      ) : (
+                        <span>เลขที่ PO ลูกค้า: <span className="font-mono">{approval.refNo}</span></span>
+                      )}{' '}
+                      {quotation.customer_po_date ? `(ลงวันที่ ${new Date(quotation.customer_po_date).toLocaleDateString('th-TH')})` : ''}
+                    </div>
+                  )
+                })()}
               </div>
             </div>
 
-            {/* ตารางรายการสินค้าและบริการ */}
+            {/* ตารางรายการสินค้า / ขอบเขตงาน (ปรับแต่งคอลัมน์และราคาก่อน/หลังภาษีตามที่ผู้ใช้เลือก) */}
             <table className="w-full border-collapse text-xs">
               <thead>
                 <tr className="border-y-2 border-black bg-neutral-100 font-bold">
-                  <th className="py-2 px-1 text-center w-8">ลำดับ</th>
-                  <th className="py-2 px-3 text-left">รายการสินค้าและบริการ / รายละเอียด</th>
-                  <th className="py-2 px-2 text-right w-16">จำนวน</th>
-                  <th className="py-2 px-1 text-center w-12">หน่วย</th>
-                  <th className="py-2 px-2 text-right w-20">ราคา/หน่วย</th>
-                  <th className="py-2 px-1 text-right w-16">ส่วนลด</th>
-                  <th className="py-2 px-3 text-right w-24">ราคารวม ({currency})</th>
+                  <th className="py-2 px-2 text-center w-12">ลำดับ</th>
+                  <th className="py-2 px-3 text-left">รายการสินค้า / รายละเอียด</th>
+                  {showQuantity && (
+                    <th className="py-2 px-3 text-right w-20">จำนวน</th>
+                  )}
+                  {showUnit && (
+                    <th className="py-2 px-3 text-center w-20">หน่วย</th>
+                  )}
+                  {showUnitPrice && (
+                    <th className="py-2 px-3 text-right w-28">
+                      {summary.taxType === 'vat_exempt'
+                        ? 'ราคา/หน่วย'
+                        : priceDisplayMode === 'post_vat'
+                        ? 'ราคา/หน่วย (รวม VAT)'
+                        : 'ราคา/หน่วย (ก่อน VAT)'}
+                    </th>
+                  )}
+                  {showDiscountCol && (
+                    <th className="py-2 px-2 text-right w-20">ส่วนลด %</th>
+                  )}
+                  {showLineTotal && (
+                    <th className="py-2 px-3 text-right w-28">
+                      {summary.taxType === 'vat_exempt'
+                        ? `จำนวนเงิน (${currency})`
+                        : priceDisplayMode === 'post_vat'
+                        ? `จำนวนเงินรวม VAT (${currency})`
+                        : `จำนวนเงินก่อน VAT (${currency})`}
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody>
-                {(items ?? []).map((it, idx) => (
-                  <tr key={it.id || idx} className="border-b border-neutral-200">
-                    <td className="py-2 px-1 text-center text-neutral-500">{idx + 1}</td>
-                    <td className="py-2 px-3">
-                      <div className="font-semibold text-neutral-900">{it.item_name}</div>
-                      {it.description && (
-                        <div className="text-[10px] text-neutral-600 mt-1 whitespace-pre-line leading-relaxed">
-                          {it.description}
-                        </div>
+                {printableItems.length > 0 ? (
+                  printableItems.map((it, idx) => (
+                    <tr key={it.id || idx} className="border-b border-neutral-200">
+                      <td className="py-2.5 px-2 text-center text-neutral-500 font-mono">{idx + 1}</td>
+                      <td className="py-2.5 px-3">
+                        <div className="font-semibold text-neutral-900">{it.item_name}</div>
+                        {it.description && (
+                          <div className="text-[10px] text-neutral-600 mt-1 whitespace-pre-line leading-relaxed">
+                            {it.description}
+                          </div>
+                        )}
+                      </td>
+                      {showQuantity && (
+                        <td className="py-2.5 px-3 text-right font-semibold font-mono">
+                          {Number(it.quantity || 0).toLocaleString('th-TH')}
+                        </td>
                       )}
+                      {showUnit && (
+                        <td className="py-2.5 px-3 text-center text-neutral-600">{it.unit || '-'}</td>
+                      )}
+                      {showUnitPrice && (
+                        <td className="py-2.5 px-3 text-right font-mono font-medium">
+                          {baht(it.unit_price || 0)}
+                        </td>
+                      )}
+                      {showDiscountCol && (
+                        <td className="py-2.5 px-2 text-right font-mono text-neutral-600">
+                          {Number(it.discount_percent || 0) > 0 ? `${it.discount_percent}%` : '-'}
+                        </td>
+                      )}
+                      {showLineTotal && (
+                        <td className="py-2.5 px-3 text-right font-mono font-bold text-neutral-900">
+                          {baht(it.total_amount || 0)}
+                        </td>
+                      )}
+                    </tr>
+                  ))
+                ) : (
+                  <tr className="border-b border-neutral-200">
+                    <td
+                      colSpan={activeColSpan}
+                      className="py-4 px-3 text-center text-neutral-500"
+                    >
+                      งานบริการและติดตั้งตามรายละเอียดโครงการ
                     </td>
-                    <td className="py-2 px-2 text-right font-semibold">{it.quantity}</td>
-                    <td className="py-2 px-1 text-center text-neutral-600">{it.unit || '-'}</td>
-                    <td className="py-2 px-2 text-right">{baht(it.unit_price)}</td>
-                    <td className="py-2 px-1 text-right text-neutral-600">
-                      {Number(it.discount_percent) > 0 ? `${it.discount_percent}%` : '-'}
-                    </td>
-                    <td className="py-2 px-3 text-right font-semibold">{baht(it.total_amount)}</td>
                   </tr>
-                ))}
+                )}
               </tbody>
-              <tfoot>
-                <tr className="border-t border-neutral-300">
-                  <td colSpan={5} rowSpan={5} className="py-2 px-3 align-top border-r border-neutral-200 text-[11px] text-neutral-600 space-y-1">
-                    <p className="font-bold text-black">เงื่อนไขและข้อกำหนด (Terms & Conditions):</p>
-                    <p className="whitespace-pre-line">{quotation.customer_notes || 'กำหนดยืนราคาตามที่ระบุในเอกสาร'}</p>
-                  </td>
-                  <td className="py-1 px-2 text-right font-medium">รวมเป็นเงิน:</td>
-                  <td className="py-1 px-3 text-right font-semibold">{baht(quotation.subtotal)}</td>
-                </tr>
-                {Number(quotation.discount_amount) > 0 && (
-                  <tr>
-                    <td className="py-1 px-2 text-right text-red-700">ส่วนลดรวม:</td>
-                    <td className="py-1 px-3 text-right text-red-700">- {baht(quotation.discount_amount)}</td>
-                  </tr>
-                )}
-                <tr>
-                  <td className="py-1 px-2 text-right font-medium">ราคาหลังหักส่วนลด:</td>
-                  <td className="py-1 px-3 text-right font-semibold">{baht(quotation.after_discount)}</td>
-                </tr>
-                <tr>
-                  <td className="py-1 px-2 text-right text-neutral-600">ภาษีมูลค่าเพิ่ม ({quotation.vat_rate || 7}%):</td>
-                  <td className="py-1 px-3 text-right text-neutral-600">{baht(quotation.vat_amount)}</td>
-                </tr>
-                {Number(quotation.wht_amount) > 0 && (
-                  <tr>
-                    <td className="py-1 px-2 text-right text-amber-800">หัก ณ ที่จ่าย ({quotation.wht_rate}%):</td>
-                    <td className="py-1 px-3 text-right text-amber-800">- {baht(quotation.wht_amount)}</td>
-                  </tr>
-                )}
-                <tr className="border-t-2 border-black font-bold text-sm bg-neutral-100">
-                  <td colSpan={5} className="py-2 px-3 text-left">
-                    จำนวนเงินทั้งสิ้น (สุทธิ)
-                  </td>
-                  <td className="py-2 px-2 text-right text-xs">ยอดรวมทั้งสิ้น:</td>
-                  <td className="py-2 px-3 text-right text-sky-900">{baht(quotation.grand_total)} {currency}</td>
-                </tr>
-              </tfoot>
             </table>
 
+            {/* ส่วนสรุปยอดรวมและเงื่อนไข (แสดงยอดรวมทั้งสิ้น พร้อมระบุชัดเจนว่ามี VAT หรือไม่มี) */}
+            <div className="mt-4 grid grid-cols-1 sm:grid-cols-12 gap-4 border-t-2 border-black pt-4">
+              <div className="sm:col-span-7 space-y-2.5 text-[11px] text-neutral-700 pr-2">
+                <div>
+                  <p className="font-bold text-black">เงื่อนไขและข้อกำหนด (Terms &amp; Conditions):</p>
+                  <p className="whitespace-pre-line mt-1">{quotation.customer_notes || 'กำหนดยืนราคาตามที่ระบุในเอกสาร'}</p>
+                </div>
+
+                <div className="inline-flex items-center gap-2 rounded border border-neutral-300 bg-neutral-50 px-3 py-1.5 text-xs">
+                  <span className="font-bold text-neutral-700">เงื่อนไขภาษีมูลค่าเพิ่ม:</span>
+                  <span className="font-extrabold text-black">{summary.vatStatusLabel}</span>
+                </div>
+              </div>
+
+              <div className="sm:col-span-5 rounded border border-neutral-300 bg-neutral-50/70 p-3 space-y-1.5 text-xs">
+                {showLineTotal && (
+                  <div className="flex justify-between gap-2 text-neutral-700">
+                    <span>มูลค่ารวมรายการสินค้า:</span>
+                    <span className="font-mono font-semibold">{baht(summary.subtotal)} {currency}</span>
+                  </div>
+                )}
+                {summary.discountAmount > 0 && (
+                  <>
+                    {!showLineTotal && (
+                      <div className="flex justify-between gap-2 text-neutral-700">
+                        <span>มูลค่ารวมก่อนส่วนลด:</span>
+                        <span className="font-mono font-semibold">{baht(summary.subtotal)} {currency}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between gap-2 text-red-700">
+                      <span>ส่วนลด{quotation.discount_mode === 'whole_bill' ? 'ทั้งใบ' : 'รวม'}:</span>
+                      <span className="font-mono font-semibold">- {baht(summary.discountAmount)} {currency}</span>
+                    </div>
+                  </>
+                )}
+
+                {summary.hasVat ? (
+                  <>
+                    <div className="flex justify-between gap-2 text-neutral-700">
+                      <span>มูลค่าสินค้า/บริการ (ก่อน VAT):</span>
+                      <span className="font-mono font-semibold">{baht(summary.amountBeforeVat)} {currency}</span>
+                    </div>
+                    <div className="flex justify-between gap-2 text-neutral-700">
+                      <span>
+                        ภาษีมูลค่าเพิ่ม (VAT {summary.vatRate}%
+                        {summary.taxType === 'vat_included' ? ' รวมในยอด' : ''}):
+                      </span>
+                      <span className="font-mono font-semibold">
+                        {summary.taxType === 'vat_included' ? '' : '+ '}{baht(summary.vatAmount)} {currency}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex justify-between gap-2 text-neutral-700">
+                    <span>ภาษีมูลค่าเพิ่ม (VAT):</span>
+                    <span className="font-bold">ไม่มี VAT (0%)</span>
+                  </div>
+                )}
+
+                {summary.whtAmount > 0 && (
+                  <div className="flex justify-between gap-2 text-amber-800">
+                    <span>หัก ณ ที่จ่าย ({summary.whtRate}%):</span>
+                    <span className="font-mono font-semibold">- {baht(summary.whtAmount)} {currency}</span>
+                  </div>
+                )}
+
+                <div className="border-t-2 border-black pt-2 mt-2 flex justify-between items-baseline gap-2">
+                  <div>
+                    <div className="font-extrabold text-sm text-black">ยอดรวมทั้งสิ้น (สุทธิ)</div>
+                    <div className="text-[10px] font-semibold text-neutral-600">{summary.vatShortTag}</div>
+                  </div>
+                  <div className="font-mono text-base font-extrabold text-sky-900 whitespace-nowrap">
+                    {baht(summary.grandTotal)} {currency}
+                  </div>
+                </div>
+              </div>
+            </div>
+
             {/* ช่องลงนาม 2 ฝ่าย */}
-            <div className="mt-12 grid grid-cols-2 gap-8 text-center text-xs">
+            <div className="mt-10 grid grid-cols-2 gap-8 text-center text-xs">
               <div className="rounded border border-neutral-300 p-4 space-y-4">
                 <p className="font-bold text-neutral-800">ในนาม บริษัท แอนวา คอนสตรัคชั่น แอนด์ เอ็นจิเนียริ่ง จำกัด</p>
                 <div className="h-16 flex items-center justify-center">
@@ -210,4 +639,3 @@ export default function QuotationPrintModal({ quotation, items, onClose }) {
     </div>
   )
 }
-

@@ -1,6 +1,19 @@
 import { useState, useEffect } from 'react'
+import {
+  AlertTriangle, CheckCircle2, Paperclip, Upload, FileText,
+  Percent, DollarSign, Building2, CreditCard, X, ArrowRight
+} from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { baht } from '../lib/projects'
+import { uploadFile } from '../lib/files'
+import {
+  ADVANCE_DEPOSIT_ACCOUNT_CODE,
+  computePoPaymentAccountingPlan,
+  detectWhtFormType,
+  ensureAdvanceDepositAccountId,
+  fetchPoPaymentContext,
+  recordPoPaymentWhtTax,
+} from '../lib/poPaymentAccounting'
 
 export const COMPANY_BANKS = [
   { code: '1110-02', name: 'ธนาคารกสิกรไทย (KBANK)', accountNo: '045-8-12345-6', accountName: 'บจก. แอนวา แอนด์ โค (กระแสรายวัน/ออมทรัพย์)' },
@@ -33,6 +46,11 @@ export default function PaymentActionModal({
   projectId = null,
   projectName = '',
   items = null, // รายการวัสดุ/สินค้าที่สั่งซื้อ (ถ้าส่งมาจะแสดงทันที ไม่ต้องดึงซ้ำ)
+  whtRate = 0,
+  whtAmount = 0,
+  subtotalBeforeVat = 0,
+  hasGoodsReceipt = null,
+  vendorTaxId = '',
 }) {
   if (!isOpen) return null
 
@@ -63,25 +81,73 @@ export default function PaymentActionModal({
     }
   }, [items, docId, docType])
 
-  const outstanding = Math.max(0, Number(totalAmount) - Number(alreadyPaid))
+  const outstanding = Math.max(0, Math.round((Number(totalAmount) - Number(alreadyPaid)) * 100) / 100)
+  const unpaidDepositRemaining = hasDeposit
+    ? Math.max(0, Math.round((Number(depositAmount) - Number(alreadyPaid)) * 100) / 100)
+    : 0
+  const hasUnpaidDeposit = hasDeposit && unpaidDepositRemaining > 0.05 && unpaidDepositRemaining < outstanding - 0.05
 
   // ขั้นตอนการจ่ายเงิน (Payment Stage)
-  const defaultStage = hasDeposit
-    ? (Number(alreadyPaid) > 0 ? 'remaining' : 'deposit')
+  const defaultStage = hasUnpaidDeposit
+    ? 'deposit'
+    : Number(alreadyPaid) > 0
+    ? 'remaining'
     : 'full'
 
   const [paymentStage, setPaymentStage] = useState(defaultStage)
   const [paymentMethod, setPaymentMethod] = useState(requestedChannel || 'transfer')
 
-  // ยอดชำระเริ่มต้นตาม Stage
+  // คำนวณมัดจำตาม % หรือ จำนวนเงิน
+  const [depositInputMode, setDepositInputMode] = useState('percent') // 'percent' | 'baht'
+  const [depositPercent, setDepositPercent] = useState(() => {
+    if (depositAmount && totalAmount) {
+      const p = Math.round((Number(depositAmount) / Number(totalAmount)) * 100)
+      return p > 0 ? String(p) : '30'
+    }
+    return '30'
+  })
+
+  // State สำหรับไฟล์แนบหลักฐานการชำระเงิน
+  const [attachedFile, setAttachedFile] = useState(null)
+  const [uploadingAttachment, setUploadingAttachment] = useState(false)
+  const [isEditingVendorBank, setIsEditingVendorBank] = useState(false)
+
+  // ยอดชำระเริ่มต้นตาม Stage (อ้างอิงยอดค้างจริง outstanding เสมอ)
   const getInitialAmount = (st) => {
-    if (st === 'deposit' && Number(depositAmount) > 0) return String(depositAmount)
-    if (st === 'remaining' && Number(remainingAmount) > 0) return String(remainingAmount)
+    if (st === 'deposit') {
+      if (hasUnpaidDeposit) return String(unpaidDepositRemaining)
+      const pct = Number(depositPercent) || 30
+      const calcDep = Math.round((Number(totalAmount) * (pct / 100)) * 100) / 100
+      return String(Math.min(calcDep, outstanding))
+    }
     return String(outstanding)
   }
 
   const [payAmount, setPayAmount] = useState(() => getInitialAmount(defaultStage))
   const [payDate, setPayDate] = useState(new Date().toISOString().slice(0, 10))
+
+  // ฟังก์ชันคำนวณมัดจำแบบ Real-time
+  const handleDepositPercentChange = (pct) => {
+    setDepositPercent(pct)
+    const p = Math.max(0, Math.min(100, Number(pct) || 0))
+    const calc = Math.round((Number(totalAmount) * (p / 100)) * 100) / 100
+    setPayAmount(String(Math.min(calc, outstanding)))
+  }
+
+  const handleDepositBahtChange = (val) => {
+    setPayAmount(val)
+    const num = Number(val) || 0
+    if (Number(totalAmount) > 0) {
+      const p = Math.round((num / Number(totalAmount)) * 100)
+      setDepositPercent(String(Math.max(0, Math.min(100, p))))
+    }
+  }
+
+  const handleQuickPercent = (pct) => {
+    setDepositPercent(String(pct))
+    const calc = Math.round((Number(totalAmount) * (pct / 100)) * 100) / 100
+    setPayAmount(String(Math.min(calc, outstanding)))
+  }
 
   // ฟิลด์กรณีเงินโอน (Bank Transfer)
   const [companyBank, setCompanyBank] = useState('1110-02')
@@ -111,6 +177,42 @@ export default function PaymentActionModal({
   const [notes, setNotes] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [whtFormOverride, setWhtFormOverride] = useState('')
+  const [poPayCtx, setPoPayCtx] = useState(() => ({
+    hasGoodsReceipt: hasGoodsReceipt === null ? docType !== 'PO' : Boolean(hasGoodsReceipt),
+    subtotalBeforeVat: Number(subtotalBeforeVat) || 0,
+    whtRate: Number(whtRate) || 0,
+    totalWhtAmount: Number(whtAmount) || 0,
+    previouslyWithheldWht: 0,
+    unclearedDepositBalance: 0,
+    vendorName: contactName || '',
+    vendorTaxId: vendorTaxId || '',
+    entityType: '',
+  }))
+
+  useEffect(() => {
+    if (!isOpen || docType !== 'PO' || type !== 'disburse' || !docId) return
+    let active = true
+    fetchPoPaymentContext({
+      poId: docId,
+      fallbackVendorName: contactName,
+      fallbackSubtotal: subtotalBeforeVat,
+      fallbackWhtRate: whtRate,
+      fallbackWhtAmount: whtAmount,
+    })
+      .then((ctx) => {
+        if (!active) return
+        setPoPayCtx((prev) => ({
+          ...ctx,
+          hasGoodsReceipt:
+            hasGoodsReceipt === null ? ctx.hasGoodsReceipt : Boolean(hasGoodsReceipt) || ctx.hasGoodsReceipt,
+          vendorTaxId: ctx.vendorTaxId || vendorTaxId || prev.vendorTaxId || '',
+        }))
+        setWhtFormOverride((cur) => cur || detectWhtFormType({ vendorName: ctx.vendorName || contactName }).taxType)
+      })
+      .catch((err) => console.warn('fetchPoPaymentContext notice:', err))
+    return () => { active = false }
+  }, [isOpen, docType, type, docId, contactName, subtotalBeforeVat, whtRate, whtAmount, hasGoodsReceipt, vendorTaxId])
 
   // ดึงข้อมูลบัญชีธนาคารของคู่ค้าจาก Contacts / Vendors
   useEffect(() => {
@@ -199,32 +301,72 @@ export default function PaymentActionModal({
   // สลับขั้นตอนการชำระเงิน
   const handleSelectStage = (st) => {
     setPaymentStage(st)
-    if (st === 'deposit') {
-      setPayAmount(String(depositAmount || outstanding))
-    } else if (st === 'remaining') {
-      setPayAmount(String(remainingAmount || outstanding))
-    } else {
-      setPayAmount(String(outstanding))
-    }
+    setPayAmount(getInitialAmount(st))
   }
 
   const numericPay = Number(payAmount) || 0
   const numericFee = Number(bankFee) || 0
   const remainingAfter = Math.max(0, Math.round((outstanding - numericPay) * 100) / 100)
+  const isOverpaid = numericPay > Math.round((outstanding + 0.01) * 100) / 100
+  const overpaidAmount = isOverpaid ? Math.round((numericPay - outstanding) * 100) / 100 : 0
 
-  const isAlreadyFullyPaid = paymentStatus === 'ชำระครบแล้ว' || (outstanding <= 0.01 && Number(totalAmount) > 0)
+  const accountingPlan = computePoPaymentAccountingPlan({
+    type,
+    docType,
+    payAmount: numericPay,
+    bankFee: numericFee,
+    totalPayable: totalAmount,
+    alreadyPaid,
+    subtotalBeforeVat: poPayCtx.subtotalBeforeVat,
+    whtRate: poPayCtx.whtRate,
+    totalWhtAmount: poPayCtx.totalWhtAmount,
+    previouslyWithheldWht: poPayCtx.previouslyWithheldWht,
+    hasGoodsReceipt: poPayCtx.hasGoodsReceipt,
+    unclearedDepositBalance: poPayCtx.unclearedDepositBalance,
+    vendorName: poPayCtx.vendorName || contactName,
+    entityType: poPayCtx.entityType,
+    whtFormHint: whtFormOverride,
+    isExplicitDeposit: paymentStage === 'deposit',
+  })
+
+  // หากมียอดจ่ายมาแล้วบางส่วน ให้ตรวจจากยอดคงเหลือจริง (outstanding) เสมอ เพื่อไม่ให้ค้างสถานะปิดรับเงินเมื่อยังค้างจ่าย
+  const isAlreadyFullyPaid =
+    Number(totalAmount) > 0 && Number(alreadyPaid) > 0
+      ? outstanding <= 0.05
+      : paymentStatus === 'ชำระครบแล้ว' || (outstanding <= 0.01 && Number(totalAmount) > 0)
 
   // บันทึกการจ่ายชำระเงิน & ลงสมุดรายวัน
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (isAlreadyFullyPaid) return setError('เอกสารนี้ชำระเงินครบถ้วนแล้ว ไม่สามารถทำรายการชำระซ้ำได้')
     if (numericPay <= 0) return setError('ยอดชำระต้องมากกว่า 0 บาท')
-    if (numericPay > outstanding + 0.05) return setError('ยอดชำระเกินยอดค้างชำระ')
+    if (isOverpaid) {
+      return setError(`ยอดเงินที่กรอก (${baht(numericPay)} บาท) เกินกว่ายอดค้างชำระจริง (${baht(outstanding)} บาท) อยู่ ${baht(overpaidAmount)} บาท กรุณากรอกยอดชำระไม่เกิน ${baht(outstanding)} บาท`)
+    }
 
     setSaving(true)
     setError('')
 
     try {
+      // 0. อัปโหลดไฟล์แนบหลักฐาน (ถ้ามี)
+      let uploadedAttachmentUrl = null
+      if (attachedFile) {
+        setUploadingAttachment(true)
+        try {
+          const upRes = await uploadFile(attachedFile, 'delivery-notes')
+          if (upRes?.r2Key) {
+            uploadedAttachmentUrl = upRes.r2Key
+          } else if (upRes?.name) {
+            uploadedAttachmentUrl = upRes.name
+          }
+        } catch (upErr) {
+          console.warn('Attachment upload fallback:', upErr)
+          uploadedAttachmentUrl = attachedFile.name
+        } finally {
+          setUploadingAttachment(false)
+        }
+      }
+
       const todayStr = payDate || new Date().toISOString().slice(0, 10)
       const dateCompact = todayStr.replace(/-/g, '').slice(0, 6)
       const randomSuffix = Math.floor(1000 + Math.random() * 9000)
@@ -247,24 +389,49 @@ export default function PaymentActionModal({
         selectedAccountCode,
         '1130-01', // ลูกหนี้การค้า
         '2110-01', // เจ้าหนี้การค้า
-        '1150-01', // เงินมัดจำจ่ายล่วงหน้า
+        ADVANCE_DEPOSIT_ACCOUNT_CODE, // 1170-01 เงินมัดจำจ่ายล่วงหน้า
+        '2120-01', // ภาษีหัก ณ ที่จ่ายค้างจ่าย ภ.ง.ด.3
+        '2120-02', // ภาษีหัก ณ ที่จ่ายค้างจ่าย ภ.ง.ด.53
         '5250-01', // ค่าธรรมเนียมธนาคาร
       ]
 
-      const { data: coaRows } = await supabase
-        .from('chart_of_accounts')
-        .select('id, account_code')
-        .in('account_code', neededCodes)
+      const [{ data: coaRows }, ensuredAdvId] = await Promise.all([
+        supabase
+          .from('chart_of_accounts')
+          .select('id, account_code')
+          .in('account_code', neededCodes),
+        accountingPlan.isPreReceiptDeposit || accountingPlan.depositToClear > 0
+          ? ensureAdvanceDepositAccountId(supabase).catch(() => null)
+          : Promise.resolve(null),
+      ])
 
       const coaMap = (coaRows || []).reduce((acc, c) => ({ ...acc, [c.account_code]: c.id }), {})
       const cashBankAccId = coaMap[selectedAccountCode]
       const arAccId = coaMap['1130-01']
       const apAccId = coaMap['2110-01']
+      const advDepositAccId = ensuredAdvId || coaMap[ADVANCE_DEPOSIT_ACCOUNT_CODE] || null
+      const whtAccId = coaMap[accountingPlan.whtAccountCode] || coaMap['2120-02'] || coaMap['2120-01'] || null
       const feeAccId = coaMap['5250-01']
 
       // 2. สร้าง Journal Entry (สมุดรายวันทั่วไป)
-      const stageLabel = paymentStage === 'deposit' ? 'มัดจำงวดแรก' : paymentStage === 'remaining' ? 'งวดคงเหลือ' : 'เต็มจำนวน'
+      // คำนวณ Stage จริงจากยอดคงเหลือหลังจ่ายเสมอ (ป้องกันจ่ายบางส่วนแล้วระบบบันทึกว่าเป็นปิดยอด)
+      const isClosingPayment = remainingAfter <= 0.05
+      const effectiveStage = isClosingPayment
+        ? (Number(alreadyPaid) > 0 ? 'remaining' : 'full')
+        : (paymentStage === 'deposit' && Number(alreadyPaid) === 0 ? 'deposit' : 'installment')
+
+      const stageLabel =
+        effectiveStage === 'deposit'
+          ? 'มัดจำงวดแรก'
+          : effectiveStage === 'installment'
+          ? 'แบ่งจ่ายบางส่วน (งวด)'
+          : effectiveStage === 'remaining'
+          ? 'งวดคงเหลือปิดยอด'
+          : 'เต็มจำนวน'
       const methodLabel = paymentMethod === 'transfer' ? 'โอนเงิน' : paymentMethod === 'cheque' ? 'เช็ค' : 'เงินสด'
+
+      const attachmentText = attachedFile ? ` [หลักฐานแนบ: ${attachedFile.name}]` : ''
+      const entryDesc = `${type === 'receive' ? 'รับชำระเงิน' : 'จ่ายชำระเงิน'}${stageLabel} เอกสาร ${docNo} (${contactName || 'คู่ค้า'}) ผ่าน ${methodLabel} [${voucherNo}]${attachmentText}`
 
       // ใช้สถานะ 'รออนุมัติ' ก่อน เพื่อไม่ให้ติด trigger ตรวจดุลบัญชีก่อนสร้าง journal_entry_lines
       let currentJvId = null
@@ -277,7 +444,7 @@ export default function PaymentActionModal({
             reference_type: type === 'receive' ? 'RC' : 'PAY',
             reference_id: docId || null,
             project_id: projectId || null,
-            description: `${type === 'receive' ? 'รับชำระเงิน' : 'จ่ายชำระเงิน'}${stageLabel} เอกสาร ${docNo} (${contactName || 'คู่ค้า'}) ผ่าน ${methodLabel} [${voucherNo}]`,
+            description: entryDesc,
             accounting_status: 'รออนุมัติ',
           })
           .select('id')
@@ -296,7 +463,7 @@ export default function PaymentActionModal({
               reference_type: type === 'receive' ? 'RC' : 'PAY',
               reference_id: docId || null,
               project_id: projectId || null,
-              description: `${type === 'receive' ? 'รับชำระเงิน' : 'จ่ายชำระเงิน'}${stageLabel} เอกสาร ${docNo} (${contactName || 'คู่ค้า'}) ผ่าน ${methodLabel} [${voucherNo}]`,
+              description: entryDesc,
             })
             .select('id')
           if (fbJv && fbJv[0]) currentJvId = fbJv[0].id
@@ -338,14 +505,25 @@ export default function PaymentActionModal({
           }
         } else {
           // ฝั่งจ่ายเงิน (Disbursement - PAY / PV)
-          // Dr. เจ้าหนี้การค้า (2110-01)
-          if (apAccId) {
+          const canUseAdvAcc = Boolean(advDepositAccId)
+          const effectiveDepositClear = canUseAdvAcc ? accountingPlan.depositToClear : 0
+          const effectiveWhtAmt = whtAccId ? accountingPlan.whtForThisPayment : 0
+          const primaryDebitAccId =
+            accountingPlan.isPreReceiptDeposit && advDepositAccId ? advDepositAccId : apAccId
+          const primaryDebitAmount = Math.round(
+            (numericPay + effectiveWhtAmt + effectiveDepositClear) * 100
+          ) / 100
+
+          // Dr. 1170-01 เงินมัดจำจ่ายล่วงหน้า (ถ้าจ่ายก่อนรับของ RI) หรือ Dr. 2110-01 เจ้าหนี้การค้า
+          if (primaryDebitAccId) {
             lines.push({
               journal_entry_id: currentJvId,
-              account_id: apAccId,
-              debit: numericPay,
+              account_id: primaryDebitAccId,
+              debit: primaryDebitAmount,
               credit: 0,
-              line_description: `ตัดเจ้าหนี้การค้า ${docNo} (${stageLabel}) [${voucherNo}]`,
+              line_description: accountingPlan.isPreReceiptDeposit && advDepositAccId
+                ? `จ่ายมัดจำ/ล่วงหน้าก่อนรับของ ${docNo} (${stageLabel}) [${voucherNo}]`
+                : `ตัดเจ้าหนี้การค้า ${docNo} (${stageLabel}) [${voucherNo}]`,
             })
           }
           // Dr. ค่าธรรมเนียมธนาคาร (ถ้ามี)
@@ -358,12 +536,32 @@ export default function PaymentActionModal({
               line_description: `ค่าธรรมเนียมโอนเงินธนาคาร - ${docNo}`,
             })
           }
+          // Cr. ล้างเงินมัดจำจ่ายล่วงหน้า (1170-01) เมื่อจ่ายปิดยอดหลังรับของแล้ว
+          if (effectiveDepositClear > 0 && advDepositAccId && !accountingPlan.isPreReceiptDeposit) {
+            lines.push({
+              journal_entry_id: currentJvId,
+              account_id: advDepositAccId,
+              debit: 0,
+              credit: effectiveDepositClear,
+              line_description: `ล้างยอดเงินมัดจำล่วงหน้า - ${docNo}`,
+            })
+          }
+          // Cr. ภาษีเงินได้หัก ณ ที่จ่ายค้างจ่าย (2120-01 ภ.ง.ด.3 / 2120-02 ภ.ง.ด.53)
+          if (effectiveWhtAmt > 0 && whtAccId) {
+            lines.push({
+              journal_entry_id: currentJvId,
+              account_id: whtAccId,
+              debit: 0,
+              credit: effectiveWhtAmt,
+              line_description: `ภาษีหัก ณ ที่จ่าย ${accountingPlan.whtRate}% (${accountingPlan.whtFormLabel}) - ${docNo}`,
+            })
+          }
           // Cr. ธนาคาร / เงินสด
           lines.push({
             journal_entry_id: currentJvId,
             account_id: cashBankAccId,
             debit: 0,
-            credit: numericPay + numericFee,
+            credit: Math.round((numericPay + numericFee) * 100) / 100,
             line_description: `จ่ายเงินตามเอกสาร ${docNo} (${methodLabel}) [${voucherNo}]`,
           })
         }
@@ -384,7 +582,7 @@ export default function PaymentActionModal({
         vendor_id: vendorId || null,
         contact_id: contactId || null,
         project_id: projectId || null,
-        payment_stage: paymentStage,
+        payment_stage: effectiveStage,
         payment_channel: paymentMethod === 'transfer' ? (companyBank || 'โอนเงิน') : paymentMethod === 'cheque' ? 'เช็ค' : 'เงินสด',
         amount_paid: numericPay,
         payment_date: todayStr,
@@ -400,8 +598,20 @@ export default function PaymentActionModal({
         cheque_payee_name: paymentMethod === 'cheque' ? chequePayeeName : null,
         cash_source_account: paymentMethod === 'cash' ? cashSource : null,
         cash_voucher_no: paymentMethod === 'cash' ? cashVoucherNo : null,
-        slip_reference_no: paymentMethod === 'transfer' ? slipRef : paymentMethod === 'cash' ? cashVoucherNo : chequeAttachmentNote,
-        notes: notes || null,
+        slip_reference_no:
+          paymentMethod === 'transfer'
+            ? (slipRef || uploadedAttachmentUrl || null)
+            : paymentMethod === 'cash'
+            ? (cashVoucherNo || uploadedAttachmentUrl || null)
+            : (chequeAttachmentNote || uploadedAttachmentUrl || null),
+        attachment_url: uploadedAttachmentUrl,
+        attachment_name: attachedFile?.name || null,
+        wht_rate: accountingPlan.whtForThisPayment > 0 ? accountingPlan.whtRate : 0,
+        wht_amount: accountingPlan.whtForThisPayment,
+        wht_form_type: accountingPlan.whtForThisPayment > 0 ? accountingPlan.whtTaxType : null,
+        tax_base_amount: accountingPlan.whtBaseForThisPayment,
+        is_pre_receipt_deposit: accountingPlan.isPreReceiptDeposit,
+        notes: [notes, uploadedAttachmentUrl ? `[ไฟล์แนบ: ${attachedFile?.name || uploadedAttachmentUrl}]` : null].filter(Boolean).join(' ') || null,
         journal_entry_id: currentJvId || null,
       }
 
@@ -422,26 +632,47 @@ export default function PaymentActionModal({
         break
       }
 
+      // 4.5 บันทึกภาษีหัก ณ ที่จ่าย (WHT_3 / WHT_53) ลงตาราง tax_records สำหรับออกรายงานภาษีและ RD Prep
+      if (accountingPlan.whtForThisPayment > 0) {
+        await recordPoPaymentWhtTax({
+          taxType: accountingPlan.whtTaxType,
+          paymentDate: todayStr,
+          docNo,
+          voucherNo,
+          contactId,
+          vendorId: vendorId || poPayCtx.vendorId || null,
+          vendorName: poPayCtx.vendorName || contactName,
+          vendorTaxId: poPayCtx.vendorTaxId || vendorTaxId || '',
+          projectId: projectId || poPayCtx.projectId || null,
+          baseAmount: accountingPlan.whtBaseForThisPayment,
+          whtRate: accountingPlan.whtRate,
+          whtAmount: accountingPlan.whtForThisPayment,
+          journalEntryId: currentJvId || null,
+        })
+      }
+
       // 5. ตัดยอดหนี้คงค้างในเอกสารเป้าหมาย แบบ Self-Healing
       if (docType === 'PO') {
-        const nextPaymentStatus = remainingAfter <= 0.05 || paymentStage === 'remaining' || paymentStage === 'full'
-          ? 'ชำระครบแล้ว'
-          : 'จ่ายมัดจำแล้ว'
+        const nextPaidTotal = Math.round((Number(alreadyPaid) + numericPay) * 100) / 100
+        const nextPaymentStatus = remainingAfter <= 0.05 ? 'ชำระครบแล้ว' : 'จ่ายมัดจำแล้ว'
 
         let poUpdatePayload = {
-          deposit_paid_amount: Number(alreadyPaid) + numericPay,
+          deposit_paid_amount: nextPaidTotal,
+          remaining_amount: remainingAfter,
           payment_status: nextPaymentStatus,
           updated_at: new Date().toISOString(),
         }
 
-        for (let attempt = 0; attempt < 4; attempt++) {
+        for (let attempt = 0; attempt < 5; attempt++) {
           const { error: poErr } = await supabase
             .from('purchase_orders')
             .update(poUpdatePayload)
             .eq('id', docId)
 
           if (!poErr) break
-          const colMatch = poErr?.message?.match(/column "(.*?)" of relation "purchase_orders" does not exist/)
+          const colMatch =
+            poErr?.message?.match(/column "(.*?)" of relation "purchase_orders" does not exist/i) ||
+            poErr?.message?.match(/Could not find the '(.*?)' column of 'purchase_orders'/i)
           if (colMatch && colMatch[1]) {
             delete poUpdatePayload[colMatch[1]]
             continue
@@ -455,7 +686,7 @@ export default function PaymentActionModal({
           await supabase
             .from('accounts_payable')
             .update({
-              paid_amount: Number(alreadyPaid) + numericPay,
+              paid_amount: nextPaidTotal,
               remaining_amount: remainingAfter,
               status: remainingAfter <= 0.05 ? 'paid' : 'partial',
               updated_at: new Date().toISOString(),
@@ -473,14 +704,56 @@ export default function PaymentActionModal({
           })
           .eq('id', docId)
       } else if (docType === 'INV' || docType === 'quotation') {
-        const nextStatus = remainingAfter <= 0.05 ? 'approved' : 'partial'
-        await supabase
-          .from('quotations')
-          .update({
-            status: nextStatus,
-            updated_at: new Date().toISOString(),
-          })
+        // อัปเดตยอดรับชำระใน sales_invoices ก่อน (ค้นจาก docId หรือ quotation_id)
+        let invRow = null
+        const { data: invById } = await supabase
+          .from('sales_invoices')
+          .select('id, quotation_id, total_amount, paid_amount')
           .eq('id', docId)
+          .maybeSingle()
+
+        if (invById) {
+          invRow = invById
+        } else {
+          const { data: invByQt } = await supabase
+            .from('sales_invoices')
+            .select('id, quotation_id, total_amount, paid_amount')
+            .eq('quotation_id', docId)
+            .neq('status', 'cancelled')
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle()
+          invRow = invByQt || null
+        }
+
+        const linkedQtId = invRow?.quotation_id || (invRow ? null : docId)
+
+        if (invRow) {
+          const invTotal = Number(invRow.total_amount || totalAmount || 0)
+          const prevPaid = Number(invRow.paid_amount ?? alreadyPaid ?? 0)
+          const nextPaid = Math.min(invTotal, Math.round((prevPaid + numericPay) * 100) / 100)
+          const nextRemain = Math.max(0, Math.round((invTotal - nextPaid) * 100) / 100)
+          await supabase
+            .from('sales_invoices')
+            .update({
+              paid_amount: nextPaid,
+              remaining_amount: nextRemain,
+              status: nextRemain <= 0.05 ? 'เก็บเงินแล้ว' : 'รอเก็บเงิน',
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', invRow.id)
+        }
+
+        if (linkedQtId) {
+          const nextQtStatus = remainingAfter <= 0.05 ? 'approved' : 'partial'
+          await supabase
+            .from('quotations')
+            .update({
+              status: nextQtStatus,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', linkedQtId)
+        }
       }
 
       if (onSuccess) {
@@ -489,7 +762,7 @@ export default function PaymentActionModal({
           remaining: remainingAfter,
           voucherNo,
           jvNo,
-          stage: paymentStage,
+          stage: effectiveStage,
         })
       }
       onClose()
@@ -630,88 +903,303 @@ export default function PaymentActionModal({
             </div>
           )}
 
-          {/* 1. ตัวเลือกขั้นตอนการจ่ายเงิน (Payment Stage) */}
-          {type === 'disburse' && hasDeposit && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 space-y-2">
-              <label className="font-bold text-amber-950 block text-xs">
-                ขั้นตอนการจ่ายเงิน (Payment Stage) *
-              </label>
+          {/* 1. ตัวเลือกขั้นตอนการจ่ายเงิน (Payment Stage - รองรับจ่ายมัดจำ แบ่งจ่ายหลายงวด และปิดยอด) */}
+          {type === 'disburse' && !isAlreadyFullyPaid && outstanding > 0.05 && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3.5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <label className="font-bold text-amber-950 block text-xs">
+                  รูปแบบการจ่ายเงิน (Payment Stage) *
+                </label>
+                {remainingAfter > 0.05 && numericPay > 0 && (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-950">
+                    แบ่งจ่าย · จะเหลือค้าง {baht(remainingAfter)} บ.
+                  </span>
+                )}
+              </div>
               <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
-                  onClick={() => handleSelectStage('deposit')}
-                  className={`p-2 rounded-lg text-center transition border ${
+                  onClick={() => {
+                    setPaymentStage('deposit')
+                    const pct = Number(depositPercent) || 30
+                    const calcDep = Math.round((Number(totalAmount) * (pct / 100)) * 100) / 100
+                    setPayAmount(String(Math.min(calcDep, outstanding)))
+                  }}
+                  className={`p-2 rounded-lg text-center transition border cursor-pointer ${
                     paymentStage === 'deposit'
                       ? 'bg-amber-600 text-white border-amber-700 shadow-sm font-bold'
                       : 'bg-white text-steel-700 border-amber-200 hover:bg-amber-100/50'
                   }`}
                 >
-                  <div className="text-[11px]">จ่ายมัดจำ</div>
-                  <div className="font-mono text-xs mt-0.5">{baht(depositAmount)} บ.</div>
+                  <div className="text-[11px] font-bold">1. จ่ายมัดจำ (Deposit)</div>
+                  <div className="font-mono text-xs mt-0.5">
+                    {hasUnpaidDeposit ? `${baht(unpaidDepositRemaining)} บ.` : `${depositPercent}% หรือระบุยอด`}
+                  </div>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => handleSelectStage('remaining')}
-                  className={`p-2 rounded-lg text-center transition border ${
-                    paymentStage === 'remaining'
+                  onClick={() => {
+                    setPaymentStage('installment')
+                    if (!numericPay || numericPay >= outstanding) {
+                      setPayAmount(String(Math.round((outstanding / 2) * 100) / 100))
+                    }
+                  }}
+                  className={`p-2 rounded-lg text-center transition border cursor-pointer ${
+                    paymentStage === 'installment'
                       ? 'bg-sky-700 text-white border-sky-800 shadow-sm font-bold'
                       : 'bg-white text-steel-700 border-amber-200 hover:bg-amber-100/50'
                   }`}
                 >
-                  <div className="text-[11px]">จ่ายยอดคงเหลือ</div>
-                  <div className="font-mono text-xs mt-0.5">{baht(remainingAmount || outstanding)} บ.</div>
+                  <div className="text-[11px] font-bold">2. แบ่งจ่ายตามงวด</div>
+                  <div className="font-mono text-xs mt-0.5">
+                    {remainingAfter > 0.05 && paymentStage === 'installment' ? `${baht(numericPay)} บ.` : 'ระบุยอดงวด'}
+                  </div>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => handleSelectStage('full')}
-                  className={`p-2 rounded-lg text-center transition border ${
-                    paymentStage === 'full'
+                  onClick={() => handleSelectStage(Number(alreadyPaid) > 0 ? 'remaining' : 'full')}
+                  className={`p-2 rounded-lg text-center transition border cursor-pointer ${
+                    paymentStage === 'full' || paymentStage === 'remaining'
                       ? 'bg-emerald-700 text-white border-emerald-800 shadow-sm font-bold'
                       : 'bg-white text-steel-700 border-amber-200 hover:bg-amber-100/50'
                   }`}
                 >
-                  <div className="text-[11px]">จ่ายเต็มจำนวน</div>
+                  <div className="text-[11px] font-bold">
+                    {Number(alreadyPaid) > 0 ? '3. จ่ายปิดยอดคงเหลือ' : '3. จ่ายเต็มจำนวน'}
+                  </div>
                   <div className="font-mono text-xs mt-0.5">{baht(outstanding)} บ.</div>
                 </button>
               </div>
+
+              {/* เมื่อเลือก "จ่ายมัดจำ (Deposit)" -> แสดงเครื่องคิดเลขมัดจำคำนวณ % หรือ ระบุจำนวนเงิน */}
+              {paymentStage === 'deposit' && (
+                <div className="p-3 bg-amber-100/60 rounded-xl border border-amber-300 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5 font-bold text-amber-950 text-xs">
+                      <Percent className="h-4 w-4 text-amber-800" />
+                      <span>คำนวณยอดเงินมัดจำ (Deposit Calculator)</span>
+                    </div>
+                    <div className="flex items-center bg-white rounded-lg p-0.5 border border-amber-300 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => setDepositInputMode('percent')}
+                        className={`px-2.5 py-1 rounded-md font-bold transition cursor-pointer ${
+                          depositInputMode === 'percent'
+                            ? 'bg-amber-600 text-white shadow-2xs'
+                            : 'text-amber-900 hover:bg-amber-100'
+                        }`}
+                      >
+                        คำนวณเป็น %
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDepositInputMode('baht')}
+                        className={`px-2.5 py-1 rounded-md font-bold transition cursor-pointer ${
+                          depositInputMode === 'baht'
+                            ? 'bg-amber-600 text-white shadow-2xs'
+                            : 'text-amber-900 hover:bg-amber-100'
+                        }`}
+                      >
+                        ระบุเป็นจำนวนเงิน (บาท)
+                      </button>
+                    </div>
+                  </div>
+
+                  {depositInputMode === 'percent' ? (
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <label className="text-xs font-bold text-amber-950 shrink-0">สัดส่วนมัดจำ (%):</label>
+                        <div className="relative flex-1">
+                          <input
+                            type="number"
+                            min="1"
+                            max="100"
+                            step="1"
+                            value={depositPercent}
+                            onChange={(e) => handleDepositPercentChange(e.target.value)}
+                            className="w-full p-2 border border-amber-300 rounded-lg bg-white text-xs font-mono font-bold text-amber-950 pr-8"
+                          />
+                          <span className="absolute right-3 top-2 text-xs font-bold text-amber-600">%</span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-[10px] text-amber-800 font-semibold">เลือกด่วน:</span>
+                        {[10, 20, 30, 50].map((p) => {
+                          const quickVal = Math.round((Number(totalAmount) * (p / 100)) * 100) / 100
+                          return (
+                            <button
+                              key={p}
+                              type="button"
+                              onClick={() => handleQuickPercent(p)}
+                              className={`px-2.5 py-1 rounded-md text-[11px] font-bold border transition cursor-pointer ${
+                                Number(depositPercent) === p
+                                  ? 'bg-amber-700 text-white border-amber-800 shadow-2xs'
+                                  : 'bg-white text-amber-900 border-amber-200 hover:bg-amber-100'
+                              }`}
+                            >
+                              {p}% ({baht(quickVal)} บ.)
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-1">
+                      <label className="text-xs font-bold text-amber-950 block">จำนวนเงินมัดจำ (บาท):</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        max={outstanding}
+                        value={payAmount}
+                        onChange={(e) => handleDepositBahtChange(e.target.value)}
+                        className="w-full p-2 border border-amber-300 rounded-lg bg-white text-xs font-mono font-bold text-amber-950"
+                      />
+                    </div>
+                  )}
+
+                  {/* สรุปยอดมัดจำ vs คงเหลือ */}
+                  <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-amber-200">
+                    <div className="p-2 rounded-lg bg-white border border-amber-200">
+                      <span className="text-[10px] text-slate-500 block">ยอดมัดจำที่ต้องชำระงวดนี้:</span>
+                      <span className="text-sm font-mono font-black text-amber-900">{baht(numericPay)} บาท</span>
+                      <span className="text-[10px] text-amber-700 block mt-0.5">({depositPercent}% ของยอดรวม {baht(totalAmount)} บ.)</span>
+                    </div>
+                    <div className="p-2 rounded-lg bg-white border border-amber-200">
+                      <span className="text-[10px] text-slate-500 block">ยอดคงเหลือชำระงวดถัดไป:</span>
+                      <span className="text-sm font-mono font-black text-slate-800">{baht(remainingAfter)} บาท</span>
+                      <span className="text-[10px] text-slate-500 block mt-0.5">({Math.max(0, 100 - Number(depositPercent))}% รอชำระเมื่องานเสร็จ/รับของ)</span>
+                    </div>
+                  </div>
+                  <div className="text-[11px] text-amber-900 bg-amber-200/50 p-2 rounded-lg flex items-center gap-1.5">
+                    <ArrowRight className="h-3.5 w-3.5 text-amber-700 shrink-0" />
+                    <span><b>ส่งไปยังระบบบัญชี:</b> ลงบัญชีเดบิต Dr. 1170-01 (เงินมัดจำจ่ายล่วงหน้า) เพื่อรอเคลียร์ล้างยอดเมื่อรับของ/ได้รับใบแจ้งหนี้</span>
+                  </div>
+                </div>
+              )}
+
+              {/* เมื่อไม่ใช่จ่ายมัดจำ (เป็นจ่ายงวด หรือ จ่ายเต็มจำนวน) */}
+              {paymentStage !== 'deposit' && (
+                <div className="p-3 bg-sky-50/70 rounded-xl border border-sky-200 space-y-2 text-xs">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5 font-bold text-sky-950">
+                      <DollarSign className="h-4 w-4 text-sky-700" />
+                      <span>สรุปยอดชำระ & วงเงินทางบัญชี</span>
+                    </div>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 font-bold border border-sky-300">
+                      {remainingAfter <= 0.05 ? 'จ่ายเต็มจำนวน / ปิดยอด' : 'แบ่งจ่ายตามงวด'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="p-2 rounded-lg bg-white border border-sky-200">
+                      <span className="text-[10px] text-slate-500 block">ยอดที่ต้องการชำระงวดนี้:</span>
+                      <span className="text-sm font-mono font-black text-sky-950">{baht(numericPay)} บาท</span>
+                    </div>
+                    <div className="p-2 rounded-lg bg-white border border-sky-200">
+                      <span className="text-[10px] text-slate-500 block">ยอดคงเหลือหลังการชำระ:</span>
+                      <span className={`text-sm font-mono font-black ${remainingAfter <= 0.05 ? 'text-emerald-700' : 'text-amber-800'}`}>
+                        {baht(remainingAfter)} บาท
+                      </span>
+                    </div>
+                  </div>
+                  <div className="text-[11px] text-sky-900 bg-sky-100/60 p-2 rounded-lg flex items-center gap-1.5">
+                    <ArrowRight className="h-3.5 w-3.5 text-sky-700 shrink-0" />
+                    <span><b>ส่งไปยังระบบบัญชี:</b> ลงบัญชีเดบิต Dr. 2110-01 (ตัดยอดเจ้าหนี้การค้า) {accountingPlan.depositToClear > 0 ? `+ ล้างมัดจำ ${baht(accountingPlan.depositToClear)} บ.` : ''}</span>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
-          {/* 2. การ์ดแสดงข้อมูลบัญชีธนาคารคู่ค้า (Auto-fetched Bank Details) */}
+          {/* 2. การ์ดแสดงข้อมูลบัญชีธนาคารคู่ค้า (Auto-fetched & Editable Bank Details) */}
           {type === 'disburse' && (
             <div className="rounded-xl border border-steel-200 bg-sky-50/40 p-3 space-y-2">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5 font-bold text-sky-950 text-xs">
-                  <span></span>
-                  <span>บัญชีธนาคารผู้รับเงิน (ของคู่ค้า / {contactName})</span>
+                  <Building2 className="h-4 w-4 text-sky-700" />
+                  <span>ข้อมูลบัญชีธนาคารผู้รับเงิน (ของคู่ค้า / {contactName})</span>
                 </div>
-                {fetchingBank && <span className="text-[10px] text-sky-600">กำลังโหลด...</span>}
+                <div className="flex items-center gap-2">
+                  {fetchingBank && <span className="text-[10px] text-sky-600">กำลังโหลด...</span>}
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingVendorBank(!isEditingVendorBank)}
+                    className="text-[10px] font-bold text-sky-700 hover:text-sky-900 underline cursor-pointer"
+                  >
+                    {isEditingVendorBank ? 'บันทึก/ซ่อนฟอร์ม' : 'แก้ไขข้อมูลบัญชีคู่ค้า'}
+                  </button>
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-white p-2.5 rounded-lg border border-sky-100">
-                <div>
-                  <span className="text-steel-400 text-[10px] block">ธนาคาร & สาขา</span>
-                  <span className="font-bold text-ink">{vendorBank.bank_name || 'ธนาคารกสิกรไทย'}</span>
+              {isEditingVendorBank ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-white p-2.5 rounded-lg border border-sky-200">
+                  <div>
+                    <label className="text-[10px] font-bold text-steel-500 block mb-0.5">ธนาคาร & สาขา</label>
+                    <input
+                      type="text"
+                      value={vendorBank.bank_name}
+                      onChange={(e) => setVendorBank({ ...vendorBank, bank_name: e.target.value })}
+                      className="w-full p-1.5 border border-steel-300 rounded text-xs"
+                      placeholder="เช่น ธนาคารกสิกรไทย"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-steel-500 block mb-0.5">เลขที่บัญชีธนาคาร</label>
+                    <input
+                      type="text"
+                      value={vendorBank.bank_account_no}
+                      onChange={(e) => setVendorBank({ ...vendorBank, bank_account_no: e.target.value })}
+                      className="w-full p-1.5 border border-steel-300 rounded text-xs font-mono font-bold"
+                      placeholder="เช่น 098-2-34567-8"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-steel-500 block mb-0.5">ชื่อบัญชีผู้รับ</label>
+                    <input
+                      type="text"
+                      value={vendorBank.bank_account_name}
+                      onChange={(e) => setVendorBank({ ...vendorBank, bank_account_name: e.target.value })}
+                      className="w-full p-1.5 border border-steel-300 rounded text-xs font-semibold"
+                      placeholder="เช่น บจก. คู่ค้า"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-steel-500 block mb-0.5">พร้อมเพย์ (PromptPay)</label>
+                    <input
+                      type="text"
+                      value={vendorBank.promptpay_no}
+                      onChange={(e) => setVendorBank({ ...vendorBank, promptpay_no: e.target.value })}
+                      className="w-full p-1.5 border border-steel-300 rounded text-xs font-mono font-semibold"
+                      placeholder="เช่น 0105566088991"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <span className="text-steel-400 text-[10px] block">เลขที่บัญชีธนาคาร</span>
-                  <span className="font-mono font-extrabold text-sky-800 tracking-wider">
-                    {vendorBank.bank_account_no || '098-2-34567-8'}
-                  </span>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-white p-2.5 rounded-lg border border-sky-100">
+                  <div>
+                    <span className="text-steel-400 text-[10px] block">ธนาคาร & สาขา</span>
+                    <span className="font-bold text-ink">{vendorBank.bank_name || 'ธนาคารกสิกรไทย'}</span>
+                  </div>
+                  <div>
+                    <span className="text-steel-400 text-[10px] block">เลขที่บัญชีธนาคาร</span>
+                    <span className="font-mono font-extrabold text-sky-800 tracking-wider">
+                      {vendorBank.bank_account_no || '098-2-34567-8'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-steel-400 text-[10px] block">ชื่อบัญชี</span>
+                    <span className="font-semibold text-ink">{vendorBank.bank_account_name || contactName}</span>
+                  </div>
+                  <div>
+                    <span className="text-steel-400 text-[10px] block">พร้อมเพย์ (PromptPay)</span>
+                    <span className="font-mono font-semibold text-purple-800">
+                      {vendorBank.promptpay_no || '0105566088991'}
+                    </span>
+                  </div>
                 </div>
-                <div>
-                  <span className="text-steel-400 text-[10px] block">ชื่อบัญชี</span>
-                  <span className="font-semibold text-ink">{vendorBank.bank_account_name || contactName}</span>
-                </div>
-                <div>
-                  <span className="text-steel-400 text-[10px] block">พร้อมเพย์ (PromptPay)</span>
-                  <span className="font-mono font-semibold text-purple-800">
-                    {vendorBank.promptpay_no || '0105566088991'}
-                  </span>
-                </div>
-              </div>
+              )}
             </div>
           )}
 
@@ -722,15 +1210,15 @@ export default function PaymentActionModal({
             </label>
             <div className="grid grid-cols-3 gap-2">
               {[
-                { id: 'transfer', label: ' เงินโอน (Transfer)', desc: 'โอนผ่านบัญชีบริษัท' },
+                { id: 'transfer', label: 'เงินโอน (Transfer)', desc: 'โอนผ่านบัญชีบริษัท' },
                 { id: 'cheque', label: 'เช็คธนาคาร (Cheque)', desc: 'สั่งจ่ายตามหน้าเช็ค' },
-                { id: 'cash', label: ' เงินสด (Cash)', desc: 'เงินสด/เงินสดย่อย' },
+                { id: 'cash', label: 'เงินสด (Cash)', desc: 'เงินสด/เงินสดย่อย' },
               ].map((m) => (
                 <button
                   key={m.id}
                   type="button"
                   onClick={() => setPaymentMethod(m.id)}
-                  className={`p-2 rounded-lg text-left transition border ${
+                  className={`p-2.5 rounded-lg text-left transition border cursor-pointer ${
                     paymentMethod === m.id
                       ? 'bg-sky-700 text-white border-sky-800 shadow-sm'
                       : 'bg-white text-steel-700 border-steel-200 hover:bg-steel-50'
@@ -754,7 +1242,7 @@ export default function PaymentActionModal({
               </div>
 
               <div>
-                <label className="font-bold text-steel-700 block mb-1">
+                <label className="font-bold text-steel-700 block mb-1 text-xs">
                   เลือกบัญชีธนาคารของบริษัทที่ใช้จ่ายเงิน *
                 </label>
                 <select
@@ -772,7 +1260,7 @@ export default function PaymentActionModal({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-steel-700 block mb-1">
+                  <label className="font-bold text-steel-700 block mb-1 text-xs">
                     วันที่โอนเงิน *
                   </label>
                   <input
@@ -780,35 +1268,63 @@ export default function PaymentActionModal({
                     required
                     value={payDate}
                     onChange={(e) => setPayDate(e.target.value)}
-                    className="w-full p-2 border border-steel-300 rounded-lg bg-white text-xs"
+                    className="w-full p-2 border border-steel-300 rounded-lg bg-white text-xs font-semibold"
                   />
                 </div>
 
                 <div>
-                  <label className="font-bold text-steel-700 block mb-1">
-                    ยอดเงินที่โอน (บาท) *
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="font-bold text-steel-700 block text-xs">
+                      ยอดเงินที่โอน (บาท) *
+                    </label>
+                    {outstanding > 0 && (
+                      <span className="text-[10px] text-steel-500 font-mono">
+                        (ค้างจ่าย: {baht(outstanding)} บ.)
+                      </span>
+                    )}
+                  </div>
                   <input
                     type="number"
                     step="0.01"
                     min="0.01"
-                    max={outstanding + 1}
                     required
                     value={payAmount}
                     onChange={(e) => setPayAmount(e.target.value)}
-                    className="w-full p-2 border border-steel-300 rounded-lg bg-white font-mono font-bold text-sky-900"
+                    className={`w-full p-2 border rounded-lg bg-white font-mono font-bold ${
+                      isOverpaid
+                        ? 'border-rose-400 bg-rose-50/50 text-rose-900 focus:border-rose-600'
+                        : 'border-steel-300 text-sky-900 focus:border-sky-500'
+                    }`}
                   />
+                  {isOverpaid && (
+                    <div className="mt-2 p-2.5 rounded-lg bg-rose-50 border border-rose-300 text-xs text-rose-800 space-y-1 shadow-2xs animate-in fade-in">
+                      <div className="font-bold flex items-center gap-1.5 text-rose-950">
+                        <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+                        <span>ยอดเงินเกินยอดค้างชำระจริง!</span>
+                      </div>
+                      <div className="text-[11px] text-rose-800 leading-relaxed">
+                        คุณกรอกยอด <b>{baht(numericPay)} บาท</b> ซึ่งเกินยอดค้างชำระ (<b>{baht(outstanding)} บาท</b>) อยู่ <b className="text-rose-950 font-mono font-bold underline">+{baht(overpaidAmount)} บาท</b>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setPayAmount(String(outstanding))}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px] transition cursor-pointer"
+                      >
+                        <span>ปรับเป็นยอด {baht(outstanding)} บาท พอดี</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-steel-700 block mb-1">
+                  <label className="font-bold text-steel-700 block mb-1 text-xs">
                     เลขที่อ้างอิงสลิปโอนเงิน / Slip Ref
                   </label>
                   <input
                     type="text"
-                    placeholder="เช่น #KBANK-8890214 หรือแนบชื่อไฟล์สลิป"
+                    placeholder="เช่น #KBANK-8890214 หรือเลขอ้างอิงสลิป"
                     value={slipRef}
                     onChange={(e) => setSlipRef(e.target.value)}
                     className="w-full p-2 border border-steel-300 rounded-lg bg-white text-xs font-mono"
@@ -816,7 +1332,7 @@ export default function PaymentActionModal({
                 </div>
 
                 <div>
-                  <label className="font-bold text-steel-700 block mb-1">
+                  <label className="font-bold text-steel-700 block mb-1 text-xs">
                     ค่าธรรมเนียมการโอน (บาท)
                   </label>
                   <input
@@ -833,6 +1349,53 @@ export default function PaymentActionModal({
                   </span>
                 </div>
               </div>
+
+              {/* แนบหลักฐานสลิปโอนเงิน */}
+              <div className="space-y-1.5 pt-1">
+                <label className="font-bold text-steel-700 block text-xs flex items-center justify-between">
+                  <span>แนบไฟล์สลิปโอนเงิน / เอกสารหลักฐาน</span>
+                  <span className="text-[10px] text-steel-400 font-normal">รองรับ JPG, PNG, PDF ขนาดไม่เกิน 15MB</span>
+                </label>
+
+                {attachedFile ? (
+                  <div className="flex items-center justify-between p-2.5 rounded-lg bg-white border border-sky-300 shadow-2xs">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="h-8 w-8 rounded-lg bg-sky-100 flex items-center justify-center text-sky-700 shrink-0 font-bold">
+                        <Paperclip className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-bold text-xs text-slate-900 truncate">{attachedFile.name}</div>
+                        <div className="text-[10px] text-slate-500 font-mono">{(attachedFile.size / 1024).toFixed(1)} KB</div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setAttachedFile(null)}
+                      className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                      title="ลบไฟล์แนบ"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <label className="flex items-center justify-center gap-2 p-3 rounded-lg border-2 border-dashed border-steel-200 hover:border-sky-400 hover:bg-sky-50/40 bg-white transition cursor-pointer group">
+                    <Upload className="h-4 w-4 text-steel-400 group-hover:text-sky-600 transition" />
+                    <span className="text-xs font-semibold text-steel-600 group-hover:text-sky-700 transition">
+                      คลิกเพื่อแนบรูปสลิป หรือลากไฟล์มาวางที่นี่
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,application/pdf"
+                      className="hidden"
+                      onChange={(e) => {
+                        if (e.target.files && e.target.files[0]) {
+                          setAttachedFile(e.target.files[0])
+                        }
+                      }}
+                    />
+                  </label>
+                )}
+              </div>
             </div>
           )}
 
@@ -845,7 +1408,7 @@ export default function PaymentActionModal({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-steel-700 block mb-1">
+                  <label className="font-bold text-steel-700 block mb-1 text-xs">
                     ชื่อผู้รับเงิน (สั่งจ่ายตามหน้าเช็ค) *
                   </label>
                   <input
@@ -859,7 +1422,7 @@ export default function PaymentActionModal({
                 </div>
 
                 <div>
-                  <label className="font-bold text-steel-700 block mb-1">
+                  <label className="font-bold text-steel-700 block mb-1 text-xs">
                     เลขที่เช็ค (Cheque No.) *
                   </label>
                   <input
@@ -875,7 +1438,7 @@ export default function PaymentActionModal({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-steel-700 block mb-1">
+                  <label className="font-bold text-steel-700 block mb-1 text-xs">
                     ธนาคารเจ้าของเช็ค (ตัดกระแสรายวันบริษัท) *
                   </label>
                   <select
@@ -892,7 +1455,7 @@ export default function PaymentActionModal({
                 </div>
 
                 <div>
-                  <label className="font-bold text-steel-700 block mb-1">
+                  <label className="font-bold text-steel-700 block mb-1 text-xs">
                     วันที่สั่งจ่ายบนเช็ค (Cheque Date) *
                   </label>
                   <input
@@ -900,40 +1463,115 @@ export default function PaymentActionModal({
                     required
                     value={chequeDate}
                     onChange={(e) => setChequeDate(e.target.value)}
-                    className="w-full p-2 border border-steel-300 rounded-lg bg-white text-xs"
+                    className="w-full p-2 border border-steel-300 rounded-lg bg-white text-xs font-semibold"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-steel-700 block mb-1">
-                    ยอดเงินตามหน้าเช็ค (บาท) *
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="font-bold text-steel-700 block text-xs">
+                      ยอดเงินตามหน้าเช็ค (บาท) *
+                    </label>
+                    {outstanding > 0 && (
+                      <span className="text-[10px] text-steel-500 font-mono">
+                        (ค้างจ่าย: {baht(outstanding)} บ.)
+                      </span>
+                    )}
+                  </div>
                   <input
                     type="number"
                     step="0.01"
                     min="0.01"
-                    max={outstanding + 1}
                     required
                     value={payAmount}
                     onChange={(e) => setPayAmount(e.target.value)}
-                    className="w-full p-2 border border-steel-300 rounded-lg bg-white font-mono font-bold text-amber-950"
+                    className={`w-full p-2 border rounded-lg bg-white font-mono font-bold ${
+                      isOverpaid
+                        ? 'border-rose-400 bg-rose-50/50 text-rose-900 focus:border-rose-600'
+                        : 'border-steel-300 text-amber-950 focus:border-amber-500'
+                    }`}
                   />
+                  {isOverpaid && (
+                    <div className="mt-2 p-2.5 rounded-lg bg-rose-50 border border-rose-300 text-xs text-rose-800 space-y-1 shadow-2xs animate-in fade-in">
+                      <div className="font-bold flex items-center gap-1.5 text-rose-950">
+                        <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+                        <span>ยอดเงินเกินยอดค้างชำระจริง!</span>
+                      </div>
+                      <div className="text-[11px] text-rose-800 leading-relaxed">
+                        ยอดที่ระบุ <b>{baht(numericPay)} บาท</b> เกินยอดหนี้คงค้าง (<b>{baht(outstanding)} บาท</b>) อยู่ <b className="text-rose-950 font-mono font-bold underline">+{baht(overpaidAmount)} บาท</b>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setPayAmount(String(outstanding))}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px] transition cursor-pointer"
+                      >
+                        <span>ปรับเป็นยอด {baht(outstanding)} บาท พอดี</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <div>
-                  <label className="font-bold text-steel-700 block mb-1">
-                    แนบรูปหน้าเช็ค / อ้างอิงใบรับเช็ค
+                  <label className="font-bold text-steel-700 block mb-1 text-xs">
+                    บันทึกอ้างอิงหน้าเช็ค / หมายเหตุ
                   </label>
                   <input
                     type="text"
-                    placeholder="เช่น ภาพถ่ายหน้าเช็ค CHQ-589021.jpg"
+                    placeholder="เช่น เช็คขีดคร่อม A/C PAYEE ONLY"
                     value={chequeAttachmentNote}
                     onChange={(e) => setChequeAttachmentNote(e.target.value)}
                     className="w-full p-2 border border-steel-300 rounded-lg bg-white text-xs"
                   />
                 </div>
+              </div>
+
+              {/* แนบรูปหน้าเช็ค / สลิปเช็ค */}
+              <div className="space-y-1.5 pt-1">
+                <label className="font-bold text-steel-700 block text-xs flex items-center justify-between">
+                  <span>แนบไฟล์ภาพถ่ายหน้าเช็ค / ใบรับเช็ค</span>
+                  <span className="text-[10px] text-steel-400 font-normal">รองรับ JPG, PNG, PDF ขนาดไม่เกิน 15MB</span>
+                </label>
+
+                {attachedFile ? (
+                  <div className="flex items-center justify-between p-2.5 rounded-lg bg-white border border-amber-300 shadow-2xs">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="h-8 w-8 rounded-lg bg-amber-100 flex items-center justify-center text-amber-800 shrink-0 font-bold">
+                        <Paperclip className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-bold text-xs text-slate-900 truncate">{attachedFile.name}</div>
+                        <div className="text-[10px] text-slate-500 font-mono">{(attachedFile.size / 1024).toFixed(1)} KB</div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setAttachedFile(null)}
+                      className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                      title="ลบไฟล์แนบ"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <label className="flex items-center justify-center gap-2 p-3 rounded-lg border-2 border-dashed border-amber-200 hover:border-amber-400 hover:bg-amber-50/40 bg-white transition cursor-pointer group">
+                    <Upload className="h-4 w-4 text-amber-500 group-hover:text-amber-700 transition" />
+                    <span className="text-xs font-semibold text-amber-800 group-hover:text-amber-900 transition">
+                      คลิกเพื่อแนบรูปหน้าเช็ค หรือลากไฟล์มาวางที่นี่
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,application/pdf"
+                      className="hidden"
+                      onChange={(e) => {
+                        if (e.target.files && e.target.files[0]) {
+                          setAttachedFile(e.target.files[0])
+                        }
+                      }}
+                    />
+                  </label>
+                )}
               </div>
             </div>
           )}
@@ -947,7 +1585,7 @@ export default function PaymentActionModal({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-steel-700 block mb-1">
+                  <label className="font-bold text-steel-700 block mb-1 text-xs">
                     แหล่งเงินสดที่ใช้จ่าย (Cash Source) *
                   </label>
                   <select
@@ -962,7 +1600,7 @@ export default function PaymentActionModal({
                 </div>
 
                 <div>
-                  <label className="font-bold text-steel-700 block mb-1">
+                  <label className="font-bold text-steel-700 block mb-1 text-xs">
                     วันที่จ่ายเงินสด *
                   </label>
                   <input
@@ -970,30 +1608,58 @@ export default function PaymentActionModal({
                     required
                     value={payDate}
                     onChange={(e) => setPayDate(e.target.value)}
-                    className="w-full p-2 border border-steel-300 rounded-lg bg-white text-xs"
+                    className="w-full p-2 border border-steel-300 rounded-lg bg-white text-xs font-semibold"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-steel-700 block mb-1">
-                    ยอดเงินสดที่จ่าย (บาท) *
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="font-bold text-steel-700 block text-xs">
+                      ยอดเงินสดที่จ่าย (บาท) *
+                    </label>
+                    {outstanding > 0 && (
+                      <span className="text-[10px] text-steel-500 font-mono">
+                        (ค้างจ่าย: {baht(outstanding)} บ.)
+                      </span>
+                    )}
+                  </div>
                   <input
                     type="number"
                     step="0.01"
                     min="0.01"
-                    max={outstanding + 1}
                     required
                     value={payAmount}
                     onChange={(e) => setPayAmount(e.target.value)}
-                    className="w-full p-2 border border-steel-300 rounded-lg bg-white font-mono font-bold text-emerald-950"
+                    className={`w-full p-2 border rounded-lg bg-white font-mono font-bold ${
+                      isOverpaid
+                        ? 'border-rose-400 bg-rose-50/50 text-rose-900 focus:border-rose-600'
+                        : 'border-steel-300 text-emerald-950 focus:border-emerald-500'
+                    }`}
                   />
+                  {isOverpaid && (
+                    <div className="mt-2 p-2.5 rounded-lg bg-rose-50 border border-rose-300 text-xs text-rose-800 space-y-1 shadow-2xs animate-in fade-in">
+                      <div className="font-bold flex items-center gap-1.5 text-rose-950">
+                        <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+                        <span>ยอดเงินเกินยอดค้างชำระจริง!</span>
+                      </div>
+                      <div className="text-[11px] text-rose-800 leading-relaxed">
+                        คุณกรอกยอด <b>{baht(numericPay)} บาท</b> ซึ่งเกินยอดค้างชำระ (<b>{baht(outstanding)} บาท</b>) อยู่ <b className="text-rose-950 font-mono font-bold underline">+{baht(overpaidAmount)} บาท</b>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setPayAmount(String(outstanding))}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px] transition cursor-pointer"
+                      >
+                        <span>ปรับเป็นยอด {baht(outstanding)} บาท พอดี</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <div>
-                  <label className="font-bold text-steel-700 block mb-1">
+                  <label className="font-bold text-steel-700 block mb-1 text-xs">
                     เลขที่ใบสำคัญจ่ายเงินสด (Receipt Voucher No.)
                   </label>
                   <input
@@ -1005,6 +1671,99 @@ export default function PaymentActionModal({
                   />
                 </div>
               </div>
+
+              {/* แนบใบสำคัญจ่าย / บิลเงินสด */}
+              <div className="space-y-1.5 pt-1">
+                <label className="font-bold text-steel-700 block text-xs flex items-center justify-between">
+                  <span>แนบไฟล์ภาพบิลเงินสด / ใบสำคัญรับเงิน</span>
+                  <span className="text-[10px] text-steel-400 font-normal">รองรับ JPG, PNG, PDF ขนาดไม่เกิน 15MB</span>
+                </label>
+
+                {attachedFile ? (
+                  <div className="flex items-center justify-between p-2.5 rounded-lg bg-white border border-emerald-300 shadow-2xs">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="h-8 w-8 rounded-lg bg-emerald-100 flex items-center justify-center text-emerald-800 shrink-0 font-bold">
+                        <Paperclip className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-bold text-xs text-slate-900 truncate">{attachedFile.name}</div>
+                        <div className="text-[10px] text-slate-500 font-mono">{(attachedFile.size / 1024).toFixed(1)} KB</div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setAttachedFile(null)}
+                      className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                      title="ลบไฟล์แนบ"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <label className="flex items-center justify-center gap-2 p-3 rounded-lg border-2 border-dashed border-emerald-200 hover:border-emerald-400 hover:bg-emerald-50/40 bg-white transition cursor-pointer group">
+                    <Upload className="h-4 w-4 text-emerald-600 group-hover:text-emerald-700 transition" />
+                    <span className="text-xs font-semibold text-emerald-800 group-hover:text-emerald-900 transition">
+                      คลิกเพื่อแนบรูปบิลเงินสด หรือลากไฟล์มาวางที่นี่
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,application/pdf"
+                      className="hidden"
+                      onChange={(e) => {
+                        if (e.target.files && e.target.files[0]) {
+                          setAttachedFile(e.target.files[0])
+                        }
+                      }}
+                    />
+                  </label>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* กล่องสรุปสิทธิ์ทางบัญชี & หัก ณ ที่จ่าย (สำหรับ PO) */}
+          {type === 'disburse' && docType === 'PO' && !isAlreadyFullyPaid && (
+            <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 space-y-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-indigo-950">
+                  การลงบัญชีอัตโนมัติ:
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                    accountingPlan.isPreReceiptDeposit
+                      ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                      : 'bg-emerald-100 text-emerald-900 border border-emerald-300'
+                  }`}
+                >
+                  {accountingPlan.isPreReceiptDeposit
+                    ? `ยังไม่ได้รับของ (RI) → Dr. ${ADVANCE_DEPOSIT_ACCOUNT_CODE} เงินมัดจำจ่ายล่วงหน้า`
+                    : accountingPlan.depositToClear > 0
+                    ? `รับของแล้ว → Dr. 2110-01 เจ้าหนี้ + ล้างมัดจำ ${baht(accountingPlan.depositToClear)} บ.`
+                    : 'รับของแล้ว → Dr. 2110-01 ตัดยอดเจ้าหนี้การค้า'}
+                </span>
+              </div>
+
+              {accountingPlan.whtRate > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-indigo-200/80">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-purple-900">
+                      หัก ณ ที่จ่าย ({accountingPlan.whtRate}%):
+                    </span>
+                    <select
+                      value={whtFormOverride || accountingPlan.whtTaxType}
+                      onChange={(e) => setWhtFormOverride(e.target.value)}
+                      className="rounded border border-purple-300 bg-white px-2 py-0.5 text-[11px] font-bold text-purple-900"
+                    >
+                      <option value="WHT_53">ภ.ง.ด. 53 (นิติบุคคล)</option>
+                      <option value="WHT_3">ภ.ง.ด. 3 (บุคคลธรรมดา)</option>
+                    </select>
+                  </div>
+                  <div className="font-mono text-[11px] text-purple-900">
+                    ฐานภาษี <b>{baht(accountingPlan.whtBaseForThisPayment)}</b> บ. · ภาษีหัก{' '}
+                    <b className="text-purple-950 underline">{baht(accountingPlan.whtForThisPayment)}</b> บ.
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -1023,14 +1782,48 @@ export default function PaymentActionModal({
           </div>
 
           {/* สรุปยอดคงเหลือหลังทำจ่าย */}
-          <div className="p-2.5 rounded-lg bg-steel-100 flex items-center justify-between text-xs">
-            <span className="text-steel-600">
-              ยอดคงเหลือหลังการจ่ายครั้งนี้:
+          <div className={`p-2.5 rounded-lg flex items-center justify-between text-xs ${
+            isOverpaid ? 'bg-rose-50 border border-rose-300' : 'bg-steel-100'
+          }`}>
+            <span className={isOverpaid ? 'text-rose-700 font-bold' : 'text-steel-600'}>
+              {isOverpaid ? 'ยอดที่กรอกเกินยอดค้างชำระ:' : 'ยอดคงเหลือหลังการจ่ายครั้งนี้:'}
             </span>
-            <span className={`font-mono font-bold ${remainingAfter <= 0.05 ? 'text-emerald-700' : 'text-amber-700'}`}>
-              {remainingAfter <= 0.05 ? '0.00 บาท (ชำระครบถ้วน )' : `${baht(remainingAfter)} บาท (แบ่งจ่าย )`}
+            <span className={`font-mono font-bold ${
+              isOverpaid
+                ? 'text-rose-700 text-sm'
+                : remainingAfter <= 0.05
+                ? 'text-emerald-700'
+                : 'text-amber-700'
+            }`}>
+              {isOverpaid
+                ? `+${baht(overpaidAmount)} บาท (ไม่อนุญาต)`
+                : remainingAfter <= 0.05
+                ? '0.00 บาท (ชำระครบถ้วน)'
+                : `${baht(remainingAfter)} บาท (แบ่งจ่าย)`}
             </span>
           </div>
+
+          {/* แจ้งเตือนเมื่อกรอกราคาเกิน */}
+          {isOverpaid && (
+            <div className="p-3 rounded-xl bg-rose-100/90 border border-rose-300 text-rose-950 text-xs flex items-center justify-between gap-3 shadow-xs">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="h-5 w-5 text-rose-700 shrink-0" />
+                <div>
+                  <div className="font-bold">ไม่สามารถชำระเงินได้เนื่องจากกรอกยอดเกิน</div>
+                  <div className="text-[11px] text-rose-800">
+                    ยอดชำระ ({baht(numericPay)} บ.) เกินยอดค้างชำระ ({baht(outstanding)} บ.) อยู่ <b className="font-mono">{baht(overpaidAmount)}</b> บาท
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPayAmount(String(outstanding))}
+                className="shrink-0 px-2.5 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white font-bold text-[11px] transition cursor-pointer"
+              >
+                ปรับยอดพอดี
+              </button>
+            </div>
+          )}
 
           {/* Actions */}
           <div className="flex items-center justify-end gap-2 border-t border-steel-200 pt-3">
@@ -1044,9 +1837,9 @@ export default function PaymentActionModal({
             </button>
             <button
               type="submit"
-              disabled={saving || isAlreadyFullyPaid}
+              disabled={saving || isAlreadyFullyPaid || isOverpaid || numericPay <= 0}
               className={`inline-flex items-center gap-1.5 rounded-lg px-5 py-2 font-bold text-white shadow transition ${
-                isAlreadyFullyPaid
+                isAlreadyFullyPaid || isOverpaid || numericPay <= 0
                   ? 'bg-steel-400 cursor-not-allowed opacity-60'
                   : 'bg-sky-700 hover:bg-sky-800'
               }`}
@@ -1057,6 +1850,8 @@ export default function PaymentActionModal({
                   ? 'กำลังบันทึกและลงบัญชี...'
                   : isAlreadyFullyPaid
                   ? 'ชำระเงินครบแล้ว (ไม่สามารถชำระซ้ำ)'
+                  : isOverpaid
+                  ? `ยอดเงินเกิน (+${baht(overpaidAmount)} บ.)`
                   : `ยืนยันการจ่ายเงิน (${baht(numericPay)} บ.)`}
               </span>
             </button>

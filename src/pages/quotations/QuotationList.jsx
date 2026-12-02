@@ -2,11 +2,21 @@ import { useEffect, useState, useMemo } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
+import { getCustomerApprovalDisplay } from '../../lib/salesFlowUtils'
+import {
+  buildQuotationPurchasingMap,
+  computeQuotationKpis,
+  filterQuotations,
+  getQuotationRowAmountMeta,
+  getQuotationTypeMeta,
+  isQuotationApproved,
+  resolveInitialStatusFilter,
+} from '../../lib/quotationListUtils'
+import CreateQuotationModal from '../../components/quotations/CreateQuotationModal'
 import QuotationPrintModal from '../../components/reports/QuotationPrintModal'
 import EnvelopePrintModal from '../../components/reports/EnvelopePrintModal'
 import QuotationShareModal from '../../components/quotations/QuotationShareModal'
 import CustomerPoModal from '../../components/quotations/CustomerPoModal'
-import PaymentActionModal from '../../components/PaymentActionModal'
 import Pagination from '../../components/Pagination'
 import TableSortFilter from '../../components/TableSortFilter'
 import {
@@ -17,30 +27,55 @@ import {
   Edit3,
   Trash2,
   MoreVertical,
-  Eye,
   FileText,
-  DollarSign,
   Search,
   Plus,
   RefreshCw,
   ShoppingCart,
   Calendar,
-  X,
   FileSpreadsheet,
   CheckCircle2,
+  Eye,
+  Briefcase,
+  Package,
+  X,
   Clock,
-  ArrowRight,
-  TrendingUp,
+  AlertCircle,
+  Building2,
 } from 'lucide-react'
 
-// สถานะการขายแบบเข้าใจง่าย ไม่ซับซ้อน
 const STATUS_CONFIG = {
-  draft: { label: 'ฉบับร่าง', cls: 'bg-slate-100 text-slate-700 border-slate-200' },
-  sent: { label: 'ส่งลูกค้าแล้ว', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
-  approved: { label: 'ลูกค้าเซ็น PO แล้ว', cls: 'bg-emerald-50 text-emerald-800 border-emerald-300 font-bold' },
-  rejected: { label: 'ปฏิเสธ / ยกเลิก', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
-  expired: { label: 'หมดอายุยืนราคา', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
-  partial: { label: 'รับชำระบางส่วน', cls: 'bg-blue-50 text-blue-800 border-blue-200' },
+  draft: {
+    label: 'ฉบับร่าง',
+    cls: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700',
+  },
+  sent: {
+    label: 'ส่งลูกค้าแล้ว',
+    cls: 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800',
+  },
+  approved: {
+    label: 'ลูกค้าอนุมัติแล้ว',
+    cls: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 font-bold',
+  },
+  rejected: {
+    label: 'ปฏิเสธ / ยกเลิก',
+    cls: 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800',
+  },
+  expired: {
+    label: 'หมดอายุยืนราคา',
+    cls: 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+  },
+  partial: {
+    label: 'รับชำระบางส่วน',
+    cls: 'bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800',
+  },
+}
+
+const PURCHASING_BADGE_TONES = {
+  emerald: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+  sky: 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800',
+  amber: 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+  slate: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700',
 }
 
 // คำนวณวันสิ้นสุดยืนราคา
@@ -55,39 +90,45 @@ function getExpiryInfo(q) {
   const diffDays = Math.round((expDate - today) / (1000 * 60 * 60 * 24))
 
   if (diffDays < 0) {
-    return { text: `หมดอายุ (${Math.abs(diffDays)} วัน)`, cls: 'text-rose-600', dot: 'bg-rose-500' }
+    return { text: `หมดอายุ (${Math.abs(diffDays)} วัน)`, cls: 'text-rose-600 dark:text-rose-400', dot: 'bg-rose-500' }
   }
   if (diffDays <= 7) {
-    return { text: diffDays === 0 ? 'ครบกำหนดวันนี้' : `เหลือ ${diffDays} วัน`, cls: 'text-amber-700 font-semibold', dot: 'bg-amber-500' }
+    return {
+      text: diffDays === 0 ? 'ครบกำหนดวันนี้' : `เหลือ ${diffDays} วัน`,
+      cls: 'text-amber-700 dark:text-amber-400 font-semibold',
+      dot: 'bg-amber-500',
+    }
   }
-  return { text: `เหลือ ${diffDays} วัน`, cls: 'text-emerald-700', dot: 'bg-emerald-500' }
+  return { text: `เหลือ ${diffDays} วัน`, cls: 'text-emerald-700 dark:text-emerald-400', dot: 'bg-emerald-500' }
 }
 
 export default function QuotationList() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  const activeTab = searchParams.get('tab') || 'all' // 'all' | 'signed' | 'pipeline'
 
   const [quotations, setQuotations] = useState([])
   const [projects, setProjects] = useState([])
+  const [linkedPrs, setLinkedPrs] = useState([])
+  const [linkedPos, setLinkedPos] = useState([])
   const [loading, setLoading] = useState(true)
 
   // ตัวกรองแบบกระชับ (Clean Filters)
   const [search, setSearch] = useState('')
   const [sortBy, setSortBy] = useState('date_desc')
   const [filterProject, setFilterProject] = useState('')
-  const [filterStatus, setFilterStatus] = useState('all')
+  const [filterType, setFilterType] = useState('all') // 'all' | 'project' | 'product'
+  const [filterStatus, setFilterStatus] = useState(() => resolveInitialStatusFilter(searchParams.get('tab')))
 
   // ตัวเลือกการเรียงลำดับมาตรฐานสำหรับงานขายและเสนอราคา
   const QUOTATION_SORT_OPTIONS = [
-    { value: 'date_desc', label: ' วันที่สร้างล่าสุด (ใหม่  เก่า)' },
-    { value: 'date_asc', label: ' วันที่สร้าง (เก่า  ใหม่)' },
-    { value: 'code_desc', label: 'เลขที่ QT (มาก  น้อย)' },
-    { value: 'code_asc', label: 'เลขที่ QT (น้อย  มาก)' },
-    { value: 'name_asc', label: 'ชื่อลูกค้า/โครงการ ก  ฮ (A  Z)' },
-    { value: 'name_desc', label: 'ชื่อลูกค้า/โครงการ ฮ  ก (Z  A)' },
-    { value: 'amount_desc', label: 'มูลค่าเสนอราคา (มาก  น้อย)' },
-    { value: 'amount_asc', label: 'มูลค่าเสนอราคา (น้อย  มาก)' },
+    { value: 'date_desc', label: 'วันที่สร้างล่าสุด (ใหม่ → เก่า)' },
+    { value: 'date_asc', label: 'วันที่สร้าง (เก่า → ใหม่)' },
+    { value: 'code_desc', label: 'เลขที่ QT (มาก → น้อย)' },
+    { value: 'code_asc', label: 'เลขที่ QT (น้อย → มาก)' },
+    { value: 'name_asc', label: 'ชื่อลูกค้า/โครงการ (ก → ฮ)' },
+    { value: 'name_desc', label: 'ชื่อลูกค้า/โครงการ (ฮ → ก)' },
+    { value: 'amount_desc', label: 'มูลค่าเสนอราคา (มาก → น้อย)' },
+    { value: 'amount_asc', label: 'มูลค่าเสนอราคา (น้อย → มาก)' },
   ]
 
   // ตัวกรองวันที่แบบ Smart Preset (ไม่รกตา)
@@ -98,6 +139,7 @@ export default function QuotationList() {
   const [pageSize, setPageSize] = useState(15) // 10 | 15 | 30 | 50
 
   // โมดัลและเมนู Action
+  const [createModalOpen, setCreateModalOpen] = useState(false)
   const [actionMenuId, setActionMenuId] = useState(null)
   const [printTarget, setPrintTarget] = useState(null)
   const [printItems, setPrintItems] = useState([])
@@ -105,7 +147,15 @@ export default function QuotationList() {
   const [envelopeTarget, setEnvelopeTarget] = useState(null)
   const [shareTarget, setShareTarget] = useState(null)
   const [customerPoTarget, setCustomerPoTarget] = useState(null)
-  const [paymentTarget, setPaymentTarget] = useState(null)
+
+  // รองรับลิงก์เก่า ?tab=signed / ?tab=pipeline โดยแปลงเป็น filter แล้วล้าง URL ให้สะอาด
+  useEffect(() => {
+    const legacyTab = searchParams.get('tab')
+    if (legacyTab) {
+      setFilterStatus(resolveInitialStatusFilter(legacyTab))
+      setSearchParams({}, { replace: true })
+    }
+  }, [searchParams, setSearchParams])
 
   // ปิดเมนู action เมื่อคลิกที่อื่น
   useEffect(() => {
@@ -114,8 +164,12 @@ export default function QuotationList() {
     return () => window.removeEventListener('click', handleOutsideClick)
   }, [])
 
-  const changeTab = (tab) => {
-    setSearchParams({ tab })
+  const toggleKpiStatus = (targetStatus) => {
+    if (targetStatus === 'all') {
+      setFilterStatus('all')
+    } else {
+      setFilterStatus((prev) => (prev === targetStatus ? 'all' : targetStatus))
+    }
     setActionMenuId(null)
   }
 
@@ -158,23 +212,26 @@ export default function QuotationList() {
   const clearAllFilters = () => {
     setSearch('')
     setFilterProject('')
+    setFilterType('all')
     setFilterStatus('all')
     setDatePreset('all')
     setDateFrom('')
     setDateTo('')
   }
 
-  const hasFilter = Boolean(search || filterProject || filterStatus !== 'all' || dateFrom || dateTo)
+  const hasFilter = Boolean(search || filterProject || filterType !== 'all' || filterStatus !== 'all' || dateFrom || dateTo)
 
   const fetchQuotations = async () => {
     setLoading(true)
     try {
-      const [qRes, projRes] = await Promise.all([
+      const [qRes, projRes, prRes, poRes] = await Promise.all([
         supabase
           .from('quotations')
           .select('*, projects(id, project_code, project_name)')
           .order('created_at', { ascending: false }),
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
+        supabase.from('purchase_requisitions').select('id, pr_no, status, notes, quotation_id, sales_quotation_no'),
+        supabase.from('purchase_orders').select('id, po_no, pr_id, status, notes, quotation_id, sales_quotation_no'),
       ])
 
       if (qRes.error) {
@@ -184,6 +241,20 @@ export default function QuotationList() {
         setQuotations(qRes.data || [])
       }
       setProjects(projRes.data || [])
+
+      if (!prRes.error) {
+        setLinkedPrs(prRes.data || [])
+      } else {
+        const prFb = await supabase.from('purchase_requisitions').select('id, pr_no, status, notes')
+        setLinkedPrs(prFb.error ? [] : prFb.data || [])
+      }
+
+      if (!poRes.error) {
+        setLinkedPos(poRes.data || [])
+      } else {
+        const poFb = await supabase.from('purchase_orders').select('id, po_no, pr_id, status, notes')
+        setLinkedPos(poFb.error ? [] : poFb.data || [])
+      }
     } catch (err) {
       console.error(err)
       setQuotations([])
@@ -228,64 +299,31 @@ export default function QuotationList() {
     }
   }
 
-  // คำนวณสรุปสถิติ (KPIs)
-  const stats = useMemo(() => {
-    const totalCount = quotations.length
-    const signedCount = quotations.filter((q) => q.status === 'approved' || q.customer_po_no).length
-    const sentCount = quotations.filter((q) => q.status === 'sent').length
-    const draftCount = quotations.filter((q) => q.status === 'draft').length
-    const totalAmount = quotations
-      .filter((q) => q.status !== 'rejected')
-      .reduce((sum, q) => sum + Number(q.grand_total || q.total_amount || 0), 0)
-    const signedAmount = quotations
-      .filter((q) => q.status === 'approved' || q.customer_po_no)
-      .reduce((sum, q) => sum + Number(q.grand_total || q.total_amount || 0), 0)
-
-    return { totalCount, signedCount, sentCount, draftCount, totalAmount, signedAmount }
-  }, [quotations])
+  // คำนวณสรุปสถิติ (KPIs) และสถานะเชื่อมโยงจัดซื้อ
+  const stats = useMemo(() => computeQuotationKpis(quotations), [quotations])
+  const purchasingMap = useMemo(
+    () => buildQuotationPurchasingMap(quotations, linkedPrs, linkedPos),
+    [quotations, linkedPrs, linkedPos]
+  )
 
   // รายการที่ผ่านการกรอง (Filtered Data)
-  const filtered = useMemo(() => {
-    return quotations.filter((q) => {
-      // 1. กรองตามแท็บ
-      if (activeTab === 'signed') {
-        const isSigned = q.status === 'approved' || q.customer_po_no
-        if (!isSigned) return false
-      }
-
-      // 2. กรองตามสถานะ
-      if (filterStatus !== 'all' && q.status !== filterStatus) return false
-
-      // 3. กรองตามโครงการ
-      if (filterProject && q.project_id !== filterProject) return false
-
-      // 4. กรองข้อความค้นหา
-      const term = search.toLowerCase().trim()
-      if (term) {
-        const match =
-          q.quotation_no?.toLowerCase().includes(term) ||
-          q.customer_name?.toLowerCase().includes(term) ||
-          q.sales_person?.toLowerCase().includes(term) ||
-          q.projects?.project_name?.toLowerCase().includes(term) ||
-          q.projects?.project_code?.toLowerCase().includes(term) ||
-          q.customer_po_no?.toLowerCase().includes(term) ||
-          q.customer_signer_name?.toLowerCase().includes(term)
-        if (!match) return false
-      }
-
-      // 5. กรองช่วงวันที่ (ดูจากวันที่เสนอราคา)
-      const targetDate = q.quotation_date || q.issue_date
-      if (dateFrom && targetDate && String(targetDate).split('T')[0] < dateFrom) return false
-      if (dateTo && targetDate && String(targetDate).split('T')[0] > dateTo) return false
-
-      return true
-    })
-  }, [quotations, activeTab, filterStatus, filterProject, search, dateFrom, dateTo])
+  const filtered = useMemo(
+    () =>
+      filterQuotations(quotations, {
+        filterStatus,
+        filterType,
+        filterProject,
+        search,
+        dateFrom,
+        dateTo,
+      }),
+    [quotations, filterStatus, filterType, filterProject, search, dateFrom, dateTo]
+  )
 
   // รีเซ็ตหน้ากลับไปหน้าที่ 1 เมื่อตัวกรองเปลี่ยน
   useEffect(() => {
     setCurrentPage(1)
-  }, [activeTab, filterStatus, filterProject, search, dateFrom, dateTo])
+  }, [filterStatus, filterType, filterProject, search, dateFrom, dateTo])
 
   // จัดเรียงรายการตามมาตรฐานที่เลือก (A-Z / ตัวเลข / วันที่ / ยอดเงิน)
   const sortedQuotations = useMemo(() => {
@@ -319,435 +357,548 @@ export default function QuotationList() {
   return (
     <div className="space-y-4">
 
-      {/* 1. Header & Actions (เรียบหรู สบายตา) */}
+      {/* 1. Header & Actions */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-            งานขายและใบเสนอราคา (Sales & Quotations)
+          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
+            งานขายและใบเสนอราคา (Sales &amp; Quotations)
           </h1>
-          <p className="text-xs text-slate-500">
-            ระบบจัดการใบเสนอราคา บันทึกการเซ็น PO ของลูกค้า และส่งต่องานเข้าสู่ฝ่ายจัดซื้อ
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            จัดการใบเสนอราคา บันทึกการอนุมัติของลูกค้า และติดตามความคืบหน้าการส่งต่อฝ่ายจัดซื้อ &amp; สโตร์
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <Link
             to="/boq"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
           >
-            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
-            <span>ระบบ BOQ</span>
+            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span>ประมาณการโครงการ (BOQ)</span>
           </Link>
 
-          <Link
-            to="/quotations/new"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition"
+          <button
+            type="button"
+            onClick={() => setCreateModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-amber-500 dark:hover:bg-amber-400 px-3.5 py-1.5 text-xs font-semibold text-white dark:text-slate-950 shadow-xs transition cursor-pointer"
           >
-            <Plus className="h-3.5 w-3.5 text-amber-400" />
-            <span> สร้างใบเสนอราคา</span>
-          </Link>
+            <Plus className="h-3.5 w-3.5" />
+            <span>สร้างใบเสนอราคา</span>
+          </button>
         </div>
       </div>
 
-      {/* 2. Sleek Metric Strip (แถบสรุปตัวเลขแบบมินิมอล ไม่กินพื้นที่หน้าจอ) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 rounded-xl border border-slate-200 bg-white p-1 shadow-2xs">
-        <div className="p-3 text-center sm:text-left">
-          <div className="text-[11px] font-medium text-slate-500">ยอดเสนอราคารวม</div>
-          <div className="mt-0.5 text-lg font-bold text-slate-900 font-mono">
-            {baht(stats.totalAmount)} <span className="text-[10px] font-normal text-slate-500">฿</span>
+      {/* 2. Interactive Metric Strip: ยอดงานแต่ละสถานะ (เน้นจำนวนงานและสถานะงานค้าง) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        {/* การ์ด 1: งานเสนอราคาทั้งหมด */}
+        <button
+          type="button"
+          onClick={() => {
+            setFilterType('all')
+            setFilterStatus('all')
+            setActionMenuId(null)
+          }}
+          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden ${
+            filterType === 'all' && filterStatus === 'all'
+              ? 'border-slate-800 dark:border-emerald-400 bg-slate-50/70 dark:bg-slate-800/50 ring-2 ring-slate-800/15 dark:ring-emerald-400/20 shadow-sm'
+              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-slate-400 dark:hover:border-slate-700 shadow-2xs'
+          }`}
+        >
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <span className="flex items-center gap-1.5">
+              <FileText className="h-4 w-4 text-slate-600 dark:text-slate-300" />
+              <span>งานเสนอราคาทั้งหมด</span>
+            </span>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+              ทุกสถานะ
+            </span>
           </div>
-          <div className="text-[10px] text-slate-400">{stats.totalCount} ใบเสนอราคา</div>
-        </div>
+          <div className="mt-2 text-2xl font-black text-slate-900 dark:text-slate-100 tabular-nums tracking-tight flex items-baseline gap-1.5">
+            <span>{stats.totalCount}</span>
+            <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">งาน</span>
+          </div>
+          <div className="mt-1.5 text-[11px] space-y-0.5">
+            <div className="text-slate-700 dark:text-slate-200 font-medium">
+              งานโครงการ {stats.projectCount} · งานขาย {stats.productCount} งาน
+            </div>
+            <div className="text-slate-400 dark:text-slate-500 text-[10px]">
+              รวมมูลค่า ฿{baht(stats.totalAmount)}
+            </div>
+          </div>
+        </button>
 
-        <div className="p-3 text-center sm:text-left">
-          <div className="text-[11px] font-medium text-emerald-700 flex items-center justify-center sm:justify-start gap-1">
-            <span className="h-2 w-2 rounded-full bg-emerald-500"></span>
-            <span>ลูกค้าเซ็น PO แล้ว</span>
+        {/* การ์ด 2: งานค้างร่างเตรียมราคา (Draft) */}
+        <button
+          type="button"
+          onClick={() => {
+            toggleKpiStatus('draft')
+            setActionMenuId(null)
+          }}
+          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden ${
+            filterStatus === 'draft'
+              ? 'border-amber-600 dark:border-amber-400 bg-amber-50/60 dark:bg-amber-950/30 ring-2 ring-amber-500/20 shadow-sm'
+              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-amber-300 dark:hover:border-amber-700 shadow-2xs'
+          }`}
+        >
+          <div className="flex items-center justify-between text-xs font-semibold text-amber-800 dark:text-amber-400">
+            <span className="flex items-center gap-1.5">
+              <Clock className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+              <span>งานค้าง: ร่างเตรียมราคา</span>
+            </span>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100/80 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300">
+              ฉบับร่าง
+            </span>
           </div>
-          <div className="mt-0.5 text-lg font-bold text-emerald-800 font-mono">
-            {baht(stats.signedAmount)} <span className="text-[10px] font-normal text-emerald-600">฿</span>
+          <div className="mt-2 text-2xl font-black text-amber-900 dark:text-amber-300 tabular-nums tracking-tight flex items-baseline gap-1.5">
+            <span>{stats.draftCount}</span>
+            <span className="text-sm font-semibold text-amber-700 dark:text-amber-400">งาน</span>
           </div>
-          <div className="text-[10px] text-emerald-600 font-medium">{stats.signedCount} ใบ (พร้อมส่งต่อจัดซื้อ)</div>
-        </div>
+          <div className="mt-1.5 text-[11px] space-y-0.5">
+            <div className="text-amber-800/90 dark:text-amber-400/90 font-medium">
+              กำลังจัดเตรียมสเปกและต้นทุน
+            </div>
+            <div className="text-amber-700/80 dark:text-amber-500 text-[10px]">
+              ยังไม่ส่งให้ลูกค้าพิจารณา
+            </div>
+          </div>
+        </button>
 
-        <div className="p-3 text-center sm:text-left">
-          <div className="text-[11px] font-medium text-sky-700 flex items-center justify-center sm:justify-start gap-1">
-            <span className="h-2 w-2 rounded-full bg-sky-500"></span>
-            <span>ส่งลูกค้าพิจารณา</span>
+        {/* การ์ด 3: งานค้างรอลูกค้าพิจารณา (Sent) */}
+        <button
+          type="button"
+          onClick={() => {
+            toggleKpiStatus('sent')
+            setActionMenuId(null)
+          }}
+          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden ${
+            filterStatus === 'sent'
+              ? 'border-sky-600 dark:border-sky-400 bg-sky-50/60 dark:bg-sky-950/30 ring-2 ring-sky-500/20 shadow-sm'
+              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-sky-300 dark:hover:border-sky-700 shadow-2xs'
+          }`}
+        >
+          <div className="flex items-center justify-between text-xs font-semibold text-sky-800 dark:text-sky-400">
+            <span className="flex items-center gap-1.5">
+              <AlertCircle className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+              <span>งานค้าง: ส่งรอลูกค้าพิจารณา</span>
+            </span>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100/80 dark:bg-sky-900/40 text-sky-800 dark:text-sky-300">
+              รอลูกค้า
+            </span>
           </div>
-          <div className="mt-0.5 text-lg font-bold text-sky-900 font-mono">
-            {stats.sentCount} <span className="text-xs font-normal text-slate-500">ใบ</span>
+          <div className="mt-2 text-2xl font-black text-sky-900 dark:text-sky-300 tabular-nums tracking-tight flex items-baseline gap-1.5">
+            <span>{stats.sentCount}</span>
+            <span className="text-sm font-semibold text-sky-700 dark:text-sky-400">งาน</span>
           </div>
-          <div className="text-[10px] text-slate-400">อยู่ระหว่างรอบอร์ดอนุมัติ</div>
-        </div>
+          <div className="mt-1.5 text-[11px] space-y-0.5">
+            <div className="text-sky-800/90 dark:text-sky-400/90 font-medium">
+              ส่งใบเสนอราคาแล้ว รอตอบกลับ
+            </div>
+            <div className="text-sky-700/80 dark:text-sky-500 text-[10px]">
+              อยู่ระหว่างรอลูกค้าตัดสินใจ / ส่ง PO
+            </div>
+          </div>
+        </button>
 
-        <div className="p-3 text-center sm:text-left">
-          <div className="text-[11px] font-medium text-slate-500 flex items-center justify-center sm:justify-start gap-1">
-            <span className="h-2 w-2 rounded-full bg-slate-400"></span>
-            <span>ฉบับร่าง</span>
+        {/* การ์ด 4: งานสำเร็จ: ลูกค้าอนุมัติแล้ว (Approved) */}
+        <button
+          type="button"
+          onClick={() => {
+            toggleKpiStatus('approved')
+            setActionMenuId(null)
+          }}
+          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden ${
+            filterStatus === 'approved'
+              ? 'border-emerald-600 dark:border-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/40 ring-2 ring-emerald-500/20 shadow-sm'
+              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-emerald-300 dark:hover:border-emerald-700 shadow-2xs'
+          }`}
+        >
+          <div className="flex items-center justify-between text-xs font-semibold text-emerald-800 dark:text-emerald-400">
+            <span className="flex items-center gap-1.5">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+              <span>งานสำเร็จ: ลูกค้าอนุมัติแล้ว</span>
+            </span>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300">
+              อนุมัติแล้ว
+            </span>
           </div>
-          <div className="mt-0.5 text-lg font-bold text-slate-800 font-mono">
-            {stats.draftCount} <span className="text-xs font-normal text-slate-500">ใบ</span>
+          <div className="mt-2 text-2xl font-black text-emerald-900 dark:text-emerald-300 tabular-nums tracking-tight flex items-baseline gap-1.5">
+            <span>{stats.signedCount}</span>
+            <span className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">งาน</span>
           </div>
-          <div className="text-[10px] text-slate-400">กำลังจัดเตรียมสเปกและราคา</div>
-        </div>
+          <div className="mt-1.5 text-[11px] space-y-0.5">
+            <div className="text-emerald-800/90 dark:text-emerald-400/90 font-medium">
+              พร้อมเบิกสโตร์ / เปิด PO จัดซื้อ
+            </div>
+            <div className="text-emerald-700 dark:text-emerald-300 font-bold">
+              อัตราอนุมัติสำเร็จ {stats.winRate}% (มูลค่า ฿{baht(stats.signedAmount)})
+            </div>
+          </div>
+        </button>
       </div>
 
-      {/* 3. Unified Clean Toolbar (แถบตัวกรองรวม แถวเดียว สะอาดตา) */}
-      <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-2xs space-y-2.5">
-
-        {/* Navigation Tabs (แท็บเรียบหรู คมชัด) */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-          <div className="flex gap-1">
+      {/* 3. ห้องค้นหาและตัวกรอง (Search Room & Smart Filters) */}
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 shadow-2xs space-y-3">
+        {/* แถบเลือกหมวดหมู่ค้นหาด่วน (Quick Category Navigation Tabs) */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1 hidden sm:inline">หมวดค้นหา:</span>
+            
+            {/* หมวด: ทั้งหมด */}
             <button
-              onClick={() => changeTab('all')}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${activeTab === 'all'
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
-                }`}
+              type="button"
+              onClick={() => setFilterType('all')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 border ${
+                filterType === 'all'
+                  ? 'border-slate-900 bg-slate-900 text-white dark:border-emerald-600 dark:bg-emerald-600 shadow-xs font-bold'
+                  : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:border-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/60 shadow-2xs'
+              }`}
             >
-              ทั้งหมด ({stats.totalCount})
-            </button>
-
-            <button
-              onClick={() => changeTab('signed')}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${activeTab === 'signed'
-                ? 'bg-emerald-800 text-white shadow-xs'
-                : 'text-emerald-800 hover:bg-emerald-50'
+              <span>ทั้งหมด</span>
+              <span
+                className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                  filterType === 'all'
+                    ? 'bg-white/20 text-white font-bold'
+                    : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600'
                 }`}
-            >
-              <span>️ ลูกค้าเซ็น PO</span>
-              <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${activeTab === 'signed' ? 'bg-emerald-950 text-white' : 'bg-emerald-100 text-emerald-900 font-bold'}`}>
-                {stats.signedCount}
+              >
+                {stats.totalCount}
               </span>
             </button>
 
+            {/* หมวด: งานโครงการ */}
             <button
-              onClick={() => changeTab('pipeline')}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${activeTab === 'pipeline'
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
-                }`}
+              type="button"
+              onClick={() => setFilterType('project')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 border ${
+                filterType === 'project'
+                  ? 'border-amber-600 bg-amber-600 text-white dark:border-amber-500 dark:bg-amber-500 dark:text-slate-950 shadow-xs font-bold'
+                  : 'border-amber-300 dark:border-amber-700/80 bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:border-amber-400 hover:bg-amber-50/50 hover:text-amber-800 dark:hover:bg-amber-950/30 shadow-2xs'
+              }`}
             >
-              ไปป์ไลน์วงจรขาย (Pipeline)
+              <Briefcase
+                className={`h-3.5 w-3.5 ${
+                  filterType === 'project' ? 'text-white dark:text-slate-950' : 'text-amber-600 dark:text-amber-400'
+                }`}
+              />
+              <span>งานโครงการ</span>
+              <span
+                className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                  filterType === 'project'
+                    ? 'bg-white/20 text-white dark:bg-slate-950/20 dark:text-slate-950 font-bold'
+                    : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60'
+                }`}
+              >
+                {stats.projectCount}
+              </span>
+            </button>
+
+            {/* หมวด: งานขายสินค้า */}
+            <button
+              type="button"
+              onClick={() => setFilterType('product')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 border ${
+                filterType === 'product'
+                  ? 'border-sky-600 bg-sky-600 text-white dark:border-sky-500 dark:bg-sky-500 shadow-xs font-bold'
+                  : 'border-sky-300 dark:border-sky-700/80 bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:border-sky-400 hover:bg-sky-50/50 hover:text-sky-800 dark:hover:bg-sky-950/30 shadow-2xs'
+              }`}
+            >
+              <Package
+                className={`h-3.5 w-3.5 ${
+                  filterType === 'product' ? 'text-white' : 'text-sky-600 dark:text-sky-400'
+                }`}
+              />
+              <span>งานขายสินค้า</span>
+              <span
+                className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                  filterType === 'product'
+                    ? 'bg-white/20 text-white font-bold'
+                    : 'bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800/60'
+                }`}
+              >
+                {stats.productCount}
+              </span>
             </button>
           </div>
 
-          <div className="text-xs text-slate-400">
-            แสดง <strong className="text-slate-800">{filtered.length}</strong> จาก {quotations.length} รายการ
+          <div className="flex items-center gap-2.5 text-xs">
+            {hasFilter && (
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                className="text-xs text-rose-600 dark:text-rose-400 hover:underline font-semibold cursor-pointer whitespace-nowrap"
+              >
+                ล้างตัวกรอง
+              </button>
+            )}
+            <span className="text-slate-500 dark:text-slate-400 whitespace-nowrap">
+              แสดง <strong className="text-slate-800 dark:text-slate-100 tabular-nums">{filtered.length}</strong> จาก {quotations.length} รายการ
+            </span>
           </div>
         </div>
 
-        {/* Filter Controls Row (ค้นหา, โครงการ, สถานะ, วันที่ อยู่ในแถวเดียว) */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-
-          <div className="flex flex-wrap items-center gap-2 flex-1">
-            {/* Search Box */}
-            <div className="relative min-w-[200px] max-w-xs flex-1">
-              <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
-              <input
-                type="text"
-                placeholder="ค้นหาเลขที่, ลูกค้า, โครงการ..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-slate-50/50 pl-8 pr-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-slate-800"
-              />
-            </div>
-
-            {/* Standard Sort Filter Control */}
-            <TableSortFilter
-              value={sortBy}
-              onChange={setSortBy}
-              options={QUOTATION_SORT_OPTIONS}
+        {/* แถบค้นหาและตัวกรองละเอียด (Search Input & Secondary Dropdowns) */}
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          {/* ช่องค้นหา */}
+          <div className="relative min-w-[220px] max-w-sm flex-1">
+            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+            <input
+              type="text"
+              placeholder="ค้นหาเลขที่ QT, ชื่อลูกค้า, โครงการ..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 pl-9 pr-8 py-2 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-1 focus:ring-emerald-600/20"
             />
-
-            {/* Project Filter */}
-            <select
-              value={filterProject}
-              onChange={(e) => setFilterProject(e.target.value)}
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none focus:border-slate-800"
-            >
-              <option value="">ทุกโครงการ</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.project_code} {p.project_name}
-                </option>
-              ))}
-            </select>
-
-            {/* Status Filter */}
-            <select
-              value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value)}
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none focus:border-slate-800"
-            >
-              <option value="all">ทุกสถานะ</option>
-              <option value="draft">ฉบับร่าง</option>
-              <option value="sent">ส่งลูกค้าแล้ว</option>
-              <option value="approved">ลูกค้าอนุมัติ (PO Signed)</option>
-              <option value="rejected">ปฏิเสธ / ยกเลิก</option>
-              <option value="expired">หมดอายุยืนราคา</option>
-            </select>
-
-            {/* Compact Date Preset Dropdown */}
-            <div className="flex items-center gap-1 bg-slate-50 border border-slate-300 rounded-lg px-2 py-1">
-              <Calendar className="h-3.5 w-3.5 text-slate-500" />
-              <select
-                value={datePreset}
-                onChange={(e) => handleDatePresetChange(e.target.value)}
-                className="bg-transparent text-xs text-slate-700 font-medium focus:outline-none cursor-pointer"
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                title="ล้างคำค้นหา"
               >
-                <option value="all">ทุกช่วงเวลา</option>
-                <option value="today">วันนี้</option>
-                <option value="this_week">สัปดาห์นี้</option>
-                <option value="this_month">เดือนนี้</option>
-                <option value="next_30">30 วันข้างหน้า</option>
-                <option value="custom">กำหนดช่วงวันเอง...</option>
-              </select>
-            </div>
-
-            {/* Custom Date Inputs (แสดงเฉพาะเมื่อเลือก custom) */}
-            {datePreset === 'custom' && (
-              <div className="flex items-center gap-1 bg-white border border-slate-300 rounded-lg px-2 py-0.5 animate-in fade-in">
-                <input
-                  type="date"
-                  value={dateFrom}
-                  onChange={(e) => setDateFrom(e.target.value)}
-                  className="text-xs border-0 p-0 text-slate-800 focus:outline-none"
-                />
-                <span className="text-slate-400">―</span>
-                <input
-                  type="date"
-                  value={dateTo}
-                  onChange={(e) => setDateTo(e.target.value)}
-                  className="text-xs border-0 p-0 text-slate-800 focus:outline-none"
-                />
-              </div>
+                <X className="h-3.5 w-3.5" />
+              </button>
             )}
           </div>
 
-          {/* Clear Filters Button */}
-          {hasFilter && (
-            <button
-              type="button"
-              onClick={clearAllFilters}
-              className="text-xs text-rose-600 hover:underline font-semibold cursor-pointer whitespace-nowrap"
+          {/* เรียงลำดับ */}
+          <TableSortFilter
+            value={sortBy}
+            onChange={setSortBy}
+            options={QUOTATION_SORT_OPTIONS}
+          />
+
+          {/* โครงการ */}
+          <select
+            value={filterProject}
+            onChange={(e) => setFilterProject(e.target.value)}
+            className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400"
+          >
+            <option value="">ทุกโครงการ</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.project_code} {p.project_name}
+              </option>
+            ))}
+          </select>
+
+          {/* สถานะ */}
+          <select
+            value={filterStatus}
+            onChange={(e) => setFilterStatus(e.target.value)}
+            className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400"
+          >
+            <option value="all">ทุกสถานะ</option>
+            <option value="draft">ฉบับร่าง</option>
+            <option value="sent">ส่งลูกค้าแล้ว</option>
+            <option value="approved">ลูกค้าอนุมัติแล้ว</option>
+            <option value="partial">รับชำระบางส่วน</option>
+            <option value="rejected">ปฏิเสธ / ยกเลิก</option>
+            <option value="expired">หมดอายุยืนราคา</option>
+          </select>
+
+          {/* ช่วงเวลา */}
+          <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-1.5">
+            <Calendar className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+            <select
+              value={datePreset}
+              onChange={(e) => handleDatePresetChange(e.target.value)}
+              className="bg-transparent text-xs text-slate-700 dark:text-slate-200 font-medium focus:outline-none cursor-pointer"
             >
-              ล้างตัวกรอง
-            </button>
+              <option value="all">ทุกช่วงเวลา</option>
+              <option value="today">วันนี้</option>
+              <option value="this_week">สัปดาห์นี้</option>
+              <option value="this_month">เดือนนี้</option>
+              <option value="next_30">30 วันข้างหน้า</option>
+              <option value="custom">กำหนดช่วงวันเอง...</option>
+            </select>
+          </div>
+
+          {datePreset === 'custom' && (
+            <div className="flex items-center gap-1 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2 py-1">
+              <input
+                type="date"
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+                className="text-xs border-0 p-0 bg-transparent text-slate-800 dark:text-slate-100 focus:outline-none"
+              />
+              <span className="text-slate-400">–</span>
+              <input
+                type="date"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+                className="text-xs border-0 p-0 bg-transparent text-slate-800 dark:text-slate-100 focus:outline-none"
+              />
+            </div>
           )}
         </div>
       </div>
 
-      {/* 4. Table Views (สะอาดตา โปร่ง สบายตา อ่านง่าย) */}
+      {/* 4. Main High-Legibility Table */}
       {loading ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-12 text-center text-slate-400">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center text-slate-400 dark:text-slate-500">
           <RefreshCw className="mx-auto h-5 w-5 animate-spin mb-2" />
           <p className="text-xs">กำลังโหลดรายการใบเสนอราคา...</p>
         </div>
-      ) : activeTab === 'pipeline' ? (
-
-        /* TAB 3: ไปป์ไลน์วงจรขาย ➔ จัดซื้อ (Pipeline Step View) */
-        <div className="space-y-3">
-          {/* Step Banner */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
-            <div className="rounded-xl border border-slate-200 bg-white p-3">
-              <div className="text-[11px] font-semibold text-slate-500">ขั้นที่ 1: เสนอราคา (Draft)</div>
-              <div className="text-lg font-bold text-slate-800 mt-0.5">{stats.draftCount} ใบ</div>
-              <div className="text-[10px] text-slate-400">จัดทำสเปกและต้นทุน</div>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-3">
-              <div className="text-[11px] font-semibold text-sky-700">ขั้นที่ 2: ส่งลูกค้า (Sent)</div>
-              <div className="text-lg font-bold text-sky-900 mt-0.5">{stats.sentCount} ใบ</div>
-              <div className="text-[10px] text-slate-400">อยู่ระหว่างรอบอร์ดอนุมัติ</div>
-            </div>
-            <div className="rounded-xl border border-emerald-300 bg-emerald-50/50 p-3">
-              <div className="text-[11px] font-bold text-emerald-800">ขั้นที่ 3: ลูกค้าเซ็น PO</div>
-              <div className="text-lg font-bold text-emerald-900 mt-0.5">{stats.signedCount} ใบ</div>
-              <div className="text-[10px] text-emerald-700">อนุมัติเป็นทางการแล้ว</div>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-3">
-              <div className="text-[11px] font-semibold text-slate-500">ขั้นที่ 4: ส่งต่อจัดซื้อ (PO)</div>
-              <div className="text-lg font-bold text-slate-900 mt-0.5 font-mono">{baht(stats.signedAmount)} ฿</div>
-              <div className="text-[10px] text-slate-400">มูลค่าพร้อมสั่งของ</div>
-            </div>
-          </div>
-
-          {/* Pipeline Linkage Table */}
-          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-2xs">
-            <table className="w-full text-left text-xs divide-y divide-slate-200">
-              <thead className="bg-slate-50 text-slate-600 font-semibold uppercase text-[11px]">
-                <tr>
-                  <th className="py-2.5 px-3.5">ใบเสนอราคา (QT)</th>
-                  <th className="py-2.5 px-3.5">ลูกค้า</th>
-                  <th className="py-2.5 px-3.5">สถานะลูกค้าเซ็น PO</th>
-                  <th className="py-2.5 px-3.5 text-right">ยอดรวมสุทธิ</th>
-                  <th className="py-2.5 px-3.5 text-right">ส่งต่อฝ่ายจัดซื้อ</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 bg-white">
-                {quotations.map((q) => {
-                  const hasPo = Boolean(q.customer_po_no)
-                  return (
-                    <tr key={q.id} className="hover:bg-slate-50/70 transition">
-                      <td className="py-2.5 px-3.5">
-                        <Link to={`/quotations/${q.id}`} className="font-semibold text-sky-800 hover:underline">
-                          {q.quotation_no}
-                        </Link>
-                        <div className="text-[10px] text-slate-400">วันที่: {q.quotation_date || q.issue_date}</div>
-                      </td>
-                      <td className="py-2.5 px-3.5">
-                        <div className="font-medium text-slate-900 truncate max-w-[220px]">{q.customer_name}</div>
-                        <div className="text-[11px] text-slate-500 truncate max-w-[220px]">{q.projects?.project_name || 'ทั่วไป'}</div>
-                      </td>
-                      <td className="py-2.5 px-3.5">
-                        {hasPo ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 border border-emerald-200">
-                            <span></span>
-                            <span>PO: {q.customer_po_no}</span>
-                          </span>
-                        ) : (
-                          <span className="text-slate-400 text-[11px]">รอลูกค้าเซ็น PO</span>
-                        )}
-                      </td>
-                      <td className="py-2.5 px-3.5 text-right font-bold text-slate-900 font-mono">
-                        {baht(q.grand_total || q.total_amount)}
-                      </td>
-                      <td className="py-2.5 px-3.5 text-right">
-                        {hasPo ? (
-                          <Link
-                            to={`/purchasing/po/new?quotation_id=${q.id}`}
-                            className="inline-flex items-center gap-1 rounded-lg bg-slate-900 hover:bg-slate-800 px-2.5 py-1 text-xs font-semibold text-white shadow-2xs"
-                          >
-                            <ShoppingCart className="h-3 w-3 text-amber-400" />
-                            <span>เปิด PO จัดซื้อ</span>
-                          </Link>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setCustomerPoTarget(q)}
-                            className="text-xs text-sky-700 hover:underline font-medium cursor-pointer"
-                          >
-                            + บันทึก PO ก่อน
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
       ) : (
-
-        /* TAB 1 & 2: ตารางหลัก (High-Legibility Table - สบายตา ไม่ซับซ้อน) */
-        <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs min-h-[380px] pb-16">
-          <table className="w-full text-left text-xs divide-y divide-slate-200 dark:divide-slate-800">
-            <thead className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold uppercase text-[11px] tracking-wider">
+        <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs min-h-[380px] pb-16">
+          <table className="table-auto w-full text-left text-xs divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
+            <thead className="bg-slate-100/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 font-bold uppercase tracking-wider text-[11px] border-b-2 border-slate-300 dark:border-slate-700">
               <tr>
-                <th className="py-3 px-3.5 w-40">เลขที่เอกสาร</th>
-                <th className="py-3 px-3.5 min-w-[220px]">ลูกค้า / โครงการ</th>
-                <th className="py-3 px-3.5 w-32 text-right">ยอดสุทธิ (บาท)</th>
-                <th className="py-3 px-3.5 w-36">กำหนดยืนราคา</th>
-                <th className="py-3 px-3 text-center w-36">สถานะ</th>
-                <th className="py-3 px-3.5 w-28 text-right">จัดการ</th>
+                <th className="py-3.5 px-3.5 text-center w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">เลขที่เอกสาร (QT)</th>
+                <th className="py-3.5 px-4 min-w-[230px] border-r border-slate-200/70 dark:border-slate-700/60">ชื่อลูกค้า / โครงการ</th>
+                <th className="py-3.5 px-3 text-center w-36 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">กำหนดยืนราคา</th>
+                <th className="py-3.5 px-3.5 text-right w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">ยอดรวมสุทธิ (บาท)</th>
+                <th className="py-3.5 px-3 text-center w-36 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">สถานะเอกสาร</th>
+                <th className="py-3.5 px-3.5 text-center w-28 whitespace-nowrap">การจัดการ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
+            <tbody className="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900">
               {filtered.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-slate-400 dark:text-slate-500">
-                    <div className="text-2xl mb-1"></div>
+                    <FileText className="mx-auto h-7 w-7 text-slate-300 dark:text-slate-600 mb-2" />
                     <div className="font-medium text-slate-600 dark:text-slate-300">ไม่พบใบเสนอราคาตามเงื่อนไขที่เลือก</div>
-                    <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">ลองเปลี่ยนคำค้นหา หรือกด "ล้างตัวกรอง"</p>
+                    <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">ลองเปลี่ยนคำค้นหา หรือกด &quot;ล้างตัวกรอง&quot;</p>
                   </td>
                 </tr>
               ) : (
-                paginatedQuotations.map((q) => {
+                paginatedQuotations.map((q, rowIdx) => {
                   const status = STATUS_CONFIG[q.status] || STATUS_CONFIG.draft
                   const expInfo = getExpiryInfo(q)
                   const isMenuOpen = actionMenuId === q.id
-                  const hasCustomerPo = Boolean(q.customer_po_no)
+                  const approval = getCustomerApprovalDisplay(q)
+                  const isApproved = isQuotationApproved(q)
+                  const amountMeta = getQuotationRowAmountMeta(q)
+                  const pSummary = purchasingMap[q.id]
+                  const typeMeta = getQuotationTypeMeta(q)
 
                   return (
                     <tr
                       key={q.id}
-                      className={`hover:bg-slate-50/80 dark:hover:bg-slate-800/60 transition-colors ${isMenuOpen ? 'relative z-30' : ''
-                        }`}
+                      onClick={() => navigate(`/quotations/${q.id}`)}
+                      className={`group cursor-pointer transition-colors border-b border-slate-200 dark:border-slate-800 ${
+                        rowIdx % 2 === 0
+                          ? 'bg-white dark:bg-slate-900'
+                          : 'bg-slate-50/70 dark:bg-slate-800/40'
+                      } ${isMenuOpen ? 'relative z-30' : ''} hover:bg-emerald-50/70 dark:hover:bg-slate-800/90`}
+                      title="คลิกเพื่อดูรายละเอียดใบเสนอราคา"
                     >
-                      {/* 1. เลขที่ QT + วันที่ */}
-                      <td className="py-3 px-3.5 align-top whitespace-nowrap">
+                      {/* 1. เลขที่ QT + ประเภท + วันที่ */}
+                      <td className="py-3 px-3.5 text-center align-middle whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
                         <Link
                           to={`/quotations/${q.id}`}
-                          className="font-bold text-sky-800 hover:underline font-mono text-xs"
+                          onClick={(e) => e.stopPropagation()}
+                          className="font-bold text-sky-800 dark:text-sky-400 hover:underline font-mono text-xs block"
                         >
                           {q.quotation_no}
                         </Link>
-                        <div className="text-[11px] text-slate-400 mt-0.5">
+                        <div className="mt-1 flex justify-center">
+                          <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold border ${typeMeta.badgeCls}`}>
+                            {typeMeta.shortLabel}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
                           {q.quotation_date || q.issue_date}
                         </div>
-                        {hasCustomerPo && (
-                          <div className="mt-1">
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                              <span></span> PO: {q.customer_po_no}
+                        {isApproved && (
+                          <div className="mt-1 flex justify-center">
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                              <span>{approval.isDirectQt ? 'เซ็นอนุมัติตาม QT' : approval.shortLabel}</span>
                             </span>
                           </div>
                         )}
                       </td>
 
-                      {/* 2. ลูกค้า / โครงการ (ลำดับชั้นข้อความชัดเจน) */}
-                      <td className="py-3 px-3.5 align-top">
-                        <div className="font-semibold text-slate-900 truncate max-w-[240px]" title={q.customer_name}>
+                      {/* 2. ลูกค้า / โครงการ + สถานะส่งต่อจัดซื้อ */}
+                      <td className="py-3 px-4 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
+                        {/* บรรทัดที่ 1: ชื่อลูกค้า */}
+                        <div className="font-bold text-slate-900 dark:text-slate-100 truncate max-w-[280px]" title={q.customer_name}>
                           {q.customer_name || '-'}
                         </div>
-                        <div className="text-[11px] text-slate-500 truncate max-w-[240px] mt-0.5">
-                          {q.projects ? `${q.projects.project_code} • ${q.projects.project_name}` : (q.ref_no || 'โครงการทั่วไป')}
-                        </div>
+
+                        {/* บรรทัดที่ 2 & 3: แยกบรรทัดใหม่ รหัสโครงการ (ลิงก์ได้) และ ชื่อโครงการ ไม่ทับซ้อนกัน */}
+                        {q.projects ? (
+                          <div className="mt-1 space-y-0.5">
+                            <Link
+                              to={`/projects/${q.project_id || q.projects.id}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="font-mono text-[11px] font-bold text-sky-700 dark:text-sky-400 hover:text-sky-900 hover:underline inline-flex items-center gap-1"
+                              title={`เปิดดูโครงการ [${q.projects.project_code}] ${q.projects.project_name || ''}`}
+                            >
+                              <Building2 className="h-3 w-3 text-sky-500 shrink-0" />
+                              <span>[{q.projects.project_code}]</span>
+                            </Link>
+                            <div className="text-[11px] text-slate-600 dark:text-slate-400 truncate max-w-[280px]" title={q.projects.project_name}>
+                              {q.projects.project_name}
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[280px] mt-1" title={q.ref_no || 'โครงการทั่วไป'}>
+                            {q.ref_no ? `อ้างอิง: ${q.ref_no}` : 'โครงการทั่วไป'}
+                          </div>
+                        )}
+
+                        {/* บรรทัดที่ 4: สถานะจัดซื้อ/สโตร์ */}
+                        {pSummary?.stageLabel && (
+                          <div className="mt-1.5">
+                            <Link
+                              to={`/quotations/${q.id}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold hover:opacity-85 transition ${
+                                PURCHASING_BADGE_TONES[pSummary.stageTone] || PURCHASING_BADGE_TONES.slate
+                              }`}
+                            >
+                              <span>{pSummary.stageLabel}</span>
+                            </Link>
+                          </div>
+                        )}
                       </td>
 
-                      {/* 3. ยอดสุทธิ */}
-                      <td className="py-3 px-3.5 align-top text-right whitespace-nowrap font-mono">
-                        <div className="font-bold text-slate-900 text-xs">
-                          {baht(q.grand_total || q.total_amount || q.net_amount)}
-                        </div>
-                        <div className="text-[10px] text-slate-400 font-sans">รวม VAT 7%</div>
-                      </td>
-
-                      {/* 4. วันสิ้นสุดยืนราคา */}
-                      <td className="py-3 px-3.5 align-top whitespace-nowrap">
-                        <div className="text-slate-700 font-mono text-xs">
+                      {/* 3. วันสิ้นสุดยืนราคา */}
+                      <td className="py-3 px-3 text-center align-middle whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
+                        <div className="text-slate-700 dark:text-slate-300 text-xs font-semibold tabular-nums">
                           {q.valid_until || q.expiry_date || '-'}
                         </div>
                         {expInfo && (
-                          <div className="flex items-center gap-1.5 mt-0.5 text-[11px]">
+                          <div className="flex items-center justify-center gap-1.5 mt-0.5 text-[11px]">
                             <span className={`h-1.5 w-1.5 rounded-full ${expInfo.dot}`}></span>
                             <span className={expInfo.cls}>{expInfo.text}</span>
                           </div>
                         )}
                       </td>
 
-                      {/* 5. สถานะ (Single Status Badge สะอาดตา) */}
-                      <td className="py-3 px-3 align-top text-center">
-                        <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] border ${status.cls}`}>
+                      {/* 4. ยอดรวมสุทธิ (ใช้ font-sans + tabular-nums เพื่อไม่ให้ ฿ เพี้ยนเป็น $ และแสดง VAT จริง) */}
+                      <td className="py-3 px-3.5 align-middle text-right whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
+                        <div className="font-bold text-slate-900 dark:text-slate-100 text-xs tabular-nums">
+                          ฿{baht(amountMeta.amount)}
+                        </div>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                          {amountMeta.vatShortTag}
+                        </div>
+                      </td>
+
+                      {/* 5. สถานะเอกสาร */}
+                      <td className="py-3 px-3 align-middle text-center whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
+                        <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${status.cls}`}>
                           {status.label}
                         </span>
                       </td>
 
-                      {/* 6. การจัดการ (Action Menu กะทัดรัด) */}
-                      <td className="py-3 px-3.5 align-top text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1">
-
-                          {/* Quick Link to Details */}
-                          <Link
-                            to={`/quotations/${q.id}`}
-                            className="rounded px-2 py-1 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                      {/* 6. การจัดการ */}
+                      <td className="py-3 px-3.5 align-middle text-center whitespace-nowrap">
+                        <div className="flex items-center justify-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              navigate(`/quotations/${q.id}`)
+                            }}
+                            className="inline-flex items-center justify-center p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:border-emerald-300 dark:hover:border-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition shadow-2xs cursor-pointer"
+                            title="ดูรายละเอียดเอกสาร"
                           >
-                            ดูเอกสาร
-                          </Link>
+                            <Eye className="h-4 w-4" />
+                          </button>
 
-                          {/* Action Popover Menu (⋯) */}
                           <div className="relative inline-block text-left" onClick={(e) => e.stopPropagation()}>
                             <button
                               type="button"
@@ -763,7 +914,6 @@ export default function QuotationList() {
 
                             {isMenuOpen && (
                               <div className="absolute right-0 top-full mt-1.5 w-60 min-w-[220px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1.5 shadow-2xl z-50 text-left text-xs ring-1 ring-black/5 dark:ring-white/10 animate-in fade-in zoom-in-95 duration-100 space-y-0.5">
-
                                 <Link
                                   to={`/quotations/${q.id}/edit`}
                                   className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium transition"
@@ -780,17 +930,17 @@ export default function QuotationList() {
                                   }}
                                   className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-emerald-800 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 font-semibold cursor-pointer transition"
                                 >
-                                  <span>️</span>
-                                  <span>{hasCustomerPo ? 'แก้ไขข้อมูล PO ลูกค้า' : 'บันทึก PO ลูกค้า'}</span>
+                                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                                  <span>{isApproved ? 'แก้ไขข้อมูลการอนุมัติ' : 'บันทึกการอนุมัติใบเสนอราคา'}</span>
                                 </button>
 
-                                {hasCustomerPo && (
+                                {isApproved && (
                                   <Link
-                                    to={`/purchasing/po/new?quotation_id=${q.id}`}
+                                    to={`/quotations/${q.id}`}
                                     className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-amber-900 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/50 font-semibold transition"
                                   >
                                     <ShoppingCart className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-                                    <span>ส่งต่อฝ่ายจัดซื้อ (เปิด PO)</span>
+                                    <span>เบิกสโตร์ / สั่งซื้อ (PO)</span>
                                   </Link>
                                 )}
 
@@ -829,7 +979,7 @@ export default function QuotationList() {
                                   className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium cursor-pointer transition"
                                 >
                                   <Share2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                                  <span>แชร์ลิงก์ & LINE</span>
+                                  <span>แชร์ลิงก์ &amp; LINE</span>
                                 </button>
 
                                 <Link
@@ -839,20 +989,6 @@ export default function QuotationList() {
                                   <Copy className="h-3.5 w-3.5 text-blue-500 dark:text-blue-400" />
                                   <span>ทำซ้ำใบเสนอราคา (Duplicate)</span>
                                 </Link>
-
-                                {q.status === 'approved' && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setPaymentTarget(q)
-                                      setActionMenuId(null)
-                                    }}
-                                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 font-semibold cursor-pointer transition"
-                                  >
-                                    <DollarSign className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                                    <span>บันทึกรับชำระเงิน</span>
-                                  </button>
-                                )}
 
                                 <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
 
@@ -864,11 +1000,9 @@ export default function QuotationList() {
                                   <Trash2 className="h-3.5 w-3.5 text-rose-500 dark:text-rose-400" />
                                   <span>ลบใบเสนอราคานี้</span>
                                 </button>
-
                               </div>
                             )}
                           </div>
-
                         </div>
                       </td>
                     </tr>
@@ -880,9 +1014,9 @@ export default function QuotationList() {
         </div>
       )}
 
-      {/* แถบเปลี่ยนหน้า (Pagination < 1 2 3 4 5 6 >) */}
+      {/* แถบเปลี่ยนหน้า */}
       {filtered.length > 0 && (
-        <div className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-2xs">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2.5 shadow-2xs">
           <Pagination
             currentPage={currentPage}
             totalItems={filtered.length}
@@ -896,6 +1030,11 @@ export default function QuotationList() {
           />
         </div>
       )}
+
+      <CreateQuotationModal
+        isOpen={createModalOpen}
+        onClose={() => setCreateModalOpen(false)}
+      />
 
       {/* โมดัลพิมพ์ PDF A4 */}
       {printTarget && (
@@ -927,24 +1066,6 @@ export default function QuotationList() {
         <CustomerPoModal
           quotation={customerPoTarget}
           onClose={() => setCustomerPoTarget(null)}
-          onSuccess={() => fetchQuotations()}
-        />
-      )}
-
-      {/* โมดัลบันทึกรับชำระเงิน */}
-      {paymentTarget && (
-        <PaymentActionModal
-          isOpen={true}
-          type="receive"
-          docType="INV"
-          docId={paymentTarget.id}
-          docNo={paymentTarget.quotation_no}
-          contactName={paymentTarget.customer_name}
-          totalAmount={paymentTarget.grand_total || paymentTarget.net_amount || paymentTarget.total_amount}
-          alreadyPaid={0}
-          projectId={paymentTarget.project_id}
-          projectName={paymentTarget.projects?.project_name}
-          onClose={() => setPaymentTarget(null)}
           onSuccess={() => fetchQuotations()}
         />
       )}
