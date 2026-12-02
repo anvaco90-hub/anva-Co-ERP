@@ -76,9 +76,9 @@
   - `tax_receipt_items(...)` คอลัมน์เดียวกัน FK `tax_receipt_id → tax_receipts`
   - BL เก่าไม่มีรายการ: หน้าจอ/ใบพิมพ์แสดง 1 บรรทัดสังเคราะห์จากยอด (เหมือนปัจจุบัน)
 - RPC ใหม่ (security definer, ตรวจ role admin/accounting/management แบบ 051):
-  - `create_billing_note(p_header jsonb, p_items jsonb) returns sales_invoices`: ใช้ทั้งแบบอ้างอิง QT (header มี quotation_id + installment_seq, ตรวจงวดว่าง/ยอดตามงวดฝั่ง server) และไม่อ้างอิง; insert BL (เลข `next_monthly_doc_no('BL', issue_date)`, สถานะรอเก็บเงิน) + items ในทรานแซกชันเดียว trigger ลงบัญชีเอง แทนการ insert ฝั่ง client ใน `createBillingForInstallment`
+  - `create_billing_note(p_header jsonb, p_items jsonb) returns sales_invoices`: ใช้ทั้งแบบอ้างอิง QT (header มี quotation_id + installment_seq, ตรวจ QT ไม่ถูกยกเลิก และงวดซ้ำกันด้วย unique index เดิม; ยอดงวดยังคำนวณฝั่ง client ด้วย `buildBillingAmounts` เหมือนปัจจุบัน) และไม่อ้างอิง; insert BL (เลข `next_monthly_doc_no('BL', issue_date)`, สถานะรอเก็บเงิน) + items ในทรานแซกชันเดียว trigger ลงบัญชีเอง แทนการ insert ฝั่ง client ใน `createBillingForInstallment`
   - `create_cash_tax_receipt(p_header jsonb, p_items jsonb, p_receive_account_code text, p_wht_rate numeric, p_slip_keys jsonb) returns tax_receipts`: validation เดียวกับ `create_tax_receipt` (สลิป ≥ 1, บัญชี 1110/1120, wht 0–100) แล้ว insert INV + items + JV ข้างบน
-  - ยอดใน header ฝั่ง server คำนวณซ้ำจาก items + tax_type + vat_rate + discount (ไม่เชื่อยอดจาก client) ใช้สูตรเดียวกับ `calculateTaxBreakdown` ใน `src/lib/tax.js`
+  - เอกสารแบบไม่อ้างอิง: ยอดใน header ฝั่ง server คำนวณซ้ำจาก items + tax_type + vat_rate + discount (ไม่เชื่อยอดจาก client) ใช้สูตรเดียวกับ `calculateTaxBreakdown` ใน `src/lib/tax.js`
 - `cancel_sales_document` และส่วน CN: รองรับ `billing_id is null`
 
 ## หน้าจอ
