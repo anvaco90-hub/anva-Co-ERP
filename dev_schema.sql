@@ -101,20 +101,110 @@ ALTER FUNCTION "public"."_pr_snapshot"("p_id" "uuid") OWNER TO "postgres";
 
 CREATE OR REPLACE FUNCTION "public"."adjust_stock"("p_item_id" "uuid", "p_source_project_id" "uuid", "p_new_qty" numeric, "p_unit_cost" numeric, "p_reason" "text") RETURNS "uuid"
     LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
     AS $$
 declare
   v_adj_id uuid;
   v_adj_no text;
-  v_cur_qty numeric := 0;
+  v_cur_qty numeric(12,2) := 0;
+  v_cur_avg numeric(15,2) := 0;
+  v_eff_cost numeric(15,2) := 0;
+  v_diff numeric(12,2) := 0;
+  v_abs_qty numeric(12,2) := 0;
+  v_next_avg numeric(15,2) := 0;
+  v_val numeric(15,2) := 0;
+  v_inv_acc_id uuid;
+  v_cost_acc_id uuid;
+  v_jv_no text;
+  v_jv_id uuid;
 begin
-  select coalesce(qty_on_hand, 0) into v_cur_qty from inventory_items where id = p_item_id;
-  v_adj_no := next_doc_no('ADJ');
+  select coalesce(qty_on_hand, 0), coalesce(avg_unit_cost, 0)
+  into v_cur_qty, v_cur_avg
+  from public.inventory_items
+  where id = p_item_id
+  for update;
 
-  insert into stock_adjustments (adj_no, item_id, source_project_id, qty_before, qty_after, unit_cost, reason, created_at)
-  values (v_adj_no, p_item_id, p_source_project_id, coalesce(v_cur_qty, 0), p_new_qty, coalesce(p_unit_cost, 0), p_reason, now())
-  returning id into v_adj_id;
+  v_eff_cost := case
+    when coalesce(p_unit_cost, 0) > 0 then round(p_unit_cost, 2)
+    else round(v_cur_avg, 2)
+  end;
 
-  update inventory_items set qty_on_hand = p_new_qty, updated_at = now() where id = p_item_id;
+  begin
+    v_adj_no := public.next_doc_no('ADJ');
+  exception when others then
+    v_adj_no := 'ADJ' || to_char(current_date, 'YYMM') || lpad(floor(random()*9000 + 1000)::text, 4, '0');
+  end;
+
+  insert into public.stock_adjustments (
+    adj_no, item_id, source_project_id, qty_before, qty_after, unit_cost, reason, created_at
+  ) values (
+    v_adj_no, p_item_id, p_source_project_id, v_cur_qty, p_new_qty, v_eff_cost, p_reason, now()
+  ) returning id into v_adj_id;
+
+  v_diff := p_new_qty - v_cur_qty;
+  v_abs_qty := abs(v_diff);
+
+  if v_diff > 0 then
+    v_next_avg := case
+      when p_new_qty > 0 then round(((v_cur_qty * v_cur_avg) + (v_abs_qty * v_eff_cost)) / p_new_qty, 2)
+      else v_eff_cost
+    end;
+
+    update public.inventory_items
+    set qty_on_hand = p_new_qty,
+        avg_unit_cost = v_next_avg,
+        updated_at = now()
+    where id = p_item_id;
+
+    insert into public.stock_lots (
+      item_id, source_project_id, lot_type, received_date, qty_received, qty_remaining, unit_cost, created_at
+    ) values (
+      p_item_id, p_source_project_id, 'adjustment', current_date, v_abs_qty, v_abs_qty, v_eff_cost, now()
+    );
+  else
+    update public.inventory_items
+    set qty_on_hand = p_new_qty,
+        updated_at = now()
+    where id = p_item_id;
+
+    if v_diff < 0 then
+      perform public.consume_stock_lots_fifo(p_item_id, v_abs_qty);
+    end if;
+  end if;
+
+  v_val := round(v_abs_qty * v_eff_cost, 2);
+  if v_val > 0 and v_diff <> 0 then
+    select id into v_inv_acc_id from public.chart_of_accounts where account_code = '1140-01' limit 1;
+    select id into v_cost_acc_id from public.chart_of_accounts where account_code = '5110-01' limit 1;
+
+    if v_inv_acc_id is not null and v_cost_acc_id is not null then
+      begin
+        v_jv_no := public.generate_journal_entry_no(current_date, 'JV');
+      exception when others then
+        v_jv_no := 'JV' || to_char(current_date, 'YYYYMM') || lpad(floor(random()*9000 + 1000)::text, 4, '0');
+      end;
+
+      insert into public.journal_entries (
+        entry_no, entry_date, reference_type, reference_id, project_id, description, accounting_status
+      ) values (
+        v_jv_no, current_date, 'ADJ', v_adj_id, p_source_project_id,
+        case when v_diff > 0 then 'รับคืนพัสดุเข้าสโตร์ ' else 'ตัดปรับปรุง/ชำรุดพัสดุ ' end || v_adj_no || ': ' || coalesce(p_reason, ''),
+        'รอดำเนินการ'
+      ) returning id into v_jv_id;
+
+      if v_diff > 0 then
+        insert into public.journal_entry_lines (journal_entry_id, account_id, debit, credit, line_description) values
+          (v_jv_id, v_inv_acc_id, v_val, 0, 'รับคืนวัสดุเข้าสต็อก - ' || v_adj_no),
+          (v_jv_id, v_cost_acc_id, 0, v_val, 'ลดต้นทุนวัสดุโครงการ - ' || v_adj_no);
+      else
+        insert into public.journal_entry_lines (journal_entry_id, account_id, debit, credit, line_description) values
+          (v_jv_id, v_cost_acc_id, v_val, 0, 'ตัดวัสดุชำรุด/สูญหาย - ' || v_adj_no),
+          (v_jv_id, v_inv_acc_id, 0, v_val, 'ลดยอดสต็อกวัสดุ - ' || v_adj_no);
+      end if;
+
+      update public.stock_adjustments set journal_entry_id = v_jv_id where id = v_adj_id;
+    end if;
+  end if;
 
   return v_adj_id;
 end;
@@ -205,6 +295,7 @@ ALTER FUNCTION "public"."clear_mock_store_data"() OWNER TO "postgres";
 
 CREATE OR REPLACE FUNCTION "public"."confirm_goods_receipt"("p_po_id" "uuid", "p_items" "jsonb") RETURNS "uuid"
     LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
     AS $$
 declare
   v_grn_id uuid;
@@ -216,80 +307,82 @@ declare
   v_item_name text;
   v_item_unit text;
   v_qty numeric(12,2);
+  v_po_unit_price numeric(15,2);
   v_cost numeric(15,2);
   v_project_id uuid;
+  v_eff_tax_type text := 'vat_excluded';
+  v_eff_vat_rate numeric := 7;
   v_gri_id uuid;
   v_cur_qty numeric(12,2);
   v_cur_cost numeric(15,2);
   v_all_received boolean := true;
   v_item_cur record;
 begin
-  -- 1. สร้างรหัสเอกสารรับของ RI
+  perform set_config('anva.skip_gri_trigger', 'on', true);
+
   begin
-    v_grn_no := next_doc_no('RI');
+    v_grn_no := public.next_doc_no('RI');
   exception when others then
     v_grn_no := 'RI' || to_char(current_date, 'YYMM') || lpad(floor(random()*9000 + 1000)::text, 4, '0');
   end;
 
-  -- 2. ดึง project_id จาก PO
-  select project_id into v_project_id from purchase_orders where id = p_po_id;
+  select project_id into v_project_id from public.purchase_orders where id = p_po_id;
+  select eff_tax_type, eff_vat_rate into v_eff_tax_type, v_eff_vat_rate
+  from public.resolve_po_effective_tax(p_po_id);
 
-  -- 3. บันทึกหัวเอกสารรับของเข้าคลัง (goods_receipts)
-  insert into goods_receipts (grn_no, po_id, received_date, created_at)
+  insert into public.goods_receipts (grn_no, po_id, received_date, created_at)
   values (v_grn_no, p_po_id, current_date, now())
   returning id into v_grn_id;
 
-  -- 4. วนลูปรายการที่รับเข้า
   for v_item in select * from jsonb_array_elements(p_items) loop
     v_poi_id := (v_item->>'po_item_id')::uuid;
     v_qty := coalesce((v_item->>'qty_received')::numeric, 0);
     continue when v_qty <= 0;
 
-    -- ค้นหาข้อมูลสินค้าและราคาจาก purchase_order_items
     select item_id, item_name, unit, coalesce(unit_price, 0)
-    into v_item_id, v_item_name, v_item_unit, v_cost
-    from purchase_order_items
+    into v_item_id, v_item_name, v_item_unit, v_po_unit_price
+    from public.purchase_order_items
     where id = v_poi_id;
 
-    if v_cost is null or v_cost = 0 then
-      v_cost := coalesce((v_item->>'unit_cost')::numeric, 0);
+    if v_po_unit_price > 0 then
+      if v_eff_tax_type = 'vat_included' and v_eff_vat_rate > 0 then
+        v_cost := round((v_po_unit_price * 100.0) / (100.0 + v_eff_vat_rate), 2);
+      else
+        v_cost := round(v_po_unit_price, 2);
+      end if;
+    else
+      v_cost := round(coalesce((v_item->>'unit_cost')::numeric, 0), 2);
     end if;
 
-    -- หากยังไม่มี item_id หรือไม่พบ ให้ค้นหาจาก inventory_items ด้วยชื่อ
-    if v_item_id is null then
+    if v_item_id is null and v_item_name is not null then
       select id into v_item_id
-      from inventory_items
+      from public.inventory_items
       where lower(trim(item_name)) = lower(trim(v_item_name))
       limit 1;
     end if;
 
-    -- หากยังไม่มีในสโตร์เลย ให้สร้างรายการวัสดุใหม่ใน inventory_items ทันที
     if v_item_id is null then
       v_item_code := 'MAT-' || to_char(current_date, 'YY') || lpad(floor(random()*90000 + 10000)::text, 5, '0');
-      insert into inventory_items (item_code, item_name, unit, qty_on_hand, avg_unit_cost, created_at, updated_at)
-      values (v_item_code, v_item_name, coalesce(v_item_unit, 'หน่วย'), 0, v_cost, now(), now())
+      insert into public.inventory_items (item_code, item_name, unit, qty_on_hand, avg_unit_cost, created_at, updated_at)
+      values (v_item_code, coalesce(v_item_name, 'วัสดุใหม่'), coalesce(v_item_unit, 'หน่วย'), 0, v_cost, now(), now())
       returning id into v_item_id;
 
-      -- ผูกกลับไปที่ purchase_order_items
-      update purchase_order_items set item_id = v_item_id where id = v_poi_id;
+      update public.purchase_order_items set item_id = v_item_id where id = v_poi_id;
     end if;
 
-    -- บันทึกรายการลง goods_receipt_items
-    insert into goods_receipt_items (grn_id, po_item_id, qty_received, unit_cost)
+    insert into public.goods_receipt_items (grn_id, po_item_id, qty_received, unit_cost)
     values (v_grn_id, v_poi_id, v_qty, v_cost)
     returning id into v_gri_id;
 
-    -- บันทึกลง stock_lots (ล็อตสินค้าเข้าสโตร์ เพื่อให้หน้าประวัติการรับเข้าและคำนวณ FIFO มองเห็น)
-    insert into stock_lots (item_id, source_project_id, grn_item_id, lot_type, received_date, qty_received, qty_remaining, unit_cost, created_at)
+    insert into public.stock_lots (item_id, source_project_id, grn_item_id, lot_type, received_date, qty_received, qty_remaining, unit_cost, created_at)
     values (v_item_id, v_project_id, v_gri_id, 'receipt', current_date, v_qty, v_qty, v_cost, now());
 
-    -- อัปเดตยอดคงเหลือและต้นทุนเฉลี่ยใน inventory_items
     select coalesce(qty_on_hand, 0), coalesce(avg_unit_cost, 0)
     into v_cur_qty, v_cur_cost
-    from inventory_items
+    from public.inventory_items
     where id = v_item_id;
 
-    update inventory_items set
+    update public.inventory_items set
       qty_on_hand = v_cur_qty + v_qty,
       avg_unit_cost = case
         when (v_cur_qty + v_qty) > 0 then round(((v_cur_qty * v_cur_cost) + (v_qty * v_cost)) / (v_cur_qty + v_qty), 2)
@@ -298,24 +391,24 @@ begin
       updated_at = now()
     where id = v_item_id;
 
-    -- อัปเดตจำนวนรับแล้วใน purchase_order_items
-    update purchase_order_items
+    update public.purchase_order_items
     set qty_received = coalesce(qty_received, 0) + v_qty
     where id = v_poi_id;
   end loop;
 
-  -- ตรวจสอบว่ารับครบแล้วหรือไม่ เพื่อเปลี่ยนสถานะ PO
-  for v_item_cur in select quantity, qty_received from purchase_order_items where po_id = p_po_id loop
+  for v_item_cur in select quantity, qty_received from public.purchase_order_items where po_id = p_po_id loop
     if coalesce(v_item_cur.qty_received, 0) < v_item_cur.quantity then
       v_all_received := false;
     end if;
   end loop;
 
-  if v_all_received then
-    update purchase_orders set status = 'received', updated_at = now() where id = p_po_id;
-  else
-    update purchase_orders set status = 'partial', updated_at = now() where id = p_po_id;
-  end if;
+  update public.purchase_orders set
+    status = case when v_all_received then 'received' else 'partial' end,
+    updated_at = now()
+  where id = p_po_id;
+
+  -- Post GL, Input VAT & AP now that all goods_receipt_items rows are committed
+  perform public.post_goods_receipt_accounting_and_ap(v_grn_id);
 
   return v_grn_id;
 end;
@@ -327,6 +420,7 @@ ALTER FUNCTION "public"."confirm_goods_receipt"("p_po_id" "uuid", "p_items" "jso
 
 CREATE OR REPLACE FUNCTION "public"."confirm_stock_issue"("p_project_id" "uuid" DEFAULT NULL::"uuid", "p_items" "jsonb" DEFAULT '[]'::"jsonb", "p_notes" "text" DEFAULT NULL::"text", "p_issue_target" "text" DEFAULT 'project'::"text", "p_issue_reason" "text" DEFAULT 'ตัดวัสดุไปใช้'::"text", "p_target_location" "text" DEFAULT NULL::"text") RETURNS "uuid"
     LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
     AS $$
 declare
   v_issue_id uuid;
@@ -335,38 +429,37 @@ declare
   v_item_id uuid;
   v_qty numeric(12,2);
   v_avg_cost numeric(15,2);
+  v_total numeric(15,2) := 0;
+  v_target text := coalesce(nullif(trim(p_issue_target), ''), 'project');
+  v_inv_acc_id uuid;
+  v_cost_acc_id uuid;
+  v_jv_no text;
+  v_jv_id uuid;
 begin
-  v_issue_no := next_doc_no('ISS');
+  begin
+    v_issue_no := public.next_doc_no('ISS');
+  exception when others then
+    v_issue_no := 'ISS' || to_char(current_date, 'YYMM') || lpad(floor(random()*9000 + 1000)::text, 4, '0');
+  end;
 
   insert into public.stock_issues (
-    issue_no,
-    project_id,
-    issue_date,
-    notes,
-    issue_target,
-    issue_reason,
-    target_location,
-    created_at
-  )
-  values (
-    v_issue_no,
-    p_project_id,
-    current_date,
-    p_notes,
-    coalesce(p_issue_target, 'project'),
-    coalesce(p_issue_reason, 'ตัดวัสดุไปใช้'),
-    p_target_location,
-    now()
-  )
-  returning id into v_issue_id;
+    issue_no, project_id, issue_date, notes, issue_target, issue_reason, target_location, created_at
+  ) values (
+    v_issue_no, p_project_id, current_date, p_notes, v_target,
+    coalesce(nullif(trim(p_issue_reason), ''), 'ตัดวัสดุไปใช้'),
+    p_target_location, now()
+  ) returning id into v_issue_id;
 
   for v_item in select * from jsonb_array_elements(p_items) loop
     v_item_id := (v_item->>'item_id')::uuid;
     v_qty := coalesce((v_item->>'quantity')::numeric, 0);
+    continue when v_item_id is null or v_qty <= 0;
 
-    select coalesce(avg_unit_cost, 0) into v_avg_cost
+    select coalesce(avg_unit_cost, 0)
+    into v_avg_cost
     from public.inventory_items
-    where id = v_item_id;
+    where id = v_item_id
+    for update;
 
     insert into public.stock_issue_items (issue_id, item_id, quantity, unit_cost)
     values (v_issue_id, v_item_id, v_qty, v_avg_cost);
@@ -375,7 +468,44 @@ begin
     set qty_on_hand = greatest(coalesce(qty_on_hand, 0) - v_qty, 0),
         updated_at = now()
     where id = v_item_id;
+
+    perform public.consume_stock_lots_fifo(v_item_id, v_qty);
+
+    v_total := v_total + round(v_qty * v_avg_cost, 2);
   end loop;
+
+  if v_total > 0 then
+    select id into v_inv_acc_id from public.chart_of_accounts where account_code = '1140-01' limit 1;
+    if v_target = 'office' then
+      select id into v_cost_acc_id from public.chart_of_accounts where account_code = '5230-01' limit 1;
+    end if;
+    if v_cost_acc_id is null then
+      select id into v_cost_acc_id from public.chart_of_accounts where account_code = '5110-01' limit 1;
+    end if;
+
+    if v_inv_acc_id is not null and v_cost_acc_id is not null then
+      begin
+        v_jv_no := public.generate_journal_entry_no(current_date, 'JV');
+      exception when others then
+        v_jv_no := 'JV' || to_char(current_date, 'YYYYMM') || lpad(floor(random()*9000 + 1000)::text, 4, '0');
+      end;
+
+      insert into public.journal_entries (
+        entry_no, entry_date, reference_type, reference_id, project_id, description, accounting_status
+      ) values (
+        v_jv_no, current_date, 'ISS', v_issue_id, p_project_id,
+        'เบิกวัสดุจากคลังสโตร์ ' || v_issue_no, 'รอดำเนินการ'
+      ) returning id into v_jv_id;
+
+      insert into public.journal_entry_lines (
+        journal_entry_id, account_id, debit, credit, line_description
+      ) values
+        (v_jv_id, v_cost_acc_id, v_total, 0, 'ต้นทุนเบิกวัสดุ - ' || v_issue_no),
+        (v_jv_id, v_inv_acc_id, 0, v_total, 'ตัดสต็อกวัสดุคงเหลือ - ' || v_issue_no);
+
+      update public.stock_issues set journal_entry_id = v_jv_id where id = v_issue_id;
+    end if;
+  end if;
 
   return v_issue_id;
 end;
@@ -383,6 +513,40 @@ $$;
 
 
 ALTER FUNCTION "public"."confirm_stock_issue"("p_project_id" "uuid", "p_items" "jsonb", "p_notes" "text", "p_issue_target" "text", "p_issue_reason" "text", "p_target_location" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."consume_stock_lots_fifo"("p_item_id" "uuid", "p_qty" numeric) RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_rem numeric := greatest(0, coalesce(p_qty, 0));
+  v_lot record;
+  v_take numeric;
+begin
+  if p_item_id is null or v_rem <= 0 then
+    return;
+  end if;
+
+  for v_lot in
+    select id, qty_remaining
+    from public.stock_lots
+    where item_id = p_item_id and coalesce(qty_remaining, 0) > 0
+    order by received_date asc, created_at asc, id asc
+    for update
+  loop
+    exit when v_rem <= 0;
+    v_take := least(v_rem, v_lot.qty_remaining);
+    update public.stock_lots
+    set qty_remaining = round(v_lot.qty_remaining - v_take, 2)
+    where id = v_lot.id;
+    v_rem := round(v_rem - v_take, 2);
+  end loop;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."consume_stock_lots_fifo"("p_item_id" "uuid", "p_qty" numeric) OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."create_purchase_order"("p_pr_id" "uuid", "p_project_id" "uuid", "p_vendor_id" "uuid", "p_items" "jsonb") RETURNS "uuid"
@@ -646,6 +810,294 @@ $$;
 ALTER FUNCTION "public"."next_doc_no"("p_prefix" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."on_goods_receipt_items_accounting"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_grn_id uuid;
+begin
+  if current_setting('anva.skip_gri_trigger', true) = 'on' then
+    return coalesce(new, old);
+  end if;
+
+  v_grn_id := coalesce(new.grn_id, old.grn_id);
+  if v_grn_id is not null then
+    perform public.post_goods_receipt_accounting_and_ap(v_grn_id);
+  end if;
+  return coalesce(new, old);
+end;
+$$;
+
+
+ALTER FUNCTION "public"."on_goods_receipt_items_accounting"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."post_goods_receipt_accounting_and_ap"("p_grn_id" "uuid") RETURNS "uuid"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_gr record;
+  v_po record;
+  v_eff_tax_type text := 'vat_excluded';
+  v_eff_vat_rate numeric := 7;
+  v_subtotal numeric(15,2) := 0;
+  v_vat numeric(15,2) := 0;
+  v_net numeric(15,2) := 0;
+  v_doc_date date;
+  v_tax_inv_date date;
+  v_tax_inv_no text;
+  v_jv_no text;
+  v_jv_id uuid;
+  v_jv_status text;
+  v_inv_acc_id uuid;
+  v_vat_acc_id uuid;
+  v_ap_acc_id uuid;
+  v_existing_tax_id uuid;
+  v_existing_tax_status text;
+  v_vendor_name text;
+  v_cum_pre_vat numeric(15,2) := 0;
+  v_cum_vat numeric(15,2) := 0;
+  v_cum_wht numeric(15,2) := 0;
+  v_wht_rate numeric(5,2) := 0;
+  v_ap_total_debt numeric(15,2) := 0;
+  v_paid_from_tx numeric(15,2) := 0;
+  v_paid_amount numeric(15,2) := 0;
+  v_remaining numeric(15,2) := 0;
+  v_ap_status text := 'pending';
+  v_credit_days int := 30;
+  v_due_date date;
+  v_existing_ap_id uuid;
+  v_existing_ap_paid numeric(15,2) := 0;
+  v_ap_no text;
+begin
+  select * into v_gr from public.goods_receipts where id = p_grn_id;
+  if not found then
+    return null;
+  end if;
+
+  select coalesce(sum(qty_received * coalesce(unit_cost, 0)), 0)
+  into v_subtotal
+  from public.goods_receipt_items
+  where grn_id = p_grn_id;
+
+  if v_subtotal <= 0 then
+    return null;
+  end if;
+
+  if v_gr.po_id is not null then
+    select * into v_po from public.purchase_orders where id = v_gr.po_id;
+    select eff_tax_type, eff_vat_rate
+    into v_eff_tax_type, v_eff_vat_rate
+    from public.resolve_po_effective_tax(v_gr.po_id);
+  end if;
+
+  v_vat := case when v_eff_vat_rate > 0 then round(v_subtotal * (v_eff_vat_rate / 100.0), 2) else 0 end;
+  v_net := round(v_subtotal + v_vat, 2);
+  v_doc_date := coalesce(v_gr.received_date, current_date);
+  v_tax_inv_no := coalesce(nullif(trim(v_po.vendor_tax_invoice_no), ''), v_gr.grn_no, 'GRN-' || to_char(v_doc_date, 'YYYYMMDD'));
+  v_tax_inv_date := coalesce(v_po.tax_invoice_date, v_doc_date);
+
+  -- A. Chart of Accounts lookup
+  select id into v_inv_acc_id from public.chart_of_accounts where account_code = '1140-01' limit 1;
+  select id into v_vat_acc_id from public.chart_of_accounts where account_code = '1150-01' limit 1;
+  select id into v_ap_acc_id from public.chart_of_accounts where account_code = '2110-01' limit 1;
+
+  -- B. Upsert Draft Journal Entry for this RI
+  select id, accounting_status
+  into v_jv_id, v_jv_status
+  from public.journal_entries
+  where reference_type = 'RI'
+    and reference_id = p_grn_id
+    and accounting_status <> 'ยกเลิก'
+  order by created_at asc
+  limit 1;
+
+  if v_jv_id is null and v_inv_acc_id is not null and v_ap_acc_id is not null then
+    begin
+      v_jv_no := public.generate_journal_entry_no(v_doc_date, 'JV');
+    exception when others then
+      v_jv_no := 'JV' || to_char(v_doc_date, 'YYYYMM') || lpad(floor(random()*9000 + 1000)::text, 4, '0');
+    end;
+
+    insert into public.journal_entries (
+      entry_no, entry_date, reference_type, reference_id, project_id,
+      description, accounting_status, created_by
+    ) values (
+      v_jv_no, v_doc_date, 'RI', p_grn_id, v_po.project_id,
+      'รับวัสดุก่อสร้างเข้าคลังสโตร์และตั้งเจ้าหนี้ตามใบรับของ ' || v_gr.grn_no,
+      'รอดำเนินการ', v_gr.received_by
+    ) returning id into v_jv_id;
+
+    v_jv_status := 'รอดำเนินการ';
+  end if;
+
+  if v_jv_id is not null and v_jv_status = 'รอดำเนินการ' then
+    delete from public.journal_entry_lines where journal_entry_id = v_jv_id;
+
+    insert into public.journal_entry_lines (
+      journal_entry_id, account_id, contact_id, debit, credit, line_description
+    ) values (
+      v_jv_id, v_inv_acc_id, v_po.vendor_id, v_subtotal, 0,
+      'รับวัสดุเข้าสโตร์ - ' || v_gr.grn_no
+    );
+
+    if v_vat > 0 and v_vat_acc_id is not null then
+      insert into public.journal_entry_lines (
+        journal_entry_id, account_id, contact_id, debit, credit, line_description
+      ) values (
+        v_jv_id, v_vat_acc_id, v_po.vendor_id, v_vat, 0,
+        'ภาษีซื้อ - ' || v_gr.grn_no
+      );
+    end if;
+
+    insert into public.journal_entry_lines (
+      journal_entry_id, account_id, contact_id, debit, credit, line_description
+    ) values (
+      v_jv_id, v_ap_acc_id, v_po.vendor_id, 0, v_net,
+      'เจ้าหนี้การค้า - ' || v_gr.grn_no
+    );
+
+    update public.goods_receipts
+    set journal_entry_id = v_jv_id
+    where id = p_grn_id and (journal_entry_id is null or journal_entry_id <> v_jv_id);
+  end if;
+
+  -- C. Upsert Input VAT into tax_records (ภ.พ.30 ภาษีซื้อ)
+  if v_vat > 0 then
+    select id, status
+    into v_existing_tax_id, v_existing_tax_status
+    from public.tax_records
+    where tax_type = 'INPUT_VAT'
+      and document_no = v_gr.grn_no
+      and status <> 'ยกเลิก'
+    limit 1;
+
+    if v_existing_tax_id is null then
+      insert into public.tax_records (
+        tax_type, tax_month, tax_year, document_date, document_no, vendor_tax_invoice_no,
+        contact_id, project_id, base_amount, vat_amount, status, journal_entry_id
+      ) values (
+        'INPUT_VAT',
+        extract(month from v_tax_inv_date)::int,
+        extract(year from v_tax_inv_date)::int,
+        v_tax_inv_date,
+        v_gr.grn_no,
+        v_tax_inv_no,
+        v_po.vendor_id,
+        v_po.project_id,
+        v_subtotal,
+        v_vat,
+        'รอยื่นภาษี',
+        v_jv_id
+      );
+    elsif v_existing_tax_status = 'รอยื่นภาษี' then
+      update public.tax_records set
+        tax_month = extract(month from v_tax_inv_date)::int,
+        tax_year = extract(year from v_tax_inv_date)::int,
+        document_date = v_tax_inv_date,
+        vendor_tax_invoice_no = v_tax_inv_no,
+        base_amount = v_subtotal,
+        vat_amount = v_vat,
+        journal_entry_id = coalesce(journal_entry_id, v_jv_id),
+        updated_at = now()
+      where id = v_existing_tax_id;
+    end if;
+  end if;
+
+  -- D. Upsert Accounts Payable (ตั้งเจ้าหนี้ใน accounts_payable) linked to PO
+  if v_gr.po_id is not null then
+    select coalesce(sum(gri.qty_received * coalesce(gri.unit_cost, 0)), 0)
+    into v_cum_pre_vat
+    from public.goods_receipt_items gri
+    join public.goods_receipts gr on gr.id = gri.grn_id
+    where gr.po_id = v_gr.po_id;
+
+    v_cum_vat := case when v_eff_vat_rate > 0 then round(v_cum_pre_vat * (v_eff_vat_rate / 100.0), 2) else 0 end;
+    v_wht_rate := coalesce(v_po.wht_rate, 0);
+    v_cum_wht := case when v_wht_rate > 0 then round(v_cum_pre_vat * (v_wht_rate / 100.0), 2) else 0 end;
+    v_ap_total_debt := greatest(0, round(v_cum_pre_vat + v_cum_vat - v_cum_wht, 2));
+
+    if v_ap_total_debt > 0 then
+      select coalesce(sum(coalesce(nullif(amount_paid, 0), amount, 0)), 0)
+      into v_paid_from_tx
+      from public.payment_transactions
+      where document_id = v_gr.po_id;
+
+      select id, coalesce(paid_amount, 0)
+      into v_existing_ap_id, v_existing_ap_paid
+      from public.accounts_payable
+      where po_id = v_gr.po_id
+      order by created_at asc
+      limit 1;
+
+      v_paid_amount := greatest(coalesce(v_po.deposit_paid_amount, 0), v_paid_from_tx, v_existing_ap_paid);
+      v_remaining := greatest(0, round(v_ap_total_debt - v_paid_amount, 2));
+      v_ap_status := case
+        when v_remaining <= 0.05 then 'paid'
+        when v_paid_amount > 0 then 'partial'
+        else 'pending'
+      end;
+
+      v_credit_days := coalesce(
+        v_po.payment_term_days,
+        case
+          when lower(coalesce(v_po.payment_type, '')) in ('cash', 'cbd') then 0
+          when lower(coalesce(v_po.payment_type, '')) = 'credit_60' then 60
+          when lower(coalesce(v_po.payment_type, '')) = 'advance_deposit' then 7
+          else 30
+        end
+      );
+      v_due_date := v_tax_inv_date + v_credit_days;
+
+      if v_po.vendor_id is not null then
+        select vendor_name into v_vendor_name from public.vendors where id = v_po.vendor_id limit 1;
+      end if;
+      v_vendor_name := coalesce(nullif(trim(v_vendor_name), ''), nullif(trim(v_po.custom_vendor_name), ''), 'ผู้จำหน่าย/คู่ค้า');
+
+      if v_existing_ap_id is not null then
+        update public.accounts_payable set
+          po_no = coalesce(po_no, v_po.po_no),
+          vendor_id = coalesce(v_po.vendor_id, vendor_id),
+          vendor_name = v_vendor_name,
+          invoice_no = v_tax_inv_no,
+          invoice_date = v_tax_inv_date,
+          due_date = v_due_date,
+          credit_days = v_credit_days,
+          total_debt = v_ap_total_debt,
+          paid_amount = v_paid_amount,
+          remaining_amount = v_remaining,
+          status = v_ap_status,
+          updated_at = now()
+        where id = v_existing_ap_id;
+      else
+        v_ap_no := 'AP-' || coalesce(nullif(trim(v_po.po_no), ''), v_gr.grn_no);
+        if exists (select 1 from public.accounts_payable where ap_no = v_ap_no) then
+          v_ap_no := v_ap_no || '-' || lpad(floor(random()*900 + 100)::text, 3, '0');
+        end if;
+
+        insert into public.accounts_payable (
+          ap_no, po_id, po_no, vendor_id, vendor_name,
+          invoice_no, invoice_date, due_date, credit_days,
+          total_debt, paid_amount, remaining_amount, status, alert_level
+        ) values (
+          v_ap_no, v_gr.po_id, v_po.po_no, v_po.vendor_id, v_vendor_name,
+          v_tax_inv_no, v_tax_inv_date, v_due_date, v_credit_days,
+          v_ap_total_debt, v_paid_amount, v_remaining, v_ap_status, 'normal'
+        );
+      end if;
+    end if;
+  end if;
+
+  return v_jv_id;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."post_goods_receipt_accounting_and_ap"("p_grn_id" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."prevent_modifying_approved_journal_lines"() RETURNS "trigger"
     LANGUAGE "plpgsql"
     AS $$
@@ -668,6 +1120,63 @@ $$;
 
 
 ALTER FUNCTION "public"."prevent_modifying_approved_journal_lines"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."resolve_po_effective_tax"("p_po_id" "uuid") RETURNS TABLE("eff_tax_type" "text", "eff_vat_rate" numeric)
+    LANGUAGE "plpgsql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_po record;
+  v_rate numeric;
+  v_vat_val numeric;
+  v_total_ref numeric;
+  v_expected_incl numeric;
+  v_expected_excl numeric;
+begin
+  select tax_type, vat_rate, vat_amount, total_amount
+  into v_po
+  from public.purchase_orders
+  where id = p_po_id;
+
+  if not found then
+    return query select 'vat_excluded'::text, 7::numeric;
+    return;
+  end if;
+
+  v_rate := coalesce(v_po.vat_rate, 7);
+  v_vat_val := coalesce(v_po.vat_amount, 0);
+  v_total_ref := coalesce(v_po.total_amount, 0);
+
+  if v_po.tax_type = 'vat_exempt'
+     or (v_rate = 0 and v_vat_val = 0)
+     or (v_po.tax_type is null and v_vat_val = 0) then
+    return query select 'vat_exempt'::text, 0::numeric;
+    return;
+  end if;
+
+  v_rate := case when v_rate > 0 then v_rate else 7 end;
+
+  if v_po.tax_type = 'vat_included' then
+    return query select 'vat_included'::text, v_rate;
+    return;
+  end if;
+
+  if v_total_ref >= 100 and v_vat_val > 0 then
+    v_expected_incl := round((v_total_ref * v_rate) / (100.0 + v_rate), 2);
+    v_expected_excl := round(v_total_ref * (v_rate / 100.0), 2);
+    if abs(v_vat_val - v_expected_incl) <= 0.05 and abs(v_vat_val - v_expected_excl) > 1 then
+      return query select 'vat_included'::text, v_rate;
+      return;
+    end if;
+  end if;
+
+  return query select 'vat_excluded'::text, v_rate;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."resolve_po_effective_tax"("p_po_id" "uuid") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."stamp_item_update"() RETURNS "trigger"
@@ -840,7 +1349,8 @@ CREATE TABLE IF NOT EXISTS "public"."accounts_payable" (
     "alert_level" "text" DEFAULT 'normal'::"text",
     "created_at" timestamp with time zone DEFAULT "now"(),
     "credit_days" integer DEFAULT 30,
-    "updated_at" timestamp with time zone DEFAULT "now"()
+    "updated_at" timestamp with time zone DEFAULT "now"(),
+    "po_no" "text"
 );
 
 
@@ -902,7 +1412,8 @@ CREATE TABLE IF NOT EXISTS "public"."boqs" (
     "grand_total" numeric(15,2) DEFAULT 0,
     "notes" "text",
     "created_by" "uuid",
-    "created_at" timestamp with time zone DEFAULT "now"()
+    "created_at" timestamp with time zone DEFAULT "now"(),
+    "updated_at" timestamp with time zone DEFAULT "now"()
 );
 
 
@@ -1016,6 +1527,32 @@ CREATE TABLE IF NOT EXISTS "public"."contacts" (
 
 
 ALTER TABLE "public"."contacts" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."credit_notes" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "cn_no" "text" NOT NULL,
+    "invoice_id" "uuid",
+    "quotation_id" "uuid",
+    "customer_id" "uuid",
+    "contact_id" "uuid",
+    "project_id" "uuid",
+    "issue_date" "date" DEFAULT CURRENT_DATE NOT NULL,
+    "mode" "text" DEFAULT 'goods'::"text" NOT NULL,
+    "return_scope" "text" DEFAULT 'all'::"text" NOT NULL,
+    "reason" "text",
+    "refund_method" "text" DEFAULT 'ar'::"text" NOT NULL,
+    "subtotal" numeric(15,2) DEFAULT 0 NOT NULL,
+    "vat_rate" numeric(5,2) DEFAULT 7 NOT NULL,
+    "vat_amount" numeric(15,2) DEFAULT 0 NOT NULL,
+    "total_amount" numeric(15,2) DEFAULT 0 NOT NULL,
+    "journal_entry_id" "uuid",
+    "created_by" "uuid",
+    "created_at" timestamp with time zone DEFAULT "now"()
+);
+
+
+ALTER TABLE "public"."credit_notes" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."customers" (
@@ -1155,6 +1692,17 @@ CREATE TABLE IF NOT EXISTS "public"."goods_receipts" (
 ALTER TABLE "public"."goods_receipts" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."internal_expense_categories" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "label" "text" NOT NULL,
+    "account_code" "text" DEFAULT '5270-01'::"text" NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"()
+);
+
+
+ALTER TABLE "public"."internal_expense_categories" OWNER TO "postgres";
+
+
 CREATE SEQUENCE IF NOT EXISTS "public"."inventory_item_code_seq"
     START WITH 1
     INCREMENT BY 1
@@ -1225,6 +1773,7 @@ CREATE TABLE IF NOT EXISTS "public"."journal_entries" (
     "approved_by" "uuid",
     "approved_at" timestamp with time zone,
     "updated_at" timestamp with time zone DEFAULT "now"(),
+    CONSTRAINT "journal_entries_reference_type_check" CHECK (("reference_type" = ANY (ARRAY['INV'::"text", 'RC'::"text", 'RI'::"text", 'EXP'::"text", 'PAY'::"text", 'MANUAL'::"text", 'ISS'::"text", 'ADJ'::"text", 'PAY_PAYROLL'::"text"]))),
     CONSTRAINT "journal_entries_source_module_check" CHECK (("source_module" = ANY (ARRAY['manual'::"text", 'purchasing'::"text", 'store'::"text", 'hr'::"text"])))
 );
 
@@ -1295,11 +1844,53 @@ CREATE TABLE IF NOT EXISTS "public"."payment_transactions" (
     "cash_source_account" "text",
     "journal_entry_id" "uuid",
     "notes" "text",
-    "created_at" timestamp with time zone DEFAULT "now"()
+    "created_at" timestamp with time zone DEFAULT "now"(),
+    "payment_method" "text",
+    "amount" numeric(15,2),
+    "vendor_bank_account_no" "text",
+    "vendor_promptpay" "text",
+    "cash_source" "text",
+    "wht_rate" numeric(5,2) DEFAULT 0,
+    "wht_amount" numeric(15,2) DEFAULT 0,
+    "wht_form_type" "text",
+    "tax_base_amount" numeric(15,2) DEFAULT 0,
+    "is_pre_receipt_deposit" boolean DEFAULT false
 );
 
 
 ALTER TABLE "public"."payment_transactions" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."payroll_entries" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "run_code" "text" NOT NULL,
+    "pay_period_start" "date" NOT NULL,
+    "pay_period_end" "date" NOT NULL,
+    "pay_date" "date" NOT NULL,
+    "emp_id" "uuid",
+    "emp_name" "text",
+    "department" "text",
+    "project_id" "uuid",
+    "base_salary" numeric(14,2) DEFAULT 0 NOT NULL,
+    "ot_hours" numeric(8,2) DEFAULT 0 NOT NULL,
+    "ot_rate" numeric(14,2) DEFAULT 0 NOT NULL,
+    "ot_amount" numeric(14,2) GENERATED ALWAYS AS (("ot_hours" * "ot_rate")) STORED,
+    "ssf_employee" numeric(14,2) DEFAULT 0 NOT NULL,
+    "ssf_employer" numeric(14,2) DEFAULT 0 NOT NULL,
+    "wht_amount" numeric(14,2) DEFAULT 0 NOT NULL,
+    "net_pay" numeric(14,2) DEFAULT 0 NOT NULL,
+    "gross_pay" numeric(14,2) DEFAULT 0 NOT NULL,
+    "status" "text" DEFAULT 'draft'::"text" NOT NULL,
+    "expense_id" "uuid",
+    "journal_entry_id" "uuid",
+    "notes" "text",
+    "created_at" timestamp with time zone DEFAULT "now"(),
+    "updated_at" timestamp with time zone DEFAULT "now"(),
+    CONSTRAINT "payroll_entries_status_check" CHECK (("status" = ANY (ARRAY['draft'::"text", 'approved'::"text", 'paid'::"text", 'cancelled'::"text"])))
+);
+
+
+ALTER TABLE "public"."payroll_entries" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."profiles" (
@@ -1436,6 +2027,8 @@ CREATE TABLE IF NOT EXISTS "public"."purchase_orders" (
     "custom_vendor_name" "text",
     "grand_total" numeric(15,2) DEFAULT 0,
     "has_deposit" boolean DEFAULT false,
+    "quotation_id" "uuid",
+    "sales_quotation_no" "text",
     CONSTRAINT "purchase_orders_status_check" CHECK (("status" = ANY (ARRAY['open'::"text", 'partial'::"text", 'received'::"text", 'cancelled'::"text"])))
 );
 
@@ -1484,6 +2077,8 @@ CREATE TABLE IF NOT EXISTS "public"."purchase_requisitions" (
     "customer_name" "text",
     "custom_project_name" "text",
     "suggested_vendor" "text",
+    "quotation_id" "uuid",
+    "sales_quotation_no" "text",
     CONSTRAINT "purchase_requisitions_status_check" CHECK (("status" = ANY (ARRAY['pending'::"text", 'ordered'::"text", 'cancelled'::"text"])))
 );
 
@@ -1564,12 +2159,12 @@ CREATE TABLE IF NOT EXISTS "public"."quotations" (
     "issued_by" "uuid",
     "issued_by_name" "text",
     "issued_at" timestamp with time zone,
-    CONSTRAINT "quotations_status_check" CHECK (("status" = ANY (ARRAY['draft'::"text", 'sent'::"text", 'approved'::"text", 'rejected'::"text", 'expired'::"text"]))),
-    CONSTRAINT "quotations_type_check" CHECK (("type" = ANY (ARRAY['project'::"text", 'product'::"text"]))),
-    CONSTRAINT "quotations_markup_percent_check" CHECK (("markup_percent" >= (0)::numeric)),
     CONSTRAINT "quotations_discount_mode_check" CHECK (("discount_mode" = ANY (ARRAY['none'::"text", 'whole_bill'::"text", 'per_item'::"text"]))),
     CONSTRAINT "quotations_header_discount_type_check" CHECK (("header_discount_type" = ANY (ARRAY['amount'::"text", 'percent'::"text"]))),
-    CONSTRAINT "quotations_header_discount_value_check" CHECK (("header_discount_value" >= (0)::numeric))
+    CONSTRAINT "quotations_header_discount_value_check" CHECK (("header_discount_value" >= (0)::numeric)),
+    CONSTRAINT "quotations_markup_percent_check" CHECK (("markup_percent" >= (0)::numeric)),
+    CONSTRAINT "quotations_status_check" CHECK (("status" = ANY (ARRAY['draft'::"text", 'sent'::"text", 'approved'::"text", 'rejected'::"text", 'expired'::"text"]))),
+    CONSTRAINT "quotations_type_check" CHECK (("type" = ANY (ARRAY['project'::"text", 'product'::"text"])))
 );
 
 
@@ -1867,6 +2462,16 @@ ALTER TABLE ONLY "public"."contacts"
 
 
 
+ALTER TABLE ONLY "public"."credit_notes"
+    ADD CONSTRAINT "credit_notes_cn_no_key" UNIQUE ("cn_no");
+
+
+
+ALTER TABLE ONLY "public"."credit_notes"
+    ADD CONSTRAINT "credit_notes_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."customers"
     ADD CONSTRAINT "customers_customer_code_key" UNIQUE ("customer_code");
 
@@ -1924,6 +2529,16 @@ ALTER TABLE ONLY "public"."goods_receipts"
 
 ALTER TABLE ONLY "public"."goods_receipts"
     ADD CONSTRAINT "goods_receipts_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."internal_expense_categories"
+    ADD CONSTRAINT "internal_expense_categories_label_key" UNIQUE ("label");
+
+
+
+ALTER TABLE ONLY "public"."internal_expense_categories"
+    ADD CONSTRAINT "internal_expense_categories_pkey" PRIMARY KEY ("id");
 
 
 
@@ -1989,6 +2604,11 @@ ALTER TABLE ONLY "public"."payment_transactions"
 
 ALTER TABLE ONLY "public"."payment_transactions"
     ADD CONSTRAINT "payment_transactions_transaction_no_key" UNIQUE ("transaction_no");
+
+
+
+ALTER TABLE ONLY "public"."payroll_entries"
+    ADD CONSTRAINT "payroll_entries_pkey" PRIMARY KEY ("id");
 
 
 
@@ -2131,6 +2751,14 @@ CREATE INDEX "goods_receipts_po_id_idx" ON "public"."goods_receipts" USING "btre
 
 
 
+CREATE INDEX "idx_credit_notes_invoice_id" ON "public"."credit_notes" USING "btree" ("invoice_id");
+
+
+
+CREATE INDEX "idx_credit_notes_issue_date" ON "public"."credit_notes" USING "btree" ("issue_date" DESC);
+
+
+
 CREATE INDEX "idx_journal_entries_date" ON "public"."journal_entries" USING "btree" ("entry_date" DESC);
 
 
@@ -2155,6 +2783,30 @@ CREATE INDEX "idx_journal_lines_entry" ON "public"."journal_entry_lines" USING "
 
 
 
+CREATE INDEX "idx_purchase_orders_quotation_id" ON "public"."purchase_orders" USING "btree" ("quotation_id");
+
+
+
+CREATE INDEX "idx_purchase_orders_sales_quotation_no" ON "public"."purchase_orders" USING "btree" ("sales_quotation_no");
+
+
+
+CREATE INDEX "idx_purchase_requisitions_quotation_id" ON "public"."purchase_requisitions" USING "btree" ("quotation_id");
+
+
+
+CREATE INDEX "idx_quotations_boq_id" ON "public"."quotations" USING "btree" ("boq_id");
+
+
+
+CREATE INDEX "idx_quotations_project_id" ON "public"."quotations" USING "btree" ("project_id");
+
+
+
+CREATE INDEX "idx_quotations_type" ON "public"."quotations" USING "btree" ("type");
+
+
+
 CREATE INDEX "idx_tax_records_doc" ON "public"."tax_records" USING "btree" ("document_no");
 
 
@@ -2164,6 +2816,22 @@ CREATE INDEX "idx_tax_records_period" ON "public"."tax_records" USING "btree" ("
 
 
 CREATE UNIQUE INDEX "inventory_items_name_unique" ON "public"."inventory_items" USING "btree" ("lower"("item_name"));
+
+
+
+CREATE INDEX "payroll_entries_emp_id_idx" ON "public"."payroll_entries" USING "btree" ("emp_id");
+
+
+
+CREATE INDEX "payroll_entries_project_id_idx" ON "public"."payroll_entries" USING "btree" ("project_id");
+
+
+
+CREATE INDEX "payroll_entries_run_code_idx" ON "public"."payroll_entries" USING "btree" ("run_code");
+
+
+
+CREATE INDEX "payroll_entries_status_idx" ON "public"."payroll_entries" USING "btree" ("status");
 
 
 
@@ -2183,10 +2851,6 @@ CREATE INDEX "purchase_requisition_items_pr_id_idx" ON "public"."purchase_requis
 
 
 
-CREATE INDEX "idx_quotations_type" ON "public"."quotations" USING "btree" ("type");
-
-
-
 CREATE INDEX "stock_issue_items_issue_id_idx" ON "public"."stock_issue_items" USING "btree" ("issue_id");
 
 
@@ -2196,6 +2860,10 @@ CREATE INDEX "stock_lots_item_id_received_date_created_at_idx" ON "public"."stoc
 
 
 CREATE OR REPLACE TRIGGER "inventory_items_stamp" BEFORE UPDATE ON "public"."inventory_items" FOR EACH ROW EXECUTE FUNCTION "public"."stamp_item_update"();
+
+
+
+CREATE OR REPLACE TRIGGER "trg_goods_receipt_items_accounting" AFTER INSERT OR DELETE OR UPDATE ON "public"."goods_receipt_items" FOR EACH ROW EXECUTE FUNCTION "public"."on_goods_receipt_items_accounting"();
 
 
 
@@ -2239,6 +2907,41 @@ ALTER TABLE ONLY "public"."contact_attachments"
 
 ALTER TABLE ONLY "public"."contact_bank_accounts"
     ADD CONSTRAINT "contact_bank_accounts_contact_id_fkey" FOREIGN KEY ("contact_id") REFERENCES "public"."contacts"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."credit_notes"
+    ADD CONSTRAINT "credit_notes_contact_id_fkey" FOREIGN KEY ("contact_id") REFERENCES "public"."contacts"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."credit_notes"
+    ADD CONSTRAINT "credit_notes_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "public"."profiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."credit_notes"
+    ADD CONSTRAINT "credit_notes_customer_id_fkey" FOREIGN KEY ("customer_id") REFERENCES "public"."customers"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."credit_notes"
+    ADD CONSTRAINT "credit_notes_invoice_id_fkey" FOREIGN KEY ("invoice_id") REFERENCES "public"."sales_invoices"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."credit_notes"
+    ADD CONSTRAINT "credit_notes_journal_entry_id_fkey" FOREIGN KEY ("journal_entry_id") REFERENCES "public"."journal_entries"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."credit_notes"
+    ADD CONSTRAINT "credit_notes_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."credit_notes"
+    ADD CONSTRAINT "credit_notes_quotation_id_fkey" FOREIGN KEY ("quotation_id") REFERENCES "public"."quotations"("id") ON DELETE SET NULL;
 
 
 
@@ -2342,6 +3045,26 @@ ALTER TABLE ONLY "public"."payment_transactions"
 
 
 
+ALTER TABLE ONLY "public"."payroll_entries"
+    ADD CONSTRAINT "payroll_entries_emp_id_fkey" FOREIGN KEY ("emp_id") REFERENCES "public"."employees"("id");
+
+
+
+ALTER TABLE ONLY "public"."payroll_entries"
+    ADD CONSTRAINT "payroll_entries_expense_id_fkey" FOREIGN KEY ("expense_id") REFERENCES "public"."expenses"("id");
+
+
+
+ALTER TABLE ONLY "public"."payroll_entries"
+    ADD CONSTRAINT "payroll_entries_journal_entry_id_fkey" FOREIGN KEY ("journal_entry_id") REFERENCES "public"."journal_entries"("id");
+
+
+
+ALTER TABLE ONLY "public"."payroll_entries"
+    ADD CONSTRAINT "payroll_entries_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id");
+
+
+
 ALTER TABLE ONLY "public"."profiles"
     ADD CONSTRAINT "profiles_id_fkey" FOREIGN KEY ("id") REFERENCES "auth"."users"("id") ON DELETE CASCADE;
 
@@ -2383,6 +3106,11 @@ ALTER TABLE ONLY "public"."purchase_orders"
 
 
 ALTER TABLE ONLY "public"."purchase_orders"
+    ADD CONSTRAINT "purchase_orders_quotation_id_fkey" FOREIGN KEY ("quotation_id") REFERENCES "public"."quotations"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."purchase_orders"
     ADD CONSTRAINT "purchase_orders_updated_by_fkey" FOREIGN KEY ("updated_by") REFERENCES "public"."profiles"("id");
 
 
@@ -2408,6 +3136,11 @@ ALTER TABLE ONLY "public"."purchase_requisitions"
 
 
 ALTER TABLE ONLY "public"."purchase_requisitions"
+    ADD CONSTRAINT "purchase_requisitions_quotation_id_fkey" FOREIGN KEY ("quotation_id") REFERENCES "public"."quotations"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."purchase_requisitions"
     ADD CONSTRAINT "purchase_requisitions_requested_by_fkey" FOREIGN KEY ("requested_by") REFERENCES "public"."profiles"("id");
 
 
@@ -2428,17 +3161,22 @@ ALTER TABLE ONLY "public"."quotation_items"
 
 
 ALTER TABLE ONLY "public"."quotations"
+    ADD CONSTRAINT "quotations_boq_id_fkey" FOREIGN KEY ("boq_id") REFERENCES "public"."boqs"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."quotations"
     ADD CONSTRAINT "quotations_customer_id_fkey" FOREIGN KEY ("customer_id") REFERENCES "public"."customers"("id");
 
 
 
 ALTER TABLE ONLY "public"."quotations"
-    ADD CONSTRAINT "quotations_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id");
+    ADD CONSTRAINT "quotations_issued_by_fkey" FOREIGN KEY ("issued_by") REFERENCES "public"."profiles"("id") ON DELETE SET NULL;
 
 
 
 ALTER TABLE ONLY "public"."quotations"
-    ADD CONSTRAINT "quotations_issued_by_fkey" FOREIGN KEY ("issued_by") REFERENCES "public"."profiles"("id") ON DELETE SET NULL;
+    ADD CONSTRAINT "quotations_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id");
 
 
 
@@ -2535,7 +3273,7 @@ ALTER TABLE ONLY "public"."tax_records"
 ALTER TABLE "public"."accounts_payable" ENABLE ROW LEVEL SECURITY;
 
 
-CREATE POLICY "accounts_payable_allow_all" ON "public"."accounts_payable" USING (true) WITH CHECK (true);
+CREATE POLICY "accounts_payable_role_policy" ON "public"."accounts_payable" TO "authenticated" USING (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'accounting'::"text", 'management'::"text", 'purchasing'::"text"]))) WITH CHECK (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'accounting'::"text", 'management'::"text", 'purchasing'::"text"])));
 
 
 
@@ -2551,10 +3289,6 @@ CREATE POLICY "allow_all_goods_receipts" ON "public"."goods_receipts" USING (tru
 
 
 
-CREATE POLICY "allow_all_inventory_items" ON "public"."inventory_items" USING (true) WITH CHECK (true);
-
-
-
 CREATE POLICY "allow_all_inventory_stock" ON "public"."inventory_stock" USING (true) WITH CHECK (true);
 
 
@@ -2563,15 +3297,7 @@ CREATE POLICY "allow_all_item_categories" ON "public"."item_categories" USING (t
 
 
 
-CREATE POLICY "allow_all_payment_transactions" ON "public"."payment_transactions" USING (true) WITH CHECK (true);
-
-
-
 CREATE POLICY "allow_all_purchase_order_items" ON "public"."purchase_order_items" USING (true) WITH CHECK (true);
-
-
-
-CREATE POLICY "allow_all_purchase_orders" ON "public"."purchase_orders" USING (true) WITH CHECK (true);
 
 
 
@@ -2579,15 +3305,7 @@ CREATE POLICY "allow_all_purchase_requisition_items" ON "public"."purchase_requi
 
 
 
-CREATE POLICY "allow_all_purchase_requisitions" ON "public"."purchase_requisitions" USING (true) WITH CHECK (true);
-
-
-
 CREATE POLICY "allow_all_quotation_items" ON "public"."quotation_items" USING (true) WITH CHECK (true);
-
-
-
-CREATE POLICY "allow_all_quotations" ON "public"."quotations" USING (true) WITH CHECK (true);
 
 
 
@@ -2617,7 +3335,15 @@ CREATE POLICY "attendance_records_allow_all" ON "public"."attendance_records" US
 ALTER TABLE "public"."boq_items" ENABLE ROW LEVEL SECURITY;
 
 
+CREATE POLICY "boq_items_allow_all" ON "public"."boq_items" USING (true) WITH CHECK (true);
+
+
+
 ALTER TABLE "public"."boqs" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "boqs_allow_all" ON "public"."boqs" USING (true) WITH CHECK (true);
+
 
 
 ALTER TABLE "public"."chart_of_accounts" ENABLE ROW LEVEL SECURITY;
@@ -2647,6 +3373,13 @@ CREATE POLICY "contacts_allow_all" ON "public"."contacts" USING (true) WITH CHEC
 
 
 
+ALTER TABLE "public"."credit_notes" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "credit_notes_role_policy" ON "public"."credit_notes" TO "authenticated" USING (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'accounting'::"text", 'management'::"text"]))) WITH CHECK (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'accounting'::"text", 'management'::"text"])));
+
+
+
 ALTER TABLE "public"."customers" ENABLE ROW LEVEL SECURITY;
 
 
@@ -2664,14 +3397,14 @@ CREATE POLICY "doc_sequences_allow_all" ON "public"."doc_sequences" USING (true)
 ALTER TABLE "public"."employees" ENABLE ROW LEVEL SECURITY;
 
 
-CREATE POLICY "employees_allow_all" ON "public"."employees" USING (true) WITH CHECK (true);
+CREATE POLICY "employees_role_policy" ON "public"."employees" TO "authenticated" USING (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'hr'::"text", 'management'::"text"]))) WITH CHECK (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'hr'::"text", 'management'::"text"])));
 
 
 
 ALTER TABLE "public"."expenses" ENABLE ROW LEVEL SECURITY;
 
 
-CREATE POLICY "expenses_allow_all" ON "public"."expenses" USING (true) WITH CHECK (true);
+CREATE POLICY "expenses_role_policy" ON "public"."expenses" TO "authenticated" USING (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'accounting'::"text", 'management'::"text"]))) WITH CHECK (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'accounting'::"text", 'management'::"text"])));
 
 
 
@@ -2696,10 +3429,21 @@ CREATE POLICY "goods_receipts_allow_all" ON "public"."goods_receipts" USING (tru
 
 
 
+ALTER TABLE "public"."internal_expense_categories" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "internal_expense_categories_role_policy" ON "public"."internal_expense_categories" TO "authenticated" USING (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'accounting'::"text", 'management'::"text"]))) WITH CHECK (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'accounting'::"text", 'management'::"text"])));
+
+
+
 ALTER TABLE "public"."inventory_items" ENABLE ROW LEVEL SECURITY;
 
 
 CREATE POLICY "inventory_items_allow_all" ON "public"."inventory_items" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "inventory_items_role_policy" ON "public"."inventory_items" TO "authenticated" USING (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'management'::"text", 'accounting'::"text", 'purchasing'::"text", 'store'::"text"]))) WITH CHECK (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'management'::"text", 'purchasing'::"text", 'store'::"text"])));
 
 
 
@@ -2720,7 +3464,11 @@ CREATE POLICY "item_categories_allow_all" ON "public"."item_categories" USING (t
 ALTER TABLE "public"."journal_entries" ENABLE ROW LEVEL SECURITY;
 
 
-CREATE POLICY "journal_entries_allow_all" ON "public"."journal_entries" USING (true) WITH CHECK (true);
+CREATE POLICY "journal_entries_auth_read" ON "public"."journal_entries" FOR SELECT TO "authenticated" USING (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'accounting'::"text", 'management'::"text", 'purchasing'::"text", 'store'::"text"])));
+
+
+
+CREATE POLICY "journal_entries_auth_write" ON "public"."journal_entries" TO "authenticated" USING (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'accounting'::"text", 'management'::"text", 'purchasing'::"text", 'store'::"text"]))) WITH CHECK (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'accounting'::"text", 'management'::"text", 'purchasing'::"text", 'store'::"text"])));
 
 
 
@@ -2742,6 +3490,17 @@ ALTER TABLE "public"."payment_transactions" ENABLE ROW LEVEL SECURITY;
 
 
 CREATE POLICY "payment_transactions_allow_all" ON "public"."payment_transactions" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "payment_transactions_role_policy" ON "public"."payment_transactions" TO "authenticated" USING (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'accounting'::"text", 'management'::"text"]))) WITH CHECK (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'accounting'::"text", 'management'::"text"])));
+
+
+
+ALTER TABLE "public"."payroll_entries" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "payroll_entries_all" ON "public"."payroll_entries" USING (("auth"."role"() = 'authenticated'::"text"));
 
 
 
@@ -2787,6 +3546,10 @@ CREATE POLICY "purchase_orders_allow_all" ON "public"."purchase_orders" USING (t
 
 
 
+CREATE POLICY "purchase_orders_role_policy" ON "public"."purchase_orders" TO "authenticated" USING (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'management'::"text", 'accounting'::"text", 'purchasing'::"text", 'store'::"text"]))) WITH CHECK (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'management'::"text", 'accounting'::"text", 'purchasing'::"text", 'store'::"text"])));
+
+
+
 ALTER TABLE "public"."purchase_requisition_items" ENABLE ROW LEVEL SECURITY;
 
 
@@ -2801,6 +3564,10 @@ CREATE POLICY "purchase_requisitions_allow_all" ON "public"."purchase_requisitio
 
 
 
+CREATE POLICY "purchase_requisitions_role_policy" ON "public"."purchase_requisitions" TO "authenticated" USING (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'management'::"text", 'accounting'::"text", 'purchasing'::"text", 'store'::"text"]))) WITH CHECK (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'management'::"text", 'accounting'::"text", 'purchasing'::"text", 'store'::"text"])));
+
+
+
 ALTER TABLE "public"."quotation_items" ENABLE ROW LEVEL SECURITY;
 
 
@@ -2812,6 +3579,10 @@ ALTER TABLE "public"."quotations" ENABLE ROW LEVEL SECURITY;
 
 
 CREATE POLICY "quotations_allow_all" ON "public"."quotations" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "quotations_role_policy" ON "public"."quotations" TO "authenticated" USING (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'management'::"text", 'accounting'::"text", 'purchasing'::"text", 'store'::"text"]))) WITH CHECK (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'management'::"text", 'accounting'::"text", 'purchasing'::"text", 'store'::"text"])));
 
 
 
@@ -2892,10 +3663,6 @@ CREATE POLICY "read_issue_items" ON "public"."stock_issue_items" FOR SELECT USIN
 
 
 CREATE POLICY "read_issues" ON "public"."stock_issues" FOR SELECT USING (("public"."get_my_role"() = ANY (ARRAY['admin'::"text", 'store'::"text", 'purchasing'::"text", 'management'::"text", 'accounting'::"text"])));
-
-
-
-CREATE POLICY "read_journal" ON "public"."journal_entries" FOR SELECT USING (true);
 
 
 
@@ -3072,10 +3839,6 @@ CREATE POLICY "write_expenses" ON "public"."expenses" USING (true) WITH CHECK (t
 
 
 CREATE POLICY "write_fleet" ON "public"."fleet_card_expenses" USING (true) WITH CHECK (true);
-
-
-
-CREATE POLICY "write_journal" ON "public"."journal_entries" USING (true) WITH CHECK (true);
 
 
 
@@ -3328,6 +4091,12 @@ GRANT ALL ON FUNCTION "public"."confirm_stock_issue"("p_project_id" "uuid", "p_i
 
 
 
+GRANT ALL ON FUNCTION "public"."consume_stock_lots_fifo"("p_item_id" "uuid", "p_qty" numeric) TO "anon";
+GRANT ALL ON FUNCTION "public"."consume_stock_lots_fifo"("p_item_id" "uuid", "p_qty" numeric) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."consume_stock_lots_fifo"("p_item_id" "uuid", "p_qty" numeric) TO "service_role";
+
+
+
 GRANT ALL ON FUNCTION "public"."create_purchase_order"("p_pr_id" "uuid", "p_project_id" "uuid", "p_vendor_id" "uuid", "p_items" "jsonb") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."create_purchase_order"("p_pr_id" "uuid", "p_project_id" "uuid", "p_vendor_id" "uuid", "p_items" "jsonb") TO "service_role";
 GRANT ALL ON FUNCTION "public"."create_purchase_order"("p_pr_id" "uuid", "p_project_id" "uuid", "p_vendor_id" "uuid", "p_items" "jsonb") TO "anon";
@@ -3394,9 +4163,27 @@ GRANT ALL ON FUNCTION "public"."next_doc_no"("p_prefix" "text") TO "service_role
 
 
 
+GRANT ALL ON FUNCTION "public"."on_goods_receipt_items_accounting"() TO "anon";
+GRANT ALL ON FUNCTION "public"."on_goods_receipt_items_accounting"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."on_goods_receipt_items_accounting"() TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."post_goods_receipt_accounting_and_ap"("p_grn_id" "uuid") TO "anon";
+GRANT ALL ON FUNCTION "public"."post_goods_receipt_accounting_and_ap"("p_grn_id" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."post_goods_receipt_accounting_and_ap"("p_grn_id" "uuid") TO "service_role";
+
+
+
 GRANT ALL ON FUNCTION "public"."prevent_modifying_approved_journal_lines"() TO "anon";
 GRANT ALL ON FUNCTION "public"."prevent_modifying_approved_journal_lines"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."prevent_modifying_approved_journal_lines"() TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."resolve_po_effective_tax"("p_po_id" "uuid") TO "anon";
+GRANT ALL ON FUNCTION "public"."resolve_po_effective_tax"("p_po_id" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."resolve_po_effective_tax"("p_po_id" "uuid") TO "service_role";
 
 
 
@@ -3493,6 +4280,12 @@ GRANT ALL ON TABLE "public"."contacts" TO "service_role";
 
 
 
+GRANT ALL ON TABLE "public"."credit_notes" TO "anon";
+GRANT ALL ON TABLE "public"."credit_notes" TO "authenticated";
+GRANT ALL ON TABLE "public"."credit_notes" TO "service_role";
+
+
+
 GRANT ALL ON TABLE "public"."customers" TO "anon";
 GRANT ALL ON TABLE "public"."customers" TO "authenticated";
 GRANT ALL ON TABLE "public"."customers" TO "service_role";
@@ -3534,6 +4327,12 @@ GRANT ALL ON TABLE "public"."goods_receipts" TO "anon";
 GRANT ALL ON TABLE "public"."goods_receipts" TO "authenticated";
 GRANT ALL ON TABLE "public"."goods_receipts" TO "service_role";
 GRANT ALL ON TABLE "public"."goods_receipts" TO PUBLIC;
+
+
+
+GRANT ALL ON TABLE "public"."internal_expense_categories" TO "anon";
+GRANT ALL ON TABLE "public"."internal_expense_categories" TO "authenticated";
+GRANT ALL ON TABLE "public"."internal_expense_categories" TO "service_role";
 
 
 
@@ -3606,6 +4405,12 @@ GRANT ALL ON TABLE "public"."leave_requests" TO "service_role";
 GRANT ALL ON TABLE "public"."payment_transactions" TO "anon";
 GRANT ALL ON TABLE "public"."payment_transactions" TO "authenticated";
 GRANT ALL ON TABLE "public"."payment_transactions" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."payroll_entries" TO "anon";
+GRANT ALL ON TABLE "public"."payroll_entries" TO "authenticated";
+GRANT ALL ON TABLE "public"."payroll_entries" TO "service_role";
 
 
 
