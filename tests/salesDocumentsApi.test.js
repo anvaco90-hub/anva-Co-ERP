@@ -64,9 +64,10 @@ describe('createBillingForInstallment', () => {
     assert.equal(r.billing.id, 'b1')
   })
 
-  it('reuses active legacy BL (null installment_seq) for seq 1', async () => {
+  it('reuses active legacy BL (null installment_seq) for seq 1, skipping other active seqs', async () => {
+    const other = { id: 'seq2', status: 'รอเก็บเงิน', installment_seq: 2, is_legacy: false }
     const legacy = { id: 'old', status: 'รอเก็บเงิน', installment_seq: null, is_legacy: true }
-    const c = fakeClient({ sales_invoices: { data: [legacy], error: null } })
+    const c = fakeClient({ sales_invoices: { data: [other, legacy], error: null } })
     const r = await createBillingForInstallment(
       { quotation, installment: { seq: 1, label: 'x', amount: 1070 }, issueDate: '2026-12-01' },
       c
@@ -74,6 +75,19 @@ describe('createBillingForInstallment', () => {
     assert.equal(r.created, false)
     assert.equal(r.billing.id, 'old')
     assert.ok(!c.calls.some((x) => x.table === 'sales_invoices' && x.inserted))
+  })
+
+  it('creates a new BL for seq 2 when the only active row is legacy', async () => {
+    const legacy = { id: 'old', status: 'รอเก็บเงิน', installment_seq: null, is_legacy: true }
+    const c = fakeClient({
+      sales_invoices: { data: [legacy], error: null },
+      rpc: { next_monthly_doc_no: { data: 'BL2026120002', error: null } },
+    })
+    const r = await createBillingForInstallment(
+      { quotation, installment: { seq: 2, label: 'x', amount: 535 }, issueDate: '2026-12-01' },
+      c
+    )
+    assert.equal(r.created, true)
   })
 
   it('does not strip vat_point when DB reports it missing', async () => {
