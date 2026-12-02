@@ -82,10 +82,15 @@ export async function createBillingForInstallment(
     .from('sales_invoices')
     .select('*')
     .eq('quotation_id', quotation.id)
-    .eq('installment_seq', installment.seq)
     .order('created_at', { ascending: false })
 
-  const activeExisting = (existingList || []).find((b) => !isCancelledStatus(b.status))
+  // seq 1 also adopts an active legacy BL (installment_seq null) so legacy QTs are not double-billed
+  const activeExisting = (existingList || []).find(
+    (b) =>
+      !isCancelledStatus(b.status) &&
+      (b.installment_seq === installment.seq ||
+        (installment.seq === 1 && (b.installment_seq == null || b.is_legacy)))
+  )
   if (activeExisting) return { billing: activeExisting, created: false }
 
   const { customerId, contactId } = await resolveBillingParties(quotation, client)
@@ -134,7 +139,9 @@ export async function createBillingForInstallment(
     const colMatch =
       msg.match(/column "(.*?)" of relation "sales_invoices" does not exist/i) ||
       msg.match(/Could not find the '(.*?)' column of 'sales_invoices'/i)
-    if (colMatch && colMatch[1]) {
+    // never strip columns that decide VAT posting; a missing migration must fail loudly
+    const PROTECTED = ['vat_point', 'installment_seq', 'installment_id', 'is_legacy']
+    if (colMatch && colMatch[1] && !PROTECTED.includes(colMatch[1])) {
       delete activePayload[colMatch[1]]
       continue
     }
@@ -239,7 +246,11 @@ export async function fetchDocChain(docType, docId, client = defaultSupabase) {
 }
 
 export async function saveInstallmentPlan(quotationId, { plan, rows = [], vatPoint }, client = defaultSupabase) {
-  const { data: billings } = await client.from('sales_invoices').select('id, status').eq('quotation_id', quotationId)
+  const { data: billings, error: billErr } = await client
+    .from('sales_invoices')
+    .select('id, status')
+    .eq('quotation_id', quotationId)
+  if (billErr) throw billErr
   if (isQuotationBillingLocked(billings || [])) throw new Error('มีใบวางบิลแล้ว แก้แผนงวดไม่ได้')
 
   const [quotation] = unwrap(await client.from('quotations').select('*').eq('id', quotationId)) || []

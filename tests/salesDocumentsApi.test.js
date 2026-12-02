@@ -64,6 +64,37 @@ describe('createBillingForInstallment', () => {
     assert.equal(r.billing.id, 'b1')
   })
 
+  it('reuses active legacy BL (null installment_seq) for seq 1', async () => {
+    const legacy = { id: 'old', status: 'รอเก็บเงิน', installment_seq: null, is_legacy: true }
+    const c = fakeClient({ sales_invoices: { data: [legacy], error: null } })
+    const r = await createBillingForInstallment(
+      { quotation, installment: { seq: 1, label: 'x', amount: 1070 }, issueDate: '2026-12-01' },
+      c
+    )
+    assert.equal(r.created, false)
+    assert.equal(r.billing.id, 'old')
+    assert.ok(!c.calls.some((x) => x.table === 'sales_invoices' && x.inserted))
+  })
+
+  it('does not strip vat_point when DB reports it missing', async () => {
+    const c = fakeClient({ rpc: { next_monthly_doc_no: { data: 'BL2026120001', error: null } } })
+    const orig = c.from
+    c.from = (t) => {
+      const b = orig(t)
+      if (t === 'sales_invoices') {
+        const ins = b.insert
+        b.insert = (v) => (ins(v), {
+          select: () => ({ single: () => Promise.resolve({ data: null, error: { message: `Could not find the 'vat_point' column of 'sales_invoices'` } }) }),
+        })
+      }
+      return b
+    }
+    await assert.rejects(
+      createBillingForInstallment({ quotation, installment: { seq: 1, label: 'x', amount: 1070 }, issueDate: '2026-12-01' }, c),
+      /vat_point/
+    )
+  })
+
   it('creates new BL with vat_point, installment_seq and RPC doc number', async () => {
     const c = fakeClient({ rpc: { next_monthly_doc_no: { data: 'BL2026120001', error: null } } })
     const r = await createBillingForInstallment(
@@ -91,6 +122,11 @@ describe('saveInstallmentPlan', () => {
       saveInstallmentPlan('q1', { plan: 'single', rows: [], vatPoint: 'bl' }, c),
       /มีใบวางบิลแล้ว แก้แผนงวดไม่ได้/
     )
+  })
+
+  it('fails closed when billing lookup errors', async () => {
+    const c = fakeClient({ sales_invoices: { data: null, error: new Error('boom') } })
+    await assert.rejects(saveInstallmentPlan('q1', { plan: 'single', rows: [], vatPoint: 'bl' }, c), /boom/)
   })
 
   it('writes plan when unlocked', async () => {
