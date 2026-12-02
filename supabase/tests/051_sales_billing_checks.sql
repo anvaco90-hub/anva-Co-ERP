@@ -1,6 +1,6 @@
 -- Checks for migration 051 (sales billing posting + cascade cancel).
 -- Run whole file in the Supabase SQL editor. Seeds its own data and ends in ROLLBACK.
--- Needs only chart_of_accounts codes 1130-01, 2130-01, 2130-02, 1160-01, 4110-02, 4120-01, 1110-02.
+-- Needs only chart_of_accounts codes 1130-01, 2130-01, 2130-02, 1160-01, 4110-01, 4110-02, 4120-01, 1110-02.
 
 begin;
 
@@ -161,9 +161,8 @@ begin
   insert into sales_invoices (invoice_no, customer_id, issue_date, subtotal, vat_rate, vat_amount, total_amount,
                               remaining_amount, status, vat_point, is_legacy)
   values ('TEST-051-LEG-' || gen_random_uuid(), pg_temp.id('cust'), current_date, 20000, 7, 1400, 21400,
-          21400, 'รอเก็บเงิน', 'inv', true)
+          21400, 'ฉบับร่าง', 'inv', true)
   returning id into v_bl;
-  assert not exists (select 1 from journal_entries where reference_type = 'INV' and reference_id = v_bl), 'check6: trigger skips legacy';
   -- simulate the old posting: JV + OUTPUT_VAT tax record already made
   insert into journal_entries (entry_no, entry_date, reference_type, reference_id, description, accounting_status)
   values ('TEST-051-LEGJV-' || gen_random_uuid(), current_date, 'INV', v_bl, 'legacy', 'รอดำเนินการ')
@@ -171,6 +170,9 @@ begin
   insert into tax_records (tax_type, tax_month, tax_year, document_date, document_no, base_amount, vat_amount, status, journal_entry_id)
   values ('OUTPUT_VAT', extract(month from current_date)::int, extract(year from current_date)::int, current_date,
           'TEST-051-LEG', 20000, 1400, 'รอยื่นภาษี', v_old_jv);
+  -- legacy row that already has its JV: moving to รอเก็บเงิน is a no-op
+  update sales_invoices set status = 'รอเก็บเงิน' where id = v_bl;
+  assert (select count(*) from journal_entries where reference_type = 'INV' and reference_id = v_bl) = 1, 'check6: legacy with JV untouched';
 
   select count(*) into v_tax_before from tax_records;
   v_inv := public.create_tax_receipt(v_bl, current_date, current_date, '1110-02', 0, '["slip.jpg"]'::jsonb, null);
@@ -191,6 +193,7 @@ begin
   values (v_no, pg_temp.id('qt2'), pg_temp.id('cust'), 1, current_date,
           10000, 7, 700, 10700, 10700, 'รอเก็บเงิน', 'bl', false)
   returning id into v_bl;
+  insert into _ids values ('blb', v_bl);
   select id into strict v_jv from journal_entries where reference_type = 'INV' and reference_id = v_bl;
   assert pg_temp.jv_amt(v_jv, '1130-01', 'dr') = 10700, 'check7: Dr AR';
   assert pg_temp.jv_amt(v_jv, '4120-01', 'cr') = 10000, 'check7: Cr 4120-01 (product)';
@@ -200,6 +203,7 @@ begin
             and document_no = v_no and document_date = current_date and vat_amount = 700) = 1, 'check7: BL tax record';
 
   v_inv := public.create_tax_receipt(v_bl, current_date, current_date, '1110-02', 0, '["slip.jpg"]'::jsonb, null);
+  insert into _ids values ('invb', v_inv.id);
   assert not exists (select 1 from journal_entry_lines l join chart_of_accounts a on a.id = l.account_id
                      where l.journal_entry_id = v_inv.journal_entry_id and a.account_code in ('2130-01', '2130-02')), 'check7: INV no VAT lines';
   assert not exists (select 1 from tax_records where journal_entry_id = v_inv.journal_entry_id), 'check7: INV no tax_records';
@@ -221,6 +225,109 @@ begin
     raise exception 'check8: expected slip error';
   exception when others then
     assert sqlerrm = 'ต้องแนบสลิปอย่างน้อย 1 ไฟล์', 'check8: wrong error: ' || sqlerrm;
+  end;
+end $$;
+
+-- 9. CN cancel restores the BL sub-ledger (undoes createCreditNote's remaining/status change)
+do $$
+declare v_cn uuid; v_cn_no text; v_jv uuid; v_bl uuid; v_cn2 uuid; v_cn2_no text;
+begin
+  -- 9a. CN on an INV-flow BL (BLB from check 7): simulate createCreditNote (approved JV, negative tax record, BL changes)
+  v_cn_no := 'TEST-051-CN1-' || gen_random_uuid();
+  insert into journal_entries (entry_no, entry_date, reference_type, reference_id, description, accounting_status)
+  values ('TEST-051-CNJV-' || gen_random_uuid(), current_date, 'MANUAL', pg_temp.id('blb'), 'cn', 'รอดำเนินการ')
+  returning id into v_jv;
+  insert into journal_entry_lines (journal_entry_id, account_id, debit, credit)
+  select v_jv, id, 10000, 0 from chart_of_accounts where account_code = '4120-01'
+  union all select v_jv, id, 700, 0 from chart_of_accounts where account_code = '2130-01'
+  union all select v_jv, id, 0, 10700 from chart_of_accounts where account_code = '1110-02';
+  update journal_entries set accounting_status = 'อนุมัติแล้ว' where id = v_jv;
+  insert into tax_records (tax_type, tax_month, tax_year, document_date, document_no, base_amount, vat_amount, status, journal_entry_id)
+  values ('OUTPUT_VAT', extract(month from current_date)::int, extract(year from current_date)::int, current_date,
+          v_cn_no, -10000, -700, 'รอยื่นภาษี', v_jv);
+  insert into credit_notes (cn_no, invoice_id, tax_receipt_id, customer_id, subtotal, vat_amount, total_amount, refund_method, journal_entry_id)
+  values (v_cn_no, pg_temp.id('blb'), pg_temp.id('invb'), pg_temp.id('cust'), 10000, 700, 10700, 'bank', v_jv)
+  returning id into v_cn;
+  update sales_invoices set remaining_amount = 0, status = 'ลดหนี้ครบถ้วน' where id = pg_temp.id('blb');
+
+  perform public.cancel_sales_document('CN', v_cn, 'x');
+  assert (select status from credit_notes where id = v_cn) = 'ยกเลิก', 'check9a: CN cancelled';
+  assert (select status = 'เก็บเงินแล้ว' and remaining_amount = 0 from sales_invoices where id = pg_temp.id('blb')), 'check9a: BL back to เก็บเงินแล้ว';
+  assert (select accounting_status from journal_entries where id = v_jv) = 'อนุมัติแล้ว', 'check9a: CN JV kept';
+  assert (select count(*) from journal_entries where reference_type = 'MANUAL' and reference_id = pg_temp.id('blb')
+            and description like 'กลับรายการ %') = 1, 'check9a: CN JV reversed';
+  assert (select status from tax_records where document_no = v_cn_no) = 'ยกเลิก', 'check9a: CN tax record cancelled';
+
+  -- 9b. legacy BL with two old-flow CNs (no INV): cancelling one restores remaining net of the other, status รอเก็บเงิน
+  insert into sales_invoices (invoice_no, customer_id, issue_date, subtotal, vat_rate, vat_amount, total_amount,
+                              remaining_amount, status, vat_point, is_legacy)
+  values ('TEST-051-LEG2-' || gen_random_uuid(), pg_temp.id('cust'), current_date, 20000, 7, 1400, 21400,
+          0, 'ลดหนี้ครบถ้วน', null, true)
+  returning id into v_bl;
+  v_cn2_no := 'TEST-051-CN2-' || gen_random_uuid();
+  insert into credit_notes (cn_no, invoice_id, customer_id, subtotal, vat_amount, total_amount)
+  values (v_cn2_no, v_bl, pg_temp.id('cust'), 10000, 700, 10700) returning id into v_cn2;
+  insert into credit_notes (cn_no, invoice_id, customer_id, subtotal, vat_amount, total_amount)
+  values ('TEST-051-CN3-' || gen_random_uuid(), v_bl, pg_temp.id('cust'), 5000, 350, 5350);
+
+  perform public.cancel_sales_document('CN', v_cn2, 'x');
+  assert (select status = 'รอเก็บเงิน' and remaining_amount = 16050 from sales_invoices where id = v_bl), 'check9b: BL remaining 21,400 - 5,350';
+end $$;
+
+-- 10. legacy draft -> รอเก็บเงิน with no JV posts the old way (4110-01 / 2130-01 + tax record), ignoring vat_point
+do $$
+declare v_bl uuid; v_no text; v_jv uuid;
+begin
+  v_no := 'TEST-051-LEG3-' || gen_random_uuid();
+  insert into sales_invoices (invoice_no, customer_id, issue_date, subtotal, vat_rate, vat_amount, total_amount,
+                              remaining_amount, status, vat_point, is_legacy)
+  values (v_no, pg_temp.id('cust'), current_date, 30000, 7, 2100, 32100, 32100, 'ฉบับร่าง', 'inv', true)
+  returning id into v_bl;
+  assert not exists (select 1 from journal_entries where reference_type = 'INV' and reference_id = v_bl), 'check10: draft posts nothing';
+  update sales_invoices set status = 'รอเก็บเงิน' where id = v_bl;
+  select id into strict v_jv from journal_entries where reference_type = 'INV' and reference_id = v_bl;
+  assert pg_temp.jv_amt(v_jv, '1130-01', 'dr') = 32100, 'check10: Dr 1130-01';
+  assert pg_temp.jv_amt(v_jv, '4110-01', 'cr') = 30000, 'check10: Cr 4110-01';
+  assert pg_temp.jv_amt(v_jv, '2130-01', 'cr') = 2100, 'check10: Cr 2130-01';
+  assert (select count(*) from journal_entry_lines where journal_entry_id = v_jv) = 3, 'check10: 3 lines';
+  assert (select count(*) from tax_records where journal_entry_id = v_jv and tax_type = 'OUTPUT_VAT'
+            and document_no = v_no and vat_amount = 2100) = 1, 'check10: OUTPUT_VAT row';
+end $$;
+
+-- 11. filed output VAT blocks cancel: preview shows block, real call raises and changes nothing
+do $$
+declare v_bl uuid; v_no text; v_jv uuid;
+begin
+  v_no := 'TEST-051-BLF-' || gen_random_uuid();
+  insert into sales_invoices (invoice_no, customer_id, issue_date, subtotal, vat_rate, vat_amount, total_amount,
+                              remaining_amount, status, vat_point, is_legacy)
+  values (v_no, pg_temp.id('cust'), current_date, 10000, 7, 700, 10700, 10700, 'รอเก็บเงิน', 'bl', false)
+  returning id into v_bl;
+  insert into _ids values ('blf', v_bl);
+  select id into strict v_jv from journal_entries where reference_type = 'INV' and reference_id = v_bl;
+  update tax_records set status = 'ยื่นภาษีแล้ว' where journal_entry_id = v_jv;
+
+  assert exists (select 1 from public.cancel_sales_document('BL', v_bl, 'x', true) c
+                 where c.doc_id = v_bl and c.action = 'block'), 'check11: preview block';
+  begin
+    perform public.cancel_sales_document('BL', v_bl, 'x');
+    raise exception 'check11: expected error';
+  exception when others then
+    assert sqlerrm = 'ภาษีขายยื่นแล้ว ต้องออกใบลดหนี้: ' || v_no, 'check11: wrong error: ' || sqlerrm;
+  end;
+  assert (select status from sales_invoices where id = v_bl) = 'รอเก็บเงิน', 'check11: BL unchanged';
+  assert (select accounting_status from journal_entries where id = v_jv) = 'รอดำเนินการ', 'check11: JV unchanged';
+  assert (select status from tax_records where journal_entry_id = v_jv) = 'ยื่นภาษีแล้ว', 'check11: tax record unchanged';
+end $$;
+
+-- 12. create_tax_receipt rejects a non cash/bank receive account
+do $$
+begin
+  begin
+    perform public.create_tax_receipt(pg_temp.id('blf'), current_date, current_date, '4110-02', 0, '["slip.jpg"]'::jsonb, null);
+    raise exception 'check12: expected error';
+  exception when others then
+    assert sqlerrm = 'บัญชีรับเงินไม่ถูกต้อง', 'check12: wrong error: ' || sqlerrm;
   end;
 end $$;
 

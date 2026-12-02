@@ -67,7 +67,8 @@ $$;
 -- BL (sales_invoices) posting by VAT point
 -- vat_point 'inv': Dr 1130-01 total / Cr revenue subtotal / Cr 2130-02 vat, no tax_records
 -- vat_point 'bl' (or null = pre-feature rows): Cr 2130-01 + OUTPUT_VAT tax_records (old behaviour)
--- is_legacy: untouched
+-- is_legacy: a row that already has an 'INV' JV is untouched; a legacy draft moving to 'รอเก็บเงิน'
+--   posts the pre-feature way (Dr 1130-01 / Cr 4110-01 / Cr 2130-01 + OUTPUT_VAT tax_records)
 -- ------------------------------------------------------------------------------
 create or replace function public.on_sales_invoice_status_change()
 returns trigger language plpgsql security definer set search_path = public as $$
@@ -83,21 +84,19 @@ declare
   v_contact uuid;
   v_qt_type text;
   v_vat_inv boolean;
+  v_legacy boolean := coalesce(new.is_legacy, false);
 begin
-  if coalesce(new.is_legacy, false) then
-    return new;
-  end if;
-
   if new.status = 'รอเก็บเงิน' and (tg_op = 'INSERT' or old.status is distinct from 'รอเก็บเงิน') then
     if exists (select 1 from journal_entries where reference_type = 'INV' and reference_id = new.id) then
       return new;
     end if;
 
     select type into v_qt_type from quotations where id = new.quotation_id;
-    v_vat_inv := coalesce(new.vat_point = 'inv', false);
+    v_vat_inv := not v_legacy and coalesce(new.vat_point = 'inv', false);
 
     v_ar_id := sales_billing_account_id('1130-01');
-    v_rev_id := sales_billing_account_id(case when v_qt_type = 'product' then '4120-01' else '4110-02' end);
+    v_rev_id := sales_billing_account_id(case when v_legacy then '4110-01'
+                                              when v_qt_type = 'product' then '4120-01' else '4110-02' end);
     v_vat_id := sales_billing_account_id(case when v_vat_inv then '2130-02' else '2130-01' end);
 
     v_doc_date := coalesce(new.issue_date, current_date);
@@ -189,6 +188,10 @@ begin
   end if;
   if v_wht_rate < 0 or v_wht_rate > 100 then
     raise exception 'อัตราหัก ณ ที่จ่ายไม่ถูกต้อง';
+  end if;
+  if p_receive_account_code is null
+     or not (p_receive_account_code like '1110-%' or p_receive_account_code like '1120-%') then
+    raise exception 'บัญชีรับเงินไม่ถูกต้อง';
   end if;
 
   select * into v_bl from sales_invoices where id = p_billing_id for update;
@@ -300,6 +303,7 @@ declare
   v_nos text[] := '{}';
   v_actions text[] := '{}';
   v_reverse boolean[] := '{}';
+  v_filed boolean[] := '{}';
   v_qt record;
   v_bl record;
   v_inv record;
@@ -380,11 +384,31 @@ begin
     end loop;
   end if;
 
+  -- a doc whose journals/tax records would be voided is a blocker when its output VAT is already filed
+  for i in 1 .. coalesce(array_length(v_ids, 1), 0) loop
+    v_filed := v_filed || (v_actions[i] = 'cancel' and v_reverse[i] and exists (
+      select 1 from tax_records t
+      where t.status = 'ยื่นภาษีแล้ว'
+        and ((t.tax_type = 'OUTPUT_VAT' and t.document_no = v_nos[i])
+             or t.journal_entry_id in (select j.id from journal_entries j
+                                       where v_types[i] = 'BL' and j.reference_type = 'INV' and j.reference_id = v_ids[i])
+             or t.journal_entry_id = (select c.journal_entry_id from credit_notes c
+                                      where v_types[i] = 'CN' and c.id = v_ids[i]))));
+    if v_filed[i] then
+      v_actions[i] := 'block';
+    end if;
+  end loop;
+
   if not coalesce(p_preview, false) then
     select string_agg(n, ', ') into v_blockers
-    from unnest(v_nos, v_actions) as t(n, a) where a = 'block';
+    from unnest(v_nos, v_actions, v_filed) as t(n, a, f) where a = 'block' and not f;
     if v_blockers is not null then
       raise exception 'ต้องออกใบลดหนี้ก่อน: %', v_blockers;
+    end if;
+    select string_agg(n, ', ') into v_blockers
+    from unnest(v_nos, v_filed) as t(n, f) where f;
+    if v_blockers is not null then
+      raise exception 'ภาษีขายยื่นแล้ว ต้องออกใบลดหนี้: %', v_blockers;
     end if;
 
     for i in 1 .. coalesce(array_length(v_ids, 1), 0) loop
@@ -409,6 +433,18 @@ begin
         update credit_notes
         set status = 'ยกเลิก', cancelled_at = now(), cancel_reason = p_reason
         where id = v_ids[i];
+        -- undo createCreditNote's BL changes: remaining net of the BL's still-active CNs
+        update sales_invoices b
+        set remaining_amount = greatest(0, b.total_amount - coalesce(b.paid_amount, 0)
+              - coalesce((select sum(c.total_amount) from credit_notes c
+                          where c.invoice_id = b.id and coalesce(c.status, 'ออกแล้ว') <> 'ยกเลิก'), 0))
+        where b.id = (select invoice_id from credit_notes where id = v_ids[i]) and b.status <> 'ยกเลิก';
+        update sales_invoices b
+        set status = case
+              when exists (select 1 from tax_receipts r where r.billing_id = b.id and r.status <> 'ยกเลิก') then 'เก็บเงินแล้ว'
+              when b.remaining_amount > 0 then 'รอเก็บเงิน'
+              else b.status end
+        where b.id = (select invoice_id from credit_notes where id = v_ids[i]) and b.status <> 'ยกเลิก';
       end if;
     end loop;
   end if;
