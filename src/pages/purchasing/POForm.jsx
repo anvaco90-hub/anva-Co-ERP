@@ -331,13 +331,13 @@ export default function POForm() {
         existingPos.length > 0 && remaining.items.length > 0
           ? remaining.items
           : prItemsList.map((i) => ({
-              item_id: i.item_id || null,
-              pr_item_id: i.id,
-              item_name: i.item_name,
-              quantity: String(i.quantity),
-              unit: i.unit ?? '',
-              price: String(i.estimated_price || ''),
-            }))
+            item_id: i.item_id || null,
+            pr_item_id: i.id,
+            item_name: i.item_name,
+            quantity: String(i.quantity),
+            unit: i.unit ?? '',
+            price: String(i.estimated_price || ''),
+          }))
 
       setItems(itemsToPrefill.map((i) => ({ ...i, received: 0 })))
     }
@@ -445,7 +445,7 @@ export default function POForm() {
     if (!id && (!effectivePrId || effectivePrId === 'DIRECT_PO')) {
       effectivePrId = 'DIRECT_PO'
     }
-    
+
     if (vendorMode === 'custom') {
       if (!customVendorName.trim()) {
         newErrors.vendorId = 'ช่องนี้ยังไม่กรอก ช่องว่างนะ (กรุณากรอกชื่อร้านค้า/ผู้ขาย)'
@@ -877,8 +877,8 @@ export default function POForm() {
             {id
               ? `แก้ไขใบสั่งซื้อ ${po?.po_no ?? ''}`
               : params.get('duplicate_from')
-              ? 'สร้างซ้ำใบสั่งซื้อ (Duplicate PO)'
-              : 'ออกใบสั่งซื้อ (Purchase Order)'}
+                ? 'สร้างซ้ำใบสั่งซื้อ (Duplicate PO)'
+                : 'ออกใบสั่งซื้อ (Purchase Order)'}
           </h2>
         </div>
       </div>
@@ -994,18 +994,16 @@ export default function POForm() {
                   <button
                     type="button"
                     onClick={() => setProjectMode('select')}
-                    className={`px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${
-                      projectMode === 'select' ? 'bg-sky-700 text-white font-bold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-                    }`}
+                    className={`px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${projectMode === 'select' ? 'bg-sky-700 text-white font-bold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                      }`}
                   >
                     เลือกในระบบ
                   </button>
                   <button
                     type="button"
                     onClick={() => setProjectMode('custom')}
-                    className={`px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${
-                      projectMode === 'custom' ? 'bg-sky-700 text-white font-bold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-                    }`}
+                    className={`px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${projectMode === 'custom' ? 'bg-sky-700 text-white font-bold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                      }`}
                   >
                     พิมพ์ชื่อเอง
                   </button>
@@ -1074,18 +1072,16 @@ export default function POForm() {
                   <button
                     type="button"
                     onClick={() => setVendorMode('select')}
-                    className={`px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${
-                      vendorMode === 'select' ? 'bg-sky-700 text-white font-bold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-                    }`}
+                    className={`px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${vendorMode === 'select' ? 'bg-sky-700 text-white font-bold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                      }`}
                   >
                     เลือกร้านค้า
                   </button>
                   <button
                     type="button"
                     onClick={() => setVendorMode('custom')}
-                    className={`px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${
-                      vendorMode === 'custom' ? 'bg-sky-700 text-white font-bold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-                    }`}
+                    className={`px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${vendorMode === 'custom' ? 'bg-sky-700 text-white font-bold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                      }`}
                   >
                     เพิ่มร้านค้าใหม่
                   </button>
@@ -1186,11 +1182,10 @@ export default function POForm() {
                             setVendorId(vs.vendorId)
                             if (errors.vendorId) setErrors((prev) => ({ ...prev, vendorId: '' }))
                           }}
-                          className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] transition border cursor-pointer ${
-                            isSelected
+                          className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] transition border cursor-pointer ${isSelected
                               ? 'bg-emerald-700 text-white border-emerald-800 font-bold'
                               : 'bg-white text-emerald-900 border-emerald-300 hover:bg-emerald-100'
-                          }`}
+                            }`}
                         >
                           <span>{vs.vendorName}</span>
                           <span className="font-mono font-semibold opacity-80">({baht(vs.lastPrice)})</span>
@@ -1262,9 +1257,8 @@ export default function POForm() {
                           })
                         )
                       }}
-                      className={`rounded px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
-                        poPriceMode === 'cost_baseline' ? 'bg-emerald-700 text-white' : 'text-emerald-800 hover:bg-emerald-50'
-                      }`}
+                      className={`rounded px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${poPriceMode === 'cost_baseline' ? 'bg-emerald-700 text-white' : 'text-emerald-800 hover:bg-emerald-50'
+                        }`}
                     >
                       ต้นทุนซื้อจริง (BOQ/สต็อก)
                     </button>
@@ -1279,9 +1273,8 @@ export default function POForm() {
                           })
                         )
                       }}
-                      className={`rounded px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
-                        poPriceMode === 'selling_ref' ? 'bg-sky-700 text-white' : 'text-sky-700 hover:bg-sky-50'
-                      }`}
+                      className={`rounded px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${poPriceMode === 'selling_ref' ? 'bg-sky-700 text-white' : 'text-sky-700 hover:bg-sky-50'
+                        }`}
                     >
                       ราคาขาย QT (ก่อน VAT)
                     </button>
@@ -1334,9 +1327,8 @@ export default function POForm() {
                     <button
                       type="button"
                       onClick={() => setHasDeposit(false)}
-                      className={`px-2.5 py-1 rounded-md font-bold transition cursor-pointer ${
-                        !hasDeposit ? 'bg-sky-700 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-                      }`}
+                      className={`px-2.5 py-1 rounded-md font-bold transition cursor-pointer ${!hasDeposit ? 'bg-sky-700 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                        }`}
                     >
                       ชำระเต็มจำนวน
                     </button>
@@ -1349,9 +1341,8 @@ export default function POForm() {
                           setDepositAmount(String(amt))
                         }
                       }}
-                      className={`px-2.5 py-1 rounded-md font-bold transition cursor-pointer ${
-                        hasDeposit ? 'bg-amber-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-                      }`}
+                      className={`px-2.5 py-1 rounded-md font-bold transition cursor-pointer ${hasDeposit ? 'bg-amber-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                        }`}
                     >
                       มีมัดจำ / แบ่งงวด
                     </button>
@@ -1385,11 +1376,10 @@ export default function POForm() {
                           key={ch.id}
                           type="button"
                           onClick={() => setPaymentChannelRequested(ch.id)}
-                          className={`py-2 rounded-lg text-xs font-semibold transition border cursor-pointer ${
-                            paymentChannelRequested === ch.id
+                          className={`py-2 rounded-lg text-xs font-semibold transition border cursor-pointer ${paymentChannelRequested === ch.id
                               ? 'bg-sky-700 text-white border-sky-800 shadow-2xs'
                               : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50'
-                          }`}
+                            }`}
                         >
                           {ch.label}
                         </button>
