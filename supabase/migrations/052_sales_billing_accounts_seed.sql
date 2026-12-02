@@ -14,3 +14,8 @@ values
   ('4110-02', 'รายได้จากงานติดตั้งระบบโซล่าเซลล์', 'Revenue from Solar Rooftop EPC', 'Revenue', true, true),
   ('4120-01', 'รายได้จากการขายสินค้าและวัสดุ', 'Sales Revenue - Construction Materials', 'Revenue', true, true)
 on conflict (account_code) do nothing;
+
+-- 047 added 'CN' to this check, but some databases never got it; INV-sourced credit notes post with reference_type 'CN'.
+alter table public.journal_entries drop constraint if exists journal_entries_reference_type_check;
+alter table public.journal_entries add constraint journal_entries_reference_type_check
+  check (reference_type in ('INV', 'RC', 'RI', 'EXP', 'PAY', 'MANUAL', 'ISS', 'ADJ', 'PAY_PAYROLL', 'CN'));
