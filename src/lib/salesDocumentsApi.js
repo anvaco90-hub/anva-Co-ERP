@@ -69,6 +69,7 @@ export async function createBillingForInstallment(
     issueDate = new Date().toISOString().split('T')[0],
     dueDays = 30,
     customerPoNo = '',
+    notes = null,
   },
   client = defaultSupabase
 ) {
@@ -112,11 +113,13 @@ export async function createBillingForInstallment(
     due_date: payload.due_date,
     customer_name: quotation.customer_name || null,
     customer_tax_id: quotation.customer_tax_id || null,
-    customer_address: quotation.customer_address || null,
+    // sales_invoices has no postal column: keep it in the address, as the QT print shows it
+    customer_address: [quotation.customer_address, quotation.customer_postal_code].filter(Boolean).join(' ') || null,
+    customer_branch: quotation.customer_branch || null,
     sale_type: SALE_TYPES.includes(quotation.type) ? quotation.type : null,
     vat_point: quotation.vat_point || defaultVatPoint(quotation.type),
     discount_amount: payload.discount_amount,
-    notes: payload.notes,
+    notes: notes || payload.notes,
     ...amounts,
   }
   // one descriptive line; the BL amounts come from the header (installment split of the QT total)
@@ -276,6 +279,11 @@ export async function fetchDocItems(docType, doc, client = defaultSupabase) {
     const rows = unwrap(await client.from(src.table).select('*').eq(src.fk, doc.id).order('seq')) || []
     if (rows.length) return rows
   }
+  // INV from an itemized BL stores no items of its own: show the BL's
+  if (docType === 'INV' && doc.billing_id) {
+    const rows = unwrap(await client.from('sales_invoice_items').select('*').eq('billing_id', doc.billing_id).order('seq')) || []
+    if (rows.length) return rows
+  }
   const no = doc[DOC_LIST[docType]?.noCol] || ''
   const amount = Number(doc.subtotal || 0)
   return [{ seq: 1, item_name: `ตามเอกสาร ${no}`.trim(), quantity: 1, unit: '', unit_price: amount, discount_percent: 0, total_amount: amount }]
@@ -288,6 +296,10 @@ export async function fetchDocChain(docType, docId, client = defaultSupabase) {
   if (!table) throw new Error(`ไม่รู้จักประเภทเอกสาร ${docType}`)
   const [doc] = unwrap(await client.from(table).select('*').eq('id', docId)) || []
   if (!doc) throw new Error('ไม่พบเอกสาร')
+  // CN of a cash INV links only through tax_receipt_id: its chain is the INV's
+  if (docType === 'CN' && !doc.invoice_id && !doc.quotation_id && doc.tax_receipt_id) {
+    return fetchDocChain('INV', doc.tax_receipt_id, client)
+  }
 
   // INV / CN may carry no quotation_id (e.g. legacy BL): reach the BL through its own link
   const blId = docType === 'INV' ? doc.billing_id : docType === 'CN' ? doc.invoice_id : null

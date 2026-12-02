@@ -37,7 +37,8 @@ async function attachDisplay(docType, rows) {
   }
   const [qts, bls, invs] = await Promise.all([
     byId('quotations', 'id, quotation_no, customer_name, projects(project_name)', ids('quotation_id')),
-    docType === 'INV' ? byId('sales_invoices', 'id, invoice_no', ids('billing_id')) : new Map(),
+    // BL snapshot names the customer of an INV/CN issued from an unreferenced BL
+    docType !== 'BL' ? byId('sales_invoices', 'id, invoice_no, customer_name', ids(docType === 'INV' ? 'billing_id' : 'invoice_id')) : new Map(),
     docType === 'CN' ? byId('tax_receipts', 'id, receipt_no, customer_name', ids('tax_receipt_id')) : new Map(),
   ])
   return rows.map((r) => {
@@ -50,7 +51,7 @@ async function attachDisplay(docType, rows) {
           : invs.get(r.tax_receipt_id) && { no: invs.get(r.tax_receipt_id).receipt_no, to: `${DOC_META.INV.base}/${r.tax_receipt_id}` }
     return {
       ...r,
-      _party: r.customer_name || q?.customer_name || invs.get(r.tax_receipt_id)?.customer_name || '-',
+      _party: r.customer_name || q?.customer_name || invs.get(r.tax_receipt_id)?.customer_name || bls.get(r.billing_id || r.invoice_id)?.customer_name || '-',
       _project: q?.projects?.project_name || '',
       _ref: ref || null,
     }

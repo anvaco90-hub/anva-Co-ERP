@@ -229,6 +229,7 @@ export default function SalesDocFormPage({ docType }) {
           issueDate: form.issueDate,
           dueDays: Math.max(0, daysBetween(form.issueDate, form.dueDate)),
           customerPoNo: refDoc.customer_po_no || '',
+          notes: form.notes || null,
         })
         if (!r.created) throw new Error(`งวดนี้มีใบวางบิลแล้ว (${r.billing.invoice_no})`)
         created = r.billing

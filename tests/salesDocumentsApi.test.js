@@ -363,3 +363,38 @@ describe('fetchReferenceCandidates', () => {
     assert.ok(c.calls[0].ops.some((o) => o[0] === 'eq' && o[1] === 'status' && o[2] === 'approved'))
   })
 })
+
+describe('final review fixes', () => {
+  it('I1: CN of a cash INV resolves its chain through tax_receipt_id', async () => {
+    const inv = { id: 'r9', billing_id: null, quotation_id: null, customer_name: 'CASH CO' }
+    const cn = { id: 'c9', tax_receipt_id: 'r9', invoice_id: null, quotation_id: null }
+    const c = fakeClient({
+      tax_receipts: { data: [inv], error: null },
+      credit_notes: { data: [cn], error: null },
+    })
+    const chain = await fetchDocChain('CN', 'c9', c)
+    assert.deepEqual(chain, { quotation: null, billings: [], receipts: [inv], creditNotes: [cn] })
+  })
+
+  it('I2: QT-referenced BL carries the QT branch and postal code', async () => {
+    const c = fakeClient({ rpc: { create_billing_note: { data: { id: 'n' }, error: null } } })
+    const qt = { ...quotation, customer_address: '1 ถนนสุขุมวิท', customer_postal_code: '10110', customer_branch: 'สาขา 00002' }
+    await createBillingForInstallment({ quotation: qt, installment: { seq: 1, label: 'x', amount: 1070 }, issueDate: '2026-12-01' }, c)
+    const h = c.calls.find((x) => x.rpc === 'create_billing_note').args.p_header
+    assert.equal(h.customer_branch, 'สาขา 00002')
+    assert.equal(h.customer_address, '1 ถนนสุขุมวิท 10110')
+  })
+
+  it('I3: INV without own items shows its BL items', async () => {
+    const rows = [{ seq: 1, item_name: 'แผง', quantity: 2, unit_price: 500, total_amount: 1000 }]
+    const c = fakeClient({ tax_receipt_items: { data: [], error: null }, sales_invoice_items: { data: rows, error: null } })
+    assert.deepEqual(await fetchDocItems('INV', { id: 'r1', billing_id: 'b1', receipt_no: 'IV1', subtotal: 1000 }, c), rows)
+    assert.ok(c.calls.some((x) => x.table === 'sales_invoice_items' && x.ops.some((o) => o[0] === 'eq' && o[1] === 'billing_id' && o[2] === 'b1')))
+  })
+
+  it('I4: notes typed on a QT-referenced BL are kept', async () => {
+    const c = fakeClient({ rpc: { create_billing_note: { data: { id: 'n' }, error: null } } })
+    await createBillingForInstallment({ quotation, installment: { seq: 1, label: 'x', amount: 1070 }, issueDate: '2026-12-01', notes: 'ส่งงานแล้ว' }, c)
+    assert.equal(c.calls.find((x) => x.rpc === 'create_billing_note').args.p_header.notes, 'ส่งงานแล้ว')
+  })
+})
