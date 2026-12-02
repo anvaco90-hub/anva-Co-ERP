@@ -316,7 +316,15 @@ export async function fetchDocChain(docType, docId, client = defaultSupabase) {
   // INV / CN may carry no quotation_id (e.g. legacy BL): reach the BL through its own link
   const blId = docType === 'INV' ? doc.billing_id : docType === 'CN' ? doc.invoice_id : null
   const [ownBl] = blId ? unwrap(await client.from('sales_invoices').select('*').eq('id', blId)) || [] : []
-  const quotationId = docType === 'QT' ? doc.id : doc.quotation_id || ownBl?.quotation_id || null
+  let quotationId = docType === 'QT' ? doc.id : doc.quotation_id || ownBl?.quotation_id || null
+  if (!quotationId) {
+    const noteText = `${doc?.notes || ''} ${ownBl?.notes || ''}`
+    const qtNoMatch = noteText.match(/\bQT-[A-Z0-9-]+\b/i)
+    if (qtNoMatch) {
+      const [matchedQt] = unwrap(await client.from('quotations').select('id').eq('quotation_no', qtNoMatch[0])) || []
+      if (matchedQt?.id) quotationId = matchedQt.id
+    }
+  }
   const billings = quotationId
     ? unwrap(await client.from('sales_invoices').select('*').eq('quotation_id', quotationId).order('installment_seq')) || []
     : docType === 'BL' ? [doc] : ownBl ? [ownBl] : []
@@ -376,7 +384,21 @@ export async function saveInstallmentPlan(quotationId, { plan, rows = [], vatPoi
 export function isSummaryInstallmentLine(items = []) {
   if (!Array.isArray(items) || items.length !== 1) return false
   const name = String(items[0]?.item_name || '').trim()
-  return /^(งวดที่\s*\d+|ตามเอกสาร\b)/.test(name)
+  return /^(งวดที่\s*\d+|ตามเอกสาร(?:\s|$))/.test(name)
+}
+
+/** Backfill itemized lines or link a quotation onto an existing legacy/itemless billing note without changing financial totals. */
+export async function backfillBillingItems(
+  { billingId, items = [], quotationId = null },
+  client = defaultSupabase
+) {
+  return unwrap(
+    await client.rpc('backfill_sales_invoice_items', {
+      p_billing_id: billingId,
+      p_items: Array.isArray(items) ? items : [],
+      p_quotation_id: quotationId || null,
+    })
+  )
 }
 
 /** Load quotation items, installment plan rows, project, and fallback customer/contact metadata for rich BL/INV/CN display. */
