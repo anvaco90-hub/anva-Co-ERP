@@ -6,6 +6,7 @@ import {
   cancelDocument,
   previewCancel,
   createTaxReceipt,
+  fetchDocChain,
 } from '../src/lib/salesDocumentsApi.js'
 
 // Chainable thenable fake: records calls, resolves to config[table] (reads) or the inserted row.
@@ -184,5 +185,66 @@ describe('rpc wrappers', () => {
       p_billing_id: 'b1', p_issue_date: 'd1', p_received_date: 'd2',
       p_receive_account_code: '1110-02', p_wht_rate: 3, p_slip_keys: ['k'], p_notes: 'n',
     })
+  })
+})
+
+describe('createBillingForInstallment: guards', () => {
+  it('refuses a cancelled quotation', async () => {
+    const c = fakeClient({ quotations: { data: [{ id: 'q1', status: 'cancelled' }], error: null } })
+    await assert.rejects(
+      createBillingForInstallment({ quotation, installment: { seq: 1, label: 'x', amount: 1070 }, issueDate: '2026-12-01' }, c),
+      /ยกเลิก/
+    )
+    assert.ok(!c.calls.some((x) => x.table === 'sales_invoices' && x.inserted))
+  })
+
+  it('returns the active BL another user just created instead of regenerating the number', async () => {
+    const winner = { id: 'b-race', status: 'รอเก็บเงิน', installment_seq: 1 }
+    let reads = 0
+    const c = fakeClient({ rpc: { next_monthly_doc_no: { data: 'BL2026120001', error: null } } })
+    const orig = c.from
+    c.from = (t) => {
+      const b = orig(t)
+      if (t === 'sales_invoices') {
+        const ins = b.insert
+        b.insert = (v) => (ins(v), {
+          select: () => ({
+            single: () => Promise.resolve({
+              data: null,
+              error: { code: '23505', message: 'duplicate key value violates unique constraint "ux_bl_active_installment"' },
+            }),
+          }),
+        })
+        b.then = (ok, ko) => Promise.resolve({ data: reads++ === 0 ? [] : [winner], error: null }).then(ok, ko)
+      }
+      return b
+    }
+    const r = await createBillingForInstallment(
+      { quotation, installment: { seq: 1, label: 'x', amount: 1070 }, issueDate: '2026-12-01' },
+      c
+    )
+    assert.deepEqual(r, { billing: winner, created: false })
+    assert.equal(c.calls.filter((x) => x.rpc === 'next_monthly_doc_no').length, 1)
+  })
+})
+
+describe('fetchDocChain without quotation', () => {
+  const bl = { id: 'b1', invoice_no: 'BL1', quotation_id: null, vat_point: 'bl' }
+  it('INV loads its BL by billing_id', async () => {
+    const c = fakeClient({
+      tax_receipts: { data: [{ id: 'r1', billing_id: 'b1', quotation_id: null }], error: null },
+      sales_invoices: { data: [bl], error: null },
+    })
+    const chain = await fetchDocChain('INV', 'r1', c)
+    assert.deepEqual(chain.billings, [bl])
+    assert.ok(c.calls.some((x) => x.table === 'sales_invoices' && x.ops.some((o) => o[0] === 'eq' && o[1] === 'id' && o[2] === 'b1')))
+  })
+  it('CN loads its BL by invoice_id', async () => {
+    const c = fakeClient({
+      credit_notes: { data: [{ id: 'c1', invoice_id: 'b1', quotation_id: null }], error: null },
+      sales_invoices: { data: [bl], error: null },
+    })
+    const chain = await fetchDocChain('CN', 'c1', c)
+    assert.deepEqual(chain.billings, [bl])
   })
 })

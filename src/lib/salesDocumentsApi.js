@@ -78,19 +78,27 @@ export async function createBillingForInstallment(
 ) {
   if (!quotation?.id) throw new Error('ไม่พบรหัสอ้างอิงใบเสนอราคาสำหรับออกใบวางบิล')
 
-  const { data: existingList } = await client
-    .from('sales_invoices')
-    .select('*')
-    .eq('quotation_id', quotation.id)
-    .order('created_at', { ascending: false })
+  // fresh status: the passed quotation may be stale
+  const [fresh] = unwrap(await client.from('quotations').select('id, status').eq('id', quotation.id)) || []
+  if ((fresh?.status ?? quotation.status) === 'cancelled') {
+    throw new Error('ใบเสนอราคาถูกยกเลิกแล้ว ออกใบวางบิลไม่ได้')
+  }
 
-  // seq 1 also adopts an active legacy BL (installment_seq null) so legacy QTs are not double-billed
-  const activeExisting = (existingList || []).find(
-    (b) =>
-      !isCancelledStatus(b.status) &&
-      (b.installment_seq === installment.seq ||
-        (installment.seq === 1 && (b.installment_seq == null || b.is_legacy)))
-  )
+  const findActive = async () => {
+    const { data: existingList } = await client
+      .from('sales_invoices')
+      .select('*')
+      .eq('quotation_id', quotation.id)
+      .order('created_at', { ascending: false })
+    // seq 1 also adopts an active legacy BL (installment_seq null) so legacy QTs are not double-billed
+    return (existingList || []).find(
+      (b) =>
+        !isCancelledStatus(b.status) &&
+        (b.installment_seq === installment.seq ||
+          (installment.seq === 1 && (b.installment_seq == null || b.is_legacy)))
+    )
+  }
+  const activeExisting = await findActive()
   if (activeExisting) return { billing: activeExisting, created: false }
 
   const { customerId, contactId } = await resolveBillingParties(quotation, client)
@@ -125,6 +133,12 @@ export async function createBillingForInstallment(
     if (!insErr && inserted) return { billing: inserted, created: true }
 
     const msg = insErr?.message || ''
+    // someone else created this installment's BL first: return theirs, never a second BL
+    if (msg.includes('ux_bl_active_installment')) {
+      const winner = await findActive()
+      if (winner) return { billing: winner, created: false }
+      throw insErr
+    }
     if (msg.includes('duplicate key') || msg.includes('invoice_no')) {
       activePayload.invoice_no = await nextBillingNo(issueDate, client)
       continue
@@ -223,10 +237,13 @@ export async function fetchDocChain(docType, docId, client = defaultSupabase) {
   const [doc] = unwrap(await client.from(table).select('*').eq('id', docId)) || []
   if (!doc) throw new Error('ไม่พบเอกสาร')
 
-  const quotationId = doc.quotation_id
+  // INV / CN may carry no quotation_id (e.g. legacy BL): reach the BL through its own link
+  const blId = docType === 'INV' ? doc.billing_id : docType === 'CN' ? doc.invoice_id : null
+  const [ownBl] = blId ? unwrap(await client.from('sales_invoices').select('*').eq('id', blId)) || [] : []
+  const quotationId = doc.quotation_id || ownBl?.quotation_id || null
   const billings = quotationId
     ? unwrap(await client.from('sales_invoices').select('*').eq('quotation_id', quotationId).order('installment_seq')) || []
-    : docType === 'BL' ? [doc] : []
+    : docType === 'BL' ? [doc] : ownBl ? [ownBl] : []
   const billingIds = billings.map((b) => b.id)
   const [receipts, creditNotes, quotation] = await Promise.all([
     billingIds.length

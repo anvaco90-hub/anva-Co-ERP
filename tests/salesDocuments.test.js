@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   defaultVatPoint,
   docTitles,
+  effectiveVatPoint,
   printTitle,
   resolveInstallments,
   validateInstallmentPlan,
@@ -227,13 +228,30 @@ describe('printTitle', () => {
     assert.equal(printTitle('INV', { billing_id: 'b1' }, chain), 'ใบเสร็จรับเงิน')
     assert.equal(printTitle('INV', { billing_id: 'b2' }, chain), 'ใบกำกับภาษี/ใบเสร็จรับเงิน')
   })
-  it('INV with billing not in chain falls back to the inv-point title', () => {
-    assert.equal(printTitle('INV', { billing_id: 'zzz' }, chain), 'ใบกำกับภาษี/ใบเสร็จรับเงิน')
+  it('INV with billing not in chain never claims to be a tax invoice', () => {
+    assert.equal(printTitle('INV', { billing_id: 'zzz' }, chain), 'ใบเสร็จรับเงิน')
+  })
+  it('legacy BL (VAT already at BL) titles BL as tax invoice and its INV as receipt only', () => {
+    const legacy = { billings: [{ id: 'L', vat_point: 'inv', is_legacy: true }, { id: 'N', vat_point: null }] }
+    assert.equal(printTitle('BL', legacy.billings[0], legacy), 'ใบแจ้งหนี้/ใบกำกับภาษี')
+    assert.equal(printTitle('INV', { billing_id: 'L' }, legacy), 'ใบเสร็จรับเงิน')
+    assert.equal(printTitle('INV', { billing_id: 'N' }, legacy), 'ใบเสร็จรับเงิน')
   })
   it('CN ignores vat_point', () => {
     assert.equal(printTitle('CN', { vat_point: 'bl' }, chain), 'ใบลดหนี้/ใบกำกับภาษี')
   })
   it('CN is fixed', () => {
     assert.equal(printTitle('CN', {}, chain), 'ใบลดหนี้/ใบกำกับภาษี')
+  })
+})
+
+describe('effectiveVatPoint', () => {
+  it('legacy or missing vat_point means VAT was posted at BL', () => {
+    assert.equal(effectiveVatPoint({ vat_point: 'inv' }), 'inv')
+    assert.equal(effectiveVatPoint({ vat_point: 'bl' }), 'bl')
+    assert.equal(effectiveVatPoint({ vat_point: 'inv', is_legacy: true }), 'bl')
+    assert.equal(effectiveVatPoint({ vat_point: null }), 'bl')
+    assert.equal(effectiveVatPoint({}), 'bl')
+    assert.equal(effectiveVatPoint(null), 'bl')
   })
 })

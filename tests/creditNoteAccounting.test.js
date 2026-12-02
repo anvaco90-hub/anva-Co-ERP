@@ -269,12 +269,87 @@ describe('Credit Note from INV: WHT reversal and posting guards', () => {
     await assert.rejects(createCreditNote(base, fakeClient(tables(['4110-02', '1110-02', '1160-01']))), /2130-01/)
   })
 
-  it('throws naming the JV when the tax record insert fails', async () => {
-    const client = fakeClient(tables(['4110-02', '1110-02', '1160-01', '2130-01'], {
-      journal_entries: { data: { id: 'jv-1' }, error: null },
-      journal_entry_lines: { data: null, error: null },
-      tax_records: { data: null, error: { message: 'boom' } },
-    }))
-    await assert.rejects(createCreditNote(base, client), /JV-CN2026120001/)
+})
+
+describe('Credit Note from INV: atomic posting with compensation', () => {
+  const inv = {
+    id: 'rc-3', receipt_no: 'IV2026120003', billing_id: 'bl-3', quotation_id: 'qt-3',
+    subtotal: 100000, vat_rate: 7, vat_amount: 7000, total_amount: 107000,
+    wht_amount: 0, net_received: 107000, status: 'ออกแล้ว',
+  }
+  const base = { taxReceipt: inv, refundMethod: 'bank', refundAccountCode: '1110-02', mode: 'services', returnScope: 'all' }
+  // Recording fake: result keyed `table:op` (op = insert | update | delete | select), falling back to `table`.
+  const recordingClient = (results) => {
+    const log = []
+    return {
+      log,
+      rpc: async () => ({ data: 'CN2026120009', error: null }),
+      from: (table) => {
+        const rec = { table, op: 'select', args: [] }
+        const q = {}
+        for (const m of ['select', 'eq', 'neq', 'in', 'single', 'maybeSingle', 'order']) q[m] = (...a) => (rec.args.push([m, ...a]), q)
+        for (const m of ['insert', 'update', 'delete']) {
+          q[m] = (v) => {
+            rec.op = m
+            rec.value = v
+            log.push(rec)
+            return q
+          }
+        }
+        q.then = (res) => res(results[`${table}:${rec.op}`] ?? results[table] ?? { data: null, error: null })
+        return q
+      },
+    }
+  }
+  const ok = (extra = {}) => ({
+    'credit_notes:select': { data: [], error: null },
+    'credit_notes:insert': { data: { id: 'cn-1' }, error: null },
+    quotations: { data: { type: 'solar' } },
+    sales_invoices: { data: { is_legacy: false } },
+    chart_of_accounts: { data: ['4110-02', '1110-02', '1160-01', '2130-01'].map((c) => ({ id: `id-${c}`, account_code: c })) },
+    'journal_entries:insert': { data: { id: 'jv-9' }, error: null },
+    ...extra,
+  })
+  const ops = (log) => log.map((r) => `${r.op}:${r.table}`)
+
+  it('writes the CN row first and approves the JV last', async () => {
+    const c = recordingClient(ok())
+    const r = await createCreditNote(base, c)
+    assert.equal(r.journalEntryId, 'jv-9')
+    assert.deepEqual(ops(c.log), [
+      'insert:credit_notes',
+      'insert:journal_entries',
+      'insert:journal_entry_lines',
+      'insert:tax_records',
+      'update:credit_notes',
+      'update:journal_entries',
+    ])
+    assert.deepEqual(c.log.at(-2).value, { journal_entry_id: 'jv-9' })
+    assert.deepEqual(c.log.at(-1).value, { accounting_status: 'อนุมัติแล้ว' })
+  })
+
+  it('writes nothing else when the CN row insert fails', async () => {
+    const c = recordingClient(ok({ 'credit_notes:insert': { data: null, error: { message: 'dup' } } }))
+    await assert.rejects(createCreditNote(base, c), /dup/)
+    assert.deepEqual(ops(c.log), ['insert:credit_notes'])
+  })
+
+  it('deletes everything it wrote when the tax record insert fails, never approving the JV', async () => {
+    const c = recordingClient(ok({ 'tax_records:insert': { data: null, error: { message: 'boom' } } }))
+    await assert.rejects(createCreditNote(base, c), /boom/)
+    const written = ops(c.log)
+    assert.ok(!c.log.some((r) => r.table === 'journal_entries' && r.op === 'update'), 'JV must not be approved')
+    for (const d of ['delete:tax_records', 'delete:journal_entry_lines', 'delete:journal_entries', 'delete:credit_notes']) {
+      assert.ok(written.includes(d), `missing ${d}`)
+    }
+    const cnDelete = c.log.find((r) => r.table === 'credit_notes' && r.op === 'delete')
+    assert.deepEqual(cnDelete.args.find((a) => a[0] === 'eq'), ['eq', 'id', 'cn-1'])
+  })
+
+  it('deletes everything it wrote when approving the JV fails', async () => {
+    const c = recordingClient(ok({ 'journal_entries:update': { data: null, error: { message: 'approve failed' } } }))
+    await assert.rejects(createCreditNote(base, c), /approve failed/)
+    assert.ok(ops(c.log).includes('delete:credit_notes'))
+    assert.ok(ops(c.log).includes('delete:journal_entries'))
   })
 })
