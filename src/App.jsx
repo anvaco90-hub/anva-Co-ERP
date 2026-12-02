@@ -33,6 +33,10 @@ import AccountingDashboard from './pages/accounting/AccountingDashboard'
 import AccountingLayout from './pages/accounting/AccountingLayout'
 import JournalEntriesPage from './pages/accounting/JournalEntriesPage'
 import ArAgingPage from './pages/accounting/ArAgingPage'
+import BillingNotesPage from './pages/accounting/BillingNotesPage'
+import TaxReceiptsPage from './pages/accounting/TaxReceiptsPage'
+import CreditNotesPage from './pages/accounting/CreditNotesPage'
+import SalesDocDetail from './components/sales/SalesDocDetail'
 import ApAgingPage from './pages/accounting/ApAgingPage'
 import ExpensesPage from './pages/accounting/ExpensesPage'
 import InternalExpensesPage from './pages/accounting/InternalExpensesPage'
@@ -103,6 +107,12 @@ export default function App() {
         <Route path="accounting" element={guard('/accounting', <AccountingLayout />)}>
           <Route index element={<Navigate to="/accounting/journals" replace />} />
           <Route path="journals" element={<JournalEntriesPage />} />
+          <Route path="billing" element={<BillingNotesPage />} />
+          <Route path="billing/:id" element={<SalesDocDetail docType="BL" />} />
+          <Route path="tax-invoices" element={<TaxReceiptsPage />} />
+          <Route path="tax-invoices/:id" element={<SalesDocDetail docType="INV" />} />
+          <Route path="credit-notes" element={<CreditNotesPage />} />
+          <Route path="credit-notes/:id" element={<SalesDocDetail docType="CN" />} />
           <Route path="ar-aging" element={<ArAgingPage />} />
           <Route path="ap-aging" element={<ApAgingPage />} />
           <Route path="expenses" element={<ExpensesPage />} />

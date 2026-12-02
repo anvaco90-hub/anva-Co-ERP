@@ -96,3 +96,14 @@ describe('Sidebar Section Highlighting & Breadcrumbs (src/lib/navigation.js)', (
     assert.equal(boqCrumb.modulePath, '/quotations')
   })
 })
+
+describe('Accounting sales document nav', () => {
+  it('lists BL, INV, CN under /accounting for admin/accounting/management', () => {
+    const acc = NAV_ITEMS.find((i) => i.path === '/accounting')
+    for (const path of ['/accounting/billing', '/accounting/tax-invoices', '/accounting/credit-notes']) {
+      const child = acc.children.find((c) => c.path === path)
+      assert.ok(child, `Missing nav child ${path}`)
+      assert.deepEqual([...child.roles].sort(), ['accounting', 'admin', 'management'])
+    }
+  })
+})

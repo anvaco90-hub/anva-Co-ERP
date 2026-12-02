@@ -40,6 +40,9 @@ export const NAV_ITEMS = [
     children: [
       { path: '/accounting/journals', label: 'สมุดรายวัน & ตรวจสอบบัญชี', roles: ['admin', 'accounting', 'management'] },
       { path: '/accounting/dashboard', label: 'ศูนย์รวมบัญชี (Fleet / ประกันผลงาน)', roles: ['admin', 'accounting', 'management'] },
+      { path: '/accounting/billing', label: 'ใบวางบิล (BL)', roles: ['admin', 'accounting', 'management'] },
+      { path: '/accounting/tax-invoices', label: 'ใบกำกับภาษี/ใบเสร็จ (INV)', roles: ['admin', 'accounting', 'management'] },
+      { path: '/accounting/credit-notes', label: 'ใบลดหนี้ (CN)', roles: ['admin', 'accounting', 'management'] },
       { path: '/accounting/ar-aging', label: 'รายงานลูกหนี้ (AR Aging)', roles: ['admin', 'accounting', 'management'] },
       { path: '/accounting/ap-aging', label: 'รายงานเจ้าหนี้ (AP Aging)', roles: ['admin', 'accounting', 'management'] },
       { path: '/accounting/expenses', label: 'ค่าใช้จ่ายและเงินสำรองจ่าย', roles: ['admin', 'accounting', 'management'] },
