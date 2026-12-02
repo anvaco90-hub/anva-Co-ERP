@@ -232,7 +232,8 @@ export async function fetchSalesDocs(
 
 /** Resolve any doc in the chain to the whole QT → BL → INV → CN chain. */
 export async function fetchDocChain(docType, docId, client = defaultSupabase) {
-  const table = DOC_LIST[docType]?.table
+  // QT is the chain root (not a listable doc in DOC_LIST)
+  const table = docType === 'QT' ? 'quotations' : DOC_LIST[docType]?.table
   if (!table) throw new Error(`ไม่รู้จักประเภทเอกสาร ${docType}`)
   const [doc] = unwrap(await client.from(table).select('*').eq('id', docId)) || []
   if (!doc) throw new Error('ไม่พบเอกสาร')
@@ -240,7 +241,7 @@ export async function fetchDocChain(docType, docId, client = defaultSupabase) {
   // INV / CN may carry no quotation_id (e.g. legacy BL): reach the BL through its own link
   const blId = docType === 'INV' ? doc.billing_id : docType === 'CN' ? doc.invoice_id : null
   const [ownBl] = blId ? unwrap(await client.from('sales_invoices').select('*').eq('id', blId)) || [] : []
-  const quotationId = doc.quotation_id || ownBl?.quotation_id || null
+  const quotationId = docType === 'QT' ? doc.id : doc.quotation_id || ownBl?.quotation_id || null
   const billings = quotationId
     ? unwrap(await client.from('sales_invoices').select('*').eq('quotation_id', quotationId).order('installment_seq')) || []
     : docType === 'BL' ? [doc] : ownBl ? [ownBl] : []
@@ -252,7 +253,7 @@ export async function fetchDocChain(docType, docId, client = defaultSupabase) {
     billingIds.length
       ? client.from('credit_notes').select('*').in('invoice_id', billingIds).order('created_at')
       : { data: [] },
-    quotationId ? client.from('quotations').select('*').eq('id', quotationId) : { data: [] },
+    docType === 'QT' ? { data: [doc] } : quotationId ? client.from('quotations').select('*').eq('id', quotationId) : { data: [] },
   ])
   return {
     quotation: unwrap(quotation)?.[0] || null,

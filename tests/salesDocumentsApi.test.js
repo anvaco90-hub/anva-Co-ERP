@@ -228,6 +228,21 @@ describe('createBillingForInstallment: guards', () => {
   })
 })
 
+describe('fetchDocChain from a quotation', () => {
+  it('QT is the chain root: loads its BLs by its own id', async () => {
+    const qt = { id: 'q1', quotation_no: 'QT1' }
+    const bl = { id: 'b1', quotation_id: 'q1', installment_seq: 1 }
+    const c = fakeClient({
+      quotations: { data: [qt], error: null },
+      sales_invoices: { data: [bl], error: null },
+    })
+    const chain = await fetchDocChain('QT', 'q1', c)
+    assert.deepEqual(chain.quotation, qt)
+    assert.deepEqual(chain.billings, [bl])
+    assert.ok(c.calls.some((x) => x.table === 'sales_invoices' && x.ops.some((o) => o[0] === 'eq' && o[1] === 'quotation_id' && o[2] === 'q1')))
+  })
+})
+
 describe('fetchDocChain without quotation', () => {
   const bl = { id: 'b1', invoice_no: 'BL1', quotation_id: null, vat_point: 'bl' }
   it('INV loads its BL by billing_id', async () => {
