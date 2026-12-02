@@ -124,7 +124,7 @@ export default function SalesDocDetailPage({ docType }) {
               <FilePlus2 className="h-3.5 w-3.5" /> {next.label}
             </Link>
           )}
-          {docType !== 'INV' && st !== 'ยกเลิก' && (
+          {st !== 'ยกเลิก' && (
             <button type="button" onClick={() => setCancelOpen(true)} className={`${btn} border border-rose-300 text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-300 dark:hover:bg-rose-950/40`}>
               <Ban className="h-3.5 w-3.5" /> ยกเลิก
             </button>

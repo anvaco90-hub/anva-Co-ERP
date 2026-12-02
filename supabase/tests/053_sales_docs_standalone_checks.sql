@@ -104,9 +104,9 @@ begin
     jsonb_build_object('customer_name','X','sale_type','project','issue_date',current_date,'received_date',current_date),
     '[{"item_name":"a","quantity":1,"unit_price":10}]', '4110-02', 0, '["s"]')$q$) = 'บัญชีรับเงินไม่ถูกต้อง', 'check6: account';
 
-  -- 7. a cash INV cannot be cancelled directly
+  -- 7. a cash INV can be cancelled directly (054)
   assert (select action from cancel_sales_document('INV', v_cashinv, null, true)
-          where doc_id = v_cashinv) = 'block', 'check7: INV blocked';
+          where doc_id = v_cashinv) = 'cancel', 'check7: INV cancellable';
 
   -- 8. QT-referenced BL: same installment twice is refused
   insert into quotations (quotation_no, customer_name, type, subtotal, vat_rate, vat_amount,

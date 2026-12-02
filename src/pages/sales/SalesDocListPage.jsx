@@ -118,8 +118,7 @@ export default function SalesDocListPage({ docType }) {
       out.push({ label: 'ออกใบลดหนี้', onClick: () => navigate(`${DOC_META.CN.base}/new?tax_receipt_id=${row.id}`) })
     }
     out.push({ label: 'พิมพ์', onClick: () => openPrint(row) })
-    // INV is never cancelled directly: a CN offsets it
-    if (docType !== 'INV' && st !== 'ยกเลิก') out.push({ label: 'ยกเลิก', danger: true, onClick: () => setCancelId(row.id) })
+    if (st !== 'ยกเลิก') out.push({ label: 'ยกเลิก', danger: true, onClick: () => setCancelId(row.id) })
     return out
   }
 

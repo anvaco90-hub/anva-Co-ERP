@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import Button from '../common/Button'
 import { cancelDocument, previewCancel } from '../../lib/salesDocumentsApi'
 
-/** Previews what a cancel would touch; blockers (action 'block') disable confirm. */
+/** Previews the cascade (QT -> BL -> INV -> CN) a cancel would touch; blockers (action 'block') disable confirm. */
 export default function CancelDocDialog({ docType, docId, onClose, onDone }) {
   const [items, setItems] = useState(null)
   const [reason, setReason] = useState('')
@@ -41,7 +41,7 @@ export default function CancelDocDialog({ docType, docId, onClose, onDone }) {
                 className={i.action === 'block' ? 'font-semibold text-rose-600' : 'text-slate-700 dark:text-slate-200'}
               >
                 {i.doc_type} {i.doc_no}
-                {i.action === 'block' ? ' — ต้องออกใบลดหนี้ก่อน' : ' — จะถูกยกเลิก'}
+                {i.action === 'block' ? ' — ยกเลิกไม่ได้ (ภาษีขายยื่นแล้ว หรือรับชำระแบบเดิม) ต้องออกใบลดหนี้' : ' — จะถูกยกเลิก'}
               </li>
             ))}
           </ul>

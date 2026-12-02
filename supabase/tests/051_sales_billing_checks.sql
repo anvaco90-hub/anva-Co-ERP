@@ -92,7 +92,7 @@ begin
   end;
 end $$;
 
--- 4. cancel QT: preview lists INV as block; real call raises and leaves BL 2 รอเก็บเงิน
+-- 4. cancel QT preview (054 cascade): INV listed as cancel, nothing blocked; preview changes nothing
 do $$
 declare v_bl2 uuid;
 begin
@@ -104,16 +104,10 @@ begin
   insert into _ids values ('bl2', v_bl2);
 
   assert exists (select 1 from public.cancel_sales_document('QT', pg_temp.id('qt'), 'x', true) c
-                 where c.doc_type = 'INV' and c.doc_id = pg_temp.id('inv1') and c.action = 'block'), 'check4: preview INV block';
+                 where c.doc_type = 'INV' and c.doc_id = pg_temp.id('inv1') and c.action = 'cancel'), 'check4: preview INV cancel';
   assert exists (select 1 from public.cancel_sales_document('QT', pg_temp.id('qt'), 'x', true) c
                  where c.doc_type = 'BL' and c.doc_id = v_bl2 and c.action = 'cancel'), 'check4: preview BL2 cancel';
 
-  begin
-    perform public.cancel_sales_document('QT', pg_temp.id('qt'), 'x');
-    raise exception 'check4: expected error';
-  exception when others then
-    assert sqlerrm like 'ต้องออกใบลดหนี้ก่อน: %', 'check4: wrong error: ' || sqlerrm;
-  end;
   assert (select status from sales_invoices where id = v_bl2) = 'รอเก็บเงิน', 'check4: BL2 unchanged';
   assert (select status from quotations where id = pg_temp.id('qt')) = 'approved', 'check4: QT unchanged';
 end $$;
@@ -211,15 +205,9 @@ begin
   assert pg_temp.jv_amt(v_inv.journal_entry_id, '1130-01', 'cr') = 10700, 'check7: Cr AR';
 end $$;
 
--- 8. INV cannot be cancelled directly; empty slips raise
+-- 8. empty slips raise (INV cancel is covered by the 054 checks)
 do $$
 begin
-  begin
-    perform public.cancel_sales_document('INV', pg_temp.id('inv1'), 'x');
-    raise exception 'check8: expected error';
-  exception when others then
-    assert sqlerrm like 'ต้องออกใบลดหนี้ก่อน: %', 'check8: wrong error: ' || sqlerrm;
-  end;
   begin
     perform public.create_tax_receipt(pg_temp.id('bl2'), current_date, current_date, '1110-02', 0, '[]'::jsonb, null);
     raise exception 'check8: expected slip error';
@@ -332,8 +320,8 @@ begin
   end;
 end $$;
 
--- 13. cancel a BL whose INV is fully offset by active CNs -> status only: BL ยกเลิก, BL JV / INV / CN untouched;
---     the CN can then no longer be cancelled
+-- 13. cancel a BL whose INV is offset by an active CN (054 cascade): BL, INV and CN all cancelled,
+--     BL JV and INV JV voided, INV tax record cancelled; the CN cannot be cancelled again
 do $$
 declare v_bl_jv uuid; v_cn uuid; v_jv_count int;
 begin
@@ -350,18 +338,18 @@ begin
                      where c.action = 'block'), 'check13: preview no blockers';
   perform public.cancel_sales_document('BL', pg_temp.id('bl1'), 'x');
   assert (select status from sales_invoices where id = pg_temp.id('bl1')) = 'ยกเลิก', 'check13: BL cancelled';
-  assert (select accounting_status from journal_entries where id = v_bl_jv) = 'รอดำเนินการ', 'check13: BL JV untouched';
-  assert (select count(*) from journal_entries) = v_jv_count, 'check13: no reversal JV';
-  assert (select status from tax_receipts where id = pg_temp.id('inv1')) = 'ออกแล้ว', 'check13: INV kept';
-  assert (select status from credit_notes where id = v_cn) = 'ออกแล้ว', 'check13: CN kept';
+  assert (select accounting_status from journal_entries where id = v_bl_jv) = 'ยกเลิก', 'check13: BL JV voided';
+  assert (select count(*) from journal_entries) = v_jv_count, 'check13: pending JVs voided, no reversal JV';
+  assert (select status from tax_receipts where id = pg_temp.id('inv1')) = 'ยกเลิก', 'check13: INV cancelled';
+  assert (select status from credit_notes where id = v_cn) = 'ยกเลิก', 'check13: CN cancelled';
   assert (select count(*) from tax_records where document_no = (select receipt_no from tax_receipts where id = pg_temp.id('inv1'))
-            and status <> 'ยกเลิก') = 1, 'check13: INV tax record kept';
+            and status <> 'ยกเลิก') = 0, 'check13: INV tax record cancelled';
 
   begin
     perform public.cancel_sales_document('CN', v_cn, 'x');
     raise exception 'check13: expected CN cancel error';
   exception when others then
-    assert sqlerrm = 'BL ถูกยกเลิกแล้ว ยกเลิกใบลดหนี้ไม่ได้', 'check13: wrong error: ' || sqlerrm;
+    assert sqlerrm = 'เอกสารถูกยกเลิกแล้ว', 'check13: wrong error: ' || sqlerrm;
   end;
 end $$;
 
