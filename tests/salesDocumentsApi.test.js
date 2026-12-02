@@ -91,7 +91,7 @@ describe('createBillingForInstallment', () => {
     }
     await assert.rejects(
       createBillingForInstallment({ quotation, installment: { seq: 1, label: 'x', amount: 1070 }, issueDate: '2026-12-01' }, c),
-      /vat_point/
+      (e) => /vat_point/.test(e.message)
     )
   })
 
