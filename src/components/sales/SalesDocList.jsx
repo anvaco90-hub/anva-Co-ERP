@@ -11,7 +11,7 @@ import CreditNoteModal from '../accounting/CreditNoteModal'
 import { DOC_META, STATUS_OPTIONS, docDate, docNo, docStatus, statusGroup } from './docMeta'
 import SalesDocPrintModal from '../reports/SalesDocPrintModal'
 import { fetchDocChain, fetchSalesDocs } from '../../lib/salesDocumentsApi'
-import { docTitles } from '../../lib/salesDocuments'
+import { docTitles, effectiveVatPoint } from '../../lib/salesDocuments'
 import { supabase } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
 
@@ -80,7 +80,7 @@ export default function SalesDocList({ docType }) {
     const st = docStatus(row)
     const out = []
     if (docType === 'BL' && st === 'รอเก็บเงิน') {
-      out.push({ label: `สร้าง${docTitles(row.vat_point).inv}`, onClick: () => setInvFor(row) })
+      out.push({ label: `สร้าง${docTitles(effectiveVatPoint(row)).inv}`, onClick: () => setInvFor(row) })
     }
     if (docType === 'INV' && st !== 'ยกเลิก') out.push({ label: 'สร้างใบลดหนี้', onClick: () => setCnFor(row) })
     out.push({ label: 'พิมพ์', onClick: () => openPrint(row) })

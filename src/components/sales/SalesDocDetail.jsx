@@ -9,7 +9,7 @@ import CreateTaxReceiptModal from './CreateTaxReceiptModal'
 import CreditNoteModal from '../accounting/CreditNoteModal'
 import { DOC_META, docDate, docNo, docStatus, statusGroup } from './docMeta'
 import { fetchDocChain } from '../../lib/salesDocumentsApi'
-import { docTitles } from '../../lib/salesDocuments'
+import { docTitles, effectiveVatPoint } from '../../lib/salesDocuments'
 import { supabase } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
 
@@ -72,7 +72,7 @@ export default function SalesDocDetail({ docType, id: idProp }) {
         <div className="flex gap-2">
           <Button variant="secondary" onClick={() => setPrintOpen(true)}>พิมพ์</Button>
           {docType === 'BL' && st === 'รอเก็บเงิน' && (
-            <Button onClick={() => setInvOpen(true)}>สร้าง{docTitles(doc.vat_point).inv}</Button>
+            <Button onClick={() => setInvOpen(true)}>สร้าง{docTitles(effectiveVatPoint(doc)).inv}</Button>
           )}
           {docType === 'INV' && st !== 'ยกเลิก' && <Button onClick={() => setCnOpen(true)}>สร้างใบลดหนี้</Button>}
           {docType !== 'INV' && st !== 'ยกเลิก' && (

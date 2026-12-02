@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import Button from '../common/Button'
 import { COMPANY_BANKS, CASH_SOURCES } from '../../lib/companyAccounts'
 import { ACCEPT_ALL, MAX_SIZE, uploadPaymentSlip } from '../../lib/files'
-import { computeReceiptAmounts, docTitles } from '../../lib/salesDocuments'
+import { computeReceiptAmounts, docTitles, effectiveVatPoint } from '../../lib/salesDocuments'
 import { createTaxReceipt } from '../../lib/salesDocumentsApi'
 import { baht } from '../../lib/projects'
 
@@ -13,13 +13,13 @@ export default function CreateTaxReceiptModal({ billing, onClose, onCreated }) {
   const [issueDate, setIssueDate] = useState(today())
   const [receivedDate, setReceivedDate] = useState(today())
   const [account, setAccount] = useState(COMPANY_BANKS[0].code)
-  const [whtRate, setWhtRate] = useState(0)
+  const [whtRate, setWhtRate] = useState(Number(billing.wht_rate) || 0)
   const [slipKeys, setSlipKeys] = useState([])
   const [uploading, setUploading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  const title = docTitles(billing.vat_point).inv
+  const title = docTitles(effectiveVatPoint(billing)).inv
   const amounts = useMemo(() => computeReceiptAmounts({ billing, whtRate }), [billing, whtRate])
 
   const addSlips = async (files) => {

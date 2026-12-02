@@ -169,6 +169,10 @@ export default function QuotationForm() {
   })
   const [vatPointTouched, setVatPointTouched] = useState(false)
   const [planLocked, setPlanLocked] = useState(false)
+  // active BL exists: the stored QT row whose pricing must not change (BL amounts derive from it)
+  const [lockedSnapshot, setLockedSnapshot] = useState(null)
+  const pricingBaselineRef = useRef(null)
+  const [captureBaseline, setCaptureBaseline] = useState(false)
   useEffect(() => {
     if (id || vatPointTouched) return
     setPaymentPlan((p) => ({ ...p, vatPoint: defaultVatPoint(quotationType) }))
@@ -177,6 +181,16 @@ export default function QuotationForm() {
     if (next.vatPoint !== paymentPlan.vatPoint) setVatPointTouched(true)
     setPaymentPlan(next)
   }
+  const pricingInputs = () =>
+    JSON.stringify({
+      quotationType, items, markupPercent, discountMode, headerDiscountType, headerDiscountValue, taxType, whtRate,
+      vatPoint: paymentPlan.vatPoint,
+    })
+  useEffect(() => {
+    if (!captureBaseline) return
+    pricingBaselineRef.current = pricingInputs()
+    setCaptureBaseline(false)
+  }, [captureBaseline])
 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -379,7 +393,12 @@ export default function QuotationForm() {
           })),
           vatPoint: q.vat_point || defaultVatPoint(resolveQuotationType(q)),
         })
-        setPlanLocked(isQuotationBillingLocked(blRes.data || []))
+        // fail closed: unknown billing state counts as locked
+        const locked = Boolean(blRes.error) || isQuotationBillingLocked(blRes.data || [])
+        if (blRes.error) setError('ตรวจสอบใบวางบิลไม่สำเร็จ จึงล็อกราคาและแผนงวดไว้ก่อน: ' + (blRes.error.message || ''))
+        setPlanLocked(locked)
+        setLockedSnapshot(locked ? q : null)
+        setCaptureBaseline(locked)
         const loadedType = resolveQuotationType(q)
         setQuotationType(loadedType)
         setQuotationNo(q.quotation_no)
@@ -671,6 +690,12 @@ export default function QuotationForm() {
       }
     }
 
+    if (planLocked && (!lockedSnapshot || pricingInputs() !== pricingBaselineRef.current)) {
+      setError('มีใบวางบิลที่ยังไม่ยกเลิกแล้ว ห้ามแก้ไขรายการสินค้า ราคา ส่วนลด ประเภท ภาษี หรือจุดออกใบกำกับภาษี (ยกเลิกใบวางบิลก่อนหากต้องการแก้ไข)')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
+
     if (!planLocked) {
       const planCheck = validateInstallmentPlan({
         plan: paymentPlan.plan,
@@ -781,6 +806,17 @@ export default function QuotationForm() {
       payload.created_by = profile.id
     }
 
+    // locked: keep the stored pricing exactly (no recalculation drift against issued BLs)
+    if (planLocked && lockedSnapshot) {
+      for (const k of [
+        'type', 'markup_percent', 'discount_mode', 'header_discount_type', 'header_discount_value', 'total_cost',
+        'subtotal', 'discount_amount', 'after_discount', 'tax_type', 'vat_rate', 'vat_amount', 'wht_rate',
+        'wht_amount', 'grand_total', 'total_amount',
+      ]) {
+        if (k in lockedSnapshot) payload[k] = lockedSnapshot[k]
+      }
+    }
+
     try {
       const currentId = isUUID(id) ? id : null
       const savedHeader = await saveQuotationWithFallback(supabase, payload, currentId)
@@ -794,7 +830,7 @@ export default function QuotationForm() {
       }
 
       // บันทึกรายการย่อยพร้อม Snapshot ต้นทุน (`base_cost`) และราคาขายสุทธิ (`unit_price`, `total_amount`)
-      if (savedId && isUUID(savedId)) {
+      if (savedId && isUUID(savedId) && !planLocked) {
         try {
           await supabase.from('quotation_items').delete().eq('quotation_id', savedId)
           const itemRows = validItems.map((it, idx) => {
@@ -1272,6 +1308,13 @@ export default function QuotationForm() {
         </div>
       </div>
 
+      {/* active BL: items, pricing, discount and tax are read-only (BL amounts derive from them) */}
+      {planLocked && (
+        <div className="rounded-2xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/40 p-4 text-xs text-amber-800 dark:text-amber-300">
+          มีใบวางบิลที่ยังไม่ยกเลิก: รายการสินค้า ราคา ส่วนลด ภาษี และแผนงวดถูกล็อก แก้ไขได้เฉพาะข้อมูลทั่วไปและหมายเหตุ
+        </div>
+      )}
+      <fieldset disabled={planLocked} className="min-w-0 space-y-6">
       {/* การ์ดที่ 3: ตารางรายการสินค้าและบริการ (Itemized Table) */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
@@ -1880,6 +1923,8 @@ export default function QuotationForm() {
           </div>
         </div>
       </div>
+
+      </fieldset>
 
       {/* การ์ด: แผนการชำระเงิน + จุดออกใบกำกับภาษี */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-4">

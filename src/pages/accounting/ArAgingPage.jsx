@@ -10,6 +10,7 @@ import {
   ensureContactIdForEntity,
 } from '../../lib/contactsSync'
 import { formatBaht, formatThaiDate, calculateAging, exportToCSV } from '../../lib/accounting'
+import { isCancelledStatus } from '../../lib/projectFinancials'
 import {
   Users, Calendar, Filter, Search, Download, Plus, RefreshCw, FileText,
   AlertCircle, CheckCircle2, ChevronRight, Check, X, Building2, Eye, Printer, ExternalLink, Receipt
@@ -77,7 +78,7 @@ export default function ArAgingPage() {
         const custMap = buildEntityLookupMap(custList)
         const cnMap = new Map()
         ;(cnList || []).forEach((cn) => {
-          if (cn.invoice_id && !cnMap.has(cn.invoice_id)) {
+          if (cn.invoice_id && !cnMap.has(cn.invoice_id) && !isCancelledStatus(cn.status)) {
             cnMap.set(cn.invoice_id, cn)
           }
         })

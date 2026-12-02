@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 
 import { COMPANY_PROFILE } from '../../lib/companyProfile'
+import { isCancelledStatus } from '../../lib/projectFinancials'
 
 export default function TaxReportsPage() {
   const currentYear = new Date().getFullYear()
@@ -75,7 +76,7 @@ export default function TaxReportsPage() {
         .lte('issue_date', endIso)
         .order('issue_date', { ascending: false })
         .order('created_at', { ascending: false })
-        .then((res) => (res.error ? [] : res.data || []))
+        .then((res) => (res.error ? [] : (res.data || []).filter((c) => !isCancelledStatus(c.status))))
         .catch(() => [])
 
       const cnQtIds = [...new Set((cnRes || []).map((c) => c.quotation_id).filter(Boolean))]
@@ -148,7 +149,8 @@ export default function TaxReportsPage() {
       }
       const projectMap = Object.fromEntries((projectsRes.data || []).map((p) => [p.id, p]))
 
-      const mapped = (taxList || []).map((r) => ({
+      // cancel voids by status: a cancelled record/CN must never reach ภ.พ.30
+      const mapped = (taxList || []).filter((r) => !isCancelledStatus(r.status)).map((r) => ({
         ...r,
         contacts: contactMap[r.contact_id] ? {
           ...contactMap[r.contact_id],

@@ -292,9 +292,24 @@ export default function QuotationList() {
 
   const handleCreateBilling = async (q) => {
     setActionMenuId(null)
+    // BL dates are editable (spec §6.4): the issue date drives the JV, BL number month, due date and BL-point VAT
+    const issueDate = window.prompt('วันที่ออกใบวางบิล (YYYY-MM-DD)', new Date().toISOString().split('T')[0])
+    if (issueDate == null) return
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(issueDate.trim()) || isNaN(new Date(issueDate.trim()).getTime())) {
+      alert('วันที่ไม่ถูกต้อง กรุณาระบุรูปแบบ YYYY-MM-DD')
+      return
+    }
+    const dueDaysInput = window.prompt('ครบกำหนดชำระ (วัน)', '30')
+    if (dueDaysInput == null) return
+    const dueDays = Number(dueDaysInput)
+    if (!Number.isInteger(dueDays) || dueDays < 0) {
+      alert('จำนวนวันครบกำหนดไม่ถูกต้อง')
+      return
+    }
     try {
       const { billing, created } = await createNextInstallmentBilling(q, {
-        issueDate: q.customer_po_date || new Date().toISOString().split('T')[0],
+        issueDate: issueDate.trim(),
+        dueDays,
         customerPoNo: q.customer_po_no || '',
       })
       alert(created ? `สร้างใบวางบิล ${billing.invoice_no} แล้ว` : `มีใบวางบิล ${billing.invoice_no} อยู่แล้ว`)
