@@ -1231,7 +1231,8 @@ export default function QuotationDetail() {
 
       <QuotationInstallmentsPanel
         quotation={quotation}
-        canBill={canOpenPr}
+        // /sales/billing/new is guarded to these roles (src/lib/roles.js): hide a link others cannot open
+        canBill={canOpenPr && ['admin', 'accounting', 'management'].includes(profile?.role)}
       />
 
       {/* 4. ข้อมูลหลัก 2 คอลัมน์ (Master Details Grid) */}

@@ -33,6 +33,7 @@ function fakeClient(config = {}) {
         in: (...a) => (rec.ops.push(['in', ...a]), b),
         order: (...a) => (rec.ops.push(['order', ...a]), b),
         neq: (...a) => (rec.ops.push(['neq', ...a]), b),
+        or: (...a) => (rec.ops.push(['or', ...a]), b),
         gte: (...a) => (rec.ops.push(['gte', ...a]), b),
         lte: (...a) => (rec.ops.push(['lte', ...a]), b),
         ilike: (...a) => (rec.ops.push(['ilike', ...a]), b),
@@ -331,10 +332,20 @@ describe('fetchSalesDocs', () => {
       { id: 'b', status: 'ยกเลิก', total_amount: 50 },
       { id: 'c', status: 'รอเก็บเงิน', total_amount: 25.5 },
     ]
-    const c = fakeClient({ sales_invoices: { data: rows, error: null, count: 3 } })
-    const r = await fetchSalesDocs('BL', { dateFrom: '2026-12-01', dateTo: '2026-12-31' }, c)
+    const c = fakeClient({
+      sales_invoices: { data: rows, error: null, count: 3 },
+      rpc: { sales_doc_summary: { data: [
+        { status: 'รอเก็บเงิน', doc_count: 2, total: 125.5 },
+        { status: 'ยกเลิก', doc_count: 1, total: 50 },
+      ], error: null } },
+    })
+    const r = await fetchSalesDocs('BL', { search: 'BL26', dateFrom: '2026-12-01', dateTo: '2026-12-31' }, c)
     assert.equal(r.count, 3)
     assert.deepEqual(r.summary, { รอเก็บเงิน: { count: 2, total: 125.5 }, ยกเลิก: { count: 1, total: 50 } })
+    // M6: summary aggregated in the DB, not by fetching every row (PostgREST caps at 1000)
+    const sum = c.calls.find((x) => x.rpc === 'sales_doc_summary')
+    assert.deepEqual(sum.args, { p_doc_type: 'BL', p_search: 'BL26', p_date_from: '2026-12-01', p_date_to: '2026-12-31' })
+    assert.equal(c.calls.filter((x) => x.table === 'sales_invoices').length, 1)
     const list = c.calls.find((x) => x.table === 'sales_invoices')
     assert.ok(list.ops.some((o) => o[0] === 'gte' && o[1] === 'issue_date' && o[2] === '2026-12-01'))
     assert.ok(list.ops.some((o) => o[0] === 'lte' && o[1] === 'issue_date' && o[2] === '2026-12-31'))
@@ -356,11 +367,17 @@ describe('fetchReferenceCandidates', () => {
     assert.deepEqual(rows.map((r) => r.id), ['r1'])
     assert.ok(c.calls[0].ops.some((o) => o[0] === 'eq' && o[1] === 'status' && o[2] === 'ออกแล้ว'))
   })
-  it('BL: approved quotations', async () => {
-    const c = fakeClient({ quotations: { data: [{ id: 'q1', status: 'approved' }], error: null } })
+  it('BL: QTs the QT page can bill (approved, partial, or with customer PO), not cancelled/expired', async () => {
+    const c = fakeClient({ quotations: { data: [
+      { id: 'q1', status: 'approved' },
+      { id: 'q2', status: 'partial' },
+      { id: 'q3', status: 'sent', customer_po_no: 'PO-9' },
+      { id: 'q4', status: 'expired', customer_po_no: 'PO-1' },
+      { id: 'q5', status: 'cancelled', customer_po_no: 'PO-2' },
+    ], error: null } })
     const rows = await fetchReferenceCandidates('BL', c)
-    assert.deepEqual(rows.map((r) => r.id), ['q1'])
-    assert.ok(c.calls[0].ops.some((o) => o[0] === 'eq' && o[1] === 'status' && o[2] === 'approved'))
+    assert.deepEqual(rows.map((r) => r.id), ['q1', 'q2', 'q3'])
+    assert.ok(c.calls[0].ops.some((o) => o[0] === 'or' && /status\.in\.\(approved,partial\)/.test(o[1]) && /customer_po_no\.not\.is\.null/.test(o[1])))
   })
 })
 
@@ -396,5 +413,14 @@ describe('final review fixes', () => {
     const c = fakeClient({ rpc: { create_billing_note: { data: { id: 'n' }, error: null } } })
     await createBillingForInstallment({ quotation, installment: { seq: 1, label: 'x', amount: 1070 }, issueDate: '2026-12-01', notes: 'ส่งงานแล้ว' }, c)
     assert.equal(c.calls.find((x) => x.rpc === 'create_billing_note').args.p_header.notes, 'ส่งงานแล้ว')
+  })
+})
+
+describe('minor fixes', () => {
+  it('M5: QT-referenced BL sends the QT tax type', async () => {
+    const c = fakeClient({ rpc: { create_billing_note: { data: { id: 'n' }, error: null } } })
+    const qt = { ...quotation, tax_type: 'vat_included' }
+    await createBillingForInstallment({ quotation: qt, installment: { seq: 1, label: 'x', amount: 1070 }, issueDate: '2026-12-01' }, c)
+    assert.equal(c.calls.find((x) => x.rpc === 'create_billing_note').args.p_header.tax_type, 'vat_included')
   })
 })

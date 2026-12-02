@@ -9,6 +9,7 @@ import {
   computeCreditNoteRefundSplit,
 } from '../../lib/creditNoteAccounting'
 import { COMPANY_BANKS, CASH_SOURCES } from '../../lib/companyAccounts'
+import { fetchDocItems } from '../../lib/salesDocumentsApi'
 import SearchableSelect from '../SearchableSelect'
 import CurrencyInput from '../CurrencyInput'
 import {
@@ -94,12 +95,16 @@ export default function CreditNoteModal({
           const [{ data: cns, error: cnErr }, { data: qt }, { data: bl }] = await Promise.all([
             supabase.from('credit_notes').select('total_amount').eq('tax_receipt_id', taxReceipt.id).neq('status', 'ยกเลิก'),
             supabase.from('quotations').select('type').eq('id', taxReceipt.quotation_id).maybeSingle(),
-            supabase.from('sales_invoices').select('is_legacy').eq('id', taxReceipt.billing_id).maybeSingle(),
+            supabase.from('sales_invoices').select('is_legacy, sale_type').eq('id', taxReceipt.billing_id).maybeSingle(),
           ])
           if (cnErr) throw cnErr
           const credited = (cns || []).reduce((s, c) => s + Number(c.total_amount || 0), 0)
           setSelectedInvoice({ ...inv, remaining_amount: Math.max(0, Number(inv.total_amount || 0) - credited) })
-          setRevenueCode(creditNoteRevenueAccountCode({ quotationType: qt?.type, isLegacy: Boolean(bl?.is_legacy) }))
+          // same source order as createCreditNote: QT type, else the BL / INV sale_type (cash INV has neither QT nor BL)
+          setRevenueCode(creditNoteRevenueAccountCode({
+            quotationType: qt?.type ?? bl?.sale_type ?? taxReceipt.sale_type,
+            isLegacy: Boolean(bl?.is_legacy),
+          }))
           setExistingCreditNote(null) // several partial CNs allowed; createCreditNote caps at the remaining amount
           return
         }
@@ -186,6 +191,33 @@ export default function CreditNoteModal({
             ])
           }
         })
+        .finally(() => setLoadingItems(false))
+    } else if (taxReceipt) {
+      // INV without a QT: its own items, else its BL's (fetchDocItems falls back to one line of the subtotal)
+      setLoadingItems(true)
+      fetchDocItems('INV', taxReceipt)
+        .then((rows) =>
+          setInvoiceItems(
+            rows.map((it, i) => ({
+              id: it.id || `syn-${i + 1}`,
+              item_name: it.item_name || 'รายการสินค้า',
+              quantity: Number(it.quantity || 1),
+              unit: it.unit || 'รายการ',
+              // net of the line discount, so returning every unit credits exactly the line total
+              unit_price: it.total_amount != null && Number(it.quantity) > 0
+                ? Number(it.total_amount) / Number(it.quantity)
+                : Number(it.unit_price || 0),
+              return_qty: 0,
+              selected: false,
+            }))
+          )
+        )
+        .catch(() =>
+          setInvoiceItems([
+            { id: 'syn-1', item_name: `สินค้าตามใบกำกับภาษี ${inv.invoice_no}`, quantity: 1, unit: 'รายการ',
+              unit_price: Number(inv.subtotal || 0), return_qty: 0, selected: false },
+          ])
+        )
         .finally(() => setLoadingItems(false))
     } else if (inv) {
       setInvoiceItems([

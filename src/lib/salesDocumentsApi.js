@@ -7,6 +7,8 @@ import {
 import { normalizeName, normalizeTaxId } from './contactsUtils.js'
 import { isCancelledStatus } from './projectFinancials.js'
 import { buildSalesInvoicePayload } from './salesFlowUtils.js'
+import { canCreatePrFromQuotation } from './quotationStockCheck.js'
+import { inferQuotationTaxType } from './tax.js'
 import {
   buildBillingAmounts,
   defaultVatPoint,
@@ -116,6 +118,7 @@ export async function createBillingForInstallment(
     // sales_invoices has no postal column: keep it in the address, as the QT print shows it
     customer_address: [quotation.customer_address, quotation.customer_postal_code].filter(Boolean).join(' ') || null,
     customer_branch: quotation.customer_branch || null,
+    tax_type: inferQuotationTaxType(quotation),
     sale_type: SALE_TYPES.includes(quotation.type) ? quotation.type : null,
     vat_point: quotation.vat_point || defaultVatPoint(quotation.type),
     discount_amount: payload.discount_amount,
@@ -224,19 +227,22 @@ export async function fetchSalesDocs(
   let list = filtered(client.from(table).select('*', { count: 'exact' }))
   if (status) list = list.eq('status', status)
   const from = (Math.max(1, page) - 1) * pageSize
-  // summary ignores the status filter: the metric cards are the status filter
+  // summary ignores the status filter: the metric cards are the status filter.
+  // Aggregated in the DB (055 sales_doc_summary): fetching rows would stop at PostgREST's 1000-row cap.
   const [listRes, sumRes] = await Promise.all([
     list.order('created_at', { ascending: false }).range(from, from + pageSize - 1),
-    filtered(client.from(table).select('status, total_amount')),
+    client.rpc('sales_doc_summary', {
+      p_doc_type: docType,
+      p_search: term || null,
+      p_date_from: dateFrom || null,
+      p_date_to: dateTo || null,
+    }),
   ])
   if (listRes.error) throw listRes.error
   if (sumRes.error) throw sumRes.error
   const summary = {}
   for (const r of sumRes.data || []) {
-    const k = r.status || 'ออกแล้ว'
-    const s = (summary[k] ||= { count: 0, total: 0 })
-    s.count += 1
-    s.total = Math.round((s.total + Number(r.total_amount || 0)) * 100) / 100
+    summary[r.status || 'ออกแล้ว'] = { count: Number(r.doc_count) || 0, total: Number(r.total) || 0 }
   }
   return { rows: listRes.data || [], count: listRes.count ?? 0, summary }
 }
@@ -244,9 +250,15 @@ export async function fetchSalesDocs(
 /** Docs a new doc of docType can reference: BL -> approved QT, INV -> unpaid BL without INV, CN -> issued INV. */
 export async function fetchReferenceCandidates(docType, client = defaultSupabase) {
   if (docType === 'BL') {
-    return unwrap(
-      await client.from('quotations').select('*').eq('status', 'approved').order('created_at', { ascending: false })
+    // same rule as the QT page's billing shortcut (canCreatePrFromQuotation)
+    const rows = unwrap(
+      await client
+        .from('quotations')
+        .select('*')
+        .or('status.in.(approved,partial),customer_po_no.not.is.null')
+        .order('created_at', { ascending: false })
     ) || []
+    return rows.filter(canCreatePrFromQuotation)
   }
   if (docType === 'INV') {
     const bls = unwrap(

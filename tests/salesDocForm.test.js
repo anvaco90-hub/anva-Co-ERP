@@ -33,7 +33,8 @@ describe('computeDocTotals', () => {
     assert.equal(t.total_amount, 300)
   })
   it('lineTotal rounds to 2 decimals', () => {
-    assert.equal(lineTotal({ quantity: 3, unit_price: 33.333, discount_percent: 0 }), 100)
+    // price stored as 33.33 (numeric(15,2)), so the line is 3 x 33.33
+    assert.equal(lineTotal({ quantity: 3, unit_price: 33.333, discount_percent: 0 }), 99.99)
     assert.equal(lineTotal(emptyItem()), 0)
   })
 })
@@ -140,5 +141,27 @@ describe('referenceOptions', () => {
     const [, opt] = referenceOptions('INV', [{ id: 'b1', invoice_no: 'BL2026120001', customer_name: 'A', total_amount: 1070, status: 'รอเก็บเงิน' }])
     assert.equal(opt.value, 'b1')
     assert.equal(opt.badge, 'BL2026120001')
+  })
+})
+
+describe('minor fixes: item rounding and discount', () => {
+  const base = {
+    referenceId: 'NONE',
+    customerName: 'A',
+    saleType: 'project',
+    issueDate: '2026-12-02',
+    dueDate: '2026-12-31',
+  }
+  it('M3: qty that rounds to 0.00 is refused (DB stores numeric(12,2))', () => {
+    const r = validateSalesDocForm('BL', { ...base, items: [{ item_name: 'x', quantity: 0.004, unit_price: 10 }] })
+    assert.equal(r.errors['items.0.quantity'], 'จำนวนต้องมากกว่า 0')
+  })
+  it('M3: line total uses qty and price rounded to 2 dp, like the stored row', () => {
+    assert.equal(lineTotal({ quantity: 1.006, unit_price: 100, discount_percent: 0 }), 101)
+    assert.equal(lineTotal({ quantity: 1, unit_price: 10.004, discount_percent: 0 }), 10)
+  })
+  it('M4: discount % outside 0-100 is refused', () => {
+    const r = validateSalesDocForm('BL', { ...base, items: [{ item_name: 'x', quantity: 1, unit_price: 10, discount_percent: 150 }] })
+    assert.equal(r.errors['items.0.discount_percent'], 'ส่วนลดต้องอยู่ระหว่าง 0-100%')
   })
 })

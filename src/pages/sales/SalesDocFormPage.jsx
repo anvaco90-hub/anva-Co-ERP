@@ -111,6 +111,7 @@ export default function SalesDocFormPage({ docType }) {
   const [refDoc, setRefDoc] = useState(null)
   const [refItems, setRefItems] = useState([])
   const [installments, setInstallments] = useState([])
+  const [installmentsLoaded, setInstallmentsLoaded] = useState(false)
   const [errors, setErrors] = useState({})
   const [submitError, setSubmitError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -135,6 +136,7 @@ export default function SalesDocFormPage({ docType }) {
     setRefDoc(null)
     setRefItems([])
     setInstallments([])
+    setInstallmentsLoaded(false)
     if (!referenced) return undefined
     const table = { BL: 'quotations', INV: 'sales_invoices', CN: 'tax_receipts' }[docType]
     ;(async () => {
@@ -146,6 +148,7 @@ export default function SalesDocFormPage({ docType }) {
         const { installments: rows } = await loadQuotationInstallments(data)
         if (!alive) return
         setInstallments(rows)
+        setInstallmentsLoaded(true)
         setForm((f) => {
           const open = rows.filter((r) => r.status === 'ยังไม่วางบิล')
           const keep = open.some((r) => r.seq === Number(f.installmentSeq))
@@ -330,8 +333,10 @@ export default function SalesDocFormPage({ docType }) {
 
         {docType === 'BL' && referenced && (
           <Field id="installment" title="งวดที่วางบิล" error={errors.installmentSeq}>
-            {installments.length === 0 ? (
+            {!installmentsLoaded ? (
               <p className="text-xs text-slate-500">กำลังโหลดงวด...</p>
+            ) : installments.length === 0 ? (
+              <p className="text-xs text-amber-700 dark:text-amber-300">ใบเสนอราคานี้ไม่มีงวดที่วางบิลได้</p>
             ) : (
               <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
                 <table className="w-full text-xs">

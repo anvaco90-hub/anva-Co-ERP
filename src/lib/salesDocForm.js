@@ -11,9 +11,10 @@ export function emptyItem() {
   return { item_name: '', description: '', quantity: 1, unit: '', unit_price: 0, discount_percent: 0 }
 }
 
+// qty / price are stored as numeric(…,2): total from the rounded values so it matches the stored row
 export function lineTotal(item) {
-  const qty = Number(item?.quantity) || 0
-  const price = Number(item?.unit_price) || 0
+  const qty = round2(Number(item?.quantity) || 0)
+  const price = round2(Number(item?.unit_price) || 0)
   const disc = Number(item?.discount_percent) || 0
   return round2(qty * price * (1 - disc / 100))
 }
@@ -59,8 +60,10 @@ export function validateSalesDocForm(docType, form = {}) {
     if (items.length === 0) errors.items = 'ต้องมีรายการอย่างน้อย 1 รายการ'
     items.forEach((it, i) => {
       if (isBlank(it.item_name)) errors[`items.${i}.item_name`] = 'กรุณาระบุชื่อรายการ'
-      if (!(Number(it.quantity) > 0)) errors[`items.${i}.quantity`] = 'จำนวนต้องมากกว่า 0'
+      if (!(round2(Number(it.quantity) || 0) > 0)) errors[`items.${i}.quantity`] = 'จำนวนต้องมากกว่า 0'
       if (Number(it.unit_price) < 0) errors[`items.${i}.unit_price`] = 'ราคาต้องไม่ติดลบ'
+      const disc = Number(it.discount_percent || 0)
+      if (!(disc >= 0 && disc <= 100)) errors[`items.${i}.discount_percent`] = 'ส่วนลดต้องอยู่ระหว่าง 0-100%'
     })
   }
 
