@@ -33,10 +33,10 @@ import AccountingDashboard from './pages/accounting/AccountingDashboard'
 import AccountingLayout from './pages/accounting/AccountingLayout'
 import JournalEntriesPage from './pages/accounting/JournalEntriesPage'
 import ArAgingPage from './pages/accounting/ArAgingPage'
-import BillingNotesPage from './pages/accounting/BillingNotesPage'
-import TaxReceiptsPage from './pages/accounting/TaxReceiptsPage'
-import CreditNotesPage from './pages/accounting/CreditNotesPage'
-import SalesDocDetail from './components/sales/SalesDocDetail'
+import SalesDocListPage from './pages/sales/SalesDocListPage'
+import SalesDocFormPage from './pages/sales/SalesDocFormPage'
+import SalesDocDetailPage from './pages/sales/SalesDocDetailPage'
+import LegacySalesRedirect from './pages/sales/LegacySalesRedirect'
 import ApAgingPage from './pages/accounting/ApAgingPage'
 import ExpensesPage from './pages/accounting/ExpensesPage'
 import InternalExpensesPage from './pages/accounting/InternalExpensesPage'
@@ -107,12 +107,9 @@ export default function App() {
         <Route path="accounting" element={guard('/accounting', <AccountingLayout />)}>
           <Route index element={<Navigate to="/accounting/journals" replace />} />
           <Route path="journals" element={<JournalEntriesPage />} />
-          <Route path="billing" element={<BillingNotesPage />} />
-          <Route path="billing/:id" element={<SalesDocDetail docType="BL" />} />
-          <Route path="tax-invoices" element={<TaxReceiptsPage />} />
-          <Route path="tax-invoices/:id" element={<SalesDocDetail docType="INV" />} />
-          <Route path="credit-notes" element={<CreditNotesPage />} />
-          <Route path="credit-notes/:id" element={<SalesDocDetail docType="CN" />} />
+          <Route path="billing/*" element={<LegacySalesRedirect />} />
+          <Route path="tax-invoices/*" element={<LegacySalesRedirect />} />
+          <Route path="credit-notes/*" element={<LegacySalesRedirect />} />
           <Route path="ar-aging" element={<ArAgingPage />} />
           <Route path="ap-aging" element={<ApAgingPage />} />
           <Route path="expenses" element={<ExpensesPage />} />
@@ -121,6 +118,11 @@ export default function App() {
           <Route path="chart-of-accounts" element={<ChartOfAccountsPage />} />
           <Route path="dashboard" element={<AccountingDashboard />} />
         </Route>
+        {[['billing', 'BL'], ['receipts', 'INV'], ['credit-notes', 'CN']].flatMap(([seg, t]) => [
+          <Route key={`${t}-list`} path={`sales/${seg}`} element={guard(`/sales/${seg}`, <SalesDocListPage key={t} docType={t} />)} />,
+          <Route key={`${t}-new`} path={`sales/${seg}/new`} element={guard(`/sales/${seg}`, <SalesDocFormPage key={t} docType={t} />)} />,
+          <Route key={`${t}-id`} path={`sales/${seg}/:id`} element={guard(`/sales/${seg}`, <SalesDocDetailPage key={t} docType={t} />)} />,
+        ])}
         <Route path="hr" element={guard('/hr', <HRDashboard />)} />
         <Route path="contacts" element={guard('/contacts', <ContactsPage />)} />
       </Route>

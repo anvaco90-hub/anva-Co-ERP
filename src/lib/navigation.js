@@ -64,7 +64,35 @@ export function getInitialExpandedSections(navItems = [], pathname = '/', search
   return expanded
 }
 
+const LEGACY_SALES_PATHS = {
+  '/accounting/billing': '/sales/billing',
+  '/accounting/tax-invoices': '/sales/receipts',
+  '/accounting/credit-notes': '/sales/credit-notes',
+}
+
+/** Old /accounting BL/INV/CN URL -> new /sales URL (keeps the doc id), else null. */
+export function legacySalesDocRedirect(pathname = '') {
+  for (const [from, to] of Object.entries(LEGACY_SALES_PATHS)) {
+    if (pathname === from || pathname.startsWith(`${from}/`)) return to + pathname.slice(from.length)
+  }
+  return null
+}
+
+const SALES_DOC_CRUMBS = {
+  '/sales/billing': ['ใบวางบิล (BL)', 'สร้างใบวางบิล', 'รายละเอียดใบวางบิล'],
+  '/sales/receipts': ['ใบกำกับภาษี/ใบเสร็จ (INV)', 'สร้างใบเสร็จ/ใบกำกับภาษี', 'รายละเอียดใบกำกับภาษี/ใบเสร็จ'],
+  '/sales/credit-notes': ['ใบลดหนี้ (CN)', 'สร้างใบลดหนี้', 'รายละเอียดใบลดหนี้'],
+}
+
 export function getLocationBreadcrumb(pathname = '/', search = '') {
+  for (const [base, [list, create, detail]] of Object.entries(SALES_DOC_CRUMBS)) {
+    if (pathname === base || pathname.startsWith(`${base}/`)) {
+      const rest = pathname.slice(base.length)
+      const feature = rest === '' || rest === '/' ? list : rest.startsWith('/new') ? create : detail
+      return { module: 'งานขายและเสนอราคา', feature, modulePath: '/quotations' }
+    }
+  }
+
   const params = new URLSearchParams(search)
   const tab = params.get('tab')
   const role = params.get('role')

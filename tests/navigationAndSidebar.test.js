@@ -6,6 +6,7 @@ import {
   getLocationBreadcrumb,
   isNavChildActive,
   isNavSectionActive,
+  legacySalesDocRedirect,
 } from '../src/lib/navigation.js'
 
 describe('Sidebar Navigation Items (src/lib/roles.js)', () => {
@@ -14,7 +15,7 @@ describe('Sidebar Navigation Items (src/lib/roles.js)', () => {
     assert.ok(salesSection, 'Expected งานขายและเสนอราคา section')
     const childPaths = (salesSection.children || []).map((c) => c.path)
 
-    assert.deepEqual(childPaths, ['/quotations', '/boq', '/contacts?role=customer'])
+    assert.deepEqual(childPaths, ['/quotations', '/sales/billing', '/sales/receipts', '/sales/credit-notes', '/boq', '/contacts?role=customer'])
     assert.equal(childPaths.some((p) => p.includes('tab=pipeline')), false)
     assert.equal(childPaths.some((p) => p.includes('tab=signed')), false)
   })
@@ -97,13 +98,35 @@ describe('Sidebar Section Highlighting & Breadcrumbs (src/lib/navigation.js)', (
   })
 })
 
-describe('Accounting sales document nav', () => {
-  it('lists BL, INV, CN under /accounting for admin/accounting/management', () => {
-    const acc = NAV_ITEMS.find((i) => i.path === '/accounting')
-    for (const path of ['/accounting/billing', '/accounting/tax-invoices', '/accounting/credit-notes']) {
-      const child = acc.children.find((c) => c.path === path)
-      assert.ok(child, `Missing nav child ${path}`)
-      assert.deepEqual([...child.roles].sort(), ['accounting', 'admin', 'management'])
+describe('Sales documents under งานขายและเสนอราคา', () => {
+  it('BL/INV/CN menu items live in the sales section for accounting roles only', () => {
+    const sales = NAV_ITEMS.find((i) => i.path === '/quotations')
+    for (const path of ['/sales/billing', '/sales/receipts', '/sales/credit-notes']) {
+      const child = sales.children.find((c) => c.path === path)
+      assert.deepEqual(child.roles, ['admin', 'accounting', 'management'])
     }
+    const acc = NAV_ITEMS.find((i) => i.path === '/accounting')
+    const accPaths = acc.children.map((c) => c.path)
+    for (const old of ['/accounting/billing', '/accounting/tax-invoices', '/accounting/credit-notes']) {
+      assert.equal(accPaths.includes(old), false)
+    }
+  })
+
+  it('maps old accounting URLs to the new sales URLs', () => {
+    assert.equal(legacySalesDocRedirect('/accounting/tax-invoices/abc'), '/sales/receipts/abc')
+    assert.equal(legacySalesDocRedirect('/accounting/billing'), '/sales/billing')
+    assert.equal(legacySalesDocRedirect('/accounting/credit-notes/x1'), '/sales/credit-notes/x1')
+    assert.equal(legacySalesDocRedirect('/accounting/journals'), null)
+  })
+
+  it('breadcrumbs for the new sales pages', () => {
+    assert.deepEqual(getLocationBreadcrumb('/sales/billing/new'), { module: 'งานขายและเสนอราคา', feature: 'สร้างใบวางบิล', modulePath: '/quotations' })
+    assert.deepEqual(getLocationBreadcrumb('/sales/receipts'), { module: 'งานขายและเสนอราคา', feature: 'ใบกำกับภาษี/ใบเสร็จ (INV)', modulePath: '/quotations' })
+    assert.deepEqual(getLocationBreadcrumb('/sales/credit-notes/abc'), { module: 'งานขายและเสนอราคา', feature: 'รายละเอียดใบลดหนี้', modulePath: '/quotations' })
+  })
+
+  it('sales section is active on /sales pages', () => {
+    const sales = NAV_ITEMS.find((i) => i.path === '/quotations')
+    assert.equal(isNavSectionActive(sales, '/sales/billing/abc', ''), true)
   })
 })

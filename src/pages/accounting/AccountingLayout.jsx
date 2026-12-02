@@ -9,9 +9,6 @@ import {
   FileText,
   Wallet,
   ShieldCheck,
-  FileSpreadsheet,
-  ReceiptText,
-  FileMinus,
 } from 'lucide-react'
 import { createDefaultAccountingDateFilter } from '../../lib/accountingDateFilter'
 
@@ -37,13 +34,6 @@ const accountingNavGroups = [
         label: 'เจ้าหนี้ (AP)',
         icon: Building2,
       },
-    ],
-  },
-  {
-    items: [
-      { to: '/accounting/billing', label: 'ใบวางบิล (BL)', icon: FileSpreadsheet },
-      { to: '/accounting/tax-invoices', label: 'ใบกำกับภาษี/ใบเสร็จ (INV)', icon: ReceiptText },
-      { to: '/accounting/credit-notes', label: 'ใบลดหนี้ (CN)', icon: FileMinus },
     ],
   },
   {
