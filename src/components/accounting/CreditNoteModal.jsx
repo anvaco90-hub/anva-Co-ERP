@@ -6,6 +6,7 @@ import {
   createCreditNote,
   generateCreditNoteNo,
   creditNoteRevenueAccountCode,
+  computeCreditNoteRefundSplit,
 } from '../../lib/creditNoteAccounting'
 import { COMPANY_BANKS, CASH_SOURCES } from '../../lib/companyAccounts'
 import SearchableSelect from '../SearchableSelect'
@@ -257,6 +258,10 @@ export default function CreditNoteModal({
       partialValue,
     })
   }, [selectedInvoice, mode, returnScope, partialType, partialValue, invoiceItems])
+
+  const refundSplit = taxReceipt
+    ? computeCreditNoteRefundSplit({ cnTotal: amounts.totalAmount, invTotal: taxReceipt.total_amount, invWht: taxReceipt.wht_amount })
+    : { whtReversal: 0, cashRefund: amounts.totalAmount }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -854,8 +859,14 @@ export default function CreditNoteModal({
                 <span className="pl-4">
                   Cr. {taxReceipt ? `${refundAccountCode} คืนเงินลูกค้า` : refundMethod === 'cash' ? '1110-01 เงินสด' : refundMethod === 'bank' ? '1110-02 เงินฝากธนาคาร' : '1130-01 ลูกหนี้การค้า'}
                 </span>
-                <span className="font-bold tabular-nums">{formatBaht(amounts.totalAmount)}</span>
+                <span className="font-bold tabular-nums">{formatBaht(refundSplit.cashRefund)}</span>
               </div>
+              {refundSplit.whtReversal > 0 && (
+                <div className="flex justify-between text-emerald-300">
+                  <span className="pl-4">Cr. 1160-01 กลับรายการภาษีถูกหัก ณ ที่จ่าย</span>
+                  <span className="font-bold tabular-nums">{formatBaht(refundSplit.whtReversal)}</span>
+                </div>
+              )}
             </div>
           </div>
 

@@ -7,6 +7,7 @@ import {
   validateCreditNoteRefundMethod,
   creditNoteRevenueAccountCode,
   createCreditNote,
+  computeCreditNoteRefundSplit,
 } from '../src/lib/creditNoteAccounting.js'
 
 describe('Credit Note Engine (src/lib/creditNoteAccounting.js)', () => {
@@ -224,5 +225,56 @@ describe('Credit Note from tax receipt (INV)', () => {
       ),
       /เกินยอดคงเหลือ/
     )
+  })
+})
+
+describe('Credit Note from INV: WHT reversal and posting guards', () => {
+  const inv = {
+    id: 'rc-2', receipt_no: 'IV2026120002', billing_id: 'bl-2', quotation_id: 'qt-2',
+    subtotal: 100000, vat_rate: 7, vat_amount: 7000, total_amount: 107000,
+    wht_amount: 3000, net_received: 104000, status: 'ออกแล้ว',
+  }
+  const coa = (codes) => ({ data: codes.map((c) => ({ id: `id-${c}`, account_code: c })) })
+  // Table-keyed thenable fake: every chain call returns the builder, awaiting yields results[table].
+  const fakeClient = (results) => ({
+    from: (table) => {
+      const q = {}
+      for (const m of ['select', 'eq', 'neq', 'in', 'insert', 'update', 'delete', 'single', 'maybeSingle']) q[m] = () => q
+      q.then = (res) => res(results[table] ?? { data: null, error: null })
+      return q
+    },
+    rpc: async () => ({ data: 'CN2026120001', error: null }),
+  })
+  const base = { taxReceipt: inv, refundMethod: 'bank', refundAccountCode: '1110-02', mode: 'services', returnScope: 'all' }
+  const tables = (coaCodes, extra = {}) => ({
+    credit_notes: { data: [], error: null },
+    quotations: { data: { type: 'solar' } },
+    sales_invoices: { data: { is_legacy: false } },
+    chart_of_accounts: coa(coaCodes),
+    ...extra,
+  })
+
+  it('splits the refund between WHT reversal and cash/bank pro rata', () => {
+    assert.deepEqual(computeCreditNoteRefundSplit({ cnTotal: 107000, invTotal: 107000, invWht: 3000 }), { whtReversal: 3000, cashRefund: 104000 })
+    assert.deepEqual(computeCreditNoteRefundSplit({ cnTotal: 53500, invTotal: 107000, invWht: 3000 }), { whtReversal: 1500, cashRefund: 52000 })
+    assert.deepEqual(computeCreditNoteRefundSplit({ cnTotal: 1000, invTotal: 107000, invWht: 0 }), { whtReversal: 0, cashRefund: 1000 })
+    assert.deepEqual(computeCreditNoteRefundSplit({ cnTotal: 1000, invTotal: 107000 }), { whtReversal: 0, cashRefund: 1000 })
+  })
+
+  it('requires 1160-01 when the CN reverses WHT', async () => {
+    await assert.rejects(createCreditNote(base, fakeClient(tables(['4110-02', '1110-02', '2130-01']))), /1160-01/)
+  })
+
+  it('requires 2130-01 when the CN has VAT', async () => {
+    await assert.rejects(createCreditNote(base, fakeClient(tables(['4110-02', '1110-02', '1160-01']))), /2130-01/)
+  })
+
+  it('throws naming the JV when the tax record insert fails', async () => {
+    const client = fakeClient(tables(['4110-02', '1110-02', '1160-01', '2130-01'], {
+      journal_entries: { data: { id: 'jv-1' }, error: null },
+      journal_entry_lines: { data: null, error: null },
+      tax_records: { data: null, error: { message: 'boom' } },
+    }))
+    await assert.rejects(createCreditNote(base, client), /JV-CN2026120001/)
   })
 })
