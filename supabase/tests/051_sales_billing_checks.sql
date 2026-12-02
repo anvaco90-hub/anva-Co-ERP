@@ -272,6 +272,7 @@ begin
 
   perform public.cancel_sales_document('CN', v_cn2, 'x');
   assert (select status = 'รอเก็บเงิน' and remaining_amount = 16050 from sales_invoices where id = v_bl), 'check9b: BL remaining 21,400 - 5,350';
+  assert not exists (select 1 from journal_entries where reference_type = 'INV' and reference_id = v_bl), 'check9b: no JV posted on restore';
 end $$;
 
 -- 10. legacy draft -> รอเก็บเงิน with no JV posts the old way (4110-01 / 2130-01 + tax record), ignoring vat_point

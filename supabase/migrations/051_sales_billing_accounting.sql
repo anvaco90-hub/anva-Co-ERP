@@ -86,7 +86,9 @@ declare
   v_vat_inv boolean;
   v_legacy boolean := coalesce(new.is_legacy, false);
 begin
-  if new.status = 'รอเก็บเงิน' and (tg_op = 'INSERT' or old.status is distinct from 'รอเก็บเงิน') then
+  if new.status = 'รอเก็บเงิน' and (tg_op = 'INSERT' or old.status is distinct from 'รอเก็บเงิน')
+     -- legacy rows post only on insert or the draft transition (not e.g. CN-cancel restoring รอเก็บเงิน)
+     and (not v_legacy or tg_op = 'INSERT' or old.status = 'ฉบับร่าง') then
     if exists (select 1 from journal_entries where reference_type = 'INV' and reference_id = new.id) then
       return new;
     end if;
