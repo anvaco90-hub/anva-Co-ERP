@@ -7,6 +7,7 @@ import SkeletonTable from '../common/SkeletonTable'
 import Pagination from '../Pagination'
 import CancelDocDialog from './CancelDocDialog'
 import CreateTaxReceiptModal from './CreateTaxReceiptModal'
+import CreditNoteModal from '../accounting/CreditNoteModal'
 import { DOC_META, STATUS_OPTIONS, docDate, docNo, docStatus, statusGroup } from './docMeta'
 import { fetchSalesDocs } from '../../lib/salesDocumentsApi'
 import { docTitles } from '../../lib/salesDocuments'
@@ -42,6 +43,7 @@ export default function SalesDocList({ docType }) {
   const [menuId, setMenuId] = useState(null)
   const [invFor, setInvFor] = useState(null)
   const [cancelId, setCancelId] = useState(null)
+  const [cnFor, setCnFor] = useState(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -70,8 +72,8 @@ export default function SalesDocList({ docType }) {
     if (docType === 'BL' && st === 'รอเก็บเงิน') {
       out.push({ label: `สร้าง${docTitles(row.vat_point).inv}`, onClick: () => setInvFor(row) })
     }
-    // Print (Task 10) and CN-from-INV (Task 9) are not wired yet: shown disabled.
-    if (docType === 'INV' && st !== 'ยกเลิก') out.push({ label: 'สร้างใบลดหนี้', disabled: true })
+    // Print (Task 10) is not wired yet: shown disabled.
+    if (docType === 'INV' && st !== 'ยกเลิก') out.push({ label: 'สร้างใบลดหนี้', onClick: () => setCnFor(row) })
     out.push({ label: 'พิมพ์', disabled: true })
     if (docType !== 'INV' && st !== 'ยกเลิก') out.push({ label: 'ยกเลิก', danger: true, onClick: () => setCancelId(row.id) })
     return out
@@ -155,6 +157,9 @@ export default function SalesDocList({ docType }) {
       <Pagination currentPage={page} totalItems={data.count} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1) }} />
       {invFor && (
         <CreateTaxReceiptModal billing={invFor} onClose={() => setInvFor(null)} onCreated={() => { setInvFor(null); load() }} />
+      )}
+      {cnFor && (
+        <CreditNoteModal isOpen={Boolean(cnFor)} taxReceipt={cnFor} onClose={() => setCnFor(null)} onSuccess={() => { setCnFor(null); load() }} />
       )}
       {cancelId && (
         <CancelDocDialog docType={docType} docId={cancelId} onClose={() => setCancelId(null)} onDone={() => { setCancelId(null); load() }} />

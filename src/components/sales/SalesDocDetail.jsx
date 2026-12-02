@@ -5,6 +5,7 @@ import StatusBadge from '../common/StatusBadge'
 import R2Image from '../R2Image'
 import CancelDocDialog from './CancelDocDialog'
 import CreateTaxReceiptModal from './CreateTaxReceiptModal'
+import CreditNoteModal from '../accounting/CreditNoteModal'
 import { DOC_META, docDate, docNo, docStatus, statusGroup } from './docMeta'
 import { fetchDocChain } from '../../lib/salesDocumentsApi'
 import { docTitles } from '../../lib/salesDocuments'
@@ -25,6 +26,7 @@ export default function SalesDocDetail({ docType, id: idProp }) {
   const [error, setError] = useState('')
   const [invOpen, setInvOpen] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
+  const [cnOpen, setCnOpen] = useState(false)
 
   const load = useCallback(async () => {
     setError('')
@@ -69,6 +71,7 @@ export default function SalesDocDetail({ docType, id: idProp }) {
           {docType === 'BL' && st === 'รอเก็บเงิน' && (
             <Button onClick={() => setInvOpen(true)}>สร้าง{docTitles(doc.vat_point).inv}</Button>
           )}
+          {docType === 'INV' && st !== 'ยกเลิก' && <Button onClick={() => setCnOpen(true)}>สร้างใบลดหนี้</Button>}
           {docType !== 'INV' && st !== 'ยกเลิก' && (
             <Button variant="danger" onClick={() => setCancelOpen(true)}>ยกเลิก</Button>
           )}
@@ -106,6 +109,7 @@ export default function SalesDocDetail({ docType, id: idProp }) {
       )}
 
       {invOpen && <CreateTaxReceiptModal billing={doc} onClose={() => setInvOpen(false)} onCreated={() => { setInvOpen(false); load() }} />}
+      {cnOpen && <CreditNoteModal isOpen taxReceipt={doc} onClose={() => setCnOpen(false)} onSuccess={() => { setCnOpen(false); load() }} />}
       {cancelOpen && <CancelDocDialog docType={docType} docId={doc.id} onClose={() => setCancelOpen(false)} onDone={() => { setCancelOpen(false); load() }} />}
     </div>
   )

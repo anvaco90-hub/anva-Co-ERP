@@ -42,7 +42,7 @@ export default function ArAgingPage() {
   const [showOpeningModal, setShowOpeningModal] = useState(false)
   const [showInvoiceModal, setShowInvoiceModal] = useState(false)
   const [showCreditNoteModal, setShowCreditNoteModal] = useState(false)
-  const [targetCnInvoice, setTargetCnInvoice] = useState(null)
+  const [targetCnReceipt, setTargetCnReceipt] = useState(null)
   const [toastMsg, setToastMsg] = useState({ text: '', type: '' })
   const [selectedArDetail, setSelectedArDetail] = useState(null)
 
@@ -65,7 +65,14 @@ export default function ArAgingPage() {
           .select('id, cn_no, invoice_id, quotation_id, total_amount, subtotal, vat_amount, issue_date, reason, mode, return_scope, refund_method')
           .then((res) => (res.error ? [] : res.data || []))
           .catch(() => []),
-      ]).then(async ([rawInvRes, unifiedCusts, rawPrjRes, cnList]) => {
+        supabase
+          .from('tax_receipts')
+          .select('*')
+          .neq('status', 'ยกเลิก')
+          .then((res) => (res.error ? [] : res.data || [])),
+      ]).then(async ([rawInvRes, unifiedCusts, rawPrjRes, cnList, invList]) => {
+        // CN is issued only from an active INV (spec 6.5); one active INV per BL
+        const activeInvByBilling = new Map((invList || []).map((r) => [r.billing_id, r]))
         const custList = unifiedCusts || []
         const custMap = buildEntityLookupMap(custList)
         const cnMap = new Map()
@@ -108,6 +115,7 @@ export default function ArAgingPage() {
               ? { ...matched, company_name: matched.name }
               : inv.customers || null,
             items: itemsByQtId.get(inv.quotation_id) || [],
+            activeInv: activeInvByBilling.get(inv.id) || null,
             hasCn,
             cnNo: matchedCn?.cn_no || (noteMatch ? noteMatch[1] : null),
             cnAmount: matchedCn ? Number(matchedCn.total_amount || 0) : 0,
@@ -205,6 +213,7 @@ export default function ArAgingPage() {
           quotation_id: inv.quotation_id || null,
           items: inv.items || [],
           is_opening_balance: inv.is_opening_balance,
+          activeInv: inv.activeInv || null,
           hasCn: Boolean(inv.hasCn),
           cnNo: inv.cnNo || null,
           cnAmount: Number(inv.cnAmount || 0),
@@ -306,17 +315,6 @@ export default function ArAgingPage() {
           >
             <Plus className="h-3.5 w-3.5" />
             <span>ออกใบแจ้งหนี้ใหม่</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setTargetCnInvoice(null)
-              setShowCreditNoteModal(true)
-            }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-rose-300 text-rose-700 rounded-xl text-xs font-semibold hover:bg-rose-50 hover:border-rose-400 transition whitespace-nowrap cursor-pointer"
-          >
-            <Receipt className="h-3.5 w-3.5" />
-            <span>ออกใบลดหนี้ (CN)</span>
           </button>
           <button
             type="button"
@@ -671,15 +669,15 @@ export default function ArAgingPage() {
                         >
                           <Eye className="w-4 h-4" />
                         </button>
-                        {!row.hasCn && (
+                        {row.activeInv && (
                           <button
                             type="button"
                             onClick={() => {
-                              setTargetCnInvoice(row)
+                              setTargetCnReceipt(row.activeInv)
                               setShowCreditNoteModal(true)
                             }}
                             className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg border border-rose-200 transition cursor-pointer"
-                            title="ออกใบลดหนี้ / ใบกำกับภาษี (ทำได้เพียง 1 ครั้ง)"
+                            title={`ออกใบลดหนี้จากใบกำกับภาษี ${row.activeInv.receipt_no}`}
                           >
                             <Receipt className="w-3.5 h-3.5" />
                             <span>ใบลดหนี้</span>
@@ -730,10 +728,10 @@ export default function ArAgingPage() {
           row={selectedArDetail}
           onClose={() => setSelectedArDetail(null)}
           onOpenCreditNote={
-            selectedArDetail.hasCn
+            !selectedArDetail.activeInv
               ? null
               : () => {
-                  setTargetCnInvoice(selectedArDetail)
+                  setTargetCnReceipt(selectedArDetail.activeInv)
                   setShowCreditNoteModal(true)
                   setSelectedArDetail(null)
                 }
@@ -747,19 +745,18 @@ export default function ArAgingPage() {
           isOpen={showCreditNoteModal}
           onClose={() => {
             setShowCreditNoteModal(false)
-            setTargetCnInvoice(null)
+            setTargetCnReceipt(null)
           }}
           onSuccess={(res) => {
             setShowCreditNoteModal(false)
-            setTargetCnInvoice(null)
+            setTargetCnReceipt(null)
             loadData()
             setToastMsg({
               text: `ออกใบลดหนี้ ${res?.creditNoteNo || ''} และปรับปรุงบัญชี / ภาษีขาย เรียบร้อยแล้ว`,
               type: 'success',
             })
           }}
-          targetInvoice={targetCnInvoice}
-          invoicesList={invoices}
+          taxReceipt={targetCnReceipt}
         />
       )}
 
@@ -840,6 +837,7 @@ function ArOpeningBalanceModal({ isOpen, onClose, onSuccess, customers = [] }) {
         paid_amount: 0,
         vat_amount: 0,
         is_opening_balance: true,
+        is_legacy: true,
         status: 'รอเก็บเงิน',
         notes: notes.trim(),
       })
@@ -1041,6 +1039,7 @@ function ArCreateInvoiceModal({ isOpen, onClose, onSuccess, customers = [], proj
         remaining_amount: totalAmount,
         paid_amount: 0,
         is_opening_balance: false,
+        is_legacy: true,
         status: 'รอเก็บเงิน',
         notes: notes.trim(),
       })

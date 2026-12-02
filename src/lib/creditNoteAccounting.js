@@ -1,5 +1,6 @@
 import { supabase as defaultSupabase } from './supabase.js'
 import { round2 } from './tax.js'
+import { revenueAccountCode } from './salesDocuments.js'
 
 /**
  * Account codes used for Credit Notes
@@ -10,6 +11,16 @@ export const CN_ACCOUNT_CODES = {
   AR: '1130-01',          // ลูกหนี้การค้า (Cr. เพื่อลดยอดหนี้คงค้าง)
   CASH: '1110-01',        // เงินสด (Cr. กรณีจ่ายคืนเงินสด)
   BANK: '1110-02',        // เงินฝากกระแสรายวัน/ออมทรัพย์ (Cr. กรณีโอนเงินคืน)
+}
+
+/** INV-sourced CNs refund the customer: cash or bank only (spec 6.2b). */
+export function validateCreditNoteRefundMethod(method) {
+  return method === 'cash' || method === 'bank'
+}
+
+/** Legacy BL credit notes keep 4110-01; INV-sourced ones reverse the revenue account the QT type posted to. */
+export function creditNoteRevenueAccountCode({ quotationType, isLegacy = false } = {}) {
+  return isLegacy ? CN_ACCOUNT_CODES.REVENUE : revenueAccountCode(quotationType)
 }
 
 /**
@@ -135,6 +146,8 @@ export function calculateCreditNoteAmounts({
 export async function createCreditNote(
   {
     invoice,
+    taxReceipt = null, // INV (tax_receipts row): CN numbered CNYYYYMMNNNN, refund cash/bank only
+    refundAccountCode = null, // INV path: account credited, from COMPANY_BANKS / CASH_SOURCES
     creditNoteNo,
     issueDate = new Date().toISOString().slice(0, 10),
     mode = 'goods',
@@ -148,6 +161,13 @@ export async function createCreditNote(
   },
   client = defaultSupabase
 ) {
+  if (taxReceipt) {
+    if (!validateCreditNoteRefundMethod(refundMethod) || !refundAccountCode) {
+      throw new Error('ใบลดหนี้จากใบกำกับภาษีต้องคืนเงินเป็นเงินสดหรือโอนธนาคารเท่านั้น กรุณาเลือกบัญชีที่จ่ายคืน')
+    }
+    if (taxReceipt.status === 'ยกเลิก') throw new Error('ใบกำกับภาษีถูกยกเลิกแล้ว ออกใบลดหนี้ไม่ได้')
+    invoice = { ...taxReceipt, invoice_no: taxReceipt.receipt_no }
+  }
   if (!invoice?.id) {
     throw new Error('ไม่พบข้อมูลใบแจ้งหนี้/ใบกำกับภาษีต้นทางสำหรับออกใบลดหนี้')
   }
@@ -165,7 +185,36 @@ export async function createCreditNote(
     throw new Error('ยอดเงินใบลดหนี้ต้องมากกว่า 0.00 บาท')
   }
 
-  const cnNo = (creditNoteNo || generateCreditNoteNo(issueDate)).trim()
+  let remainingCreditable = null
+  let revenueCode = CN_ACCOUNT_CODES.REVENUE
+  if (taxReceipt) {
+    const { data: activeCns, error: cnSumErr } = await client
+      .from('credit_notes')
+      .select('total_amount')
+      .eq('tax_receipt_id', taxReceipt.id)
+      .neq('status', 'ยกเลิก')
+    if (cnSumErr) throw cnSumErr
+    const credited = (activeCns || []).reduce((s, c) => s + Number(c.total_amount || 0), 0)
+    remainingCreditable = round2(Number(taxReceipt.total_amount || 0) - credited)
+    if (amounts.totalAmount > remainingCreditable) {
+      throw new Error(
+        `ยอดใบลดหนี้ ${amounts.totalAmount.toFixed(2)} บาท เกินยอดคงเหลือที่ลดหนี้ได้ของใบกำกับภาษี ${taxReceipt.receipt_no} (${Math.max(0, remainingCreditable).toFixed(2)} บาท)`
+      )
+    }
+    // reverse the revenue account the BL posted to: legacy BL -> 4110-01, else by QT type
+    const [{ data: qt }, { data: bl }] = await Promise.all([
+      client.from('quotations').select('type').eq('id', taxReceipt.quotation_id).maybeSingle(),
+      client.from('sales_invoices').select('is_legacy').eq('id', taxReceipt.billing_id).maybeSingle(),
+    ])
+    revenueCode = creditNoteRevenueAccountCode({ quotationType: qt?.type, isLegacy: Boolean(bl?.is_legacy) })
+  }
+
+  let cnNo = (creditNoteNo || generateCreditNoteNo(issueDate)).trim()
+  if (taxReceipt) {
+    const { data: nextNo, error: noErr } = await client.rpc('next_monthly_doc_no', { p_prefix: 'CN', p_date: issueDate })
+    if (noErr || !nextNo) throw noErr || new Error('ออกเลขที่ใบลดหนี้ไม่สำเร็จ')
+    cnNo = nextNo
+  }
   const effectiveReason = reason.trim() || 'ใบลดหนี้/รับคืนตามข้อตกลง'
 
   // Step 1: Look up Chart of Accounts
@@ -173,7 +222,8 @@ export async function createCreditNote(
     .from('chart_of_accounts')
     .select('id, account_code, account_name')
     .in('account_code', [
-      CN_ACCOUNT_CODES.REVENUE,
+      revenueCode,
+      ...(refundAccountCode ? [refundAccountCode] : []),
       CN_ACCOUNT_CODES.OUTPUT_VAT,
       CN_ACCOUNT_CODES.AR,
       CN_ACCOUNT_CODES.CASH,
@@ -181,18 +231,23 @@ export async function createCreditNote(
     ])
 
   const coaMap = Object.fromEntries((coaRows || []).map((c) => [c.account_code, c.id]))
-  const revenueAccId = coaMap[CN_ACCOUNT_CODES.REVENUE]
+  const revenueAccId = coaMap[revenueCode]
   const vatAccId = coaMap[CN_ACCOUNT_CODES.OUTPUT_VAT]
   const arAccId = coaMap[CN_ACCOUNT_CODES.AR]
   const cashAccId = coaMap[CN_ACCOUNT_CODES.CASH]
   const bankAccId = coaMap[CN_ACCOUNT_CODES.BANK]
 
-  const creditAccId =
-    refundMethod === 'cash' && cashAccId
+  const creditAccId = taxReceipt
+    ? coaMap[refundAccountCode]
+    : refundMethod === 'cash' && cashAccId
       ? cashAccId
       : refundMethod === 'bank' && bankAccId
       ? bankAccId
       : arAccId
+
+  if (taxReceipt && (!revenueAccId || !creditAccId)) {
+    throw new Error(`ไม่พบผังบัญชี ${!revenueAccId ? revenueCode : refundAccountCode} สำหรับลงบัญชีใบลดหนี้`)
+  }
 
   // Step 2: Insert Double-Entry Journal Entry
   let journalEntryId = null
@@ -202,7 +257,7 @@ export async function createCreditNote(
       entry_no: `JV-${cnNo}`,
       entry_date: issueDate,
       source_module: 'manual',
-      reference_type: 'MANUAL',
+      reference_type: taxReceipt ? 'CN' : 'MANUAL',
       reference_id: invoice.id,
       project_id: invoice.project_id || null,
       description: jvDescription,
@@ -228,6 +283,9 @@ export async function createCreditNote(
       jvRow = retryRes.data
       jvErr = retryRes.error
     }
+
+    // INV path: no CN without its journal, or cancel_sales_document could not reverse it
+    if (taxReceipt && (jvErr || !jvRow?.id)) throw jvErr || new Error('บันทึกสมุดรายวันใบลดหนี้ไม่สำเร็จ')
 
     if (!jvErr && jvRow?.id) {
       journalEntryId = jvRow.id
@@ -267,6 +325,10 @@ export async function createCreditNote(
       })
 
       const { error: linesErr } = await client.from('journal_entry_lines').insert(lines)
+      if (linesErr && taxReceipt) {
+        await client.from('journal_entries').delete().eq('id', journalEntryId)
+        throw linesErr
+      }
       if (!linesErr) {
         await client
           .from('journal_entries')
@@ -295,13 +357,16 @@ export async function createCreditNote(
     journal_entry_id: journalEntryId,
   })
 
-  // Step 4: Update sales_invoices remaining amount and note/status
-  const newRemaining = Math.max(0, Number(invoice.remaining_amount ?? invoice.total_amount) - amounts.totalAmount)
+  // Step 4: Update sales_invoices remaining amount and note/status.
+  // INV path skips it: its BL is already settled (เก็บเงินแล้ว); the CN only refunds cash/bank.
+  const newRemaining = taxReceipt
+    ? round2(remainingCreditable - amounts.totalAmount)
+    : Math.max(0, Number(invoice.remaining_amount ?? invoice.total_amount) - amounts.totalAmount)
   const cnNoteSuffix = ` [ออกใบลดหนี้ ${cnNo} จำนวน ${amounts.totalAmount.toLocaleString('th-TH', { minimumFractionDigits: 2 })} บ.]`
   const updatedNotes = (invoice.notes ? `${invoice.notes}; ` : '') + cnNoteSuffix.trim()
   const updatedStatus = newRemaining <= 0 ? 'ลดหนี้ครบถ้วน' : invoice.status
 
-  await client
+  if (!taxReceipt) await client
     .from('sales_invoices')
     .update({
       remaining_amount: round2(newRemaining),
@@ -312,8 +377,39 @@ export async function createCreditNote(
 
   // Step 5: Self-healing insert into credit_notes table if present
   let creditNoteRow = null
+  if (taxReceipt) {
+    const { data: savedCn, error: cnErr } = await client
+      .from('credit_notes')
+      .insert([{
+        cn_no: cnNo,
+        invoice_id: taxReceipt.billing_id || null, // chain + cancel RPC find CNs of a BL via invoice_id
+        tax_receipt_id: taxReceipt.id,
+        status: 'ออกแล้ว',
+        quotation_id: taxReceipt.quotation_id || null,
+        customer_id: taxReceipt.customer_id || null,
+        contact_id: taxReceipt.contact_id || null,
+        project_id: taxReceipt.project_id || null,
+        issue_date: issueDate,
+        mode,
+        return_scope: returnScope,
+        reason: effectiveReason,
+        refund_method: refundMethod,
+        subtotal: amounts.subtotal,
+        vat_rate: amounts.vatRate,
+        vat_amount: amounts.vatAmount,
+        total_amount: amounts.totalAmount,
+        journal_entry_id: journalEntryId,
+        created_by: userId,
+      }])
+      .select('*')
+      .single()
+    if (cnErr) {
+      throw new Error(`บันทึกใบลดหนี้ ${cnNo} ไม่สำเร็จ (สมุดรายวัน JV-${cnNo} ถูกบันทึกแล้ว กรุณาแจ้งฝ่ายบัญชีตรวจสอบ): ${cnErr.message}`)
+    }
+    creditNoteRow = savedCn
+  }
   const cnMissing = typeof window !== 'undefined' && window.__anvaCreditNotesMissing
-  if (!cnMissing) {
+  if (!taxReceipt && !cnMissing) {
     try {
       const cnPayload = {
         cn_no: cnNo,

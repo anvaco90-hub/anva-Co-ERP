@@ -4,6 +4,9 @@ import {
   calculateCreditNoteAmounts,
   generateCreditNoteNo,
   CN_ACCOUNT_CODES,
+  validateCreditNoteRefundMethod,
+  creditNoteRevenueAccountCode,
+  createCreditNote,
 } from '../src/lib/creditNoteAccounting.js'
 
 describe('Credit Note Engine (src/lib/creditNoteAccounting.js)', () => {
@@ -177,5 +180,49 @@ describe('Credit Note Engine (src/lib/creditNoteAccounting.js)', () => {
       const creditSum = tc.total
       assert.equal(debitSum, creditSum, `Debit ${debitSum} must equal Credit ${creditSum}`)
     }
+  })
+})
+
+describe('Credit Note from tax receipt (INV)', () => {
+  const inv = {
+    id: 'rc-1', receipt_no: 'IV2026120001', billing_id: 'bl-1', quotation_id: 'qt-1',
+    subtotal: 100000, vat_rate: 7, vat_amount: 7000, total_amount: 107000, status: 'ออกแล้ว',
+  }
+
+  // Minimal thenable query builder: every chain call returns itself, awaiting yields `result`.
+  const fakeClient = (result) => {
+    const q = { select: () => q, eq: () => q, neq: () => q, then: (res) => res(result) }
+    return { from: () => q, rpc: () => { throw new Error('rpc must not be called') } }
+  }
+
+  it('allows only cash or bank refunds', () => {
+    assert.equal(validateCreditNoteRefundMethod('ar'), false)
+    assert.equal(validateCreditNoteRefundMethod(undefined), false)
+    assert.equal(validateCreditNoteRefundMethod('cash'), true)
+    assert.equal(validateCreditNoteRefundMethod('bank'), true)
+  })
+
+  it('picks the revenue account from the quotation type; legacy keeps 4110-01', () => {
+    assert.equal(creditNoteRevenueAccountCode({ quotationType: 'product' }), '4120-01')
+    assert.equal(creditNoteRevenueAccountCode({ quotationType: 'solar' }), '4110-02')
+    assert.equal(creditNoteRevenueAccountCode({}), '4110-02')
+    assert.equal(creditNoteRevenueAccountCode({ quotationType: 'product', isLegacy: true }), CN_ACCOUNT_CODES.REVENUE)
+  })
+
+  it('rejects refund method ar for an INV-sourced CN', async () => {
+    await assert.rejects(
+      createCreditNote({ taxReceipt: inv, refundMethod: 'ar', refundAccountCode: '1130-01' }, fakeClient({ data: [] })),
+      /เงินสดหรือโอนธนาคาร/
+    )
+  })
+
+  it('rejects a CN above the INV remaining creditable amount', async () => {
+    await assert.rejects(
+      createCreditNote(
+        { taxReceipt: inv, refundMethod: 'bank', refundAccountCode: '1110-02', mode: 'services', returnScope: 'all' },
+        fakeClient({ data: [{ total_amount: 7000 }], error: null })
+      ),
+      /เกินยอดคงเหลือ/
+    )
   })
 })

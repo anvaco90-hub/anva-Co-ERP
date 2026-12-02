@@ -5,7 +5,9 @@ import {
   calculateCreditNoteAmounts,
   createCreditNote,
   generateCreditNoteNo,
+  creditNoteRevenueAccountCode,
 } from '../../lib/creditNoteAccounting'
+import { COMPANY_BANKS, CASH_SOURCES } from '../../lib/companyAccounts'
 import SearchableSelect from '../SearchableSelect'
 import CurrencyInput from '../CurrencyInput'
 import {
@@ -24,14 +26,22 @@ import {
   Scale,
 } from 'lucide-react'
 
+const NO_INVOICES = [] // stable default: a fresh [] each render re-runs the load effect forever
+
 export default function CreditNoteModal({
   isOpen,
   onClose,
   onSuccess,
-  targetInvoice = null,
-  invoicesList = [],
+  targetInvoice: targetInvoiceProp = null,
+  taxReceipt = null, // INV source (tax_receipts row): refund cash/bank only, CN number from DB
+  invoicesList = NO_INVOICES,
 }) {
   if (!isOpen) return null
+  // the INV is shown/calculated like an invoice; remaining = INV total - active CNs (loaded below)
+  const targetInvoice = useMemo(
+    () => (taxReceipt ? { ...taxReceipt, invoice_no: taxReceipt.receipt_no } : targetInvoiceProp),
+    [taxReceipt, targetInvoiceProp]
+  )
 
   const today = new Date().toISOString().slice(0, 10)
 
@@ -52,7 +62,9 @@ export default function CreditNoteModal({
   const [returnScope, setReturnScope] = useState('all') // 'all' | 'itemized' (goods) | 'partial' (services)
   const [partialType, setPartialType] = useState('percentage') // 'percentage' | 'amount'
   const [partialValue, setPartialValue] = useState(10)
-  const [refundMethod, setRefundMethod] = useState('ar') // 'ar' | 'cash' | 'bank'
+  const [refundMethod, setRefundMethod] = useState(taxReceipt ? 'bank' : 'ar') // 'ar' | 'cash' | 'bank'
+  const [refundAccountCode, setRefundAccountCode] = useState(COMPANY_BANKS[0].code)
+  const [revenueCode, setRevenueCode] = useState('4110-01')
   const [reason, setReason] = useState('ลดหนี้ตามข้อตกลง / คืนสินค้า')
   const [submitting, setSubmitting] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
@@ -77,6 +89,19 @@ export default function CreditNoteModal({
     setCheckingExistingCn(true)
     const checkCn = async () => {
       try {
+        if (taxReceipt) {
+          const [{ data: cns, error: cnErr }, { data: qt }, { data: bl }] = await Promise.all([
+            supabase.from('credit_notes').select('total_amount').eq('tax_receipt_id', taxReceipt.id).neq('status', 'ยกเลิก'),
+            supabase.from('quotations').select('type').eq('id', taxReceipt.quotation_id).maybeSingle(),
+            supabase.from('sales_invoices').select('is_legacy').eq('id', taxReceipt.billing_id).maybeSingle(),
+          ])
+          if (cnErr) throw cnErr
+          const credited = (cns || []).reduce((s, c) => s + Number(c.total_amount || 0), 0)
+          setSelectedInvoice({ ...inv, remaining_amount: Math.max(0, Number(inv.total_amount || 0) - credited) })
+          setRevenueCode(creditNoteRevenueAccountCode({ quotationType: qt?.type, isLegacy: Boolean(bl?.is_legacy) }))
+          setExistingCreditNote(null) // several partial CNs allowed; createCreditNote caps at the remaining amount
+          return
+        }
         if (inv.notes && inv.notes.includes('ออกใบลดหนี้')) {
           const match = inv.notes.match(/ออกใบลดหนี้\s+([A-Za-z0-9-]+)/)
           setExistingCreditNote({
@@ -256,6 +281,8 @@ export default function CreditNoteModal({
     try {
       const result = await createCreditNote({
         invoice: selectedInvoice,
+        taxReceipt,
+        refundAccountCode: taxReceipt ? refundAccountCode : null,
         creditNoteNo,
         issueDate,
         mode,
@@ -667,8 +694,10 @@ export default function CreditNoteModal({
               </label>
               <input
                 type="text"
-                required
-                value={creditNoteNo}
+                required={!taxReceipt}
+                disabled={Boolean(taxReceipt)}
+                placeholder={taxReceipt ? 'ออกเลขอัตโนมัติ (CNYYYYMMNNNN)' : undefined}
+                value={taxReceipt ? '' : creditNoteNo}
                 onChange={(e) => setCreditNoteNo(e.target.value)}
                 className="w-full px-3 py-2 border border-steel-300 dark:border-slate-700 rounded-lg font-mono font-bold text-ink dark:text-white bg-white dark:bg-slate-800"
               />
@@ -705,6 +734,23 @@ export default function CreditNoteModal({
               <label className="font-bold text-steel-700 dark:text-slate-300 block mb-1">
                 วิธีการจัดการยอดลดหนี้ (Settlement &amp; Accounting Treatment)
               </label>
+              {taxReceipt ? (
+                <select
+                  value={refundAccountCode}
+                  onChange={(e) => {
+                    setRefundAccountCode(e.target.value)
+                    setRefundMethod(CASH_SOURCES.some((c) => c.code === e.target.value) ? 'cash' : 'bank')
+                  }}
+                  className="w-full px-3 py-2 border border-steel-300 dark:border-slate-700 rounded-lg font-medium text-ink dark:text-white bg-white dark:bg-slate-800"
+                >
+                  <optgroup label="โอนเงินคืนลูกค้า (ธนาคาร)">
+                    {COMPANY_BANKS.map((b) => <option key={b.code} value={b.code}>{b.code} {b.name}</option>)}
+                  </optgroup>
+                  <optgroup label="จ่ายคืนเงินสด">
+                    {CASH_SOURCES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+                  </optgroup>
+                </select>
+              ) : (
               <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
@@ -745,6 +791,7 @@ export default function CreditNoteModal({
                   <div className="text-[10px] opacity-75 font-mono">Cr. 1110-01 เงินสด</div>
                 </button>
               </div>
+              )}
             </div>
           </div>
 
@@ -794,7 +841,7 @@ export default function CreditNoteModal({
                 <span className="text-emerald-400 font-bold">Debit == Credit (สมดุล)</span>
               </div>
               <div className="flex justify-between pt-1">
-                <span>Dr. 4110-01 รายได้จากสัญญาและงานขาย</span>
+                <span>Dr. {taxReceipt ? revenueCode : '4110-01'} รายได้จากสัญญาและงานขาย</span>
                 <span className="text-sky-300 font-bold tabular-nums">{formatBaht(amounts.subtotal)}</span>
               </div>
               {amounts.vatAmount > 0 && (
@@ -805,7 +852,7 @@ export default function CreditNoteModal({
               )}
               <div className="flex justify-between text-emerald-300">
                 <span className="pl-4">
-                  Cr. {refundMethod === 'cash' ? '1110-01 เงินสด' : refundMethod === 'bank' ? '1110-02 เงินฝากธนาคาร' : '1130-01 ลูกหนี้การค้า'}
+                  Cr. {taxReceipt ? `${refundAccountCode} คืนเงินลูกค้า` : refundMethod === 'cash' ? '1110-01 เงินสด' : refundMethod === 'bank' ? '1110-02 เงินฝากธนาคาร' : '1130-01 ลูกหนี้การค้า'}
                 </span>
                 <span className="font-bold tabular-nums">{formatBaht(amounts.totalAmount)}</span>
               </div>
