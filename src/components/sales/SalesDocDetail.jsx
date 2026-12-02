@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import Button from '../common/Button'
 import StatusBadge from '../common/StatusBadge'
 import R2Image from '../R2Image'
+import SalesDocPrintModal from '../reports/SalesDocPrintModal'
 import CancelDocDialog from './CancelDocDialog'
 import CreateTaxReceiptModal from './CreateTaxReceiptModal'
 import CreditNoteModal from '../accounting/CreditNoteModal'
@@ -27,6 +28,7 @@ export default function SalesDocDetail({ docType, id: idProp }) {
   const [invOpen, setInvOpen] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
   const [cnOpen, setCnOpen] = useState(false)
+  const [printOpen, setPrintOpen] = useState(false)
 
   const load = useCallback(async () => {
     setError('')
@@ -68,6 +70,7 @@ export default function SalesDocDetail({ docType, id: idProp }) {
           <StatusBadge group={statusGroup(st)} label={st} />
         </div>
         <div className="flex gap-2">
+          <Button variant="secondary" onClick={() => setPrintOpen(true)}>พิมพ์</Button>
           {docType === 'BL' && st === 'รอเก็บเงิน' && (
             <Button onClick={() => setInvOpen(true)}>สร้าง{docTitles(doc.vat_point).inv}</Button>
           )}
@@ -108,6 +111,7 @@ export default function SalesDocDetail({ docType, id: idProp }) {
         </div>
       )}
 
+      {printOpen && <SalesDocPrintModal docType={docType} doc={doc} chain={chain} onClose={() => setPrintOpen(false)} />}
       {invOpen && <CreateTaxReceiptModal billing={doc} onClose={() => setInvOpen(false)} onCreated={() => { setInvOpen(false); load() }} />}
       {cnOpen && <CreditNoteModal isOpen taxReceipt={doc} onClose={() => setCnOpen(false)} onSuccess={() => { setCnOpen(false); load() }} />}
       {cancelOpen && <CancelDocDialog docType={docType} docId={doc.id} onClose={() => setCancelOpen(false)} onDone={() => { setCancelOpen(false); load() }} />}

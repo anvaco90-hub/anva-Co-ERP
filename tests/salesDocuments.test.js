@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   defaultVatPoint,
   docTitles,
+  printTitle,
   resolveInstallments,
   validateInstallmentPlan,
   quotationBillingTotal,
@@ -213,5 +214,20 @@ describe('company accounts', () => {
   it('shared bank and cash codes', () => {
     assert.deepEqual(COMPANY_BANKS.map((b) => b.code), ['1110-02', '1110-03'])
     assert.equal(CASH_SOURCES[0].code, '1110-01')
+  })
+})
+
+describe('printTitle', () => {
+  const chain = { billings: [{ id: 'b1', vat_point: 'bl' }, { id: 'b2', vat_point: 'inv' }] }
+  it('BL follows its own vat_point', () => {
+    assert.equal(printTitle('BL', { vat_point: 'inv' }, chain), 'ใบแจ้งหนี้/ใบวางบิล')
+    assert.equal(printTitle('BL', { vat_point: 'bl' }, chain), 'ใบแจ้งหนี้/ใบกำกับภาษี')
+  })
+  it('INV follows its BL vat_point', () => {
+    assert.equal(printTitle('INV', { billing_id: 'b1' }, chain), 'ใบเสร็จรับเงิน')
+    assert.equal(printTitle('INV', { billing_id: 'b2' }, chain), 'ใบกำกับภาษี/ใบเสร็จรับเงิน')
+  })
+  it('CN is fixed', () => {
+    assert.equal(printTitle('CN', {}, chain), 'ใบลดหนี้/ใบกำกับภาษี')
   })
 })

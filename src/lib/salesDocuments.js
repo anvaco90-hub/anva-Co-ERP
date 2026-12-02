@@ -16,6 +16,14 @@ export function docTitles(vatPoint) {
     : { bl: 'ใบแจ้งหนี้/ใบวางบิล', inv: 'ใบกำกับภาษี/ใบเสร็จรับเงิน' }
 }
 
+/** Printed title: BL by own vat_point, INV by its BL's vat_point, CN fixed. */
+export function printTitle(docType, doc, chain) {
+  if (docType === 'CN') return 'ใบลดหนี้/ใบกำกับภาษี'
+  if (docType === 'BL') return docTitles(doc.vat_point).bl
+  const bl = chain?.billings?.find((b) => b.id === doc.billing_id)
+  return docTitles(bl?.vat_point).inv
+}
+
 export function revenueAccountCode(quotationType) {
   return quotationType === 'product' ? '4120-01' : '4110-02'
 }

@@ -9,7 +9,8 @@ import CancelDocDialog from './CancelDocDialog'
 import CreateTaxReceiptModal from './CreateTaxReceiptModal'
 import CreditNoteModal from '../accounting/CreditNoteModal'
 import { DOC_META, STATUS_OPTIONS, docDate, docNo, docStatus, statusGroup } from './docMeta'
-import { fetchSalesDocs } from '../../lib/salesDocumentsApi'
+import SalesDocPrintModal from '../reports/SalesDocPrintModal'
+import { fetchDocChain, fetchSalesDocs } from '../../lib/salesDocumentsApi'
 import { docTitles } from '../../lib/salesDocuments'
 import { supabase } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
@@ -44,6 +45,7 @@ export default function SalesDocList({ docType }) {
   const [invFor, setInvFor] = useState(null)
   const [cancelId, setCancelId] = useState(null)
   const [cnFor, setCnFor] = useState(null)
+  const [printing, setPrinting] = useState(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -66,15 +68,22 @@ export default function SalesDocList({ docType }) {
     return () => window.removeEventListener('click', close)
   }, [])
 
+  const openPrint = async (row) => {
+    try {
+      setPrinting({ doc: row, chain: await fetchDocChain(docType, row.id) })
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+
   const actions = (row) => {
     const st = docStatus(row)
     const out = []
     if (docType === 'BL' && st === 'รอเก็บเงิน') {
       out.push({ label: `สร้าง${docTitles(row.vat_point).inv}`, onClick: () => setInvFor(row) })
     }
-    // Print (Task 10) is not wired yet: shown disabled.
     if (docType === 'INV' && st !== 'ยกเลิก') out.push({ label: 'สร้างใบลดหนี้', onClick: () => setCnFor(row) })
-    out.push({ label: 'พิมพ์', disabled: true })
+    out.push({ label: 'พิมพ์', onClick: () => openPrint(row) })
     if (docType !== 'INV' && st !== 'ยกเลิก') out.push({ label: 'ยกเลิก', danger: true, onClick: () => setCancelId(row.id) })
     return out
   }
@@ -161,6 +170,7 @@ export default function SalesDocList({ docType }) {
       {cnFor && (
         <CreditNoteModal isOpen={Boolean(cnFor)} taxReceipt={cnFor} onClose={() => setCnFor(null)} onSuccess={() => { setCnFor(null); load() }} />
       )}
+      {printing && <SalesDocPrintModal docType={docType} doc={printing.doc} chain={printing.chain} onClose={() => setPrinting(null)} />}
       {cancelId && (
         <CancelDocDialog docType={docType} docId={cancelId} onClose={() => setCancelId(null)} onDone={() => { setCancelId(null); load() }} />
       )}
