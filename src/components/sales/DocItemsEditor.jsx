@@ -1,0 +1,135 @@
+import { Plus, Trash2 } from 'lucide-react'
+import { FieldError, fieldErrorClass } from '../FieldError'
+import { emptyItem, lineTotal } from '../../lib/salesDocForm'
+import { baht } from '../../lib/projects'
+
+const cell = 'w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-1 focus:ring-emerald-600/20'
+const th = 'py-2.5 px-2 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap'
+
+/** Line items table of a BL / INV. errors use keys `items.<i>.<field>` (validateSalesDocForm). */
+export default function DocItemsEditor({ items = [], onChange, readOnly = false, errors = {} }) {
+  const update = (i, field, value) => onChange(items.map((it, j) => (j === i ? { ...it, [field]: value } : it)))
+  const remove = (i) => onChange(items.filter((_, j) => j !== i))
+  const err = (i, f) => errors[`items.${i}.${f}`]
+
+  return (
+    <div className="space-y-2">
+      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+        <table className="w-full min-w-[760px] text-left text-xs">
+          <thead className="bg-slate-100/90 dark:bg-slate-800/90 text-[11px] font-bold text-slate-700 dark:text-slate-200">
+            <tr>
+              <th className={`${th} w-10 text-center`}>#</th>
+              <th className={th}>รายการ</th>
+              <th className={`${th} w-24 text-right`}>จำนวน</th>
+              <th className={`${th} w-20`}>หน่วย</th>
+              <th className={`${th} w-32 text-right`}>ราคา/หน่วย</th>
+              <th className={`${th} w-24 text-right`}>ส่วนลด %</th>
+              <th className={`${th} w-32 text-right`}>รวม (บาท)</th>
+              {!readOnly && <th className="py-2.5 px-2 w-12" />}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+            {items.length === 0 && (
+              <tr>
+                <td colSpan={readOnly ? 7 : 8} className="py-6 text-center text-slate-400">ยังไม่มีรายการ</td>
+              </tr>
+            )}
+            {items.map((it, i) => (
+              <tr key={i} className="align-top">
+                <td className="py-2 px-2 text-center text-slate-500 tabular-nums">{i + 1}</td>
+                {readOnly ? (
+                  <>
+                    <td className="py-2 px-2">
+                      <div className="font-semibold text-slate-900 dark:text-slate-100">{it.item_name}</div>
+                      {it.description && <div className="text-[11px] text-slate-500">{it.description}</div>}
+                    </td>
+                    <td className="py-2 px-2 text-right tabular-nums">{Number(it.quantity).toLocaleString('th-TH')}</td>
+                    <td className="py-2 px-2">{it.unit}</td>
+                    <td className="py-2 px-2 text-right tabular-nums">{baht(it.unit_price)}</td>
+                    <td className="py-2 px-2 text-right tabular-nums">{Number(it.discount_percent || 0)}</td>
+                  </>
+                ) : (
+                  <>
+                    <td className="py-2 px-2 space-y-1">
+                      <input
+                        aria-label={`ชื่อรายการที่ ${i + 1}`}
+                        value={it.item_name}
+                        onChange={(e) => update(i, 'item_name', e.target.value)}
+                        placeholder="ชื่อสินค้า / บริการ"
+                        className={fieldErrorClass(err(i, 'item_name'), cell)}
+                      />
+                      <FieldError error={err(i, 'item_name')} />
+                      <input
+                        aria-label={`รายละเอียดรายการที่ ${i + 1}`}
+                        value={it.description || ''}
+                        onChange={(e) => update(i, 'description', e.target.value)}
+                        placeholder="รายละเอียด (ถ้ามี)"
+                        className={`${cell} text-[11px]`}
+                      />
+                    </td>
+                    <td className="py-2 px-2">
+                      <input
+                        type="number" min="0" step="any" inputMode="decimal"
+                        aria-label={`จำนวนรายการที่ ${i + 1}`}
+                        value={it.quantity}
+                        onChange={(e) => update(i, 'quantity', e.target.value)}
+                        className={fieldErrorClass(err(i, 'quantity'), `${cell} text-right tabular-nums`)}
+                      />
+                      <FieldError error={err(i, 'quantity')} />
+                    </td>
+                    <td className="py-2 px-2">
+                      <input aria-label={`หน่วยรายการที่ ${i + 1}`} value={it.unit || ''} onChange={(e) => update(i, 'unit', e.target.value)} className={cell} />
+                    </td>
+                    <td className="py-2 px-2">
+                      <input
+                        type="number" min="0" step="any" inputMode="decimal"
+                        aria-label={`ราคาต่อหน่วยรายการที่ ${i + 1}`}
+                        value={it.unit_price}
+                        onChange={(e) => update(i, 'unit_price', e.target.value)}
+                        className={fieldErrorClass(err(i, 'unit_price'), `${cell} text-right tabular-nums`)}
+                      />
+                      <FieldError error={err(i, 'unit_price')} />
+                    </td>
+                    <td className="py-2 px-2">
+                      <input
+                        type="number" min="0" max="100" step="any" inputMode="decimal"
+                        aria-label={`ส่วนลดรายการที่ ${i + 1}`}
+                        value={it.discount_percent}
+                        onChange={(e) => update(i, 'discount_percent', e.target.value)}
+                        className={`${cell} text-right tabular-nums`}
+                      />
+                    </td>
+                  </>
+                )}
+                <td className="py-2 px-2 text-right font-bold tabular-nums text-slate-900 dark:text-slate-100">
+                  {baht(it.total_amount ?? lineTotal(it))}
+                </td>
+                {!readOnly && (
+                  <td className="py-2 px-2 text-center">
+                    <button
+                      type="button"
+                      aria-label={`ลบรายการที่ ${i + 1}`}
+                      onClick={() => remove(i)}
+                      className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 cursor-pointer"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {!readOnly && (
+        <button
+          type="button"
+          onClick={() => onChange([...items, emptyItem()])}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-dashed border-emerald-500 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 dark:border-emerald-400 dark:text-emerald-300 dark:hover:bg-emerald-950/30 cursor-pointer"
+        >
+          <Plus className="h-3.5 w-3.5" /> เพิ่มรายการ
+        </button>
+      )}
+    </div>
+  )
+}
