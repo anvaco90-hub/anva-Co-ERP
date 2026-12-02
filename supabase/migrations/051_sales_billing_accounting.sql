@@ -10,7 +10,7 @@ begin
              where conname = 'quotations_status_check' and conrelid = 'public.quotations'::regclass) then
     alter table public.quotations drop constraint quotations_status_check;
     alter table public.quotations add constraint quotations_status_check
-      check (status in ('draft','sent','approved','rejected','expired','cancelled')) not valid;
+      check (status in ('draft','sent','approved','rejected','expired','partial','cancelled')) not valid;
   end if;
 end $$;
 
@@ -212,6 +212,11 @@ begin
   end if;
   if coalesce(v_bl.paid_amount, 0) > 0 then
     raise exception 'BL นี้มีการรับชำระบางส่วนแล้ว';
+  end if;
+  -- a legacy CN (keyed on the BL) already credited AR: crediting the full total again would double count
+  if exists (select 1 from credit_notes where invoice_id = v_bl.id and coalesce(status, 'ออกแล้ว') <> 'ยกเลิก')
+     or coalesce(v_bl.remaining_amount, v_bl.total_amount) <> v_bl.total_amount then
+    raise exception 'BL นี้มีใบลดหนี้แล้ว ออกใบเสร็จไม่ได้';
   end if;
 
   v_recv_id := sales_billing_account_id(p_receive_account_code);

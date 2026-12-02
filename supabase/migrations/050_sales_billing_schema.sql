@@ -2,8 +2,19 @@
 
 -- quotations
 alter table public.quotations
-  add column if not exists payment_plan text not null default 'single',
-  add column if not exists vat_point text not null default 'inv';
+  add column if not exists payment_plan text not null default 'single';
+-- spec §6.1 default by type (project 'inv', product 'bl'); backfill only when the column is first
+-- added so a re-run never overrides a user's later choice
+do $$
+begin
+  if not exists (select 1 from information_schema.columns
+                 where table_schema = 'public' and table_name = 'quotations' and column_name = 'vat_point') then
+    alter table public.quotations add column vat_point text not null default 'inv';
+    update public.quotations q set vat_point = 'bl'
+      where q.type = 'product'
+        and not exists (select 1 from public.sales_invoices b where b.quotation_id = q.id and b.status <> 'ยกเลิก');
+  end if;
+end $$;
 alter table public.quotations drop constraint if exists quotations_payment_plan_check;
 alter table public.quotations add constraint quotations_payment_plan_check check (payment_plan in ('single','installments'));
 alter table public.quotations drop constraint if exists quotations_vat_point_check;
@@ -103,7 +114,9 @@ begin
   returning last_no into v_no;
   return p_prefix || v_ym || lpad(v_no::text, 4, '0');
 end;
-$$ language plpgsql security definer;
+$$ language plpgsql security definer set search_path = public;
+revoke all on function public.next_monthly_doc_no(text, date) from public, anon;
+grant execute on function public.next_monthly_doc_no(text, date) to authenticated;
 
 -- RLS
 alter table public.quotation_installments enable row level security;

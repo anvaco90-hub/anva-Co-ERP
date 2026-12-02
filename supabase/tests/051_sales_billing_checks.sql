@@ -332,6 +332,78 @@ begin
   end;
 end $$;
 
+-- 13. cancel a BL whose INV is fully offset by active CNs -> status only: BL ยกเลิก, BL JV / INV / CN untouched;
+--     the CN can then no longer be cancelled
+do $$
+declare v_bl_jv uuid; v_cn uuid; v_jv_count int;
+begin
+  insert into credit_notes (cn_no, invoice_id, tax_receipt_id, customer_id, subtotal, vat_amount, total_amount)
+  values ('TEST-051-CN4-' || gen_random_uuid(), pg_temp.id('bl1'), pg_temp.id('inv1'), pg_temp.id('cust'), 50000, 3500, 53500)
+  returning id into v_cn;
+  update sales_invoices set remaining_amount = 0 where id = pg_temp.id('bl1');
+  select id into strict v_bl_jv from journal_entries where reference_type = 'INV' and reference_id = pg_temp.id('bl1');
+  select count(*) into v_jv_count from journal_entries;
+
+  assert exists (select 1 from public.cancel_sales_document('BL', pg_temp.id('bl1'), 'x', true) c
+                 where c.doc_id = pg_temp.id('bl1') and c.action = 'cancel'), 'check13: preview BL cancel';
+  assert not exists (select 1 from public.cancel_sales_document('BL', pg_temp.id('bl1'), 'x', true) c
+                     where c.action = 'block'), 'check13: preview no blockers';
+  perform public.cancel_sales_document('BL', pg_temp.id('bl1'), 'x');
+  assert (select status from sales_invoices where id = pg_temp.id('bl1')) = 'ยกเลิก', 'check13: BL cancelled';
+  assert (select accounting_status from journal_entries where id = v_bl_jv) = 'รอดำเนินการ', 'check13: BL JV untouched';
+  assert (select count(*) from journal_entries) = v_jv_count, 'check13: no reversal JV';
+  assert (select status from tax_receipts where id = pg_temp.id('inv1')) = 'ออกแล้ว', 'check13: INV kept';
+  assert (select status from credit_notes where id = v_cn) = 'ออกแล้ว', 'check13: CN kept';
+  assert (select count(*) from tax_records where document_no = (select receipt_no from tax_receipts where id = pg_temp.id('inv1'))
+            and status <> 'ยกเลิก') = 1, 'check13: INV tax record kept';
+
+  begin
+    perform public.cancel_sales_document('CN', v_cn, 'x');
+    raise exception 'check13: expected CN cancel error';
+  exception when others then
+    assert sqlerrm = 'BL ถูกยกเลิกแล้ว ยกเลิกใบลดหนี้ไม่ได้', 'check13: wrong error: ' || sqlerrm;
+  end;
+end $$;
+
+-- 14. create_tax_receipt refuses a BL already credited by a legacy CN (keyed on the BL) or with remaining <> total
+do $$
+declare v_bl uuid; v_bl2 uuid;
+begin
+  insert into sales_invoices (invoice_no, customer_id, issue_date, subtotal, vat_rate, vat_amount, total_amount,
+                              remaining_amount, status, vat_point, is_legacy)
+  values ('TEST-051-LEG4-' || gen_random_uuid(), pg_temp.id('cust'), current_date, 20000, 7, 1400, 21400,
+          21400, 'รอเก็บเงิน', null, true)
+  returning id into v_bl;
+  insert into credit_notes (cn_no, invoice_id, customer_id, subtotal, vat_amount, total_amount)
+  values ('TEST-051-CN5-' || gen_random_uuid(), v_bl, pg_temp.id('cust'), 1000, 70, 1070);
+  begin
+    perform public.create_tax_receipt(v_bl, current_date, current_date, '1110-02', 0, '["slip.jpg"]'::jsonb, null);
+    raise exception 'check14: expected error';
+  exception when others then
+    assert sqlerrm = 'BL นี้มีใบลดหนี้แล้ว ออกใบเสร็จไม่ได้', 'check14: wrong error: ' || sqlerrm;
+  end;
+
+  insert into sales_invoices (invoice_no, customer_id, issue_date, subtotal, vat_rate, vat_amount, total_amount,
+                              remaining_amount, status, vat_point, is_legacy)
+  values ('TEST-051-LEG5-' || gen_random_uuid(), pg_temp.id('cust'), current_date, 20000, 7, 1400, 21400,
+          20330, 'รอเก็บเงิน', null, true)
+  returning id into v_bl2;
+  begin
+    perform public.create_tax_receipt(v_bl2, current_date, current_date, '1110-02', 0, '["slip.jpg"]'::jsonb, null);
+    raise exception 'check14: expected remaining error';
+  exception when others then
+    assert sqlerrm = 'BL นี้มีใบลดหนี้แล้ว ออกใบเสร็จไม่ได้', 'check14: wrong error: ' || sqlerrm;
+  end;
+  assert not exists (select 1 from tax_receipts where billing_id in (v_bl, v_bl2)), 'check14: no INV created';
+end $$;
+
+-- 15. next_monthly_doc_no is not callable by anon / public
+do $$
+begin
+  assert not has_function_privilege('anon', 'public.next_monthly_doc_no(text, date)', 'execute'), 'check15: anon has execute';
+  assert has_function_privilege('authenticated', 'public.next_monthly_doc_no(text, date)', 'execute'), 'check15: authenticated lacks execute';
+end $$;
+
 select 'all 051 checks passed' as result;
 
 rollback;
