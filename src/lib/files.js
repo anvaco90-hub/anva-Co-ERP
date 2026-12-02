@@ -146,6 +146,11 @@ export async function uploadQuotationFile(file) {
   return r2Key;
 }
 
+export async function uploadPaymentSlip(file) {
+  const { r2Key } = await uploadFile(file, "payment-slips");
+  return r2Key;
+}
+
 export async function uploadDeliveryNoteFile(file) {
   const { r2Key } = await uploadFile(file, "delivery-notes");
   return r2Key;

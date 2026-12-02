@@ -15,6 +15,7 @@ const DOCS_AND_IMAGES = ['application/pdf', ...IMAGES]
 export const KINDS = {
   quotations: { upload: ['purchasing', 'admin'], view: ANY_ROLE, types: DOCS_AND_IMAGES },
   'delivery-notes': { upload: ['purchasing', 'store', 'admin'], view: ANY_ROLE, types: DOCS_AND_IMAGES },
+  'payment-slips': { upload: ['accounting', 'admin'], view: ANY_ROLE, types: DOCS_AND_IMAGES },
   items: { upload: ['store', 'admin'], view: ANY_ROLE, types: IMAGES },
 }
 
