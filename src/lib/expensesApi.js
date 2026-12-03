@@ -1,0 +1,112 @@
+import { supabase as defaultSupabase } from './supabase.js'
+
+const unwrap = ({ data, error }) => {
+  if (error) throw new Error(error.message || String(error))
+  return data
+}
+
+const rpc = async (client, name, args) => unwrap(await client.rpc(name, args))
+
+export const createExpense = (header, items, client = defaultSupabase) =>
+  rpc(client, 'create_expense', { p_header: header, p_items: items })
+
+export const updateExpense = (id, header, items, client = defaultSupabase) =>
+  rpc(client, 'update_expense', { p_id: id, p_header: header, p_items: items })
+
+export const cancelExpense = (id, reason, client = defaultSupabase) =>
+  rpc(client, 'cancel_expense', { p_id: id, p_reason: reason })
+
+export const payExpense = (
+  { expenseId, amount, payDate, method, paymentAccountId = null, reference = null, notes = null, slipKeys = [], advancePayer = null },
+  client = defaultSupabase
+) =>
+  rpc(client, 'pay_expense', {
+    p_expense_id: expenseId,
+    p_amount: amount,
+    p_pay_date: payDate,
+    p_method: method,
+    p_payment_account_id: paymentAccountId,
+    p_reference: reference,
+    p_notes: notes,
+    p_slip_keys: slipKeys,
+    p_advance_payer: advancePayer,
+  })
+
+export const cancelExpensePayment = (paymentId, reason, client = defaultSupabase) =>
+  rpc(client, 'cancel_expense_payment', { p_payment_id: paymentId, p_reason: reason })
+
+export async function fetchExpenses(
+  { search = '', payStatus = '', projectId = '', from = '', to = '', page = 1, pageSize = 20 } = {},
+  client = defaultSupabase
+) {
+  const term = String(search).trim().replace(/[,()%]/g, ' ')
+  let q = client.from('expenses_with_payment').select('*', { count: 'exact' })
+  if (term) q = q.or(`expense_no.ilike.%${term}%,reference_no.ilike.%${term}%`)
+  if (payStatus) q = q.eq('pay_status', payStatus)
+  if (projectId) q = q.eq('project_id', projectId)
+  if (from) q = q.gte('expense_date', from)
+  if (to) q = q.lte('expense_date', to)
+  const start = (Math.max(1, page) - 1) * pageSize
+  const res = await q.order('expense_date', { ascending: false }).order('created_at', { ascending: false }).range(start, start + pageSize - 1)
+  if (res.error) throw new Error(res.error.message || String(res.error))
+  return { rows: res.data || [], total: res.count ?? 0 }
+}
+
+/** `payments`: non-cancelled payment_transactions of the EXP, or of its linked PO. */
+export async function fetchExpense(id, client = defaultSupabase) {
+  const [expense] = unwrap(await client.from('expenses').select('*').eq('id', id)) || []
+  if (!expense) throw new Error('ไม่พบใบค่าใช้จ่าย')
+  const items = unwrap(await client.from('expense_items').select('*').eq('expense_id', id).order('line_no')) || []
+  const payments =
+    unwrap(
+      await client
+        .from('payment_transactions')
+        .select('*')
+        .eq('document_type', expense.po_id ? 'PO' : 'EXP')
+        .eq('document_id', expense.po_id || id)
+        .or('status.is.null,status.neq.cancelled')
+        .order('created_at')
+    ) || []
+  return { expense, items, payments }
+}
+
+export async function fetchPoExpense(poId, client = defaultSupabase) {
+  const [row] =
+    unwrap(await client.from('expenses').select('*').eq('po_id', poId).neq('status', 'ยกเลิก').limit(1)) || []
+  return row || null
+}
+
+export function buildExpenseFromPo(po, poItems = []) {
+  return {
+    header: {
+      po_id: po.id,
+      project_id: po.project_id ?? null,
+      quotation_id: po.quotation_id ?? null,
+      reference_no: po.po_no,
+      vendor_id: po.vendor_id ?? null,
+      contact_id: po.contact_id ?? null,
+      tax_type: po.tax_type ?? null,
+    },
+    items: poItems.map((i) => ({
+      item_name: i.item_name,
+      quantity: i.quantity,
+      unit: i.unit,
+      unit_price: i.unit_price,
+      discount_percent: 0,
+      account_code: '',
+    })),
+  }
+}
+
+const r2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100
+
+/**
+ * Mirrors pay_expense (Task 5): final payment (remaining <= 0.005) takes the WHT left, else pro-rata.
+ * `paidSoFar` (gross paid before this payment) is optional; without it only a full-amount payment counts as final.
+ */
+export function previewPaymentWht({ payAmount, totalAmount, whtTotal, whtPaidSoFar = 0, paidSoFar = 0 }) {
+  const left = Math.max(0, r2(whtTotal - whtPaidSoFar))
+  if (!(Number(totalAmount) > 0)) return 0
+  if (r2(totalAmount - paidSoFar - payAmount) <= 0.005) return left
+  return Math.min(left, r2((whtTotal * payAmount) / totalAmount))
+}

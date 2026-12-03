@@ -1,0 +1,114 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  createExpense,
+  payExpense,
+  fetchPoExpense,
+  fetchExpenses,
+  fetchExpense,
+  buildExpenseFromPo,
+  previewPaymentWht,
+} from '../src/lib/expensesApi.js'
+
+function fakeClient(config = {}) {
+  const calls = []
+  return {
+    calls,
+    rpc(name, args) {
+      calls.push({ rpc: name, args })
+      return Promise.resolve(config.rpc?.[name] ?? { data: null, error: null })
+    },
+    from(table) {
+      const rec = { table, ops: [] }
+      calls.push(rec)
+      const b = new Proxy({}, {
+        get: (_, op) =>
+          op === 'then'
+            ? (ok, ko) => Promise.resolve(config[table] ?? { data: [], error: null }).then(ok, ko)
+            : (...a) => (rec.ops.push([op, ...a]), b),
+      })
+      return b
+    },
+  }
+}
+
+describe('expensesApi', () => {
+  it('createExpense calls create_expense with p_header/p_items and throws error message', async () => {
+    const c = fakeClient({ rpc: { create_expense: { data: { id: 'e1' }, error: null } } })
+    assert.deepEqual(await createExpense({ a: 1 }, [{ b: 2 }], c), { id: 'e1' })
+    assert.deepEqual(c.calls[0], { rpc: 'create_expense', args: { p_header: { a: 1 }, p_items: [{ b: 2 }] } })
+    const bad = fakeClient({ rpc: { create_expense: { data: null, error: { message: 'ยังไม่ได้ตั้งค่าบัญชี' } } } })
+    await assert.rejects(createExpense({}, [], bad), { message: 'ยังไม่ได้ตั้งค่าบัญชี' })
+  })
+
+  it('payExpense maps camelCase args to p_ params', async () => {
+    const c = fakeClient()
+    await payExpense({ expenseId: 'e1', amount: 5, payDate: '2026-01-01', method: 'cash', paymentAccountId: 'a1' }, c)
+    assert.deepEqual(c.calls[0].args, {
+      p_expense_id: 'e1', p_amount: 5, p_pay_date: '2026-01-01', p_method: 'cash',
+      p_payment_account_id: 'a1', p_reference: null, p_notes: null, p_slip_keys: [], p_advance_payer: null,
+    })
+  })
+
+  it('fetchPoExpense filters po_id and excludes cancelled', async () => {
+    const c = fakeClient({ expenses: { data: [{ id: 'e1' }], error: null } })
+    assert.deepEqual(await fetchPoExpense('po1', c), { id: 'e1' })
+    const ops = c.calls[0].ops
+    assert.ok(ops.some((o) => o[0] === 'eq' && o[1] === 'po_id' && o[2] === 'po1'))
+    assert.ok(ops.some((o) => o[0] === 'neq' && o[1] === 'status' && o[2] === 'ยกเลิก'))
+    assert.equal(await fetchPoExpense('po2', fakeClient()), null)
+  })
+
+  it('fetchExpenses pages, filters, returns total', async () => {
+    const c = fakeClient({ expenses_with_payment: { data: [{ id: 1 }], count: 7, error: null } })
+    const r = await fetchExpenses({ payStatus: 'รอชำระเงิน', projectId: 'p1', page: 2, pageSize: 5 }, c)
+    assert.deepEqual(r, { rows: [{ id: 1 }], total: 7 })
+    const ops = c.calls[0].ops
+    assert.ok(ops.some((o) => o[0] === 'range' && o[1] === 5 && o[2] === 9))
+    assert.ok(ops.some((o) => o[0] === 'eq' && o[1] === 'pay_status'))
+  })
+
+  it('fetchExpense uses PO payments when linked, EXP otherwise', async () => {
+    const linked = fakeClient({ expenses: { data: [{ id: 'e1', po_id: 'po1' }], error: null } })
+    await fetchExpense('e1', linked)
+    const pay = linked.calls.find((x) => x.table === 'payment_transactions').ops
+    assert.ok(pay.some((o) => o[0] === 'eq' && o[1] === 'document_type' && o[2] === 'PO'))
+    assert.ok(pay.some((o) => o[0] === 'eq' && o[1] === 'document_id' && o[2] === 'po1'))
+    await assert.rejects(fetchExpense('x', fakeClient()), /ไม่พบ/)
+  })
+
+  it('buildExpenseFromPo maps header and items', () => {
+    const { header, items } = buildExpenseFromPo(
+      { id: 'po1', po_no: 'PO-1', project_id: 'p', quotation_id: 'q', vendor_id: 'v', contact_id: 'c', tax_type: 'vat_included' },
+      [{ item_name: 'x', quantity: 2, unit: 'ea', unit_price: 10, extra: 1 }]
+    )
+    assert.equal(header.reference_no, 'PO-1')
+    assert.deepEqual(
+      [header.po_id, header.project_id, header.quotation_id, header.vendor_id, header.contact_id, header.tax_type],
+      ['po1', 'p', 'q', 'v', 'c', 'vat_included']
+    )
+    assert.deepEqual(items, [{ item_name: 'x', quantity: 2, unit: 'ea', unit_price: 10, discount_percent: 0, account_code: '' }])
+  })
+
+  it('previewPaymentWht: 3 installments sum exactly to WHT total', () => {
+    const total = 1000, wht = 1000
+    let paid = 0, whtPaid = 0
+    for (const amt of [300, 300, 400]) {
+      whtPaid += previewPaymentWht({ payAmount: amt, totalAmount: total, whtTotal: wht, whtPaidSoFar: whtPaid, paidSoFar: paid })
+      paid += amt
+    }
+    assert.equal(Math.round(whtPaid * 100), 100000)
+  })
+
+  it('previewPaymentWht: odd split sums exactly; full single payment = whole WHT; never negative', () => {
+    let paid = 0, whtPaid = 0
+    for (const amt of [333.33, 333.33, 333.34]) {
+      whtPaid += previewPaymentWht({ payAmount: amt, totalAmount: 1000, whtTotal: 30.01, whtPaidSoFar: whtPaid, paidSoFar: paid })
+      paid += amt
+    }
+    assert.equal(Math.round(whtPaid * 100), 3001)
+    assert.equal(previewPaymentWht({ payAmount: 1000, totalAmount: 1000, whtTotal: 30 }), 30)
+    assert.equal(previewPaymentWht({ payAmount: 500, totalAmount: 1000, whtTotal: 30, whtPaidSoFar: 40 }), 0)
+    assert.equal(previewPaymentWht({ payAmount: 1000, totalAmount: 1000, whtTotal: 30, whtPaidSoFar: 40 }), 0)
+  })
+})
