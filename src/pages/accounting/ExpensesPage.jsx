@@ -688,39 +688,39 @@ export default function ExpensesPage() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="rounded-xl border border-steel-200 bg-white p-3.5 shadow-sm">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-steel-500">
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
+          <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
             ค่าใช้จ่ายรวมทั้งหมด
           </div>
-          <div className="mt-1 text-2xl font-black text-ink font-mono">
-            {baht(totalAmount)} <span className="text-xs font-normal text-steel-500">บาท</span>
+          <div className="mt-1 text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
+            {baht(totalAmount)} <span className="text-xs font-normal text-slate-500">บาท</span>
           </div>
-          <div className="mt-1 text-[11px] text-steel-400">
+          <div className="mt-1 text-[11px] text-slate-400">
             บันทึกแล้ว {expenses.length} รายการ
           </div>
         </div>
 
-        <div className="rounded-xl border border-amber-300 bg-amber-50/70 p-3.5 shadow-sm">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-amber-800 flex items-center justify-between">
-            <span>รอคืนเงินสำรองจ่าย (Pending Reimbursement)</span>
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
+          <div className="text-xs font-semibold text-amber-700 dark:text-amber-400 flex items-center justify-between">
+            <span>รอคืนเงินสำรองจ่าย</span>
             <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
           </div>
-          <div className="mt-1 text-2xl font-black text-amber-950 font-mono">
-            {baht(pendingReimburseTotal)} <span className="text-xs font-normal text-amber-800">บาท</span>
+          <div className="mt-1 text-2xl font-bold text-amber-600 dark:text-amber-400 tabular-nums">
+            {baht(pendingReimburseTotal)} <span className="text-xs font-normal text-slate-500">บาท</span>
           </div>
-          <div className="mt-1 text-[11px] text-amber-700 font-semibold">
-            {pendingReimburseItems.length} รายการที่รอฝ่ายบัญชีโอนเคลียร์เงินคืน
+          <div className="mt-1 text-[11px] text-slate-500">
+            {pendingReimburseItems.length} รายการที่รอโอนเคลียร์เงินคืน
           </div>
         </div>
 
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5 shadow-sm">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
-            จ่ายชำระแล้ว (Company Paid)
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
+          <div className="text-xs font-semibold text-[#68B92E]">
+            จ่ายชำระแล้ว
           </div>
-          <div className="mt-1 text-2xl font-black text-emerald-950 font-mono">
-            {baht(paidTotal)} <span className="text-xs font-normal text-emerald-800">บาท</span>
+          <div className="mt-1 text-2xl font-bold text-[#68B92E] tabular-nums">
+            {baht(paidTotal)} <span className="text-xs font-normal text-slate-500">บาท</span>
           </div>
-          <div className="mt-1 text-[11px] text-emerald-700">
+          <div className="mt-1 text-[11px] text-slate-500">
             ตัดบัญชีบริษัทสำเร็จ {paidItems.length} รายการ
           </div>
         </div>

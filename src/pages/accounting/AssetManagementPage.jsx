@@ -304,8 +304,10 @@ export default function AssetManagementPage() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">จัดการสินทรัพย์และค่าเสื่อมราคา (Assets)</h2>
-          <p className="text-xs text-slate-500">
+          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
+            จัดการสินทรัพย์และค่าเสื่อมราคา
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             ทะเบียนสินทรัพย์ถาวร ตั้งค่าหมวดหมู่ผังบัญชี 3 ขา และคำนวณบันทึกค่าเสื่อมราคาตามวันใช้งานจริง
           </p>
         </div>
@@ -323,11 +325,11 @@ export default function AssetManagementPage() {
       </div>
 
       {/* 3 Sub-Menus */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
         {[
-          { id: 'register', label: '1. รายการสินทรัพย์ (Asset Register)', icon: Landmark },
-          { id: 'categories', label: '2. ตั้งค่าหมวดหมู่สินทรัพย์', icon: Settings2 },
-          { id: 'depreciation', label: '3. บันทึกค่าเสื่อมราคา', icon: Calculator },
+          { id: 'register', label: 'รายการสินทรัพย์ (Asset Register)', icon: Landmark },
+          { id: 'categories', label: 'ตั้งค่าหมวดหมู่สินทรัพย์', icon: Settings2 },
+          { id: 'depreciation', label: 'บันทึกค่าเสื่อมราคา', icon: Calculator },
         ].map((tab) => {
           const Icon = tab.icon
           return (
@@ -338,7 +340,7 @@ export default function AssetManagementPage() {
               className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold border transition cursor-pointer ${
                 activeSubMenu === tab.id
                   ? 'bg-[#1E88E5] text-white border-[#1E88E5] shadow-2xs'
-                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                  : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
               }`}
             >
               <Icon className="h-4 w-4" />
@@ -351,7 +353,7 @@ export default function AssetManagementPage() {
       {/* Sub-menu 1: Asset Register */}
       {activeSubMenu === 'register' && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-slate-200 p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 shadow-sm">
             <div className="text-xs text-slate-600">
               สินทรัพย์ทั้งหมด <strong className="text-slate-900">{assets.length} รายการ</strong> · มีเอกสารซื้อจาก EXP ที่ติ๊กสินทรัพย์ <strong className="text-[#1E88E5]">{assetExpenses.length} รายการ</strong>
             </div>
