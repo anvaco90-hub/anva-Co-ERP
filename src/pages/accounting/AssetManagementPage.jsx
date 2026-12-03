@@ -624,27 +624,15 @@ export default function AssetManagementPage() {
               </button>
 
               <div className="relative">
-                <div className="inline-flex rounded-xl shadow-2xs overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      resetAssetForm('opening_balance')
-                      setShowRegisterModal(true)
-                    }}
-                    className="inline-flex items-center gap-1.5 bg-[#68B92E] hover:bg-[#529622] px-4 py-2 text-xs font-semibold text-white transition cursor-pointer"
-                  >
-                    <Plus className="h-4 w-4" />
-                    <span>เพิ่มสินทรัพย์</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowAddMenu((v) => !v)}
-                    className="bg-[#529622] hover:bg-[#437b1b] px-2 py-2 text-white border-l border-white/20 text-xs cursor-pointer"
-                    aria-label="เลือกวิธีเพิ่มสินทรัพย์"
-                  >
-                    ▾
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAddMenu((v) => !v)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition cursor-pointer"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>เพิ่มสินทรัพย์</span>
+                  <ChevronDown className="h-3.5 w-3.5 opacity-85" />
+                </button>
                 {showAddMenu && (
                   <>
                     <div className="fixed inset-0 z-30" onClick={() => setShowAddMenu(false)} />
