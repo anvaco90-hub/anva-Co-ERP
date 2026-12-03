@@ -13,6 +13,12 @@ import {
   Send,
   Search,
   FileCheck2,
+  Clock,
+  CheckCircle2,
+  Ban,
+  RotateCcw,
+  ChevronDown,
+  Check,
 } from 'lucide-react'
 
 const THAI_MONTHS = [
@@ -28,6 +34,33 @@ const PND_FORMS = [
 ]
 
 const WHT_STATUS_OPTIONS = ['รอยื่นภาษี', 'ดำเนินการแล้ว', 'ยื่นภาษีแล้ว', 'ยกเลิก']
+
+const WHT_STATUS_META = {
+  รอยื่นภาษี: {
+    label: 'รอยื่นภาษี',
+    pill: 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100/80',
+    iconColor: 'text-amber-600',
+    Icon: Clock,
+  },
+  ดำเนินการแล้ว: {
+    label: 'ดำเนินการแล้ว',
+    pill: 'bg-sky-50 text-[#0077A8] border-sky-200 hover:bg-sky-100/80',
+    iconColor: 'text-[#00AEEF]',
+    Icon: FileCheck2,
+  },
+  ยื่นภาษีแล้ว: {
+    label: 'ยื่นภาษีแล้ว',
+    pill: 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100/80',
+    iconColor: 'text-emerald-600',
+    Icon: CheckCircle2,
+  },
+  ยกเลิก: {
+    label: 'ยกเลิก',
+    pill: 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100/80',
+    iconColor: 'text-rose-600',
+    Icon: Ban,
+  },
+}
 
 const escHtml = (val) =>
   String(val ?? '')
@@ -45,6 +78,7 @@ export default function WithholdingTaxPage() {
   const [pageSize, setPageSize] = useState(20)
   const [showAllTotals, setShowAllTotals] = useState(false)
   const [selectedIds, setSelectedIds] = useState([])
+  const [openStatusRowId, setOpenStatusRowId] = useState(null)
 
   const [records, setRecords] = useState([])
   const [vendors, setVendors] = useState([])
@@ -450,22 +484,69 @@ export default function WithholdingTaxPage() {
                       <div className="font-bold text-purple-800 dark:text-purple-400">{baht(row.wht_amount)}</div>
                     </td>
                     <td className="py-3 px-3 text-center whitespace-nowrap">
-                      <select
-                        value={row.status || 'รอยื่นภาษี'}
-                        onChange={(e) => handleStatusChange(row, e.target.value)}
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold border cursor-pointer ${
-                          row.status === 'ยื่นภาษีแล้ว'
-                            ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                            : row.status === 'ยกเลิก'
-                              ? 'bg-rose-100 text-rose-800 border-rose-300'
-                              : 'bg-sky-50 text-sky-800 border-sky-200'
-                        }`}
-                      >
-                        {WHT_STATUS_OPTIONS.map((st) => (
-                          <option key={st} value={st}>{st}</option>
-                        ))}
-                        <option value="__RESET__">รีเซ็ต (รอยื่นภาษี)</option>
-                      </select>
+                      {(() => {
+                        const curStatus = WHT_STATUS_META[row.status] ? row.status : 'รอยื่นภาษี'
+                        const curMeta = WHT_STATUS_META[curStatus]
+                        const CurIcon = curMeta.Icon
+                        const isOpen = openStatusRowId === row.id
+                        return (
+                          <div className="relative inline-block text-left">
+                            <button
+                              type="button"
+                              onClick={() => setOpenStatusRowId((cur) => (cur === row.id ? null : row.id))}
+                              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold border transition cursor-pointer ${curMeta.pill}`}
+                            >
+                              <CurIcon className={`h-3.5 w-3.5 shrink-0 ${curMeta.iconColor}`} />
+                              <span>{curMeta.label}</span>
+                              <ChevronDown className="h-3 w-3 opacity-70" />
+                            </button>
+
+                            {isOpen && (
+                              <>
+                                <div className="fixed inset-0 z-20" onClick={() => setOpenStatusRowId(null)} />
+                                <div className="absolute left-1/2 -translate-x-1/2 mt-1.5 min-w-[196px] w-max rounded-xl border border-slate-200 bg-white shadow-xl py-1.5 z-30 text-left">
+                                  {WHT_STATUS_OPTIONS.map((st) => {
+                                    const opt = WHT_STATUS_META[st]
+                                    const OptIcon = opt.Icon
+                                    const selected = st === curStatus
+                                    return (
+                                      <button
+                                        key={st}
+                                        type="button"
+                                        onClick={() => {
+                                          setOpenStatusRowId(null)
+                                          if (st !== curStatus) handleStatusChange(row, st)
+                                        }}
+                                        className={`w-full flex items-center justify-between gap-3 px-3.5 py-2 text-xs whitespace-nowrap transition cursor-pointer ${
+                                          selected ? 'bg-slate-50 font-bold' : 'hover:bg-slate-50 font-medium'
+                                        }`}
+                                      >
+                                        <span className="inline-flex items-center gap-2 text-slate-700">
+                                          <OptIcon className={`h-3.5 w-3.5 shrink-0 ${opt.iconColor}`} />
+                                          <span>{opt.label}</span>
+                                        </span>
+                                        {selected && <Check className="h-3.5 w-3.5 shrink-0 text-[#1E88E5]" />}
+                                      </button>
+                                    )
+                                  })}
+                                  <div className="my-1 border-t border-slate-100" />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenStatusRowId(null)
+                                      handleStatusChange(row, '__RESET__')
+                                    }}
+                                    className="w-full flex items-center gap-2 px-3.5 py-2 text-xs text-slate-600 hover:bg-slate-50 font-medium whitespace-nowrap cursor-pointer"
+                                  >
+                                    <RotateCcw className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                                    <span>รีเซ็ต (รอยื่นภาษี)</span>
+                                  </button>
+                                </div>
+                              </>
+                            )}
+                          </div>
+                        )
+                      })()}
                     </td>
                     <td className="py-3 px-4 text-right whitespace-nowrap">
                       <RowActionMenu

@@ -523,7 +523,7 @@ export default function AssetManagementPage() {
           entry_no: jvNo,
           entry_date: periodEnd,
           source_module: 'manual',
-          reference_type: 'ASSET_DEPR',
+          reference_type: 'ADJ',
           description: `บันทึกค่าเสื่อมราคาสินทรัพย์ถาวร งวด ${periodStart} ถึง ${periodEnd}`,
           accounting_status: 'อนุมัติแล้ว',
         })
