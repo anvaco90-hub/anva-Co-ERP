@@ -7,6 +7,7 @@ import { uploadFile } from '../../lib/files'
 import CurrencyInput from '../../components/CurrencyInput'
 import Pagination from '../../components/Pagination'
 import RowActionMenu from '../../components/common/RowActionMenu'
+import StatusPillMenu from '../../components/common/StatusPillMenu'
 import AssetPurchaseExpenseModal from './AssetPurchaseExpenseModal'
 import {
   DEFAULT_ASSET_CATEGORIES,
@@ -893,64 +894,21 @@ export default function AssetManagementPage() {
                         <td className="py-2.5 px-3 text-center whitespace-nowrap">
                           {(() => {
                             const curKey = ASSET_STATUS_META[a.status] ? a.status : 'in_use'
-                            const curMeta = ASSET_STATUS_META[curKey]
-                            const CurIcon = curMeta.Icon
-                            const isStatusOpen = openRowMenuId === `status-${a.id}`
                             return (
-                              <div className="relative inline-block text-left">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setOpenRowMenuId((cur) => (cur === `status-${a.id}` ? null : `status-${a.id}`))
-                                  }
-                                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold border transition cursor-pointer ${curMeta.pill}`}
-                                >
-                                  <CurIcon className={`h-3.5 w-3.5 ${curMeta.iconColor}`} />
-                                  <span>{curMeta.label}</span>
-                                  <ChevronDown className="h-3 w-3 opacity-70" />
-                                </button>
-
-                                {isStatusOpen && (
-                                  <>
-                                    <div
-                                      className="fixed inset-0 z-20"
-                                      onClick={() => setOpenRowMenuId(null)}
-                                    />
-                                    <div className="absolute left-1/2 -translate-x-1/2 mt-1.5 min-w-[208px] w-max rounded-xl border border-slate-200 bg-white shadow-xl py-1.5 z-30 text-left">
-                                      {Object.values(ASSET_STATUS_META).map((opt) => {
-                                        const OptIcon = opt.Icon
-                                        const selected = opt.value === curKey
-                                        return (
-                                          <button
-                                            key={opt.value}
-                                            type="button"
-                                            onClick={async () => {
-                                              setOpenRowMenuId(null)
-                                              if (opt.value === curKey) return
-                                              await supabase
-                                                .from('company_assets')
-                                                .update({ status: opt.value })
-                                                .eq('id', a.id)
-                                              setAssets((prev) =>
-                                                prev.map((x) => (x.id === a.id ? { ...x, status: opt.value } : x))
-                                              )
-                                            }}
-                                            className={`w-full flex items-center justify-between gap-3 px-3.5 py-2 text-xs whitespace-nowrap transition cursor-pointer ${
-                                              selected ? 'bg-slate-50 font-bold' : 'hover:bg-slate-50 font-medium'
-                                            }`}
-                                          >
-                                            <span className="inline-flex items-center gap-2 text-slate-700">
-                                              <OptIcon className={`h-3.5 w-3.5 shrink-0 ${opt.iconColor}`} />
-                                              <span>{opt.label}</span>
-                                            </span>
-                                            {selected && <Check className="h-3.5 w-3.5 shrink-0 text-[#1E88E5]" />}
-                                          </button>
-                                        )
-                                      })}
-                                    </div>
-                                  </>
-                                )}
-                              </div>
+                              <StatusPillMenu
+                                currentMeta={ASSET_STATUS_META[curKey]}
+                                currentValue={curKey}
+                                options={Object.values(ASSET_STATUS_META)}
+                                onSelect={async (nextStatus) => {
+                                  await supabase
+                                    .from('company_assets')
+                                    .update({ status: nextStatus })
+                                    .eq('id', a.id)
+                                  setAssets((prev) =>
+                                    prev.map((x) => (x.id === a.id ? { ...x, status: nextStatus } : x))
+                                  )
+                                }}
+                              />
                             )
                           })()}
                         </td>

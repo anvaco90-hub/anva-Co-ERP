@@ -5,6 +5,7 @@ import { baht } from '../../lib/projects'
 import { thaiBahtText, formatThaiDate, exportRDPrepWHT } from '../../lib/accounting'
 import Pagination from '../../components/Pagination'
 import RowActionMenu from '../../components/common/RowActionMenu'
+import StatusPillMenu from '../../components/common/StatusPillMenu'
 import WithholdingTaxFormModal from './WithholdingTaxFormModal'
 import {
   Percent,
@@ -17,8 +18,6 @@ import {
   CheckCircle2,
   Ban,
   RotateCcw,
-  ChevronDown,
-  Check,
 } from 'lucide-react'
 
 const THAI_MONTHS = [
@@ -78,7 +77,6 @@ export default function WithholdingTaxPage() {
   const [pageSize, setPageSize] = useState(20)
   const [showAllTotals, setShowAllTotals] = useState(false)
   const [selectedIds, setSelectedIds] = useState([])
-  const [openStatusRowId, setOpenStatusRowId] = useState(null)
 
   const [records, setRecords] = useState([])
   const [vendors, setVendors] = useState([])
@@ -486,65 +484,23 @@ export default function WithholdingTaxPage() {
                     <td className="py-3 px-3 text-center whitespace-nowrap">
                       {(() => {
                         const curStatus = WHT_STATUS_META[row.status] ? row.status : 'รอยื่นภาษี'
-                        const curMeta = WHT_STATUS_META[curStatus]
-                        const CurIcon = curMeta.Icon
-                        const isOpen = openStatusRowId === row.id
                         return (
-                          <div className="relative inline-block text-left">
-                            <button
-                              type="button"
-                              onClick={() => setOpenStatusRowId((cur) => (cur === row.id ? null : row.id))}
-                              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold border transition cursor-pointer ${curMeta.pill}`}
-                            >
-                              <CurIcon className={`h-3.5 w-3.5 shrink-0 ${curMeta.iconColor}`} />
-                              <span>{curMeta.label}</span>
-                              <ChevronDown className="h-3 w-3 opacity-70" />
-                            </button>
-
-                            {isOpen && (
-                              <>
-                                <div className="fixed inset-0 z-20" onClick={() => setOpenStatusRowId(null)} />
-                                <div className="absolute left-1/2 -translate-x-1/2 mt-1.5 min-w-[196px] w-max rounded-xl border border-slate-200 bg-white shadow-xl py-1.5 z-30 text-left">
-                                  {WHT_STATUS_OPTIONS.map((st) => {
-                                    const opt = WHT_STATUS_META[st]
-                                    const OptIcon = opt.Icon
-                                    const selected = st === curStatus
-                                    return (
-                                      <button
-                                        key={st}
-                                        type="button"
-                                        onClick={() => {
-                                          setOpenStatusRowId(null)
-                                          if (st !== curStatus) handleStatusChange(row, st)
-                                        }}
-                                        className={`w-full flex items-center justify-between gap-3 px-3.5 py-2 text-xs whitespace-nowrap transition cursor-pointer ${
-                                          selected ? 'bg-slate-50 font-bold' : 'hover:bg-slate-50 font-medium'
-                                        }`}
-                                      >
-                                        <span className="inline-flex items-center gap-2 text-slate-700">
-                                          <OptIcon className={`h-3.5 w-3.5 shrink-0 ${opt.iconColor}`} />
-                                          <span>{opt.label}</span>
-                                        </span>
-                                        {selected && <Check className="h-3.5 w-3.5 shrink-0 text-[#1E88E5]" />}
-                                      </button>
-                                    )
-                                  })}
-                                  <div className="my-1 border-t border-slate-100" />
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setOpenStatusRowId(null)
-                                      handleStatusChange(row, '__RESET__')
-                                    }}
-                                    className="w-full flex items-center gap-2 px-3.5 py-2 text-xs text-slate-600 hover:bg-slate-50 font-medium whitespace-nowrap cursor-pointer"
-                                  >
-                                    <RotateCcw className="h-3.5 w-3.5 shrink-0 text-slate-500" />
-                                    <span>รีเซ็ต (รอยื่นภาษี)</span>
-                                  </button>
-                                </div>
-                              </>
-                            )}
-                          </div>
+                          <StatusPillMenu
+                            currentMeta={WHT_STATUS_META[curStatus]}
+                            currentValue={curStatus}
+                            options={WHT_STATUS_OPTIONS.map((st) => ({
+                              value: st,
+                              ...WHT_STATUS_META[st],
+                            }))}
+                            onSelect={(nextStatus) => handleStatusChange(row, nextStatus)}
+                            extraActions={[
+                              {
+                                label: 'รีเซ็ต (รอยื่นภาษี)',
+                                Icon: RotateCcw,
+                                onClick: () => handleStatusChange(row, '__RESET__'),
+                              },
+                            ]}
+                          />
                         )
                       })()}
                     </td>
