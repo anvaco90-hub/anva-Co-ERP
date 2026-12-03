@@ -385,7 +385,7 @@ export default function WithholdingTaxPage() {
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-3.5 py-2 text-xs font-semibold shadow-2xs transition cursor-pointer"
           >
             <Send className="h-4 w-4 text-[#1E88E5]" />
-            <span>ยื่นแบบภาษีออนไลน์ (RD Prep)</span>
+            <span>ยื่นแบบภาษีออนไลน์</span>
           </button>
           <button
             type="button"
@@ -503,9 +503,9 @@ export default function WithholdingTaxPage() {
       )}
 
       {/* Table */}
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-2xs">
+      <div className="overflow-x-auto rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
         <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600">
+          <thead className="bg-slate-50/90 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
             <tr>
               <th className="py-3 px-3 w-9 text-center">
                 <input
@@ -519,24 +519,25 @@ export default function WithholdingTaxPage() {
                   className="h-3.5 w-3.5 rounded cursor-pointer"
                 />
               </th>
-              <th className="py-3 px-3">วันที่ / เลขที่เอกสาร</th>
+              <th className="py-3 px-3 whitespace-nowrap">วันที่</th>
+              <th className="py-3 px-3 whitespace-nowrap">เลขที่เอกสาร</th>
               <th className="py-3 px-3 min-w-[200px]">ชื่อผู้ถูกหัก ณ ที่จ่าย</th>
-              <th className="py-3 px-3 text-center">แบบฟอร์ม / ภาษี</th>
-              <th className="py-3 px-3 text-right">ฐานภาษี / ภาษีที่หัก</th>
-              <th className="py-3 px-3 text-center">สถานะ</th>
-              <th className="py-3 px-4 text-right">หนังสือรับรอง 50 ทวิ</th>
+              <th className="py-3 px-3 text-center whitespace-nowrap">แบบฟอร์ม / ภาษี</th>
+              <th className="py-3 px-3 text-right whitespace-nowrap">ภาษีหัก</th>
+              <th className="py-3 px-3 text-center whitespace-nowrap">สถานะ</th>
+              <th className="py-3 px-4 text-right whitespace-nowrap">จัดการ</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {loading ? (
-              <tr><td colSpan={7} className="py-8 text-center text-slate-400">กำลังโหลดข้อมูล...</td></tr>
+              <tr><td colSpan={8} className="py-8 text-center text-slate-400">กำลังโหลดข้อมูล...</td></tr>
             ) : paginatedRecords.length === 0 ? (
-              <tr><td colSpan={7} className="py-8 text-center text-slate-400">ไม่พบรายการหัก ณ ที่จ่ายในรอบเดือนที่เลือก</td></tr>
+              <tr><td colSpan={8} className="py-8 text-center text-slate-400">ไม่พบรายการหัก ณ ที่จ่ายในรอบเดือนที่เลือก</td></tr>
             ) : (
               paginatedRecords.map((row) => {
                 const formShort = PND_FORMS.find((f) => f.id === row.tax_type)?.short || 'ภ.ง.ด.53'
                 return (
-                  <tr key={row.id} className="hover:bg-slate-50/70">
+                  <tr key={row.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
                     <td className="py-3 px-3 text-center">
                       <input
                         type="checkbox"
@@ -548,25 +549,27 @@ export default function WithholdingTaxPage() {
                       />
                     </td>
                     <td className="py-3 px-3 whitespace-nowrap">
-                      <div className="flex items-center gap-1.5 font-mono text-slate-600">
+                      <div className="flex items-center gap-1.5 font-mono text-slate-600 dark:text-slate-300">
                         <span className={`h-2 w-2 rounded-full ${row.status === 'ยกเลิก' ? 'bg-slate-400' : 'bg-[#1E88E5]'}`} />
                         <span>{row.document_date}</span>
                       </div>
-                      <div className="font-mono font-bold text-[#1E88E5] mt-0.5">{row.document_no}</div>
+                    </td>
+                    <td className="py-3 px-3 whitespace-nowrap font-mono font-bold text-[#1E88E5]">
+                      {row.document_no}
                     </td>
                     <td className="py-3 px-3">
-                      <div className="font-semibold text-slate-800">{row.resolved_name}</div>
+                      <div className="font-semibold text-slate-800 dark:text-slate-100">{row.resolved_name}</div>
                       <div className="text-[11px] text-slate-400 font-mono">
                         Tax ID: {row.resolved_tax_id} · {row.income_type || 'ค่าบริการ'}
                       </div>
                     </td>
                     <td className="py-3 px-3 text-center whitespace-nowrap">
-                      <div className="font-bold text-slate-800">{formShort}</div>
-                      <div className="text-[11px] font-semibold text-amber-700">{row.wht_rate || 3}%</div>
+                      <div className="font-bold text-slate-800 dark:text-slate-200">{formShort}</div>
+                      <div className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">{row.wht_rate || 3}%</div>
                     </td>
                     <td className="py-3 px-3 text-right tabular-nums whitespace-nowrap">
-                      <div className="text-slate-500">{baht(row.base_amount)}</div>
-                      <div className="font-bold text-purple-800">{baht(row.wht_amount)}</div>
+                      <div className="text-slate-500 dark:text-slate-400">{baht(row.base_amount)}</div>
+                      <div className="font-bold text-purple-800 dark:text-purple-400">{baht(row.wht_amount)}</div>
                     </td>
                     <td className="py-3 px-3 text-center whitespace-nowrap">
                       <select
@@ -587,14 +590,25 @@ export default function WithholdingTaxPage() {
                       </select>
                     </td>
                     <td className="py-3 px-4 text-right whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => handlePrint50Tawi(row)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#E3F2FD] hover:bg-[#1E88E5] text-[#1E88E5] hover:text-white px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer"
-                      >
-                        <Printer className="h-3.5 w-3.5" />
-                        <span>พิมพ์ 50 ทวิ (PDF)</span>
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handlePrint50Tawi(row, true)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#E3F2FD] hover:bg-[#1E88E5] text-[#1E88E5] hover:text-white px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer"
+                          title="พิมพ์หนังสือรับรอง 50 ทวิ (PDF)"
+                        >
+                          <Printer className="h-3.5 w-3.5" />
+                          <span>50 ทวิ</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handlePrint50Tawi(row, false)}
+                          className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-600 dark:text-slate-300 px-2 py-1.5 text-[11px] font-semibold cursor-pointer"
+                          title="พิมพ์แบบไม่ประทับตรา"
+                        >
+                          ไม่ใส่ตรา
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 )
