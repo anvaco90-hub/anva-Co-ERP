@@ -441,8 +441,10 @@ export default function PaymentPreparationPage() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">เตรียมจ่ายเงินและขออนุมัติจ่าย (PAY)</h2>
-          <p className="text-xs text-slate-500">
+          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
+            เตรียมจ่ายเงินและขออนุมัติจ่าย
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             รวมบิลค้างชำระจาก EXP (รายเดียว/หลายเจ้า) จ่ายตรงไม่มี VAT พร้อมระบบอนุมัติหลายคนและส่งออกไฟล์โอนธนาคาร
           </p>
         </div>
@@ -455,38 +457,38 @@ export default function PaymentPreparationPage() {
           className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition cursor-pointer"
         >
           <Plus className="h-4 w-4" />
-          <span>สร้างใบเตรียมจ่าย (New PAY)</span>
+          <span>สร้างใบเตรียมจ่าย</span>
         </button>
       </div>
 
       {tableMissing && (
-        <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900">
+        <div className="rounded-2xl border border-amber-300 bg-amber-50 dark:bg-amber-950/30 p-4 text-xs text-amber-900 dark:text-amber-200">
           <strong>หมายเหตุฐานข้อมูล:</strong> ยังไม่พบตาราง <code>payment_preparations</code> บน Supabase โปรดรันไฟล์ Migration <code>059_payment_preparations.sql</code> ใน SQL Editor ก่อนบันทึกรายการจริง
         </div>
       )}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-          <div className="text-xs font-semibold text-slate-500">ใบเตรียมจ่ายทั้งหมด</div>
-          <div className="mt-1 text-xl font-bold tabular-nums text-slate-900">{kpiSummary.totalCount} รายการ</div>
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
+          <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">ใบเตรียมจ่ายทั้งหมด</div>
+          <div className="mt-1 text-xl font-bold tabular-nums text-slate-900 dark:text-white">{kpiSummary.totalCount} รายการ</div>
         </div>
-        <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 shadow-2xs">
-          <div className="text-xs font-semibold text-amber-800">รออนุมัติจ่าย</div>
-          <div className="mt-1 text-xl font-bold tabular-nums text-amber-900">{baht(kpiSummary.pendingAmt)} บาท</div>
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
+          <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">รออนุมัติจ่าย</div>
+          <div className="mt-1 text-xl font-bold tabular-nums text-amber-600 dark:text-amber-400">{baht(kpiSummary.pendingAmt)} บาท</div>
         </div>
-        <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-4 shadow-2xs">
-          <div className="text-xs font-semibold text-sky-800">อนุมัติแล้ว (รอโอน)</div>
-          <div className="mt-1 text-xl font-bold tabular-nums text-sky-900">{baht(kpiSummary.approvedAmt)} บาท</div>
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
+          <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">อนุมัติแล้ว (รอโอน)</div>
+          <div className="mt-1 text-xl font-bold tabular-nums text-[#1E88E5] dark:text-sky-400">{baht(kpiSummary.approvedAmt)} บาท</div>
         </div>
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 shadow-2xs">
-          <div className="text-xs font-semibold text-emerald-800">โอนจ่ายสำเร็จแล้ว</div>
-          <div className="mt-1 text-xl font-bold tabular-nums text-emerald-900">{baht(kpiSummary.paidAmt)} บาท</div>
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
+          <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">โอนจ่ายสำเร็จแล้ว</div>
+          <div className="mt-1 text-xl font-bold tabular-nums text-[#68B92E] dark:text-emerald-400">{baht(kpiSummary.paidAmt)} บาท</div>
         </div>
       </div>
 
       {/* Filters */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1.5">
           {[{ value: 'ALL', label: 'ทั้งหมด' }, ...PAY_STATUS_OPTIONS].map((opt) => (
             <button
