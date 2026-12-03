@@ -196,7 +196,7 @@ export default function Dashboard() {
 
         supabase
           .from('expenses')
-          .select('id, expense_no, expense_date, due_date, expense_category, account_code, description, payment_method, payment_source, company_bank_account, advance_payer_name, reimbursement_status, subtotal, vat_amount, wht_amount, total_amount, is_asset, accounting_status, status, project_id, projects(project_name), vendor_id')
+          .select('id, expense_no, expense_date, due_date, expense_category, account_code, description, payment_method, payment_source, company_bank_account, advance_payer_name, reimbursement_status, subtotal, vat_amount, wht_amount, total_amount, vendor_tax_invoice_no, is_asset, accounting_status, status, project_id, projects(project_name), vendor_id')
           .order('expense_date', { ascending: false }),
 
         supabase
@@ -224,6 +224,12 @@ export default function Dashboard() {
             }
             return res;
           }),
+
+        supabase
+          .from('tax_records')
+          .select('id, tax_type, tax_month, tax_year, document_date, document_no, project_id, base_amount, vat_amount, status')
+          .order('document_date', { ascending: false })
+          .then((res) => (res.error ? { data: [] } : res)),
       ])
 
       const realData = {
@@ -237,6 +243,7 @@ export default function Dashboard() {
         inventoryItems: invItemsRes?.data || [],
         purchaseOrders: poRes?.data || [],
         goodsReceipts: [],
+        taxRecords: taxRes?.data || [],
       }
       setLiveDbData(realData)
 
@@ -346,6 +353,10 @@ export default function Dashboard() {
   const filteredPurchaseOrders = useMemo(() => {
     return purchaseOrders.filter((po) => isDateInFilter(po.order_date))
   }, [purchaseOrders, filterYear, filterMonth, customStartDate, customEndDate])
+
+  const filteredTaxRecords = useMemo(() => {
+    return taxRecords.filter((t) => isDateInFilter(t.document_date))
+  }, [taxRecords, filterYear, filterMonth, customStartDate, customEndDate])
 
   // ----------------------------------------------------------------------------
   // 5. Calculations for the 6 Core Features & Cross-Department Metrics
@@ -2004,6 +2015,19 @@ export default function Dashboard() {
           </div>
         </div>
       </div>
+
+      {/* ------------------------------------------------------------------------ */}
+      {/* 6.5 Expense Dashboard (แดชบอร์ดสรุปผลค่าใช้จ่าย, แนวโน้ม, แจ้งเตือน และทรัพย์สิน) */}
+      {/* ------------------------------------------------------------------------ */}
+      <ExpenseDashboardSection
+        expenses={filteredExpenses}
+        allExpenses={expenses}
+        apList={filteredApList}
+        taxRecords={filteredTaxRecords}
+        projects={projects}
+        referenceDate={agingReferenceDate}
+        trendYear={filterYear !== 'all' ? Number(filterYear) : (isDemoMode ? 2026 : new Date().getFullYear())}
+      />
 
       {/* ------------------------------------------------------------------------ */}
       {/* 7. เอกสารล่าสุดในระบบ (Cross-Department Recent Documents Trace - อยู่เดี่ยวเต็มความกว้าง) */}

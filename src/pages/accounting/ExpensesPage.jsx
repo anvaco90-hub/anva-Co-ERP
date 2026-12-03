@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
-import { Link, useOutletContext } from 'react-router-dom'
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
@@ -37,6 +37,11 @@ import {
 
 export default function ExpensesPage() {
   const outletCtx = useOutletContext() || {}
+  const [searchParams] = useSearchParams()
+  const initialStatus = searchParams.get('status')
+  const initialProject = searchParams.get('project')
+  const initialAction = searchParams.get('action')
+
   const [localDateFilter, setLocalDateFilter] = useState(createDefaultAccountingDateFilter)
   const dateFilter = outletCtx.dateFilter || localDateFilter
   const setDateFilter = outletCtx.setDateFilter || setLocalDateFilter
@@ -50,15 +55,17 @@ export default function ExpensesPage() {
   // มุมมองและการกรอง
   const [docViewMode, setDocViewMode] = useState('business') // 'business' | 'accounting'
   const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState('all') // 'all' | 'pending_reimburse' | 'paid' | 'pending'
+  const [statusFilter, setStatusFilter] = useState(
+    ['all', 'pending_reimburse', 'paid', 'pending'].includes(initialStatus) ? initialStatus : 'all'
+  ) // 'all' | 'pending_reimburse' | 'paid' | 'pending'
   const [expenseScopeFilter, setExpenseScopeFilter] = useState('all') // 'all' | 'internal' | 'project'
   const [internalSubFilter, setInternalSubFilter] = useState('all') // 'all' | 'water' | 'electric' | 'repair' | 'internet' | 'other'
-  const [selectedProject, setSelectedProject] = useState('all')
+  const [selectedProject, setSelectedProject] = useState(initialProject || 'all')
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(15) // 10 | 15 | 30 | 50
 
   // Modals
-  const [showCreateModal, setShowCreateModal] = useState(false)
+  const [showCreateModal, setShowCreateModal] = useState(initialAction === 'create')
   const [createInternalMode, setCreateInternalMode] = useState(false)
   const [selectedExpenseDetail, setSelectedExpenseDetail] = useState(null)
   const [reimburseTarget, setReimburseTarget] = useState(null)
