@@ -4,6 +4,7 @@ import { EMPTY_ITEM, itemsTotal } from '../../lib/purchasing'
 import { baht } from '../../lib/projects'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import { Trash2 } from 'lucide-react'
+import SearchableItemSelect from '../../components/SearchableItemSelect'
 
 // ตารางแก้รายการวัสดุ ใช้ร่วมกันทั้งใบขอซื้อและใบสั่งซื้อ
 // มีระบบ Auto-suggest ดึงวัสดุเก่าจากระบบ + เติมหน่วยเลขอัตโนมัติ
@@ -59,15 +60,6 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
 
   return (
     <div className="space-y-2">
-      {/* Datalist แนะนำชื่อวัสดุที่มีอยู่ในระบบ */}
-      <datalist id="catalog-items-list">
-        {catalog.map((c) => (
-          <option key={c.id} value={c.item_name}>
-            [{c.item_code}] {c.unit ? `(${c.unit})` : ''}
-          </option>
-        ))}
-      </datalist>
-
       {items.map((it, i) => {
         const locked = Number(it.received) > 0
         const matched = catalog.find((c) => c.item_name.toLowerCase() === String(it.item_name || '').trim().toLowerCase())
@@ -87,20 +79,25 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
             <div className="grid grid-cols-2 gap-2 md:grid-cols-[1fr_6rem_6rem_9rem_auto] items-start">
               {/* ช่องชื่อวัสดุ */}
               <div className="col-span-2 md:col-span-1 relative">
-                <input
-                  list="catalog-items-list"
-                  className={fieldErrorClass(nameEmpty, `input text-xs w-full ${matched ? 'pr-24' : ''}`)}
-                  placeholder="พิมพ์หรือเลือกชื่อวัสดุในระบบ..."
-                  disabled={locked}
-                  value={it.item_name}
-                  onChange={(e) => upd(i, 'item_name', e.target.value)}
-                />
-                {matched && (
-                  <span className="absolute right-2 top-2 rounded-md bg-sky-100 dark:bg-sky-900/60 px-2 py-0.5 text-[10px] font-mono font-bold text-sky-800 dark:text-sky-300 pointer-events-none">
-                    {matched.item_code}
-                  </span>
+                {locked ? (
+                  <div className="input text-xs w-full bg-slate-50 dark:bg-slate-800">{it.item_name}</div>
+                ) : (
+                  <SearchableItemSelect
+                    items={catalog}
+                    value={matched?.id || ''}
+                    onChange={(id) => {
+                      const found = catalog.find((c) => c.id === id)
+                      if (found) handleSelectCatalogItem(i, found)
+                      else upd(i, 'item_name', '')
+                    }}
+                    allowCustom
+                    customValue={it.item_name}
+                    onCustom={(name) => upd(i, 'item_name', name)}
+                    disabledItemIds={items.filter((_, idx) => idx !== i).map((x) => x.item_id).filter(Boolean)}
+                    placeholder="พิมพ์หรือเลือกชื่อวัสดุในระบบ..."
+                    error={nameEmpty ? 'ช่องนี้ยังไม่กรอก ช่องว่างนะ (ระบุชื่อวัสดุ)' : ''}
+                  />
                 )}
-                {nameEmpty && <FieldError error="ช่องนี้ยังไม่กรอก ช่องว่างนะ (ระบุชื่อวัสดุ)" />}
               </div>
 
               {/* ช่องจำนวน */}

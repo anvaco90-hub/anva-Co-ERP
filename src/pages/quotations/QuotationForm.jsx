@@ -31,7 +31,6 @@ import { saveInstallmentPlan } from '../../lib/salesDocumentsApi'
 import SearchableSelect from '../../components/SearchableSelect'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import SearchableItemSelect from '../../components/SearchableItemSelect'
-import QuickItemModal from '../../components/QuickItemModal'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import CommercialDiscountCard from '../../components/sales/CommercialDiscountCard'
 import {
@@ -138,7 +137,6 @@ export default function QuotationForm() {
   // 4. รายการสินค้าและบริการ
   const [warehouseName, setWarehouseName] = useState(WAREHOUSES[0])
   const [catalog, setCatalog] = useState([])
-  const [quickItem, setQuickItem] = useState(null) // { idx, name } while the quick-create modal is open
   const [items, setItems] = useState([{ ...EMPTY_ITEM }])
 
   // 5. การคำนวณเงิน มาร์กอัป ส่วนลด และภาษี
@@ -509,12 +507,12 @@ export default function QuotationForm() {
   }
 
   // เลือกสินค้าจาก Store เข้าแถวรายการ (สำหรับประเภทขายสินค้า)
-  const handleSelectCatalogItem = (index, invId, newInv = null) => {
+  const handleSelectCatalogItem = (index, invId) => {
     if (invId && items.some((it, idx) => idx !== index && it.item_id === invId)) {
       alert('วัสดุ/สินค้านี้ถูกเลือกในรายการอื่นแล้ว สามารถเลือกได้เพียงครั้งเดียว')
       return
     }
-    const selectedInv = newInv || catalog.find((c) => c.id === invId) || null
+    const selectedInv = catalog.find((c) => c.id === invId) || null
     setItems((prev) =>
       prev.map((it, idx) => {
         if (idx !== index) return it
@@ -1427,19 +1425,20 @@ export default function QuotationForm() {
                   <div className="col-span-2 lg:col-span-1 space-y-1.5">
                     {isProductMode ? (
                       <>
-                        {it.item_name && !it.item_id && (
-                          <div className="text-[11px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 px-2 py-1 rounded-lg border border-amber-200 dark:border-amber-800">
-                            รายการเดิม: {it.item_name} (เลือกจาก Store ด้านล่างเพื่อผูกสต็อก)
-                          </div>
-                        )}
                         <SearchableItemSelect
                           items={catalog}
                           value={it.item_id || ''}
                           onChange={(invId) => handleSelectCatalogItem(idx, invId)}
                           disabledItemIds={items.filter((_, i) => i !== idx).map((x) => x.item_id).filter(Boolean)}
                           placeholder="พิมพ์รหัส หรือชื่อสินค้าจาก Store..."
-                          onCreateNew={(name) => setQuickItem({ idx, name })}
-                          error={nameEmpty ? 'กรุณาเลือกสินค้าจาก Store' : ''}
+                          allowCustom
+                          customValue={it.item_id ? '' : it.item_name}
+                          onCustom={(name) =>
+                            setItems((prev) =>
+                              prev.map((row, i) => (i === idx ? { ...row, item_id: '', item_code: '', item_name: name } : row))
+                            )
+                          }
+                          error={nameEmpty ? 'กรุณาเลือกหรือพิมพ์ชื่อสินค้า' : ''}
                         />
                       </>
                     ) : (
@@ -2005,17 +2004,6 @@ export default function QuotationForm() {
           <span>{busy ? 'กำลังบันทึก...' : 'บันทึกใบเสนอราคา'}</span>
         </button>
       </div>
-      {quickItem && (
-        <QuickItemModal
-          name={quickItem.name}
-          onClose={() => setQuickItem(null)}
-          onCreated={(inv) => {
-            setCatalog((prev) => [inv, ...prev])
-            handleSelectCatalogItem(quickItem.idx, inv.id, inv)
-            setQuickItem(null)
-          }}
-        />
-      )}
     </div>
   )
 }

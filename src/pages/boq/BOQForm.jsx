@@ -6,6 +6,7 @@ import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import CustomerSelectField from '../../components/CustomerSelectField'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import SearchableSelect from '../../components/SearchableSelect'
+import SearchableItemSelect from '../../components/SearchableItemSelect'
 import { fetchUnifiedCustomers, ensureCustomerByName } from '../../lib/contactsSync'
 import {
   calculateKwLaborCost,
@@ -897,38 +898,25 @@ export default function BOQForm() {
                             </span>
 
                             <div className="flex-1 min-w-[200px]">
-                              <input
-                                list={`boq-catalog-items-${cat.id}-${it.id}`}
-                                type="text"
-                                className={fieldErrorClass(
-                                  nameEmpty || isDuplicate,
-                                  `input text-xs w-full text-left font-bold text-slate-900 dark:text-slate-100 placeholder:font-normal ${
-                                    isDuplicate ? 'border-amber-400 dark:border-amber-600 focus:border-amber-500' : ''
-                                  }`
-                                )}
-                                placeholder="พิมพ์ชื่อพัสดุ / อุปกรณ์ หรือเลือกจากคลังสินค้า..."
-                                value={it.item_name}
-                                onChange={(e) =>
-                                  updateItemInCategory(cat.id, it.id, 'item_name', e.target.value)
+                              <SearchableItemSelect
+                                items={catalog}
+                                value={catalog.find((c) => c.item_name.trim().toLowerCase() === String(it.item_name || '').trim().toLowerCase())?.id || ''}
+                                onChange={(id) =>
+                                  updateItemInCategory(cat.id, it.id, 'item_name', catalog.find((c) => c.id === id)?.item_name || '')
                                 }
-                              />
-                              {/* Datalist ที่ตัดรายการที่ถูกเลือกในหมวดนี้ออกแล้ว */}
-                              <datalist id={`boq-catalog-items-${cat.id}-${it.id}`}>
-                                {catalog
-                                  .filter((c) => {
-                                    // ตัดรายการเดิมที่ถูกเลือกไปแล้วในหมวดงานนี้ออก เพื่อไม่ให้เลือกซ้ำ
-                                    return !cat.items.some(
-                                      (other) =>
-                                        other.id !== it.id &&
-                                        other.item_name?.trim().toLowerCase() === c.item_name.trim().toLowerCase()
+                                allowCustom
+                                customValue={it.item_name}
+                                onCustom={(name) => updateItemInCategory(cat.id, it.id, 'item_name', name)}
+                                disabledItemIds={catalog
+                                  .filter((c) =>
+                                    cat.items.some(
+                                      (other) => other.id !== it.id && other.item_name?.trim().toLowerCase() === c.item_name.trim().toLowerCase()
                                     )
-                                  })
-                                  .map((c) => (
-                                    <option key={c.id} value={c.item_name}>
-                                      [{c.item_code}] ({c.unit}) ราคาเฉลี่ย {baht(c.avg_unit_cost)} บ.
-                                    </option>
-                                  ))}
-                              </datalist>
+                                  )
+                                  .map((c) => c.id)}
+                                placeholder="พิมพ์ชื่อพัสดุ / อุปกรณ์ หรือเลือกจากคลังสินค้า..."
+                                error={nameEmpty ? 'กรุณาระบุชื่อพัสดุ' : ''}
+                              />
 
                               {isDuplicate && (
                                 <span className="block text-[10px] text-amber-700 dark:text-amber-400 font-bold mt-1">
