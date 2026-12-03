@@ -9,11 +9,12 @@ import { cancelExpense, cancelExpensePayment, fetchExpense } from '../../lib/exp
 import { openFile } from '../../lib/files'
 import { computePoPaymentSummary } from '../../lib/purchasing'
 import { supabase } from '../../lib/supabase'
+import { useAuth } from '../../context/AuthContext'
 import { baht } from '../../lib/projects'
 
 const LIST = '/accounting/expenses'
 const card = 'rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-2xs'
-const PAY_GROUP = { รอชำระเงิน: 'warning', ชำระบางส่วน: 'progress', ชำระเงินแล้ว: 'success', ยกเลิก: 'danger' }
+const PAY_GROUP = { รอชำระเงิน: 'warning', ชำระบางส่วน: 'partial', ชำระเงินแล้ว: 'success', ยกเลิก: 'danger' }
 const METHOD_LABEL = { transfer: 'โอนเงิน', cash: 'เงินสด', cheque: 'เช็ค', employee_advance: 'พนักงานสำรองจ่าย' }
 const taxTypeLabel = (tt) =>
   tt === 'vat_included' ? 'ราคารวม VAT' : tt === 'vat_exempt' ? 'ไม่มี VAT' : 'ราคาไม่รวม VAT'
@@ -84,6 +85,9 @@ function ReasonDialog({ title, onClose, onConfirm }) {
 export default function ExpenseDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const { profile } = useAuth()
+  const isPurchasing = profile?.role === 'purchasing'
+  const backTo = isPurchasing ? '/purchasing' : LIST // purchasing has no access to the accounting list
   const [data, setData] = useState(null) // { expense, items, payments, view, party, project }
   const [error, setError] = useState('')
   const [payOpen, setPayOpen] = useState(false)
@@ -126,7 +130,7 @@ export default function ExpenseDetailPage() {
   if (error && !data) {
     return (
       <div className="space-y-3">
-        <Link to={LIST} className="text-xs text-sky-700 hover:underline">← กลับไปหน้ารายการ</Link>
+        <Link to={backTo} className="text-xs text-sky-700 hover:underline">← กลับไปหน้ารายการ</Link>
         <p role="alert" className="text-sm text-rose-600">{error}</p>
       </div>
     )
@@ -156,7 +160,7 @@ export default function ExpenseDetailPage() {
     <div className="space-y-4 pb-12">
       <div className={`${card} flex flex-wrap items-start justify-between gap-3`}>
         <div className="flex items-start gap-3">
-          <button type="button" onClick={() => navigate(LIST)} aria-label="กลับไปหน้ารายการ" className="rounded-xl border border-slate-300 dark:border-slate-700 p-2 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+          <button type="button" onClick={() => navigate(backTo)} aria-label="กลับไปหน้ารายการ" className="rounded-xl border border-slate-300 dark:border-slate-700 p-2 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
             <ArrowLeft className="h-4 w-4" />
           </button>
           <div>
@@ -176,7 +180,7 @@ export default function ExpenseDetailPage() {
         </div>
         {!readOnly && (
           <div className="flex flex-wrap gap-2">
-            {!hasPayments && (
+            {!hasPayments && !isPurchasing && (
               <Button variant="secondary" size="sm" icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => navigate(`${LIST}/${e.id}?edit=1`)}>
                 แก้ไข
               </Button>
@@ -189,6 +193,11 @@ export default function ExpenseDetailPage() {
       </div>
 
       {error && <p role="alert" className="text-sm text-rose-600">{error}</p>}
+      {isPurchasing && e.po_id && (
+        <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
+          ฝ่ายจัดซื้อไม่มีสิทธิ์ดูข้อมูลการชำระเงิน ยอดชำระแล้ว/คงเหลือในหน้านี้จึงอาจไม่ถูกต้อง ดูสถานะการจ่ายได้ที่หน้า PO หรือสอบถามฝ่ายบัญชี
+        </p>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <section className={`${card} lg:col-span-2 space-y-3`}>
@@ -399,7 +408,6 @@ export default function ExpenseDetailPage() {
             projectId={po.project_id}
             projectName={po.projects?.project_name}
             onClose={() => { setPo(null); load() }}
-            onSuccess={load}
           />
         )
       })()}

@@ -42,6 +42,7 @@ export default function ExpensesPage() {
   const setDateFilter = outletCtx.setDateFilter || setLocalDateFilter
 
   const [expenses, setExpenses] = useState([])
+  const [payStatusById, setPayStatusById] = useState({})
   const [projects, setProjects] = useState([])
   const [, setVendors] = useState([])
   const [loading, setLoading] = useState(true)
@@ -70,7 +71,7 @@ export default function ExpensesPage() {
     setLoading(true)
     setError('')
     try {
-      const [expRes, projRes, venRes] = await Promise.all([
+      const [expRes, projRes, venRes, payRes] = await Promise.all([
         supabase
           .from('expenses')
           .select('*, projects(id, project_code, project_name)')
@@ -78,12 +79,15 @@ export default function ExpensesPage() {
           .order('created_at', { ascending: false }),
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
         fetchUnifiedVendors().then((data) => ({ data, error: null })).catch((error) => ({ data: [], error })),
+        // view from 058; missing before that migration, then every row is legacy and status alone is enough
+        supabase.from('expenses_with_payment').select('id, pay_status'),
       ])
 
       if (expRes.error) throw expRes.error
       setExpenses(expRes.data || [])
       setProjects(projRes.data || [])
       setVendors(venRes.data || [])
+      setPayStatusById(Object.fromEntries((payRes.data || []).map((r) => [r.id, r.pay_status])))
     } catch (err) {
       console.error('Failed to load expenses:', err)
       setError('ไม่สามารถโหลดข้อมูลค่าใช้จ่ายได้')
@@ -102,7 +106,10 @@ export default function ExpensesPage() {
     (e) => e.status === 'รอคืนเงินสำรองจ่าย' || e.reimbursement_status === 'รอคืนเงินสำรองจ่าย'
   )
   const pendingReimburseTotal = pendingReimburseItems.reduce((s, e) => s + Number(e.total_amount || 0), 0)
-  const paidItems = expenses.filter((e) => e.status === 'จ่ายเงินแล้ว')
+  // new EXP keep status 'รอดำเนินการ'; their paid state is the view's pay_status
+  const isPaid = (e) =>
+    e.status === 'จ่ายเงินแล้ว' || payStatusById[e.id] === 'ชำระเงินแล้ว'
+  const paidItems = expenses.filter(isPaid)
   const paidTotal = paidItems.reduce((s, e) => s + Number(e.total_amount || 0), 0)
 
   // จัดการยืนยันการคืนเงินสำรองจ่าย (Reimbursement Execution)
@@ -119,7 +126,8 @@ export default function ExpensesPage() {
       let liabilityCode = '2160-01'
       let netPay = Number(exp.total_amount) - Number(exp.wht_amount || 0)
       if (!legacy) {
-        liabilityCode = (await getRoleCodes()).employee_advance_payable || '2165-01'
+        liabilityCode = (await getRoleCodes()).employee_advance_payable
+        if (!liabilityCode) throw new Error('ยังไม่ได้ผูกบัญชี "เงินสำรองจ่ายค้างคืนพนักงาน" (employee_advance_payable) ในหน้าตั้งค่าบัญชี')
         const { data: advPays, error: advErr } = await supabase
           .from('payment_transactions')
           .select('amount_paid, status')
@@ -162,7 +170,7 @@ export default function ExpensesPage() {
       // a JV without lines would mark the advance as repaid with nothing posted
       if (!liabilityAccId || !bankAccId) throw new Error(`ไม่พบผังบัญชี ${!liabilityAccId ? liabilityCode : reimburseBank}`)
 
-      const { data: jv } = await supabase
+      const { data: jv, error: jvErr } = await supabase
         .from('journal_entries')
         .insert({
           entry_no: jvNo,
@@ -175,9 +183,17 @@ export default function ExpensesPage() {
         })
         .select()
         .single()
+      if (jvErr || !jv?.id) throw new Error(`สร้างสมุดรายวันไม่สำเร็จ: ${jvErr?.message || 'ไม่ทราบสาเหตุ'}`)
 
-      if (jv?.id && liabilityAccId && bankAccId) {
-        await supabase.from('journal_entry_lines').insert([
+      // undo the JV when a later step fails, so a retry does not post the reimbursement twice
+      const rollbackJv = async (msg) => {
+        await supabase.from('journal_entry_lines').delete().eq('journal_entry_id', jv.id)
+        const { error: delErr } = await supabase.from('journal_entries').delete().eq('id', jv.id)
+        throw new Error(delErr ? `${msg} (ลบสมุดรายวัน ${jvNo} ไม่สำเร็จ กรุณาลบเอง)` : msg)
+      }
+
+      {
+        const { error: lineErr } = await supabase.from('journal_entry_lines').insert([
           {
             journal_entry_id: jv.id,
             account_id: liabilityAccId,
@@ -193,10 +209,11 @@ export default function ExpensesPage() {
             line_description: `โอนเงินจากบัญชีบริษัท (${reimburseBank}) คืนแก่ ${exp.advance_payer_name || 'ผู้สำรองจ่าย'}`,
           },
         ])
+        if (lineErr) await rollbackJv(`บันทึกรายการสมุดรายวันไม่สำเร็จ: ${lineErr.message}`)
       }
 
-      // 2. บันทึกลง payment_transactions
-      await supabase.from('payment_transactions').insert({
+      // 2. บันทึกลง payment_transactions (self-healing: drop columns this DB does not have, like PaymentActionModal)
+      const ptPayload = {
         transaction_no: pvNo,
         // new EXP: expenses_with_payment sums every EXP-typed row as paid, and pay_expense already counted this advance
         document_type: legacy ? 'EXP' : 'AP',
@@ -205,6 +222,8 @@ export default function ExpensesPage() {
         project_id: exp.project_id || null,
         payment_stage: 'advance_reimburse',
         payment_channel: 'โอนเงิน',
+        payment_method: 'transfer',
+        amount: netPay,
         amount_paid: netPay,
         payment_date: dateStr,
         company_bank_account: reimburseBank,
@@ -212,8 +231,20 @@ export default function ExpensesPage() {
         attachment_url: uploadedSlipUrl || null,
         attachment_name: reimburseFile?.name || null,
         notes: `โอนเงินคืนสำรองจ่ายให้แก่ ${exp.advance_payer_name || 'ผู้สำรองจ่าย'}`,
-        journal_entry_id: jv?.id || null,
-      })
+        journal_entry_id: jv.id,
+      }
+      for (let attempt = 0; ; attempt++) {
+        const { error: ptErr } = await supabase.from('payment_transactions').insert(ptPayload)
+        if (!ptErr) break
+        const colMatch =
+          ptErr?.message?.match(/column "(.*?)" of relation "payment_transactions" does not exist/i) ||
+          ptErr?.message?.match(/Could not find the '(.*?)' column of 'payment_transactions'/i)
+        if (attempt < 5 && colMatch?.[1] && colMatch[1] in ptPayload) {
+          delete ptPayload[colMatch[1]]
+          continue
+        }
+        await rollbackJv(`บันทึกรายการจ่ายเงินไม่สำเร็จ: ${ptErr.message}`)
+      }
 
       // 3. อัปเดตสถานะ expenses แบบ Self-healing
       let expUpdatePayload = {
@@ -225,7 +256,7 @@ export default function ExpensesPage() {
         updated_at: new Date().toISOString(),
       }
 
-      for (let attempt = 0; attempt < 3; attempt++) {
+      for (let attempt = 0; ; attempt++) {
         const { error: upErr } = await supabase
           .from('expenses')
           .update(expUpdatePayload)
@@ -235,11 +266,12 @@ export default function ExpensesPage() {
         const colMatch =
           upErr?.message?.match(/column "(.*?)" of relation "expenses" does not exist/i) ||
           upErr?.message?.match(/Could not find the '(.*?)' column of 'expenses'/i)
-        if (colMatch && colMatch[1]) {
+        if (attempt < 3 && colMatch && colMatch[1]) {
           delete expUpdatePayload[colMatch[1]]
           continue
         }
-        break
+        // JV + payment already saved: do not roll back, tell the user so a retry does not post twice
+        throw new Error(`บันทึกสมุดรายวัน ${jvNo} / ${pvNo} แล้ว แต่ปรับสถานะ EXP ไม่สำเร็จ: ${upErr.message} (ห้ามกดคืนเงินซ้ำ)`)
       }
 
       setReimburseTarget(null)
@@ -288,7 +320,7 @@ export default function ExpensesPage() {
     if (statusFilter === 'pending_reimburse') {
       if (e.status !== 'รอคืนเงินสำรองจ่าย' && e.reimbursement_status !== 'รอคืนเงินสำรองจ่าย') return false
     } else if (statusFilter === 'paid') {
-      if (e.status !== 'จ่ายเงินแล้ว') return false
+      if (!isPaid(e)) return false
     } else if (statusFilter === 'pending') {
       if (e.status !== 'รอดำเนินการ') return false
     }

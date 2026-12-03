@@ -63,6 +63,8 @@ const THAI_MONTHS = [
   'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
 ]
 
+const isCostExpense = (exp) => !exp.po_id && exp.status !== 'ยกเลิก'
+
 export default function Dashboard() {
   const { profile } = useAuth()
 
@@ -191,7 +193,7 @@ export default function Dashboard() {
 
         supabase
           .from('expenses')
-          .select('id, expense_no, expense_date, due_date, expense_category, account_code, description, payment_method, payment_source, company_bank_account, advance_payer_name, reimbursement_status, subtotal, vat_amount, wht_amount, total_amount, is_asset, accounting_status, status, project_id, projects(project_name), vendor_id')
+          .select('id, expense_no, expense_date, due_date, expense_category, account_code, description, payment_method, payment_source, company_bank_account, advance_payer_name, reimbursement_status, subtotal, vat_amount, wht_amount, total_amount, is_asset, accounting_status, status, project_id, projects(project_name), vendor_id, po_id')
           .order('expense_date', { ascending: false }),
 
         supabase
@@ -321,6 +323,8 @@ export default function Dashboard() {
   const filteredExpenses = useMemo(() => {
     return expenses.filter((exp) => isDateInFilter(exp.expense_date))
   }, [expenses, filterYear, filterMonth, customStartDate, customEndDate])
+  // totals skip cancelled EXP and PO-linked EXP (the PO/AP already carries that cost)
+  const costExpenses = useMemo(() => filteredExpenses.filter(isCostExpense), [filteredExpenses])
 
   const filteredApList = useMemo(() => {
     return apList.filter((ap) => isDateInFilter(ap.invoice_date || ap.due_date))
@@ -503,10 +507,10 @@ export default function Dashboard() {
     () =>
       computeDashboardPaymentMetrics({
         apList: filteredApList,
-        expenses: filteredExpenses,
+        expenses: costExpenses,
         paymentTx: filteredPaymentTx,
       }),
-    [filteredApList, filteredExpenses, filteredPaymentTx]
+    [filteredApList, costExpenses, filteredPaymentTx]
   )
 
   const apPaidAmount = paymentMetrics.apPaidAmount
@@ -522,8 +526,8 @@ export default function Dashboard() {
   const totalRevenueDoc = totalSalesAmount
 
   const totalExpenseDoc = useMemo(() => {
-    return filteredExpenses.reduce((sum, exp) => sum + Number(exp.subtotal || exp.total_amount || 0), 0)
-  }, [filteredExpenses])
+    return costExpenses.reduce((sum, exp) => sum + Number(exp.subtotal || exp.total_amount || 0), 0)
+  }, [costExpenses])
 
   const netCashMargin = totalRevenueDoc - totalExpenseDoc
   const netMarginPct = totalRevenueDoc > 0 ? ((netCashMargin / totalRevenueDoc) * 100).toFixed(1) : '0.0'
@@ -567,7 +571,7 @@ export default function Dashboard() {
       })
 
       expenses.forEach((exp) => {
-        if (!exp.expense_date) return
+        if (!exp.expense_date || !isCostExpense(exp)) return
         const d = new Date(exp.expense_date)
         if (d.getFullYear() === targetYear) {
           const m = d.getMonth()

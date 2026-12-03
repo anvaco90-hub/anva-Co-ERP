@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
-import { useOutletContext } from 'react-router-dom'
+import { useOutletContext, useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
@@ -14,9 +14,9 @@ import {
   addInternalCategoryDb,
   removeInternalCategoryDb,
   matchInternalCategoryKey,
+  EXPENSE_ACCOUNTS,
 } from '../../lib/internalExpenseCategories'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
-import ExpenseFormModal, { EXPENSE_ACCOUNTS } from './ExpenseFormModal'
 import Pagination from '../../components/Pagination'
 import SearchableSelect from '../../components/SearchableSelect'
 import {
@@ -69,7 +69,7 @@ export default function InternalExpensesPage() {
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(15)
 
-  const [showCreateModal, setShowCreateModal] = useState(false)
+  const navigate = useNavigate()
   const [selectedDetail, setSelectedDetail] = useState(null)
 
   // Add custom category modal
@@ -365,7 +365,7 @@ export default function InternalExpensesPage() {
           </button>
           <button
             type="button"
-            onClick={() => setShowCreateModal(true)}
+            onClick={() => navigate('/accounting/expenses/new?kind=internal')}
             className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 px-4 py-2 text-xs font-semibold text-slate-950 shadow-2xs transition cursor-pointer"
           >
             <Plus className="h-4 w-4" />
@@ -682,18 +682,6 @@ export default function InternalExpensesPage() {
             </div>
           </form>
         </div>
-      )}
-
-      {/* Create Expense Modal */}
-      {showCreateModal && (
-        <ExpenseFormModal
-          isOpen={true}
-          initialInternalMode={true}
-          onClose={() => setShowCreateModal(false)}
-          onSuccess={() => loadData()}
-          projects={[]}
-          vendors={vendors}
-        />
       )}
 
       {/* Detail Modal */}

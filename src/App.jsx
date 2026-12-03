@@ -60,6 +60,7 @@ const rolesOf = (path) => {
   }
   return ['admin', 'accounting', 'management']
 }
+const EXPENSE_DOC_ROLES = ['admin', 'accounting', 'management', 'purchasing']
 // detail page's Edit button links to /accounting/expenses/:id?edit=1
 function ExpenseDetailOrEdit() {
   const [params] = useSearchParams()
@@ -113,6 +114,9 @@ export default function App() {
           <Route path="adjust" element={<ProtectedRoute roles={['store', 'admin']}><AdjustStock /></ProtectedRoute>} />
           <Route path="items" element={<ItemsMaster />} />
         </Route>
+        {/* EXP form/detail sit outside AccountingLayout so purchasing (PO -> EXP) can reach them */}
+        <Route path="accounting/expenses/new" element={<ProtectedRoute roles={EXPENSE_DOC_ROLES}><ExpenseFormPage /></ProtectedRoute>} />
+        <Route path="accounting/expenses/:id" element={<ProtectedRoute roles={EXPENSE_DOC_ROLES}><ExpenseDetailOrEdit /></ProtectedRoute>} />
         <Route path="accounting" element={guard('/accounting', <AccountingLayout />)}>
           <Route index element={<Navigate to="/accounting/journals" replace />} />
           <Route path="journals" element={<JournalEntriesPage />} />
@@ -122,9 +126,7 @@ export default function App() {
           <Route path="ar-aging" element={<ArAgingPage />} />
           <Route path="ap-aging" element={<ApAgingPage />} />
           <Route path="expenses" element={<ExpenseListPage />} />
-          <Route path="expenses/new" element={<ExpenseFormPage />} />
           <Route path="expenses/advances" element={<ExpensesPage />} />
-          <Route path="expenses/:id" element={<ExpenseDetailOrEdit />} />
           <Route path="internal-expenses" element={<InternalExpensesPage />} />
           <Route path="tax-reports" element={<TaxReportsPage />} />
           <Route path="chart-of-accounts" element={<ChartOfAccountsPage />} />

@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
 import PaymentActionModal from '../../components/PaymentActionModal'
 import SourceItemsBreakdown from '../../components/accounting/SourceItemsBreakdown'
-import ExpenseFormModal from './ExpenseFormModal'
 import GeneralLedgerView from './GeneralLedgerView'
 
 export default function AccountingDashboard() {
@@ -19,7 +19,7 @@ export default function AccountingDashboard() {
   const [loading, setLoading] = useState(true)
 
   // Modals & Actions
-  const [showExpenseModal, setShowExpenseModal] = useState(false)
+  const navigate = useNavigate()
   const [paymentModalData, setPaymentModalData] = useState(null)
   const [selectedDetail, setSelectedDetail] = useState(null) // { type: 'expense' | 'ap' | 'retention' | 'fleet', data }
   const [actionLoading, setActionLoading] = useState(null)
@@ -164,7 +164,7 @@ export default function AccountingDashboard() {
         </div>
         <div className="flex items-center gap-2">
           <button
-            onClick={() => setShowExpenseModal(true)}
+            onClick={() => navigate('/accounting/expenses/new')}
             className="px-4 py-2 bg-sky-700 hover:bg-sky-800 text-white rounded-xl text-xs font-bold shadow flex items-center gap-1.5 transition"
           >
             <span></span> บันทึกค่าใช้จ่ายใหม่ (New EXP)
@@ -368,8 +368,18 @@ export default function AccountingDashboard() {
                             </td>
                             <td className="px-3 py-2.5 text-center whitespace-nowrap">
                               <div className="flex items-center justify-center gap-1.5">
+                                {/* new-style EXP: approve/pay only through its own page (create_expense / pay_expense RPCs) */}
+                                {exp.is_legacy === false && (
+                                  <Link
+                                    to={`/accounting/expenses/${exp.id}`}
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="px-2.5 py-1 border border-sky-300 text-sky-700 rounded-lg text-[11px] font-semibold hover:bg-sky-50 whitespace-nowrap"
+                                  >
+                                    เปิดเอกสาร
+                                  </Link>
+                                )}
                                 {/* Approve action if pending */}
-                                {exp.status === 'รอดำเนินการ' && (
+                                {exp.is_legacy !== false && exp.status === 'รอดำเนินการ' && (
                                   <button
                                     onClick={(e) => {
                                       e.stopPropagation()
@@ -383,7 +393,7 @@ export default function AccountingDashboard() {
                                 )}
 
                                 {/* Pay action if not paid */}
-                                {exp.status !== 'จ่ายเงินแล้ว' && exp.status !== 'ยกเลิก' && (
+                                {exp.is_legacy !== false && exp.status !== 'จ่ายเงินแล้ว' && exp.status !== 'ยกเลิก' && (
                                   <button
                                       onClick = {(e) => {
                                   e.stopPropagation()
@@ -572,17 +582,6 @@ export default function AccountingDashboard() {
           </div>
         </div>
       )}
-
-      {/* New Expense Modal */}
-      <ExpenseFormModal
-        isOpen={showExpenseModal}
-        onClose={() => setShowExpenseModal(false)}
-        onSuccess={() => {
-          loadData()
-        }}
-        projects={projects}
-        vendors={vendors}
-      />
 
       {/* Payment Action Modal (Disbursement PAY) */}
       {paymentModalData && (

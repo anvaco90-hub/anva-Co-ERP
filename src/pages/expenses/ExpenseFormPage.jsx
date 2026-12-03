@@ -259,7 +259,9 @@ export default function ExpenseFormPage() {
   )
 
   const hasVat = form.taxType !== 'vat_exempt'
-  const totals = computeDocTotals({ items: form.items, taxType: form.taxType, vatRate: 7, discountAmount: form.discountAmount, whtRate: form.whtRate })
+  // PO mode follows the PO's rate (vat_exempt is zeroed by taxType); otherwise 7%
+  const vatRate = po && Number(po.vat_rate) > 0 ? Number(po.vat_rate) : 7
+  const totals = computeDocTotals({ items: form.items, taxType: form.taxType, vatRate, discountAmount: form.discountAmount, whtRate: form.whtRate })
   // same rule as create_expense: coalesce(nullif(grand_total, 0), total_amount)
   const poTotal = po ? round2(Number(po.grand_total) || Number(po.total_amount) || 0) : null
   const poMismatch = poTotal != null && Math.abs(totals.total_amount - poTotal) > 0.01
@@ -339,7 +341,7 @@ export default function ExpenseFormPage() {
         quotation_id: form.quotationId || null,
         reference_no: form.referenceNo.trim() || null,
         tax_type: form.taxType,
-        vat_rate: 7,
+        vat_rate: vatRate,
         discount_amount: Number(form.discountAmount) || 0,
         wht_rate: Number(form.whtRate) || 0,
         wht_form: Number(form.whtRate) > 0 ? form.whtForm : null,
@@ -372,7 +374,7 @@ export default function ExpenseFormPage() {
   const purchasingBlocked = isPurchasing && !locked && !loading ? 'ฝ่ายจัดซื้อบันทึกได้เฉพาะค่าใช้จ่ายที่สร้างจาก PO' : ''
   const stopReason = blocked || purchasingBlocked
   const errorList = [...new Set(Object.values(errors).filter(Boolean))]
-  const backTo = isEdit ? `${BASE}/${id}` : BASE
+  const backTo = isEdit ? `${BASE}/${id}` : isPurchasing ? '/purchasing' : BASE
   const title = isEdit ? 'แก้ไขใบค่าใช้จ่าย' : form.expenseKind === 'internal' ? 'สร้างค่าใช้จ่ายภายใน' : 'สร้างใบค่าใช้จ่าย'
 
   if (loading) return <p className="p-6 text-sm text-slate-500">กำลังโหลด...</p>
@@ -540,7 +542,7 @@ export default function ExpenseFormPage() {
               <Row k="รวมเป็นเงิน" v={totals.gross} />
               {Number(form.discountAmount) > 0 && <Row k="ส่วนลด" v={-Number(form.discountAmount)} />}
               <Row k={form.taxType === 'vat_included' ? 'มูลค่าก่อน VAT (ถอดจากยอดรวม)' : 'มูลค่าก่อน VAT'} v={totals.subtotal} />
-              <Row k={`VAT ${hasVat ? '7' : '0'}%`} v={totals.vat_amount} />
+              <Row k={`VAT ${hasVat ? vatRate : 0}%`} v={totals.vat_amount} />
               <div className="flex justify-between font-extrabold text-base text-sky-900 dark:text-sky-300 border-t-2 border-sky-400 dark:border-sky-600 pt-3">
                 <span>ยอดรวมทั้งสิ้น</span>
                 <span className="tabular-nums">{baht(totals.total_amount)}</span>

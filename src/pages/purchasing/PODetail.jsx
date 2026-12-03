@@ -11,6 +11,7 @@ import {
   buildIssuedQtyByItemId,
   executeQuotationDirectStockIssue,
 } from '../../lib/quotationStockCheck'
+import { fetchPoExpense } from '../../lib/expensesApi'
 import { fetchQuotationLinkedDocs } from '../../lib/salesBilling'
 import StatusBadge from '../../components/common/StatusBadge'
 import AuditPanel from './AuditPanel'
@@ -126,6 +127,12 @@ export default function PODetail() {
   const tabsSectionRef = useRef(null)
 
   const [po, setPo] = useState(null)
+  const [poExpense, setPoExpense] = useState(null)
+  const canSeeExpense = ['admin', 'accounting', 'management', 'purchasing'].includes(profile?.role)
+  useEffect(() => {
+    if (!po?.id || !canSeeExpense) return
+    fetchPoExpense(po.id).then(setPoExpense).catch(() => setPoExpense(null))
+  }, [po?.id, canSeeExpense])
   const originQuotationId = searchParams.get('from_qt') || location.state?.fromQuotationId || po?.quotation_id
   const originQuotationNo = searchParams.get('from_qt_no') || location.state?.fromQuotationNo || po?.sales_quotation_no
   const [autoDeliverToQuotation, setAutoDeliverToQuotation] = useState(true)
@@ -521,6 +528,15 @@ export default function PODetail() {
                   <PackageCheck className="h-3.5 w-3.5" />
                   <span>ตรวจรับของ (ออก RI)</span>
                 </button>
+              )}
+
+              {canSeeExpense && (
+                <Link
+                  to={poExpense ? `/accounting/expenses/${poExpense.id}` : `/accounting/expenses/new?po=${po.id}`}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 h-9 px-3.5 text-xs font-medium text-slate-700 dark:text-slate-200 transition shadow-2xs"
+                >
+                  <span>{poExpense ? `ดูค่าใช้จ่าย ${poExpense.expense_no}` : 'สร้างรายการค่าใช้จ่าย'}</span>
+                </Link>
               )}
 
               <button

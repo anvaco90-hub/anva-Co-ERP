@@ -123,6 +123,12 @@ begin
   if v_e.journal_entry_id is null then
     raise exception 'EXP นี้ยังไม่ได้ตั้งเจ้าหนี้ จ่ายผ่านหน้านี้ไม่ได้';
   end if;
+  -- Reimbursing the employee pays back the sum of this EXP's payments with payment_method = 'employee_advance'
+  -- and status active. A further advance before reimbursement is fine (it joins that sum); one after it is not,
+  -- because the reimbursement is already done and would not include it.
+  if p_method = 'employee_advance' and v_e.reimbursement_status = 'คืนเงินแล้ว' then
+    raise exception 'คืนเงินสำรองจ่ายของเอกสารนี้แล้ว บันทึกสำรองจ่ายเพิ่มไม่ได้';
+  end if;
   if p_pay_date < v_e.expense_date then
     raise exception 'วันที่จ่ายเงินต้องไม่ก่อนวันที่เอกสาร (%)', v_e.expense_date;
   end if;

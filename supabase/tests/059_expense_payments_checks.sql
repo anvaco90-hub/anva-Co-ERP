@@ -150,6 +150,18 @@ begin
   update expenses set reimbursement_status = 'คืนเงินแล้ว' where id = v_e;
   assert pg_temp.err(format('select cancel_expense_payment(%L, ''x'')', v_pt.id)) like 'คืนเงินสำรองจ่ายแล้ว%',
     'check5: cancel refused after reimbursement';
+  -- two advances before reimbursement are fine; a further advance after it is refused (no double reimbursement).
+  -- Fresh EXP with 200 still unpaid, so only the reimbursement status can cause the refusal.
+  v_e := pg_temp.mk_exp(500, 'vat_exempt', 0, null);
+  perform pay_expense(v_e, 200, current_date, 'employee_advance', null, null, null, '[]', 'สมชาย');
+  perform pay_expense(v_e, 100, current_date, 'employee_advance', null, null, null, '[]', 'สมชาย');
+  assert (select count(*) from payment_transactions where document_type = 'EXP' and document_id = v_e
+          and payment_method = 'employee_advance' and status = 'active') = 2, 'check5: second advance before reimbursement ok';
+  update expenses set reimbursement_status = 'คืนเงินแล้ว' where id = v_e;
+  assert pg_temp.err(format('select pay_expense(%L, 100, current_date, ''employee_advance'', null, null, null, ''[]'', ''สมชาย'')', v_e))
+    like 'คืนเงินสำรองจ่ายของเอกสารนี้แล้ว%', 'check5: advance after reimbursement refused';
+  assert pg_temp.err(format('select pay_expense(%L, 100, current_date, ''cash'', %L, null, null, ''[]'', null)', v_e, v_cash))
+    = '', 'check5: cash payment after reimbursement still allowed';
 
   -- 6. refused: over remaining, 0 / negative, cancelled EXP, legacy EXP, EXP without AP JV, PO-linked EXP
   v_e := pg_temp.mk_exp(100, 'vat_excluded', 0, null);
