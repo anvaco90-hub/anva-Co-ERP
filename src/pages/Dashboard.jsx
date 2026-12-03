@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 import { baht, STATUS_LABELS, STATUS_STYLES } from '../lib/projects'
+import { isCancelledStatus } from '../lib/projectFinancials'
+import { fetchUnifiedCustomers, fetchUnifiedVendors, buildEntityLookupMap } from '../lib/contactsSync'
+import { fetchUnifiedCustomers, fetchUnifiedVendors, buildEntityLookupMap } from '../lib/contactsSync'
 import { ROLE_LABELS } from '../lib/roles'
 import LowStockAlert from '../components/LowStockAlert'
 import ExpenseDashboardSection from '../components/dashboard/ExpenseDashboardSection'
@@ -175,10 +178,15 @@ export default function Dashboard() {
         invItemsRes,
         poRes,
         taxRes,
+        grRes,
+        unifiedCusts,
+        unifiedVendors,
+        unifiedCusts,
+        unifiedVendors,
       ] = await Promise.all([
         supabase
           .from('sales_invoices')
-          .select('id, invoice_no, issue_date, due_date, subtotal, vat_rate, vat_amount, total_amount, paid_amount, remaining_amount, is_opening_balance, status, notes, customer_id, project_id, projects(project_code, project_name)')
+          .select('id, invoice_no, issue_date, due_date, subtotal, vat_rate, vat_amount, total_amount, paid_amount, remaining_amount, is_opening_balance, status, notes, customer_id, contact_id, project_id, projects(project_code, project_name)')
           .order('issue_date', { ascending: false }),
 
         supabase
@@ -197,7 +205,7 @@ export default function Dashboard() {
 
         supabase
           .from('expenses')
-          .select('id, expense_no, expense_date, due_date, expense_category, account_code, description, payment_method, payment_source, company_bank_account, advance_payer_name, reimbursement_status, subtotal, vat_amount, wht_amount, total_amount, vendor_tax_invoice_no, is_asset, accounting_status, status, project_id, projects(project_name), vendor_id')
+          .select('id, expense_no, expense_date, due_date, expense_category, account_code, description, payment_method, payment_source, company_bank_account, advance_payer_name, reimbursement_status, subtotal, vat_amount, wht_amount, total_amount, vendor_tax_invoice_no, is_asset, accounting_status, status, project_id, projects(project_name), vendor_id, contact_id')
           .order('expense_date', { ascending: false }),
 
         supabase
@@ -231,19 +239,75 @@ export default function Dashboard() {
           .select('id, tax_type, tax_month, tax_year, document_date, document_no, project_id, base_amount, vat_amount, status')
           .order('document_date', { ascending: false })
           .then((res) => (res.error ? { data: [] } : res)),
+
+        supabase
+          .from('goods_receipts')
+          .select('id, grn_no, po_id, received_date')
+          .order('received_date', { ascending: false })
+          .then((res) => (res.error ? { data: [] } : res)),
+
+        fetchUnifiedCustomers().catch(() => []),
+        fetchUnifiedVendors().catch(() => []),
+
+        fetchUnifiedCustomers().catch(() => []),
+        fetchUnifiedVendors().catch(() => []),
       ])
 
+      const custMap = buildEntityLookupMap(unifiedCusts || [])
+      const enrichedInvoices = (invRes?.data || []).map((inv) => {
+        const matched = custMap.get(inv.customer_id) || custMap.get(inv.contact_id) || null
+        return {
+          ...inv,
+          customers: matched
+            ? { ...matched, company_name: matched.name, customer_name: matched.name }
+            : inv.customers || null,
+        }
+      })
+
+      const vendorMap = buildEntityLookupMap(unifiedVendors || [])
+      const enrichedExpenses = (expRes?.data || []).map((exp) => {
+        const matched = vendorMap.get(exp.vendor_id) || vendorMap.get(exp.contact_id) || null
+        return {
+          ...exp,
+          vendors: matched
+            ? { ...matched, vendor_name: matched.name }
+            : exp.vendors || null,
+        }
+      })
+
+      const custMap = buildEntityLookupMap(unifiedCusts || [])
+      const enrichedInvoices = (invRes?.data || []).map((inv) => {
+        const matched = custMap.get(inv.customer_id) || custMap.get(inv.contact_id) || null
+        return {
+          ...inv,
+          customers: matched
+            ? { ...matched, company_name: matched.name, customer_name: matched.name }
+            : inv.customers || null,
+        }
+      })
+
+      const vendorMap = buildEntityLookupMap(unifiedVendors || [])
+      const enrichedExpenses = (expRes?.data || []).map((exp) => {
+        const matched = vendorMap.get(exp.vendor_id) || vendorMap.get(exp.contact_id) || null
+        return {
+          ...exp,
+          vendors: matched
+            ? { ...matched, vendor_name: matched.name }
+            : exp.vendors || null,
+        }
+      })
+
       const realData = {
-        invoices: invRes?.data || [],
+        invoices: enrichedInvoices,
         quotations: qtRes?.data || [],
         quotationItems: qtItemsRes?.data || [],
         apList: apRes?.data || [],
-        expenses: expRes?.data || [],
+        expenses: enrichedExpenses,
         paymentTx: payRes?.data || [],
         projects: prjRes?.data || [],
         inventoryItems: invItemsRes?.data || [],
         purchaseOrders: poRes?.data || [],
-        goodsReceipts: [],
+        goodsReceipts: grRes?.data || [],
         taxRecords: taxRes?.data || [],
       }
       setLiveDbData(realData)
@@ -326,17 +390,17 @@ export default function Dashboard() {
     return true
   }
 
-  // Filtered Datasets based on active Period Filter
+  // Filtered Datasets based on active Period Filter (ตัดรายการที่ถูกยกเลิกออกให้ตรงกับทุกโมดูล)
   const filteredInvoices = useMemo(() => {
-    return invoices.filter((inv) => isDateInFilter(inv.issue_date))
+    return invoices.filter((inv) => !isCancelledStatus(inv.status) && isDateInFilter(inv.issue_date))
   }, [invoices, filterYear, filterMonth, customStartDate, customEndDate])
 
   const filteredExpenses = useMemo(() => {
-    return expenses.filter((exp) => isDateInFilter(exp.expense_date))
+    return expenses.filter((exp) => !isCancelledStatus(exp.status) && isDateInFilter(exp.expense_date))
   }, [expenses, filterYear, filterMonth, customStartDate, customEndDate])
 
   const filteredApList = useMemo(() => {
-    return apList.filter((ap) => isDateInFilter(ap.invoice_date || ap.due_date))
+    return apList.filter((ap) => !isCancelledStatus(ap.status) && isDateInFilter(ap.invoice_date || ap.due_date))
   }, [apList, filterYear, filterMonth, customStartDate, customEndDate])
 
   const filteredQuotationItems = useMemo(() => {
@@ -352,7 +416,7 @@ export default function Dashboard() {
   }, [paymentTx, filterYear, filterMonth, customStartDate, customEndDate])
 
   const filteredPurchaseOrders = useMemo(() => {
-    return purchaseOrders.filter((po) => isDateInFilter(po.order_date))
+    return purchaseOrders.filter((po) => !isCancelledStatus(po.status) && isDateInFilter(po.order_date))
   }, [purchaseOrders, filterYear, filterMonth, customStartDate, customEndDate])
 
   const filteredTaxRecords = useMemo(() => {
@@ -574,7 +638,7 @@ export default function Dashboard() {
 
     if (!isDemoMode) {
       invoices.forEach((inv) => {
-        if (!inv.issue_date) return
+        if (isCancelledStatus(inv.status) || !inv.issue_date) return
         const d = new Date(inv.issue_date)
         if (d.getFullYear() === targetYear) {
           const m = d.getMonth()
@@ -584,7 +648,7 @@ export default function Dashboard() {
       })
 
       expenses.forEach((exp) => {
-        if (!exp.expense_date) return
+        if (isCancelledStatus(exp.status) || !exp.expense_date) return
         const d = new Date(exp.expense_date)
         if (d.getFullYear() === targetYear) {
           const m = d.getMonth()
