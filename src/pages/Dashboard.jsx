@@ -925,6 +925,14 @@ export default function Dashboard() {
             >
               <span>ภ.พ.30</span>
             </Link>
+            <a
+              href="#expense-dashboard"
+              className="rounded-lg bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 px-2 py-1 text-xs font-bold transition flex items-center gap-1"
+              title="เลื่อนไปยังแดชบอร์ดค่าใช้จ่าย"
+            >
+              <Receipt className="h-3 w-3" />
+              <span>ค่าใช้จ่าย</span>
+            </a>
           </div>
         </div>
 
