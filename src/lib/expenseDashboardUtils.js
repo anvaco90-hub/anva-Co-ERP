@@ -229,6 +229,7 @@ export function computeExpenseDashboardData({
         docNo: e.expense_no || 'EXP',
         title: e.description || e.expense_category || 'ค่าใช้จ่ายเกินกำหนดชำระ',
         subLabel: `เกินกำหนด ${Math.abs(daysUntilDue)} วัน (${dueIso})`,
+        dueDate: dueIso,
         amount: Number(e.total_amount || 0),
         to: '/accounting/expenses?status=pending',
       })
@@ -240,6 +241,7 @@ export function computeExpenseDashboardData({
         docNo: e.expense_no || 'EXP',
         title: e.description || e.expense_category || 'ค่าใช้จ่ายใกล้ครบกำหนด',
         subLabel: daysUntilDue === 0 ? `ครบกำหนดวันนี้ (${dueIso})` : `ครบกำหนดใน ${daysUntilDue} วัน (${dueIso})`,
+        dueDate: dueIso,
         amount: Number(e.total_amount || 0),
         to: '/accounting/expenses?status=pending',
       })
@@ -251,6 +253,7 @@ export function computeExpenseDashboardData({
         docNo: e.expense_no || 'EXP',
         title: e.description || 'รอคืนเงินสำรองจ่าย',
         subLabel: `ผู้สำรองจ่าย: ${e.advance_payer_name || '-'}`,
+        dueDate: dueIso || toIsoDate(e.expense_date),
         amount: Number(e.total_amount || 0),
         to: '/accounting/expenses?status=pending_reimburse',
       })
@@ -262,6 +265,7 @@ export function computeExpenseDashboardData({
         docNo: e.expense_no || 'EXP',
         title: e.description || e.expense_category || 'รออนุมัติ / ดำเนินการ',
         subLabel: `วันที่ ${toIsoDate(e.expense_date) || '-'}`,
+        dueDate: dueIso || toIsoDate(e.expense_date),
         amount: Number(e.total_amount || 0),
         to: '/accounting/expenses?status=pending',
       })
@@ -273,6 +277,7 @@ export function computeExpenseDashboardData({
         docNo: e.expense_no || 'EXP',
         title: e.description || e.expense_category || 'ยังไม่ระบุเลขใบกำกับภาษี',
         subLabel: `มี VAT ${round2(e.vat_amount).toLocaleString('th-TH', { minimumFractionDigits: 2 })} บาท แต่ยังไม่กรอกเลขที่ใบกำกับ`,
+        dueDate: toIsoDate(e.expense_date),
         amount: Number(e.total_amount || 0),
         to: '/accounting/expenses',
       })
@@ -295,6 +300,7 @@ export function computeExpenseDashboardData({
           : daysUntilDue === 0
             ? `ครบกำหนดวันนี้ (${dueIso})`
             : `ครบกำหนดใน ${daysUntilDue} วัน (${dueIso})`,
+        dueDate: dueIso,
         amount: Number(ap.remaining_amount || 0),
         to: '/accounting/ap-aging',
       })
