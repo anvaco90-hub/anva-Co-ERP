@@ -686,18 +686,18 @@ export default function AssetPurchaseExpenseModal({
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
               <div className="md:col-span-5 flex items-center gap-2">
                 <label className="font-semibold text-slate-700 w-16 shrink-0">โปรเจ็ค:</label>
-                <select
-                  value={projectId}
-                  onChange={(e) => setProjectId(e.target.value)}
-                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs focus:border-[#00AEEF] outline-none"
-                >
-                  <option value="">-- ไม่ระบุโปรเจ็ค --</option>
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.project_code} - {p.project_name}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex-1 min-w-0">
+                  <SearchableSelect
+                    size="sm"
+                    value={projectId}
+                    onChange={setProjectId}
+                    options={projects.map((p) => ({
+                      value: p.id,
+                      label: `${p.project_code} - ${p.project_name}`,
+                    }))}
+                    placeholder="พิมพ์ค้นหา หรือเลือกโปรเจ็ค..."
+                  />
+                </div>
               </div>
               <div className="md:col-span-3 flex items-center gap-2">
                 <label className="font-semibold text-slate-700 w-20 shrink-0">เลขที่อ้างอิง:</label>
@@ -766,18 +766,18 @@ export default function AssetPurchaseExpenseModal({
                           />
                         </td>
                         <td className="py-2 px-3">
-                          <select
+                          <SearchableSelect
+                            size="sm"
+                            allowCustom
                             value={row.category_name || defaultCat}
-                            onChange={(e) => handleRowChange(row.id, 'category_name', e.target.value)}
-                            className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-xs bg-white focus:border-[#00AEEF] outline-none"
-                          >
-                            <option value="">กรุณาเลือก</option>
-                            {categories.map((c) => (
-                              <option key={c.id || c.name} value={c.name}>
-                                {c.name}
-                              </option>
-                            ))}
-                          </select>
+                            onChange={(val) => handleRowChange(row.id, 'category_name', val)}
+                            onCustomChange={(txt) => handleRowChange(row.id, 'category_name', txt)}
+                            options={categories.map((c) => ({
+                              value: c.name,
+                              label: c.name,
+                            }))}
+                            placeholder="พิมพ์ค้นหา หรือเลือกหมวดหมู่..."
+                          />
                         </td>
                         <td className="py-2 px-3">
                           <input

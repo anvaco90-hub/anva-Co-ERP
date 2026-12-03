@@ -833,17 +833,16 @@ export default function PaymentPreparationFormModal({
                           />
                         </td>
                         <td className="py-2 px-3">
-                          <select
+                          <SearchableSelect
+                            size="sm"
                             value={row.account_code}
-                            onChange={(e) => handleRowChange(row.id, 'account_code', e.target.value)}
-                            className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-xs bg-white focus:border-[#00AEEF] outline-none"
-                          >
-                            {ACCOUNT_OPTIONS.map((acc) => (
-                              <option key={acc.code} value={acc.code}>
-                                {acc.name}
-                              </option>
-                            ))}
-                          </select>
+                            onChange={(val) => handleRowChange(row.id, 'account_code', val)}
+                            options={ACCOUNT_OPTIONS.map((acc) => ({
+                              value: acc.code,
+                              label: acc.name,
+                            }))}
+                            placeholder="พิมพ์รหัส หรือชื่อผังบัญชี..."
+                          />
                         </td>
                         <td className="py-2 px-3">
                           <input

@@ -722,18 +722,18 @@ export default function WithholdingTaxFormModal({
                 {projects.length > 0 && (
                   <div className="grid grid-cols-3 items-center gap-2">
                     <label className="text-slate-500">โครงการ:</label>
-                    <select
-                      value={projectId}
-                      onChange={(e) => setProjectId(e.target.value)}
-                      className="col-span-2 rounded-md border border-slate-300 px-2.5 py-1.5 text-xs bg-white focus:border-[#00AEEF] outline-none"
-                    >
-                      <option value="">-- ไม่ระบุโครงการ --</option>
-                      {projects.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.project_code} - {p.project_name}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="col-span-2">
+                      <SearchableSelect
+                        size="sm"
+                        value={projectId}
+                        onChange={setProjectId}
+                        options={projects.map((p) => ({
+                          value: p.id,
+                          label: `${p.project_code} - ${p.project_name}`,
+                        }))}
+                        placeholder="พิมพ์ค้นหา หรือเลือกโครงการ..."
+                      />
+                    </div>
                   </div>
                 )}
               </div>
@@ -780,17 +780,18 @@ export default function WithholdingTaxFormModal({
                     <tr key={row.id} className="hover:bg-slate-50/70">
                       <td className="py-2 px-3 text-center text-slate-600 font-semibold">{idx + 1}</td>
                       <td className="py-2 px-3">
-                        <select
+                        <SearchableSelect
+                          size="sm"
+                          allowCustom
                           value={row.income_type}
-                          onChange={(e) => handleLineChange(row.id, 'income_type', e.target.value)}
-                          className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs bg-white focus:border-[#00AEEF] outline-none"
-                        >
-                          {WHT_INCOME_TYPES.map((t) => (
-                            <option key={t.code} value={t.label}>
-                              {t.label}
-                            </option>
-                          ))}
-                        </select>
+                          onChange={(val) => handleLineChange(row.id, 'income_type', val)}
+                          onCustomChange={(txt) => handleLineChange(row.id, 'income_type', txt)}
+                          options={WHT_INCOME_TYPES.map((t) => ({
+                            value: t.label,
+                            label: t.label,
+                          }))}
+                          placeholder="พิมพ์ค้นหา หรือระบุประเภทเงินได้..."
+                        />
                       </td>
                       <td className="py-2 px-3">
                         <select
