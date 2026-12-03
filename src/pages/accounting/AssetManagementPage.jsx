@@ -1338,16 +1338,10 @@ export default function AssetManagementPage() {
                       <td className="py-3 px-3 text-slate-700">{accumAcc}</td>
                       <td className="py-3 px-4 text-right">
                         <RowActionMenu
-                          isOpen={openRowMenuId === `cat-${cat.id || cat.name}`}
-                          onToggle={() =>
-                            setOpenRowMenuId((cur) =>
-                              cur === `cat-${cat.id || cat.name}` ? null : `cat-${cat.id || cat.name}`
-                            )
-                          }
-                          onClose={() => setOpenRowMenuId(null)}
-                          items={[
+                          actions={[
                             {
                               label: 'แก้ไขหมวดหมู่',
+                              icon: Pencil,
                               onClick: () => openCategoryModal(cat),
                             },
                           ]}
