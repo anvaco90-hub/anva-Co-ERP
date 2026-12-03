@@ -54,6 +54,11 @@ const accountingNavGroups = [
         icon: Percent,
       },
       {
+        to: '/accounting/payment-prep',
+        label: 'เตรียมจ่ายเงิน (PAY)',
+        icon: Receipt,
+      },
+      {
         to: '/accounting/tax-reports',
         label: 'ระบบภาษี',
         icon: Percent,

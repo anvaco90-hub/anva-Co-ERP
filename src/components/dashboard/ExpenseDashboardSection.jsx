@@ -237,6 +237,17 @@ export default function ExpenseDashboardSection({
                     </div>
                   </Link>
                   <Link
+                    to="/accounting/payment-prep"
+                    onClick={() => setQuickMenuOpen(false)}
+                    className="px-4 py-2.5 text-xs text-slate-700 dark:text-slate-200 hover:bg-[#E3F2FD] dark:hover:bg-slate-800 hover:text-[#1E88E5] flex items-center gap-2.5"
+                  >
+                    <FileCheck2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                    <div>
+                      <div className="font-semibold">เตรียมจ่ายเงิน (PAY)</div>
+                      <div className="text-[11px] text-slate-400">รวมบิลขออนุมัติจ่ายและส่งออกโอนเงิน</div>
+                    </div>
+                  </Link>
+                  <Link
                     to="/accounting/ap-aging"
                     onClick={() => setQuickMenuOpen(false)}
                     className="px-4 py-2.5 text-xs text-slate-700 dark:text-slate-200 hover:bg-[#E3F2FD] dark:hover:bg-slate-800 hover:text-[#1E88E5] flex items-center gap-2.5"
