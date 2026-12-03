@@ -43,6 +43,7 @@ import {
   Lock,
   Tag,
   Check,
+  Eye,
 } from 'lucide-react'
 
 const ASSET_STATUS_META = {
@@ -864,8 +865,14 @@ export default function AssetManagementPage() {
                             </span>
                           )}
                         </td>
-                        <td className="py-2.5 px-3">
-                          <div className="font-semibold text-slate-800 dark:text-slate-100">{a.asset_name}</div>
+                        <td
+                          onClick={() => openEditAsset(a)}
+                          className="py-2.5 px-3 cursor-pointer group"
+                          title="คลิกเพื่อดูรายละเอียดสินทรัพย์"
+                        >
+                          <div className="font-semibold text-slate-800 dark:text-slate-100 group-hover:text-[#1E88E5] transition-colors">
+                            {a.asset_name}
+                          </div>
                           <div className="text-[11px] font-mono font-bold text-[#1E88E5]">
                             {a.asset_code} {a.serial_no ? `· S/N: ${a.serial_no}` : ''}
                           </div>
@@ -1037,6 +1044,37 @@ export default function AssetManagementPage() {
                 ประวัติการลงบัญชีค่าเสื่อมราคา ({postings.length})
               </button>
             </div>
+
+            {deprTab === 'calculate' && groupedDepreciation.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const allCollapsed = groupedDepreciation.every((g) => collapsedCats[g.category])
+                  if (allCollapsed) {
+                    setCollapsedCats({})
+                  } else {
+                    const next = {}
+                    groupedDepreciation.forEach((g) => {
+                      next[g.category] = true
+                    })
+                    setCollapsedCats(next)
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs cursor-pointer"
+              >
+                {groupedDepreciation.every((g) => collapsedCats[g.category]) ? (
+                  <>
+                    <ChevronDown className="h-3.5 w-3.5 text-[#1E88E5]" />
+                    <span>ขยายหมวดหมู่ทั้งหมด</span>
+                  </>
+                ) : (
+                  <>
+                    <ChevronRight className="h-3.5 w-3.5 text-slate-500" />
+                    <span>ย่อหมวดหมู่ทั้งหมด</span>
+                  </>
+                )}
+              </button>
+            )}
           </div>
 
           {deprTab === 'calculate' ? (
@@ -1115,25 +1153,26 @@ export default function AssetManagementPage() {
 
               {/* Grouped Calculation Table */}
               <div className="overflow-x-auto rounded-2xl border border-slate-200/90 bg-white shadow-sm">
-                <table className="w-full min-w-[980px] text-left text-xs border-collapse">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600">
+                <table className="w-full min-w-[1140px] text-left text-xs border-collapse">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600 whitespace-nowrap">
                     <tr>
-                      <th className="py-2.5 px-4">รหัสสินทรัพย์</th>
-                      <th className="py-2.5 px-3">ชื่อสินทรัพย์</th>
-                      <th className="py-2.5 px-3">วันที่เริ่มใช้งาน</th>
-                      <th className="py-2.5 px-3 text-right">ราคาซื้อ</th>
-                      <th className="py-2.5 px-3 text-right">ค่าเสื่อมราคาสะสมยกมา</th>
-                      <th className="py-2.5 px-3 text-right">ราคาตามบัญชียกมา</th>
-                      <th className="py-2.5 px-3 text-center">ค่าเสื่อมต่อปี (%)</th>
-                      <th className="py-2.5 px-3 text-center">จำนวนวัน</th>
-                      <th className="py-2.5 px-3 text-right">ค่าเสื่อมราคาของงวด</th>
-                      <th className="py-2.5 px-4 text-right">ราคาตามบัญชีใหม่</th>
+                      <th className="py-3 px-4">รหัสสินทรัพย์</th>
+                      <th className="py-3 px-3">ชื่อสินทรัพย์</th>
+                      <th className="py-3 px-3">วันที่เริ่มใช้งาน</th>
+                      <th className="py-3 px-3 text-right">ราคาซื้อ</th>
+                      <th className="py-3 px-3 text-right">ค่าเสื่อมราคาสะสมยกมา</th>
+                      <th className="py-3 px-3 text-right">ราคาตามบัญชียกมา</th>
+                      <th className="py-3 px-3 text-center">ค่าเสื่อมต่อปี (%)</th>
+                      <th className="py-3 px-3 text-center">จำนวนวัน</th>
+                      <th className="py-3 px-3 text-right">ค่าเสื่อมราคาของงวด</th>
+                      <th className="py-3 px-3 text-right">ราคาตามบัญชีใหม่</th>
+                      <th className="py-3 px-3 w-14 text-center">ดูข้อมูล</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {groupedDepreciation.length === 0 ? (
                       <tr>
-                        <td colSpan={10} className="py-10 text-center text-slate-400">
+                        <td colSpan={11} className="py-10 text-center text-slate-400">
                           ไม่มีรายการสินทรัพย์สำหรับคำนวณค่าเสื่อมราคา
                         </td>
                       </tr>
@@ -1147,7 +1186,7 @@ export default function AssetManagementPage() {
                           <tr
                             key={`grp-${grp.category}`}
                             onClick={() => setCollapsedCats((p) => ({ ...p, [grp.category]: !p[grp.category] }))}
-                            className="bg-slate-50/90 hover:bg-slate-100/80 cursor-pointer font-bold text-slate-800"
+                            className="bg-slate-50/90 hover:bg-slate-100/80 cursor-pointer font-bold text-slate-800 whitespace-nowrap"
                           >
                             <td colSpan={3} className="py-2.5 px-4">
                               <span className="inline-flex items-center gap-2">
@@ -1164,13 +1203,19 @@ export default function AssetManagementPage() {
                             <td className="py-2.5 px-3"></td>
                             <td className="py-2.5 px-3"></td>
                             <td className="py-2.5 px-3 text-right tabular-nums text-amber-700">{baht(grp.totalPeriodDepr)}</td>
-                            <td className="py-2.5 px-4 text-right tabular-nums text-[#0077A8]">{baht(grp.totalNbv)}</td>
+                            <td className="py-2.5 px-3 text-right tabular-nums text-[#0077A8]">{baht(grp.totalNbv)}</td>
+                            <td className="py-2.5 px-3"></td>
                           </tr>,
                           ...(!isCollapsed
                             ? grp.rows.map(({ asset, calc }) => (
-                                <tr key={asset.id} className="hover:bg-slate-50/70">
+                                <tr
+                                  key={asset.id}
+                                  onClick={() => openEditAsset(asset)}
+                                  className="hover:bg-sky-50/60 cursor-pointer transition-colors whitespace-nowrap"
+                                  title="คลิกเพื่อดูรายละเอียดสินทรัพย์"
+                                >
                                   <td className="py-2.5 px-4 font-mono font-bold text-[#1E88E5]">{asset.asset_code}</td>
-                                  <td className="py-2.5 px-3 font-medium text-slate-800">{asset.asset_name}</td>
+                                  <td className="py-2.5 px-3 font-medium text-slate-800 whitespace-normal min-w-[200px]">{asset.asset_name}</td>
                                   <td className="py-2.5 px-3 font-mono text-slate-600">
                                     {formatThaiDateDMY(asset.start_use_date || asset.purchase_date)}
                                   </td>
@@ -1186,8 +1231,21 @@ export default function AssetManagementPage() {
                                   <td className="py-2.5 px-3 text-right tabular-nums font-semibold text-amber-600">
                                     {baht(calc.periodDepreciation)}
                                   </td>
-                                  <td className="py-2.5 px-4 text-right tabular-nums font-semibold text-[#0077A8]">
+                                  <td className="py-2.5 px-3 text-right tabular-nums font-semibold text-[#0077A8]">
                                     {baht(calc.nbv)}
+                                  </td>
+                                  <td className="py-2.5 px-3 text-center">
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        openEditAsset(asset)
+                                      }}
+                                      className="inline-flex items-center justify-center p-1.5 rounded-lg text-slate-500 hover:text-[#1E88E5] hover:bg-sky-100/70 cursor-pointer"
+                                      title="ดูรายละเอียดสินทรัพย์"
+                                    >
+                                      <Eye className="h-3.5 w-3.5" />
+                                    </button>
                                   </td>
                                 </tr>
                               ))
@@ -1196,6 +1254,33 @@ export default function AssetManagementPage() {
                       })
                     )}
                   </tbody>
+                  {groupedDepreciation.length > 0 && (
+                    <tfoot className="bg-slate-50/90 border-t-2 border-slate-200 font-bold text-slate-800 whitespace-nowrap">
+                      <tr>
+                        <td colSpan={3} className="py-3 px-4 text-right">
+                          รวมทั้งหมด ({depreciationRows.length} รายการ)
+                        </td>
+                        <td className="py-3 px-3 text-right tabular-nums">
+                          {baht(depreciationRows.reduce((s, r) => s + r.calc.cost, 0))}
+                        </td>
+                        <td className="py-3 px-3 text-right tabular-nums text-slate-600">
+                          {baht(depreciationRows.reduce((s, r) => s + r.calc.broughtForward, 0))}
+                        </td>
+                        <td className="py-3 px-3 text-right tabular-nums">
+                          {baht(depreciationRows.reduce((s, r) => s + r.calc.openingNbv, 0))}
+                        </td>
+                        <td className="py-3 px-3"></td>
+                        <td className="py-3 px-3"></td>
+                        <td className="py-3 px-3 text-right tabular-nums text-amber-700">
+                          {baht(deprTotals.periodDepr)}
+                        </td>
+                        <td className="py-3 px-3 text-right tabular-nums text-[#0077A8]">
+                          {baht(deprTotals.nbv)}
+                        </td>
+                        <td className="py-3 px-3"></td>
+                      </tr>
+                    </tfoot>
+                  )}
                 </table>
               </div>
             </>
