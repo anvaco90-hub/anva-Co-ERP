@@ -41,7 +41,33 @@ import {
   MoreHorizontal,
   Ban,
   Lock,
+  Tag,
+  Check,
 } from 'lucide-react'
+
+const ASSET_STATUS_META = {
+  in_use: {
+    value: 'in_use',
+    label: 'ใช้งานอยู่',
+    pill: 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100/80',
+    iconColor: 'text-emerald-600',
+    Icon: CheckCircle2,
+  },
+  disposed: {
+    value: 'disposed',
+    label: 'จำหน่ายแล้ว',
+    pill: 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100/80',
+    iconColor: 'text-amber-600',
+    Icon: Tag,
+  },
+  inactive: {
+    value: 'inactive',
+    label: 'ชำรุด/ตัดจำหน่าย',
+    pill: 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100/80',
+    iconColor: 'text-rose-600',
+    Icon: Ban,
+  },
+}
 
 const ASSET_COA_OPTIONS = [
   { code: '1510-01', name: '1510-01 อาคารสำนักงานและสโตร์' },
@@ -548,10 +574,6 @@ export default function AssetManagementPage() {
 
   return (
     <div className="space-y-4">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
       {/* Formal Enterprise Header + Unified Action Bar + 3-Submodule Tabs */}
       <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
         <div className="px-5 py-4 flex flex-wrap items-center justify-between gap-4">
@@ -736,7 +758,7 @@ export default function AssetManagementPage() {
             <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5 shadow-sm">
               <div className="text-[11px] font-semibold text-slate-500">ราคาซื้อรวม (Cost)</div>
               <div className="mt-1 text-xl font-bold tabular-nums text-slate-900 dark:text-white">
-                {baht(totalPurchaseCost)} <span className="text-xs font-normal text-slate-500">บาท</span>
+                {baht(totalRegisterCost)} <span className="text-xs font-normal text-slate-500">บาท</span>
               </div>
             </div>
             <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5 shadow-sm">
@@ -859,25 +881,68 @@ export default function AssetManagementPage() {
                           {baht(nbvCalc.netBookValue)}
                         </td>
                         <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                          <select
-                            value={a.status || 'in_use'}
-                            onChange={async (e) => {
-                              const nextStatus = e.target.value
-                              await supabase.from('company_assets').update({ status: nextStatus }).eq('id', a.id)
-                              setAssets((prev) => prev.map((x) => (x.id === a.id ? { ...x, status: nextStatus } : x)))
-                            }}
-                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold border cursor-pointer ${
-                              a.status === 'disposed'
-                                ? 'bg-rose-100 text-rose-800 border-rose-300'
-                                : a.status === 'inactive'
-                                  ? 'bg-slate-100 text-slate-700 border-slate-300'
-                                  : 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                            }`}
-                          >
-                            <option value="in_use">ใช้งานอยู่</option>
-                            <option value="disposed">จำหน่ายแล้ว</option>
-                            <option value="inactive">ชำรุด/ตัดจำหน่าย</option>
-                          </select>
+                          {(() => {
+                            const curKey = ASSET_STATUS_META[a.status] ? a.status : 'in_use'
+                            const curMeta = ASSET_STATUS_META[curKey]
+                            const CurIcon = curMeta.Icon
+                            const isStatusOpen = openRowMenuId === `status-${a.id}`
+                            return (
+                              <div className="relative inline-block text-left">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setOpenRowMenuId((cur) => (cur === `status-${a.id}` ? null : `status-${a.id}`))
+                                  }
+                                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold border transition cursor-pointer ${curMeta.pill}`}
+                                >
+                                  <CurIcon className={`h-3.5 w-3.5 ${curMeta.iconColor}`} />
+                                  <span>{curMeta.label}</span>
+                                  <ChevronDown className="h-3 w-3 opacity-70" />
+                                </button>
+
+                                {isStatusOpen && (
+                                  <>
+                                    <div
+                                      className="fixed inset-0 z-20"
+                                      onClick={() => setOpenRowMenuId(null)}
+                                    />
+                                    <div className="absolute left-1/2 -translate-x-1/2 mt-1.5 w-44 rounded-xl border border-slate-200 bg-white shadow-xl py-1 z-30 text-left">
+                                      {Object.values(ASSET_STATUS_META).map((opt) => {
+                                        const OptIcon = opt.Icon
+                                        const selected = opt.value === curKey
+                                        return (
+                                          <button
+                                            key={opt.value}
+                                            type="button"
+                                            onClick={async () => {
+                                              setOpenRowMenuId(null)
+                                              if (opt.value === curKey) return
+                                              await supabase
+                                                .from('company_assets')
+                                                .update({ status: opt.value })
+                                                .eq('id', a.id)
+                                              setAssets((prev) =>
+                                                prev.map((x) => (x.id === a.id ? { ...x, status: opt.value } : x))
+                                              )
+                                            }}
+                                            className={`w-full flex items-center justify-between px-3 py-2 text-xs transition cursor-pointer ${
+                                              selected ? 'bg-slate-50 font-bold' : 'hover:bg-slate-50 font-medium'
+                                            }`}
+                                          >
+                                            <span className="inline-flex items-center gap-2 text-slate-700">
+                                              <OptIcon className={`h-3.5 w-3.5 ${opt.iconColor}`} />
+                                              <span>{opt.label}</span>
+                                            </span>
+                                            {selected && <Check className="h-3.5 w-3.5 text-[#1E88E5]" />}
+                                          </button>
+                                        )
+                                      })}
+                                    </div>
+                                  </>
+                                )}
+                              </div>
+                            )
+                          })()}
                         </td>
                         <td className="py-2.5 px-4 text-right whitespace-nowrap">
                           <RowActionMenu
