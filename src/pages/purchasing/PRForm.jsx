@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from 'react'
 import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
-import { fetchUnifiedCustomers, fetchUnifiedVendors } from '../../lib/contactsSync'
+import { fetchUnifiedCustomers, fetchUnifiedVendors, ensureCustomerByName, ensureVendorByName } from '../../lib/contactsSync'
 import { EMPTY_ITEM, itemsValid } from '../../lib/purchasing'
 import { baht } from '../../lib/projects'
 import { inferQuotationTaxType, round2 } from '../../lib/tax'
@@ -313,6 +313,7 @@ export default function PRForm() {
     setBusy(true)
 
     try {
+      await Promise.all([ensureCustomerByName(customerName), ensureVendorByName(suggestedVendor)]).catch(() => null)
       let finalProjectId = projectMode === 'custom' ? null : (projectId || null)
       let finalCustomProjectName = customProjectName.trim()
       if (projectMode === 'select' && projectId) {

@@ -100,7 +100,7 @@ export default function PayExpenseModal({ expense, paidSoFar = 0, whtPaidSoFar =
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div role="dialog" aria-modal="true" aria-labelledby="pay-exp-title" className="w-full max-w-lg space-y-3 rounded-xl bg-white p-5 shadow-xl dark:bg-slate-900">
+      <div role="dialog" aria-modal="true" aria-labelledby="pay-exp-title" className="max-h-[92vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-xl bg-white p-5 shadow-xl dark:bg-slate-900">
         <h3 id="pay-exp-title" className="text-base font-bold">บันทึกการชำระเงิน — {expense.expense_no}</h3>
         <div className="grid grid-cols-2 gap-3 text-xs font-medium text-slate-600 dark:text-slate-300">
           <label>วันที่จ่าย

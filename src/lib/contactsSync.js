@@ -427,3 +427,21 @@ export async function ensureContactIdForEntity(entry, role = 'customer', client 
   }
   return null
 }
+
+/**
+ * Typed-in name from a SearchableSelect (`allowCustom`): reuse the master record with the
+ * same name, otherwise create it (contacts + legacy customers/vendors row). Call on form SAVE,
+ * never on select, so a cancelled form leaves no junk records. Returns the entity or null.
+ */
+async function ensureEntityByName(name, role, client) {
+  const clean = String(name || '').trim()
+  if (!clean) return null
+  const list = await (role === 'vendor' ? fetchUnifiedVendors({}, client) : fetchUnifiedCustomers({}, client)).catch(() => [])
+  const key = normalizeName(clean)
+  const found = list.find((e) => normalizeName(getEntityDisplayName(e)) === key)
+  const entity = found || (role === 'vendor' ? { vendor_name: clean } : { customer_name: clean })
+  const id = await (role === 'vendor' ? ensureLegacyVendorId(entity, client) : ensureLegacyCustomerId(entity, client))
+  return id ? { ...entity, id, [role === 'vendor' ? 'legacyVendorId' : 'legacyCustomerId']: id } : null
+}
+export const ensureCustomerByName = (name, client = defaultSupabase) => ensureEntityByName(name, 'customer', client)
+export const ensureVendorByName = (name, client = defaultSupabase) => ensureEntityByName(name, 'vendor', client)

@@ -52,7 +52,10 @@ function PaymentActionModalInner({
   // State สำหรับรายการสินค้าที่สั่งซื้อ (สำหรับให้ผู้จ่ายเงินเห็นว่าจ่ายค่าอะไรบ้าง)
   const [orderedItems, setOrderedItems] = useState(Array.isArray(items) && items.length > 0 ? items : [])
   const [loadingItems, setLoadingItems] = useState(false)
-  const [showItemsList, setShowItemsList] = useState(true)
+  const [showItemsList, setShowItemsList] = useState(!(Array.isArray(items) && items.length > 3))
+  const [itemsPage, setItemsPage] = useState(0)
+  const ITEMS_PER_PAGE = 5
+  useEffect(() => setItemsPage(0), [orderedItems])
 
   useEffect(() => {
     if (Array.isArray(items) && items.length > 0) {
@@ -70,6 +73,7 @@ function PaymentActionModalInner({
         .then(({ data, error }) => {
           if (!error && data && data.length > 0) {
             setOrderedItems(data)
+            setShowItemsList(data.length <= 3)
           }
         })
         .finally(() => setLoadingItems(false))
@@ -828,8 +832,8 @@ function PaymentActionModalInner({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 overflow-y-auto">
-      <div className="w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl border border-steel-200 my-8 animate-in fade-in zoom-in duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <div className="flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white p-6 shadow-2xl border border-steel-200 animate-in fade-in zoom-in duration-150">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-steel-200 pb-3">
           <div className="flex items-center gap-2.5">
@@ -869,7 +873,8 @@ function PaymentActionModalInner({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4 text-xs">
+        <form onSubmit={handleSubmit} className="mt-4 flex min-h-0 flex-1 flex-col text-xs">
+         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
           {/* กล่องสรุปยอดหนี้ */}
           <div className="grid grid-cols-3 gap-2 p-3 bg-steel-50 rounded-xl border border-steel-200 text-center">
             <div>
@@ -920,7 +925,8 @@ function PaymentActionModalInner({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {orderedItems.map((it, idx) => {
+                      {orderedItems.slice(itemsPage * ITEMS_PER_PAGE, (itemsPage + 1) * ITEMS_PER_PAGE).map((it, i) => {
+                        const idx = itemsPage * ITEMS_PER_PAGE + i
                         const qtyNum = Number(it.quantity || 1)
                         const priceNum = Number(it.unit_price ?? it.price ?? 0)
                         const totalLine = Number(it.total_amount) || (qtyNum * priceNum)
@@ -945,6 +951,13 @@ function PaymentActionModalInner({
                       })}
                     </tbody>
                   </table>
+                </div>
+              )}
+              {showItemsList && orderedItems.length > ITEMS_PER_PAGE && (
+                <div className="flex items-center justify-between border-t border-sky-100 bg-white px-3 py-1.5 text-[11px] text-slate-600">
+                  <button type="button" disabled={itemsPage === 0} onClick={() => setItemsPage((p) => p - 1)} className="font-bold text-sky-800 disabled:opacity-30 cursor-pointer">‹ ก่อนหน้า</button>
+                  <span>หน้า {itemsPage + 1}/{Math.ceil(orderedItems.length / ITEMS_PER_PAGE)}</span>
+                  <button type="button" disabled={(itemsPage + 1) * ITEMS_PER_PAGE >= orderedItems.length} onClick={() => setItemsPage((p) => p + 1)} className="font-bold text-sky-800 disabled:opacity-30 cursor-pointer">ถัดไป ›</button>
                 </div>
               )}
             </div>
@@ -1878,8 +1891,9 @@ function PaymentActionModalInner({
             </div>
           )}
 
-          {/* Actions */}
-          <div className="flex items-center justify-end gap-2 border-t border-steel-200 pt-3">
+         </div>
+          {/* Actions (ตรึงไว้ล่าง popup เสมอ) */}
+          <div className="mt-3 flex shrink-0 items-center justify-end gap-2 border-t border-steel-200 pt-3">
             <button
               type="button"
               onClick={onClose}

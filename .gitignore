@@ -3,3 +3,4 @@ dist
 .env
 .agents/
 graphify-out/
+HANDOFF.md

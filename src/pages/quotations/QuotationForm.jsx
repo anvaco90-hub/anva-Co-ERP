@@ -10,7 +10,7 @@ import {
   inferQuotationTaxType,
   round2,
 } from '../../lib/tax'
-import { fetchUnifiedCustomers, ensureLegacyCustomerId } from '../../lib/contactsSync'
+import { fetchUnifiedCustomers, ensureLegacyCustomerId, ensureCustomerByName } from '../../lib/contactsSync'
 import {
   buildQuotationItemsFromBoq,
   matchBoqCustomer,
@@ -31,6 +31,7 @@ import { saveInstallmentPlan } from '../../lib/salesDocumentsApi'
 import SearchableSelect from '../../components/SearchableSelect'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import SearchableItemSelect from '../../components/SearchableItemSelect'
+import QuickItemModal from '../../components/QuickItemModal'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import CommercialDiscountCard from '../../components/sales/CommercialDiscountCard'
 import {
@@ -137,6 +138,7 @@ export default function QuotationForm() {
   // 4. รายการสินค้าและบริการ
   const [warehouseName, setWarehouseName] = useState(WAREHOUSES[0])
   const [catalog, setCatalog] = useState([])
+  const [quickItem, setQuickItem] = useState(null) // { idx, name } while the quick-create modal is open
   const [items, setItems] = useState([{ ...EMPTY_ITEM }])
 
   // 5. การคำนวณเงิน มาร์กอัป ส่วนลด และภาษี
@@ -507,12 +509,12 @@ export default function QuotationForm() {
   }
 
   // เลือกสินค้าจาก Store เข้าแถวรายการ (สำหรับประเภทขายสินค้า)
-  const handleSelectCatalogItem = (index, invId) => {
+  const handleSelectCatalogItem = (index, invId, newInv = null) => {
     if (invId && items.some((it, idx) => idx !== index && it.item_id === invId)) {
       alert('วัสดุ/สินค้านี้ถูกเลือกในรายการอื่นแล้ว สามารถเลือกได้เพียงครั้งเดียว')
       return
     }
-    const selectedInv = catalog.find((c) => c.id === invId) || null
+    const selectedInv = newInv || catalog.find((c) => c.id === invId) || null
     setItems((prev) =>
       prev.map((it, idx) => {
         if (idx !== index) return it
@@ -719,9 +721,10 @@ export default function QuotationForm() {
     const matchedCust = customers.find(
       (c) => (c.customer_name || '').toLowerCase() === customerName.trim().toLowerCase()
     )
+    // ชื่อที่พิมพ์เองและยังไม่มีในระบบ -> สร้างเป็นลูกค้าใหม่
     const resolvedCustomerId = matchedCust
       ? await ensureLegacyCustomerId(matchedCust).catch(() => null)
-      : null
+      : (await ensureCustomerByName(customerName).catch(() => null))?.id || null
 
     const savePricing = calculateDocumentPricing({
       items: validItems,
@@ -1188,18 +1191,17 @@ export default function QuotationForm() {
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                 ดึงรายการขายสุทธิจาก BOQ *
               </label>
-              <select
-                className="input text-xs"
+              <SearchableSelect
                 value={boqId}
-                onChange={(e) => applyBoqData(e.target.value)}
-              >
-                <option value="">-- เลือกเอกสาร BOQ --</option>
-                {boqsList.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.boq_no} · {b.title || b.customer_name || 'BOQ'}
-                  </option>
-                ))}
-              </select>
+                onChange={(v) => applyBoqData(v)}
+                placeholder="-- เลือกเอกสาร BOQ (พิมพ์เลขที่เพื่อค้นหา) --"
+                options={boqsList.map((b) => ({
+                  value: b.id,
+                  badge: b.boq_no,
+                  label: b.title || b.customer_name || 'BOQ',
+                  keywords: `${b.boq_no} ${b.title || ''} ${b.customer_name || ''}`,
+                }))}
+              />
             </div>
           )}
         </div>
@@ -1436,6 +1438,7 @@ export default function QuotationForm() {
                           onChange={(invId) => handleSelectCatalogItem(idx, invId)}
                           disabledItemIds={items.filter((_, i) => i !== idx).map((x) => x.item_id).filter(Boolean)}
                           placeholder="พิมพ์รหัส หรือชื่อสินค้าจาก Store..."
+                          onCreateNew={(name) => setQuickItem({ idx, name })}
                           error={nameEmpty ? 'กรุณาเลือกสินค้าจาก Store' : ''}
                         />
                       </>
@@ -2002,6 +2005,17 @@ export default function QuotationForm() {
           <span>{busy ? 'กำลังบันทึก...' : 'บันทึกใบเสนอราคา'}</span>
         </button>
       </div>
+      {quickItem && (
+        <QuickItemModal
+          name={quickItem.name}
+          onClose={() => setQuickItem(null)}
+          onCreated={(inv) => {
+            setCatalog((prev) => [inv, ...prev])
+            handleSelectCatalogItem(quickItem.idx, inv.id, inv)
+            setQuickItem(null)
+          }}
+        />
+      )}
     </div>
   )
 }

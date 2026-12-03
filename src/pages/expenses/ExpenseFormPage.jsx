@@ -8,7 +8,7 @@ import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import DocItemsEditor from '../../components/sales/DocItemsEditor'
 import { useAuth } from '../../context/AuthContext'
 import { ACCEPT_ALL, openFile, uploadFile } from '../../lib/files'
-import { ensureLegacyVendorId, fetchUnifiedVendors } from '../../lib/contactsSync'
+import { ensureLegacyVendorId, ensureVendorByName, fetchUnifiedVendors } from '../../lib/contactsSync'
 import { computeDocTotals, emptyItem } from '../../lib/salesDocForm'
 import { detectWhtFormType } from '../../lib/poPaymentAccounting'
 import { getRoleCodes } from '../../lib/accountRoles'
@@ -93,6 +93,7 @@ export default function ExpenseFormPage() {
     expenseDate: today(),
     dueDate: '',
     vendorPick: '', // unified vendor id chosen in this session
+    vendorNew: '', // typed vendor name not in the register; created on save
     vendorId: null, // stored ids (edit / PO mode), kept until the user picks another vendor
     contactId: null,
     projectId: '',
@@ -266,10 +267,11 @@ export default function ExpenseFormPage() {
   const poTotal = po ? round2(Number(po.grand_total) || Number(po.total_amount) || 0) : null
   const poMismatch = poTotal != null && Math.abs(totals.total_amount - poTotal) > 0.01
 
-  const pickVendor = (v) => {
+  const pickVendor = (v, opt) => {
     const entry = vendors.find((x) => x.id === v)
     set({
-      vendorPick: v || '',
+      vendorPick: opt?.isCustom ? '' : v || '',
+      vendorNew: opt?.isCustom ? v : '',
       vendorId: null,
       contactId: null,
       whtForm: form.whtRate > 0 && entry ? detectWhtFormType({ vendorName: entry.vendor_name }).taxType : form.whtForm,
@@ -303,7 +305,7 @@ export default function ExpenseFormPage() {
   const validate = () => {
     const e = {}
     if (blank(form.expenseDate)) e.expenseDate = 'กรุณาระบุวันที่'
-    if (!locked && form.expenseKind === 'general' && !vendor && !form.vendorId && !form.contactId) e.vendor = 'กรุณาเลือกผู้จำหน่าย'
+    if (!locked && form.expenseKind === 'general' && !vendor && !form.vendorNew && !form.vendorId && !form.contactId) e.vendor = 'กรุณาเลือกผู้จำหน่าย'
     if (form.items.length === 0) e.items = 'ต้องมีรายการอย่างน้อย 1 รายการ'
     form.items.forEach((it, i) => {
       if (blank(it.item_name)) e[`items.${i}.item_name`] = 'กรุณาระบุชื่อรายการ'
@@ -329,6 +331,10 @@ export default function ExpenseFormPage() {
       if (form.vendorPick && vendor) {
         vendorId = await ensureLegacyVendorId(vendor)
         contactId = vendor.contactId || null
+      } else if (form.vendorNew && !vendor) {
+        const created = await ensureVendorByName(form.vendorNew)
+        vendorId = created?.legacyVendorId || created?.id || null
+        contactId = created?.contactId || null
       }
       // update_expense rewrites every header column, so the full header is always sent
       const header = {
@@ -424,8 +430,9 @@ export default function ExpenseFormPage() {
               <SearchableSelect
                 id="vendor"
                 options={vendorOptions}
-                value={vendor?.id || ''}
+                value={vendor?.id || form.vendorNew || ''}
                 onChange={pickVendor}
+                allowCustom
                 placeholder="พิมพ์ชื่อหรือเลขภาษีผู้จำหน่าย..."
                 error={errors.vendor}
               />

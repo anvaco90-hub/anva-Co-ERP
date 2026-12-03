@@ -5,7 +5,8 @@ import { baht } from '../../lib/projects'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import CustomerSelectField from '../../components/CustomerSelectField'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
-import { fetchUnifiedCustomers } from '../../lib/contactsSync'
+import SearchableSelect from '../../components/SearchableSelect'
+import { fetchUnifiedCustomers, ensureCustomerByName } from '../../lib/contactsSync'
 import {
   calculateKwLaborCost,
   calculateLaborLineTotal,
@@ -509,6 +510,7 @@ export default function BOQForm() {
 
     setBusy(true)
     try {
+      await ensureCustomerByName(customerName).catch(() => null)
       const boqPayload = {
         boq_no: boqNo.trim(),
         title: title.trim(),
@@ -710,18 +712,17 @@ export default function BOQForm() {
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                 เชื่อมโยงโครงการ (ถ้ามี)
               </label>
-              <select
-                className="input text-xs w-full"
+              <SearchableSelect
                 value={projectId}
-                onChange={(e) => handleProjectChange(e.target.value)}
-              >
-                <option value="">-- ไม่ระบุโครงการ / ถอดแบบก่อนขาย --</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    [{p.project_code}] {p.project_name}
-                  </option>
-                ))}
-              </select>
+                onChange={(v) => handleProjectChange(v)}
+                placeholder="-- ไม่ระบุโครงการ / ถอดแบบก่อนขาย --"
+                options={projects.map((p) => ({
+                  value: p.id,
+                  badge: p.project_code,
+                  label: p.project_name,
+                  keywords: `${p.project_code} ${p.project_name}`,
+                }))}
+              />
             </div>
 
             {/* ชื่อลูกค้า / เจ้าของโครงการ */}
