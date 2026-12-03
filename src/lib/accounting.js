@@ -86,6 +86,25 @@ export const calculateAging = (targetDate, asOfDate = new Date()) => {
  * Universal UTF-8 with BOM CSV Exporter for Thai Excel Compatibility
  */
 export const exportToCSV = (filename, headers, rows) => {
+  let finalHeaders = headers
+  let finalRows = rows
+
+  if (finalRows === undefined && Array.isArray(finalHeaders)) {
+    if (finalHeaders.length === 0) {
+      finalHeaders = ['ไม่มีข้อมูล']
+      finalRows = []
+    } else if (typeof finalHeaders[0] === 'object' && finalHeaders[0] !== null && !Array.isArray(finalHeaders[0])) {
+      const keys = Object.keys(finalHeaders[0])
+      finalRows = finalHeaders.map((obj) => keys.map((k) => obj?.[k] ?? ''))
+      finalHeaders = keys
+    } else {
+      finalRows = []
+    }
+  }
+
+  finalHeaders = Array.isArray(finalHeaders) ? finalHeaders : []
+  finalRows = Array.isArray(finalRows) ? finalRows : []
+
   const processRow = (row) => {
     let finalVal = ''
     for (let j = 0; j < row.length; j++) {
@@ -104,10 +123,10 @@ export const exportToCSV = (filename, headers, rows) => {
   }
 
   let csvFile = '\uFEFF' // UTF-8 BOM
-  csvFile += processRow(headers)
+  csvFile += processRow(finalHeaders)
 
-  for (let i = 0; i < rows.length; i++) {
-    csvFile += processRow(rows[i])
+  for (let i = 0; i < finalRows.length; i++) {
+    csvFile += processRow(finalRows[i])
   }
 
   const blob = new Blob([csvFile], { type: 'text/csv;charset=utf-8;' })
