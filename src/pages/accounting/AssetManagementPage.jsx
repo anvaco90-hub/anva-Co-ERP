@@ -552,128 +552,172 @@ export default function AssetManagementPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-            จัดการสินทรัพย์และค่าเสื่อมราคา
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            ทะเบียนสินทรัพย์ถาวร ตั้งค่าหมวดหมู่ผังบัญชี 3 ขา และคำนวณบันทึกค่าเสื่อมราคาตามวันใช้งานจริง
-          </p>
-        </div>
+      {/* Formal Enterprise Header + Unified Action Bar + 3-Submodule Tabs */}
+      <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+        <div className="px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <span className="h-10 w-10 rounded-xl bg-[#E3F2FD] text-[#1E88E5] flex items-center justify-center shrink-0">
+              <Landmark className="h-5 w-5" />
+            </span>
+            <div>
+              <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
+                จัดการสินทรัพย์และค่าเสื่อมราคา
+              </h1>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                ทะเบียนสินทรัพย์ถาวร ตั้งค่าหมวดหมู่ผังบัญชี 3 ขา และคำนวณบันทึกค่าเสื่อมราคาตามวันใช้งานจริง
+              </p>
+            </div>
+          </div>
 
-        {activeSubMenu === 'register' && (
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                const rows = filteredAssets.map((a, idx) => {
-                  const calc = computePeriodDepreciation(a, a.start_use_date || a.purchase_date || today, today)
-                  return {
-                    ลำดับ: idx + 1,
-                    รหัสสินทรัพย์: a.asset_code,
-                    ชื่อสินทรัพย์: a.asset_name,
-                    หมวดหมู่สินทรัพย์: a.category,
-                    วันที่เริ่มใช้งาน: formatThaiDateDMY(a.start_use_date || a.purchase_date),
-                    ราคาซื้อ: Number(a.purchase_cost || 0),
-                    มูลค่าทางบัญชี: calc.netBookValue,
-                    สถานะสินทรัพย์: a.status === 'disposed' ? 'จำหน่ายแล้ว' : a.status === 'inactive' ? 'ชำรุด/ตัดจำหน่าย' : 'ใช้งานอยู่',
-                  }
-                })
-                exportToCSV(`Assets_${today}`, rows)
-              }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-3.5 py-2 text-xs font-semibold shadow-2xs transition cursor-pointer"
-            >
-              <Download className="h-4 w-4 text-[#1E88E5]" />
-              <span>ดาวน์โหลด</span>
-            </button>
+          {/* Unified Top-Right Action Bar */}
+          {activeSubMenu === 'register' && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const rows = filteredAssets.map((a, idx) => {
+                    const calc = computePeriodDepreciation(a, a.start_use_date || a.purchase_date || today, today)
+                    return {
+                      ลำดับ: idx + 1,
+                      รหัสสินทรัพย์: a.asset_code,
+                      ชื่อสินทรัพย์: a.asset_name,
+                      หมวดหมู่สินทรัพย์: a.category,
+                      วันที่เริ่มใช้งาน: formatThaiDateDMY(a.start_use_date || a.purchase_date),
+                      ราคาซื้อ: Number(a.purchase_cost || 0),
+                      มูลค่าทางบัญชี: calc.netBookValue,
+                      สถานะสินทรัพย์: a.status === 'disposed' ? 'จำหน่ายแล้ว' : a.status === 'inactive' ? 'ชำรุด/ตัดจำหน่าย' : 'ใช้งานอยู่',
+                    }
+                  })
+                  exportToCSV(`Assets_${today}`, rows)
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-3.5 py-2 text-xs font-semibold shadow-2xs transition cursor-pointer"
+              >
+                <Download className="h-4 w-4 text-[#1E88E5]" />
+                <span>ดาวน์โหลด</span>
+              </button>
 
-            <div className="relative">
-              <div className="inline-flex rounded-xl shadow-2xs overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetAssetForm('opening_balance')
-                    setShowRegisterModal(true)
-                  }}
-                  className="inline-flex items-center gap-1.5 bg-[#68B92E] hover:bg-[#529622] px-4 py-2 text-xs font-semibold text-white transition cursor-pointer"
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>เพิ่มสินทรัพย์</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowAddMenu((v) => !v)}
-                  className="bg-[#529622] hover:bg-[#437b1b] px-2 py-2 text-white border-l border-white/20 text-xs cursor-pointer"
-                  aria-label="เลือกวิธีเพิ่มสินทรัพย์"
-                >
-                  ▾
-                </button>
-              </div>
-              {showAddMenu && (
-                <div className="absolute right-0 mt-1.5 w-56 rounded-xl border border-slate-200 bg-white shadow-xl py-1.5 z-30 text-xs">
+              <div className="relative">
+                <div className="inline-flex rounded-xl shadow-2xs overflow-hidden">
                   <button
                     type="button"
                     onClick={() => {
-                      setShowAddMenu(false)
-                      setShowBuyAssetExpModal(true)
-                    }}
-                    className="w-full text-left px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-800 cursor-pointer flex items-center gap-2"
-                  >
-                    <Receipt className="h-3.5 w-3.5 text-[#68B92E]" />
-                    <span>ซื้อสินทรัพย์มาใหม่</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowAddMenu(false)
                       resetAssetForm('opening_balance')
                       setShowRegisterModal(true)
                     }}
-                    className="w-full text-left px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-800 cursor-pointer flex items-center gap-2"
+                    className="inline-flex items-center gap-1.5 bg-[#68B92E] hover:bg-[#529622] px-4 py-2 text-xs font-semibold text-white transition cursor-pointer"
                   >
-                    <Package className="h-3.5 w-3.5 text-[#1E88E5]" />
-                    <span>เพิ่มสินทรัพย์ยกมา</span>
+                    <Plus className="h-4 w-4" />
+                    <span>เพิ่มสินทรัพย์</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddMenu((v) => !v)}
+                    className="bg-[#529622] hover:bg-[#437b1b] px-2 py-2 text-white border-l border-white/20 text-xs cursor-pointer"
+                    aria-label="เลือกวิธีเพิ่มสินทรัพย์"
+                  >
+                    ▾
                   </button>
                 </div>
-              )}
+                {showAddMenu && (
+                  <div className="absolute right-0 mt-1.5 w-56 rounded-xl border border-slate-200 bg-white shadow-xl py-1.5 z-30 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAddMenu(false)
+                        setShowBuyAssetExpModal(true)
+                      }}
+                      className="w-full text-left px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-800 cursor-pointer flex items-center gap-2"
+                    >
+                      <Receipt className="h-3.5 w-3.5 text-[#68B92E]" />
+                      <span>ซื้อสินทรัพย์มาใหม่</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAddMenu(false)
+                        resetAssetForm('opening_balance')
+                        setShowRegisterModal(true)
+                      }}
+                      className="w-full text-left px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-800 cursor-pointer flex items-center gap-2"
+                    >
+                      <Package className="h-3.5 w-3.5 text-[#1E88E5]" />
+                      <span>เพิ่มสินทรัพย์ยกมา</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {activeSubMenu === 'categories' && (
-          <button
-            type="button"
-            onClick={() => openCategoryModal(null)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            <span>เพิ่มหมวดหมู่สินทรัพย์</span>
-          </button>
-        )}
-      </div>
+          {activeSubMenu === 'depreciation' && deprTab === 'calculate' && (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => exportToCSV(`Depreciation_${periodStart}_${periodEnd}`, buildDepreciationCsvRows(depreciationRows, periodStart, periodEnd))}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 px-3.5 py-2 font-semibold text-slate-700 dark:text-slate-200 shadow-2xs cursor-pointer"
+              >
+                <Download className="h-4 w-4 text-[#68B92E]" />
+                <span>ดาวน์โหลดเป็น Excel</span>
+              </button>
+              <button
+                type="button"
+                disabled={postingDepr || isPeriodLocked}
+                onClick={handlePostDepreciationGL}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E88E5] hover:bg-[#0D47A1] px-4 py-2 font-bold text-white shadow-2xs cursor-pointer disabled:opacity-50"
+              >
+                {isPeriodLocked ? <Lock className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
+                <span>{isPeriodLocked ? 'งวดนี้ลงบัญชีแล้ว' : postingDepr ? 'กำลังลงบัญชี...' : 'บันทึกบัญชีค่าเสื่อมราคา'}</span>
+              </button>
+            </div>
+          )}
 
-      {/* 3 Sub-Menus */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
-        {[
-          { id: 'register', label: 'รายการสินทรัพย์ (Asset Register)', icon: Landmark },
-          { id: 'depreciation', label: 'บันทึกค่าเสื่อมราคา', icon: Calculator },
-          { id: 'categories', label: 'ตั้งค่าหมวดหมู่สินทรัพย์', icon: Settings2 },
-        ].map((tab) => {
-          const Icon = tab.icon
-          return (
+          {activeSubMenu === 'categories' && (
             <button
-              key={tab.id}
               type="button"
-              onClick={() => setActiveSubMenu(tab.id)}
-              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold border transition cursor-pointer ${
-                activeSubMenu === tab.id
-                  ? 'bg-[#1E88E5] text-white border-[#1E88E5] shadow-2xs'
-                  : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
-              }`}
+              onClick={() => openCategoryModal(null)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition cursor-pointer"
             >
-              <Icon className="h-4 w-4" />
-              <span>{tab.label}</span>
+              <Plus className="h-4 w-4" />
+              <span>เพิ่มหมวดหมู่สินทรัพย์</span>
             </button>
-          )
-        })}
+          )}
+        </div>
+
+        {/* Formal 3-Submodule Navigation Bar */}
+        <div className="px-5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 flex flex-wrap gap-1">
+          {[
+            { id: 'register', label: 'รายการสินทรัพย์ (Asset Register)', icon: Landmark, count: assets.length },
+            { id: 'depreciation', label: 'บันทึกค่าเสื่อมราคา', icon: Calculator, count: postings.length },
+            { id: 'categories', label: 'ตั้งค่าหมวดหมู่สินทรัพย์', icon: Settings2, count: categories.length },
+          ].map((tab) => {
+            const Icon = tab.icon
+            const isActive = activeSubMenu === tab.id
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveSubMenu(tab.id)}
+                className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition cursor-pointer ${
+                  isActive
+                    ? 'border-[#1E88E5] text-[#1E88E5] bg-white dark:bg-slate-900'
+                    : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 hover:bg-white/60'
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                <span>{tab.label}</span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                    isActive
+                      ? 'bg-[#E3F2FD] text-[#1E88E5]'
+                      : 'bg-slate-200/80 text-slate-600'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            )
+          })}
+        </div>
       </div>
 
       {/* ==================================================================== */}
@@ -681,6 +725,28 @@ export default function AssetManagementPage() {
       {/* ==================================================================== */}
       {activeSubMenu === 'register' && (
         <div className="space-y-4">
+          {/* Formal Summary KPI Strip */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5 shadow-sm">
+              <div className="text-[11px] font-semibold text-slate-500">สินทรัพย์ในทะเบียน</div>
+              <div className="mt-1 text-xl font-bold tabular-nums text-slate-900 dark:text-white">
+                {filteredAssets.length} <span className="text-xs font-normal text-slate-500">รายการ</span>
+              </div>
+            </div>
+            <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5 shadow-sm">
+              <div className="text-[11px] font-semibold text-slate-500">ราคาซื้อรวม (Cost)</div>
+              <div className="mt-1 text-xl font-bold tabular-nums text-slate-900 dark:text-white">
+                {baht(totalPurchaseCost)} <span className="text-xs font-normal text-slate-500">บาท</span>
+              </div>
+            </div>
+            <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5 shadow-sm">
+              <div className="text-[11px] font-semibold text-slate-500">มูลค่าทางบัญชีสุทธิ (NBV)</div>
+              <div className="mt-1 text-xl font-bold tabular-nums text-[#1E88E5]">
+                {baht(deprTotals.nbv)} <span className="text-xs font-normal text-slate-500">บาท</span>
+              </div>
+            </div>
+          </div>
+
           {/* Top Toolbar */}
           <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex flex-wrap items-center gap-2">
@@ -900,31 +966,9 @@ export default function AssetManagementPage() {
                   deprTab === 'history' ? 'bg-[#1E88E5] text-white' : 'text-slate-600 hover:bg-slate-50'
                 }`}
               >
-                บันทึกบัญชีค่าเสื่อมราคา ({postings.length})
+                ประวัติการลงบัญชีค่าเสื่อมราคา ({postings.length})
               </button>
             </div>
-
-            {deprTab === 'calculate' && (
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <button
-                  type="button"
-                  onClick={() => exportToCSV(`Depreciation_${periodStart}_${periodEnd}`, buildDepreciationCsvRows(depreciationRows, periodStart, periodEnd))}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 font-semibold text-slate-700 cursor-pointer"
-                >
-                  <Download className="h-4 w-4 text-[#68B92E]" />
-                  <span>ดาวน์โหลดเป็น Excel</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={postingDepr || isPeriodLocked}
-                  onClick={handlePostDepreciationGL}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E88E5] hover:bg-[#0D47A1] px-4 py-2 font-bold text-white shadow-2xs cursor-pointer disabled:opacity-50"
-                >
-                  {isPeriodLocked ? <Lock className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
-                  <span>{isPeriodLocked ? 'งวดนี้ลงบัญชีแล้ว' : postingDepr ? 'กำลังลงบัญชี...' : 'บันทึกบัญชีค่าเสื่อมราคา'}</span>
-                </button>
-              </div>
-            )}
           </div>
 
           {deprTab === 'calculate' ? (
