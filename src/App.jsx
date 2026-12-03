@@ -43,6 +43,8 @@ import InternalExpensesPage from './pages/accounting/InternalExpensesPage'
 import WithholdingTaxPage from './pages/accounting/WithholdingTaxPage'
 import PaymentPreparationPage from './pages/accounting/PaymentPreparationPage'
 import AssetManagementPage from './pages/accounting/AssetManagementPage'
+import ExpenseLayout from './pages/expenses/ExpenseLayout'
+import ExpenseModuleDashboardPage from './pages/expenses/ExpenseModuleDashboardPage'
 import TaxReportsPage from './pages/accounting/TaxReportsPage'
 import ChartOfAccountsPage from './pages/accounting/ChartOfAccountsPage'
 import HRDashboard from './pages/hr/HRDashboard'
@@ -106,6 +108,13 @@ export default function App() {
           <Route path="issues" element={<IssueList />} />
           <Route path="adjust" element={<ProtectedRoute roles={['store', 'admin']}><AdjustStock /></ProtectedRoute>} />
           <Route path="items" element={<ItemsMaster />} />
+        </Route>
+        <Route path="expenses" element={guard('/expenses', <ExpenseLayout />)}>
+          <Route index element={<ExpenseModuleDashboardPage />} />
+          <Route path="list" element={<ExpensesPage />} />
+          <Route path="withholding-tax" element={<WithholdingTaxPage />} />
+          <Route path="payment-prep" element={<PaymentPreparationPage />} />
+          <Route path="assets" element={<AssetManagementPage />} />
         </Route>
         <Route path="accounting" element={guard('/accounting', <AccountingLayout />)}>
           <Route index element={<Navigate to="/accounting/journals" replace />} />

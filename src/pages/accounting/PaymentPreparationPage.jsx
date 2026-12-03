@@ -7,6 +7,7 @@ import { uploadFile } from '../../lib/files'
 import { EXPENSE_ACCOUNTS } from './ExpenseFormModal'
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
+import Pagination from '../../components/Pagination'
 import {
   PAY_STATUS_OPTIONS,
   generatePayDocNo,
@@ -29,6 +30,9 @@ import {
   Trash2,
   ShieldCheck,
   Search,
+  Paperclip,
+  FileText,
+  AlertTriangle,
 } from 'lucide-react'
 
 const CAPITAL_AND_DEBT_ACCOUNTS = [
@@ -54,6 +58,10 @@ export default function PaymentPreparationPage() {
   const [tableMissing, setTableMissing] = useState(false)
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [search, setSearch] = useState('')
+  const [currentPage, setCurrentPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
+  const [showAllTotals, setShowAllTotals] = useState(false)
+  const [selectedPayIds, setSelectedPayIds] = useState([])
 
   // Create Modal states
   const [showCreateModal, setShowCreateModal] = useState(false)
@@ -62,6 +70,7 @@ export default function PaymentPreparationPage() {
 
   const [payNo, setPayNo] = useState(() => generatePayDocNo(today))
   const [payDate, setPayDate] = useState(today)
+  const [dueDate, setDueDate] = useState(today)
   const [mode, setMode] = useState('bill_batch') // 'bill_batch' | 'direct_payment'
   const [batchScope, setBatchScope] = useState('single_vendor') // 'single_vendor' | 'multi_vendor'
   const [vendorId, setVendorId] = useState('')
@@ -511,26 +520,65 @@ export default function PaymentPreparationPage() {
         <table className="w-full text-left text-xs">
           <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600">
             <tr>
-              <th className="py-3 px-4">เลขที่ PAY</th>
-              <th className="py-3 px-3">วันที่</th>
+              <th className="py-3 px-3 w-9 text-center">
+                <input
+                  type="checkbox"
+                  checked={filteredPayDocs.length > 0 && filteredPayDocs.slice((currentPage - 1) * pageSize, currentPage * pageSize).every((r) => selectedPayIds.includes(r.id))}
+                  onChange={() => {
+                    const pageIds = filteredPayDocs.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((r) => r.id)
+                    const all = pageIds.length > 0 && pageIds.every((id) => selectedPayIds.includes(id))
+                    setSelectedPayIds((prev) => (all ? prev.filter((id) => !pageIds.includes(id)) : [...new Set([...prev, ...pageIds])]))
+                  }}
+                  className="h-3.5 w-3.5 rounded cursor-pointer"
+                />
+              </th>
+              <th className="py-3 px-2 text-center">ไฟล์</th>
+              <th className="py-3 px-3">ชำระก่อนวันที่</th>
+              <th className="py-3 px-3">เลขที่ PAY</th>
               <th className="py-3 px-3">ประเภท</th>
-              <th className="py-3 px-3 min-w-[180px]">ผู้รับเงิน / สาเหตุที่ขอ</th>
+              <th className="py-3 px-3 min-w-[180px]">ผู้จำหน่าย / สาเหตุที่ขอ</th>
               <th className="py-3 px-3">สายอนุมัติ</th>
-              <th className="py-3 px-3 text-right">ยอดโอนสุทธิ</th>
+              <th className="py-3 px-3 text-right">ยอดจ่ายสุทธิ</th>
               <th className="py-3 px-3 text-center">สถานะ</th>
               <th className="py-3 px-4 text-right">การจัดการ</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {loading ? (
-              <tr><td colSpan={8} className="py-8 text-center text-slate-400">กำลังโหลดข้อมูล...</td></tr>
+              <tr><td colSpan={10} className="py-8 text-center text-slate-400">กำลังโหลดข้อมูล...</td></tr>
             ) : filteredPayDocs.length === 0 ? (
-              <tr><td colSpan={8} className="py-8 text-center text-slate-400">ยังไม่มีรายการเตรียมจ่าย</td></tr>
+              <tr><td colSpan={10} className="py-8 text-center text-slate-400">ยังไม่มีรายการเตรียมจ่าย</td></tr>
             ) : (
-              filteredPayDocs.map((doc) => (
+              filteredPayDocs.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((doc) => {
+                const attachCount = Array.isArray(doc.attachments) ? doc.attachments.length : 0
+                return (
                 <tr key={doc.id} className="hover:bg-slate-50/70">
-                  <td className="py-3 px-4 font-mono font-bold text-[#1E88E5] whitespace-nowrap">{doc.pay_no}</td>
+                  <td className="py-3 px-3 text-center">
+                    <input
+                      type="checkbox"
+                      checked={selectedPayIds.includes(doc.id)}
+                      onChange={() => setSelectedPayIds((prev) => (prev.includes(doc.id) ? prev.filter((x) => x !== doc.id) : [...prev, doc.id]))}
+                      className="h-3.5 w-3.5 rounded cursor-pointer"
+                    />
+                  </td>
+                  <td className="py-3 px-2 text-center">
+                    {attachCount > 0 ? (
+                      <span className="inline-flex items-center gap-0.5 rounded bg-sky-50 border border-sky-200 px-1.5 py-0.5 text-[10px] font-bold text-sky-700">
+                        <Paperclip className="h-3 w-3" /> {attachCount}
+                      </span>
+                    ) : (
+                      <span className="inline-flex h-6 w-6 items-center justify-center rounded bg-slate-100 text-slate-300">
+                        <FileText className="h-3 w-3" />
+                      </span>
+                    )}
+                  </td>
                   <td className="py-3 px-3 font-mono text-slate-600 whitespace-nowrap">{doc.pay_date}</td>
+                  <td className="py-3 px-3 font-mono font-bold text-[#1E88E5] whitespace-nowrap">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className={`h-2 w-2 rounded-full ${doc.status === 'โอนจ่ายแล้ว' ? 'bg-[#68B92E]' : doc.status === 'อนุมัติแล้ว' ? 'bg-sky-500' : 'bg-slate-400'}`} />
+                      <span>{doc.pay_no}</span>
+                    </span>
+                  </td>
                   <td className="py-3 px-3 whitespace-nowrap">
                     <span className="rounded-full bg-slate-100 text-slate-700 px-2.5 py-0.5 text-[11px] font-semibold">
                       {doc.mode === 'direct_payment'
@@ -602,10 +650,41 @@ export default function PaymentPreparationPage() {
                     </div>
                   </td>
                 </tr>
-              ))
+                )
+              })
             )}
           </tbody>
         </table>
+
+        {!loading && filteredPayDocs.length > 0 && (
+          <div className="border-t border-slate-200 bg-white px-4 py-2.5 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex-1 min-w-[260px]">
+                <Pagination
+                  currentPage={currentPage}
+                  totalItems={filteredPayDocs.length}
+                  pageSize={pageSize}
+                  onPageChange={setCurrentPage}
+                  onPageSizeChange={(newSize) => { setPageSize(newSize); setCurrentPage(1) }}
+                  pageSizeOptions={[10, 20, 30, 50]}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAllTotals((v) => !v)}
+                className="rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 cursor-pointer shrink-0"
+              >
+                {showAllTotals ? 'ซ่อนยอดรวมทั้งหมด' : 'แสดงยอดรวมทั้งหมด'}
+              </button>
+            </div>
+            {showAllTotals && (
+              <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-2 flex flex-wrap justify-end gap-6 text-xs">
+                <div>จำนวนรายการ: <strong>{filteredPayDocs.length} รายการ</strong></div>
+                <div className="text-[#1E88E5]">ยอดจ่ายสุทธิรวมทั้งหมด: <strong className="tabular-nums">{baht(filteredPayDocs.reduce((s, d) => s + Number(d.net_amount || 0), 0))} บาท</strong></div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Create PAY Modal */}
@@ -686,6 +765,15 @@ export default function PaymentPreparationPage() {
                     value={payDate}
                     onChange={(e) => setPayDate(e.target.value)}
                     required
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">ชำระภายในวันที่ (Due Date)</label>
+                  <input
+                    type="date"
+                    value={dueDate}
+                    onChange={(e) => setDueDate(e.target.value)}
                     className="w-full rounded-lg border border-slate-300 px-3 py-2"
                   />
                 </div>
@@ -796,7 +884,11 @@ export default function PaymentPreparationPage() {
                 </div>
               ) : (
                 /* Mode 2: Direct Payment Lines */
-                <div className="space-y-2 rounded-xl border border-slate-200 p-4 bg-slate-50/50">
+                <div className="space-y-2.5 rounded-xl border border-slate-200 p-4 bg-slate-50/50">
+                  <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-900 flex items-center gap-2 font-medium">
+                    <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                    <span>ถ้าต้องการเปิดเอกสารที่มีภาษีมูลค่าเพิ่ม 7% กรุณาสร้างเอกสารค่าใช้จ่าย (EXP)</span>
+                  </div>
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-slate-800">รายการจ่ายตรง (ไม่มี VAT 7%)</span>
                     <button

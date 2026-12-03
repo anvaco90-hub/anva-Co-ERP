@@ -192,6 +192,8 @@ export default function ExpenseFormModal({
   const [whtEnabled, setWhtEnabled] = useState(Number(initialExpense?.wht_rate || 0) > 0)
   const [whtRate, setWhtRate] = useState(Number(initialExpense?.wht_rate || 0) || 3)
   const [isAsset, setIsAsset] = useState(Boolean(initialExpense?.is_asset))
+  const [notes, setNotes] = useState(initialExpense?.notes || '')
+  const [internalNotes, setInternalNotes] = useState('')
 
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -359,6 +361,7 @@ export default function ExpenseFormModal({
         is_asset: isAsset,
         doc_attachments: docAttachments,
         payment_attachments: paymentAttachments,
+        notes: [notes.trim(), internalNotes.trim() ? `[Internal: ${internalNotes.trim()}]` : ''].filter(Boolean).join(' ') || null,
         status: expStatus,
         accounting_status: accStatus,
       }
@@ -614,13 +617,21 @@ export default function ExpenseFormModal({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition cursor-pointer"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-4">
+            <div className="text-right hidden sm:block">
+              <div className="text-[11px] font-semibold text-slate-400">จำนวนเงินรวมทั้งสิ้น</div>
+              <div className="text-xl font-bold tabular-nums text-[#1E88E5]">
+                {baht(totals.totalAmount)} <span className="text-xs font-medium text-slate-500">{currency}</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition cursor-pointer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
         <form onSubmit={handleSubmit} className="overflow-y-auto p-5 sm:p-6 space-y-6">
@@ -700,7 +711,7 @@ export default function ExpenseFormModal({
                   ]}
                   size="md"
                 />
-                {!vendorId && (
+                {!vendorId ? (
                   <input
                     type="text"
                     placeholder="พิมพ์ชื่อผู้ขาย/ร้านค้า (ระบบจะตรวจ ภ.ง.ด.3 / ภ.ง.ด.53 ให้อัตโนมัติ)"
@@ -708,6 +719,12 @@ export default function ExpenseFormModal({
                     onChange={(e) => setVendorNameCustom(e.target.value)}
                     className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
                   />
+                ) : selectedVendor && (
+                  <div className="mt-2 rounded-lg bg-white border border-slate-200 px-3 py-1.5 text-[11px] text-slate-600 flex flex-wrap gap-x-3 gap-y-0.5">
+                    <span>เลขผู้เสียภาษี: <strong className="font-mono text-slate-800">{selectedVendor.tax_id || '-'}</strong></span>
+                    <span>สาขา: <strong>{selectedVendor.branch_code || '00000'}</strong></span>
+                    <span className="truncate max-w-full">ที่อยู่: {selectedVendor.address || '-'}</span>
+                  </div>
                 )}
               </div>
 
@@ -990,8 +1007,30 @@ export default function ExpenseFormModal({
 
           {/* Section 3: Totals + VAT + WHT */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            {/* Left: Tax Options (VAT & WHT) */}
+            {/* Left: Notes + Tax Options (VAT & WHT) */}
             <div className="lg:col-span-7 space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/50 p-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-2 border-b border-slate-200/80">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">หมายเหตุ (แสดงบนเอกสาร)</label>
+                  <textarea
+                    rows={2}
+                    placeholder="ระบุหมายเหตุสำหรับพิมพ์/แชร์..."
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">โน้ตภายในบริษัท (Internal Note)</label>
+                  <textarea
+                    rows={2}
+                    placeholder="บันทึกช่วยจำภายในทีม..."
+                    value={internalNotes}
+                    onChange={(e) => setInternalNotes(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+              </div>
               <div className="flex items-center justify-between gap-3">
                 <label className="flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
                   <input

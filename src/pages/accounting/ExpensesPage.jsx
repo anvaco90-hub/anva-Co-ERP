@@ -66,7 +66,9 @@ export default function ExpensesPage() {
   const [internalSubFilter, setInternalSubFilter] = useState('all') // 'all' | 'water' | 'electric' | 'repair' | 'internet' | 'other'
   const [selectedProject, setSelectedProject] = useState(initialProject || 'all')
   const [currentPage, setCurrentPage] = useState(1)
-  const [pageSize, setPageSize] = useState(15) // 10 | 15 | 30 | 50
+  const [pageSize, setPageSize] = useState(20) // 10 | 20 | 30 | 50
+  const [showAllTotals, setShowAllTotals] = useState(false)
+  const [showCreateMenu, setShowCreateMenu] = useState(false)
 
   // Modals & Bulk Actions
   const [showCreateModal, setShowCreateModal] = useState(initialAction === 'create')
@@ -115,6 +117,20 @@ export default function ExpensesPage() {
   useEffect(() => {
     loadData()
   }, [loadData])
+
+  // Keyboard shortcut Alt+N to open Create New Expense
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.altKey && (e.key === 'n' || e.key === 'N')) {
+        e.preventDefault()
+        setEditingExpense(null)
+        setCreateInternalMode(false)
+        setShowCreateModal(true)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   // คำนวณสรุปยอด KPIs
   const totalAmount = expenses.reduce((s, e) => s + Number(e.total_amount || 0), 0)
@@ -605,18 +621,68 @@ export default function ExpensesPage() {
             <Printer className="h-4 w-4" />
             <span>พิมพ์รายงาน (PDF)</span>
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setEditingExpense(null)
-              setCreateInternalMode(false)
-              setShowCreateModal(true)
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-700 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-sky-800 transition cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            <span>บันทึกค่าใช้จ่ายใหม่ (New EXP)</span>
-          </button>
+          <div className="relative">
+            <div className="inline-flex rounded-xl shadow-2xs overflow-hidden">
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingExpense(null)
+                  setCreateInternalMode(false)
+                  setShowCreateModal(true)
+                }}
+                className="inline-flex items-center gap-1.5 bg-[#68B92E] hover:bg-[#529622] px-4 py-2 text-xs font-semibold text-white transition cursor-pointer"
+                title="คีย์ลัด Alt+N"
+              >
+                <Plus className="h-4 w-4" />
+                <span>สร้างใหม่ (Alt+N)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCreateMenu((v) => !v)}
+                className="bg-[#529622] hover:bg-[#437b1b] px-2 py-2 text-white border-l border-white/20 text-xs cursor-pointer"
+                aria-label="เลือกประเภทเอกสารที่ต้องการสร้าง"
+              >
+                ▾
+              </button>
+            </div>
+            {showCreateMenu && (
+              <div className="absolute right-0 mt-1.5 w-56 rounded-xl border border-slate-200 bg-white shadow-xl py-1.5 z-30 text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowCreateMenu(false)
+                    setEditingExpense(null)
+                    setCreateInternalMode(false)
+                    setShowCreateModal(true)
+                  }}
+                  className="w-full text-left px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-800 cursor-pointer"
+                >
+                  เอกสารค่าใช้จ่าย (EXP)
+                </button>
+                <Link
+                  to="/expenses/payment-prep"
+                  onClick={() => setShowCreateMenu(false)}
+                  className="block px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-800"
+                >
+                  สร้างใบเตรียมจ่าย / ชำระหนี้ (PAY)
+                </Link>
+                <Link
+                  to="/expenses/withholding-tax"
+                  onClick={() => setShowCreateMenu(false)}
+                  className="block px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-800"
+                >
+                  หนังสือรับรองหัก ณ ที่จ่าย (WT)
+                </Link>
+                <Link
+                  to="/hr"
+                  onClick={() => setShowCreateMenu(false)}
+                  className="block px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-800"
+                >
+                  รายการเงินเดือน (Payroll)
+                </Link>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -931,7 +997,20 @@ export default function ExpensesPage() {
                         </div>
                       )}
                     </td>
-                    <td className="py-2.5 px-3 whitespace-nowrap text-steel-700 font-mono">{row.expense_date}</td>
+                    <td className="py-2.5 px-3 whitespace-nowrap text-steel-700 font-mono">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span
+                          className={`h-2 w-2 rounded-full shrink-0 ${
+                            row.status === 'จ่ายเงินแล้ว'
+                              ? 'bg-[#68B92E]'
+                              : row.status === 'รอชำระเงิน' || isReimbursable
+                                ? 'bg-amber-500'
+                                : 'bg-slate-400'
+                          }`}
+                        />
+                        <span>{row.expense_date}</span>
+                      </span>
+                    </td>
                     <td className="py-2.5 px-3 min-w-[180px]">
                       <div className="font-semibold text-ink line-clamp-1">{row.description}</div>
                       <div className="text-[11px] text-steel-500">
@@ -1076,20 +1155,39 @@ export default function ExpensesPage() {
           </tbody>
         </table>
 
-        {/* แถบเปลี่ยนหน้า (Pagination < 1 2 3 4 5 6 >) */}
+        {/* แถบเปลี่ยนหน้า + ปุ่มแสดงยอดรวมทั้งหมด */}
         {!loading && filteredExpenses.length > 0 && (
-          <div className="border-t border-steel-200 bg-white px-4 py-2.5">
-            <Pagination
-              currentPage={currentPage}
-              totalItems={filteredExpenses.length}
-              pageSize={pageSize}
-              onPageChange={setCurrentPage}
-              onPageSizeChange={(newSize) => {
-                setPageSize(newSize)
-                setCurrentPage(1)
-              }}
-              pageSizeOptions={[10, 15, 30, 50]}
-            />
+          <div className="border-t border-steel-200 bg-white px-4 py-2.5 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex-1 min-w-[260px]">
+                <Pagination
+                  currentPage={currentPage}
+                  totalItems={filteredExpenses.length}
+                  pageSize={pageSize}
+                  onPageChange={setCurrentPage}
+                  onPageSizeChange={(newSize) => {
+                    setPageSize(newSize)
+                    setCurrentPage(1)
+                  }}
+                  pageSizeOptions={[10, 20, 30, 50]}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAllTotals((v) => !v)}
+                className="rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 cursor-pointer shrink-0"
+              >
+                {showAllTotals ? 'ซ่อนยอดรวมทั้งหมด' : 'แสดงยอดรวมทั้งหมด'}
+              </button>
+            </div>
+            {showAllTotals && (
+              <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-end gap-6 text-xs">
+                <div>จำนวนรายการที่กรอง: <strong>{filteredExpenses.length} รายการ</strong></div>
+                <div>มูลค่าก่อน VAT: <strong className="tabular-nums">{baht(filteredExpenses.reduce((s, r) => s + Number(r.subtotal || 0), 0))} บ.</strong></div>
+                <div>VAT รวม: <strong className="tabular-nums">{baht(filteredExpenses.reduce((s, r) => s + Number(r.vat_amount || 0), 0))} บ.</strong></div>
+                <div className="text-[#1E88E5]">ยอดรวมสุทธิทั้งหมด: <strong className="tabular-nums text-sm">{baht(filteredExpenses.reduce((s, r) => s + Number(r.total_amount || 0), 0))} บาท</strong></div>
+              </div>
+            )}
           </div>
         )}
       </div>

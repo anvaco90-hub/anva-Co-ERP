@@ -1,0 +1,57 @@
+import { useState } from 'react'
+import { NavLink, Outlet } from 'react-router-dom'
+import {
+  LayoutDashboard,
+  Receipt,
+  Percent,
+  CreditCard,
+  Landmark,
+  Users,
+} from 'lucide-react'
+import { createDefaultAccountingDateFilter } from '../../lib/accountingDateFilter'
+
+const expenseNavItems = [
+  { to: '/expenses', label: 'แดชบอร์ดสรุปผล', icon: LayoutDashboard, end: true },
+  { to: '/expenses/list', label: 'ค่าใช้จ่าย (EXP)', icon: Receipt },
+  { to: '/expenses/withholding-tax', label: 'หัก ณ ที่จ่าย (WT)', icon: Percent },
+  { to: '/expenses/payment-prep', label: 'เตรียมจ่ายเงิน (PAY)', icon: CreditCard },
+  { to: '/expenses/assets', label: 'จัดการสินทรัพย์', icon: Landmark },
+  { to: '/contacts?role=vendor', label: 'ทะเบียนผู้จำหน่าย', icon: Users },
+]
+
+export default function ExpenseLayout() {
+  const [dateFilter, setDateFilter] = useState(createDefaultAccountingDateFilter)
+
+  return (
+    <div className="space-y-4 pb-12 text-slate-900 dark:text-slate-100">
+      {/* Top Sub-Navigation Bar for Expense Module */}
+      <div className="sticky top-[58px] z-30 rounded-xl border border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 px-3 py-2 shadow-2xs backdrop-blur-md">
+        <div className="flex items-center gap-1.5 overflow-x-auto">
+          {expenseNavItems.map((item) => {
+            const Icon = item.icon
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={Boolean(item.end)}
+                className={({ isActive }) => `
+                  inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap border transition cursor-pointer
+                  ${
+                    isActive
+                      ? 'bg-[#1E88E5] text-white border-[#1E88E5] font-semibold shadow-2xs'
+                      : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-[#1E88E5]/60 hover:bg-[#E3F2FD]/50 dark:hover:bg-slate-800'
+                  }
+                `}
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0" />
+                <span>{item.label}</span>
+              </NavLink>
+            )
+          })}
+        </div>
+      </div>
+
+      <Outlet context={{ dateFilter, setDateFilter }} />
+    </div>
+  )
+}
