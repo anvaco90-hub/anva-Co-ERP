@@ -8,6 +8,7 @@ import { EXPENSE_ACCOUNTS } from './ExpenseFormModal'
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
 import Pagination from '../../components/Pagination'
+import RowActionMenu from '../../components/common/RowActionMenu'
 import {
   PAY_STATUS_OPTIONS,
   generatePayDocNo,
@@ -600,43 +601,32 @@ export default function PaymentPreparationPage() {
                     </span>
                   </td>
                   <td className="py-3 px-4 text-right whitespace-nowrap">
-                    <div className="inline-flex items-center gap-1.5">
-                      {doc.status === 'รอดำเนินการ' && (
-                        <button
-                          type="button"
-                          onClick={() => handleApprovePay(doc)}
-                          className="rounded-lg bg-sky-600 hover:bg-sky-700 text-white px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
-                        >
-                          อนุมัติ
-                        </button>
-                      )}
-                      {doc.status === 'อนุมัติแล้ว' && (
-                        <button
-                          type="button"
-                          onClick={() => handleMarkPaid(doc)}
-                          className="rounded-lg bg-[#68B92E] hover:bg-[#529622] text-white px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
-                        >
-                          โอนจ่ายแล้ว
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => handleExportExcel(doc)}
-                        className="rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 px-2 py-1 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
-                        title="ดาวน์โหลดไฟล์โอนเงิน Excel/CSV"
-                      >
-                        <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
-                        <span>Excel</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handlePrintPayVoucher(doc)}
-                        className="rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 p-1.5 cursor-pointer"
-                        title="พิมพ์ใบเตรียมจ่าย"
-                      >
-                        <Printer className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
+                    <RowActionMenu
+                      actions={[
+                        {
+                          label: 'อนุมัติใบเตรียมจ่าย',
+                          icon: CheckCircle2,
+                          hidden: doc.status !== 'รอดำเนินการ',
+                          onClick: () => handleApprovePay(doc),
+                        },
+                        {
+                          label: 'ยืนยันโอนจ่ายแล้ว',
+                          icon: Send,
+                          hidden: doc.status !== 'อนุมัติแล้ว',
+                          onClick: () => handleMarkPaid(doc),
+                        },
+                        {
+                          label: 'ดาวน์โหลด Excel โอนเงิน',
+                          icon: FileSpreadsheet,
+                          onClick: () => handleExportExcel(doc),
+                        },
+                        {
+                          label: 'พิมพ์ใบเตรียมจ่าย (PDF)',
+                          icon: Printer,
+                          onClick: () => handlePrintPayVoucher(doc),
+                        },
+                      ]}
+                    />
                   </td>
                 </tr>
                 )

@@ -5,6 +5,7 @@ import { exportToCSV } from '../../lib/accounting'
 import { uploadFile } from '../../lib/files'
 import CurrencyInput from '../../components/CurrencyInput'
 import Pagination from '../../components/Pagination'
+import RowActionMenu from '../../components/common/RowActionMenu'
 import {
   DEFAULT_ASSET_CATEGORIES,
   generateAssetCode,
@@ -804,58 +805,41 @@ export default function AssetManagementPage() {
                             <option value="inactive">ชำรุด/ตัดจำหน่าย</option>
                           </select>
                         </td>
-                        <td className="py-2.5 px-4 text-right whitespace-nowrap relative">
-                          <div className="inline-flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => openEditAssetModal(a, false)}
-                              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 text-slate-600 cursor-pointer"
-                              title="แก้ไขสินทรัพย์"
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setOpenRowMenuId(openRowMenuId === a.id ? null : a.id)}
-                              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 text-slate-600 cursor-pointer"
-                            >
-                              <MoreHorizontal className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                          {openRowMenuId === a.id && (
-                            <div className="absolute right-4 mt-1 w-40 rounded-xl border border-slate-200 bg-white shadow-xl py-1 z-30 text-left text-xs">
-                              <button
-                                type="button"
-                                onClick={() => { setOpenRowMenuId(null); openEditAssetModal(a, true) }}
-                                className="w-full px-3 py-1.5 hover:bg-slate-50 flex items-center gap-2 text-slate-700 cursor-pointer"
-                              >
-                                <Copy className="h-3.5 w-3.5" /> ทำสำเนา
-                              </button>
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  setOpenRowMenuId(null)
+                        <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                          <RowActionMenu
+                            actions={[
+                              {
+                                label: 'แก้ไขสินทรัพย์',
+                                icon: Pencil,
+                                onClick: () => openEditAssetModal(a, false),
+                              },
+                              {
+                                label: 'ทำสำเนา',
+                                icon: Copy,
+                                onClick: () => openEditAssetModal(a, true),
+                              },
+                              {
+                                label: 'จำหน่ายสินทรัพย์',
+                                icon: Ban,
+                                warning: true,
+                                hidden: a.status === 'disposed',
+                                onClick: async () => {
                                   await supabase.from('company_assets').update({ status: 'disposed' }).eq('id', a.id)
                                   await loadData()
-                                }}
-                                className="w-full px-3 py-1.5 hover:bg-slate-50 flex items-center gap-2 text-amber-700 cursor-pointer"
-                              >
-                                <Ban className="h-3.5 w-3.5" /> จำหน่ายสินทรัพย์
-                              </button>
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  setOpenRowMenuId(null)
+                                },
+                              },
+                              {
+                                label: 'ลบรายการ',
+                                icon: Trash2,
+                                danger: true,
+                                onClick: async () => {
                                   if (!window.confirm(`ยืนยันลบสินทรัพย์ ${a.asset_code}?`)) return
                                   await supabase.from('company_assets').delete().eq('id', a.id)
                                   await loadData()
-                                }}
-                                className="w-full px-3 py-1.5 hover:bg-rose-50 flex items-center gap-2 text-rose-600 cursor-pointer"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" /> ลบรายการ
-                              </button>
-                            </div>
-                          )}
+                                },
+                              },
+                            ]}
+                          />
                         </td>
                       </tr>
                     )

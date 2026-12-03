@@ -6,6 +6,7 @@ import { thaiBahtText, formatThaiDate, exportRDPrepWHT } from '../../lib/account
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
 import Pagination from '../../components/Pagination'
+import RowActionMenu from '../../components/common/RowActionMenu'
 import {
   WHT_INCOME_TYPES,
   generateWtDocNo,
@@ -590,25 +591,32 @@ export default function WithholdingTaxPage() {
                       </select>
                     </td>
                     <td className="py-3 px-4 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handlePrint50Tawi(row, true)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-[#E3F2FD] hover:bg-[#1E88E5] text-[#1E88E5] hover:text-white px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer"
-                          title="พิมพ์หนังสือรับรอง 50 ทวิ (PDF)"
-                        >
-                          <Printer className="h-3.5 w-3.5" />
-                          <span>50 ทวิ</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handlePrint50Tawi(row, false)}
-                          className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-600 dark:text-slate-300 px-2 py-1.5 text-[11px] font-semibold cursor-pointer"
-                          title="พิมพ์แบบไม่ประทับตรา"
-                        >
-                          ไม่ใส่ตรา
-                        </button>
-                      </div>
+                      <RowActionMenu
+                        actions={[
+                          {
+                            label: 'พิมพ์ 50 ทวิ (มีตราประทับ)',
+                            icon: Printer,
+                            onClick: () => handlePrint50Tawi(row, true),
+                          },
+                          {
+                            label: 'พิมพ์ 50 ทวิ (ไม่ใส่ตรา)',
+                            icon: Printer,
+                            onClick: () => handlePrint50Tawi(row, false),
+                          },
+                          {
+                            label: 'รีเซ็ต (รอยื่นภาษี)',
+                            warning: true,
+                            hidden: row.status === 'รอยื่นภาษี',
+                            onClick: () => handleStatusChange(row, '__RESET__'),
+                          },
+                          {
+                            label: 'ยกเลิกเอกสาร',
+                            danger: true,
+                            hidden: row.status === 'ยกเลิก',
+                            onClick: () => handleStatusChange(row, 'ยกเลิก'),
+                          },
+                        ]}
+                      />
                     </td>
                   </tr>
                 )
