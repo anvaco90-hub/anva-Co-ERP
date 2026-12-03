@@ -33,7 +33,11 @@ import {
   Paperclip,
   Upload,
   Download,
+  Pencil,
+  Trash2,
+  FileSpreadsheet,
 } from 'lucide-react'
+import { EXPENSE_STATUS_OPTIONS } from '../../lib/expenseFormUtils'
 
 export default function ExpensesPage() {
   const outletCtx = useOutletContext() || {}
@@ -56,18 +60,25 @@ export default function ExpensesPage() {
   const [docViewMode, setDocViewMode] = useState('business') // 'business' | 'accounting'
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState(
-    ['all', 'pending_reimburse', 'paid', 'pending'].includes(initialStatus) ? initialStatus : 'all'
-  ) // 'all' | 'pending_reimburse' | 'paid' | 'pending'
+    ['all', 'pending_reimburse', 'waiting_payment', 'paid', 'pending'].includes(initialStatus) ? initialStatus : 'all'
+  ) // 'all' | 'pending_reimburse' | 'waiting_payment' | 'paid' | 'pending'
   const [expenseScopeFilter, setExpenseScopeFilter] = useState('all') // 'all' | 'internal' | 'project'
   const [internalSubFilter, setInternalSubFilter] = useState('all') // 'all' | 'water' | 'electric' | 'repair' | 'internet' | 'other'
   const [selectedProject, setSelectedProject] = useState(initialProject || 'all')
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(15) // 10 | 15 | 30 | 50
 
-  // Modals
+  // Modals & Bulk Actions
   const [showCreateModal, setShowCreateModal] = useState(initialAction === 'create')
+  const [editingExpense, setEditingExpense] = useState(null)
   const [createInternalMode, setCreateInternalMode] = useState(false)
   const [selectedExpenseDetail, setSelectedExpenseDetail] = useState(null)
+  const [selectedIds, setSelectedIds] = useState([])
+  const [bulkStatus, setBulkStatus] = useState('จ่ายเงินแล้ว')
+  const [bulkBusy, setBulkBusy] = useState(false)
+  const [showImportModal, setShowImportModal] = useState(false)
+  const [importCsvText, setImportCsvText] = useState('วันที่(YYYY-MM-DD),รายละเอียด,หมวดหมู่บัญชี,ยอดก่อนVAT,VAT(0หรือ7)\n2026-12-03,ค่าวัสดุสิ้นเปลืองหน้างาน,5110-01,2500,7')
+  const [importing, setImporting] = useState(false)
   const [reimburseTarget, setReimburseTarget] = useState(null)
   const [reimburseBank, setReimburseBank] = useState('1110-02')
   const [reimburseDate, setReimburseDate] = useState(new Date().toISOString().slice(0, 10))
@@ -274,6 +285,8 @@ export default function ExpensesPage() {
 
     if (statusFilter === 'pending_reimburse') {
       if (e.status !== 'รอคืนเงินสำรองจ่าย' && e.reimbursement_status !== 'รอคืนเงินสำรองจ่าย') return false
+    } else if (statusFilter === 'waiting_payment') {
+      if (e.status !== 'รอชำระเงิน') return false
     } else if (statusFilter === 'paid') {
       if (e.status !== 'จ่ายเงินแล้ว') return false
     } else if (statusFilter === 'pending') {
@@ -455,6 +468,115 @@ export default function ExpensesPage() {
     return filteredExpenses.slice(start, start + pageSize)
   }, [filteredExpenses, currentPage, pageSize])
 
+  // Inline Status Change (Dropdown ในตาราง)
+  const handleInlineStatusChange = async (row, newStatus) => {
+    const accStatus = newStatus === 'จ่ายเงินแล้ว' ? 'อนุมัติแล้ว' : newStatus === 'ยกเลิก' ? 'ยกเลิก' : 'รอดำเนินการ'
+    const { error: upErr } = await supabase
+      .from('expenses')
+      .update({ status: newStatus, accounting_status: accStatus, updated_at: new Date().toISOString() })
+      .eq('id', row.id)
+    if (!upErr) {
+      setExpenses((prev) =>
+        prev.map((e) => (e.id === row.id ? { ...e, status: newStatus, accounting_status: accStatus } : e))
+      )
+    }
+  }
+
+  // Bulk Actions
+  const toggleSelectAllPage = () => {
+    const pageIds = paginatedExpenses.map((r) => r.id)
+    const allSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id))
+    if (allSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !pageIds.includes(id)))
+    } else {
+      setSelectedIds((prev) => [...new Set([...prev, ...pageIds])])
+    }
+  }
+
+  const toggleSelectRow = (id) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  }
+
+  const handleBulkStatusUpdate = async () => {
+    if (selectedIds.length === 0) return
+    setBulkBusy(true)
+    try {
+      const accStatus = bulkStatus === 'จ่ายเงินแล้ว' ? 'อนุมัติแล้ว' : bulkStatus === 'ยกเลิก' ? 'ยกเลิก' : 'รอดำเนินการ'
+      await supabase
+        .from('expenses')
+        .update({ status: bulkStatus, accounting_status: accStatus, updated_at: new Date().toISOString() })
+        .in('id', selectedIds)
+      setSelectedIds([])
+      await loadData()
+    } finally {
+      setBulkBusy(false)
+    }
+  }
+
+  const handleBulkCancel = async () => {
+    if (selectedIds.length === 0) return
+    if (!window.confirm(`ยืนยันยกเลิกรายการที่เลือกจำนวน ${selectedIds.length} รายการ?`)) return
+    setBulkBusy(true)
+    try {
+      await supabase
+        .from('expenses')
+        .update({ status: 'ยกเลิก', accounting_status: 'ยกเลิก', updated_at: new Date().toISOString() })
+        .in('id', selectedIds)
+      setSelectedIds([])
+      await loadData()
+    } finally {
+      setBulkBusy(false)
+    }
+  }
+
+  // Import Bills & Receipts (CSV)
+  const handleImportBills = async (e) => {
+    e.preventDefault()
+    const lines = importCsvText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean)
+    if (lines.length === 0) return
+    const dataLines = lines[0].includes('วันที่') || lines[0].toLowerCase().includes('date') ? lines.slice(1) : lines
+    if (dataLines.length === 0) return
+
+    setImporting(true)
+    try {
+      const rows = dataLines.map((line, idx) => {
+        const [dateRaw, descRaw, accRaw, subRaw, vatRaw] = line.split(',').map((c) => c?.trim() || '')
+        const expDate = /^\d{4}-\d{2}-\d{2}$/.test(dateRaw) ? dateRaw : new Date().toISOString().slice(0, 10)
+        const subtotal = Math.max(0, Number(subRaw) || 0)
+        const vatRate = Number(vatRaw) === 7 ? 7 : 0
+        const vatAmount = Math.round(subtotal * (vatRate / 100) * 100) / 100
+        const totalAmount = Math.round((subtotal + vatAmount) * 100) / 100
+        const docNo = `EXP${expDate.replace(/-/g, '').slice(0, 6)}${Math.floor(1000 + Math.random() * 9000) + idx}`
+        return {
+          expense_no: docNo,
+          expense_date: expDate,
+          due_date: expDate,
+          description: descRaw || 'นำเข้าจากบิล/ใบเสร็จ',
+          account_code: accRaw || '5110-01',
+          subtotal,
+          vat_rate: vatRate,
+          vat_amount: vatAmount,
+          wht_rate: 0,
+          wht_amount: 0,
+          total_amount: totalAmount,
+          status: 'รอชำระเงิน',
+          accounting_status: 'รอดำเนินการ',
+        }
+      })
+      const { error: insErr } = await supabase.from('expenses').insert(rows)
+      if (insErr) throw insErr
+      setShowImportModal(false)
+      await loadData()
+    } catch (err) {
+      alert(err.message || 'นำเข้าข้อมูลไม่สำเร็จ')
+    } finally {
+      setImporting(false)
+    }
+  }
+
   return (
     <div className="space-y-4">
       {/* Header */}
@@ -468,6 +590,14 @@ export default function ExpensesPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={() => setShowImportModal(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 shadow-2xs transition cursor-pointer"
+          >
+            <FileSpreadsheet className="h-4 w-4 text-[#1E88E5]" />
+            <span>นำเข้าบิลและใบเสร็จ</span>
+          </button>
+          <button
+            type="button"
             onClick={handlePrintExpensesReport}
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 shadow-2xs transition cursor-pointer"
             title="พิมพ์รายงานค่าใช้จ่ายตามตัวกรองปัจจุบัน"
@@ -478,6 +608,7 @@ export default function ExpensesPage() {
           <button
             type="button"
             onClick={() => {
+              setEditingExpense(null)
               setCreateInternalMode(false)
               setShowCreateModal(true)
             }}
@@ -563,9 +694,10 @@ export default function ExpensesPage() {
           <div className="flex flex-wrap items-center gap-1.5">
             {[
               { id: 'all', label: 'ทั้งหมด', activeCls: 'bg-sky-700 text-white border-sky-800 shadow-sm font-bold ring-2 ring-sky-500/20', inactiveCls: 'border-steel-300 bg-white text-steel-700 hover:border-sky-400 hover:text-sky-800' },
+              { id: 'pending', label: 'รอดำเนินการ', activeCls: 'bg-amber-500 text-white border-amber-600 shadow-sm font-bold ring-2 ring-amber-500/20', inactiveCls: 'border-amber-300/80 bg-amber-50/70 text-amber-800 hover:bg-amber-100' },
+              { id: 'waiting_payment', label: 'รอชำระเงิน', activeCls: 'bg-orange-500 text-white border-orange-600 shadow-sm font-bold ring-2 ring-orange-500/20', inactiveCls: 'border-orange-300/80 bg-orange-50/70 text-orange-800 hover:bg-orange-100' },
               { id: 'pending_reimburse', label: `รอคืนเงินสำรองจ่าย (${pendingReimburseItems.length})`, activeCls: 'bg-amber-500 text-white border-amber-600 shadow-sm font-bold ring-2 ring-amber-500/20', inactiveCls: 'border-amber-300/80 bg-amber-50/70 text-amber-800 hover:bg-amber-100' },
               { id: 'paid', label: 'จ่ายเงินแล้ว', activeCls: 'bg-emerald-600 text-white border-emerald-700 shadow-sm font-bold ring-2 ring-emerald-500/20', inactiveCls: 'border-emerald-300/80 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100' },
-              { id: 'pending', label: 'รอดำเนินการ', activeCls: 'bg-amber-500 text-white border-amber-600 shadow-sm font-bold ring-2 ring-amber-500/20', inactiveCls: 'border-amber-300/80 bg-amber-50/70 text-amber-800 hover:bg-amber-100' },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -676,11 +808,65 @@ export default function ExpensesPage() {
         </div>
       </div>
 
+      {/* Bulk Actions Bar */}
+      {selectedIds.length > 0 && (
+        <div className="rounded-xl border border-sky-200 bg-sky-50/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="font-bold text-sky-900">
+            เลือกอยู่ {selectedIds.length} รายการ
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={bulkStatus}
+              onChange={(e) => setBulkStatus(e.target.value)}
+              className="rounded-lg border border-sky-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700"
+            >
+              {EXPENSE_STATUS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={handleBulkStatusUpdate}
+              className="rounded-lg bg-sky-700 hover:bg-sky-800 text-white px-3 py-1 font-semibold cursor-pointer disabled:opacity-50"
+            >
+              เปลี่ยนสถานะทั้งหมด
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={handleBulkCancel}
+              className="rounded-lg border border-rose-300 bg-white hover:bg-rose-50 text-rose-700 px-3 py-1 font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>ยกเลิกรายการ</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedIds([])}
+              className="text-slate-500 hover:underline px-2 cursor-pointer"
+            >
+              ล้างการเลือก
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Expenses Table */}
       <div className="overflow-x-auto rounded-xl border border-steel-200 bg-white shadow-sm">
         <table className="table-auto w-full text-left text-xs text-steel-600">
           <thead>
             <tr className="border-b border-steel-200 bg-steel-50/80 text-left text-steel-700 font-bold text-[11px]">
+              <th className="py-2.5 px-3 w-9 text-center">
+                <input
+                  type="checkbox"
+                  checked={paginatedExpenses.length > 0 && paginatedExpenses.every((r) => selectedIds.includes(r.id))}
+                  onChange={toggleSelectAllPage}
+                  className="h-3.5 w-3.5 rounded cursor-pointer"
+                  aria-label="เลือกทั้งหมดในหน้านี้"
+                />
+              </th>
+              <th className="py-2.5 px-2 whitespace-nowrap text-center">สลิป/ไฟล์</th>
               <th className="py-2.5 px-3.5 whitespace-nowrap">เลขที่เอกสาร</th>
               <th className="py-2.5 px-3 whitespace-nowrap">วันที่</th>
               <th className="py-2.5 px-3 min-w-[180px]">รายละเอียด / คู่ค้า</th>
@@ -695,17 +881,20 @@ export default function ExpensesPage() {
           <tbody className="divide-y divide-steel-100">
             {loading ? (
               <tr>
-                <td colSpan={9} className="py-8 text-center text-steel-400">กำลังโหลดรายการค่าใช้จ่าย...</td>
+                <td colSpan={11} className="py-8 text-center text-steel-400">กำลังโหลดรายการค่าใช้จ่าย...</td>
               </tr>
             ) : filteredExpenses.length === 0 ? (
               <tr>
-                <td colSpan={9} className="py-8 text-center text-steel-400">ไม่พบรายการค่าใช้จ่ายตามเงื่อนไขที่เลือก</td>
+                <td colSpan={11} className="py-8 text-center text-steel-400">ไม่พบรายการค่าใช้จ่ายตามเงื่อนไขที่เลือก</td>
               </tr>
             ) : (
               paginatedExpenses.map((row) => {
                 const isReimbursable = row.status === 'รอคืนเงินสำรองจ่าย' || row.reimbursement_status === 'รอคืนเงินสำรองจ่าย'
                 const isAdvance = row.payment_source === 'advance_payment'
                 const netAmount = Number(row.total_amount) - Number(row.wht_amount || 0)
+                const attachCount =
+                  (Array.isArray(row.doc_attachments) ? row.doc_attachments.length : 0) +
+                  (Array.isArray(row.payment_attachments) ? row.payment_attachments.length : 0)
 
                 return (
                   <tr
@@ -714,6 +903,26 @@ export default function ExpensesPage() {
                     className="hover:bg-sky-50/60 dark:hover:bg-slate-800/80 transition cursor-pointer group"
                     title="คลิกเพื่อดูรายละเอียดค่าใช้จ่ายทั้งหมด"
                   >
+                    <td className="py-2.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(row.id)}
+                        onChange={() => toggleSelectRow(row.id)}
+                        className="h-3.5 w-3.5 rounded cursor-pointer"
+                      />
+                    </td>
+                    <td className="py-2.5 px-2 text-center whitespace-nowrap">
+                      {attachCount > 0 || row.reimbursement_slip_url ? (
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-sky-50 border border-sky-200 px-2 py-1 text-[10px] font-bold text-sky-700">
+                          <Paperclip className="h-3 w-3" />
+                          {attachCount || 1}
+                        </span>
+                      ) : (
+                        <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-300">
+                          <FileText className="h-3.5 w-3.5" />
+                        </span>
+                      )}
+                    </td>
                     <td className="py-2.5 px-3.5 font-mono font-bold text-sky-800 whitespace-nowrap">
                       <div>{row.expense_no}</div>
                       {row.vendor_tax_invoice_no && (
@@ -776,21 +985,27 @@ export default function ExpensesPage() {
                       )}
                     </td>
 
-                    {/* Badge 1: Business Status */}
-                    <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                      {row.status === 'จ่ายเงินแล้ว' ? (
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                          จ่ายเงินแล้ว
-                        </span>
-                      ) : row.status === 'รอคืนเงินสำรองจ่าย' ? (
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300 animate-pulse">
-                          รอคืนเงินสำรองจ่าย
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-steel-100 text-steel-700 border border-steel-200">
-                          รอดำเนินการ
-                        </span>
-                      )}
+                    {/* Badge 1: Inline Status Dropdown */}
+                    <td className="py-2.5 px-3 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                      <select
+                        value={row.status || 'รอดำเนินการ'}
+                        onChange={(e) => handleInlineStatusChange(row, e.target.value)}
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold border cursor-pointer outline-none ${
+                          row.status === 'จ่ายเงินแล้ว'
+                            ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                            : row.status === 'รอชำระเงิน'
+                              ? 'bg-orange-100 text-orange-900 border-orange-300'
+                              : row.status === 'รอคืนเงินสำรองจ่าย'
+                                ? 'bg-amber-100 text-amber-900 border-amber-300'
+                                : row.status === 'ยกเลิก'
+                                  ? 'bg-rose-100 text-rose-800 border-rose-300'
+                                  : 'bg-steel-100 text-steel-700 border-steel-200'
+                        }`}
+                      >
+                        {EXPENSE_STATUS_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>{opt.label}</option>
+                        ))}
+                      </select>
                     </td>
 
                     {/* Badge 2: Accounting Status */}
@@ -813,6 +1028,19 @@ export default function ExpensesPage() {
                     {/* Actions */}
                     <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setEditingExpense(row)
+                            setShowCreateModal(true)
+                          }}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-amber-50 hover:text-amber-600 hover:border-amber-200 transition cursor-pointer"
+                          title="แก้ไขค่าใช้จ่าย"
+                          aria-label="แก้ไขค่าใช้จ่าย"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
                         <button
                           type="button"
                           onClick={(e) => {
@@ -866,18 +1094,56 @@ export default function ExpensesPage() {
         )}
       </div>
 
-      {/* Modal บันทึกค่าใช้จ่ายใหม่ */}
+      {/* Modal บันทึก / แก้ไขค่าใช้จ่าย */}
       {showCreateModal && (
         <ExpenseFormModal
           isOpen={true}
           initialInternalMode={createInternalMode}
-          onClose={() => setShowCreateModal(false)}
+          initialExpense={editingExpense}
+          onClose={() => {
+            setShowCreateModal(false)
+            setEditingExpense(null)
+          }}
           onSuccess={() => {
             loadData()
           }}
           projects={projects}
           vendors={vendors}
         />
+      )}
+
+      {/* Modal นำเข้าบิลและใบเสร็จ (CSV Quick Import) */}
+      {showImportModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form onSubmit={handleImportBills} className="w-full max-w-xl rounded-2xl bg-white p-5 shadow-2xl border border-slate-200 space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <FileSpreadsheet className="h-5 w-5 text-[#1E88E5]" />
+                <div>
+                  <h3 className="font-bold text-slate-900 text-sm">นำเข้าบิลและใบเสร็จ (Import Bills)</h3>
+                  <p className="text-[11px] text-slate-500">วางข้อมูลรูปแบบ CSV: วันที่,รายละเอียด,รหัสบัญชี,ยอดก่อนVAT,VAT(0 หรือ 7)</p>
+                </div>
+              </div>
+              <button type="button" onClick={() => setShowImportModal(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <textarea
+              rows={7}
+              value={importCsvText}
+              onChange={(e) => setImportCsvText(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 p-3 font-mono text-xs"
+            />
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setShowImportModal(false)} className="rounded-lg border border-slate-200 px-3.5 py-1.5 font-semibold text-slate-600 cursor-pointer">
+                ยกเลิก
+              </button>
+              <button type="submit" disabled={importing} className="rounded-lg bg-[#68B92E] hover:bg-[#529622] px-4 py-1.5 font-bold text-white cursor-pointer disabled:opacity-50">
+                {importing ? 'กำลังนำเข้า...' : 'นำเข้ารายการ'}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       {/* Modal โอนเงินคืนสำรองจ่าย (Reimbursement Modal) */}

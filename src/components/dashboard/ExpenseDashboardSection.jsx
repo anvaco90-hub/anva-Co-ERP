@@ -249,7 +249,7 @@ export default function ExpenseDashboardSection({
                   </Link>
                   <div className="border-t border-slate-100 dark:border-slate-800 my-1" />
                   <Link
-                    to="/accounting/tax-reports?tab=wht"
+                    to="/accounting/withholding-tax"
                     onClick={() => setQuickMenuOpen(false)}
                     className="px-4 py-2.5 text-xs text-slate-700 dark:text-slate-200 hover:bg-[#E3F2FD] dark:hover:bg-slate-800 hover:text-[#1E88E5] flex items-center gap-2.5"
                   >
@@ -437,7 +437,7 @@ export default function ExpenseDashboardSection({
 
         {/* KPI 4 */}
         <Link
-          to="/accounting/tax-reports?tab=wht"
+          to="/accounting/withholding-tax"
           className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 p-4 hover:bg-white dark:hover:bg-slate-800/70 hover:border-purple-300 hover:shadow-sm transition flex flex-col justify-between group"
         >
           <div>

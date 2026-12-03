@@ -49,6 +49,11 @@ const accountingNavGroups = [
         icon: Wallet,
       },
       {
+        to: '/accounting/withholding-tax',
+        label: 'หัก ณ ที่จ่าย (WT)',
+        icon: Percent,
+      },
+      {
         to: '/accounting/tax-reports',
         label: 'ระบบภาษี',
         icon: Percent,

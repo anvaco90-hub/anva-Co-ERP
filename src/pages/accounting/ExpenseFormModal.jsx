@@ -415,17 +415,38 @@ export default function ExpenseFormModal({
         try {
           const wtNo = `WT${expenseDate.replace(/-/g, '').slice(0, 6)}${Math.floor(1000 + Math.random() * 9000)}`
           const d = new Date(`${expenseDate}T00:00:00`)
-          await supabase.from('tax_records').insert({
-            tax_type: 'wht',
+          const whtTaxType = whtFormCode === 'ภ.ง.ด.3' ? 'WHT_3' : 'WHT_53'
+          let wtPayload = {
+            tax_type: whtTaxType,
             tax_month: Number.isNaN(d.getTime()) ? new Date().getMonth() + 1 : d.getMonth() + 1,
             tax_year: Number.isNaN(d.getTime()) ? new Date().getFullYear() : d.getFullYear(),
             document_date: expenseDate,
             document_no: wtNo,
+            vendor_tax_invoice_no: vendorTaxInvoiceNo.trim() || expenseNo,
+            contact_id: selectedVendor?.contact_id || selectedVendor?.id || null,
             project_id: projectId || null,
             base_amount: totals.subtotal,
-            vat_amount: totals.whtAmount,
-            status: 'รอส่งกรมสรรพากร',
-          })
+            vat_amount: 0,
+            wht_rate: totals.whtRate,
+            wht_amount: totals.whtAmount,
+            status: 'รอยื่นภาษี',
+            income_type: primaryDescription,
+            recipient_name: effectiveVendorName || null,
+            recipient_tax_id: selectedVendor?.tax_id || null,
+            source_expense_id: expData.id,
+          }
+          for (let i = 0; i < 6; i++) {
+            const { error: wtInsErr } = await supabase.from('tax_records').insert(wtPayload)
+            if (!wtInsErr) break
+            const colMatch =
+              wtInsErr?.message?.match(/column "(.*?)" of relation "tax_records" does not exist/i) ||
+              wtInsErr?.message?.match(/Could not find the '(.*?)' column of 'tax_records'/i)
+            if (colMatch && colMatch[1]) {
+              delete wtPayload[colMatch[1]]
+              continue
+            }
+            break
+          }
         } catch (wtErr) {
           console.warn('Auto WHT record notice:', wtErr)
         }
