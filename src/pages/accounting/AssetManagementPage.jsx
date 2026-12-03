@@ -1081,12 +1081,13 @@ export default function AssetManagementPage() {
                 </div>
               )}
 
-              {/* Grouped Calculation Table (Expanded by Default) */}
+              {/* Clean Uniform White Depreciation Table */}
               <div className="overflow-x-auto rounded-2xl border border-slate-200/90 bg-white shadow-sm">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600 whitespace-nowrap">
+                <table className="w-full text-left text-xs border-collapse bg-white">
+                  <thead className="bg-white border-b border-slate-200 text-[11px] font-semibold text-slate-600 whitespace-nowrap">
                     <tr>
                       <th className="py-3 px-4">สินทรัพย์ / รหัส</th>
+                      <th className="py-3 px-2.5">หมวดหมู่</th>
                       <th className="py-3 px-2.5">เริ่มใช้งาน</th>
                       <th className="py-3 px-2.5 text-right">ราคาซื้อ</th>
                       <th className="py-3 px-2.5 text-right">ค่าเสื่อมยกมา</th>
@@ -1097,68 +1098,54 @@ export default function AssetManagementPage() {
                       <th className="py-3 px-4 text-right">บัญชีใหม่ (NBV)</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {groupedDepreciation.length === 0 ? (
+                  <tbody className="divide-y divide-slate-100 bg-white">
+                    {depreciationRows.length === 0 ? (
                       <tr>
-                        <td colSpan={9} className="py-10 text-center text-slate-400">
+                        <td colSpan={10} className="py-10 text-center text-slate-400">
                           ไม่มีรายการสินทรัพย์สำหรับคำนวณค่าเสื่อมราคา
                         </td>
                       </tr>
                     ) : (
-                      groupedDepreciation.map((grp) => {
-                        return [
-                          <tr
-                            key={`grp-${grp.category}`}
-                            className="bg-slate-50/80 font-semibold text-slate-700"
-                          >
-                            <td colSpan={9} className="py-2 px-4">
-                              <span className="inline-flex items-center gap-2">
-                                <span>{grp.category}</span>
-                                <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                                  {grp.rows.length} รายการ
-                                </span>
-                              </span>
-                            </td>
-                          </tr>,
-                          ...grp.rows.map(({ asset, calc }) => (
-                            <tr
-                              key={asset.id}
-                              onClick={() => setReportAsset(asset)}
-                              className="hover:bg-sky-50/60 cursor-pointer transition-colors"
-                              title="คลิกเพื่อดูรายงานรายละเอียดสินทรัพย์"
-                            >
-                              <td className="py-2.5 px-4">
-                                <div className="font-medium text-slate-800">{asset.asset_name}</div>
-                                <div className="text-[11px] font-mono font-bold text-[#1E88E5]">{asset.asset_code}</div>
-                              </td>
-                              <td className="py-2.5 px-2.5 font-mono text-slate-600 whitespace-nowrap">
-                                {formatThaiDateDMY(asset.start_use_date || asset.purchase_date)}
-                              </td>
-                              <td className="py-2.5 px-2.5 text-right tabular-nums whitespace-nowrap">{baht(calc.cost)}</td>
-                              <td className="py-2.5 px-2.5 text-right tabular-nums text-slate-500 whitespace-nowrap">
-                                {baht(calc.broughtForward)}
-                              </td>
-                              <td className="py-2.5 px-2.5 text-right tabular-nums whitespace-nowrap">{baht(calc.openingNbv)}</td>
-                              <td className="py-2.5 px-2.5 text-center tabular-nums whitespace-nowrap">
-                                {asset.depreciate_enabled === false ? '0.00%' : `${Number(asset.depreciation_rate || 20).toFixed(2)}%`}
-                              </td>
-                              <td className="py-2.5 px-2.5 text-center tabular-nums text-slate-600 whitespace-nowrap">{calc.activeDays}</td>
-                              <td className="py-2.5 px-2.5 text-right tabular-nums font-semibold text-amber-600 whitespace-nowrap">
-                                {baht(calc.periodDepreciation)}
-                              </td>
-                              <td className="py-2.5 px-4 text-right tabular-nums font-semibold text-[#0077A8] whitespace-nowrap">
-                                {baht(calc.netBookValue)}
-                              </td>
-                            </tr>
-                          )),
-                        ]
-                      })
+                      depreciationRows.map(({ asset, calc }) => (
+                        <tr
+                          key={asset.id}
+                          onClick={() => setReportAsset(asset)}
+                          className="hover:bg-slate-50/60 cursor-pointer transition-colors"
+                          title="คลิกเพื่อดูรายงานรายละเอียดสินทรัพย์"
+                        >
+                          <td className="py-3 px-4">
+                            <div className="font-medium text-slate-800">{asset.asset_name}</div>
+                            <div className="text-[11px] font-mono font-bold text-[#1E88E5]">{asset.asset_code}</div>
+                          </td>
+                          <td className="py-3 px-2.5 text-slate-700 whitespace-nowrap">
+                            {asset.category || '-'}
+                          </td>
+                          <td className="py-3 px-2.5 font-mono text-slate-600 whitespace-nowrap">
+                            {formatThaiDateDMY(asset.start_use_date || asset.purchase_date)}
+                          </td>
+                          <td className="py-3 px-2.5 text-right tabular-nums whitespace-nowrap">{baht(calc.cost)}</td>
+                          <td className="py-3 px-2.5 text-right tabular-nums text-slate-500 whitespace-nowrap">
+                            {baht(calc.broughtForward)}
+                          </td>
+                          <td className="py-3 px-2.5 text-right tabular-nums whitespace-nowrap">{baht(calc.openingNbv)}</td>
+                          <td className="py-3 px-2.5 text-center tabular-nums whitespace-nowrap">
+                            {asset.depreciate_enabled === false ? '0.00%' : `${Number(asset.depreciation_rate || 20).toFixed(2)}%`}
+                          </td>
+                          <td className="py-3 px-2.5 text-center tabular-nums text-slate-600 whitespace-nowrap">{calc.activeDays}</td>
+                          <td className="py-3 px-2.5 text-right tabular-nums font-semibold text-amber-600 whitespace-nowrap">
+                            {baht(calc.periodDepreciation)}
+                          </td>
+                          <td className="py-3 px-4 text-right tabular-nums font-semibold text-[#0077A8] whitespace-nowrap">
+                            {baht(calc.netBookValue)}
+                          </td>
+                        </tr>
+                      ))
                     )}
                   </tbody>
-                  {groupedDepreciation.length > 0 && (
-                    <tfoot className="bg-slate-50/90 border-t-2 border-slate-200 font-bold text-slate-800 whitespace-nowrap">
+                  {depreciationRows.length > 0 && (
+                    <tfoot className="bg-white border-t border-slate-200 font-bold text-slate-800 whitespace-nowrap">
                       <tr>
-                        <td colSpan={2} className="py-3 px-4 text-right">
+                        <td colSpan={3} className="py-3 px-4 text-right">
                           รวมทั้งหมด ({depreciationRows.length} รายการ)
                         </td>
                         <td className="py-3 px-2.5 text-right tabular-nums">
