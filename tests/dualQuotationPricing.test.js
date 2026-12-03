@@ -4,7 +4,9 @@ import {
   QUOTATION_TYPES,
   applyMarkup,
   calculateDocumentPricing,
+  formatDiscountPercent,
   generateTypedQuotationNo,
+  summarizeCommercialDiscount,
 } from '../src/lib/tax.js'
 import {
   buildQuotationItemsFromBoq,
@@ -131,6 +133,76 @@ describe('Unified Markup & Document Pricing Engine (src/lib/tax.js)', () => {
     )
     assert.equal(pricing.vatAmount, 30.66)
     assert.equal(pricing.grandTotal, 468.66)
+  })
+
+  it('summarizes commercial discount in both Baht and % across modes and edge cases', () => {
+    assert.equal(formatDiscountPercent(0), '0')
+    assert.equal(formatDiscountPercent(5), '5')
+    assert.equal(formatDiscountPercent(12.5), '12.5')
+    assert.equal(formatDiscountPercent(12.345), '12.35')
+
+    // amount mode derives equivalent percentage
+    const byBaht = summarizeCommercialDiscount({
+      discountMode: 'whole_bill',
+      discountType: 'amount',
+      discountValue: 150,
+      subtotal: 1000,
+    })
+    assert.equal(byBaht.discountAmount, 150)
+    assert.equal(byBaht.discountPercent, 15)
+    assert.equal(byBaht.isCappedAtSubtotal, false)
+    assert.equal(byBaht.hasPendingItems, false)
+
+    // amount exceeding subtotal caps at subtotal and flags warning
+    const cappedBaht = summarizeCommercialDiscount({
+      discountMode: 'whole_bill',
+      discountType: 'amount',
+      discountValue: 2000,
+      subtotal: 1200,
+    })
+    assert.equal(cappedBaht.discountAmount, 1200)
+    assert.equal(cappedBaht.discountPercent, 100)
+    assert.equal(cappedBaht.isCappedAtSubtotal, true)
+
+    // percent mode keeps entered % even before items are added, and flags >100%
+    const pendingPct = summarizeCommercialDiscount({
+      discountMode: 'whole_bill',
+      discountType: 'percent',
+      discountValue: 10,
+      subtotal: 0,
+    })
+    assert.equal(pendingPct.discountAmount, 0)
+    assert.equal(pendingPct.discountPercent, 10)
+    assert.equal(pendingPct.hasPendingItems, true)
+
+    const overPct = summarizeCommercialDiscount({
+      discountMode: 'whole_bill',
+      discountType: 'percent',
+      discountValue: 150,
+      subtotal: 500,
+    })
+    assert.equal(overPct.discountAmount, 500)
+    assert.equal(overPct.discountPercent, 100)
+    assert.equal(overPct.isOverHundredPercent, true)
+
+    // per_item summarizes total Baht + derived %
+    const perItem = summarizeCommercialDiscount({
+      discountMode: 'per_item',
+      subtotal: 480,
+      discountAmount: 42,
+    })
+    assert.equal(perItem.discountAmount, 42)
+    assert.equal(perItem.discountPercent, 8.75)
+
+    // none mode zeroes everything
+    const none = summarizeCommercialDiscount({
+      discountMode: 'none',
+      discountType: 'amount',
+      discountValue: 500,
+      subtotal: 1000,
+    })
+    assert.equal(none.discountAmount, 0)
+    assert.equal(none.discountPercent, 0)
   })
 })
 

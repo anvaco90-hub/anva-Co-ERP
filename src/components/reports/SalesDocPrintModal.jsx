@@ -7,7 +7,7 @@ import { COMPANY_BANKS, CASH_SOURCES } from '../../lib/companyAccounts'
 import { COMPANY_PROFILE } from '../../lib/companyProfile'
 import { supabase } from '../../lib/supabase'
 import { docNo, partyOf } from '../sales/docMeta'
-import { fetchDocItems } from '../../lib/salesDocumentsApi'
+import { fetchDocItems, fetchQuotationSupplementalDetails, isSummaryInstallmentLine } from '../../lib/salesDocumentsApi'
 
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' }) : '-')
 const accountName = (code) => [...COMPANY_BANKS, ...CASH_SOURCES].find((a) => a.code === code)?.name || code || '-'
@@ -23,17 +23,38 @@ function Row({ label, value, bold }) {
 export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
   const [installmentLabel, setInstallmentLabel] = useState('')
   const [items, setItems] = useState([])
+  const [qtSupp, setQtSupp] = useState({ quotationItems: [], quotationInstallments: [], project: null, partyRecord: null })
   const q = chain?.quotation
   const bl = docType === 'BL' ? doc : chain?.billings?.find((b) => b.id === doc.billing_id || b.id === doc.invoice_id)
   const title = printTitle(docType, doc, chain)
   const no = docNo(docType, doc)
-  const party = chain ? partyOf(docType, doc, chain) : q || {}
+  const rawParty = chain ? partyOf(docType, doc, chain) : q || {}
+  const pr = qtSupp.partyRecord || {}
+  const party = {
+    ...rawParty,
+    customer_name: rawParty.customer_name || pr.customer_name || '',
+    customer_tax_id: rawParty.customer_tax_id || pr.customer_tax_id || '',
+    customer_branch: rawParty.customer_branch || pr.customer_branch || '',
+    customer_address: rawParty.customer_address || pr.customer_address || '',
+  }
 
   useEffect(() => {
     let alive = true
-    fetchDocItems(docType, doc).then((r) => alive && setItems(r)).catch(() => alive && setItems([]))
+    Promise.all([
+      fetchDocItems(docType, doc),
+      fetchQuotationSupplementalDetails({ quotation: q, projectId: doc.project_id || q?.project_id, doc, chain }),
+    ])
+      .then(([r, supp]) => {
+        if (!alive) return
+        setItems(r)
+        setQtSupp(supp)
+      })
+      .catch(() => {
+        if (!alive) return
+        setItems([])
+      })
     return () => { alive = false }
-  }, [docType, doc])
+  }, [docType, doc, q, chain])
 
   useEffect(() => {
     if (!q || !bl?.installment_seq) { setInstallmentLabel(q ? 'ชำระเต็มจำนวน' : ''); return }
@@ -41,8 +62,23 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
       .then(({ data }) => setInstallmentLabel(data?.label ? `งวด ${bl.installment_seq} ${data.label}` : `งวด ${bl.installment_seq}`))
   }, [q, bl?.installment_seq])
 
+  const isMultiInstallment = qtSupp.quotationInstallments.length > 1 || q?.payment_plan === 'installments'
+  const summaryOnly = isSummaryInstallmentLine(items)
+  const showQtItemsPrimary = summaryOnly && qtSupp.quotationItems.length > 0
+  const printableItems = showQtItemsPrimary
+    ? qtSupp.quotationItems
+    : summaryOnly && qtSupp.quotationItems.length === 0 && (doc.notes || doc.reason || doc.is_opening_balance)
+      ? items.map((it) => ({
+          ...it,
+          item_name: doc.is_opening_balance ? `ยอดยกมาลูกหนี้การค้า (${no})` : it.item_name,
+          description: it.description || doc.notes || doc.reason || '',
+        }))
+      : items
+
   const refs = [
     q && `ใบเสนอราคา ${q.quotation_no}${installmentLabel ? ` (${installmentLabel})` : ''}`,
+    q?.customer_po_no && `ใบสั่งซื้อลูกค้า (Customer PO): ${q.customer_po_no}`,
+    qtSupp.project && `โครงการ: [${qtSupp.project.project_code}] ${qtSupp.project.project_name}`,
     docType !== 'BL' && bl && `ใบวางบิล ${bl.invoice_no}`,
     docType === 'CN' && doc.reason && `เหตุผล: ${doc.reason}`,
   ].filter(Boolean)
@@ -104,10 +140,10 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
                 </tr>
               </thead>
               <tbody>
-                {items.map((it, i) => (
+                {printableItems.map((it, i) => (
                   <tr key={i} className="border-b border-neutral-300 align-top">
                     <td className="p-1.5 text-center">{i + 1}</td>
-                    <td className="p-1.5">{it.item_name}{it.description && <div className="text-[10px] text-neutral-600">{it.description}</div>}</td>
+                    <td className="p-1.5">{it.item_code ? `[${it.item_code}] ` : ''}{it.item_name}{it.description && <div className="text-[10px] text-neutral-600">{it.description}</div>}</td>
                     <td className="p-1.5 text-right font-mono">{Number(it.quantity).toLocaleString('th-TH')}</td>
                     <td className="p-1.5">{it.unit}</td>
                     <td className="p-1.5 text-right font-mono">{baht(it.unit_price)}</td>
@@ -118,8 +154,24 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
               </tbody>
             </table>
 
+            {!showQtItemsPrimary && qtSupp.quotationItems.length > 0 && (
+              <div className="mb-4 rounded border border-neutral-300 bg-neutral-50 p-2.5 text-[10px]">
+                <div className="font-bold mb-1">รายละเอียดสินค้า/บริการตามใบเสนอราคาอ้างอิง ({q?.quotation_no}):</div>
+                <div className="space-y-0.5">
+                  {qtSupp.quotationItems.map((it, idx) => (
+                    <div key={it.id || idx} className="flex justify-between gap-2">
+                      <span>{idx + 1}. {it.item_name} ({Number(it.quantity).toLocaleString('th-TH')} {it.unit || 'หน่วย'})</span>
+                      <span className="font-mono">{baht(it.total_amount)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="ml-auto w-1/2 space-y-1.5 rounded border border-neutral-300 p-3">
-              {!doc.quotation_id && Number(doc.discount_amount) > 0 && <Row label="ส่วนลดท้ายบิล" value={`- ${baht(doc.discount_amount)}`} />}
+              {(!doc.quotation_id || (!isMultiInstallment && Number(q?.discount_amount || 0) > 0)) && Number(doc.discount_amount || q?.discount_amount || 0) > 0 && (
+                <Row label="ส่วนลดท้ายบิล" value={`- ${baht(doc.discount_amount || q?.discount_amount)}`} />
+              )}
               <Row label="มูลค่าก่อน VAT" value={baht(doc.subtotal)} />
               <Row label="ภาษีมูลค่าเพิ่ม" value={baht(doc.vat_amount)} />
               <Row label="ยอดรวมทั้งสิ้น" value={baht(doc.total_amount)} bold={docType !== 'INV'} />

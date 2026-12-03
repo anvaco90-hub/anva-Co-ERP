@@ -7,6 +7,7 @@ import { Search, X, ChevronDown, Check, Plus } from 'lucide-react'
  * และรองรับการพิมพ์ค่าใหม่เอง (allowCustom)
  */
 export default function SearchableSelect({
+  id = undefined,
   options = [], // [{ value, label, subLabel, badge, keywords }] or ['string', ...]
   value = '',
   onChange,
@@ -190,6 +191,7 @@ export default function SearchableSelect({
         <div className="flex-1 min-w-0 flex items-center">
           {isOpen ? (
             <input
+              id={id}
               ref={inputRef}
               type="text"
               disabled={disabled}
@@ -212,19 +214,22 @@ export default function SearchableSelect({
               autoFocus
             />
           ) : (
-            <div
+            <button
+              id={id}
+              type="button"
+              disabled={disabled}
               onClick={() => {
                 if (!disabled) {
                   setIsOpen(true)
                   setTimeout(() => inputRef.current?.focus(), 50)
                 }
               }}
-              className={`w-full cursor-pointer flex items-center justify-between min-w-0 ${
+              className={`w-full text-left cursor-pointer flex items-center justify-between min-w-0 disabled:cursor-not-allowed ${
                 size === 'sm' ? 'px-2 py-1.5' : 'px-3 py-2'
               }`}
             >
               {selectedOption ? (
-                <div className="flex items-center gap-1.5 min-w-0 pr-1">
+                <span className="flex items-center gap-1.5 min-w-0 pr-1">
                   {selectedOption.badge && (
                     <span className="font-mono text-[10px] font-bold text-sky-800 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/70 border border-sky-200 dark:border-sky-800 px-1.5 py-0.2 rounded shrink-0">
                       {selectedOption.badge}
@@ -240,22 +245,22 @@ export default function SearchableSelect({
                       · {selectedOption.subLabel}
                     </span>
                   )}
-                </div>
+                </span>
               ) : value && allowCustom ? (
-                <div className="flex items-center gap-1.5 min-w-0 pr-1">
+                <span className="flex items-center gap-1.5 min-w-0 pr-1">
                   <span className="font-mono text-[10px] font-bold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/70 border border-amber-200 dark:border-amber-800 px-1.5 py-0.2 rounded shrink-0">
                     พิมพ์เอง
                   </span>
                   <span className={`font-semibold text-steel-900 dark:text-slate-100 truncate ${size === 'sm' ? 'text-xs' : 'text-xs sm:text-sm'}`}>
                     {value}
                   </span>
-                </div>
+                </span>
               ) : (
                 <span className={`text-steel-400 dark:text-slate-400 truncate ${size === 'sm' ? 'text-xs' : 'text-xs sm:text-sm'}`}>
                   {placeholder}
                 </span>
               )}
-            </div>
+            </button>
           )}
         </div>
 

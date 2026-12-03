@@ -155,6 +155,34 @@ export default function SourceItemsBreakdown({
             return
           }
 
+          const { data: blItems } = await supabase
+            .from('sales_invoice_items')
+            .select('id, item_name, description, quantity, unit, unit_price, total_amount')
+            .eq('billing_id', resolvedInvId)
+            .order('seq', { ascending: true })
+            .then((r) => (r.error ? { data: [] } : r))
+            .catch(() => ({ data: [] }))
+
+          if (blItems && blItems.length > 0) {
+            if (!cancelled) {
+              setItems(
+                blItems.map((it) => {
+                  const qty = Number(it.quantity || 0)
+                  const price = Number(it.unit_price || 0)
+                  return {
+                    id: it.id,
+                    name: it.item_name || it.description || '-',
+                    qty,
+                    unit: it.unit || 'รายการ',
+                    unitPrice: price,
+                    total: Number(it.total_amount || qty * price),
+                  }
+                })
+              )
+            }
+            return
+          }
+
           if (inv && !cancelled) {
             setItems([
               {

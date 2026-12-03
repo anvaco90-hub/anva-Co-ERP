@@ -1,16 +1,38 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { FieldError, fieldErrorClass } from '../FieldError'
+import SearchableItemSelect from '../SearchableItemSelect'
 import { emptyItem, lineTotal } from '../../lib/salesDocForm'
 import { baht } from '../../lib/projects'
+import { round2 } from '../../lib/tax'
 
 const cell = 'w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-1 focus:ring-emerald-600/20'
 const th = 'py-2.5 px-2 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap'
 
 /** Line items table of a BL / INV. errors use keys `items.<i>.<field>` (validateSalesDocForm). */
-export default function DocItemsEditor({ items = [], onChange, readOnly = false, errors = {} }) {
+export default function DocItemsEditor({ items = [], onChange, readOnly = false, errors = {}, catalogItems = [] }) {
   const update = (i, field, value) => onChange(items.map((it, j) => (j === i ? { ...it, [field]: value } : it)))
   const remove = (i) => onChange(items.filter((_, j) => j !== i))
   const err = (i, f) => errors[`items.${i}.${f}`]
+
+  const addFromCatalog = (invId) => {
+    const found = catalogItems.find((x) => x.id === invId)
+    if (!found) return
+    const nextRow = {
+      item_id: found.id,
+      item_code: found.item_code || '',
+      item_name: found.item_name || '',
+      description: '',
+      quantity: 1,
+      unit: found.unit || '',
+      unit_price: round2(found.avg_unit_cost || 0),
+      discount_percent: 0,
+    }
+    const hasOnlyBlankRow =
+      items.length === 1 &&
+      !String(items[0]?.item_name || '').trim() &&
+      !(Number(items[0]?.unit_price) > 0)
+    onChange(hasOnlyBlankRow ? [nextRow] : [...items, nextRow])
+  }
 
   return (
     <div className="space-y-2">
@@ -40,8 +62,15 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
                 {readOnly ? (
                   <>
                     <td className="py-2 px-2">
-                      <div className="font-semibold text-slate-900 dark:text-slate-100">{it.item_name}</div>
-                      {it.description && <div className="text-[11px] text-slate-500">{it.description}</div>}
+                      <div className="font-semibold text-slate-900 dark:text-slate-100 flex flex-wrap items-center gap-1.5">
+                        {it.item_code && (
+                          <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                            {it.item_code}
+                          </span>
+                        )}
+                        <span>{it.item_name}</span>
+                      </div>
+                      {it.description && <div className="text-[11px] text-slate-500 mt-0.5 whitespace-pre-line">{it.description}</div>}
                     </td>
                     <td className="py-2 px-2 text-right tabular-nums">{Number(it.quantity).toLocaleString('th-TH')}</td>
                     <td className="py-2 px-2">{it.unit}</td>
@@ -51,13 +80,20 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
                 ) : (
                   <>
                     <td className="py-2 px-2 space-y-1">
-                      <input
-                        aria-label={`ชื่อรายการที่ ${i + 1}`}
-                        value={it.item_name}
-                        onChange={(e) => update(i, 'item_name', e.target.value)}
-                        placeholder="ชื่อสินค้า / บริการ"
-                        className={fieldErrorClass(err(i, 'item_name'), cell)}
-                      />
+                      <div className="flex items-center gap-1.5">
+                        {it.item_code && (
+                          <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
+                            {it.item_code}
+                          </span>
+                        )}
+                        <input
+                          aria-label={`ชื่อรายการที่ ${i + 1}`}
+                          value={it.item_name}
+                          onChange={(e) => update(i, 'item_name', e.target.value)}
+                          placeholder="ชื่อสินค้า / บริการ"
+                          className={fieldErrorClass(err(i, 'item_name'), cell)}
+                        />
+                      </div>
                       <FieldError error={err(i, 'item_name')} />
                       <input
                         aria-label={`รายละเอียดรายการที่ ${i + 1}`}
@@ -122,13 +158,25 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
         </table>
       </div>
       {!readOnly && (
-        <button
-          type="button"
-          onClick={() => onChange([...items, emptyItem()])}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-dashed border-emerald-500 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 dark:border-emerald-400 dark:text-emerald-300 dark:hover:bg-emerald-950/30 cursor-pointer"
-        >
-          <Plus className="h-3.5 w-3.5" /> เพิ่มรายการ
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => onChange([...items, emptyItem()])}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-dashed border-emerald-500 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 dark:border-emerald-400 dark:text-emerald-300 dark:hover:bg-emerald-950/30 cursor-pointer shrink-0"
+          >
+            <Plus className="h-3.5 w-3.5" /> เพิ่มรายการ
+          </button>
+          {catalogItems.length > 0 && (
+            <div className="flex-1 min-w-[240px]">
+              <SearchableItemSelect
+                items={catalogItems}
+                value=""
+                onChange={addFromCatalog}
+                placeholder="หรือเลือกสินค้าจากคลัง/สโตร์ เพื่อเพิ่มลงรายการ..."
+              />
+            </div>
+          )}
+        </div>
       )}
     </div>
   )

@@ -8,6 +8,7 @@ import { fetchUnifiedCustomers } from '../lib/contactsSync'
  * while still permitting free-text customer entry (`allowCustom`).
  */
 export default function CustomerSelectField({
+  id = undefined,
   value = '',
   onChange,
   placeholder = 'พิมพ์ค้นหาลูกค้าจากสมุดรายชื่อ หรือพิมพ์ชื่อบริษัทใหม่...',
@@ -46,6 +47,7 @@ export default function CustomerSelectField({
 
   return (
     <SearchableSelect
+      id={id}
       className={className}
       icon={Building2}
       options={options}
