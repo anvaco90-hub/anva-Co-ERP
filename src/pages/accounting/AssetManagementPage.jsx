@@ -1106,29 +1106,19 @@ export default function AssetManagementPage() {
                       </tr>
                     ) : (
                       groupedDepreciation.map((grp) => {
-                        const groupCost = grp.rows.reduce((s, r) => s + r.calc.cost, 0)
-                        const groupBf = grp.rows.reduce((s, r) => s + r.calc.broughtForward, 0)
-                        const groupOpeningNbv = grp.rows.reduce((s, r) => s + r.calc.openingNbv, 0)
                         return [
                           <tr
                             key={`grp-${grp.category}`}
-                            className="bg-slate-50/90 font-bold text-slate-800 whitespace-nowrap"
+                            className="bg-slate-50/80 font-semibold text-slate-700"
                           >
-                            <td colSpan={2} className="py-2.5 px-4">
+                            <td colSpan={9} className="py-2 px-4">
                               <span className="inline-flex items-center gap-2">
                                 <span>{grp.category}</span>
-                                <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
-                                  {grp.rows.length}
+                                <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                                  {grp.rows.length} รายการ
                                 </span>
                               </span>
                             </td>
-                            <td className="py-2.5 px-2.5 text-right tabular-nums">{baht(groupCost)}</td>
-                            <td className="py-2.5 px-2.5 text-right tabular-nums">{baht(groupBf)}</td>
-                            <td className="py-2.5 px-2.5 text-right tabular-nums">{baht(groupOpeningNbv)}</td>
-                            <td className="py-2.5 px-2.5"></td>
-                            <td className="py-2.5 px-2.5"></td>
-                            <td className="py-2.5 px-2.5 text-right tabular-nums text-amber-700">{baht(grp.totalPeriodDepr)}</td>
-                            <td className="py-2.5 px-4 text-right tabular-nums text-[#0077A8]">{baht(grp.totalNbv)}</td>
                           </tr>,
                           ...grp.rows.map(({ asset, calc }) => (
                             <tr
