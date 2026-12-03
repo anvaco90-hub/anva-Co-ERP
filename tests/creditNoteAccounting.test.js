@@ -262,11 +262,11 @@ describe('Credit Note from INV: WHT reversal and posting guards', () => {
   })
 
   it('requires 1160-01 when the CN reverses WHT', async () => {
-    await assert.rejects(createCreditNote(base, fakeClient(tables(['4110-02', '1110-02', '2130-01']))), /1160-01/)
+    await assert.rejects(createCreditNote(base, fakeClient(tables(['4110-02', '1110-02', '2130-03']))), /1160-01/)
   })
 
-  it('requires 2130-01 when the CN has VAT', async () => {
-    await assert.rejects(createCreditNote(base, fakeClient(tables(['4110-02', '1110-02', '1160-01']))), /2130-01/)
+  it('requires 2130-03 when the CN has VAT', async () => {
+    await assert.rejects(createCreditNote(base, fakeClient(tables(['4110-02', '1110-02', '1160-01']))), /2130-03/)
   })
 
 })
@@ -306,7 +306,7 @@ describe('Credit Note from INV: atomic posting with compensation', () => {
     'credit_notes:insert': { data: { id: 'cn-1' }, error: null },
     quotations: { data: { type: 'solar' } },
     sales_invoices: { data: { is_legacy: false } },
-    chart_of_accounts: { data: ['4110-02', '1110-02', '1160-01', '2130-01'].map((c) => ({ id: `id-${c}`, account_code: c })) },
+    chart_of_accounts: { data: ['4110-02', '1110-02', '1160-01', '2130-03'].map((c) => ({ id: `id-${c}`, account_code: c })) },
     'journal_entries:insert': { data: { id: 'jv-9' }, error: null },
     ...extra,
   })
@@ -366,7 +366,7 @@ describe('Credit Note from a cash INV (no BL, no QT)', () => {
     const results = {
       'credit_notes:select': { data: [], error: null },
       'credit_notes:insert': { data: { id: 'cn-c' }, error: null },
-      chart_of_accounts: { data: ['4120-01', '1110-02', '2130-01'].map((c) => ({ id: `id-${c}`, account_code: c })) },
+      chart_of_accounts: { data: ['4120-01', '1110-02', '2130-03'].map((c) => ({ id: `id-${c}`, account_code: c })) },
       'journal_entries:insert': { data: { id: 'jv-c' }, error: null },
     }
     const c = {
@@ -419,8 +419,8 @@ describe('Credit Note account roles (roleCodes)', () => {
   }
 
   it('no roleCodes -> old codes', async () => {
-    const ids = await run(['4120-01', '1110-02', '2130-01', '1160-01'])
-    assert.deepEqual(ids.sort(), ['id-1110-02', 'id-1160-01', 'id-2130-01', 'id-4120-01'])
+    const ids = await run(['4120-01', '1110-02', '2130-03', '1160-01'])
+    assert.deepEqual(ids.sort(), ['id-1110-02', 'id-1160-01', 'id-2130-03', 'id-4120-01'])
   })
   it('roleCodes override revenue_product / output_vat / wht_receivable', async () => {
     const ids = await run(['4120-09', '1110-02', '2130-09', '1160-09'], {

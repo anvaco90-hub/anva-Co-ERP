@@ -907,7 +907,7 @@ export default function CreditNoteModal({
               </div>
               {amounts.vatAmount > 0 && (
                 <div className="flex justify-between">
-                  <span>Dr. 2130-01 ภาษีขาย (ปรับลดรายงาน ภ.พ.30)</span>
+                  <span>Dr. 2130-03 ภาษีขาย (ปรับลดรายงาน ภ.พ.30)</span>
                   <span className="text-rose-300 font-bold tabular-nums">{formatBaht(amounts.vatAmount)}</span>
                 </div>
               )}

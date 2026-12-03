@@ -7,7 +7,7 @@ import { revenueAccountCode } from './salesDocuments.js'
  */
 export const CN_ACCOUNT_CODES = {
   REVENUE: '4110-01',     // รายได้จากสัญญาและงานขาย (Dr. เพื่อลดยอดขาย)
-  OUTPUT_VAT: '2130-01',  // ภาษีขาย (Dr. เพื่อลดยอดภาษีขาย ภ.พ.30)
+  OUTPUT_VAT: '2130-03',  // ภาษีขาย (Dr. เพื่อลดยอดภาษีขาย ภ.พ.30)
   AR: '1130-01',          // ลูกหนี้การค้า (Cr. เพื่อลดยอดหนี้คงค้าง)
   CASH: '1110-01',        // เงินสด (Cr. กรณีจ่ายคืนเงินสด)
   BANK: '1110-02',        // เงินฝากกระแสรายวัน/ออมทรัพย์ (Cr. กรณีโอนเงินคืน)
@@ -160,7 +160,7 @@ export function calculateCreditNoteAmounts({
 
 /**
  * Execute Credit Note issuance:
- * 1) Create Double-Entry Balanced GL Journal Entry (Dr. 4110-01, Dr. 2130-01 / Cr. 1130-01 or Refund)
+ * 1) Create Double-Entry Balanced GL Journal Entry (Dr. 4110-01, Dr. 2130-03 / Cr. 1130-01 or Refund)
  * 2) Insert negative OUTPUT_VAT record into tax_records (for ภ.พ.30)
  * 3) Update sales_invoices remaining_amount & notes/status
  * 4) Store Credit Note record (self-healing for table existence)

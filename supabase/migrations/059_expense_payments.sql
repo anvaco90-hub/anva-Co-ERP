@@ -65,6 +65,7 @@ declare
   v_pv text;
   v_jv_id uuid;
   v_contact uuid;
+  v_kind text;
 begin
   if auth.uid() is not null and coalesce(get_my_role(), '') not in ('admin', 'accounting', 'management') then
     raise exception 'ไม่มีสิทธิ์บันทึกการจ่ายเงิน';
@@ -98,7 +99,8 @@ begin
     if not found or not v_pa.is_active then
       raise exception 'ไม่พบบัญชีจ่ายเงิน หรือถูกปิดใช้งาน';
     end if;
-    if v_pa.kind <> case p_method when 'cash' then 'cash' else 'bank' end then
+    v_kind := case p_method when 'cash' then 'cash' else 'bank' end;
+    if v_pa.kind <> v_kind then
       raise exception 'บัญชีจ่ายเงินไม่ตรงกับวิธีชำระ (เงินสดต้องใช้บัญชีเงินสด, โอนต้องใช้บัญชีธนาคาร)';
     end if;
     v_credit_id := v_pa.account_id;
