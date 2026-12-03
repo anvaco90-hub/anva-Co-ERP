@@ -867,7 +867,7 @@ export default function AssetManagementPage() {
                           )}
                         </td>
                         <td
-                          onClick={() => openEditAsset(a)}
+                          onClick={() => openEditAssetModal(a)}
                           className="py-2.5 px-3 cursor-pointer group"
                           title="คลิกเพื่อดูรายละเอียดสินทรัพย์"
                         >
@@ -1168,7 +1168,7 @@ export default function AssetManagementPage() {
                             ? grp.rows.map(({ asset, calc }) => (
                                 <tr
                                   key={asset.id}
-                                  onClick={() => openEditAsset(asset)}
+                                  onClick={() => openEditAssetModal(asset)}
                                   className="hover:bg-sky-50/60 cursor-pointer transition-colors whitespace-nowrap"
                                   title="คลิกเพื่อดูรายละเอียดสินทรัพย์"
                                 >
@@ -1197,7 +1197,7 @@ export default function AssetManagementPage() {
                                       type="button"
                                       onClick={(e) => {
                                         e.stopPropagation()
-                                        openEditAsset(asset)
+                                        openEditAssetModal(asset)
                                       }}
                                       className="inline-flex items-center justify-center p-1.5 rounded-lg text-slate-500 hover:text-[#1E88E5] hover:bg-sky-100/70 cursor-pointer"
                                       title="ดูรายละเอียดสินทรัพย์"
