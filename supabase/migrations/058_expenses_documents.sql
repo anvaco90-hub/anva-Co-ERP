@@ -119,10 +119,12 @@ drop view if exists public.expenses_with_payment;
 create view public.expenses_with_payment with (security_invoker = true) as
 select e.*,
        p.paid as paid_amount,
-       (case when e.status = 'ยกเลิก' or (e.is_legacy and e.status = 'จ่ายเงินแล้ว') then 0
+       -- legacy 'รอคืนเงินสำรองจ่าย': the employee already paid the vendor; only the reimbursement is open
+       (case when e.status = 'ยกเลิก' or (e.is_legacy and e.status in ('จ่ายเงินแล้ว', 'รอคืนเงินสำรองจ่าย')) then 0
              else greatest(coalesce(e.total_amount, 0) - p.paid, 0) end)::numeric(15,2) as remaining_amount,
        case when e.status = 'ยกเลิก' then 'ยกเลิก'
-            when e.is_legacy then case when e.status = 'จ่ายเงินแล้ว' then 'ชำระเงินแล้ว' else 'รอชำระเงิน' end
+            when e.is_legacy then case when e.status in ('จ่ายเงินแล้ว', 'รอคืนเงินสำรองจ่าย') then 'ชำระเงินแล้ว'
+                                       else 'รอชำระเงิน' end
             when p.paid <= 0 then 'รอชำระเงิน'
             when p.paid >= coalesce(e.total_amount, 0) - 0.005 then 'ชำระเงินแล้ว'
             else 'ชำระบางส่วน' end as pay_status
@@ -132,8 +134,21 @@ cross join lateral (
   from public.payment_transactions pt
   where coalesce(pt.status, 'active') <> 'cancelled'
     and ((pt.document_type = 'EXP' and pt.document_id = e.id)
-         or (e.po_id is not null and pt.document_type = 'PO' and pt.document_id = e.po_id))
+         -- AccountingDashboard pays PO debts with docType 'EXP' + the PO id, so both types count for the PO
+         or (e.po_id is not null and pt.document_id = e.po_id and pt.document_type in ('PO', 'EXP')))
 ) p;
+
+-- purchasing reads PO-linked EXPs only (PO page lookup); the security_invoker view inherits this.
+-- Their payment columns stay 0 for purchasing because payment_transactions is not readable by that role (048).
+drop policy if exists expenses_purchasing_read on public.expenses;
+create policy expenses_purchasing_read on public.expenses
+  for select to authenticated
+  using (public.get_my_role() = 'purchasing' and po_id is not null);
+drop policy if exists expense_items_purchasing_read on public.expense_items;
+create policy expense_items_purchasing_read on public.expense_items
+  for select to authenticated
+  using (public.get_my_role() = 'purchasing'
+         and exists (select 1 from public.expenses e where e.id = expense_id and e.po_id is not null));
 
 revoke all on public.expenses_with_payment from anon;
 grant select on public.expenses_with_payment to authenticated;
@@ -181,7 +196,7 @@ language sql stable security definer set search_path = public as $$
     select 1 from payment_transactions pt
     where coalesce(pt.status, 'active') <> 'cancelled'
       and ((pt.document_type = 'EXP' and pt.document_id = p_expense_id)
-           or (p_po_id is not null and pt.document_type = 'PO' and pt.document_id = p_po_id)));
+           or (p_po_id is not null and pt.document_id = p_po_id and pt.document_type in ('PO', 'EXP'))));
 $$;
 
 -- replaces the EXP's lines; a blank account_code takes acct_role('default_expense');
@@ -201,9 +216,11 @@ begin
   from (select coalesce(nullif(btrim(e->>'account_code'), ''), v_default) as code
         from jsonb_array_elements(p_items) e) x
   left join chart_of_accounts a on a.account_code = x.code
-  where a.id is null or a.is_active is false;
+  where a.id is null or a.is_active is false
+     -- live COA rows may carry only the old lowercase account_type (same fallback as the 011 report views)
+     or coalesce(a.account_category, initcap(a.account_type), '') not in ('Expense', 'Asset');
   if v_bad is not null then
-    raise exception 'ไม่พบบัญชีหรือบัญชีถูกปิดใช้งาน: %', v_bad;
+    raise exception 'ไม่พบบัญชี บัญชีถูกปิดใช้งาน หรือไม่ใช่หมวดค่าใช้จ่าย/สินทรัพย์: %', v_bad;
   end if;
 
   delete from expense_items where expense_id = p_expense_id;
@@ -353,6 +370,9 @@ begin
     if abs(v_total - v_po_total) > 0.01 then
       raise exception 'ยอดรวมค่าใช้จ่าย (%) ต้องเท่ากับยอด PO (%)', v_total, v_po_total;
     end if;
+    -- parties come from the PO, never from the client (purchase_orders has no contact_id)
+    h := h || jsonb_build_object('vendor_id', v_po.vendor_id, 'contact_id', null,
+                                 'project_id', v_po.project_id, 'quotation_id', v_po.quotation_id);
   end if;
 
   -- old ExpenseFormModal numbers are EXP + YYYYMM + random 4 digits: skip any number already taken
@@ -420,6 +440,10 @@ begin
   if h ? 'po_id' and nullif(h->>'po_id', '')::uuid is distinct from v_exp.po_id then
     raise exception 'เปลี่ยน PO ของใบค่าใช้จ่ายไม่ได้';
   end if;
+  -- old ExpenseFormModal rows (not legacy, no linked AP JV): their client JV would stay live next to a new one
+  if v_exp.po_id is null and v_exp.journal_entry_id is null then
+    raise exception 'EXP นี้ยังไม่ได้ตั้งเจ้าหนี้ แก้ไขผ่านหน้านี้ไม่ได้';
+  end if;
   if expense_has_active_payment(v_exp.id, v_exp.po_id) then
     raise exception 'มีการชำระเงินแล้ว ต้องยกเลิกการชำระเงินก่อนแก้ไข';
   end if;
@@ -434,6 +458,28 @@ begin
   if v_total <= 0 then raise exception 'ยอดค่าใช้จ่ายต้องมากกว่า 0'; end if;
 
   if v_exp.po_id is not null then
+    -- PO-linked (spec decision 5): parties, lines and amounts are the PO's; only account / WHT / notes / files change
+    if (h ? 'vendor_id' and nullif(h->>'vendor_id', '')::uuid is distinct from v_exp.vendor_id)
+       or (h ? 'contact_id' and nullif(h->>'contact_id', '')::uuid is distinct from v_exp.contact_id)
+       or (h ? 'project_id' and nullif(h->>'project_id', '')::uuid is distinct from v_exp.project_id)
+       or (h ? 'quotation_id' and nullif(h->>'quotation_id', '')::uuid is distinct from v_exp.quotation_id) then
+      raise exception 'เปลี่ยนผู้จำหน่าย/โปรเจค/ใบเสนอราคาของ EXP ที่ผูก PO ไม่ได้';
+    end if;
+    if v_sub <> v_exp.subtotal or v_vat <> v_exp.vat_amount or v_total <> v_exp.total_amount
+       or exists (
+         select 1
+         from (select e.ord::int as line_no, btrim(e.val->>'item_name') as n, round((e.val->>'quantity')::numeric, 2) as q,
+                      round(coalesce((e.val->>'unit_price')::numeric, 0), 2) as p,
+                      coalesce((e.val->>'discount_percent')::numeric, 0) as d
+               from jsonb_array_elements(p_items) with ordinality as e(val, ord)) x
+         full join (select line_no, item_name as n, quantity as q, unit_price as p, discount_percent as d
+                    from expense_items where expense_id = p_id) y using (line_no)
+         where x.n is distinct from y.n or x.q is distinct from y.q or x.p is distinct from y.p or x.d is distinct from y.d) then
+      raise exception 'รายการและยอดของ EXP ที่ผูก PO แก้ไม่ได้ (แก้ที่ PO)';
+    end if;
+    h := h || jsonb_build_object('vendor_id', v_exp.vendor_id, 'contact_id', v_exp.contact_id,
+                                 'project_id', v_exp.project_id, 'quotation_id', v_exp.quotation_id);
+
     select round(coalesce(nullif(grand_total, 0), total_amount, 0), 2) into v_po_total
     from purchase_orders where id = v_exp.po_id;
     if abs(v_total - coalesce(v_po_total, 0)) > 0.01 then
@@ -501,15 +547,17 @@ begin
   if v_exp.is_legacy then raise exception 'เอกสารค่าใช้จ่ายเดิมยกเลิกผ่านหน้านี้ไม่ได้'; end if;
 
   if v_exp.po_id is null then
+    -- same rule as pay_expense (059): no linked AP JV = old ExpenseFormModal row, its client JV would stay live
+    if v_exp.journal_entry_id is null then
+      raise exception 'EXP นี้ยังไม่ได้ตั้งเจ้าหนี้ ยกเลิกผ่านหน้านี้ไม่ได้';
+    end if;
     if expense_has_active_payment(v_exp.id, null) then
       raise exception 'ต้องยกเลิกการชำระเงินทุกรายการก่อน';
     end if;
     if exists (select 1 from tax_records where journal_entry_id = v_exp.journal_entry_id and status = 'ยื่นภาษีแล้ว') then
       raise exception 'ภาษีซื้อของเอกสารนี้ยื่นแล้ว ยกเลิกไม่ได้';
     end if;
-    if v_exp.journal_entry_id is not null then
-      perform sales_billing_void_journal(v_exp.journal_entry_id, null);
-    end if;
+    perform sales_billing_void_journal(v_exp.journal_entry_id, null);
   end if;
 
   update expenses
@@ -534,5 +582,40 @@ revoke all on function public.cancel_expense(uuid, text) from public, anon, serv
 grant execute on function public.create_expense(jsonb, jsonb) to authenticated;
 grant execute on function public.update_expense(uuid, jsonb, jsonb) to authenticated;
 grant execute on function public.cancel_expense(uuid, text) to authenticated;
+
+-- ------------------------------------------------------------------------------
+-- Old trigger trg_expense_accounting (003): posts a JV when status becomes 'อนุมัติแล้ว'. A PO-linked EXP must
+-- never post (the PO/GRN own the cost). Guarded with a WHEN clause so on_expense_accounting() stays untouched;
+-- only recreated where the trigger exists (dev_schema.sql shows neither trigger nor function on the live DB).
+-- ------------------------------------------------------------------------------
+do $$
+begin
+  if exists (select 1 from pg_trigger
+             where tgname = 'trg_expense_accounting' and tgrelid = 'public.expenses'::regclass and not tgisinternal) then
+    drop trigger trg_expense_accounting on public.expenses;
+    create trigger trg_expense_accounting
+      after insert or update of status on public.expenses
+      for each row when (new.po_id is null) execute function public.on_expense_accounting();
+  end if;
+end $$;
+
+-- ------------------------------------------------------------------------------
+-- RLS review (manual, NOT run by this migration).
+-- dev_schema.sql shows old permissive policies still live next to the role policies from 048:
+--   expenses: read_expenses (FOR SELECT USING (true)), write_expenses (ALL USING (true) WITH CHECK (true));
+--   payment_transactions: payment_transactions_allow_all (ALL USING (true)). None has a TO clause, so they apply
+--   to every role incl. anon. Policies are OR-ed, so the role policies (048) and expenses_purchasing_read above
+--   restrict nothing while these exist. Not dropped here because old pages may rely on them; review first:
+--
+--   select tablename, policyname, cmd, roles, qual
+--   from pg_policies
+--   where schemaname = 'public' and tablename in ('expenses', 'expense_items', 'payment_transactions')
+--   order by tablename, policyname;
+--
+-- Recommended once the old pages are checked (as admin/accounting/management/purchasing):
+--   drop policy if exists read_expenses on public.expenses;
+--   drop policy if exists write_expenses on public.expenses;
+--   drop policy if exists payment_transactions_allow_all on public.payment_transactions;
+-- ------------------------------------------------------------------------------
 
 notify pgrst, 'reload schema';

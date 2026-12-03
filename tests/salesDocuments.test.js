@@ -40,6 +40,9 @@ describe('VAT point', () => {
   it('revenue account by quotation type', () => {
     assert.equal(revenueAccountCode('project'), '4110-02')
     assert.equal(revenueAccountCode('product'), '4120-01')
+    assert.equal(revenueAccountCode('product', { revenue_product: '4120-09' }), '4120-09')
+    assert.equal(revenueAccountCode('project', { revenue_project: '4110-09' }), '4110-09')
+    assert.equal(revenueAccountCode('product', {}), '4120-01')
   })
 })
 

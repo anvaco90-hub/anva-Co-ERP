@@ -169,6 +169,9 @@ export function getLocationBreadcrumb(pathname = '/', search = '') {
   if (pathname.startsWith('/accounting/chart-of-accounts')) {
     return { module: 'บัญชีและรายงาน', feature: 'ผังบัญชี (Chart of Accounts)', modulePath: '/accounting' }
   }
+  if (pathname.startsWith('/accounting/account-settings')) {
+    return { module: 'บัญชีและรายงาน', feature: 'ตั้งค่าบัญชี', modulePath: '/accounting' }
+  }
   if (pathname.startsWith('/accounting/reports')) {
     return { module: 'บัญชีและรายงาน', feature: 'งบการเงิน & รายงาน', modulePath: '/accounting' }
   }

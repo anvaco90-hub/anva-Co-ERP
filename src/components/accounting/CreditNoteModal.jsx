@@ -9,6 +9,7 @@ import {
   computeCreditNoteRefundSplit,
 } from '../../lib/creditNoteAccounting'
 import { COMPANY_BANKS, CASH_SOURCES } from '../../lib/companyAccounts'
+import { getRoleCodes, invalidateRoleCodes } from '../../lib/accountRoles'
 import { fetchDocItems } from '../../lib/salesDocumentsApi'
 import SearchableSelect from '../SearchableSelect'
 import CurrencyInput from '../CurrencyInput'
@@ -71,6 +72,16 @@ export default function CreditNoteModal({
   const [submitting, setSubmitting] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
 
+  // account roles: reload fresh on open; no fallback to default codes if it fails (submit stays blocked)
+  const [roleCodes, setRoleCodes] = useState(null)
+  const [roleErr, setRoleErr] = useState(false)
+  const loadRoles = () => {
+    invalidateRoleCodes()
+    setRoleErr(false)
+    getRoleCodes().then(setRoleCodes).catch(() => { setRoleCodes(null); setRoleErr(true) })
+  }
+  useEffect(() => { if (isOpen) loadRoles() }, [isOpen]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Sync selected invoice if targetInvoice changes
   useEffect(() => {
     if (targetInvoice) {
@@ -92,6 +103,7 @@ export default function CreditNoteModal({
     const checkCn = async () => {
       try {
         if (taxReceipt) {
+          const roleCodes = await getRoleCodes() // failure: caught below; submit is blocked without roleCodes
           const [{ data: cns, error: cnErr }, { data: qt }, { data: bl }] = await Promise.all([
             supabase.from('credit_notes').select('total_amount').eq('tax_receipt_id', taxReceipt.id).neq('status', 'ยกเลิก'),
             supabase.from('quotations').select('type').eq('id', taxReceipt.quotation_id).maybeSingle(),
@@ -104,7 +116,7 @@ export default function CreditNoteModal({
           setRevenueCode(creditNoteRevenueAccountCode({
             quotationType: qt?.type ?? bl?.sale_type ?? taxReceipt.sale_type,
             isLegacy: Boolean(bl?.is_legacy),
-          }))
+          }, roleCodes))
           setExistingCreditNote(null) // several partial CNs allowed; createCreditNote caps at the remaining amount
           return
         }
@@ -297,6 +309,10 @@ export default function CreditNoteModal({
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (!roleCodes) {
+      setErrorMsg('โหลดการตั้งค่าบัญชีไม่สำเร็จ ไม่สามารถออกใบลดหนี้ได้ กรุณากด "ลองใหม่"')
+      return
+    }
     if (!selectedInvoice) {
       setErrorMsg('กรุณาเลือกใบแจ้งหนี้/ใบกำกับภาษีต้นทาง')
       return
@@ -317,6 +333,7 @@ export default function CreditNoteModal({
 
     try {
       const result = await createCreditNote({
+        roleCodes,
         invoice: selectedInvoice,
         taxReceipt,
         refundAccountCode: taxReceipt ? refundAccountCode : null,
@@ -374,6 +391,13 @@ export default function CreditNoteModal({
 
         {/* Body Form */}
         <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-5 text-xs text-steel-700 dark:text-slate-300">
+          {roleErr && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-medium flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>โหลดการตั้งค่าบัญชีไม่สำเร็จ ไม่สามารถออกใบลดหนี้ได้</span>
+              <button type="button" onClick={loadRoles} className="ml-auto underline font-bold">ลองใหม่</button>
+            </div>
+          )}
           {errorMsg && (
             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-medium flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
@@ -914,7 +938,7 @@ export default function CreditNoteModal({
             </button>
             <button
               type="submit"
-              disabled={submitting || amounts.totalAmount <= 0 || Boolean(existingCreditNote)}
+              disabled={submitting || !roleCodes || amounts.totalAmount <= 0 || Boolean(existingCreditNote)}
               className="flex items-center gap-2 px-5 py-2 text-xs font-bold text-white bg-rose-700 hover:bg-rose-800 rounded-lg shadow-md transition disabled:opacity-50 cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4" />

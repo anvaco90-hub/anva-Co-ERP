@@ -561,7 +561,7 @@ function CoaOpeningBalanceModal({ accounts, onClose, onSuccess }) {
 /**
  * Modal to Add or Edit Chart of Account
  */
-function AccountFormModal({ account, onClose, onSuccess }) {
+export function AccountFormModal({ account, onClose, onSuccess }) {
   const isEdit = Boolean(account && account.id)
 
   const [accountCode, setAccountCode] = useState(account?.account_code || '')

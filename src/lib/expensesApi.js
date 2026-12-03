@@ -62,7 +62,7 @@ export async function fetchExpense(id, client = defaultSupabase) {
       await client
         .from('payment_transactions')
         .select('*')
-        .eq('document_type', expense.po_id ? 'PO' : 'EXP')
+        .in('document_type', expense.po_id ? ['PO', 'EXP'] : ['EXP'])
         .eq('document_id', expense.po_id || id)
         .or('status.is.null,status.neq.cancelled')
         .order('created_at')
@@ -85,7 +85,7 @@ export function buildExpenseFromPo(po, poItems = []) {
       reference_no: po.po_no,
       vendor_id: po.vendor_id ?? null,
       contact_id: po.contact_id ?? null,
-      tax_type: po.tax_type ?? null,
+      tax_type: po.tax_type || 'vat_excluded',
     },
     items: poItems.map((i) => ({
       item_name: i.item_name,
@@ -102,7 +102,7 @@ const r2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100
 
 /**
  * Mirrors pay_expense (Task 5): final payment (remaining <= 0.005) takes the WHT left, else pro-rata.
- * `paidSoFar` (gross paid before this payment) is optional; without it only a full-amount payment counts as final.
+ * `paidSoFar` = view `paid_amount` (sum of amount_paid + wht_amount of non-cancelled payments), optional; without it only a full-amount payment counts as final.
  */
 export function previewPaymentWht({ payAmount, totalAmount, whtTotal, whtPaidSoFar = 0, paidSoFar = 0 }) {
   const left = Math.max(0, r2(whtTotal - whtPaidSoFar))

@@ -388,3 +388,50 @@ describe('Credit Note from a cash INV (no BL, no QT)', () => {
     assert.ok(!touched.includes('quotations'))
   })
 })
+
+describe('Credit Note account roles (roleCodes)', () => {
+  const inv = {
+    id: 'rc-r', receipt_no: 'IV2026120011', billing_id: null, quotation_id: null, sale_type: 'product',
+    subtotal: 1000, vat_rate: 7, vat_amount: 70, total_amount: 1070,
+    wht_amount: 107, net_received: 963, status: 'ออกแล้ว',
+  }
+  const run = async (codes, roleCodes) => {
+    const log = []
+    const c = {
+      rpc: async () => ({ data: 'CN2026120011', error: null }),
+      from: (table) => {
+        const rec = { table, op: 'select' }
+        const q = {}
+        for (const m of ['select', 'eq', 'neq', 'in', 'single', 'maybeSingle', 'order']) q[m] = () => q
+        for (const m of ['insert', 'update', 'delete']) q[m] = (v) => ((rec.op = m), (rec.value = v), log.push(rec), q)
+        const results = {
+          'credit_notes:select': { data: [], error: null },
+          'credit_notes:insert': { data: { id: 'cn-r' }, error: null },
+          chart_of_accounts: { data: codes.map((x) => ({ id: `id-${x}`, account_code: x })) },
+          'journal_entries:insert': { data: { id: 'jv-r' }, error: null },
+        }
+        q.then = (res) => res(results[`${table}:${rec.op}`] ?? results[table] ?? { data: null, error: null })
+        return q
+      },
+    }
+    await createCreditNote({ taxReceipt: inv, refundMethod: 'bank', refundAccountCode: '1110-02', mode: 'services', returnScope: 'all', roleCodes }, c)
+    return log.find((r) => r.table === 'journal_entry_lines' && r.op === 'insert').value.map((l) => l.account_id)
+  }
+
+  it('no roleCodes -> old codes', async () => {
+    const ids = await run(['4120-01', '1110-02', '2130-01', '1160-01'])
+    assert.deepEqual(ids.sort(), ['id-1110-02', 'id-1160-01', 'id-2130-01', 'id-4120-01'])
+  })
+  it('roleCodes override revenue_product / output_vat / wht_receivable', async () => {
+    const ids = await run(['4120-09', '1110-02', '2130-09', '1160-09'], {
+      revenue_product: '4120-09', output_vat: '2130-09', wht_receivable: '1160-09',
+    })
+    assert.deepEqual(ids.sort(), ['id-1110-02', 'id-1160-09', 'id-2130-09', 'id-4120-09'])
+  })
+  it('revenue code helpers: defaults and overrides, legacy -> revenue_legacy', () => {
+    assert.equal(creditNoteRevenueAccountCode({ isLegacy: true }), '4110-01')
+    assert.equal(creditNoteRevenueAccountCode({ isLegacy: true }, { revenue_legacy: '4110-09' }), '4110-09')
+    assert.equal(creditNoteRevenueAccountCode({ quotationType: 'solar' }, { revenue_project: '4110-08' }), '4110-08')
+    assert.equal(creditNoteRevenueAccountCode({ quotationType: 'product' }, { revenue_product: '4120-08' }), '4120-08')
+  })
+})

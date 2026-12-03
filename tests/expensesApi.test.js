@@ -72,7 +72,7 @@ describe('expensesApi', () => {
     const linked = fakeClient({ expenses: { data: [{ id: 'e1', po_id: 'po1' }], error: null } })
     await fetchExpense('e1', linked)
     const pay = linked.calls.find((x) => x.table === 'payment_transactions').ops
-    assert.ok(pay.some((o) => o[0] === 'eq' && o[1] === 'document_type' && o[2] === 'PO'))
+    assert.ok(pay.some((o) => o[0] === 'in' && o[1] === 'document_type' && o[2].join() === 'PO,EXP'))
     assert.ok(pay.some((o) => o[0] === 'eq' && o[1] === 'document_id' && o[2] === 'po1'))
     await assert.rejects(fetchExpense('x', fakeClient()), /ไม่พบ/)
   })
@@ -88,6 +88,10 @@ describe('expensesApi', () => {
       ['po1', 'p', 'q', 'v', 'c', 'vat_included']
     )
     assert.deepEqual(items, [{ item_name: 'x', quantity: 2, unit: 'ea', unit_price: 10, discount_percent: 0, account_code: '' }])
+  })
+
+  it('buildExpenseFromPo defaults tax_type to vat_excluded', () => {
+    assert.equal(buildExpenseFromPo({ id: 'po1', po_no: 'PO-2' }, []).header.tax_type, 'vat_excluded')
   })
 
   it('previewPaymentWht: 3 installments sum exactly to WHT total', () => {

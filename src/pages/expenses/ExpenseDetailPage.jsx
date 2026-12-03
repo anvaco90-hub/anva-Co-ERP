@@ -1,0 +1,422 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeft, Ban, Building2, ExternalLink, FileText, Pencil, Plus, RefreshCw } from 'lucide-react'
+import Button from '../../components/common/Button'
+import StatusBadge from '../../components/common/StatusBadge'
+import PaymentActionModal from '../../components/PaymentActionModal'
+import PayExpenseModal from '../../components/expenses/PayExpenseModal'
+import { cancelExpense, cancelExpensePayment, fetchExpense } from '../../lib/expensesApi'
+import { openFile } from '../../lib/files'
+import { computePoPaymentSummary } from '../../lib/purchasing'
+import { supabase } from '../../lib/supabase'
+import { baht } from '../../lib/projects'
+
+const LIST = '/accounting/expenses'
+const card = 'rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-2xs'
+const PAY_GROUP = { รอชำระเงิน: 'warning', ชำระบางส่วน: 'progress', ชำระเงินแล้ว: 'success', ยกเลิก: 'danger' }
+const METHOD_LABEL = { transfer: 'โอนเงิน', cash: 'เงินสด', cheque: 'เช็ค', employee_advance: 'พนักงานสำรองจ่าย' }
+const taxTypeLabel = (tt) =>
+  tt === 'vat_included' ? 'ราคารวม VAT' : tt === 'vat_exempt' ? 'ไม่มี VAT' : 'ราคาไม่รวม VAT'
+const num = (n) => Number(n) || 0
+const keysOf = (v) => (Array.isArray(v) ? v.filter(Boolean) : [])
+const open = (k) => openFile(k).catch((e) => alert(e.message))
+
+function Row({ k, v, strong }) {
+  return (
+    <div className={`flex justify-between gap-4 ${strong ? 'border-t border-slate-200 dark:border-slate-700 pt-2 text-sm font-black text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-300'}`}>
+      <span>{k}</span>
+      <span className="tabular-nums">{v}</span>
+    </div>
+  )
+}
+
+function FileList({ title, keys }) {
+  if (keys.length === 0) return null
+  return (
+    <div>
+      <h3 className="text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">{title}</h3>
+      <div className="flex flex-wrap gap-2">
+        {keys.map((k, i) => (
+          <button key={k} type="button" onClick={() => open(k)}
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 px-2 py-1 text-[11px] text-sky-700 dark:text-sky-400 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+            <FileText className="h-3.5 w-3.5" /> ไฟล์ {i + 1}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** Reason prompt shared by "cancel EXP" and "cancel one payment" (CancelDocDialog is wired to sales docs only). */
+function ReasonDialog({ title, onClose, onConfirm }) {
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const confirm = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      await onConfirm(reason.trim())
+    } catch (e) {
+      setError(e.message)
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div role="dialog" aria-modal="true" aria-label={title} className="w-full max-w-md space-y-3 rounded-xl bg-white p-5 shadow-xl dark:bg-slate-900">
+        <h3 className="text-base font-bold">{title}</h3>
+        <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">
+          เหตุผลการยกเลิก
+          <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2}
+            className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800" />
+        </label>
+        {error && <p role="alert" className="text-sm text-rose-600">{error}</p>}
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>ปิด</Button>
+          <Button variant="danger" disabled={!reason.trim() || busy} loading={busy} onClick={confirm}>ยืนยันยกเลิก</Button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default function ExpenseDetailPage() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const [data, setData] = useState(null) // { expense, items, payments, view, party, project }
+  const [error, setError] = useState('')
+  const [payOpen, setPayOpen] = useState(false)
+  const [po, setPo] = useState(null) // PO row loaded for PaymentActionModal
+  const [cancelDocOpen, setCancelDocOpen] = useState(false)
+  const [cancelPayment, setCancelPayment] = useState(null)
+
+  const load = useCallback(async () => {
+    setError('')
+    try {
+      const res = await fetchExpense(id)
+      const e = res.expense
+      const one = (q) => q.maybeSingle().then(({ data: d, error: err }) => { if (err) throw err; return d })
+      const [view, vendor, contact, project] = await Promise.all([
+        one(supabase.from('expenses_with_payment').select('paid_amount, remaining_amount, pay_status').eq('id', id)),
+        e.vendor_id ? one(supabase.from('vendors').select('vendor_name, tax_id').eq('id', e.vendor_id)) : null,
+        e.contact_id ? one(supabase.from('contacts').select('company_name, tax_id').eq('id', e.contact_id)) : null,
+        e.project_id ? one(supabase.from('projects').select('id, project_code, project_name').eq('id', e.project_id)) : null,
+      ])
+      const party = contact ? { name: contact.company_name, tax_id: contact.tax_id } : vendor ? { name: vendor.vendor_name, tax_id: vendor.tax_id } : null
+      setData({ ...res, view, party, project })
+    } catch (err) {
+      setError(err.message)
+    }
+  }, [id])
+
+  useEffect(() => { load() }, [load])
+
+  const openPoPayment = async () => {
+    setError('')
+    const { data: row, error: err } = await supabase
+      .from('purchase_orders')
+      .select('*, vendors(id, vendor_code, vendor_name, contact_person, phone, tax_id, address), projects(id, project_code, project_name), purchase_order_items(*)')
+      .eq('id', data.expense.po_id)
+      .maybeSingle()
+    if (err || !row) setError(err?.message || 'ไม่พบใบสั่งซื้อ (PO)')
+    else setPo(row)
+  }
+
+  if (error && !data) {
+    return (
+      <div className="space-y-3">
+        <Link to={LIST} className="text-xs text-sky-700 hover:underline">← กลับไปหน้ารายการ</Link>
+        <p role="alert" className="text-sm text-rose-600">{error}</p>
+      </div>
+    )
+  }
+  if (!data) {
+    return (
+      <div className="p-12 text-center text-slate-400">
+        <RefreshCw className="mx-auto h-5 w-5 animate-spin mb-2" aria-hidden="true" />
+        <p className="text-xs">กำลังโหลดเอกสาร...</p>
+      </div>
+    )
+  }
+
+  const { expense: e, items, payments, view, party, project } = data
+  const cancelled = e.status === 'ยกเลิก'
+  // same guards as update_expense / cancel_expense / pay_expense: legacy rows and non-PO rows without an AP JV are view-only
+  const readOnly = e.is_legacy || cancelled || (!e.po_id && !e.journal_entry_id)
+  const paidSoFar = num(view?.paid_amount)
+  const whtPaidSoFar = payments.reduce((s, p) => s + num(p.wht_amount), 0)
+  const remaining = num(view?.remaining_amount)
+  const payStatus = view?.pay_status || (cancelled ? 'ยกเลิก' : 'รอชำระเงิน')
+  const hasPayments = payments.length > 0
+  const attachments = keysOf(e.attachment_keys)
+  const evidence = keysOf(e.evidence_keys)
+
+  return (
+    <div className="space-y-4 pb-12">
+      <div className={`${card} flex flex-wrap items-start justify-between gap-3`}>
+        <div className="flex items-start gap-3">
+          <button type="button" onClick={() => navigate(LIST)} aria-label="กลับไปหน้ารายการ" className="rounded-xl border border-slate-300 dark:border-slate-700 p-2 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+          <div>
+            <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              {e.expense_kind === 'internal' ? 'ค่าใช้จ่ายสำนักงาน' : 'บันทึกค่าใช้จ่าย'}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-mono text-xl font-black text-slate-900 dark:text-white">{e.expense_no}</h1>
+              <StatusBadge group={PAY_GROUP[payStatus] || 'draft'} label={payStatus} />
+              {e.is_legacy && <span className="rounded border border-slate-300 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 dark:border-slate-700 dark:text-slate-300">รูปแบบเดิม (อ่านอย่างเดียว)</span>}
+            </div>
+            {cancelled && e.cancel_reason && <p className="mt-1 text-xs text-rose-600">เหตุผลที่ยกเลิก: {e.cancel_reason}</p>}
+            {!e.is_legacy && !cancelled && readOnly && (
+              <p className="mt-1 text-xs text-amber-700">เอกสารนี้ยังไม่ได้ตั้งเจ้าหนี้ (บันทึกจากหน้าจอเดิม) แก้ไข/จ่าย/ยกเลิกผ่านหน้านี้ไม่ได้</p>
+            )}
+          </div>
+        </div>
+        {!readOnly && (
+          <div className="flex flex-wrap gap-2">
+            {!hasPayments && (
+              <Button variant="secondary" size="sm" icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => navigate(`${LIST}/${e.id}?edit=1`)}>
+                แก้ไข
+              </Button>
+            )}
+            <Button variant="danger" size="sm" icon={<Ban className="h-3.5 w-3.5" />} onClick={() => setCancelDocOpen(true)}>
+              ยกเลิกเอกสาร
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {error && <p role="alert" className="text-sm text-rose-600">{error}</p>}
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <section className={`${card} lg:col-span-2 space-y-3`}>
+          <h2 className="text-sm font-bold text-slate-900 dark:text-white">ผู้จำหน่ายและโครงการ</h2>
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div>
+              <dt className="text-slate-500">ผู้จำหน่าย</dt>
+              <dd className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">{party?.name || '-'}</dd>
+            </div>
+            <div>
+              <dt className="text-slate-500">เลขประจำตัวผู้เสียภาษี</dt>
+              <dd className="font-mono text-slate-800 dark:text-slate-200 mt-0.5">{party?.tax_id || '-'}</dd>
+            </div>
+            <div>
+              <dt className="text-slate-500">โครงการ</dt>
+              <dd className="mt-0.5">
+                {project ? (
+                  <Link to={`/projects/${project.id}`} className="inline-flex items-center gap-1 font-semibold text-sky-700 dark:text-sky-400 hover:underline">
+                    <Building2 className="h-3.5 w-3.5" /> [{project.project_code}] {project.project_name} <ExternalLink className="h-3 w-3" />
+                  </Link>
+                ) : (
+                  <span className="text-slate-600 dark:text-slate-300">HQ / ไม่ผูกโครงการ</span>
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-slate-500">เลขที่อ้างอิง</dt>
+              <dd className="font-mono text-slate-800 dark:text-slate-200 mt-0.5">
+                {e.po_id ? (
+                  <Link to={`/purchasing/po/${e.po_id}`} className="text-sky-700 dark:text-sky-400 hover:underline">{e.reference_no || 'PO'}</Link>
+                ) : (
+                  e.reference_no || '-'
+                )}
+              </dd>
+            </div>
+            {e.description && (
+              <div className="sm:col-span-2">
+                <dt className="text-slate-500">รายละเอียด</dt>
+                <dd className="text-slate-800 dark:text-slate-200 mt-0.5 whitespace-pre-line">{e.description}</dd>
+              </div>
+            )}
+          </dl>
+        </section>
+
+        <section className={card}>
+          <h2 className="text-sm font-bold text-slate-900 dark:text-white mb-3">ข้อมูลเอกสาร</h2>
+          <dl className="space-y-1.5 text-xs">
+            <Row k="วันที่" v={e.expense_date || '-'} />
+            <Row k="ครบกำหนด" v={e.due_date || '-'} />
+            <Row k="ประเภทราคา" v={taxTypeLabel(e.tax_type)} />
+            {e.vendor_tax_invoice_no && <Row k="ใบกำกับภาษี" v={`${e.vendor_tax_invoice_no}${e.tax_invoice_date ? ` (${e.tax_invoice_date})` : ''}`} />}
+            {num(e.wht_rate) > 0 && <Row k="หัก ณ ที่จ่าย" v={`${num(e.wht_rate)}%${e.wht_form ? ` · ${e.wht_form === 'WHT_53' ? 'ภ.ง.ด.53' : 'ภ.ง.ด.3'}` : ''}`} />}
+            <Row k="หมวดหมู่" v={e.expense_category || '-'} />
+          </dl>
+        </section>
+      </div>
+
+      <section className={`${card} space-y-3`}>
+        <h2 className="text-sm font-bold text-slate-900 dark:text-white">รายการ ({items.length})</h2>
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead className="text-slate-500 border-b border-slate-200 dark:border-slate-700">
+              <tr>
+                <th className="py-2 text-left">#</th>
+                <th className="py-2 text-left">รายการ</th>
+                <th className="py-2 text-left">หมวดบัญชี</th>
+                <th className="py-2 text-right">จำนวน</th>
+                <th className="py-2 text-right">ราคา/หน่วย</th>
+                <th className="py-2 text-right">ส่วนลด %</th>
+                <th className="py-2 text-right">รวม</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((it, i) => (
+                <tr key={it.id} className="border-b border-slate-100 dark:border-slate-800">
+                  <td className="py-2">{it.line_no ?? i + 1}</td>
+                  <td className="py-2">{it.item_name}</td>
+                  <td className="py-2 font-mono">{it.account_code || '-'}</td>
+                  <td className="py-2 text-right tabular-nums">{num(it.quantity)} {it.unit || ''}</td>
+                  <td className="py-2 text-right tabular-nums">{baht(it.unit_price)}</td>
+                  <td className="py-2 text-right tabular-nums">{num(it.discount_percent)}</td>
+                  <td className="py-2 text-right tabular-nums font-semibold">{baht(it.line_total)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <section className={`${card} lg:col-span-2 space-y-3`}>
+          {e.internal_note && (
+            <div>
+              <h3 className="text-xs font-bold text-amber-800 dark:text-amber-300 mb-1">โน้ตภายใน</h3>
+              <p className="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-line">{e.internal_note}</p>
+            </div>
+          )}
+          <FileList title="ไฟล์แนบ" keys={attachments} />
+          <FileList title="หลักฐานการเงิน" keys={evidence} />
+          {!e.internal_note && attachments.length === 0 && evidence.length === 0 && (
+            <p className="text-xs text-slate-400">ไม่มีหมายเหตุหรือไฟล์แนบ</p>
+          )}
+        </section>
+
+        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-5 text-xs space-y-2 self-start shadow-2xs">
+          {num(e.discount_amount) > 0 && <Row k="ส่วนลด" v={`- ${baht(e.discount_amount)}`} />}
+          <Row k="ยอดก่อน VAT" v={baht(e.subtotal)} />
+          <Row k={`VAT${e.tax_type === 'vat_exempt' ? '' : ` ${num(e.vat_rate ?? 7)}%`}`} v={baht(e.vat_amount)} />
+          <Row k="ยอดรวมทั้งสิ้น" v={baht(e.total_amount)} strong />
+          {num(e.wht_amount) > 0 && <Row k="หัก ณ ที่จ่าย" v={`- ${baht(e.wht_amount)}`} />}
+          <Row k="ชำระแล้ว (รวม WHT)" v={baht(paidSoFar)} />
+          <Row k="คงเหลือ" v={baht(remaining)} strong />
+        </section>
+      </div>
+
+      <section className={`${card} space-y-3`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-slate-900 dark:text-white">บันทึกการชำระเงิน</h2>
+          {!readOnly && remaining > 0.005 && (
+            <Button size="sm" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => (e.po_id ? openPoPayment() : setPayOpen(true))}>
+              เพิ่มการชำระเงิน
+            </Button>
+          )}
+        </div>
+        {e.po_id && <p className="text-[11px] text-slate-500">EXP นี้ผูกกับ PO — การจ่ายบันทึกผ่าน PO และยกเลิกรายการจ่ายได้ที่หน้า PO</p>}
+        {payments.length === 0 ? (
+          <p className="text-xs text-slate-400">ยังไม่มีการชำระเงิน</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="text-slate-500 border-b border-slate-200 dark:border-slate-700">
+                <tr>
+                  <th className="py-2 text-left">เลข PV</th>
+                  <th className="py-2 text-left">วันที่</th>
+                  <th className="py-2 text-left">วิธี</th>
+                  <th className="py-2 text-right">ยอดตัดหนี้</th>
+                  <th className="py-2 text-right">WHT</th>
+                  <th className="py-2 text-right">จ่ายสุทธิ</th>
+                  <th className="py-2 text-left">สลิป</th>
+                  <th className="py-2" />
+                </tr>
+              </thead>
+              <tbody>
+                {payments.map((p) => {
+                  const slips = [...keysOf(p.slip_keys), p.attachment_url].filter(Boolean)
+                  const canCancel = !readOnly && !e.po_id && p.document_type === 'EXP'
+                  return (
+                    <tr key={p.id} className="border-b border-slate-100 dark:border-slate-800">
+                      <td className="py-2 font-mono">{p.transaction_no || '-'}</td>
+                      <td className="py-2">{p.payment_date || '-'}</td>
+                      <td className="py-2">{p.payment_channel || METHOD_LABEL[p.payment_method] || p.payment_method || '-'}</td>
+                      <td className="py-2 text-right tabular-nums">{baht(num(p.amount_paid) + num(p.wht_amount))}</td>
+                      <td className="py-2 text-right tabular-nums">{baht(p.wht_amount)}</td>
+                      <td className="py-2 text-right tabular-nums font-semibold">{baht(p.amount_paid)}</td>
+                      <td className="py-2">
+                        {slips.length === 0 ? '-' : slips.map((k, i) => (
+                          <button key={k} type="button" onClick={() => open(k)} className="mr-1 text-sky-700 dark:text-sky-400 hover:underline cursor-pointer">
+                            ไฟล์ {i + 1}
+                          </button>
+                        ))}
+                      </td>
+                      <td className="py-2 text-right">
+                        {canCancel && (
+                          <Button variant="ghost" size="sm" onClick={() => setCancelPayment(p)}>ยกเลิก</Button>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {payOpen && (
+        <PayExpenseModal
+          expense={e}
+          paidSoFar={paidSoFar}
+          whtPaidSoFar={whtPaidSoFar}
+          onClose={() => setPayOpen(false)}
+          onPaid={() => { setPayOpen(false); load() }}
+        />
+      )}
+      {po && (() => {
+        const pay = computePoPaymentSummary(po, po.purchase_order_items || [])
+        return (
+          <PaymentActionModal
+            isOpen={true}
+            type="disburse"
+            docType="PO"
+            docId={po.id}
+            docNo={po.po_no}
+            vendorId={po.vendor_id}
+            vendorTaxId={po.vendors?.tax_id || ''}
+            contactName={po.vendors?.vendor_name || po.custom_vendor_name}
+            items={po.purchase_order_items || []}
+            totalAmount={pay.totalPayable}
+            alreadyPaid={pay.paidAmount}
+            depositAmount={po.deposit_amount || 0}
+            remainingAmount={pay.remainingAmount}
+            hasDeposit={po.deposit_type === 'deposit'}
+            whtRate={Number(po.wht_rate || 0)}
+            whtAmount={Number(po.wht_amount || 0)}
+            hasGoodsReceipt={['partial', 'received'].includes(po.status)}
+            paymentStatus={pay.effectivePaymentStatus}
+            requestedChannel={po.payment_channel_requested || 'transfer'}
+            projectId={po.project_id}
+            projectName={po.projects?.project_name}
+            onClose={() => { setPo(null); load() }}
+            onSuccess={load}
+          />
+        )
+      })()}
+      {cancelDocOpen && (
+        <ReasonDialog
+          title={`ยกเลิกเอกสาร ${e.expense_no}`}
+          onClose={() => setCancelDocOpen(false)}
+          onConfirm={async (reason) => { await cancelExpense(e.id, reason); setCancelDocOpen(false); load() }}
+        />
+      )}
+      {cancelPayment && (
+        <ReasonDialog
+          title={`ยกเลิกการชำระเงิน ${cancelPayment.transaction_no || ''}`}
+          onClose={() => setCancelPayment(null)}
+          onConfirm={async (reason) => { await cancelExpensePayment(cancelPayment.id, reason); setCancelPayment(null); load() }}
+        />
+      )}
+    </div>
+  )
+}

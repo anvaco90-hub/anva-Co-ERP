@@ -37,6 +37,7 @@ declare
   v_pt uuid;
   v_t record;
   v_v record;
+  v_open boolean;
 begin
   insert into vendors (vendor_code, vendor_name) values ('TEST-058-' || gen_random_uuid(), 'TEST-058 ผู้ขาย')
   returning id into v_vendor;
@@ -102,6 +103,11 @@ begin
   assert not exists (select 1 from tax_records where journal_entry_id = v_e3.journal_entry_id), 'check3: no tax record';
   assert pg_temp.jv_amt(v_e3.journal_entry_id, v_ap, 'cr') = 500, 'check3: Cr ap_trade';
 
+  -- 13. line account must be an Expense or Asset account (2110-01 is a Liability)
+  assert pg_temp.err($q$select create_expense('{"tax_type":"vat_excluded"}',
+    '[{"item_name":"a","quantity":1,"unit_price":10,"account_code":"2110-01"}]')$q$) like 'ไม่พบบัญชี%2110-01%',
+    'check13: non-expense account refused';
+
   -- 4. VAT -> one INPUT_VAT tax record linked to the JV
   assert (select count(*) from tax_records where journal_entry_id = v_e1.journal_entry_id and tax_type = 'INPUT_VAT'
           and base_amount = 1500 and vat_amount = 105 and status = 'รอยื่นภาษี' and document_no = v_e1.expense_no) = 1,
@@ -113,8 +119,11 @@ begin
     '[{"item_name":"แผง","quantity":1,"unit_price":500}]')) like 'ยอดรวมค่าใช้จ่าย%', 'check6: total <> PO refused';
 
   -- 5. PO-linked: no JV, no tax record; blank account -> default_expense; duplicate refused; after cancel, again ok
-  v_e5 := create_expense(jsonb_build_object('po_id', v_po1, 'tax_type', 'vat_excluded', 'vendor_id', v_vendor),
+  -- client party values are ignored: vendor / project come from the PO (PO has no project here)
+  v_e5 := create_expense(jsonb_build_object('po_id', v_po1, 'tax_type', 'vat_excluded',
+                                            'vendor_id', gen_random_uuid(), 'project_id', gen_random_uuid()),
     '[{"item_name":"แผง","quantity":2,"unit_price":500,"account_code":""}]');
+  assert v_e5.vendor_id = v_vendor and v_e5.project_id is null and v_e5.contact_id is null, 'check5: parties from PO';
   assert v_e5.total_amount = 1070 and v_e5.journal_entry_id is null, 'check5: amounts / no JV id';
   assert not exists (select 1 from journal_entries where reference_id = v_e5.id), 'check5: no JV';
   assert not exists (select 1 from tax_records where document_no = v_e5.expense_no), 'check5: no tax record';
@@ -128,12 +137,37 @@ begin
   v_e5 := create_expense(jsonb_build_object('po_id', v_po1, 'tax_type', 'vat_excluded'),
     '[{"item_name":"แผง","quantity":2,"unit_price":500,"account_code":"5110-01"}]');
   assert v_e5.status = 'รอดำเนินการ', 'check5: re-created after cancel';
+  -- PO-linked update: lines / parties locked; account + WHT may change (no JV either way)
+  assert pg_temp.err(format('select update_expense(%L::uuid, %L::jsonb, %L::jsonb)', v_e5.id,
+    jsonb_build_object('tax_type', 'vat_excluded'),
+    '[{"item_name":"แผงใหม่","quantity":2,"unit_price":500,"account_code":"5110-01"}]')) like 'รายการและยอดของ EXP ที่ผูก PO%',
+    'check5: PO lines locked';
+  assert pg_temp.err(format('select update_expense(%L::uuid, %L::jsonb, %L::jsonb)', v_e5.id,
+    jsonb_build_object('tax_type', 'vat_excluded', 'project_id', gen_random_uuid()),
+    '[{"item_name":"แผง","quantity":2,"unit_price":500,"account_code":"5110-01"}]')) like 'เปลี่ยนผู้จำหน่าย%',
+    'check5: PO parties locked';
+  v_e5 := update_expense(v_e5.id, '{"tax_type":"vat_excluded","wht_rate":3,"wht_form":"WHT_53","internal_note":"TEST-058"}',
+    '[{"item_name":"แผง","quantity":2,"unit_price":500,"account_code":"5220-01"}]');
+  assert v_e5.wht_amount = 30 and v_e5.vendor_id = v_vendor and v_e5.journal_entry_id is null
+     and (select account_code from expense_items where expense_id = v_e5.id) = '5220-01', 'check5: PO allowed edits';
   -- a payment on the PO shows on the EXP
   insert into payment_transactions (transaction_no, document_type, document_id, document_no, payment_channel,
                                     payment_method, amount, amount_paid, wht_amount)
   values ('TEST-058-PT-' || gen_random_uuid(), 'PO', v_po1, 'TEST-058-PO1', 'โอนเงิน', 'transfer', 500, 480, 20);
   select * into v_v from expenses_with_payment where id = v_e5.id;
   assert v_v.paid_amount = 500 and v_v.remaining_amount = 570 and v_v.pay_status = 'ชำระบางส่วน', 'check5: PO payment in view';
+  -- AccountingDashboard writes PO payments as document_type 'EXP' with the PO id: counted too
+  insert into payment_transactions (transaction_no, document_type, document_id, document_no, payment_channel,
+                                    payment_method, amount, amount_paid)
+  values ('TEST-058-PT-' || gen_random_uuid(), 'EXP', v_po1, 'TEST-058-PO1', 'โอนเงิน', 'transfer', 100, 100);
+  select * into v_v from expenses_with_payment where id = v_e5.id;
+  assert v_v.paid_amount = 600 and v_v.remaining_amount = 470, 'check5: dashboard EXP-typed PO payment in view';
+  -- with only the dashboard-style (EXP-typed, PO id) payment left active, update is still refused
+  update payment_transactions set status = 'cancelled' where document_type = 'PO' and document_id = v_po1;
+  assert pg_temp.err(format('select update_expense(%L::uuid, %L::jsonb, %L::jsonb)', v_e5.id,
+    jsonb_build_object('tax_type', 'vat_excluded'),
+    '[{"item_name":"แผง","quantity":2,"unit_price":500,"account_code":"5110-01"}]')) like 'มีการชำระเงินแล้ว%',
+    'check5: EXP-typed PO payment blocks update';
 
   -- 7. update: refused while a payment is active; after it is cancelled the old JV is voided and a new JV posted
   insert into payment_transactions (transaction_no, document_type, document_id, document_no, payment_channel,
@@ -192,7 +226,21 @@ begin
   returning id into v_jv;
   select * into v_v from expenses_with_payment where id = v_jv;
   assert v_v.pay_status = 'รอชำระเงิน', 'check10: legacy unpaid';
+  insert into expenses (expense_no, description, subtotal, total_amount, status, is_legacy)
+  values ('TEST-058-LEG3-' || gen_random_uuid(), 'TEST-058 สำรองจ่าย', 100, 100, 'รอคืนเงินสำรองจ่าย', true)
+  returning id into v_pt;
+  select * into v_v from expenses_with_payment where id = v_pt;
+  assert v_v.pay_status = 'ชำระเงินแล้ว' and v_v.remaining_amount = 0, 'check10: legacy advance = paid';
   assert pg_temp.err(format('select cancel_expense(%L::uuid, %L)', v_jv, 'x')) <> '', 'check10: legacy cancel refused';
+  -- old ExpenseFormModal row after 058: not legacy, no linked AP JV -> update / cancel refused (same rule as 059 pay)
+  insert into expenses (expense_no, description, subtotal, total_amount, status)
+  values ('TEST-058-OLD-' || gen_random_uuid(), 'TEST-058 modal เดิม', 100, 100, 'รอดำเนินการ')
+  returning id into v_jv;
+  assert pg_temp.err(format('select cancel_expense(%L::uuid, %L)', v_jv, 'x')) like 'EXP นี้ยังไม่ได้ตั้งเจ้าหนี้%',
+    'check10: old-modal row cancel refused';
+  assert pg_temp.err(format('select update_expense(%L::uuid, %L::jsonb, %L::jsonb)', v_jv, '{}',
+    '[{"item_name":"a","quantity":1,"unit_price":100,"account_code":"5110-01"}]')) like 'EXP นี้ยังไม่ได้ตั้งเจ้าหนี้%',
+    'check10: old-modal row update refused';
 
   -- 9. ap_trade role missing -> create refused with a clear message (role row restored by the final rollback)
   delete from accounting_account_roles where role_key = 'ap_trade';
@@ -213,6 +261,23 @@ begin
   assert pg_temp.err($q$select create_expense('{"tax_type":"vat_excluded"}',
     '[{"item_name":"a","quantity":1,"unit_price":10,"account_code":"5110-01"}]')$q$) = 'ไม่มีสิทธิ์บันทึกค่าใช้จ่าย',
     'check11: purchasing without PO refused';
+
+  -- 12. RLS as purchasing: PO-linked EXP + its items readable, standalone EXP not (no pg_temp calls after the role switch)
+  -- old permissive policies (read_expenses / write_expenses USING (true), see the end of 058) are OR-ed with ours
+  v_open := exists (select 1 from pg_policies
+                    where schemaname = 'public' and tablename = 'expenses' and cmd in ('SELECT', 'ALL')
+                      and permissive = 'PERMISSIVE'
+                      and policyname not in ('expenses_role_policy', 'expenses_purchasing_read'));
+  execute 'set local role authenticated';
+  assert exists (select 1 from expenses where id = v_e5.id), 'check12: purchasing reads PO-linked EXP';
+  assert exists (select 1 from expense_items where expense_id = v_e5.id), 'check12: purchasing reads PO-linked items';
+  assert exists (select 1 from expenses_with_payment where id = v_e5.id), 'check12: purchasing reads view row';
+  if v_open then
+    raise notice 'check12: skipped "standalone EXP hidden": another permissive SELECT policy exists on expenses (see end of 058)';
+  else
+    assert not exists (select 1 from expenses where id = v_e3.id), 'check12: standalone EXP hidden';
+  end if;
+  assert not exists (select 1 from expense_items where expense_id = v_e3.id), 'check12: standalone items hidden';
 
   raise exception 'OK: all 058 checks passed (test data rolled back)';
 end $$;

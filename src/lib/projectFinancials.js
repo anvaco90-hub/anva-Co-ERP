@@ -199,7 +199,8 @@ export function computeProjectFinancialSummary({
   salesInvoices = [],
 }) {
   const activePOs = (purchaseOrders || []).filter((po) => !isCancelledStatus(po?.status))
-  const activeExpenses = (expenses || []).filter((exp) => !isCancelledStatus(exp?.status))
+  // PO-linked EXP: the PO (counted above) owns that cost, so counting the EXP too would double it
+  const activeExpenses = (expenses || []).filter((exp) => !isCancelledStatus(exp?.status) && !exp?.po_id)
   const activeInvoices = (salesInvoices || []).filter((inv) => !isCancelledStatus(inv?.status))
 
   const poTotalSpent = round2(

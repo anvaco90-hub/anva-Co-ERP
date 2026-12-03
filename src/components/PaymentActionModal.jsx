@@ -7,13 +7,14 @@ import { supabase } from '../lib/supabase'
 import { baht } from '../lib/projects'
 import { uploadFile } from '../lib/files'
 import {
-  ADVANCE_DEPOSIT_ACCOUNT_CODE,
   computePoPaymentAccountingPlan,
   detectWhtFormType,
   ensureAdvanceDepositAccountId,
   fetchPoPaymentContext,
   recordPoPaymentWhtTax,
+  resolvePoRoleCodes,
 } from '../lib/poPaymentAccounting'
+import { getRoleCodes, invalidateRoleCodes } from '../lib/accountRoles'
 
 import CreateTaxReceiptModal from './sales/CreateTaxReceiptModal'
 import { COMPANY_BANKS, CASH_SOURCES } from '../lib/companyAccounts'
@@ -183,9 +184,30 @@ function PaymentActionModalInner({
     vendorTaxId: vendorTaxId || '',
     entityType: '',
   }))
+  const [roleCodes, setRoleCodes] = useState(null) // null = loading or failed; submit blocked
+  const [roleCodesFailed, setRoleCodesFailed] = useState(false)
+  const [roleCodesReload, setRoleCodesReload] = useState(0)
+  const codes = resolvePoRoleCodes(roleCodes)
 
   useEffect(() => {
-    if (!isOpen || docType !== 'PO' || type !== 'disburse' || !docId) return
+    if (!isOpen) return
+    let active = true
+    setRoleCodes(null)
+    setRoleCodesFailed(false)
+    invalidateRoleCodes() // pick up role changes made since the last open
+    getRoleCodes()
+      .then((rc) => active && setRoleCodes(rc || {}))
+      .catch((err) => {
+        console.error('getRoleCodes error:', err)
+        if (!active) return
+        setRoleCodesFailed(true)
+        setError(`โหลดผังบัญชีตามบทบาทไม่สำเร็จ: ${err?.message || err} — กดบันทึกอีกครั้งเพื่อลองโหลดใหม่`)
+      })
+    return () => { active = false }
+  }, [isOpen, roleCodesReload])
+
+  useEffect(() => {
+    if (!isOpen || !roleCodes || docType !== 'PO' || type !== 'disburse' || !docId) return
     let active = true
     fetchPoPaymentContext({
       poId: docId,
@@ -193,6 +215,7 @@ function PaymentActionModalInner({
       fallbackSubtotal: subtotalBeforeVat,
       fallbackWhtRate: whtRate,
       fallbackWhtAmount: whtAmount,
+      roleCodes,
     })
       .then((ctx) => {
         if (!active) return
@@ -206,7 +229,7 @@ function PaymentActionModalInner({
       })
       .catch((err) => console.warn('fetchPoPaymentContext notice:', err))
     return () => { active = false }
-  }, [isOpen, docType, type, docId, contactName, subtotalBeforeVat, whtRate, whtAmount, hasGoodsReceipt, vendorTaxId])
+  }, [isOpen, roleCodes, docType, type, docId, contactName, subtotalBeforeVat, whtRate, whtAmount, hasGoodsReceipt, vendorTaxId])
 
   // ดึงข้อมูลบัญชีธนาคารของคู่ค้าจาก Contacts / Vendors
   useEffect(() => {
@@ -321,6 +344,7 @@ function PaymentActionModalInner({
     entityType: poPayCtx.entityType,
     whtFormHint: whtFormOverride,
     isExplicitDeposit: paymentStage === 'deposit',
+    roleCodes: codes,
   })
 
   // หากมียอดจ่ายมาแล้วบางส่วน ให้ตรวจจากยอดคงเหลือจริง (outstanding) เสมอ เพื่อไม่ให้ค้างสถานะปิดรับเงินเมื่อยังค้างจ่าย
@@ -337,11 +361,31 @@ function PaymentActionModalInner({
     if (isOverpaid) {
       return setError(`ยอดเงินที่กรอก (${baht(numericPay)} บาท) เกินกว่ายอดค้างชำระจริง (${baht(outstanding)} บาท) อยู่ ${baht(overpaidAmount)} บาท กรุณากรอกยอดชำระไม่เกิน ${baht(outstanding)} บาท`)
     }
+    if (!roleCodes) {
+      if (roleCodesFailed) setRoleCodesReload((n) => n + 1)
+      return setError(roleCodesFailed
+        ? 'โหลดผังบัญชีตามบทบาทไม่สำเร็จ กำลังลองโหลดใหม่ — กรุณากดบันทึกอีกครั้งเมื่อโหลดเสร็จ'
+        : 'กำลังโหลดผังบัญชีตามบทบาท กรุณารอสักครู่แล้วลองอีกครั้ง')
+    }
 
     setSaving(true)
     setError('')
 
     try {
+      const todayStr = payDate || new Date().toISOString().slice(0, 10)
+      const dateCompact = todayStr.replace(/-/g, '').slice(0, 6)
+      const randomSuffix = Math.floor(1000 + Math.random() * 9000)
+      let voucherNo = `RC${dateCompact}${randomSuffix}`
+      if (type !== 'receive') {
+        // PV numbers are sequential per month from the DB; never fall back to a random number
+        const { data: pvNo, error: pvErr } = await supabase.rpc('next_monthly_doc_no', { p_prefix: 'PV', p_date: todayStr })
+        if (pvErr || !pvNo) {
+          throw new Error(`ออกเลขใบสำคัญจ่าย (PV) ไม่สำเร็จ: ${pvErr?.message || 'ไม่ได้รับเลขเอกสารจากระบบ'} — ยังไม่ได้บันทึกการจ่ายเงิน`)
+        }
+        voucherNo = pvNo
+      }
+      const jvNo = `${type === 'receive' ? 'RC' : 'PAY'}${dateCompact}${randomSuffix}`
+
       // 0. อัปโหลดไฟล์แนบหลักฐาน (ถ้ามี)
       let uploadedAttachmentUrl = null
       if (attachedFile) {
@@ -361,13 +405,6 @@ function PaymentActionModalInner({
         }
       }
 
-      const todayStr = payDate || new Date().toISOString().slice(0, 10)
-      const dateCompact = todayStr.replace(/-/g, '').slice(0, 6)
-      const randomSuffix = Math.floor(1000 + Math.random() * 9000)
-      const voucherPrefix = type === 'receive' ? 'RC' : 'PV'
-      const voucherNo = `${voucherPrefix}${dateCompact}${randomSuffix}`
-      const jvNo = `${type === 'receive' ? 'RC' : 'PAY'}${dateCompact}${randomSuffix}`
-
       // 1. ระบุรหัสบัญชีการเงินที่ใช้ตัดเงิน (Dr. / Cr.)
       let selectedAccountCode = '1110-02'
       if (paymentMethod === 'transfer') {
@@ -382,10 +419,10 @@ function PaymentActionModalInner({
       const neededCodes = [
         selectedAccountCode,
         '1130-01', // ลูกหนี้การค้า
-        '2110-01', // เจ้าหนี้การค้า
-        ADVANCE_DEPOSIT_ACCOUNT_CODE, // 1170-01 เงินมัดจำจ่ายล่วงหน้า
-        '2120-01', // ภาษีหัก ณ ที่จ่ายค้างจ่าย ภ.ง.ด.3
-        '2120-02', // ภาษีหัก ณ ที่จ่ายค้างจ่าย ภ.ง.ด.53
+        codes.ap_trade, // เจ้าหนี้การค้า (default 2110-01)
+        codes.advance_deposit, // เงินมัดจำจ่ายล่วงหน้า (default 1170-01)
+        codes.wht_payable_pnd3, // ภาษีหัก ณ ที่จ่ายค้างจ่าย ภ.ง.ด.3 (default 2120-01)
+        codes.wht_payable_pnd53, // ภาษีหัก ณ ที่จ่ายค้างจ่าย ภ.ง.ด.53 (default 2120-02)
         '5250-01', // ค่าธรรมเนียมธนาคาร
       ]
 
@@ -402,10 +439,27 @@ function PaymentActionModalInner({
       const coaMap = (coaRows || []).reduce((acc, c) => ({ ...acc, [c.account_code]: c.id }), {})
       const cashBankAccId = coaMap[selectedAccountCode]
       const arAccId = coaMap['1130-01']
-      const apAccId = coaMap['2110-01']
-      const advDepositAccId = ensuredAdvId || coaMap[ADVANCE_DEPOSIT_ACCOUNT_CODE] || null
-      const whtAccId = coaMap[accountingPlan.whtAccountCode] || coaMap['2120-02'] || coaMap['2120-01'] || null
+      const apAccId = coaMap[codes.ap_trade]
+      const advDepositAccId = ensuredAdvId || coaMap[codes.advance_deposit] || null
+      const whtAccId = coaMap[accountingPlan.whtAccountCode] || coaMap[codes.wht_payable_pnd53] || coaMap[codes.wht_payable_pnd3] || null
       const feeAccId = coaMap['5250-01']
+
+      // ตรวจว่าพบทุกบัญชีที่ต้องใช้ ก่อนสร้างหัว JV เพื่อไม่ให้เหลือ JV ที่ไม่สมดุล
+      const missingAccounts = []
+      if (!cashBankAccId) missingAccounts.push(`บัญชีเงินสด/ธนาคาร (${selectedAccountCode})`)
+      if (numericFee > 0 && !feeAccId) missingAccounts.push('ค่าธรรมเนียมธนาคาร (5250-01)')
+      if (type === 'receive') {
+        if (!arAccId) missingAccounts.push('ลูกหนี้การค้า (1130-01)')
+      } else {
+        if (accountingPlan.isPreReceiptDeposit || accountingPlan.depositToClear > 0) {
+          if (!advDepositAccId) missingAccounts.push(`เงินจ่ายล่วงหน้า/มัดจำ (${codes.advance_deposit})`)
+        }
+        if (!accountingPlan.isPreReceiptDeposit && !apAccId) missingAccounts.push(`เจ้าหนี้การค้า (${codes.ap_trade})`)
+        if (accountingPlan.whtForThisPayment > 0 && !whtAccId) missingAccounts.push(`ภาษีหัก ณ ที่จ่ายค้างจ่าย (${accountingPlan.whtAccountCode})`)
+      }
+      if (missingAccounts.length > 0) {
+        throw new Error(`ไม่พบบัญชีในผังบัญชี: ${missingAccounts.join(', ')} — ยังไม่ได้บันทึกการจ่ายเงิน กรุณาตรวจสอบผังบัญชี/บทบาทบัญชี`)
+      }
 
       // 2. สร้าง Journal Entry (สมุดรายวันทั่วไป)
       // คำนวณ Stage จริงจากยอดคงเหลือหลังจ่ายเสมอ (ป้องกันจ่ายบางส่วนแล้วระบบบันทึกว่าเป็นปิดยอด)
@@ -561,7 +615,12 @@ function PaymentActionModalInner({
         }
 
         if (lines.length > 0) {
-          await supabase.from('journal_entry_lines').insert(lines)
+          const { error: linesErr } = await supabase.from('journal_entry_lines').insert(lines)
+          if (linesErr) {
+            // ลบหัว JV ที่ยังไม่มีบรรทัด เพื่อไม่ให้ค้าง JV ไม่สมดุล
+            await supabase.from('journal_entries').delete().eq('id', currentJvId)
+            throw new Error(`บันทึกรายการบัญชี (JV lines) ไม่สำเร็จ: ${linesErr.message || linesErr} — ยังไม่ได้บันทึกการจ่ายเงิน`)
+          }
           // ปรับสถานะเป็นอนุมัติหลังจากบันทึกบรรทัดเดบิต/เครดิตเรียบร้อย
           await supabase.from('journal_entries').update({ accounting_status: 'อนุมัติแล้ว' }).eq('id', currentJvId)
         }
@@ -1069,7 +1128,7 @@ function PaymentActionModalInner({
                   </div>
                   <div className="text-[11px] text-amber-900 bg-amber-200/50 p-2 rounded-lg flex items-center gap-1.5">
                     <ArrowRight className="h-3.5 w-3.5 text-amber-700 shrink-0" />
-                    <span><b>ส่งไปยังระบบบัญชี:</b> ลงบัญชีเดบิต Dr. 1170-01 (เงินมัดจำจ่ายล่วงหน้า) เพื่อรอเคลียร์ล้างยอดเมื่อรับของ/ได้รับใบแจ้งหนี้</span>
+                    <span><b>ส่งไปยังระบบบัญชี:</b> ลงบัญชีเดบิต Dr. {codes.advance_deposit} (เงินมัดจำจ่ายล่วงหน้า) เพื่อรอเคลียร์ล้างยอดเมื่อรับของ/ได้รับใบแจ้งหนี้</span>
                   </div>
                 </div>
               )}
@@ -1100,7 +1159,7 @@ function PaymentActionModalInner({
                   </div>
                   <div className="text-[11px] text-sky-900 bg-sky-100/60 p-2 rounded-lg flex items-center gap-1.5">
                     <ArrowRight className="h-3.5 w-3.5 text-sky-700 shrink-0" />
-                    <span><b>ส่งไปยังระบบบัญชี:</b> ลงบัญชีเดบิต Dr. 2110-01 (ตัดยอดเจ้าหนี้การค้า) {accountingPlan.depositToClear > 0 ? `+ ล้างมัดจำ ${baht(accountingPlan.depositToClear)} บ.` : ''}</span>
+                    <span><b>ส่งไปยังระบบบัญชี:</b> ลงบัญชีเดบิต Dr. {codes.ap_trade} (ตัดยอดเจ้าหนี้การค้า) {accountingPlan.depositToClear > 0 ? `+ ล้างมัดจำ ${baht(accountingPlan.depositToClear)} บ.` : ''}</span>
                   </div>
                 </div>
               )}
@@ -1730,10 +1789,10 @@ function PaymentActionModalInner({
                   }`}
                 >
                   {accountingPlan.isPreReceiptDeposit
-                    ? `ยังไม่ได้รับของ (RI) → Dr. ${ADVANCE_DEPOSIT_ACCOUNT_CODE} เงินมัดจำจ่ายล่วงหน้า`
+                    ? `ยังไม่ได้รับของ (RI) → Dr. ${codes.advance_deposit} เงินมัดจำจ่ายล่วงหน้า`
                     : accountingPlan.depositToClear > 0
-                    ? `รับของแล้ว → Dr. 2110-01 เจ้าหนี้ + ล้างมัดจำ ${baht(accountingPlan.depositToClear)} บ.`
-                    : 'รับของแล้ว → Dr. 2110-01 ตัดยอดเจ้าหนี้การค้า'}
+                    ? `รับของแล้ว → Dr. ${codes.ap_trade} เจ้าหนี้ + ล้างมัดจำ ${baht(accountingPlan.depositToClear)} บ.`
+                    : `รับของแล้ว → Dr. ${codes.ap_trade} ตัดยอดเจ้าหนี้การค้า`}
                 </span>
               </div>
 

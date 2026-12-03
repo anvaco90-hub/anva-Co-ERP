@@ -63,17 +63,24 @@ describe('role codes cache', () => {
     await getRoleCodes(c)
     assert.equal(c.calls.length, 2)
   })
-  it('saveAccountRole updates by role_key and invalidates', async () => {
+  it('saveAccountRole upserts by role_key and invalidates', async () => {
     invalidateRoleCodes()
     const c = fakeClient(rows)
     await getRoleCodes(c)
     await saveAccountRole('ap_trade', 'a2', c)
     const upd = c.calls[1]
     assert.equal(upd.table, 'accounting_account_roles')
-    assert.deepEqual(upd.ops[0][1].account_id, 'a2')
-    assert.deepEqual(upd.ops[1], ['eq', 'role_key', 'ap_trade'])
+    assert.deepEqual(upd.ops[0].slice(1), [
+      { role_key: 'ap_trade', label: 'เจ้าหนี้การค้า', required_category: 'Liability', account_id: 'a2' },
+      { onConflict: 'role_key' },
+    ])
+    assert.equal(upd.ops[1][0], 'select')
     await getRoleCodes(c)
     assert.equal(c.calls.length, 3)
+  })
+  it('saveAccountRole throws on empty result', async () => {
+    const c = fakeClient({ accounting_account_roles: { data: [], error: null } })
+    await assert.rejects(saveAccountRole('ap_trade', 'a2', c), /ไม่สำเร็จ/)
   })
   it('fetchAccountRoles flattens join', async () => {
     const out = await fetchAccountRoles(fakeClient(rows))

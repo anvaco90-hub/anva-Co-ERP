@@ -49,6 +49,7 @@ export const NAV_ITEMS = [
       { path: '/accounting/internal-expenses', label: 'ค่าใช้จ่ายสำนักงาน (OPEX)', roles: ['admin', 'accounting', 'management'] },
       { path: '/accounting/tax-reports', label: 'ระบบภาษีครบวงจร (ภ.พ.30/WHT)', roles: ['admin', 'accounting', 'management'] },
       { path: '/accounting/chart-of-accounts', label: 'ผังบัญชี (Chart of Accounts)', roles: ['admin', 'accounting', 'management'] },
+      { path: '/accounting/account-settings', label: 'ตั้งค่าบัญชี', roles: ['admin', 'accounting'] },
     ],
   },
   { path: '/hr', label: 'บุคลากร', roles: ['admin', 'hr', 'management'] },

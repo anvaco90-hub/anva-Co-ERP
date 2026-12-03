@@ -52,6 +52,7 @@ declare
   v_wht_total numeric(15,2);
   v_paid numeric(15,2);
   v_wht_paid numeric(15,2);
+  v_base_paid numeric(15,2);
   v_remaining numeric(15,2);
   v_wht numeric(15,2);
   v_net numeric(15,2);
@@ -63,6 +64,7 @@ declare
   v_wht_id uuid;
   v_pv text;
   v_jv_id uuid;
+  v_contact uuid;
 begin
   if auth.uid() is not null and coalesce(get_my_role(), '') not in ('admin', 'accounting', 'management') then
     raise exception 'ไม่มีสิทธิ์บันทึกการจ่ายเงิน';
@@ -83,6 +85,9 @@ begin
   if p_method = 'employee_advance' then
     if p_payment_account_id is not null then
       raise exception 'พนักงานสำรองจ่ายต้องไม่ระบุบัญชีจ่ายเงิน';
+    end if;
+    if coalesce(btrim(p_advance_payer), '') = '' then
+      raise exception 'กรุณาระบุชื่อผู้สำรองจ่าย';
     end if;
     v_credit_id := acct_role('employee_advance_payable');
   else
@@ -114,6 +119,14 @@ begin
   if v_e.po_id is not null then
     raise exception 'EXP นี้ผูกกับ PO ให้จ่ายเงินผ่าน PO';
   end if;
+  -- Dr ap_trade needs the AP posted by create_expense (old ExpenseFormModal rows have none)
+  if v_e.journal_entry_id is null then
+    raise exception 'EXP นี้ยังไม่ได้ตั้งเจ้าหนี้ จ่ายผ่านหน้านี้ไม่ได้';
+  end if;
+  if p_pay_date < v_e.expense_date then
+    raise exception 'วันที่จ่ายเงินต้องไม่ก่อนวันที่เอกสาร (%)', v_e.expense_date;
+  end if;
+  v_contact := coalesce(v_e.contact_id, v_e.vendor_id);  -- same contact as the AP line of expense_post_journal (058)
 
   v_total := round(coalesce(v_e.total_amount, 0), 2);
   v_wht_total := round(coalesce(v_e.wht_amount, 0), 2);
@@ -131,8 +144,9 @@ begin
   end if;
   v_ap_id := acct_role('ap_trade');
 
-  select coalesce(sum(coalesce(amount_paid, 0) + coalesce(wht_amount, 0)), 0), coalesce(sum(coalesce(wht_amount, 0)), 0)
-  into v_paid, v_wht_paid
+  select coalesce(sum(coalesce(amount_paid, 0) + coalesce(wht_amount, 0)), 0), coalesce(sum(coalesce(wht_amount, 0)), 0),
+         coalesce(sum(coalesce(tax_base_amount, 0)), 0)
+  into v_paid, v_wht_paid, v_base_paid
   from payment_transactions
   where document_type = 'EXP' and document_id = v_e.id and coalesce(status, 'active') <> 'cancelled';
 
@@ -152,7 +166,12 @@ begin
   if v_net <= 0 then
     raise exception 'ยอดจ่ายสุทธิหลังหักภาษี ณ ที่จ่ายต้องมากกว่า 0';
   end if;
-  v_base := round(coalesce(v_e.subtotal, 0) * v_amt / v_total, 2);
+  -- WHT base per payment; the closing payment takes the rest so the bases sum to subtotal exactly
+  if v_closes then
+    v_base := round(coalesce(v_e.subtotal, 0), 2) - v_base_paid;
+  else
+    v_base := round(coalesce(v_e.subtotal, 0) * v_amt / v_total, 2);
+  end if;
 
   -- PaymentActionModal also writes PV{YYYYMM}{random 4 digits} into the same unique column: skip numbers it took
   loop
@@ -169,13 +188,13 @@ begin
   ) returning id into v_jv_id;
 
   insert into journal_entry_lines (journal_entry_id, account_id, contact_id, debit, credit, line_description)
-  values (v_jv_id, v_ap_id, v_e.contact_id, v_amt, 0, 'ตัดเจ้าหนี้ - ' || v_e.expense_no);
+  values (v_jv_id, v_ap_id, v_contact, v_amt, 0, 'ตัดเจ้าหนี้ - ' || v_e.expense_no);
   insert into journal_entry_lines (journal_entry_id, account_id, contact_id, debit, credit, line_description)
-  values (v_jv_id, v_credit_id, v_e.contact_id, 0, v_net,
+  values (v_jv_id, v_credit_id, v_contact, 0, v_net,
     case when p_method = 'employee_advance' then 'พนักงานสำรองจ่าย - ' else 'จ่ายเงิน - ' end || v_pv);
   if v_wht > 0 then
     insert into journal_entry_lines (journal_entry_id, account_id, contact_id, debit, credit, line_description)
-    values (v_jv_id, v_wht_id, v_e.contact_id, 0, v_wht, 'ภาษีหัก ณ ที่จ่าย - ' || v_pv);
+    values (v_jv_id, v_wht_id, v_contact, 0, v_wht, 'ภาษีหัก ณ ที่จ่าย - ' || v_pv);
 
     insert into tax_records (
       tax_type, tax_month, tax_year, document_date, document_no,
@@ -183,7 +202,7 @@ begin
     ) values (
       v_e.wht_form, extract(month from p_pay_date)::int, extract(year from p_pay_date)::int,
       p_pay_date, v_e.expense_no || ' (' || v_pv || ')',
-      v_e.contact_id, v_e.project_id, v_base, 0, coalesce(v_e.wht_rate, 0), v_wht, 'รอยื่นภาษี', v_jv_id
+      v_contact, v_e.project_id, v_base, 0, coalesce(v_e.wht_rate, 0), v_wht, 'รอยื่นภาษี', v_jv_id
     );
   end if;
 
@@ -204,6 +223,14 @@ begin
     case when v_wht > 0 then v_e.wht_form end, v_base, coalesce(p_slip_keys, '[]'::jsonb), 'active', auth.uid()
   ) returning * into v_pt;
 
+  -- same fields the old reimbursement flow (ExpenseFormModal / ExpensesPage) reads for "รอคืนเงินสำรองจ่าย"
+  if p_method = 'employee_advance' then
+    update expenses
+    set payment_source = 'advance_payment', reimbursement_status = 'รอคืนเงินสำรองจ่าย',
+        advance_payer_name = btrim(p_advance_payer), updated_at = now()
+    where id = v_e.id;
+  end if;
+
   return v_pt;
 end;
 $$;
@@ -216,6 +243,7 @@ returns void
 language plpgsql security definer set search_path = public as $$
 declare
   v_pt payment_transactions%rowtype;
+  v_e expenses%rowtype;
 begin
   if auth.uid() is not null and coalesce(get_my_role(), '') not in ('admin', 'accounting', 'management') then
     raise exception 'ไม่มีสิทธิ์ยกเลิกการจ่ายเงิน';
@@ -228,8 +256,19 @@ begin
   if not found or v_pt.document_type <> 'EXP' then
     raise exception 'ไม่พบรายการจ่ายเงินของ EXP';
   end if;
-  -- same lock order as pay_expense (EXP row first), then the payment row
-  perform 1 from expenses where id = v_pt.document_id for update;
+  -- same lock order as pay_expense (EXP row first), then the payment row.
+  -- The dashboard writes PO payments as document_type 'EXP' + the PO id: those are not EXP payments.
+  select * into v_e from expenses where id = v_pt.document_id for update;
+  if not found or v_e.po_id is not null then
+    raise exception 'ไม่พบรายการจ่ายเงินของ EXP';
+  end if;
+  if coalesce(v_e.is_legacy, false) then
+    raise exception 'EXP รูปแบบเดิม ยกเลิกการจ่ายผ่านหน้านี้ไม่ได้';
+  end if;
+  -- old ExpenseFormModal rows: their payment JV is the whole expense posting, voiding it would undo the expense
+  if v_e.journal_entry_id is null then
+    raise exception 'EXP นี้ยังไม่ได้ตั้งเจ้าหนี้ ยกเลิกการจ่ายผ่านหน้านี้ไม่ได้';
+  end if;
   select * into v_pt from payment_transactions where id = p_payment_id for update;
   if coalesce(v_pt.status, 'active') = 'cancelled' then
     raise exception 'รายการจ่ายเงินนี้ถูกยกเลิกแล้ว';
@@ -238,12 +277,26 @@ begin
        select 1 from tax_records where journal_entry_id = v_pt.journal_entry_id and status = 'ยื่นภาษีแล้ว') then
     raise exception 'ภาษีหัก ณ ที่จ่ายของรายการนี้ยื่นแล้ว ยกเลิกไม่ได้';
   end if;
+  -- the employee was already paid back (ExpensesPage reimbursement): that posting is outside this payment
+  if v_pt.payment_method = 'employee_advance' and v_e.reimbursement_status = 'คืนเงินแล้ว' then
+    raise exception 'คืนเงินสำรองจ่ายแล้ว ยกเลิกการจ่ายนี้ไม่ได้';
+  end if;
 
   perform sales_billing_void_journal(v_pt.journal_entry_id, null);
 
   update payment_transactions
   set status = 'cancelled', cancelled_at = now(), cancel_reason = p_reason
   where id = p_payment_id;
+
+  -- undo what pay_expense set for an advance, unless another active advance payment remains
+  if v_pt.payment_method = 'employee_advance' and not exists (
+       select 1 from payment_transactions
+       where document_type = 'EXP' and document_id = v_e.id and payment_method = 'employee_advance'
+         and coalesce(status, 'active') <> 'cancelled') then
+    update expenses
+    set payment_source = 'company_bank', reimbursement_status = 'none', advance_payer_name = null, updated_at = now()
+    where id = v_e.id;
+  end if;
 end;
 $$;
 

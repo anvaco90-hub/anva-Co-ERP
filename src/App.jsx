@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { Routes, Route, Navigate, useSearchParams } from 'react-router-dom'
 import ProtectedRoute from './components/ProtectedRoute'
 import Layout from './components/Layout'
 import Login from './pages/Login'
@@ -40,8 +40,12 @@ import LegacySalesRedirect from './pages/sales/LegacySalesRedirect'
 import ApAgingPage from './pages/accounting/ApAgingPage'
 import ExpensesPage from './pages/accounting/ExpensesPage'
 import InternalExpensesPage from './pages/accounting/InternalExpensesPage'
+import ExpenseListPage from './pages/expenses/ExpenseListPage'
+import ExpenseFormPage from './pages/expenses/ExpenseFormPage'
+import ExpenseDetailPage from './pages/expenses/ExpenseDetailPage'
 import TaxReportsPage from './pages/accounting/TaxReportsPage'
 import ChartOfAccountsPage from './pages/accounting/ChartOfAccountsPage'
+import AccountSettingsPage from './pages/accounting/AccountSettingsPage'
 import HRDashboard from './pages/hr/HRDashboard'
 import ContactsPage from './pages/contacts/ContactsPage'
 import { NAV_ITEMS } from './lib/roles'
@@ -55,6 +59,11 @@ const rolesOf = (path) => {
     }
   }
   return ['admin', 'accounting', 'management']
+}
+// detail page's Edit button links to /accounting/expenses/:id?edit=1
+function ExpenseDetailOrEdit() {
+  const [params] = useSearchParams()
+  return params.get('edit') === '1' ? <ExpenseFormPage /> : <ExpenseDetailPage />
 }
 const guard = (path, el) => <ProtectedRoute roles={rolesOf(path)}>{el}</ProtectedRoute>
 const guarded = (path, title, step) => (
@@ -112,10 +121,14 @@ export default function App() {
           <Route path="credit-notes/*" element={<LegacySalesRedirect />} />
           <Route path="ar-aging" element={<ArAgingPage />} />
           <Route path="ap-aging" element={<ApAgingPage />} />
-          <Route path="expenses" element={<ExpensesPage />} />
+          <Route path="expenses" element={<ExpenseListPage />} />
+          <Route path="expenses/new" element={<ExpenseFormPage />} />
+          <Route path="expenses/advances" element={<ExpensesPage />} />
+          <Route path="expenses/:id" element={<ExpenseDetailOrEdit />} />
           <Route path="internal-expenses" element={<InternalExpensesPage />} />
           <Route path="tax-reports" element={<TaxReportsPage />} />
           <Route path="chart-of-accounts" element={<ChartOfAccountsPage />} />
+          <Route path="account-settings" element={guard('/accounting/account-settings', <AccountSettingsPage />)} />
           <Route path="dashboard" element={<AccountingDashboard />} />
         </Route>
         {[['billing', 'BL'], ['receipts', 'INV'], ['credit-notes', 'CN']].flatMap(([seg, t]) => [

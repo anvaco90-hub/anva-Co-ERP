@@ -4,13 +4,13 @@ import { supabase } from '../../lib/supabase'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
 import { uploadFile } from '../../lib/files'
+import { getRoleCodes } from '../../lib/accountRoles'
 import {
   createDefaultAccountingDateFilter,
   matchesAccountingDateFilter,
   formatAccountingDateFilterLabel,
 } from '../../lib/accountingDateFilter'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
-import ExpenseFormModal from './ExpenseFormModal'
 import Pagination from '../../components/Pagination'
 import SearchableSelect from '../../components/SearchableSelect'
 import {
@@ -43,7 +43,7 @@ export default function ExpensesPage() {
 
   const [expenses, setExpenses] = useState([])
   const [projects, setProjects] = useState([])
-  const [vendors, setVendors] = useState([])
+  const [, setVendors] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -58,8 +58,6 @@ export default function ExpensesPage() {
   const [pageSize, setPageSize] = useState(15) // 10 | 15 | 30 | 50
 
   // Modals
-  const [showCreateModal, setShowCreateModal] = useState(false)
-  const [createInternalMode, setCreateInternalMode] = useState(false)
   const [selectedExpenseDetail, setSelectedExpenseDetail] = useState(null)
   const [reimburseTarget, setReimburseTarget] = useState(null)
   const [reimburseBank, setReimburseBank] = useState('1110-02')
@@ -115,7 +113,26 @@ export default function ExpensesPage() {
     setReimbursing(true)
     try {
       const exp = reimburseTarget
-      const netPay = Number(exp.total_amount) - Number(exp.wht_amount || 0)
+      const legacy = exp.is_legacy !== false // column missing before 058 = every row is legacy
+      // New EXP (pay_expense, 059) credited the advance to role employee_advance_payable for the net of its
+      // employee_advance payments; legacy EXP booked total - WHT to 2160-01.
+      let liabilityCode = '2160-01'
+      let netPay = Number(exp.total_amount) - Number(exp.wht_amount || 0)
+      if (!legacy) {
+        liabilityCode = (await getRoleCodes()).employee_advance_payable || '2165-01'
+        const { data: advPays, error: advErr } = await supabase
+          .from('payment_transactions')
+          .select('amount_paid, status')
+          .eq('document_type', 'EXP')
+          .eq('document_id', exp.id)
+          .eq('payment_method', 'employee_advance')
+        if (advErr) throw advErr
+        netPay = (advPays || [])
+          .filter((p) => (p.status || 'active') !== 'cancelled')
+          .reduce((s, p) => s + Number(p.amount_paid || 0), 0)
+        netPay = Math.round(netPay * 100) / 100
+        if (!(netPay > 0)) throw new Error('ไม่พบรายการพนักงานสำรองจ่ายที่ยังไม่ยกเลิกของ EXP นี้')
+      }
       const dateStr = reimburseDate || new Date().toISOString().slice(0, 10)
       const dateCompact = dateStr.replace(/-/g, '').slice(0, 6)
       const pvNo = `PV-REIMB${dateCompact}${Math.floor(1000 + Math.random() * 9000)}`
@@ -133,15 +150,17 @@ export default function ExpensesPage() {
         }
       }
 
-      // 1. สร้างสมุดรายวันตัดเงินคืนพนักงาน: Dr. 2160-01 (ค่าใช้จ่ายค้างจ่าย/เงินทดรอง) / Cr. บัญชีบริษัท
+      // 1. สร้างสมุดรายวันตัดเงินคืนพนักงาน: Dr. เงินสำรองจ่ายค้างคืน (legacy 2160-01 / ใหม่ employee_advance_payable) / Cr. บัญชีบริษัท
       const { data: coaRows } = await supabase
         .from('chart_of_accounts')
         .select('id, account_code')
-        .in('account_code', ['2160-01', reimburseBank])
+        .in('account_code', [liabilityCode, reimburseBank])
 
       const coaMap = (coaRows || []).reduce((acc, c) => ({ ...acc, [c.account_code]: c.id }), {})
-      const liabilityAccId = coaMap['2160-01']
+      const liabilityAccId = coaMap[liabilityCode]
       const bankAccId = coaMap[reimburseBank]
+      // a JV without lines would mark the advance as repaid with nothing posted
+      if (!liabilityAccId || !bankAccId) throw new Error(`ไม่พบผังบัญชี ${!liabilityAccId ? liabilityCode : reimburseBank}`)
 
       const { data: jv } = await supabase
         .from('journal_entries')
@@ -179,7 +198,8 @@ export default function ExpensesPage() {
       // 2. บันทึกลง payment_transactions
       await supabase.from('payment_transactions').insert({
         transaction_no: pvNo,
-        document_type: 'EXP',
+        // new EXP: expenses_with_payment sums every EXP-typed row as paid, and pay_expense already counted this advance
+        document_type: legacy ? 'EXP' : 'AP',
         document_id: exp.id,
         document_no: exp.expense_no,
         project_id: exp.project_id || null,
@@ -197,10 +217,10 @@ export default function ExpensesPage() {
 
       // 3. อัปเดตสถานะ expenses แบบ Self-healing
       let expUpdatePayload = {
-        status: 'จ่ายเงินแล้ว',
+        // new EXP: status/accounting_status belong to the EXP's own JV and payments, leave them alone
+        ...(legacy ? { status: 'จ่ายเงินแล้ว', accounting_status: 'อนุมัติแล้ว' } : {}),
         reimbursement_status: 'คืนเงินแล้ว',
         reimbursement_date: dateStr,
-        accounting_status: 'อนุมัติแล้ว',
         reimbursement_slip_url: uploadedSlipUrl || null,
         updated_at: new Date().toISOString(),
       }
@@ -468,17 +488,20 @@ export default function ExpensesPage() {
             <Printer className="h-4 w-4" />
             <span>พิมพ์รายงาน (PDF)</span>
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setCreateInternalMode(false)
-              setShowCreateModal(true)
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-700 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-sky-800 transition cursor-pointer"
+          <Link
+            to="/accounting/expenses"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 shadow-2xs transition"
+          >
+            <FileText className="h-4 w-4" />
+            <span>รายการ EXP ใหม่</span>
+          </Link>
+          <Link
+            to="/accounting/expenses/new"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-700 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-sky-800 transition"
           >
             <Plus className="h-4 w-4" />
             <span>บันทึกค่าใช้จ่ายใหม่ (New EXP)</span>
-          </button>
+          </Link>
         </div>
       </div>
 
@@ -859,20 +882,6 @@ export default function ExpensesPage() {
         )}
       </div>
 
-      {/* Modal บันทึกค่าใช้จ่ายใหม่ */}
-      {showCreateModal && (
-        <ExpenseFormModal
-          isOpen={true}
-          initialInternalMode={createInternalMode}
-          onClose={() => setShowCreateModal(false)}
-          onSuccess={() => {
-            loadData()
-          }}
-          projects={projects}
-          vendors={vendors}
-        />
-      )}
-
       {/* Modal โอนเงินคืนสำรองจ่าย (Reimbursement Modal) */}
       {reimburseTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
@@ -906,7 +915,9 @@ export default function ExpensesPage() {
               <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 flex justify-between items-center">
                 <span className="text-amber-900 font-medium text-xs">ยอดเงินที่ต้องโอนคืนพนักงาน:</span>
                 <span className="text-base font-black text-amber-950 font-mono">
-                  {baht(Number(reimburseTarget.total_amount) - Number(reimburseTarget.wht_amount || 0))} บาท
+                  {reimburseTarget.is_legacy === false
+                    ? 'ตามยอดพนักงานสำรองจ่ายที่บันทึกไว้'
+                    : `${baht(Number(reimburseTarget.total_amount) - Number(reimburseTarget.wht_amount || 0))} บาท`}
                 </span>
               </div>
 
@@ -992,7 +1003,7 @@ export default function ExpensesPage() {
               </div>
 
               <div className="p-2.5 bg-steel-100 rounded-lg text-steel-600 text-[11px] leading-relaxed">
-                ระบบจะลงสมุดรายวันตัดเงินทันที: <b>Dr. ค่าใช้จ่ายค้างจ่าย (2160-01)</b> / <b>Cr. บัญชีธนาคารบริษัท ({reimburseBank})</b>
+                ระบบจะลงสมุดรายวันตัดเงินทันที: <b>Dr. {reimburseTarget.is_legacy === false ? 'เงินสำรองจ่ายค้างคืนพนักงาน (ตามการตั้งค่าบัญชี)' : 'ค่าใช้จ่ายค้างจ่าย (2160-01)'}</b> / <b>Cr. บัญชีธนาคารบริษัท ({reimburseBank})</b>
               </div>
 
               <div className="flex justify-end gap-2 pt-2 border-t border-steel-200">

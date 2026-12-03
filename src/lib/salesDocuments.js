@@ -31,8 +31,8 @@ export function printTitle(docType, doc, chain) {
   return docTitles(effectiveVatPoint(bl)).inv
 }
 
-export function revenueAccountCode(quotationType) {
-  return quotationType === 'product' ? '4120-01' : '4110-02'
+export function revenueAccountCode(quotationType, roleCodes = {}) {
+  return quotationType === 'product' ? roleCodes?.revenue_product || '4120-01' : roleCodes?.revenue_project || '4110-02'
 }
 
 function rawInstallmentAmount(row, total) {

@@ -14,14 +14,26 @@ export const CN_ACCOUNT_CODES = {
   WHT: '1160-01',         // ภาษีถูกหัก ณ ที่จ่าย (Cr. กลับรายการส่วนที่ลูกค้าหักไว้ เฉพาะ CN จาก INV)
 }
 
+/** CN_ACCOUNT_CODES with the role-mapped accounts (revenue_legacy/output_vat/ar_trade/wht_receivable) overriding; no roleCodes = old codes. */
+export function resolveCnCodes(roleCodes = {}) {
+  const r = roleCodes || {}
+  return {
+    ...CN_ACCOUNT_CODES,
+    REVENUE: r.revenue_legacy || CN_ACCOUNT_CODES.REVENUE,
+    OUTPUT_VAT: r.output_vat || CN_ACCOUNT_CODES.OUTPUT_VAT,
+    AR: r.ar_trade || CN_ACCOUNT_CODES.AR,
+    WHT: r.wht_receivable || CN_ACCOUNT_CODES.WHT,
+  }
+}
+
 /** INV-sourced CNs refund the customer: cash or bank only (spec 6.2b). */
 export function validateCreditNoteRefundMethod(method) {
   return method === 'cash' || method === 'bank'
 }
 
 /** Legacy BL credit notes keep 4110-01; INV-sourced ones reverse the revenue account the QT type posted to. */
-export function creditNoteRevenueAccountCode({ quotationType, isLegacy = false } = {}) {
-  return isLegacy ? CN_ACCOUNT_CODES.REVENUE : revenueAccountCode(quotationType)
+export function creditNoteRevenueAccountCode({ quotationType, isLegacy = false } = {}, roleCodes = {}) {
+  return isLegacy ? resolveCnCodes(roleCodes).REVENUE : revenueAccountCode(quotationType, roleCodes)
 }
 
 /**
@@ -168,6 +180,7 @@ export async function createCreditNote(
     partialValue = 0,
     items = [],
     userId = null,
+    roleCodes = {}, // from getRoleCodes(); missing keys fall back to the old hardcoded codes
   },
   client = defaultSupabase
 ) {
@@ -182,6 +195,7 @@ export async function createCreditNote(
     throw new Error('ไม่พบข้อมูลใบแจ้งหนี้/ใบกำกับภาษีต้นทางสำหรับออกใบลดหนี้')
   }
 
+  const codes = resolveCnCodes(roleCodes)
   const amounts = calculateCreditNoteAmounts({
     mode,
     returnScope,
@@ -196,7 +210,7 @@ export async function createCreditNote(
   }
 
   let remainingCreditable = null
-  let revenueCode = CN_ACCOUNT_CODES.REVENUE
+  let revenueCode = codes.REVENUE
   if (taxReceipt) {
     const { data: activeCns, error: cnSumErr } = await client
       .from('credit_notes')
@@ -222,7 +236,7 @@ export async function createCreditNote(
     revenueCode = creditNoteRevenueAccountCode({
       quotationType: qt?.type ?? bl?.sale_type ?? taxReceipt.sale_type,
       isLegacy: Boolean(bl?.is_legacy),
-    })
+    }, roleCodes)
   }
 
   let cnNo = (creditNoteNo || generateCreditNoteNo(issueDate)).trim()
@@ -240,19 +254,19 @@ export async function createCreditNote(
     .in('account_code', [
       revenueCode,
       ...(refundAccountCode ? [refundAccountCode] : []),
-      CN_ACCOUNT_CODES.OUTPUT_VAT,
-      CN_ACCOUNT_CODES.AR,
-      CN_ACCOUNT_CODES.CASH,
-      CN_ACCOUNT_CODES.BANK,
-      CN_ACCOUNT_CODES.WHT,
+      codes.OUTPUT_VAT,
+      codes.AR,
+      codes.CASH,
+      codes.BANK,
+      codes.WHT,
     ])
 
   const coaMap = Object.fromEntries((coaRows || []).map((c) => [c.account_code, c.id]))
   const revenueAccId = coaMap[revenueCode]
-  const vatAccId = coaMap[CN_ACCOUNT_CODES.OUTPUT_VAT]
-  const arAccId = coaMap[CN_ACCOUNT_CODES.AR]
-  const cashAccId = coaMap[CN_ACCOUNT_CODES.CASH]
-  const bankAccId = coaMap[CN_ACCOUNT_CODES.BANK]
+  const vatAccId = coaMap[codes.OUTPUT_VAT]
+  const arAccId = coaMap[codes.AR]
+  const cashAccId = coaMap[codes.CASH]
+  const bankAccId = coaMap[codes.BANK]
 
   const creditAccId = taxReceipt
     ? coaMap[refundAccountCode]
@@ -265,14 +279,14 @@ export async function createCreditNote(
   const refundSplit = taxReceipt
     ? computeCreditNoteRefundSplit({ cnTotal: amounts.totalAmount, invTotal: taxReceipt.total_amount, invWht: taxReceipt.wht_amount })
     : { whtReversal: 0, cashRefund: amounts.totalAmount }
-  const whtAccId = coaMap[CN_ACCOUNT_CODES.WHT]
+  const whtAccId = coaMap[codes.WHT]
 
   if (taxReceipt) {
     const missing = [
       !revenueAccId && revenueCode,
       !creditAccId && refundAccountCode,
-      amounts.vatAmount > 0 && !vatAccId && CN_ACCOUNT_CODES.OUTPUT_VAT,
-      refundSplit.whtReversal > 0 && !whtAccId && CN_ACCOUNT_CODES.WHT,
+      amounts.vatAmount > 0 && !vatAccId && codes.OUTPUT_VAT,
+      refundSplit.whtReversal > 0 && !whtAccId && codes.WHT,
     ].filter(Boolean)
     if (missing.length) throw new Error(`ไม่พบผังบัญชี ${missing.join(', ')} สำหรับลงบัญชีใบลดหนี้`)
   }
