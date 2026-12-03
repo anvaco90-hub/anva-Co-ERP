@@ -1189,7 +1189,7 @@ export default function AssetManagementPage() {
                                     {baht(calc.periodDepreciation)}
                                   </td>
                                   <td className="py-2.5 px-4 text-right tabular-nums font-semibold text-[#0077A8] whitespace-nowrap">
-                                    {baht(calc.nbv)}
+                                    {baht(calc.netBookValue)}
                                   </td>
                                 </tr>
                               ))
