@@ -5,7 +5,6 @@ import { supabase } from '../lib/supabase'
 import { baht, STATUS_LABELS, STATUS_STYLES } from '../lib/projects'
 import { isCancelledStatus } from '../lib/projectFinancials'
 import { fetchUnifiedCustomers, fetchUnifiedVendors, buildEntityLookupMap } from '../lib/contactsSync'
-import { fetchUnifiedCustomers, fetchUnifiedVendors, buildEntityLookupMap } from '../lib/contactsSync'
 import { ROLE_LABELS } from '../lib/roles'
 import LowStockAlert from '../components/LowStockAlert'
 import ExpenseDashboardSection from '../components/dashboard/ExpenseDashboardSection'
@@ -181,8 +180,6 @@ export default function Dashboard() {
         grRes,
         unifiedCusts,
         unifiedVendors,
-        unifiedCusts,
-        unifiedVendors,
       ] = await Promise.all([
         supabase
           .from('sales_invoices')
@@ -248,32 +245,7 @@ export default function Dashboard() {
 
         fetchUnifiedCustomers().catch(() => []),
         fetchUnifiedVendors().catch(() => []),
-
-        fetchUnifiedCustomers().catch(() => []),
-        fetchUnifiedVendors().catch(() => []),
       ])
-
-      const custMap = buildEntityLookupMap(unifiedCusts || [])
-      const enrichedInvoices = (invRes?.data || []).map((inv) => {
-        const matched = custMap.get(inv.customer_id) || custMap.get(inv.contact_id) || null
-        return {
-          ...inv,
-          customers: matched
-            ? { ...matched, company_name: matched.name, customer_name: matched.name }
-            : inv.customers || null,
-        }
-      })
-
-      const vendorMap = buildEntityLookupMap(unifiedVendors || [])
-      const enrichedExpenses = (expRes?.data || []).map((exp) => {
-        const matched = vendorMap.get(exp.vendor_id) || vendorMap.get(exp.contact_id) || null
-        return {
-          ...exp,
-          vendors: matched
-            ? { ...matched, vendor_name: matched.name }
-            : exp.vendors || null,
-        }
-      })
 
       const custMap = buildEntityLookupMap(unifiedCusts || [])
       const enrichedInvoices = (invRes?.data || []).map((inv) => {
