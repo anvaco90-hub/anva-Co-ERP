@@ -45,6 +45,10 @@ export function isNavChildActive(subPath, pathname = '/', search = '') {
     return true
   }
 
+  if (subPath === '/expenses') {
+    return pathname === '/expenses' || pathname === '/expenses/'
+  }
+
   return matchesBasePath(subPath, pathname)
 }
 
