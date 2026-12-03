@@ -2025,7 +2025,7 @@ export default function Dashboard() {
         apList={filteredApList}
         taxRecords={filteredTaxRecords}
         projects={projects}
-        referenceDate={agingReferenceDate}
+        referenceDate={getDashboardAgingReferenceDate(isDemoMode)}
         trendYear={filterYear !== 'all' ? Number(filterYear) : (isDemoMode ? 2026 : new Date().getFullYear())}
       />
 
