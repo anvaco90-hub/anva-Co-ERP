@@ -875,11 +875,11 @@ export default function ExpenseDashboardSection({
               </p>
             </div>
             <Link
-              to="/accounting/expenses"
+              to="/accounting/assets"
               className="w-full bg-[#E3F2FD] dark:bg-sky-950/60 hover:bg-[#1E88E5] text-[#1E88E5] dark:text-sky-300 hover:text-white font-semibold text-xs py-2.5 px-3.5 rounded-xl transition flex items-center justify-center gap-2 whitespace-nowrap"
             >
               <Calculator className="h-4 w-4 shrink-0" />
-              <span>จัดการสินทรัพย์ &amp; ค่าใช้จ่าย</span>
+              <span>จัดการสินทรัพย์ &amp; ค่าเสื่อม</span>
             </Link>
           </div>
         </div>

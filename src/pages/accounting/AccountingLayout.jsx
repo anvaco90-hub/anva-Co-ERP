@@ -59,6 +59,11 @@ const accountingNavGroups = [
         icon: Receipt,
       },
       {
+        to: '/accounting/assets',
+        label: 'สินทรัพย์ถาวร',
+        icon: Building2,
+      },
+      {
         to: '/accounting/tax-reports',
         label: 'ระบบภาษี',
         icon: Percent,
