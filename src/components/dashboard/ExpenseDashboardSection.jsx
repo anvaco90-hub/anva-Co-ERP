@@ -26,6 +26,12 @@ import { computeExpenseDashboardData } from '../../lib/expenseDashboardUtils'
 import SearchableSelect from '../SearchableSelect'
 
 const DONUT_COLORS = ['#68B92E', '#F59E0B', '#1E88E5', '#8B5CF6', '#EC4899']
+const ROW_LIMIT_OPTIONS = [
+  { id: '5', label: '5 รายการ' },
+  { id: '10', label: '10 รายการ' },
+  { id: '20', label: '20 รายการ' },
+  { id: 'all', label: 'ทั้งหมด' },
+]
 
 function InfoTip({ text }) {
   return (
@@ -103,6 +109,7 @@ export default function ExpenseDashboardSection({
   const [projectFilter, setProjectFilter] = useState('all')
   const [donutTab, setDonutTab] = useState('category') // 'category' | 'project'
   const [todoTab, setTodoTab] = useState('due') // 'due' | 'approval' | 'missing_tax'
+  const [todoLimit, setTodoLimit] = useState('5') // '5' | '10' | '20' | 'all'
   const [quickMenuOpen, setQuickMenuOpen] = useState(false)
   const dropdownRef = useRef(null)
   const todoSectionRef = useRef(null)
@@ -149,6 +156,11 @@ export default function ExpenseDashboardSection({
   const activeTodos =
     todoTab === 'due' ? dueTodos : todoTab === 'approval' ? approvalTodos : missingTaxTodos
 
+  const displayedTodos = useMemo(() => {
+    if (todoLimit === 'all') return activeTodos
+    return activeTodos.slice(0, Number(todoLimit) || 5)
+  }, [activeTodos, todoLimit])
+
   const projectQuery =
     projectFilter !== 'all' && projectFilter !== 'internal' ? `&project=${projectFilter}` : ''
 
@@ -168,128 +180,145 @@ export default function ExpenseDashboardSection({
   return (
     <section
       id={id}
-      className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-sm space-y-5"
+      className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-sm space-y-6"
     >
-      {/* Header & Global Controls */}
-      <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
-        <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#E3F2FD] dark:bg-sky-950/70 text-[#1E88E5] dark:text-sky-400 flex items-center justify-center shrink-0">
-            <Receipt className="h-5 w-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-base sm:text-lg font-bold text-[#1E88E5] dark:text-sky-400">
-                แดชบอร์ดสรุปผลค่าใช้จ่าย (Expense Dashboard)
-              </h2>
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                อัปเดตเรียลไทม์
-              </span>
+      {/* Header & Global Controls (แยกแถวหัวข้อ-ปุ่มดำเนินการ และแถบกรองโครงการให้อ่านชัดไม่ถูกบีบ) */}
+      <div className="space-y-4 border-b border-slate-100 dark:border-slate-800 pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#E3F2FD] dark:bg-sky-950/70 text-[#1E88E5] dark:text-sky-400 flex items-center justify-center shrink-0">
+              <Receipt className="h-5 w-5" />
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              สรุปค่าใช้จ่าย เกณฑ์คงค้าง vs เกณฑ์เงินสด ภาษีหัก ณ ที่จ่าย และสินทรัพย์ถาวร (EXP • WT • AP • Assets)
-            </p>
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-base sm:text-lg font-bold text-[#1E88E5] dark:text-sky-400">
+                  แดชบอร์ดสรุปผลค่าใช้จ่าย
+                </h2>
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                  อัปเดตเรียลไทม์
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                สรุปค่าใช้จ่าย เกณฑ์คงค้างและเกณฑ์เงินสด ภาษีหัก ณ ที่จ่าย และสินทรัพย์ถาวร
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <Link
+              to="/accounting/expenses?action=create"
+              className="bg-[#68B92E] hover:bg-[#529622] text-white text-xs font-semibold px-3.5 py-2 rounded-xl shadow-2xs transition inline-flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>สร้างค่าใช้จ่าย</span>
+            </Link>
+
+            <div className="relative" ref={dropdownRef}>
+              <button
+                type="button"
+                onClick={() => setQuickMenuOpen((v) => !v)}
+                className="bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold px-3 py-2 rounded-xl transition inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                <span>สร้างอื่นๆ</span>
+                <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+              </button>
+
+              {quickMenuOpen && (
+                <div className="absolute right-0 mt-2 w-60 bg-white dark:bg-slate-900 rounded-xl shadow-lg border border-slate-100 dark:border-slate-800 py-1.5 z-30">
+                  <Link
+                    to="/accounting/internal-expenses"
+                    onClick={() => setQuickMenuOpen(false)}
+                    className="px-4 py-2.5 text-xs text-slate-700 dark:text-slate-200 hover:bg-[#E3F2FD] dark:hover:bg-slate-800 hover:text-[#1E88E5] flex items-center gap-2.5"
+                  >
+                    <Building2 className="h-4 w-4 text-amber-500 shrink-0" />
+                    <div>
+                      <div className="font-semibold">ค่าใช้จ่ายสำนักงาน</div>
+                      <div className="text-[11px] text-slate-400">บันทึกค่าน้ำ ไฟ ซ่อมบำรุง ออฟฟิศ</div>
+                    </div>
+                  </Link>
+                  <Link
+                    to="/accounting/ap-aging"
+                    onClick={() => setQuickMenuOpen(false)}
+                    className="px-4 py-2.5 text-xs text-slate-700 dark:text-slate-200 hover:bg-[#E3F2FD] dark:hover:bg-slate-800 hover:text-[#1E88E5] flex items-center gap-2.5"
+                  >
+                    <Clock className="h-4 w-4 text-sky-600 shrink-0" />
+                    <div>
+                      <div className="font-semibold">จัดการเจ้าหนี้การค้า</div>
+                      <div className="text-[11px] text-slate-400">ตรวจสอบบิลค้างจ่ายและบันทึกจ่าย</div>
+                    </div>
+                  </Link>
+                  <div className="border-t border-slate-100 dark:border-slate-800 my-1" />
+                  <Link
+                    to="/accounting/tax-reports?tab=wht"
+                    onClick={() => setQuickMenuOpen(false)}
+                    className="px-4 py-2.5 text-xs text-slate-700 dark:text-slate-200 hover:bg-[#E3F2FD] dark:hover:bg-slate-800 hover:text-[#1E88E5] flex items-center gap-2.5"
+                  >
+                    <Percent className="h-4 w-4 text-purple-500 shrink-0" />
+                    <div>
+                      <div className="font-semibold">ภาษีหัก ณ ที่จ่าย</div>
+                      <div className="text-[11px] text-slate-400">ดูรายการภาษีหัก ณ ที่จ่าย ภ.ง.ด.3/53</div>
+                    </div>
+                  </Link>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="w-full sm:w-64">
-            <label htmlFor="expense-dashboard-project-filter" className="sr-only">
-              เลือกหรือพิมพ์ค้นหาโครงการ
-            </label>
-            <SearchableSelect
-              id="expense-dashboard-project-filter"
-              size="sm"
-              icon={FolderOpen}
-              value={projectFilter}
-              onChange={(val) => setProjectFilter(val || 'all')}
-              placeholder="พิมพ์รหัส หรือชื่อโปรเจ็ค..."
-              options={[
-                {
-                  value: 'all',
-                  badge: 'ทั้งหมด',
-                  label: 'โปรเจ็ค: ทั้งหมด',
-                  subLabel: 'รวมทุกโครงการและค่าใช้จ่ายสำนักงาน',
-                  keywords: 'all ทั้งหมด ทุกโครงการ',
-                },
-                {
-                  value: 'internal',
-                  badge: 'OPEX',
-                  label: 'ค่าใช้จ่ายสำนักงาน (ส่วนกลาง)',
-                  subLabel: 'รายการที่ไม่ผูกโครงการ',
-                  keywords: 'opex office internal สำนักงาน ส่วนกลาง',
-                },
-                ...projects.map((p) => ({
-                  value: p.id,
-                  badge: p.project_code || 'PRJ',
-                  label: p.project_name || '-',
-                  subLabel: p.customer_name || '',
-                  keywords: `${p.project_code || ''} ${p.project_name || ''} ${p.customer_name || ''}`,
-                })),
-              ]}
-            />
-          </div>
-
-          <Link
-            to="/accounting/expenses?action=create"
-            className="bg-[#68B92E] hover:bg-[#529622] text-white text-xs font-semibold px-3.5 py-2 rounded-xl shadow-2xs transition inline-flex items-center gap-1.5 whitespace-nowrap"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>สร้างค่าใช้จ่าย (EXP)</span>
-          </Link>
-
-          <div className="relative" ref={dropdownRef}>
-            <button
-              type="button"
-              onClick={() => setQuickMenuOpen((v) => !v)}
-              className="bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold px-3 py-2 rounded-xl transition inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+        {/* Dedicated Project Filter Bar (พื้นที่กว้าง อ่านชื่อโครงการได้ครบ) */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800 px-3.5 py-2.5">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 flex-1 min-w-0">
+            <label
+              htmlFor="expense-dashboard-project-filter"
+              className="text-xs font-semibold text-slate-600 dark:text-slate-300 shrink-0"
             >
-              <span>สร้างอื่นๆ</span>
-              <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
-            </button>
-
-            {quickMenuOpen && (
-              <div className="absolute right-0 mt-2 w-60 bg-white dark:bg-slate-900 rounded-xl shadow-lg border border-slate-100 dark:border-slate-800 py-1.5 z-30">
-                <Link
-                  to="/accounting/internal-expenses"
-                  onClick={() => setQuickMenuOpen(false)}
-                  className="px-4 py-2.5 text-xs text-slate-700 dark:text-slate-200 hover:bg-[#E3F2FD] dark:hover:bg-slate-800 hover:text-[#1E88E5] flex items-center gap-2.5"
-                >
-                  <Building2 className="h-4 w-4 text-amber-500 shrink-0" />
-                  <div>
-                    <div className="font-semibold">+ ค่าใช้จ่ายสำนักงาน (OPEX)</div>
-                    <div className="text-[11px] text-slate-400">บันทึกค่าน้ำ ไฟ ซ่อมบำรุง ออฟฟิศ</div>
-                  </div>
-                </Link>
-                <Link
-                  to="/accounting/ap-aging"
-                  onClick={() => setQuickMenuOpen(false)}
-                  className="px-4 py-2.5 text-xs text-slate-700 dark:text-slate-200 hover:bg-[#E3F2FD] dark:hover:bg-slate-800 hover:text-[#1E88E5] flex items-center gap-2.5"
-                >
-                  <Clock className="h-4 w-4 text-sky-600 shrink-0" />
-                  <div>
-                    <div className="font-semibold">+ จัดการเจ้าหนี้การค้า (AP)</div>
-                    <div className="text-[11px] text-slate-400">ตรวจสอบบิลค้างจ่ายและบันทึกจ่าย</div>
-                  </div>
-                </Link>
-                <div className="border-t border-slate-100 dark:border-slate-800 my-1" />
-                <Link
-                  to="/accounting/tax-reports?tab=wht"
-                  onClick={() => setQuickMenuOpen(false)}
-                  className="px-4 py-2.5 text-xs text-slate-700 dark:text-slate-200 hover:bg-[#E3F2FD] dark:hover:bg-slate-800 hover:text-[#1E88E5] flex items-center gap-2.5"
-                >
-                  <Percent className="h-4 w-4 text-purple-500 shrink-0" />
-                  <div>
-                    <div className="font-semibold">+ หัก ณ ที่จ่าย (WT)</div>
-                    <div className="text-[11px] text-slate-400">ดูรายการภาษีหัก ณ ที่จ่าย ภ.ง.ด.3/53</div>
-                  </div>
-                </Link>
-              </div>
-            )}
+              กรองตามโครงการ:
+            </label>
+            <div className="w-full sm:w-96 lg:w-[440px]">
+              <SearchableSelect
+                id="expense-dashboard-project-filter"
+                size="sm"
+                icon={FolderOpen}
+                value={projectFilter}
+                onChange={(val) => setProjectFilter(val || 'all')}
+                placeholder="พิมพ์รหัส หรือชื่อโครงการเพื่อค้นหา..."
+                options={[
+                  {
+                    value: 'all',
+                    badge: 'ทั้งหมด',
+                    label: 'ทุกโครงการและค่าใช้จ่ายสำนักงาน',
+                    subLabel: '',
+                    keywords: 'all ทั้งหมด ทุกโครงการ',
+                  },
+                  {
+                    value: 'internal',
+                    badge: 'OPEX',
+                    label: 'ค่าใช้จ่ายสำนักงาน (ส่วนกลาง)',
+                    subLabel: 'รายการที่ไม่ผูกโครงการ',
+                    keywords: 'opex office internal สำนักงาน ส่วนกลาง',
+                  },
+                  ...projects.map((p) => ({
+                    value: p.id,
+                    badge: p.project_code || 'PRJ',
+                    label: p.project_name || '-',
+                    subLabel: p.customer_name || '',
+                    keywords: `${p.project_code || ''} ${p.project_name || ''} ${p.customer_name || ''}`,
+                  })),
+                ]}
+              />
+            </div>
           </div>
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
+            {projectFilter === 'all'
+              ? `รวมข้อมูลทั้งหมด ${projects.length} โครงการ`
+              : projectFilter === 'internal'
+                ? 'กำลังแสดงเฉพาะค่าใช้จ่ายส่วนกลาง'
+                : 'กำลังแสดงข้อมูลเฉพาะโครงการที่เลือก'}
+          </span>
         </div>
       </div>
 
-      {/* ROW 1: 4 Balanced KPI Summary Cards */}
+      {/* ROW 1: 4 Balanced KPI Cards (แยกบรรทัดภาษาไทยสม่ำเสมอ) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {/* KPI 1 */}
         <Link
@@ -297,16 +326,19 @@ export default function ExpenseDashboardSection({
           className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 p-4 hover:bg-white dark:hover:bg-slate-800/70 hover:shadow-sm transition flex flex-col justify-between group"
         >
           <div>
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center text-xs font-semibold text-slate-600 dark:text-slate-300">
-                <span>ยอดค่าใช้จ่ายรวม (EXP)</span>
-                <InfoTip text="คำนวณจากยอดก่อนภาษีมูลค่าเพิ่ม (Pre-VAT) ของเอกสารค่าใช้จ่ายทั้งหมดที่ไม่ถูกยกเลิกในช่วงเวลาที่เลือก" />
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-0.5">
+                <div className="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center">
+                  <span>ยอดค่าใช้จ่ายรวม</span>
+                  <InfoTip text="คำนวณจากยอดก่อนภาษีมูลค่าเพิ่ม ของเอกสารค่าใช้จ่ายทั้งหมดที่ไม่ถูกยกเลิกในช่วงเวลาที่เลือก" />
+                </div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">เกณฑ์คงค้าง (ก่อน VAT)</div>
               </div>
               <div className="w-8 h-8 rounded-lg bg-[#E3F2FD] dark:bg-sky-950/70 text-[#1E88E5] dark:text-sky-400 flex items-center justify-center shrink-0">
                 <Receipt className="h-4 w-4" />
               </div>
             </div>
-            <div className="mt-2.5 flex items-baseline gap-1.5">
+            <div className="mt-3 flex items-baseline gap-1.5">
               <span className="text-xl xl:text-2xl font-bold font-sans tabular-nums text-slate-900 dark:text-white whitespace-nowrap">
                 {baht(data.totalAccrualExpense)}
               </span>
@@ -339,16 +371,19 @@ export default function ExpenseDashboardSection({
           className="text-left rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 p-4 hover:bg-white dark:hover:bg-slate-800/70 hover:border-amber-300 hover:shadow-sm transition flex flex-col justify-between cursor-pointer group"
         >
           <div className="w-full">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center text-xs font-semibold text-slate-600 dark:text-slate-300 group-hover:text-amber-700 transition">
-                <span>ยอดค้างชำระทั้งหมด</span>
-                <InfoTip text="ยอดสุทธิของค่าใช้จ่ายสถานะรอชำระ/รอคืนเงินสำรองจ่าย และเจ้าหนี้การค้าค้างจ่าย (AP) คลิกเพื่อดูรายการด้านล่าง" />
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-0.5">
+                <div className="text-xs font-bold text-slate-800 dark:text-slate-100 group-hover:text-amber-700 transition flex items-center">
+                  <span>ยอดค้างชำระทั้งหมด</span>
+                  <InfoTip text="ยอดสุทธิของค่าใช้จ่ายสถานะรอชำระ/รอคืนเงินสำรองจ่าย และเจ้าหนี้การค้าค้างจ่าย" />
+                </div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">ค่าใช้จ่ายรอจ่าย และเจ้าหนี้การค้า</div>
               </div>
               <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-500 flex items-center justify-center shrink-0">
                 <Clock className="h-4 w-4" />
               </div>
             </div>
-            <div className="mt-2.5 flex items-baseline gap-1.5">
+            <div className="mt-3 flex items-baseline gap-1.5">
               <span className="text-xl xl:text-2xl font-bold font-sans tabular-nums text-amber-600 dark:text-amber-400 whitespace-nowrap">
                 {baht(data.totalOutstandingPayables)}
               </span>
@@ -371,16 +406,19 @@ export default function ExpenseDashboardSection({
           className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 p-4 hover:bg-white dark:hover:bg-slate-800/70 hover:border-sky-300 hover:shadow-sm transition flex flex-col justify-between group"
         >
           <div>
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center text-xs font-semibold text-slate-600 dark:text-slate-300 group-hover:text-[#1E88E5] transition">
-                <span>จ่ายจริงแล้ว (เกณฑ์เงินสด)</span>
-                <InfoTip text="ยอดเงินที่โอนจ่ายออกจริงแล้ว (เกณฑ์เงินสด) แยกจากยอดเอกสารที่ยังรออนุมัติลงบัญชี" />
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-0.5">
+                <div className="text-xs font-bold text-slate-800 dark:text-slate-100 group-hover:text-[#1E88E5] transition flex items-center">
+                  <span>ยอดจ่ายเงินจริงแล้ว</span>
+                  <InfoTip text="ยอดเงินที่โอนจ่ายออกจริงแล้ว (เกณฑ์เงินสด) แยกจากยอดเอกสารที่ยังรออนุมัติลงบัญชี" />
+                </div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">เกณฑ์เงินสด (โอนจ่ายแล้ว)</div>
               </div>
               <div className="w-8 h-8 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
                 <FileCheck2 className="h-4 w-4" />
               </div>
             </div>
-            <div className="mt-2.5 flex items-baseline gap-1.5">
+            <div className="mt-3 flex items-baseline gap-1.5">
               <span className="text-xl xl:text-2xl font-bold font-sans tabular-nums text-slate-900 dark:text-white whitespace-nowrap">
                 {baht(data.paidExpensesTotal)}
               </span>
@@ -403,16 +441,19 @@ export default function ExpenseDashboardSection({
           className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 p-4 hover:bg-white dark:hover:bg-slate-800/70 hover:border-purple-300 hover:shadow-sm transition flex flex-col justify-between group"
         >
           <div>
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center text-xs font-semibold text-slate-600 dark:text-slate-300">
-                <span>ภาษีหัก ณ ที่จ่าย (WT)</span>
-                <InfoTip text="ยอดรวมภาษีที่หักไว้จากคู่ค้า (ภ.ง.ด.3 และ ภ.ง.ด.53) เพื่อเตรียมยื่นแบบออนไลน์ภายในวันที่ 7 ของเดือนถัดไป" />
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-0.5">
+                <div className="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center">
+                  <span>ภาษีหัก ณ ที่จ่าย</span>
+                  <InfoTip text="ยอดรวมภาษีที่หักไว้จากคู่ค้า (ภ.ง.ด.3 และ ภ.ง.ด.53) เพื่อเตรียมยื่นแบบออนไลน์ภายในวันที่ 7 ของเดือนถัดไป" />
+                </div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">ยอดรอนำส่งกรมสรรพากร</div>
               </div>
               <div className="w-8 h-8 rounded-lg bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
                 <Landmark className="h-4 w-4" />
               </div>
             </div>
-            <div className="mt-2.5 flex items-baseline gap-1.5">
+            <div className="mt-3 flex items-baseline gap-1.5">
               <span className="text-xl xl:text-2xl font-bold font-sans tabular-nums text-purple-700 dark:text-purple-300 whitespace-nowrap">
                 {baht(data.whtTotalPayable)}
               </span>
@@ -433,12 +474,12 @@ export default function ExpenseDashboardSection({
         {/* Left (7 cols): Monthly Bar Chart */}
         <div className="lg:col-span-7 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/25 p-4 sm:p-5 flex flex-col justify-between">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-            <div>
+            <div className="space-y-0.5">
               <h3 className="text-sm font-bold text-slate-800 dark:text-white">
                 แนวโน้มรายจ่ายรายเดือน ปี {Number(trendYear) + 543}
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                เปรียบเทียบยอดที่ชำระแล้ว (เงินสด) กับยอดรอชำระ (คงค้าง)
+                เปรียบเทียบยอดที่ชำระแล้วกับยอดที่รอชำระในแต่ละเดือน
               </p>
             </div>
             <div className="flex items-center gap-3 text-[11px] font-medium shrink-0">
@@ -510,7 +551,7 @@ export default function ExpenseDashboardSection({
         {/* Right (5 cols): Donut Chart Breakdown */}
         <div className="lg:col-span-5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/25 p-4 sm:p-5 flex flex-col justify-between">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <div>
+            <div className="space-y-0.5">
               <h3 className="text-sm font-bold text-slate-800 dark:text-white">สัดส่วนค่าใช้จ่าย</h3>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 จำแนกตามหมวดหมู่หรือโครงการ
@@ -562,8 +603,8 @@ export default function ExpenseDashboardSection({
                       </span>
                     </div>
                     <div className="text-right shrink-0 font-sans tabular-nums">
-                      <span className="font-semibold text-slate-900 dark:text-white">{cat.percent}%</span>
-                      <span className="text-[11px] text-slate-400 ml-1.5">{baht(cat.amount)} ฿</span>
+                      <div className="font-semibold text-slate-900 dark:text-white">{cat.percent}%</div>
+                      <div className="text-[11px] text-slate-400">{baht(cat.amount)} บาท</div>
                     </div>
                   </div>
                 ))}
@@ -573,235 +614,261 @@ export default function ExpenseDashboardSection({
         </div>
       </div>
 
-      {/* ROW 3: Actionable To-Do List (7 cols) & Asset Summary (5 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        {/* Left (7 cols): Actionable To-Do List */}
-        <div
-          ref={todoSectionRef}
-          className="lg:col-span-7 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/25 overflow-hidden flex flex-col"
-        >
-          <div className="p-4 border-b border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/50 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* ROW 3 (Full Width): Actionable To-Do Table + ตัวเลือกจำนวนแถวเมื่อมากกว่า 5 */}
+      <div
+        ref={todoSectionRef}
+        className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/25 overflow-hidden"
+      >
+        <div className="p-4 sm:p-5 border-b border-slate-200/70 dark:border-slate-800 bg-white/80 dark:bg-slate-900/60 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="space-y-0.5">
               <h3 className="text-sm font-bold text-slate-800 dark:text-white flex items-center gap-2">
                 <ListChecks className="h-4 w-4 text-[#1E88E5]" />
-                <span>รายการที่ต้องจัดการด่วน (Actionable To-Do)</span>
+                <span>รายการที่ต้องจัดการด่วน</span>
               </h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                ตรวจสอบบิลค้างจ่าย รายการรออนุมัติ และเอกสารที่ยังขาดใบกำกับภาษี
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {activeTodos.length > 5 && (
+                <div className="flex items-center gap-1 text-xs">
+                  <span className="text-slate-500 dark:text-slate-400 font-semibold text-[11px]">แสดง:</span>
+                  {ROW_LIMIT_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setTodoLimit(opt.id)}
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                        todoLimit === opt.id
+                          ? 'bg-[#1E88E5] text-white shadow-2xs'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
               <Link
                 to="/accounting/expenses"
                 className="text-xs font-semibold text-[#1E88E5] hover:underline inline-flex items-center gap-1"
               >
-                <span>ดูทั้งหมด</span>
+                <span>ไปหน้าจัดการทั้งหมด</span>
                 <ArrowRight className="h-3 w-3" />
               </Link>
             </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() => setTodoTab('due')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
-                  todoTab === 'due'
-                    ? 'bg-[#1E88E5] text-white shadow-2xs'
-                    : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100'
-                }`}
-              >
-                <span>ครบกำหนด / ค้างชำระ</span>
-                <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${todoTab === 'due' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-700'}`}>
-                  {dueTodos.length}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setTodoTab('approval')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
-                  todoTab === 'approval'
-                    ? 'bg-[#1E88E5] text-white shadow-2xs'
-                    : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100'
-                }`}
-              >
-                <span>รออนุมัติ / คืนเงิน</span>
-                <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${todoTab === 'approval' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-700'}`}>
-                  {approvalTodos.length}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setTodoTab('missing_tax')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
-                  todoTab === 'missing_tax'
-                    ? 'bg-[#1E88E5] text-white shadow-2xs'
-                    : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100'
-                }`}
-              >
-                <span>ขาดใบกำกับภาษี</span>
-                <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${todoTab === 'missing_tax' ? 'bg-white/20 text-white' : 'bg-rose-100 text-rose-700'}`}>
-                  {missingTaxTodos.length}
-                </span>
-              </button>
-            </div>
           </div>
 
-          <div className="flex-1 bg-white dark:bg-slate-900 overflow-x-auto">
-            {activeTodos.length === 0 ? (
-              <div className="py-10 text-center text-xs text-slate-400">
-                <CheckCircle2 className="h-6 w-6 text-emerald-400 mx-auto mb-1.5" />
-                <div>ไม่มีรายการค้างจัดการในหมวดนี้</div>
-              </div>
-            ) : (
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="bg-slate-50/90 dark:bg-slate-800/60 text-slate-500 dark:text-slate-300 font-semibold border-b border-slate-200/80 dark:border-slate-800">
-                    <th className="py-2.5 px-3.5">เอกสาร / รายละเอียด</th>
-                    <th className="py-2.5 px-3 whitespace-nowrap">ครบกำหนด</th>
-                    <th className="py-2.5 px-3 text-right whitespace-nowrap">ยอดสุทธิ</th>
-                    <th className="py-2.5 px-3.5 text-center whitespace-nowrap">จัดการ</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {activeTodos.slice(0, 6).map((item) => {
-                    const isOverdue = item.kind === 'overdue'
-                    const badgeCls =
-                      isOverdue || item.kind === 'missing_tax'
-                        ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300'
-                        : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
-                    return (
-                      <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition">
-                        <td className="py-2.5 px-3.5 max-w-[260px]">
-                          <div className="flex items-center gap-1.5">
-                            <span
-                              className={`inline-block w-2 h-2 rounded-full shrink-0 ${
-                                isOverdue ? 'bg-rose-500' : 'bg-amber-400'
-                              }`}
-                            />
-                            <span className="font-mono font-bold text-[#1E88E5] shrink-0">{item.docNo}</span>
-                            <span className="font-semibold text-slate-800 dark:text-slate-100 truncate">
-                              {item.title}
-                            </span>
-                          </div>
-                          <div className="text-[11px] text-slate-400 truncate pl-3.5">{item.subLabel}</div>
-                        </td>
-                        <td className="py-2.5 px-3 whitespace-nowrap">
-                          <div className="text-slate-700 dark:text-slate-300 tabular-nums">{item.dueDate || '-'}</div>
-                          <span className={`inline-block mt-0.5 text-[10px] font-semibold px-2 py-0.2 rounded-full ${badgeCls}`}>
-                            {item.kind === 'overdue'
-                              ? 'เกินกำหนด'
-                              : item.kind === 'due_soon'
-                                ? 'ใกล้ครบกำหนด'
-                                : item.kind === 'approval'
-                                  ? 'รอดำเนินการ'
-                                  : 'ขาดใบกำกับ'}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-3 text-right font-bold font-sans tabular-nums text-slate-900 dark:text-white whitespace-nowrap">
-                          {baht(item.amount)} บ.
-                        </td>
-                        <td className="py-2.5 px-3.5 text-center whitespace-nowrap">
-                          {item.kind === 'missing_tax' ? (
-                            <Link
-                              to={item.to}
-                              className="inline-flex items-center gap-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-[#1E88E5] text-slate-700 dark:text-slate-200 hover:text-[#1E88E5] text-[11px] font-semibold px-2.5 py-1 rounded-lg transition"
-                            >
-                              <Paperclip className="h-3 w-3" />
-                              <span>แนบ</span>
-                            </Link>
-                          ) : (
-                            <Link
-                              to={item.to}
-                              className="inline-flex items-center gap-1 bg-[#68B92E] hover:bg-[#529622] text-white text-[11px] font-semibold px-2.5 py-1 rounded-lg transition"
-                            >
-                              <span>จัดการ</span>
-                              <ArrowRight className="h-3 w-3" />
-                            </Link>
-                          )}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            )}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setTodoTab('due')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
+                todoTab === 'due'
+                  ? 'bg-[#1E88E5] text-white shadow-2xs'
+                  : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100'
+              }`}
+            >
+              <span>ครบกำหนด / ค้างชำระ</span>
+              <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${todoTab === 'due' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-700'}`}>
+                {dueTodos.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTodoTab('approval')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
+                todoTab === 'approval'
+                  ? 'bg-[#1E88E5] text-white shadow-2xs'
+                  : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100'
+              }`}
+            >
+              <span>รออนุมัติ / คืนเงินสำรองจ่าย</span>
+              <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${todoTab === 'approval' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-700'}`}>
+                {approvalTodos.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTodoTab('missing_tax')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
+                todoTab === 'missing_tax'
+                  ? 'bg-[#1E88E5] text-white shadow-2xs'
+                  : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100'
+              }`}
+            >
+              <span>ยังไม่ระบุใบกำกับภาษี</span>
+              <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${todoTab === 'missing_tax' ? 'bg-white/20 text-white' : 'bg-rose-100 text-rose-700'}`}>
+                {missingTaxTodos.length}
+              </span>
+            </button>
           </div>
         </div>
 
-        {/* Right (5 cols): Asset & Depreciation Summary */}
-        <div className="lg:col-span-5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/25 p-4 sm:p-5 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-3.5">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-[#E3F2FD] dark:bg-sky-950/70 text-[#1E88E5] dark:text-sky-400 flex items-center justify-center shrink-0">
-                  <ShieldCheck className="h-4 w-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-slate-800 dark:text-white flex items-center">
-                    <span>ภาพรวมสินทรัพย์ถาวร</span>
-                    <InfoTip text="คำนวณจากรายการค่าใช้จ่ายที่ระบุเป็นสินทรัพย์ (is_asset = true) พร้อมประมาณการค่าเสื่อมเส้นตรง 20%/ปี" />
-                  </h3>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    ปีบัญชี {Number(trendYear) + 543}
-                  </p>
-                </div>
-              </div>
-              <span className="text-xs font-semibold bg-blue-50 dark:bg-sky-950/60 text-[#1E88E5] dark:text-sky-300 px-2.5 py-1 rounded-full shrink-0">
-                {data.assetsSummary.count} รายการ
-              </span>
+        <div className="bg-white dark:bg-slate-900 overflow-x-auto">
+          {activeTodos.length === 0 ? (
+            <div className="py-10 text-center text-xs text-slate-400">
+              <CheckCircle2 className="h-6 w-6 text-emerald-400 mx-auto mb-1.5" />
+              <div>ไม่มีรายการค้างจัดการในหมวดนี้</div>
             </div>
+          ) : (
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-50/90 dark:bg-slate-800/60 text-slate-500 dark:text-slate-300 font-semibold border-b border-slate-200/80 dark:border-slate-800">
+                  <th className="py-2.5 px-4">รายการ / รายละเอียด</th>
+                  <th className="py-2.5 px-4 whitespace-nowrap">เลขที่เอกสาร</th>
+                  <th className="py-2.5 px-4 whitespace-nowrap">ครบกำหนด</th>
+                  <th className="py-2.5 px-4 text-right whitespace-nowrap">ยอดสุทธิ (บาท)</th>
+                  <th className="py-2.5 px-4 text-center whitespace-nowrap">จัดการ</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {displayedTodos.map((item) => {
+                  const isOverdue = item.kind === 'overdue'
+                  const badgeCls =
+                    isOverdue || item.kind === 'missing_tax'
+                      ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300'
+                      : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                  return (
+                    <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition">
+                      <td className="py-3 px-4 max-w-[340px]">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`inline-block w-2 h-2 rounded-full shrink-0 ${
+                              isOverdue ? 'bg-rose-500' : 'bg-amber-400'
+                            }`}
+                          />
+                          <span className="font-semibold text-slate-800 dark:text-slate-100 truncate">
+                            {item.title}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate pl-4 mt-0.5">
+                          {item.subLabel}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 font-mono font-bold text-[#1E88E5] whitespace-nowrap">
+                        {item.docNo}
+                      </td>
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <div className="text-slate-700 dark:text-slate-300 tabular-nums">{item.dueDate || '-'}</div>
+                        <span className={`inline-block mt-0.5 text-[10px] font-semibold px-2 py-0.2 rounded-full ${badgeCls}`}>
+                          {item.kind === 'overdue'
+                            ? 'เกินกำหนด'
+                            : item.kind === 'due_soon'
+                              ? 'ใกล้ครบกำหนด'
+                              : item.kind === 'approval'
+                                ? 'รอดำเนินการ'
+                                : 'ขาดใบกำกับภาษี'}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-right font-bold font-sans tabular-nums text-slate-900 dark:text-white whitespace-nowrap">
+                        {baht(item.amount)}
+                      </td>
+                      <td className="py-3 px-4 text-center whitespace-nowrap">
+                        {item.kind === 'missing_tax' ? (
+                          <Link
+                            to={item.to}
+                            className="inline-flex items-center gap-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-[#1E88E5] text-slate-700 dark:text-slate-200 hover:text-[#1E88E5] text-[11px] font-semibold px-3 py-1.5 rounded-lg transition"
+                          >
+                            <Paperclip className="h-3 w-3" />
+                            <span>แนบข้อมูล</span>
+                          </Link>
+                        ) : (
+                          <Link
+                            to={item.to}
+                            className="inline-flex items-center gap-1 bg-[#68B92E] hover:bg-[#529622] text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg transition"
+                          >
+                            <span>จัดการ</span>
+                            <ArrowRight className="h-3 w-3" />
+                          </Link>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
 
-            <div className="bg-gradient-to-br from-[#1B6CA8] to-[#1E88E5] rounded-xl p-4 text-white shadow-sm mb-3.5">
-              <div className="flex items-center justify-between text-[11px] text-blue-100">
-                <span>มูลค่าทางบัญชีคงเหลือสุทธิ (Net Book Value)</span>
-                <Scale className="h-4 w-4 opacity-80 shrink-0" />
-              </div>
-              <div className="mt-1.5 flex items-baseline gap-1.5">
-                <span className="text-2xl font-bold font-sans tabular-nums">
-                  {baht(data.assetsSummary.netBookValue)}
+        <div className="px-4 py-2.5 bg-slate-50/80 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500">
+          <span>
+            กำลังแสดง {displayedTodos.length} จากทั้งหมด {activeTodos.length} รายการ
+          </span>
+          <Link to="/accounting/expenses" className="text-[#1E88E5] font-semibold hover:underline">
+            เปิดหน้าจัดการค่าใช้จ่าย &rarr;
+          </Link>
+        </div>
+      </div>
+
+      {/* ROW 4 (Full-Width Compact Strip): ภาพรวมสินทรัพย์ถาวรและค่าเสื่อม */}
+      <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/25 p-4 sm:p-5">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+          {/* Col 1: Header + Net Book Value Gradient */}
+          <div className="lg:col-span-5 bg-gradient-to-br from-[#1B6CA8] to-[#1E88E5] rounded-xl p-4 text-white shadow-sm flex flex-col justify-between gap-3 h-full">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-blue-100 shrink-0" />
+                <span className="text-xs font-semibold text-blue-50">
+                  ภาพรวมสินทรัพย์ถาวร ({data.assetsSummary.count} รายการ)
                 </span>
-                <span className="text-xs text-blue-100">บาท</span>
               </div>
-              <div className="mt-3">
-                <div className="flex justify-between text-[11px] text-blue-100 mb-1">
-                  <span>มูลค่าคงเหลือ {remainingAssetPct}%</span>
-                  <span>หักค่าเสื่อมแล้ว {deprAssetPct}%</span>
-                </div>
-                <div className="w-full h-2 bg-black/20 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-[#68B92E] rounded-full transition-all duration-300"
-                    style={{ width: `${Math.min(100, Math.max(0, remainingAssetPct))}%` }}
-                  />
-                </div>
+              <Scale className="h-4 w-4 text-blue-100 opacity-80 shrink-0" />
+            </div>
+            <div>
+              <div className="text-[11px] text-blue-100">มูลค่าทางบัญชีคงเหลือสุทธิ</div>
+              <div className="text-2xl font-bold font-sans tabular-nums mt-0.5">
+                {baht(data.assetsSummary.netBookValue)} <span className="text-xs font-normal text-blue-100">บาท</span>
               </div>
             </div>
-
-            <div className="space-y-2 text-xs">
-              <div className="flex items-center justify-between py-1.5 border-b border-slate-200/70 dark:border-slate-700/60">
-                <span className="text-slate-500 dark:text-slate-400 flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-slate-400" />
-                  ราคาซื้อสินทรัพย์รวม (Cost)
-                </span>
-                <span className="font-semibold font-sans tabular-nums text-slate-800 dark:text-slate-100">
-                  {baht(data.assetsSummary.grossCost)} บาท
-                </span>
+            <div>
+              <div className="flex justify-between text-[11px] text-blue-100 mb-1">
+                <span>คงเหลือ {remainingAssetPct}%</span>
+                <span>หักค่าเสื่อมแล้ว {deprAssetPct}%</span>
               </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-slate-200/70 dark:border-slate-700/60">
-                <span className="text-slate-500 dark:text-slate-400 flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-amber-400" />
-                  ค่าเสื่อมราคาสะสม (ประมาณการ)
-                </span>
-                <span className="font-semibold font-sans tabular-nums text-amber-600 dark:text-amber-400">
-                  -{baht(data.assetsSummary.accumulatedDepreciation)} บาท
-                </span>
+              <div className="w-full h-2 bg-black/20 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-[#68B92E] rounded-full transition-all duration-300"
+                  style={{ width: `${Math.min(100, Math.max(0, remainingAssetPct))}%` }}
+                />
               </div>
             </div>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-slate-200/70 dark:border-slate-700/60">
+          {/* Col 2: Asset Cost & Depreciation */}
+          <div className="lg:col-span-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3 text-xs h-full">
+            <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-3.5 flex flex-col justify-center">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">ราคาซื้อสินทรัพย์รวม</div>
+              <div className="text-base font-bold font-sans tabular-nums text-slate-900 dark:text-white mt-0.5">
+                {baht(data.assetsSummary.grossCost)} บาท
+              </div>
+            </div>
+            <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-3.5 flex flex-col justify-center">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">ค่าเสื่อมราคาสะสม (ประมาณการ 20%/ปี)</div>
+              <div className="text-base font-bold font-sans tabular-nums text-amber-600 dark:text-amber-400 mt-0.5">
+                -{baht(data.assetsSummary.accumulatedDepreciation)} บาท
+              </div>
+            </div>
+          </div>
+
+          {/* Col 3: Reference & Action */}
+          <div className="lg:col-span-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 flex flex-col justify-between gap-3 h-full text-xs">
+            <div className="space-y-1">
+              <div className="font-bold text-slate-800 dark:text-slate-100">ข้อมูลอ้างอิงสินทรัพย์</div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                อ้างอิงจากค่าใช้จ่ายที่บันทึกเป็นสินทรัพย์ถาวร ปีบัญชี {Number(trendYear) + 543}
+              </p>
+            </div>
             <Link
               to="/accounting/expenses"
-              className="w-full bg-[#E3F2FD] dark:bg-sky-950/60 hover:bg-[#1E88E5] text-[#1E88E5] dark:text-sky-300 hover:text-white font-semibold text-xs py-2.5 px-4 rounded-xl transition flex items-center justify-center gap-2"
+              className="w-full bg-[#E3F2FD] dark:bg-sky-950/60 hover:bg-[#1E88E5] text-[#1E88E5] dark:text-sky-300 hover:text-white font-semibold text-xs py-2.5 px-3.5 rounded-xl transition flex items-center justify-center gap-2 whitespace-nowrap"
             >
-              <Calculator className="h-4 w-4" />
-              <span>ไปหน้าจัดการสินทรัพย์ &amp; ค่าใช้จ่าย</span>
+              <Calculator className="h-4 w-4 shrink-0" />
+              <span>จัดการสินทรัพย์ &amp; ค่าใช้จ่าย</span>
             </Link>
           </div>
         </div>

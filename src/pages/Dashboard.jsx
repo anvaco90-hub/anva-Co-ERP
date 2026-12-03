@@ -108,8 +108,9 @@ export default function Dashboard() {
 
   const [recentDocTab, setRecentDocTab] = useState('all') // 'all' | 'revenue' | 'receivables' | 'expenses' | 'purchasing'
   const [recentDocSearch, setRecentDocSearch] = useState('')
-  const [recentDocLimit, setRecentDocLimit] = useState('6') // '6' | '12' | '24' | 'all'
+  const [recentDocLimit, setRecentDocLimit] = useState('5') // '5' | '10' | '20' | 'all'
   const [recentDocCollapsed, setRecentDocCollapsed] = useState(false)
+  const [apLimit, setApLimit] = useState('5') // '5' | '10' | '20' | 'all'
 
   const [showReceivablesInChart, setShowReceivablesInChart] = useState(true)
 
@@ -1007,15 +1008,17 @@ export default function Dashboard() {
       {/* ------------------------------------------------------------------------ */}
       <div className="rounded-2xl border border-steel-200/90 bg-white p-5 shadow-sm">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-steel-100 pb-3">
-          <div className="flex items-center gap-2">
-            <Layers className="h-5 w-5 text-indigo-600" />
-            <h2 className="text-sm font-bold text-steel-900">
-              ศูนย์ข้อมูลเชื่อมโยงระหว่างฝ่าย (Cross-Department Operations Hub)
-            </h2>
+          <div className="flex items-start gap-2.5">
+            <Layers className="h-5 w-5 text-indigo-600 mt-0.5 shrink-0" />
+            <div>
+              <h2 className="text-sm font-bold text-steel-900">
+                ศูนย์ข้อมูลเชื่อมโยงระหว่างฝ่าย
+              </h2>
+              <p className="text-xs text-steel-500 mt-0.5">
+                ดึงข้อมูลแบบเรียลไทม์จาก จัดซื้อ, สโตร์, โครงการ, บัญชี และการเงิน
+              </p>
+            </div>
           </div>
-          <span className="text-xs text-steel-500">
-            ดึงข้อมูลแบบเรียลไทม์จาก จัดซื้อ, สโตร์, โครงการ, บัญชี และการเงิน
-          </span>
         </div>
 
         <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
@@ -1598,7 +1601,7 @@ export default function Dashboard() {
             </div>
             <div className="min-w-0">
               <h2 className="text-base sm:text-lg font-bold text-steel-900 dark:text-slate-100 truncate">
-                1. ยอดขายตามสินค้าและบริการ (Sales by Product / Service)
+                1. ยอดขายตามสินค้าและบริการ
               </h2>
               <p className="text-xs text-steel-500 dark:text-slate-400">
                 วิเคราะห์สัดส่วนรายได้และปริมาณการขายแยกตามประเภทสินค้า วัสดุอุปกรณ์ และงานบริการ
@@ -2048,7 +2051,7 @@ export default function Dashboard() {
             </div>
             <div>
               <h3 className="font-bold text-steel-900 dark:text-slate-100 text-base">
-                7. เอกสารล่าสุดในระบบ (Cross-Department Recent Documents)
+                7. เอกสารล่าสุดในระบบ
               </h3>
               <p className="text-xs text-steel-500 dark:text-slate-400">
                 ติดตามการเคลื่อนไหวของเอกสารข้ามฝ่าย (ใบแจ้งหนี้, ใบสำคัญจ่าย, ใบสั่งซื้อ, เจ้าหนี้การค้า)
@@ -2158,14 +2161,15 @@ export default function Dashboard() {
               </div>
 
               {/* Row Limit Selector (เลือกจำนวนบรรทัดที่ต้องการแสดง) */}
-              <div className="flex items-center gap-1.5 text-xs shrink-0">
-                <span className="text-steel-500 dark:text-slate-400 font-semibold text-[11px]">แสดง:</span>
-                {[
-                  { id: '6', label: '6 รายการ' },
-                  { id: '12', label: '12 รายการ' },
-                  { id: '24', label: '24 รายการ' },
-                  { id: 'all', label: 'ทั้งหมด' },
-                ].map((opt) => (
+              {recentDocuments.length > 5 && (
+                <div className="flex items-center gap-1.5 text-xs shrink-0">
+                  <span className="text-steel-500 dark:text-slate-400 font-semibold text-[11px]">แสดง:</span>
+                  {[
+                    { id: '5', label: '5 รายการ' },
+                    { id: '10', label: '10 รายการ' },
+                    { id: '20', label: '20 รายการ' },
+                    { id: 'all', label: 'ทั้งหมด' },
+                  ].map((opt) => (
                   <button
                     key={opt.id}
                     type="button"
@@ -2179,7 +2183,8 @@ export default function Dashboard() {
                     {opt.label}
                   </button>
                 ))}
-              </div>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -2258,7 +2263,7 @@ export default function Dashboard() {
       {/* ------------------------------------------------------------------------ */}
       {/* 7. Section 3: AR & AP Aging Breakdown (วิเคราะห์อายุลูกหนี้ & หนี้เจ้าหนี้) */}
       {/* ------------------------------------------------------------------------ */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className={`grid grid-cols-1 gap-6 ${apLimit === '5' ? 'lg:grid-cols-2' : ''}`}>
         {/* Left: AR Aging Detail Card */}
         <div className="rounded-2xl border border-steel-200/90 bg-white p-6 shadow-sm">
           <div className="flex items-center justify-between border-b border-steel-100 pb-3">
@@ -2267,7 +2272,7 @@ export default function Dashboard() {
                 <Clock className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="font-bold text-steel-900 text-sm">การกระจายอายุลูกหนี้ค้างรับ (AR Aging)</h3>
+                <h3 className="font-bold text-steel-900 text-sm">การกระจายอายุลูกหนี้ค้างรับ</h3>
                 <p className="text-[11px] text-steel-500">ยอดค้างรับทั้งหมด {baht(totalArRemaining)} บาท</p>
               </div>
             </div>
@@ -2306,24 +2311,50 @@ export default function Dashboard() {
 
         {/* Right: AP Urgency & Vendor Creditors Detail */}
         <div className="rounded-2xl border border-steel-200/90 bg-white p-6 shadow-sm">
-          <div className="flex items-center justify-between border-b border-steel-100 pb-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-steel-100 pb-3">
             <div className="flex items-center gap-2.5">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-100 text-rose-800">
                 <AlertCircle className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="font-bold text-steel-900 text-sm">การกระจายสถานะหนี้เจ้าหนี้การค้า (AP Due)</h3>
+                <h3 className="font-bold text-steel-900 text-sm">การกระจายสถานะหนี้เจ้าหนี้การค้า</h3>
                 <p className="text-[11px] text-steel-500">ยอดค้างจ่ายทั้งหมด {baht(totalApRemaining)} บาท</p>
               </div>
             </div>
-            <Link to="/accounting/ap-aging" className="text-xs font-bold text-rose-700 hover:underline flex items-center gap-1">
-              <span>รายงานฉบับเต็ม</span>
-              <ArrowRight className="h-3 w-3" />
-            </Link>
+            <div className="flex items-center gap-3 flex-wrap">
+              {filteredApList.length > 5 && (
+                <div className="flex items-center gap-1 text-xs">
+                  <span className="text-steel-500 font-semibold text-[11px]">แสดง:</span>
+                  {[
+                    { id: '5', label: '5 รายการ' },
+                    { id: '10', label: '10 รายการ' },
+                    { id: '20', label: '20 รายการ' },
+                    { id: 'all', label: 'ทั้งหมด' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setApLimit(opt.id)}
+                      className={`rounded-md px-2 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                        apLimit === opt.id
+                          ? 'bg-rose-600 text-white shadow-xs'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <Link to="/accounting/ap-aging" className="text-xs font-bold text-rose-700 hover:underline flex items-center gap-1 shrink-0">
+                <span>รายงานฉบับเต็ม</span>
+                <ArrowRight className="h-3 w-3" />
+              </Link>
+            </div>
           </div>
 
           <div className="mt-4 space-y-3">
-            {filteredApList.slice(0, 5).map((ap) => (
+            {(apLimit === 'all' ? filteredApList : filteredApList.slice(0, Number(apLimit))).map((ap) => (
               <div key={ap.id} className="flex items-center justify-between rounded-xl border border-steel-100 p-3 hover:bg-slate-50 transition">
                 <div className="min-w-0 pr-3">
                   <div className="flex items-center gap-2 flex-wrap">
