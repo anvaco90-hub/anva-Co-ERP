@@ -64,8 +64,29 @@ export default function ExpenseModuleDashboardPage() {
 
   return (
     <div className="space-y-4">
+      {/* Standardized Module Page Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
+            แดชบอร์ดสรุปผลค่าใช้จ่าย
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            ภาพรวมภาษีหัก ณ ที่จ่าย (WT), การเตรียมจ่ายเงิน (PAY) และสถานะเจ้าหนี้การค้า
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={loadDashboard}
+          disabled={loading}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition cursor-pointer"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 text-[#1E88E5] ${loading ? 'animate-spin' : ''}`} />
+          <span>รีเฟรชข้อมูล</span>
+        </button>
+      </div>
+
       {/* Global Period Filter Bar */}
-      <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-2xs flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 shadow-2xs flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-bold text-slate-700 inline-flex items-center gap-1.5">
             <Calendar className="h-4 w-4 text-[#1E88E5]" />
