@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase'
 import { baht, STATUS_LABELS, STATUS_STYLES } from '../lib/projects'
 import { ROLE_LABELS } from '../lib/roles'
 import LowStockAlert from '../components/LowStockAlert'
+import ExpenseDashboardSection from '../components/dashboard/ExpenseDashboardSection'
 import {
   computeDashboardPaymentMetrics,
   getDashboardAgingReferenceDate,
@@ -83,6 +84,7 @@ export default function Dashboard() {
   const [inventoryItems, setInventoryItems] = useState([])
   const [purchaseOrders, setPurchaseOrders] = useState([])
   const [goodsReceipts, setGoodsReceipts] = useState([])
+  const [taxRecords, setTaxRecords] = useState([])
 
   // Simulation / Demo Mode State
   const [isDemoMode, setIsDemoMode] = useState(true)
@@ -124,6 +126,7 @@ export default function Dashboard() {
     setInventoryItems(SIMULATED_INVENTORY_ITEMS)
     setPurchaseOrders(SIMULATED_PURCHASE_ORDERS)
     setGoodsReceipts(SIMULATED_GOODS_RECEIPTS)
+    setTaxRecords([])
   }
 
   // Helper to switch back to Live Database Data
@@ -141,6 +144,7 @@ export default function Dashboard() {
     setInventoryItems(d.inventoryItems || [])
     setPurchaseOrders(d.purchaseOrders || [])
     setGoodsReceipts(d.goodsReceipts || [])
+    setTaxRecords(d.taxRecords || [])
   }
 
   const toggleDemoMode = () => {
@@ -169,6 +173,7 @@ export default function Dashboard() {
         prjRes,
         invItemsRes,
         poRes,
+        taxRes,
       ] = await Promise.all([
         supabase
           .from('sales_invoices')
