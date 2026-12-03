@@ -12,7 +12,6 @@ import { createDefaultAccountingDateFilter } from '../../lib/accountingDateFilte
 
 const expenseNavItems = [
   { to: '/expenses', label: 'แดชบอร์ดสรุปผล', icon: LayoutDashboard, end: true },
-  { to: '/expenses/list', label: 'ค่าใช้จ่าย (EXP)', icon: Receipt },
   { to: '/expenses/withholding-tax', label: 'หัก ณ ที่จ่าย (WT)', icon: Percent },
   { to: '/expenses/payment-prep', label: 'เตรียมจ่ายเงิน (PAY)', icon: CreditCard },
   { to: '/expenses/assets', label: 'จัดการสินทรัพย์', icon: Landmark },

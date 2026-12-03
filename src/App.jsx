@@ -111,7 +111,6 @@ export default function App() {
         </Route>
         <Route path="expenses" element={guard('/expenses', <ExpenseLayout />)}>
           <Route index element={<ExpenseModuleDashboardPage />} />
-          <Route path="list" element={<ExpensesPage />} />
           <Route path="withholding-tax" element={<WithholdingTaxPage />} />
           <Route path="payment-prep" element={<PaymentPreparationPage />} />
           <Route path="assets" element={<AssetManagementPage />} />
