@@ -81,8 +81,8 @@ export default function PaymentPreparationFormModal({
   const [approversText, setApproversText] = useState('')
   const [requestReason, setRequestReason] = useState('')
 
-  // Line Items (Default 3 rows matching reference UI)
-  const [items, setItems] = useState(() => [createEmptyRow(), createEmptyRow(), createEmptyRow()])
+  // Line Items (Default 1 row)
+  const [items, setItems] = useState(() => [createEmptyRow()])
   const [showExpPicker, setShowExpPicker] = useState(false)
   const [selectedExpIds, setSelectedExpIds] = useState([])
 
@@ -131,7 +131,7 @@ export default function PaymentPreparationFormModal({
     setRequestedBy('')
     setApproversText('')
     setRequestReason('')
-    setItems([createEmptyRow(), createEmptyRow(), createEmptyRow()])
+    setItems([createEmptyRow()])
     setShowExpPicker(false)
     setSelectedExpIds([])
     setNotes('')

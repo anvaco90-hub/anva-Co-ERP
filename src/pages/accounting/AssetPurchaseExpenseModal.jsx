@@ -86,12 +86,8 @@ export default function AssetPurchaseExpenseModal({
   const [priceType, setPriceType] = useState('exclude_vat') // 'exclude_vat' | 'include_vat'
   const [headerDesc, setHeaderDesc] = useState('')
 
-  // Items (default 3 rows matching screenshot)
-  const [items, setItems] = useState(() => [
-    createEmptyAssetRow(''),
-    createEmptyAssetRow(''),
-    createEmptyAssetRow(''),
-  ])
+  // Items (default 1 row)
+  const [items, setItems] = useState(() => [createEmptyAssetRow('')])
 
   // Footer Notes & Tax
   const [notes, setNotes] = useState('')
@@ -136,7 +132,7 @@ export default function AssetPurchaseExpenseModal({
     setRefDocNo('')
     setPriceType('exclude_vat')
     setHeaderDesc('')
-    setItems([createEmptyAssetRow(''), createEmptyAssetRow(''), createEmptyAssetRow('')])
+    setItems([createEmptyAssetRow('')])
     setNotes('')
     setInternalNotes('')
     setVatEnabled(true)

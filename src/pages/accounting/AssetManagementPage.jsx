@@ -575,7 +575,7 @@ export default function AssetManagementPage() {
   return (
     <div className="space-y-4">
       {/* Formal Enterprise Header + Unified Action Bar + 3-Submodule Tabs */}
-      <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+      <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm relative z-20">
         <div className="px-5 py-4 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <span className="h-10 w-10 rounded-xl bg-[#E3F2FD] text-[#1E88E5] flex items-center justify-center shrink-0">
@@ -641,31 +641,34 @@ export default function AssetManagementPage() {
                   </button>
                 </div>
                 {showAddMenu && (
-                  <div className="absolute right-0 mt-1.5 w-56 rounded-xl border border-slate-200 bg-white shadow-xl py-1.5 z-30 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowAddMenu(false)
-                        setShowBuyAssetExpModal(true)
-                      }}
-                      className="w-full text-left px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-800 cursor-pointer flex items-center gap-2"
-                    >
-                      <Receipt className="h-3.5 w-3.5 text-[#68B92E]" />
-                      <span>ซื้อสินทรัพย์มาใหม่</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowAddMenu(false)
-                        resetAssetForm('opening_balance')
-                        setShowRegisterModal(true)
-                      }}
-                      className="w-full text-left px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-800 cursor-pointer flex items-center gap-2"
-                    >
-                      <Package className="h-3.5 w-3.5 text-[#1E88E5]" />
-                      <span>เพิ่มสินทรัพย์ยกมา</span>
-                    </button>
-                  </div>
+                  <>
+                    <div className="fixed inset-0 z-30" onClick={() => setShowAddMenu(false)} />
+                    <div className="absolute right-0 mt-1.5 w-56 rounded-xl border border-slate-200 bg-white shadow-xl py-1.5 z-40 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowAddMenu(false)
+                          setShowBuyAssetExpModal(true)
+                        }}
+                        className="w-full text-left px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-800 cursor-pointer flex items-center gap-2"
+                      >
+                        <Receipt className="h-3.5 w-3.5 shrink-0 text-[#68B92E]" />
+                        <span>ซื้อสินทรัพย์มาใหม่</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowAddMenu(false)
+                          resetAssetForm('opening_balance')
+                          setShowRegisterModal(true)
+                        }}
+                        className="w-full text-left px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-800 cursor-pointer flex items-center gap-2"
+                      >
+                        <Package className="h-3.5 w-3.5 shrink-0 text-[#1E88E5]" />
+                        <span>เพิ่มสินทรัพย์ยกมา</span>
+                      </button>
+                    </div>
+                  </>
                 )}
               </div>
             </div>
@@ -706,7 +709,7 @@ export default function AssetManagementPage() {
         </div>
 
         {/* Formal 3-Submodule Navigation Bar */}
-        <div className="px-5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 flex flex-wrap gap-1">
+        <div className="px-5 rounded-b-2xl border-t border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 flex flex-wrap gap-1">
           {[
             { id: 'register', label: 'รายการสินทรัพย์ (Asset Register)', icon: Landmark, count: assets.length },
             { id: 'depreciation', label: 'บันทึกค่าเสื่อมราคา', icon: Calculator, count: postings.length },
@@ -906,7 +909,7 @@ export default function AssetManagementPage() {
                                       className="fixed inset-0 z-20"
                                       onClick={() => setOpenRowMenuId(null)}
                                     />
-                                    <div className="absolute left-1/2 -translate-x-1/2 mt-1.5 w-44 rounded-xl border border-slate-200 bg-white shadow-xl py-1 z-30 text-left">
+                                    <div className="absolute left-1/2 -translate-x-1/2 mt-1.5 min-w-[208px] w-max rounded-xl border border-slate-200 bg-white shadow-xl py-1.5 z-30 text-left">
                                       {Object.values(ASSET_STATUS_META).map((opt) => {
                                         const OptIcon = opt.Icon
                                         const selected = opt.value === curKey
@@ -925,15 +928,15 @@ export default function AssetManagementPage() {
                                                 prev.map((x) => (x.id === a.id ? { ...x, status: opt.value } : x))
                                               )
                                             }}
-                                            className={`w-full flex items-center justify-between px-3 py-2 text-xs transition cursor-pointer ${
+                                            className={`w-full flex items-center justify-between gap-3 px-3.5 py-2 text-xs whitespace-nowrap transition cursor-pointer ${
                                               selected ? 'bg-slate-50 font-bold' : 'hover:bg-slate-50 font-medium'
                                             }`}
                                           >
                                             <span className="inline-flex items-center gap-2 text-slate-700">
-                                              <OptIcon className={`h-3.5 w-3.5 ${opt.iconColor}`} />
+                                              <OptIcon className={`h-3.5 w-3.5 shrink-0 ${opt.iconColor}`} />
                                               <span>{opt.label}</span>
                                             </span>
-                                            {selected && <Check className="h-3.5 w-3.5 text-[#1E88E5]" />}
+                                            {selected && <Check className="h-3.5 w-3.5 shrink-0 text-[#1E88E5]" />}
                                           </button>
                                         )
                                       })}
