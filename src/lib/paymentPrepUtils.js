@@ -34,6 +34,49 @@ export function computePayBatchTotals(items = []) {
   }
 }
 
+export function computePayFormSummary({
+  items = [],
+  discountMode = 'percent', // 'percent' | 'amount'
+  discountValue = 0,
+  enableWht = false,
+  whtRate = 3,
+} = {}) {
+  let subtotal = 0
+  for (const it of items) {
+    const qty = Math.max(0, Number(it?.quantity ?? 1) || 0)
+    const price = Math.max(0, Number(it?.unit_price ?? it?.gross_amount ?? 0) || 0)
+    subtotal += round2(qty * price)
+  }
+  subtotal = round2(subtotal)
+
+  const rawDisc = Math.max(0, Number(discountValue) || 0)
+  let discountAmount = 0
+  let discountPercent = 0
+  if (discountMode === 'percent') {
+    discountPercent = Math.min(100, rawDisc)
+    discountAmount = round2((subtotal * discountPercent) / 100)
+  } else {
+    discountAmount = Math.min(subtotal, round2(rawDisc))
+    discountPercent = subtotal > 0 ? round2((discountAmount / subtotal) * 100) : 0
+  }
+
+  const afterDiscount = round2(Math.max(0, subtotal - discountAmount))
+  const rate = enableWht ? Math.max(0, Number(whtRate) || 0) : 0
+  const whtAmount = enableWht ? round2((afterDiscount * rate) / 100) : 0
+  const netPayable = round2(Math.max(0, afterDiscount - whtAmount))
+
+  return {
+    subtotal,
+    discountPercent,
+    discountAmount,
+    afterDiscount,
+    whtRate: rate,
+    whtAmount,
+    grandTotal: afterDiscount,
+    netPayable,
+  }
+}
+
 export function buildBankTransferCsvRows(payDoc, items = []) {
   return items.map((it, idx) => ({
     ลำดับ: idx + 1,

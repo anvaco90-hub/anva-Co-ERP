@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { generatePayDocNo, computePayBatchTotals, buildBankTransferCsvRows } from '../src/lib/paymentPrepUtils.js'
+import { generatePayDocNo, computePayBatchTotals, computePayFormSummary, buildBankTransferCsvRows } from '../src/lib/paymentPrepUtils.js'
 
 test('generatePayDocNo follows PAYYYYYMMXXXX format', () => {
   const no = generatePayDocNo('2026-12-03')
@@ -25,4 +25,22 @@ test('buildBankTransferCsvRows formats bank transfer export rows', () => {
   assert.equal(rows.length, 1)
   assert.equal(rows[0].เลขที่ใบเตรียมจ่าย, 'PAY2026121001')
   assert.equal(rows[0].ยอดโอนสุทธิ, 9700)
+})
+
+test('computePayFormSummary calculates subtotal, discount, and optional WHT accurately', () => {
+  const res = computePayFormSummary({
+    items: [
+      { quantity: 2, unit_price: 5000 },
+      { quantity: 1, unit_price: 2000 },
+    ],
+    discountMode: 'percent',
+    discountValue: 10,
+    enableWht: true,
+    whtRate: 3,
+  })
+  assert.equal(res.subtotal, 12000)
+  assert.equal(res.discountAmount, 1200)
+  assert.equal(res.afterDiscount, 10800)
+  assert.equal(res.whtAmount, 324)
+  assert.equal(res.netPayable, 10476)
 })

@@ -3,12 +3,9 @@ import { supabase } from '../../lib/supabase'
 import { fetchUnifiedVendors, buildEntityLookupMap } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
 import { exportToCSV, formatThaiDate, thaiBahtText } from '../../lib/accounting'
-import { uploadFile } from '../../lib/files'
-import { EXPENSE_ACCOUNTS } from './ExpenseFormModal'
-import SearchableSelect from '../../components/SearchableSelect'
-import CurrencyInput from '../../components/CurrencyInput'
 import Pagination from '../../components/Pagination'
 import RowActionMenu from '../../components/common/RowActionMenu'
+import PaymentPreparationFormModal from './PaymentPreparationFormModal'
 import {
   PAY_STATUS_OPTIONS,
   generatePayDocNo,
@@ -23,26 +20,11 @@ import {
   FileSpreadsheet,
   Printer,
   Send,
-  Users,
-  User,
-  Building2,
-  Upload,
-  X,
-  Trash2,
-  ShieldCheck,
   Search,
   Paperclip,
   FileText,
   AlertTriangle,
 } from 'lucide-react'
-
-const CAPITAL_AND_DEBT_ACCOUNTS = [
-  { code: '2110-01', name: 'เจ้าหนี้การค้า / ชำระหนี้ค้างจ่าย' },
-  { code: '2160-01', name: 'ค่าใช้จ่ายค้างจ่าย / คืนเงินทดรอง' },
-  { code: '2210-01', name: 'เงินกู้ยืมระยะสั้น / ชำระคืนหนี้เงินกู้' },
-  { code: '3110-01', name: 'จ่ายคืนเงินทุน / เงินปันผล' },
-  ...EXPENSE_ACCOUNTS.map((a) => ({ code: a.code, name: a.name })),
-]
 
 const escHtml = (val) =>
   String(val ?? '')
@@ -64,35 +46,8 @@ export default function PaymentPreparationPage() {
   const [showAllTotals, setShowAllTotals] = useState(false)
   const [selectedPayIds, setSelectedPayIds] = useState([])
 
-  // Create Modal states
+  // Create Modal state
   const [showCreateModal, setShowCreateModal] = useState(false)
-  const [saving, setSaving] = useState(false)
-  const [formError, setFormError] = useState('')
-
-  const [payNo, setPayNo] = useState(() => generatePayDocNo(today))
-  const [payDate, setPayDate] = useState(today)
-  const [dueDate, setDueDate] = useState(today)
-  const [mode, setMode] = useState('bill_batch') // 'bill_batch' | 'direct_payment'
-  const [batchScope, setBatchScope] = useState('single_vendor') // 'single_vendor' | 'multi_vendor'
-  const [vendorId, setVendorId] = useState('')
-  const [selectedExpIds, setSelectedExpIds] = useState([])
-
-  // Direct payment lines (Mode 2: ไม่มี VAT)
-  const [directLines, setDirectLines] = useState([
-    { id: 'd-1', description: '', account_code: '2110-01', vendor_name: '', gross_amount: '', wht_amount: 0 },
-  ])
-
-  // Approval Workflow & Bank Info
-  const [preparedBy, setPreparedBy] = useState('ฝ่ายบัญชี / การเงิน')
-  const [requestedBy, setRequestedBy] = useState('')
-  const [approversText, setApproversText] = useState('ผู้จัดการฝ่ายบัญชี, กรรมการผู้จัดการ')
-  const [requestReason, setRequestReason] = useState('')
-  const [recipientName, setRecipientName] = useState('')
-  const [bankName, setBankName] = useState('KBANK')
-  const [bankAccountNo, setBankAccountNo] = useState('')
-  const [bankAccountName, setBankAccountName] = useState('')
-  const [attachments, setAttachments] = useState([])
-  const [uploading, setUploading] = useState(false)
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -140,71 +95,6 @@ export default function PaymentPreparationPage() {
     loadData()
   }, [loadData])
 
-  const selectedVendor = vendors.find((v) => v.id === vendorId)
-
-  // Auto-fill bank details when single vendor selected
-  useEffect(() => {
-    if (selectedVendor) {
-      setRecipientName(selectedVendor.name || selectedVendor.vendor_name || '')
-      if (selectedVendor.bank_name) setBankName(selectedVendor.bank_name)
-      if (selectedVendor.bank_account_no) setBankAccountNo(selectedVendor.bank_account_no)
-      setBankAccountName(selectedVendor.name || selectedVendor.vendor_name || '')
-    }
-  }, [selectedVendor])
-
-  const candidateBills = useMemo(() => {
-    if (mode !== 'bill_batch') return []
-    if (batchScope === 'single_vendor' && vendorId) {
-      return unpaidExpenses.filter((e) => e.vendor_id === vendorId || e.contact_id === vendorId)
-    }
-    return unpaidExpenses
-  }, [mode, batchScope, vendorId, unpaidExpenses])
-
-  const activeDraftItems = useMemo(() => {
-    if (mode === 'bill_batch') {
-      return candidateBills
-        .filter((e) => selectedExpIds.includes(e.id))
-        .map((e, idx) => {
-          const gross = Number(e.total_amount || 0)
-          const wht = Number(e.wht_amount || 0)
-          return {
-            seq: idx + 1,
-            expense_id: e.id,
-            description: `${e.expense_no}: ${e.description}`,
-            account_code: e.account_code || '2110-01',
-            vendor_name: e.resolved_vendor,
-            bank_name: e.resolved_bank_name || bankName,
-            bank_account_no: e.resolved_bank_account || bankAccountNo,
-            gross_amount: gross,
-            wht_rate: Number(e.wht_rate || 0),
-            wht_amount: wht,
-            net_amount: Math.max(0, gross - wht),
-          }
-        })
-    }
-    return directLines
-      .filter((l) => String(l.description || '').trim() || Number(l.gross_amount || 0) > 0)
-      .map((l, idx) => {
-        const gross = Math.max(0, Number(l.gross_amount) || 0)
-        const wht = Math.max(0, Number(l.wht_amount) || 0)
-        return {
-          seq: idx + 1,
-          expense_id: null,
-          description: l.description.trim() || 'ชำระหนี้/จ่ายเงินทุน',
-          account_code: l.account_code || '2110-01',
-          vendor_name: l.vendor_name || recipientName || 'ผู้รับเงิน',
-          bank_name: bankName,
-          bank_account_no: bankAccountNo,
-          gross_amount: gross,
-          wht_rate: 0,
-          wht_amount: wht,
-          net_amount: Math.max(0, gross - wht),
-        }
-      })
-  }, [mode, candidateBills, selectedExpIds, directLines, recipientName, bankName, bankAccountNo])
-
-  const draftTotals = useMemo(() => computePayBatchTotals(activeDraftItems), [activeDraftItems])
-
   const filteredPayDocs = useMemo(() => {
     return payDocs.filter((doc) => {
       if (statusFilter !== 'ALL' && doc.status !== statusFilter) return false
@@ -226,101 +116,6 @@ export default function PaymentPreparationPage() {
     const paidAmt = active.filter((d) => d.status === 'โอนจ่ายแล้ว').reduce((s, d) => s + Number(d.net_amount || 0), 0)
     return { totalCount: active.length, pendingAmt, approvedAmt, paidAmt }
   }, [payDocs])
-
-  const handleUploadAttachments = async (files) => {
-    const arr = Array.from(files || [])
-    if (arr.length === 0) return
-    setUploading(true)
-    try {
-      const list = []
-      for (const f of arr) {
-        try {
-          const res = await uploadFile(f, 'delivery-notes')
-          list.push({ name: f.name, url: res?.r2Key || res?.url || f.name })
-        } catch {
-          list.push({ name: f.name, url: f.name })
-        }
-      }
-      setAttachments((prev) => [...prev, ...list])
-    } finally {
-      setUploading(false)
-    }
-  }
-
-  const handleSavePay = async (e) => {
-    e.preventDefault()
-    setFormError('')
-    if (activeDraftItems.length === 0 || draftTotals.netAmount <= 0) {
-      setFormError(
-        mode === 'bill_batch'
-          ? 'กรุณาเลือกบิลค้างชำระอย่างน้อย 1 รายการ'
-          : 'กรุณากรอกรายการและยอดเงินที่ต้องการจ่ายอย่างน้อย 1 รายการ'
-      )
-      return
-    }
-    if (!requestReason.trim()) {
-      setFormError('กรุณาระบุสาเหตุที่ขออนุมัติจ่ายเพื่อเป็นหลักฐานควบคุมภายใน')
-      return
-    }
-
-    setSaving(true)
-    try {
-      const approvers = approversText
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean)
-
-      const { data: docRow, error: insErr } = await supabase
-        .from('payment_preparations')
-        .insert({
-          pay_no: payNo.trim() || generatePayDocNo(payDate),
-          pay_date: payDate,
-          mode,
-          batch_scope: mode === 'bill_batch' ? batchScope : 'single_vendor',
-          vendor_id: vendorId || null,
-          recipient_name:
-            mode === 'bill_batch' && batchScope === 'multi_vendor'
-              ? `รวมจ่ายหลายผู้จำหน่าย (${activeDraftItems.length} รายการ)`
-              : recipientName.trim() || selectedVendor?.name || 'ผู้รับเงิน',
-          bank_name: bankName,
-          bank_account_no: bankAccountNo.trim() || null,
-          bank_account_name: bankAccountName.trim() || null,
-          request_reason: requestReason.trim(),
-          prepared_by: preparedBy.trim() || 'ฝ่ายบัญชี / การเงิน',
-          requested_by: requestedBy.trim() || 'ผู้ขออนุมัติ',
-          approvers,
-          total_gross: draftTotals.totalGross,
-          total_wht: draftTotals.totalWht,
-          net_amount: draftTotals.netAmount,
-          status: 'รอดำเนินการ',
-          attachments,
-        })
-        .select()
-        .single()
-
-      if (insErr) throw insErr
-
-      if (docRow?.id) {
-        await supabase.from('payment_preparation_items').insert(
-          activeDraftItems.map((it) => ({
-            payment_preparation_id: docRow.id,
-            ...it,
-          }))
-        )
-      }
-
-      setShowCreateModal(false)
-      setPayNo(generatePayDocNo(today))
-      setSelectedExpIds([])
-      setRequestReason('')
-      setAttachments([])
-      await loadData()
-    } catch (err) {
-      setFormError(err.message || 'บันทึกใบเตรียมจ่ายไม่สำเร็จ (โปรดตรวจสอบว่าได้รัน Migration 059 แล้ว)')
-    } finally {
-      setSaving(false)
-    }
-  }
 
   const handleApprovePay = async (doc) => {
     const approverName = window.prompt('ระบุชื่อผู้อนุมัติ:', (doc.approvers || [])[0] || 'ผู้อนุมัติ')
@@ -451,10 +246,7 @@ export default function PaymentPreparationPage() {
         </div>
         <button
           type="button"
-          onClick={() => {
-            setPayNo(generatePayDocNo(today))
-            setShowCreateModal(true)
-          }}
+          onClick={() => setShowCreateModal(true)}
           className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition cursor-pointer"
         >
           <Plus className="h-4 w-4" />
@@ -666,347 +458,14 @@ export default function PaymentPreparationPage() {
         )}
       </div>
 
-      {/* Create PAY Modal */}
-      {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4 overflow-y-auto">
-          <form
-            onSubmit={handleSavePay}
-            className="w-full max-w-5xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[93vh] text-xs"
-          >
-            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-2.5">
-                <span className="h-9 w-9 rounded-xl bg-[#E3F2FD] text-[#1E88E5] flex items-center justify-center">
-                  <CreditCard className="h-5 w-5" />
-                </span>
-                <div>
-                  <h3 className="font-bold text-slate-900 text-sm">สร้างใบเตรียมจ่ายเงิน / ใบสำคัญจ่าย (PAY)</h3>
-                  <p className="text-[11px] text-slate-500">เลือกโหมดรวมบิลจาก EXP หรือจ่ายตรงไม่มี VAT พร้อมระบุสายอนุมัติ</p>
-                </div>
-              </div>
-              <button type="button" onClick={() => setShowCreateModal(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="overflow-y-auto p-5 sm:p-6 space-y-5">
-              {formError && (
-                <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-rose-700 font-semibold">
-                  {formError}
-                </div>
-              )}
-
-              {/* Mode Selection */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => setMode('bill_batch')}
-                  className={`rounded-xl border p-3.5 text-left flex items-start gap-3 cursor-pointer ${
-                    mode === 'bill_batch' ? 'border-[#1E88E5] bg-[#E3F2FD]/50' : 'border-slate-200'
-                  }`}
-                >
-                  <Building2 className="h-5 w-5 text-[#1E88E5] shrink-0 mt-0.5" />
-                  <div>
-                    <div className="font-bold text-slate-900">1. ใบเตรียมจ่าย / รวมบิลจาก EXP</div>
-                    <div className="text-[11px] text-slate-500">ดึงบิลค้างชำระของเจ้าเดียว หรือรวมหลายเจ้าเพื่อทำไฟล์โอนธนาคาร</div>
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMode('direct_payment')}
-                  className={`rounded-xl border p-3.5 text-left flex items-start gap-3 cursor-pointer ${
-                    mode === 'direct_payment' ? 'border-[#1E88E5] bg-[#E3F2FD]/50' : 'border-slate-200'
-                  }`}
-                >
-                  <ShieldCheck className="h-5 w-5 text-[#68B92E] shrink-0 mt-0.5" />
-                  <div>
-                    <div className="font-bold text-slate-900">2. รายการชำระหนี้ / จ่ายเงินทุน (ไม่มี VAT)</div>
-                    <div className="text-[11px] text-slate-500">กรอกรายการและเลือกผังบัญชีเอง ใช้จ่ายคืนเงินทุนหรือชำระหนี้</div>
-                  </div>
-                </button>
-              </div>
-
-              {/* Header Fields */}
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">เลขที่เอกสาร PAY</label>
-                  <input
-                    type="text"
-                    value={payNo}
-                    onChange={(e) => setPayNo(e.target.value)}
-                    required
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">วันที่เตรียมจ่าย</label>
-                  <input
-                    type="date"
-                    value={payDate}
-                    onChange={(e) => setPayDate(e.target.value)}
-                    required
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">ชำระภายในวันที่ (Due Date)</label>
-                  <input
-                    type="date"
-                    value={dueDate}
-                    onChange={(e) => setDueDate(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2"
-                  />
-                </div>
-                {mode === 'bill_batch' && (
-                  <div className="sm:col-span-2 flex items-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setBatchScope('single_vendor')
-                        setSelectedExpIds([])
-                      }}
-                      className={`flex-1 rounded-lg border py-2 px-3 font-semibold flex items-center justify-center gap-1.5 cursor-pointer ${
-                        batchScope === 'single_vendor' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-300'
-                      }`}
-                    >
-                      <User className="h-3.5 w-3.5" />
-                      <span>ผู้จำหน่ายรายเดียว</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setBatchScope('multi_vendor')
-                        setVendorId('')
-                        setSelectedExpIds([])
-                      }}
-                      className={`flex-1 rounded-lg border py-2 px-3 font-semibold flex items-center justify-center gap-1.5 cursor-pointer ${
-                        batchScope === 'multi_vendor' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-300'
-                      }`}
-                    >
-                      <Users className="h-3.5 w-3.5" />
-                      <span>หลายผู้จำหน่าย (Batch)</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {/* Mode 1: Select Unpaid EXP Bills */}
-              {mode === 'bill_batch' ? (
-                <div className="space-y-3 rounded-xl border border-slate-200 p-4 bg-slate-50/50">
-                  {batchScope === 'single_vendor' && (
-                    <div className="max-w-md">
-                      <label className="block font-semibold text-slate-700 mb-1">เลือกผู้จำหน่าย (กรองบิลค้างชำระ)</label>
-                      <SearchableSelect
-                        value={vendorId}
-                        onChange={(v) => {
-                          setVendorId(v)
-                          setSelectedExpIds([])
-                        }}
-                        options={[
-                          { value: '', label: '-- แสดงบิลค้างชำระทั้งหมด --' },
-                          ...vendors.map((v) => ({
-                            value: v.id,
-                            label: v.name || v.vendor_name,
-                            keywords: `${v.name || v.vendor_name}`,
-                          })),
-                        ]}
-                        size="sm"
-                      />
-                    </div>
-                  )}
-
-                  <div className="max-h-52 overflow-y-auto rounded-lg border border-slate-200 bg-white">
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-600 sticky top-0">
-                        <tr>
-                          <th className="py-2 px-3 w-8">เลือก</th>
-                          <th className="py-2 px-3">เลขที่ EXP</th>
-                          <th className="py-2 px-3">ผู้จำหน่าย / รายการ</th>
-                          <th className="py-2 px-3">ครบกำหนด</th>
-                          <th className="py-2 px-3 text-right">ยอดจ่ายสุทธิ</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {candidateBills.length === 0 ? (
-                          <tr><td colSpan={5} className="py-6 text-center text-slate-400">ไม่มีบิลค้างชำระในเงื่อนไขนี้</td></tr>
-                        ) : (
-                          candidateBills.map((b) => {
-                            const checked = selectedExpIds.includes(b.id)
-                            const net = Math.max(0, Number(b.total_amount || 0) - Number(b.wht_amount || 0))
-                            return (
-                              <tr key={b.id} className={checked ? 'bg-sky-50/70' : 'hover:bg-slate-50'}>
-                                <td className="py-2 px-3">
-                                  <input
-                                    type="checkbox"
-                                    checked={checked}
-                                    onChange={() =>
-                                      setSelectedExpIds((prev) =>
-                                        prev.includes(b.id) ? prev.filter((x) => x !== b.id) : [...prev, b.id]
-                                      )
-                                    }
-                                    className="h-3.5 w-3.5 rounded cursor-pointer"
-                                  />
-                                </td>
-                                <td className="py-2 px-3 font-mono font-bold text-[#1E88E5]">{b.expense_no}</td>
-                                <td className="py-2 px-3">
-                                  <div className="font-semibold text-slate-800">{b.resolved_vendor}</div>
-                                  <div className="text-[11px] text-slate-500">{b.description}</div>
-                                </td>
-                                <td className="py-2 px-3 font-mono text-slate-600">{b.due_date || b.expense_date}</td>
-                                <td className="py-2 px-3 text-right font-bold tabular-nums">{baht(net)}</td>
-                              </tr>
-                            )
-                          })
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              ) : (
-                /* Mode 2: Direct Payment Lines */
-                <div className="space-y-2.5 rounded-xl border border-slate-200 p-4 bg-slate-50/50">
-                  <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-900 flex items-center gap-2 font-medium">
-                    <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                    <span>ถ้าต้องการเปิดเอกสารที่มีภาษีมูลค่าเพิ่ม 7% กรุณาสร้างเอกสารค่าใช้จ่าย (EXP)</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-800">รายการจ่ายตรง (ไม่มี VAT 7%)</span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setDirectLines((p) => [
-                          ...p,
-                          { id: `d-${Date.now()}`, description: '', account_code: '2110-01', vendor_name: '', gross_amount: '', wht_amount: 0 },
-                        ])
-                      }
-                      className="rounded-lg bg-[#E3F2FD] text-[#1E88E5] px-2.5 py-1 font-semibold cursor-pointer"
-                    >
-                      + เพิ่มรายการ
-                    </button>
-                  </div>
-                  {directLines.map((line, idx) => (
-                    <div key={line.id} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-white p-2 rounded-lg border border-slate-200">
-                      <input
-                        type="text"
-                        placeholder="รายละเอียดการจ่าย..."
-                        value={line.description}
-                        onChange={(e) =>
-                          setDirectLines((p) => p.map((x, i) => (i === idx ? { ...x, description: e.target.value } : x)))
-                        }
-                        className="sm:col-span-4 rounded border border-slate-200 px-2.5 py-1.5"
-                      />
-                      <select
-                        value={line.account_code}
-                        onChange={(e) =>
-                          setDirectLines((p) => p.map((x, i) => (i === idx ? { ...x, account_code: e.target.value } : x)))
-                        }
-                        className="sm:col-span-3 rounded border border-slate-200 px-2 py-1.5"
-                      >
-                        {CAPITAL_AND_DEBT_ACCOUNTS.map((a) => (
-                          <option key={a.code} value={a.code}>{a.code} - {a.name}</option>
-                        ))}
-                      </select>
-                      <input
-                        type="text"
-                        placeholder="ผู้รับเงิน"
-                        value={line.vendor_name}
-                        onChange={(e) =>
-                          setDirectLines((p) => p.map((x, i) => (i === idx ? { ...x, vendor_name: e.target.value } : x)))
-                        }
-                        className="sm:col-span-2 rounded border border-slate-200 px-2 py-1.5"
-                      />
-                      <div className="sm:col-span-2">
-                        <CurrencyInput
-                          value={line.gross_amount}
-                          onChange={(val) =>
-                            setDirectLines((p) => p.map((x, i) => (i === idx ? { ...x, gross_amount: val } : x)))
-                          }
-                          placeholder="ยอดเงิน"
-                          className="w-full rounded border border-slate-200 px-2 py-1.5 text-right font-bold tabular-nums"
-                        />
-                      </div>
-                      <div className="sm:col-span-1 text-right">
-                        {directLines.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => setDirectLines((p) => p.filter((_, i) => i !== idx))}
-                            className="text-rose-500 p-1 cursor-pointer"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Approval Workflow & Bank Info */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div className="rounded-xl border border-slate-200 p-4 space-y-3">
-                  <div className="font-bold text-slate-800">ระบบควบคุมภายใน (Approval Workflow)</div>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="block font-semibold text-slate-600 mb-1">ผู้จัดเตรียม</label>
-                      <input type="text" value={preparedBy} onChange={(e) => setPreparedBy(e.target.value)} className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
-                    </div>
-                    <div>
-                      <label className="block font-semibold text-slate-600 mb-1">ผู้ขออนุมัติ</label>
-                      <input type="text" placeholder="ระบุชื่อผู้ขอ" value={requestedBy} onChange={(e) => setRequestedBy(e.target.value)} className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-slate-600 mb-1">ผู้อนุมัติ (คั่นด้วย , รองรับหลายคน)</label>
-                    <input type="text" value={approversText} onChange={(e) => setApproversText(e.target.value)} className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-slate-600 mb-1">สาเหตุที่ขออนุมัติจ่าย *</label>
-                    <textarea rows={2} placeholder="ระบุเหตุผล/รายละเอียดการเบิกจ่าย..." value={requestReason} onChange={(e) => setRequestReason(e.target.value)} className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
-                  </div>
-                </div>
-
-                <div className="rounded-xl border border-slate-200 p-4 space-y-3">
-                  <div className="font-bold text-slate-800">บัญชีธนาคารผู้รับเงิน & ไฟล์แนบ</div>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="block font-semibold text-slate-600 mb-1">ธนาคารผู้รับเงิน</label>
-                      <input type="text" value={bankName} onChange={(e) => setBankName(e.target.value)} className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
-                    </div>
-                    <div>
-                      <label className="block font-semibold text-slate-600 mb-1">เลขที่บัญชี</label>
-                      <input type="text" placeholder="xxx-x-xxxxx-x" value={bankAccountNo} onChange={(e) => setBankAccountNo(e.target.value)} className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono" />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-slate-600 mb-1">ชื่อบัญชีผู้รับเงิน</label>
-                    <input type="text" value={bankAccountName} onChange={(e) => setBankAccountName(e.target.value)} className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
-                  </div>
-                  <div className="flex items-center justify-between pt-1">
-                    <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 font-semibold text-slate-700 cursor-pointer">
-                      <Upload className="h-3.5 w-3.5 text-[#1E88E5]" />
-                      <span>{uploading ? 'กำลังอัปโหลด...' : `แนบเอกสาร (${attachments.length})`}</span>
-                      <input type="file" multiple onChange={(e) => handleUploadAttachments(e.target.files)} className="hidden" />
-                    </label>
-                    <div className="text-right">
-                      <div className="text-[11px] text-slate-500">ยอดโอนสุทธิรวม</div>
-                      <div className="text-lg font-bold tabular-nums text-[#1E88E5]">{baht(draftTotals.netAmount)} บาท</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end gap-2 shrink-0">
-              <button type="button" onClick={() => setShowCreateModal(false)} className="rounded-xl border border-slate-200 bg-white px-4 py-2 font-semibold text-slate-600 cursor-pointer">
-                ยกเลิก
-              </button>
-              <button type="submit" disabled={saving || uploading} className="rounded-xl bg-[#68B92E] hover:bg-[#529622] px-5 py-2 font-bold text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50">
-                <CheckCircle2 className="h-4 w-4" />
-                <span>{saving ? 'กำลังบันทึก...' : 'บันทึกใบเตรียมจ่าย (PAY)'}</span>
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <PaymentPreparationFormModal
+        isOpen={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        onSuccess={loadData}
+        onPrint={handlePrintPayVoucher}
+        vendors={vendors}
+        unpaidExpenses={unpaidExpenses}
+      />
     </div>
   )
 }
