@@ -16,7 +16,6 @@ const expenseNavItems = [
   { to: '/expenses/withholding-tax', label: 'หัก ณ ที่จ่าย (WT)', icon: Percent },
   { to: '/expenses/payment-prep', label: 'เตรียมจ่ายเงิน (PAY)', icon: CreditCard },
   { to: '/expenses/assets', label: 'จัดการสินทรัพย์', icon: Landmark },
-  { to: '/expenses/cost-allocation', label: 'เฉลี่ย/แบ่งต้นทุน', icon: GitBranch },
 ]
 
 export default function ExpenseLayout() {

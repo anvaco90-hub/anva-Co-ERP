@@ -90,7 +90,6 @@ export default function ProjectDetail() {
   const [boqs, setBoqs] = useState([]);
   const [stockIssues, setStockIssues] = useState([]);
   const [stockAdjustments, setStockAdjustments] = useState([]);
-  const [costAllocations, setCostAllocations] = useState([]);
   const [salesInvoices, setSalesInvoices] = useState([]);
   const [isSimulation, setIsSimulation] = useState(false);
   const [actionError, setActionError] = useState("");
@@ -139,7 +138,6 @@ export default function ProjectDetail() {
           dbIssues,
           dbReturns,
           dbInvoices,
-          dbAllocations,
         ] = await Promise.all([
           safeListQuery(
             supabase.from("project_budget_items").select("*").eq("project_id", id).order("category"),
@@ -201,13 +199,6 @@ export default function ProjectDetail() {
               .order("issue_date", { ascending: false }),
             "sales_invoices"
           ),
-          safeListQuery(
-            supabase
-              .from("cost_allocation_lines")
-              .select("id, allocation_id, project_id, share_percent, allocated_amount, cost_allocations(alloc_no, allocation_date, title, source_type)")
-              .eq("project_id", id),
-            "cost_allocation_lines"
-          ),
         ]);
 
         setItems(dbItems);
@@ -219,7 +210,6 @@ export default function ProjectDetail() {
         setStockIssues(dbIssues);
         setStockAdjustments(dbReturns);
         setSalesInvoices(dbInvoices);
-        setCostAllocations(dbAllocations);
         return;
       }
 
@@ -271,12 +261,11 @@ export default function ProjectDetail() {
         expenses,
         stockIssues,
         stockAdjustments,
-        costAllocations,
         quotations,
         boqs,
         salesInvoices,
       }),
-    [project, items, purchaseOrders, expenses, stockIssues, stockAdjustments, costAllocations, quotations, boqs, salesInvoices]
+    [project, items, purchaseOrders, expenses, stockIssues, stockAdjustments, quotations, boqs, salesInvoices]
   );
 
   const {

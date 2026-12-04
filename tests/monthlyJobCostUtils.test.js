@@ -36,31 +36,26 @@ const sampleData = {
   stockAdjustments: [
     { source_project_id: 'p1', qty_before: 10, qty_after: 11, unit_cost: 5000, created_at: '2026-03-22T10:00:00Z' },
   ],
-  costAllocationLines: [
-    { project_id: 'p1', allocated_amount: 3000, cost_allocations: { allocation_date: '2026-03-25' } },
-    { project_id: 'p2', allocated_amount: 7000, cost_allocations: { allocation_date: '2026-03-25' } },
-  ],
 }
 
-test('buildMonthlyJobCostRows computes revenue, PO, non-PO EXP, approved store net, shared allocation, and profit', () => {
+test('buildMonthlyJobCostRows computes revenue, PO, non-PO EXP, approved store net, and profit', () => {
   const rows = buildMonthlyJobCostRows({ ...sampleData, month: 3 })
-  assert.equal(rows.length, 2)
+  assert.equal(rows.length, 1)
   const p1 = rows.find((r) => r.project_id === 'p1')
   assert.equal(p1.revenue, 100000)
   assert.equal(p1.poCost, 40000)
   assert.equal(p1.expenseCost, 10000)
   assert.equal(p1.storeNetCost, 5000) // 10000 issued - 5000 returned; unapproved skipped
-  assert.equal(p1.allocatedCost, 3000)
-  assert.equal(p1.totalCost, 58000)
-  assert.equal(p1.grossProfit, 42000)
-  assert.equal(p1.marginPct, 42)
+  assert.equal(p1.totalCost, 55000)
+  assert.equal(p1.grossProfit, 45000)
+  assert.equal(p1.marginPct, 45)
 })
 
 test('buildMonthlyTrendForProject returns 12 months with exact March values', () => {
   const trend = buildMonthlyTrendForProject({ ...sampleData, projectId: 'p1' })
   assert.equal(trend.length, 12)
   assert.equal(trend[2].month, 3)
-  assert.equal(trend[2].totalCost, 58000)
-  assert.equal(trend[2].grossProfit, 42000)
+  assert.equal(trend[2].totalCost, 55000)
+  assert.equal(trend[2].grossProfit, 45000)
   assert.equal(trend[0].totalCost, 0)
 })

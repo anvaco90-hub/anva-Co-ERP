@@ -45,7 +45,6 @@ export const NAV_ITEMS = [
       { path: '/expenses/withholding-tax', label: 'หัก ณ ที่จ่าย (WT)', roles: ['admin', 'accounting', 'management'] },
       { path: '/expenses/payment-prep', label: 'เตรียมจ่ายเงิน (PAY)', roles: ['admin', 'accounting', 'management'] },
       { path: '/expenses/assets', label: 'จัดการสินทรัพย์ (Assets)', roles: ['admin', 'accounting', 'management'] },
-      { path: '/expenses/cost-allocation', label: 'เฉลี่ย/แบ่งต้นทุนหลายงาน', roles: ['admin', 'accounting', 'management'] },
     ],
   },
   {

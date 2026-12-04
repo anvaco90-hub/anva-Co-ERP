@@ -34,7 +34,6 @@ export function buildMonthlyJobCostRows({
   expenses = [],
   stockIssues = [],
   stockAdjustments = [],
-  costAllocationLines = [],
   salesInvoices = [],
 }) {
   const map = new Map()
@@ -51,7 +50,6 @@ export function buildMonthlyJobCostRows({
         storeIssued: 0,
         storeReturned: 0,
         storeNetCost: 0,
-        allocatedCost: 0,
         totalCost: 0,
         grossProfit: 0,
         marginPct: 0,
@@ -106,18 +104,10 @@ export function buildMonthlyJobCostRows({
     }
   }
 
-  for (const al of costAllocationLines || []) {
-    if (!al?.project_id) continue
-    const d = al.cost_allocations?.allocation_date || al.created_at
-    if (!matchesYearMonth(d, year, month)) continue
-    const row = map.get(al.project_id)
-    if (row) row.allocatedCost = round2(row.allocatedCost + Number(al.allocated_amount || 0))
-  }
-
   const rows = []
   for (const r of map.values()) {
     r.storeNetCost = round2(Math.max(0, r.storeIssued - r.storeReturned))
-    r.totalCost = round2(r.poCost + r.expenseCost + r.storeNetCost + r.allocatedCost)
+    r.totalCost = round2(r.poCost + r.expenseCost + r.storeNetCost)
     r.grossProfit = round2(r.revenue - r.totalCost)
     r.marginPct = r.revenue > 0 ? round2((r.grossProfit / r.revenue) * 100) : 0
     if (r.revenue > 0 || r.totalCost > 0) {
@@ -136,7 +126,6 @@ export function buildMonthlyTrendForProject({
   expenses = [],
   stockIssues = [],
   stockAdjustments = [],
-  costAllocationLines = [],
   salesInvoices = [],
 }) {
   const targetProjects =
@@ -152,7 +141,6 @@ export function buildMonthlyTrendForProject({
       expenses,
       stockIssues,
       stockAdjustments,
-      costAllocationLines,
       salesInvoices,
     })
 
@@ -160,8 +148,7 @@ export function buildMonthlyTrendForProject({
     const poCost = round2(rows.reduce((s, r) => s + r.poCost, 0))
     const expenseCost = round2(rows.reduce((s, r) => s + r.expenseCost, 0))
     const storeNetCost = round2(rows.reduce((s, r) => s + r.storeNetCost, 0))
-    const allocatedCost = round2(rows.reduce((s, r) => s + r.allocatedCost, 0))
-    const totalCost = round2(poCost + expenseCost + storeNetCost + allocatedCost)
+    const totalCost = round2(poCost + expenseCost + storeNetCost)
     const grossProfit = round2(revenue - totalCost)
     const marginPct = revenue > 0 ? round2((grossProfit / revenue) * 100) : 0
 
@@ -172,7 +159,6 @@ export function buildMonthlyTrendForProject({
       poCost,
       expenseCost,
       storeNetCost,
-      allocatedCost,
       totalCost,
       grossProfit,
       marginPct,

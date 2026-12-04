@@ -35,13 +35,12 @@ export default function JobCostReportPage() {
   const [expenses, setExpenses] = useState([])
   const [stockIssues, setStockIssues] = useState([])
   const [stockAdjustments, setStockAdjustments] = useState([])
-  const [costAllocationLines, setCostAllocationLines] = useState([])
   const [salesInvoices, setSalesInvoices] = useState([])
 
   const loadData = useCallback(async () => {
     setLoading(true)
     try {
-      const [prjRes, poRes, expRes, issRes, adjRes, alcRes, invRes] = await Promise.all([
+      const [prjRes, poRes, expRes, issRes, adjRes, invRes] = await Promise.all([
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
         supabase.from('purchase_orders').select('id, project_id, order_date, created_at, total_amount, grand_total, status'),
         supabase.from('expenses').select('id, project_id, po_id, expense_date, created_at, total_amount, status'),
@@ -60,10 +59,6 @@ export default function JobCostReportPage() {
           .select('id, source_project_id, qty_before, qty_after, unit_cost, created_at, inventory_items(avg_unit_cost)')
           .then((r) => (r.error ? { data: [] } : r)),
         supabase
-          .from('cost_allocation_lines')
-          .select('id, project_id, allocated_amount, created_at, cost_allocations(allocation_date)')
-          .then((r) => (r.error ? { data: [] } : r)),
-        supabase
           .from('sales_invoices')
           .select('id, project_id, issue_date, created_at, total_amount, status')
           .then((r) => (r.error ? { data: [] } : r)),
@@ -74,7 +69,6 @@ export default function JobCostReportPage() {
       setExpenses(expRes.data || [])
       setStockIssues(issRes.data || [])
       setStockAdjustments(adjRes.data || [])
-      setCostAllocationLines(alcRes.data || [])
       setSalesInvoices(invRes.data || [])
     } finally {
       setLoading(false)
@@ -107,7 +101,6 @@ export default function JobCostReportPage() {
       expenses,
       stockIssues,
       stockAdjustments,
-      costAllocationLines,
       salesInvoices,
     })
   }, [
@@ -119,7 +112,6 @@ export default function JobCostReportPage() {
     expenses,
     stockIssues,
     stockAdjustments,
-    costAllocationLines,
     salesInvoices,
   ])
 
@@ -133,7 +125,6 @@ export default function JobCostReportPage() {
         expenses,
         stockIssues,
         stockAdjustments,
-        costAllocationLines,
         salesInvoices,
       }),
     [
@@ -144,7 +135,6 @@ export default function JobCostReportPage() {
       expenses,
       stockIssues,
       stockAdjustments,
-      costAllocationLines,
       salesInvoices,
     ]
   )
@@ -154,11 +144,10 @@ export default function JobCostReportPage() {
     const poCost = projectRows.reduce((s, r) => s + r.poCost, 0)
     const expenseCost = projectRows.reduce((s, r) => s + r.expenseCost, 0)
     const storeNetCost = projectRows.reduce((s, r) => s + r.storeNetCost, 0)
-    const allocatedCost = projectRows.reduce((s, r) => s + r.allocatedCost, 0)
     const totalCost = projectRows.reduce((s, r) => s + r.totalCost, 0)
     const grossProfit = revenue - totalCost
     const marginPct = revenue > 0 ? Math.round((grossProfit / revenue) * 10000) / 100 : 0
-    return { revenue, poCost, expenseCost, storeNetCost, allocatedCost, totalCost, grossProfit, marginPct }
+    return { revenue, poCost, expenseCost, storeNetCost, totalCost, grossProfit, marginPct }
   }, [projectRows])
 
   const handleExport = () => {
@@ -170,7 +159,6 @@ export default function JobCostReportPage() {
         ต้นทุน_PO: r.poCost,
         ค่าใช้จ่าย_EXP: r.expenseCost,
         เบิกสโตร์สุทธิ: r.storeNetCost,
-        ต้นทุนเฉลี่ยร่วม: r.allocatedCost,
         ต้นทุนรวม: r.totalCost,
         กำไรขั้นต้น: r.grossProfit,
         อัตรากำไร_เปอร์เซ็นต์: r.marginPct,
@@ -183,7 +171,6 @@ export default function JobCostReportPage() {
         ต้นทุน_PO: m.poCost,
         ค่าใช้จ่าย_EXP: m.expenseCost,
         เบิกสโตร์สุทธิ: m.storeNetCost,
-        ต้นทุนเฉลี่ยร่วม: m.allocatedCost,
         ต้นทุนรวม: m.totalCost,
         กำไรขั้นต้น: m.grossProfit,
         อัตรากำไร_เปอร์เซ็นต์: m.marginPct,
@@ -205,7 +192,7 @@ export default function JobCostReportPage() {
               รายงานต้นทุนและกำไรรายโครงการ (แยกตามเดือน)
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              ตรวจสอบรายได้, ต้นทุน PO, ค่าใช้จ่าย EXP, ต้นทุนเบิกสโตร์สุทธิ และต้นทุนเฉลี่ยร่วมของแต่ละงานในแต่ละช่วงเวลา
+              ตรวจสอบรายได้, ต้นทุน PO, ค่าใช้จ่าย EXP และต้นทุนเบิกสโตร์สุทธิของแต่ละงานในแต่ละช่วงเวลา
             </p>
           </div>
         </div>
@@ -326,7 +313,6 @@ export default function JobCostReportPage() {
                 <th className="py-3 px-3 text-right">ต้นทุน PO</th>
                 <th className="py-3 px-3 text-right">ค่าใช้จ่าย EXP</th>
                 <th className="py-3 px-3 text-right">เบิกสโตร์สุทธิ</th>
-                <th className="py-3 px-3 text-right">ต้นทุนเฉลี่ยร่วม</th>
                 <th className="py-3 px-3 text-right">ต้นทุนรวม</th>
                 <th className="py-3 px-3 text-right">กำไรขั้นต้น</th>
                 <th className="py-3 px-4 text-right">Margin</th>
@@ -335,11 +321,11 @@ export default function JobCostReportPage() {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={9} className="py-10 text-center text-slate-400">กำลังประมวลผลรายงานต้นทุน...</td>
+                  <td colSpan={8} className="py-10 text-center text-slate-400">กำลังประมวลผลรายงานต้นทุน...</td>
                 </tr>
               ) : projectRows.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-10 text-center text-slate-400">ไม่มีข้อมูลต้นทุนหรือรายได้ในช่วงเวลาที่เลือก</td>
+                  <td colSpan={8} className="py-10 text-center text-slate-400">ไม่มีข้อมูลต้นทุนหรือรายได้ในช่วงเวลาที่เลือก</td>
                 </tr>
               ) : (
                 projectRows.map((r) => (
@@ -358,7 +344,6 @@ export default function JobCostReportPage() {
                     <td className="py-3 px-3 text-right tabular-nums">{baht(r.poCost)}</td>
                     <td className="py-3 px-3 text-right tabular-nums">{baht(r.expenseCost)}</td>
                     <td className="py-3 px-3 text-right tabular-nums text-amber-700">{baht(r.storeNetCost)}</td>
-                    <td className="py-3 px-3 text-right tabular-nums text-purple-700">{baht(r.allocatedCost)}</td>
                     <td className="py-3 px-3 text-right tabular-nums font-bold text-slate-900">{baht(r.totalCost)}</td>
                     <td className={`py-3 px-3 text-right tabular-nums font-bold ${r.grossProfit >= 0 ? 'text-[#1E88E5]' : 'text-rose-600'}`}>
                       {baht(r.grossProfit)}
@@ -376,7 +361,6 @@ export default function JobCostReportPage() {
                   <td className="py-3 px-3 text-right tabular-nums">{baht(totals.poCost)}</td>
                   <td className="py-3 px-3 text-right tabular-nums">{baht(totals.expenseCost)}</td>
                   <td className="py-3 px-3 text-right tabular-nums text-amber-700">{baht(totals.storeNetCost)}</td>
-                  <td className="py-3 px-3 text-right tabular-nums text-purple-700">{baht(totals.allocatedCost)}</td>
                   <td className="py-3 px-3 text-right tabular-nums">{baht(totals.totalCost)}</td>
                   <td className={`py-3 px-3 text-right tabular-nums ${totals.grossProfit >= 0 ? 'text-[#1E88E5]' : 'text-rose-600'}`}>
                     {baht(totals.grossProfit)}
@@ -397,7 +381,6 @@ export default function JobCostReportPage() {
                 <th className="py-3 px-3 text-right">ต้นทุน PO</th>
                 <th className="py-3 px-3 text-right">ค่าใช้จ่าย EXP</th>
                 <th className="py-3 px-3 text-right">เบิกสโตร์สุทธิ</th>
-                <th className="py-3 px-3 text-right">ต้นทุนเฉลี่ยร่วม</th>
                 <th className="py-3 px-3 text-right">ต้นทุนรวม</th>
                 <th className="py-3 px-3 text-right">กำไรขั้นต้น</th>
                 <th className="py-3 px-4 text-right">Margin</th>
@@ -411,7 +394,6 @@ export default function JobCostReportPage() {
                   <td className="py-2.5 px-3 text-right tabular-nums">{baht(m.poCost)}</td>
                   <td className="py-2.5 px-3 text-right tabular-nums">{baht(m.expenseCost)}</td>
                   <td className="py-2.5 px-3 text-right tabular-nums text-amber-700">{baht(m.storeNetCost)}</td>
-                  <td className="py-2.5 px-3 text-right tabular-nums text-purple-700">{baht(m.allocatedCost)}</td>
                   <td className="py-2.5 px-3 text-right tabular-nums font-bold text-slate-900">{baht(m.totalCost)}</td>
                   <td className={`py-2.5 px-3 text-right tabular-nums font-bold ${m.grossProfit >= 0 ? 'text-[#1E88E5]' : 'text-rose-600'}`}>
                     {baht(m.grossProfit)}
