@@ -271,11 +271,12 @@ export default function ProjectDetail() {
         expenses,
         stockIssues,
         stockAdjustments,
+        costAllocations,
         quotations,
         boqs,
         salesInvoices,
       }),
-    [project, items, purchaseOrders, expenses, stockIssues, stockAdjustments, quotations, boqs, salesInvoices]
+    [project, items, purchaseOrders, expenses, stockIssues, stockAdjustments, costAllocations, quotations, boqs, salesInvoices]
   );
 
   const {

@@ -36,6 +36,11 @@ const accountingNavGroups = [
         label: 'เจ้าหนี้ (AP)',
         icon: Building2,
       },
+      {
+        to: '/accounting/job-cost-report',
+        label: 'ต้นทุนงาน (รายเดือน)',
+        icon: FileText,
+      },
     ],
   },
   {
