@@ -44,20 +44,26 @@ export default function StoreLayout() {
   const [pendingIssueCount, setPendingIssueCount] = useState(0)
 
   useEffect(() => {
-    Promise.all([
-      supabase
-        .from('purchase_orders')
-        .select('id', { count: 'exact', head: true })
-        .in('status', ['open', 'partial', 'pending_receipt']),
-      supabase
-        .from('stock_issues')
-        .select('id', { count: 'exact', head: true })
-        .eq('approval_status', 'รออนุมัติ')
-        .then((r) => (r.error ? { count: 0 } : r)),
-    ]).then(([poRes, issRes]) => {
-      setPendingPoCount(poRes.count || 0)
-      setPendingIssueCount(issRes.count || 0)
-    })
+    const fetchPendingCounts = () => {
+      Promise.all([
+        supabase
+          .from('purchase_orders')
+          .select('id', { count: 'exact', head: true })
+          .in('status', ['open', 'partial', 'pending_receipt']),
+        supabase
+          .from('stock_issues')
+          .select('id', { count: 'exact', head: true })
+          .eq('approval_status', 'รออนุมัติ')
+          .then((r) => (r.error ? { count: 0 } : r)),
+      ]).then(([poRes, issRes]) => {
+        setPendingPoCount(poRes.count || 0)
+        setPendingIssueCount(issRes.count || 0)
+      })
+    }
+
+    fetchPendingCounts()
+    window.addEventListener('store-issues-updated', fetchPendingCounts)
+    return () => window.removeEventListener('store-issues-updated', fetchPendingCounts)
   }, [location.pathname])
 
   return (

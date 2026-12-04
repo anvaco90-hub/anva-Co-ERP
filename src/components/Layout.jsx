@@ -72,21 +72,27 @@ export default function Layout() {
 
   // ดึงจำนวนใบสั่งซื้อที่รอตรวจรับ + ใบเบิกที่รออนุมัติ เพื่อแสดง Badge แจ้งเตือนข้างเมนูสโตร์
   useEffect(() => {
-    Promise.all([
-      supabase
-        .from('purchase_orders')
-        .select('id', { count: 'exact', head: true })
-        .in('status', ['open', 'partial', 'pending_receipt']),
-      supabase
-        .from('stock_issues')
-        .select('id', { count: 'exact', head: true })
-        .eq('approval_status', 'รออนุมัติ')
-        .then((r) => (r.error ? { count: 0 } : r)),
-    ]).then(([poRes, issRes]) => {
-      const issCount = issRes.count || 0
-      setPendingIssueApprovalCount(issCount)
-      setPendingStoreCount((poRes.count || 0) + issCount)
-    })
+    const fetchPendingCounts = () => {
+      Promise.all([
+        supabase
+          .from('purchase_orders')
+          .select('id', { count: 'exact', head: true })
+          .in('status', ['open', 'partial', 'pending_receipt']),
+        supabase
+          .from('stock_issues')
+          .select('id', { count: 'exact', head: true })
+          .eq('approval_status', 'รออนุมัติ')
+          .then((r) => (r.error ? { count: 0 } : r)),
+      ]).then(([poRes, issRes]) => {
+        const issCount = issRes.count || 0
+        setPendingIssueApprovalCount(issCount)
+        setPendingStoreCount((poRes.count || 0) + issCount)
+      })
+    }
+
+    fetchPendingCounts()
+    window.addEventListener('store-issues-updated', fetchPendingCounts)
+    return () => window.removeEventListener('store-issues-updated', fetchPendingCounts)
   }, [location.pathname])
 
   const [expandedSections, setExpandedSections] = useState(() =>

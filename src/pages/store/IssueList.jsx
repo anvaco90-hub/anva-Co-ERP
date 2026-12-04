@@ -171,6 +171,7 @@ export default function IssueList() {
       if (appErr) throw appErr
       setSelectedRecord(null)
       await loadData()
+      window.dispatchEvent(new Event('store-issues-updated'))
     } catch (err) {
       alert(err?.message || 'อนุมัติใบเบิกไม่สำเร็จ')
     } finally {
@@ -191,6 +192,7 @@ export default function IssueList() {
       if (rejErr) throw rejErr
       setSelectedRecord(null)
       await loadData()
+      window.dispatchEvent(new Event('store-issues-updated'))
     } catch (err) {
       alert(err?.message || 'ปฏิเสธใบเบิกไม่สำเร็จ')
     } finally {
