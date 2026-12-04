@@ -1,3 +1,4 @@
+import { escHtml } from '../../lib/printElement'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useOutletContext, useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
@@ -187,12 +188,6 @@ export default function InternalExpensesPage() {
     setCategories(updated)
     if (categoryFilter === catObj?.key) setCategoryFilter('all')
   }
-
-  const escHtml = (val) =>
-    String(val ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
 
   const handlePrintReport = () => {
     const win = window.open('', '_blank', 'width=1024,height=760')

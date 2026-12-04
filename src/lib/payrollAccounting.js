@@ -1,3 +1,4 @@
+import { round2 } from './tax.js'
 /**
  * @file payrollAccounting.js
  * ผูกรอบจ่ายเงินเดือน/OT เข้ากับ expenses, journal_entries และต้นทุนโครงการ
@@ -12,8 +13,6 @@
 import { supabase } from './supabase.js'
 
 /** round เศษสตางค์ 2 ตำแหน่ง */
-const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100
-
 // ── Account codes ──────────────────────────────────────────────────────────
 const ACCT_SALARY_EXP    = '5200-01'  // ค่าใช้จ่ายเงินเดือนพนักงาน
 const ACCT_OT_EXP        = '5200-02'  // ค่าล่วงเวลา OT
@@ -232,20 +231,4 @@ export async function fetchPayrollHistory({ projectId, limit = 100 } = {}) {
   const { data, error } = await q
   if (error) throw new Error(`fetchPayrollHistory failed: ${error.message}`)
   return data || []
-}
-
-/**
- * คำนวณยอดค่าแรงรวมของโครงการจาก payroll_entries (สำหรับ ProjectDetail)
- * @param {string} projectId
- * @returns {Promise<number>}
- */
-export async function getProjectLaborCost(projectId) {
-  const { data, error } = await supabase
-    .from('payroll_entries')
-    .select('gross_pay')
-    .eq('project_id', projectId)
-    .neq('status', 'cancelled')
-
-  if (error) return 0
-  return round2((data || []).reduce((s, r) => s + Number(r.gross_pay || 0), 0))
 }

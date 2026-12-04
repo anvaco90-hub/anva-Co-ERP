@@ -1,3 +1,4 @@
+import { escHtml } from '../../lib/printElement'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { supabase } from '../../lib/supabase'
 import { fetchUnifiedVendors, buildEntityLookupMap } from '../../lib/contactsSync'
@@ -60,12 +61,6 @@ const WHT_STATUS_META = {
     Icon: Ban,
   },
 }
-
-const escHtml = (val) =>
-  String(val ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
 
 export default function WithholdingTaxPage() {
   const now = new Date()

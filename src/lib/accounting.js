@@ -30,20 +30,6 @@ export const formatThaiDate = (dateStr, showBuddhistYear = true) => {
   }
 }
 
-export const formatShortDate = (dateStr) => {
-  if (!dateStr) return '-'
-  try {
-    const d = new Date(dateStr)
-    if (isNaN(d.getTime())) return dateStr
-    const day = String(d.getDate()).padStart(2, '0')
-    const month = String(d.getMonth() + 1).padStart(2, '0')
-    const year = d.getFullYear()
-    return `${day}/${month}/${year}`
-  } catch {
-    return dateStr
-  }
-}
-
 /**
  * Aging calculation based on reference date and asOfDate
  * @param {string|Date} targetDate - The due date or document date

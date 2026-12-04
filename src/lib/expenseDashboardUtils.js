@@ -1,6 +1,5 @@
+import { round2 } from './tax.js'
 import { isCancelledStatus } from './projectFinancials.js'
-
-const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100
 
 const THAI_SHORT_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
 

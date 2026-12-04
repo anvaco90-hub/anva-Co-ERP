@@ -1,6 +1,5 @@
+import { round2 } from './tax.js'
 import { BUDGET_CATEGORIES } from './projects.js'
-
-const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100
 
 /**
  * Check whether a document status represents a cancelled or rejected state.

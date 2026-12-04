@@ -1,3 +1,4 @@
+import { escHtml } from '../../lib/printElement'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { supabase } from '../../lib/supabase'
 import { fetchUnifiedVendors, buildEntityLookupMap } from '../../lib/contactsSync'
@@ -25,12 +26,6 @@ import {
   FileText,
   AlertTriangle,
 } from 'lucide-react'
-
-const escHtml = (val) =>
-  String(val ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
 
 export default function PaymentPreparationPage() {
   const today = new Date().toISOString().slice(0, 10)

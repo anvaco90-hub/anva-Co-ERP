@@ -1,6 +1,5 @@
+import { round2 } from './tax.js'
 import { supabase as defaultSupabase } from './supabase.js'
-
-const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100
 
 /**
  * Compute weighted average unit cost after returning items back to Main Store.

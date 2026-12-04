@@ -171,3 +171,9 @@ export function printElement(elementOrId, title = 'พิมพ์เอกส�
   // เริ่มกระบวนการตรวจสอบ
   setTimeout(checkReadyAndPrint, 150)
 }
+
+export const escHtml = (val) =>
+  String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
