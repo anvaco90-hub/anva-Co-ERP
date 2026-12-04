@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { formatBaht, formatThaiDate, exportToCSV, exportRDPrepWHT } from '../../lib/accounting'
 import SearchableSelect from '../../components/SearchableSelect'
@@ -13,10 +13,14 @@ import { COMPANY_PROFILE } from '../../lib/companyProfile'
 import { isCancelledStatus } from '../../lib/projectFinancials'
 
 export default function TaxReportsPage() {
+  const [searchParams] = useSearchParams()
+  const initialTab = searchParams.get('tab')
   const currentYear = new Date().getFullYear()
   const currentMonth = new Date().getMonth() + 1
 
-  const [activeTab, setActiveTab] = useState('output_vat') // 'output_vat' | 'input_vat' | 'wht' | 'credit_notes'
+  const [activeTab, setActiveTab] = useState(
+    ['output_vat', 'input_vat', 'wht', 'credit_notes'].includes(initialTab) ? initialTab : 'output_vat'
+  ) // 'output_vat' | 'input_vat' | 'wht' | 'credit_notes'
   const [selectedMonth, setSelectedMonth] = useState(currentMonth)
   const [selectedYear, setSelectedYear] = useState(currentYear)
   const [whtFormFilter, setWhtFormFilter] = useState('ALL') // 'ALL' | 'WHT_3' | 'WHT_53'

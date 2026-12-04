@@ -93,7 +93,7 @@ export default function ExpenseListPage() {
           <p className="text-xs text-slate-500 dark:text-slate-400">บันทึกค่าใช้จ่ายโครงการและค่าใช้จ่ายสำนักงาน พร้อมสถานะการจ่ายเงิน</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link to={`${LIST}/advances`} className={btnSecondary}>
+          <Link to={LIST} className={btnSecondary}>
             <ArrowRightLeft className="h-3.5 w-3.5" />
             <span>เงินสำรองจ่ายรอคืน</span>
           </Link>

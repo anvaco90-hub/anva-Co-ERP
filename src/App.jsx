@@ -43,6 +43,11 @@ import InternalExpensesPage from './pages/accounting/InternalExpensesPage'
 import ExpenseListPage from './pages/expenses/ExpenseListPage'
 import ExpenseFormPage from './pages/expenses/ExpenseFormPage'
 import ExpenseDetailPage from './pages/expenses/ExpenseDetailPage'
+import WithholdingTaxPage from './pages/accounting/WithholdingTaxPage'
+import PaymentPreparationPage from './pages/accounting/PaymentPreparationPage'
+import AssetManagementPage from './pages/accounting/AssetManagementPage'
+import ExpenseLayout from './pages/expenses/ExpenseLayout'
+import ExpenseModuleDashboardPage from './pages/expenses/ExpenseModuleDashboardPage'
 import TaxReportsPage from './pages/accounting/TaxReportsPage'
 import ChartOfAccountsPage from './pages/accounting/ChartOfAccountsPage'
 import AccountSettingsPage from './pages/accounting/AccountSettingsPage'
@@ -117,6 +122,12 @@ export default function App() {
         {/* EXP form/detail sit outside AccountingLayout so purchasing (PO -> EXP) can reach them */}
         <Route path="accounting/expenses/new" element={<ProtectedRoute roles={EXPENSE_DOC_ROLES}><ExpenseFormPage /></ProtectedRoute>} />
         <Route path="accounting/expenses/:id" element={<ProtectedRoute roles={EXPENSE_DOC_ROLES}><ExpenseDetailOrEdit /></ProtectedRoute>} />
+        <Route path="expenses" element={guard('/expenses', <ExpenseLayout />)}>
+          <Route index element={<ExpenseModuleDashboardPage />} />
+          <Route path="withholding-tax" element={<WithholdingTaxPage />} />
+          <Route path="payment-prep" element={<PaymentPreparationPage />} />
+          <Route path="assets" element={<AssetManagementPage />} />
+        </Route>
         <Route path="accounting" element={guard('/accounting', <AccountingLayout />)}>
           <Route index element={<Navigate to="/accounting/journals" replace />} />
           <Route path="journals" element={<JournalEntriesPage />} />
@@ -125,9 +136,12 @@ export default function App() {
           <Route path="credit-notes/*" element={<LegacySalesRedirect />} />
           <Route path="ar-aging" element={<ArAgingPage />} />
           <Route path="ap-aging" element={<ApAgingPage />} />
-          <Route path="expenses" element={<ExpenseListPage />} />
-          <Route path="expenses/advances" element={<ExpensesPage />} />
+          <Route path="expenses" element={<ExpensesPage />} />
+          <Route path="expenses/list" element={<ExpenseListPage />} />
           <Route path="internal-expenses" element={<InternalExpensesPage />} />
+          <Route path="withholding-tax" element={<WithholdingTaxPage />} />
+          <Route path="payment-prep" element={<PaymentPreparationPage />} />
+          <Route path="assets" element={<AssetManagementPage />} />
           <Route path="tax-reports" element={<TaxReportsPage />} />
           <Route path="chart-of-accounts" element={<ChartOfAccountsPage />} />
           <Route path="account-settings" element={guard('/accounting/account-settings', <AccountSettingsPage />)} />

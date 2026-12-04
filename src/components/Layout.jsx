@@ -30,6 +30,9 @@ import {
   Calculator,
   UserCheck,
   Building2,
+  Percent,
+  CreditCard,
+  Landmark,
   LogOut,
   Sun,
   Moon,
@@ -104,6 +107,10 @@ export default function Layout() {
     if (subPath.includes('tab=pr')) return <ClipboardList className="h-3.5 w-3.5 shrink-0" />
     if (subPath.includes('tab=po')) return <ShoppingCart className="h-3.5 w-3.5 shrink-0" />
     if (subPath.includes('tab=receipts')) return <Package className="h-3.5 w-3.5 shrink-0" />
+    if (subPath === '/expenses') return <LayoutDashboard className="h-3.5 w-3.5 shrink-0" />
+    if (subPath === '/expenses/withholding-tax') return <Percent className="h-3.5 w-3.5 shrink-0" />
+    if (subPath === '/expenses/payment-prep') return <CreditCard className="h-3.5 w-3.5 shrink-0" />
+    if (subPath === '/expenses/assets') return <Landmark className="h-3.5 w-3.5 shrink-0" />
     if (subPath.startsWith('/accounting')) return <Calculator className="h-3.5 w-3.5 shrink-0" />
     return <BookOpen className="h-3.5 w-3.5 shrink-0" />
   }
