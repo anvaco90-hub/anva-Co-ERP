@@ -1,5 +1,5 @@
 -- ============================================================================
--- Migration 058: Withholding Tax (WT / 50 Tawi) Enhancements on tax_records
+-- Migration 063: Withholding Tax (WT / 50 Tawi) Enhancements on tax_records
 -- ============================================================================
 
 ALTER TABLE public.tax_records

@@ -1,5 +1,5 @@
 -- ============================================================================
--- Migration 062: Withholding Taxes Header-Detail Tables (PostgreSQL / Supabase)
+-- Migration 067: Withholding Taxes Header-Detail Tables (PostgreSQL / Supabase)
 -- ============================================================================
 
 CREATE TABLE IF NOT EXISTS public.withholding_taxes (

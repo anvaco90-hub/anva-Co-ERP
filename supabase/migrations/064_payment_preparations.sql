@@ -1,5 +1,5 @@
 -- ============================================================================
--- Migration 059: Payment Preparation (PAY) & Approval Workflow (Feature 3)
+-- Migration 064: Payment Preparation (PAY) & Approval Workflow (Feature 3)
 -- ============================================================================
 
 CREATE TABLE IF NOT EXISTS public.payment_preparations (

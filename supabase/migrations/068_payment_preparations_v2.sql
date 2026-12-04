@@ -1,5 +1,5 @@
 -- ============================================================================
--- Migration 063: Extend Payment Preparation (PAY) for full FlowAccount-style form
+-- Migration 068: Extend Payment Preparation (PAY) for full FlowAccount-style form
 -- ============================================================================
 
 ALTER TABLE public.payment_preparations

@@ -1,5 +1,5 @@
 -- ============================================================================
--- Migration 060: Asset Management & Depreciation Posting (Feature 4)
+-- Migration 065: Asset Management & Depreciation Posting (Feature 4)
 -- ============================================================================
 
 CREATE TABLE IF NOT EXISTS public.asset_categories (

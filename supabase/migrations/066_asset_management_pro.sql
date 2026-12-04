@@ -1,5 +1,5 @@
 -- ============================================================================
--- Migration 061: Asset Management Pro Fields (Detail Form, Tracking, Period Lock)
+-- Migration 066: Asset Management Pro Fields (Detail Form, Tracking, Period Lock)
 -- ============================================================================
 
 ALTER TABLE public.company_assets
