@@ -23,6 +23,7 @@ import {
   ClipboardList,
   Workflow,
   Package,
+  BellRing,
   Users,
   LayoutDashboard,
   Briefcase,
@@ -67,6 +68,8 @@ export default function Layout() {
   const canGoBack = currentHistIdx > 0
   const canGoForward = currentHistIdx < maxHistIdx
 
+  const [pendingIssueApprovalCount, setPendingIssueApprovalCount] = useState(0)
+
   // ดึงจำนวนใบสั่งซื้อที่รอตรวจรับ + ใบเบิกที่รออนุมัติ เพื่อแสดง Badge แจ้งเตือนข้างเมนูสโตร์
   useEffect(() => {
     Promise.all([
@@ -80,7 +83,9 @@ export default function Layout() {
         .eq('approval_status', 'รออนุมัติ')
         .then((r) => (r.error ? { count: 0 } : r)),
     ]).then(([poRes, issRes]) => {
-      setPendingStoreCount((poRes.count || 0) + (issRes.count || 0))
+      const issCount = issRes.count || 0
+      setPendingIssueApprovalCount(issCount)
+      setPendingStoreCount((poRes.count || 0) + issCount)
     })
   }, [location.pathname])
 
@@ -370,7 +375,7 @@ export default function Layout() {
       {/* Main Workspace Area */}
       <main className="min-w-0 flex-1 p-4 md:p-6 lg:p-8 space-y-4">
         {/* Global Clean Navigation Bar (Modern ERP Design: ปุ่มกลับไป-กลับมา + Breadcrumb เรียบง่าย ไม่รกตา) */}
-        {(location.pathname !== '/' || canGoBack || canGoForward) && (() => {
+        {(location.pathname !== '/' || canGoBack || canGoForward || pendingIssueApprovalCount > 0) && (() => {
           const locInfo = getLocationBreadcrumb(location.pathname, location.search)
           const searchParams = new URLSearchParams(location.search)
           const fromQtId = searchParams.get('from_qt') || location.state?.fromQuotationId
@@ -450,6 +455,20 @@ export default function Layout() {
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
+                {pendingIssueApprovalCount > 0 && (
+                  <Link
+                    to="/store/issues?tab=pending"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-amber-500 hover:bg-amber-600 px-3 py-1 text-xs font-bold text-slate-950 shadow-sm ring-2 ring-amber-400/50 transition"
+                    title="มีใบเบิกสินค้าจากคลังรออนุมัติ คลิกเพื่อไปตรวจสอบ"
+                  >
+                    <span className="relative flex h-2 w-2 shrink-0">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-slate-950 opacity-75" />
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-slate-950" />
+                    </span>
+                    <BellRing className="h-3.5 w-3.5 shrink-0" />
+                    <span>รออนุมัติเบิกสโตร์ {pendingIssueApprovalCount} รายการ</span>
+                  </Link>
+                )}
                 {fromQtId && (
                   <Link
                     to={`/quotations/${fromQtId}`}

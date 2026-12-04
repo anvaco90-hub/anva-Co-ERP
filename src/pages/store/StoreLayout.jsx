@@ -107,20 +107,26 @@ export default function StoreLayout() {
 
       {/* Pending Issue Approval Alert Banner */}
       {pendingIssueCount > 0 && (
-        <div className="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/90 dark:bg-amber-950/40 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs shadow-2xs">
-          <div className="flex items-center gap-2.5 text-amber-900 dark:text-amber-200 font-semibold">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500/20 text-amber-700 dark:text-amber-300 shrink-0">
-              <BellRing className="h-4 w-4" />
+        <div className="rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-white shadow-md ring-1 ring-amber-400/50">
+          <div className="flex items-center gap-3 font-semibold">
+            <span className="relative flex h-8 w-8 items-center justify-center rounded-lg bg-white/20 text-white shrink-0">
+              <span className="animate-ping absolute inline-flex h-6 w-6 rounded-lg bg-white/40 opacity-75" />
+              <BellRing className="relative h-4 w-4" />
             </span>
-            <span>
-              มีรายการขอเบิกสินค้าจากคลัง <strong className="font-mono text-sm text-amber-800 dark:text-amber-100">{pendingIssueCount}</strong> รายการ รอการตรวจสอบและอนุมัติ
-            </span>
+            <div className="space-y-0.5">
+              <div className="text-sm font-bold tracking-tight">
+                แจ้งเตือน: มีรายการขอเบิกสินค้าจากคลัง <span className="inline-flex items-center justify-center rounded-md bg-white px-2 py-0.5 font-mono text-sm font-extrabold text-amber-700 mx-0.5 shadow-2xs">{pendingIssueCount}</span> รายการ รออนุมัติ!
+              </div>
+              <div className="text-[11px] font-medium text-amber-50">
+                กรุณาตรวจสอบรายการและกดอนุมัติเพื่อตัดสต็อกและบันทึกต้นทุนเข้าโครงการ
+              </div>
+            </div>
           </div>
           <Link
             to="/store/issues?tab=pending"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 px-3 py-1.5 font-bold text-slate-950 transition shadow-2xs"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-white hover:bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-700 transition shadow-sm shrink-0"
           >
-            <span>ไปหน้าตรวจสอบ / อนุมัติ</span>
+            <span>ไปตรวจสอบ / อนุมัติเดี๋ยวนี้</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
