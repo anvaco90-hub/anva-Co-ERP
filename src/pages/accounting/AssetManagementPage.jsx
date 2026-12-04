@@ -597,7 +597,7 @@ export default function AssetManagementPage() {
   return (
     <div className="space-y-4">
       {/* Formal Enterprise Header + Unified Action Bar + 3-Submodule Tabs */}
-      <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm relative z-20">
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm relative z-20">
         <div className="px-5 py-4 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <span className="h-10 w-10 rounded-xl bg-[#E3F2FD] text-[#1E88E5] flex items-center justify-center shrink-0">
@@ -762,19 +762,19 @@ export default function AssetManagementPage() {
         <div className="space-y-4">
           {/* Formal Summary KPI Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5 shadow-sm">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5 shadow-sm">
               <div className="text-[11px] font-semibold text-slate-500">สินทรัพย์ในทะเบียน</div>
               <div className="mt-1 text-xl font-bold tabular-nums text-slate-900 dark:text-white">
                 {filteredAssets.length} <span className="text-xs font-normal text-slate-500">รายการ</span>
               </div>
             </div>
-            <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5 shadow-sm">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5 shadow-sm">
               <div className="text-[11px] font-semibold text-slate-500">ราคาซื้อรวม (Cost)</div>
               <div className="mt-1 text-xl font-bold tabular-nums text-slate-900 dark:text-white">
                 {baht(totalRegisterCost)} <span className="text-xs font-normal text-slate-500">บาท</span>
               </div>
             </div>
-            <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5 shadow-sm">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5 shadow-sm">
               <div className="text-[11px] font-semibold text-slate-500">มูลค่าทางบัญชีสุทธิ (NBV)</div>
               <div className="mt-1 text-xl font-bold tabular-nums text-[#1E88E5]">
                 {baht(deprTotals.nbv)} <span className="text-xs font-normal text-slate-500">บาท</span>
@@ -783,7 +783,7 @@ export default function AssetManagementPage() {
           </div>
 
           {/* Top Toolbar */}
-          <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative w-full sm:w-64">
                 <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
@@ -827,7 +827,7 @@ export default function AssetManagementPage() {
           </div>
 
           {/* Register Data Table */}
-          <div className="overflow-x-auto rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
+          <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50/90 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                 <tr>
@@ -1017,7 +1017,7 @@ export default function AssetManagementPage() {
           {deprTab === 'calculate' ? (
             <>
               {/* Unified Period Picker + 3 KPI Stats Card */}
-              <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm flex flex-wrap items-center justify-between gap-4 text-xs">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm flex flex-wrap items-center justify-between gap-4 text-xs">
                 <div className="space-y-1.5">
                   <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
                     ช่วงเวลาที่ต้องการคิดค่าเสื่อม
@@ -1089,7 +1089,7 @@ export default function AssetManagementPage() {
               )}
 
               {/* Clean Uniform White Depreciation Table */}
-              <div className="overflow-x-auto rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
                 <table className="w-full text-left text-xs border-collapse bg-white">
                   <thead className="bg-white border-b border-slate-200 text-[11px] font-semibold text-slate-600 whitespace-nowrap">
                     <tr>
@@ -1180,7 +1180,7 @@ export default function AssetManagementPage() {
             </>
           ) : (
             /* History Tab */
-            <div className="overflow-x-auto rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600">
                   <tr>
@@ -1245,7 +1245,7 @@ export default function AssetManagementPage() {
               แสดงทั้งหมด ({categories.length})
             </span>
           </div>
-          <div className="overflow-x-auto rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
+          <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
             <table className="w-full min-w-[780px] text-left text-xs border-collapse">
               <thead>
                 <tr className="bg-[#00AEEF] text-white text-xs font-semibold">
@@ -1310,7 +1310,7 @@ export default function AssetManagementPage() {
       {/* ==================================================================== */}
       {showRegisterModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4 overflow-y-auto">
-          <form onSubmit={handleSaveAsset} className="w-full max-w-5xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[93vh] text-xs">
+          <form onSubmit={handleSaveAsset} className="w-full max-w-5xl rounded-xl bg-white shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[93vh] text-xs">
             {/* Top Header */}
             <div className="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-4 shrink-0">
               <div className="flex items-center gap-4">
@@ -1718,7 +1718,7 @@ export default function AssetManagementPage() {
         const monthsUsed = calcMonthsUsed(reportAsset.start_use_date || reportAsset.purchase_date, today)
         return (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4 overflow-y-auto">
-            <div className="w-full max-w-4xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[93vh] text-xs">
+            <div className="w-full max-w-4xl rounded-xl bg-white shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[93vh] text-xs">
               {/* Report Header */}
               <div className="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3 shrink-0">
                 <div className="flex items-center gap-3">
