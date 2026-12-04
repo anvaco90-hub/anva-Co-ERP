@@ -76,6 +76,31 @@ create table if not exists public.expense_items (
   account_code text,
   created_at timestamptz default now()
 );
+alter table public.expense_items
+  add column if not exists line_no int not null default 1,
+  add column if not exists item_name text not null default '',
+  add column if not exists quantity numeric(12,2) not null default 1,
+  add column if not exists unit text,
+  add column if not exists unit_price numeric(15,2) not null default 0,
+  add column if not exists discount_percent numeric(5,2) not null default 0,
+  add column if not exists line_total numeric(15,2) not null default 0,
+  add column if not exists account_code text,
+  add column if not exists created_at timestamptz default now();
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'expense_items' and column_name = 'description'
+  ) then
+    execute 'alter table public.expense_items alter column description drop not null';
+  end if;
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'expense_items' and column_name = 'seq'
+  ) then
+    execute 'alter table public.expense_items alter column seq drop not null';
+  end if;
+end $$;
 create index if not exists idx_expense_items_expense on public.expense_items (expense_id, line_no);
 
 insert into public.expense_items (expense_id, line_no, item_name, quantity, unit, unit_price, discount_percent, line_total, account_code)

@@ -1,6 +1,7 @@
-import { useEffect, useState, useMemo, Fragment } from 'react'
+import { useEffect, useState, useMemo, useCallback, Fragment } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { useAuth } from '../../context/AuthContext'
 import { baht } from '../../lib/projects'
 import { fmtDateTime, formatDateTimeParts } from '../../lib/purchasing'
 import { formatIntQty, toIntQty } from '../../lib/store'
@@ -35,6 +36,8 @@ import {
   ChevronRight,
   Package,
   Users,
+  Check,
+  XCircle,
 } from 'lucide-react'
 
 const ISSUE_SORT_OPTIONS = [
@@ -48,6 +51,9 @@ const ISSUE_SORT_OPTIONS = [
 
 export default function IssueList() {
   const navigate = useNavigate()
+  const { profile } = useAuth()
+  const canApprove = ['admin', 'management', 'store', 'purchasing'].includes(profile?.role)
+  const [approvingId, setApprovingId] = useState(null)
   const [issues, setIssues] = useState([])
   const [adjustments, setAdjustments] = useState([])
   const [projects, setProjects] = useState([])
@@ -80,70 +86,106 @@ export default function IssueList() {
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(10) // 10 | 20 | 50
 
-  useEffect(() => {
-    async function loadData() {
-      setLoading(true)
+  const loadData = useCallback(async () => {
+    setLoading(true)
 
-      // 1. Load Projects
-      const pPromise = supabase
-        .from('projects')
-        .select('id, project_code, project_name')
-        .order('project_code')
+    // 1. Load Projects
+    const pPromise = supabase
+      .from('projects')
+      .select('id, project_code, project_name')
+      .order('project_code')
 
-      // 2. Load Stock Issues (Latest first: created_at desc)
-      const issPromise = supabase
+    // 2. Load Stock Issues (Latest first: created_at desc)
+    const issPromise = supabase
+      .from('stock_issues')
+      .select(
+        'id, issue_no, issue_date, notes, created_at, issue_target, issue_reason, target_location, approval_status, approved_at, reject_reason, projects(id, project_code, project_name), issuer:profiles!issued_by(full_name), approver:profiles!approved_by(full_name), stock_issue_items(quantity, unit_cost, inventory_items(id, item_name, unit, item_code, avg_unit_cost))'
+      )
+      .order('created_at', { ascending: false })
+      .limit(200)
+
+    // 3. Load Stock Adjustments & Returns (Latest first: created_at desc)
+    const adjPromise = supabase
+      .from('stock_adjustments')
+      .select(
+        'id, adj_no, qty_before, qty_after, unit_cost, reason, created_at, source_project_id, item_id, inventory_items(id, item_code, item_name, unit, avg_unit_cost), projects:source_project_id(id, project_code, project_name)'
+      )
+      .order('created_at', { ascending: false })
+      .limit(200)
+
+    const [pRes, issRes, adjRes] = await Promise.all([pPromise, issPromise, adjPromise])
+
+    setProjects(pRes.data ?? [])
+
+    // Fallback for stock_issues if schema differs
+    if (issRes.error) {
+      console.warn('Stock issues primary query warning, fallback query:', issRes.error)
+      const fbIss = await supabase
         .from('stock_issues')
         .select(
-          'id, issue_no, issue_date, notes, created_at, issue_target, issue_reason, target_location, projects(id, project_code, project_name), issuer:profiles!issued_by(full_name), stock_issue_items(quantity, unit_cost, inventory_items(id, item_name, unit, item_code, avg_unit_cost))'
+          'id, issue_no, issue_date, notes, created_at, projects(id, project_code, project_name), stock_issue_items(quantity, unit_cost, inventory_items(id, item_name, unit, item_code, avg_unit_cost))'
         )
         .order('created_at', { ascending: false })
         .limit(200)
-
-      // 3. Load Stock Adjustments & Returns (Latest first: created_at desc)
-      const adjPromise = supabase
-        .from('stock_adjustments')
-        .select(
-          'id, adj_no, qty_before, qty_after, unit_cost, reason, created_at, source_project_id, item_id, inventory_items(id, item_code, item_name, unit, avg_unit_cost), projects:source_project_id(id, project_code, project_name)'
-        )
-        .order('created_at', { ascending: false })
-        .limit(200)
-
-      const [pRes, issRes, adjRes] = await Promise.all([pPromise, issPromise, adjPromise])
-
-      setProjects(pRes.data ?? [])
-
-      // Fallback for stock_issues if schema differs
-      if (issRes.error) {
-        console.warn('Stock issues primary query warning, fallback query:', issRes.error)
-        const fbIss = await supabase
-          .from('stock_issues')
-          .select(
-            'id, issue_no, issue_date, notes, created_at, projects(id, project_code, project_name), stock_issue_items(quantity, unit_cost, inventory_items(id, item_name, unit, item_code, avg_unit_cost))'
-          )
-          .order('created_at', { ascending: false })
-          .limit(200)
-        setIssues(fbIss.data ?? [])
-      } else {
-        setIssues(issRes.data ?? [])
-      }
-
-      if (adjRes.error) {
-        const fbAdj = await supabase
-          .from('stock_adjustments')
-          .select(
-            'id, adj_no, qty_before, qty_after, unit_cost, reason, created_at, source_project_id, item_id, inventory_items(id, item_code, item_name, unit, avg_unit_cost)'
-          )
-          .order('created_at', { ascending: false })
-          .limit(200)
-        setAdjustments(fbAdj.data ?? [])
-      } else {
-        setAdjustments(adjRes.data ?? [])
-      }
-      setLoading(false)
+      setIssues(fbIss.data ?? [])
+    } else {
+      setIssues(issRes.data ?? [])
     }
 
-    loadData()
+    if (adjRes.error) {
+      const fbAdj = await supabase
+        .from('stock_adjustments')
+        .select(
+          'id, adj_no, qty_before, qty_after, unit_cost, reason, created_at, source_project_id, item_id, inventory_items(id, item_code, item_name, unit, avg_unit_cost)'
+        )
+        .order('created_at', { ascending: false })
+        .limit(200)
+      setAdjustments(fbAdj.data ?? [])
+    } else {
+      setAdjustments(adjRes.data ?? [])
+    }
+    setLoading(false)
   }, [])
+
+  useEffect(() => {
+    loadData()
+  }, [loadData])
+
+  const handleApproveIssue = async (rec) => {
+    if (!rec?.rawId || approvingId) return
+    if (!window.confirm(`ยืนยันอนุมัติใบเบิก ${rec.code} (ระบบจะตัดยอดสต็อกและบันทึกต้นทุนทันที)?`)) return
+    setApprovingId(rec.rawId)
+    try {
+      const { error: appErr } = await supabase.rpc('approve_stock_issue', { p_issue_id: rec.rawId })
+      if (appErr) throw appErr
+      setSelectedRecord(null)
+      await loadData()
+    } catch (err) {
+      alert(err?.message || 'อนุมัติใบเบิกไม่สำเร็จ')
+    } finally {
+      setApprovingId(null)
+    }
+  }
+
+  const handleRejectIssue = async (rec) => {
+    if (!rec?.rawId || approvingId) return
+    const reason = window.prompt(`ระบุเหตุผลที่ไม่อนุมัติใบเบิก ${rec.code} (ถ้ามี):`, '')
+    if (reason === null) return
+    setApprovingId(rec.rawId)
+    try {
+      const { error: rejErr } = await supabase.rpc('reject_stock_issue', {
+        p_issue_id: rec.rawId,
+        p_reason: reason.trim() || null,
+      })
+      if (rejErr) throw rejErr
+      setSelectedRecord(null)
+      await loadData()
+    } catch (err) {
+      alert(err?.message || 'ปฏิเสธใบเบิกไม่สำเร็จ')
+    } finally {
+      setApprovingId(null)
+    }
+  }
 
   // Normalize into unified stream of movement records
   const unifiedRecords = useMemo(() => {
@@ -169,8 +211,13 @@ export default function IssueList() {
 
       list.push({
         id: `iss-${r.id}`,
+        rawId: r.id,
         kind: 'issue',
         code: r.issue_no || 'ISSUE',
+        approvalStatus: r.approval_status || 'อนุมัติแล้ว',
+        approverName: r.approver?.full_name || null,
+        approvedAt: r.approved_at || null,
+        rejectReason: r.reject_reason || null,
         createdAt: new Date(r.created_at || r.issue_date || Date.now()),
         dateStr: (r.issue_date || r.created_at || '').slice(0, 10),
         dateTimeStr: r.created_at ? fmtDateTime(r.created_at) : (r.issue_date || '-'),
@@ -260,7 +307,8 @@ export default function IssueList() {
     const nowTime = today.getTime()
 
     return unifiedRecords.filter((rec) => {
-      // 1. Filter by Tab (kind)
+      // 1. Filter by Tab (kind / approval)
+      if (activeTab === 'pending' && !(rec.kind === 'issue' && rec.approvalStatus === 'รออนุมัติ')) return false
       if (activeTab === 'issue' && rec.kind !== 'issue') return false
       if (activeTab === 'return' && rec.kind !== 'return') return false
       if (activeTab === 'adjust' && rec.kind !== 'adjust') return false
@@ -446,7 +494,31 @@ export default function IssueList() {
               </span>
             </button>
 
-            {/* แท็บ 2: ประวัติการเบิก (Amber) */}
+            {/* แท็บ 2: รออนุมัติเบิก */}
+            {(() => {
+              const pendingCount = issues.filter((i) => i.approval_status === 'รออนุมัติ').length
+              return (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('pending')}
+                  className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer flex items-center gap-2 border shadow-2xs ${
+                    activeTab === 'pending'
+                      ? 'bg-sky-600 text-white border-sky-700 ring-2 ring-sky-400/30 shadow-sm font-black'
+                      : 'bg-sky-50/70 dark:bg-sky-950/30 text-sky-900 dark:text-sky-300 border-sky-300 dark:border-sky-800 hover:border-sky-500 hover:bg-sky-100/80'
+                  }`}
+                >
+                  <Clock className="h-3.5 w-3.5" />
+                  <span>รออนุมัติเบิก</span>
+                  <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                    activeTab === 'pending' ? 'bg-white/20 text-white' : 'bg-white dark:bg-slate-900 text-sky-900 dark:text-sky-300 border border-sky-300 dark:border-sky-700'
+                  }`}>
+                    {pendingCount}
+                  </span>
+                </button>
+              )
+            })()}
+
+            {/* แท็บ 3: ประวัติการเบิก (Amber) */}
             <button
               type="button"
               onClick={() => setActiveTab('issue')}
@@ -763,13 +835,28 @@ export default function IssueList() {
                         </div>
                       </td>
 
-                      {/* 2. ประเภท */}
+                      {/* 2. ประเภท & สถานะอนุมัติ */}
                       <td className="py-3 px-3 text-center whitespace-nowrap">
                         {isIssue ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                            <ArrowUpFromLine className="h-3 w-3" />
-                            <span>เบิกของ</span>
-                          </span>
+                          <div className="inline-flex flex-col items-center gap-1">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                              <ArrowUpFromLine className="h-3 w-3" />
+                              <span>เบิกของ</span>
+                            </span>
+                            {r.approvalStatus === 'รออนุมัติ' ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                <Clock className="h-2.5 w-2.5" /> รออนุมัติ
+                              </span>
+                            ) : r.approvalStatus === 'ไม่อนุมัติ' ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                                <XCircle className="h-2.5 w-2.5" /> ไม่อนุมัติ
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <CheckCircle2 className="h-2.5 w-2.5" /> อนุมัติแล้ว
+                              </span>
+                            )}
+                          </div>
                         ) : isReturn ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-950/80 text-emerald-900 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                             <RotateCcw className="h-3 w-3" />
@@ -889,16 +976,40 @@ export default function IssueList() {
                         </span>
                       </td>
 
-                      {/* 7. คอลัมน์ปุ่มเปิด Modal ป๊อปอัป (กึ่งกลาง) */}
+                      {/* 7. คอลัมน์ปุ่มอนุมัติ / เปิด Modal ดูรายละเอียด */}
                       <td className="py-3 px-2 text-center whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedRecord(r)}
-                          className="inline-flex items-center justify-center h-7 w-7 rounded-lg border border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-slate-700 hover:border-sky-300 text-steel-600 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 transition cursor-pointer shadow-2xs"
-                          title="เปิดป๊อปอัปดูรายละเอียดเต็มรูปแบบ"
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                        </button>
+                        <div className="inline-flex items-center gap-1">
+                          {isIssue && r.approvalStatus === 'รออนุมัติ' && canApprove && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={approvingId === r.rawId}
+                                onClick={() => handleApproveIssue(r)}
+                                className="inline-flex items-center justify-center h-7 w-7 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer shadow-2xs disabled:opacity-50"
+                                title="อนุมัติใบเบิก (ตัดสต็อกและลงต้นทุน)"
+                              >
+                                <Check className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={approvingId === r.rawId}
+                                onClick={() => handleRejectIssue(r)}
+                                className="inline-flex items-center justify-center h-7 w-7 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 transition cursor-pointer shadow-2xs disabled:opacity-50"
+                                title="ไม่อนุมัติใบเบิก"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setSelectedRecord(r)}
+                            className="inline-flex items-center justify-center h-7 w-7 rounded-lg border border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-slate-700 hover:border-sky-300 text-steel-600 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 transition cursor-pointer shadow-2xs"
+                            title="เปิดป๊อปอัปดูรายละเอียดเต็มรูปแบบ"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
 
@@ -1230,6 +1341,10 @@ export default function IssueList() {
         <IssueDetailModal
           record={selectedRecord}
           onClose={() => setSelectedRecord(null)}
+          canApprove={canApprove}
+          onApprove={handleApproveIssue}
+          onReject={handleRejectIssue}
+          approving={approvingId === selectedRecord.rawId}
         />
       )}
     </div>
