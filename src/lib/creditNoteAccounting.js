@@ -2,6 +2,30 @@ import { supabase as defaultSupabase } from './supabase.js'
 import { round2 } from './tax.js'
 import { revenueAccountCode } from './salesDocuments.js'
 
+const mustOk = async (promise) => {
+  const { data, error } = await promise
+  if (error) throw error
+  return data
+}
+
+// ลบ JV พร้อม tax_records และบรรทัดบัญชีที่ผูกอยู่ (ใช้ตอน rollback)
+async function deleteJvTree(client, jvId) {
+  if (!jvId) return
+  await client.from('tax_records').delete().eq('journal_entry_id', jvId)
+  await client.from('journal_entry_lines').delete().eq('journal_entry_id', jvId)
+  await client.from('journal_entries').delete().eq('id', jvId)
+}
+
+// insert JV; entry_no ชน (23505 เท่านั้น) ลองใหม่ครั้งเดียวด้วยตัวต่อท้าย คืน id
+async function insertJvWithRetry(client, jvPayload, cnNo) {
+  const insertJv = (payload) => client.from('journal_entries').insert(payload).select('id').single()
+  let res = await insertJv(jvPayload)
+  if (res.error?.code === '23505') res = await insertJv({ ...jvPayload, entry_no: `JV-${cnNo}-${String(Date.now()).slice(-4)}` })
+  const row = await mustOk(Promise.resolve(res))
+  if (!row?.id) throw new Error('บันทึกสมุดรายวันใบลดหนี้ไม่สำเร็จ')
+  return row.id
+}
+
 /**
  * Account codes used for Credit Notes
  */
@@ -399,30 +423,15 @@ export async function createCreditNote(
 
     let jvId = null
     const rollback = async () => {
-      if (jvId) {
-        await client.from('tax_records').delete().eq('journal_entry_id', jvId)
-        await client.from('journal_entry_lines').delete().eq('journal_entry_id', jvId)
-        await client.from('journal_entries').delete().eq('id', jvId)
-      }
+      await deleteJvTree(client, jvId)
       await client.from('credit_notes').delete().eq('id', savedCn.id)
     }
-    const must = async (promise) => {
-      const { data, error } = await promise
-      if (error) throw error
-      return data
-    }
     try {
-      const insertJv = (payload) => client.from('journal_entries').insert(payload).select('id').single()
-      let jvRes = await insertJv(jvPayload)
-      // entry_no clash: retry once with a suffix, as the legacy path does
-      if (jvRes.error) jvRes = await insertJv({ ...jvPayload, entry_no: `JV-${cnNo}-${String(Date.now()).slice(-4)}` })
-      const jvRow = await must(Promise.resolve(jvRes))
-      if (!jvRow?.id) throw new Error('บันทึกสมุดรายวันใบลดหนี้ไม่สำเร็จ')
-      jvId = jvRow.id
-      await must(client.from('journal_entry_lines').insert(buildLines(jvId)))
-      await must(client.from('tax_records').insert(buildTaxRecord(jvId)))
-      await must(client.from('credit_notes').update({ journal_entry_id: jvId }).eq('id', savedCn.id))
-      await must(client.from('journal_entries').update({ accounting_status: 'อนุมัติแล้ว' }).eq('id', jvId))
+      jvId = await insertJvWithRetry(client, jvPayload, cnNo)
+      await mustOk(client.from('journal_entry_lines').insert(buildLines(jvId)))
+      await mustOk(client.from('tax_records').insert(buildTaxRecord(jvId)))
+      await mustOk(client.from('credit_notes').update({ journal_entry_id: jvId }).eq('id', savedCn.id))
+      await mustOk(client.from('journal_entries').update({ accounting_status: 'อนุมัติแล้ว' }).eq('id', jvId))
     } catch (err) {
       await rollback().catch(() => {})
       throw new Error(`บันทึกใบลดหนี้ ${cnNo} ไม่สำเร็จ ระบบยกเลิกรายการที่บันทึกแล้ว: ${err?.message || err}`)
@@ -439,59 +448,35 @@ export async function createCreditNote(
     }
   }
 
-  // Step 2: Insert Double-Entry Journal Entry
-  let journalEntryId = null
-  if (revenueAccId && creditAccId) {
-    let { data: jvRow, error: jvErr } = await client
-      .from('journal_entries')
-      .insert(jvPayload)
-      .select('id')
-      .single()
-
-    if (jvErr) {
-      const retryRes = await client
-        .from('journal_entries')
-        .insert({
-          ...jvPayload,
-          entry_no: `JV-${cnNo}-${String(Date.now()).slice(-4)}`,
-        })
-        .select('id')
-        .single()
-      jvRow = retryRes.data
-      jvErr = retryRes.error
-    }
-
-    if (!jvErr && jvRow?.id) {
-      journalEntryId = jvRow.id
-      const lines = buildLines(journalEntryId)
-
-      const { error: linesErr } = await client.from('journal_entry_lines').insert(lines)
-      if (!linesErr) {
-        await client
-          .from('journal_entries')
-          .update({ accounting_status: 'อนุมัติแล้ว' })
-          .eq('id', journalEntryId)
-      }
-    }
+  // Step 2-4 (เส้นทางเดิมของ BL ที่ไม่มีใบกำกับภาษี): ทุกขั้นต้องสำเร็จ ถ้าล้มให้ย้อนรายการที่เขียนไปแล้วและแจ้ง error
+  if (!revenueAccId || !creditAccId) {
+    throw new Error('ไม่พบผังบัญชีรายได้/ลูกหนี้สำหรับใบลดหนี้ จึงยังไม่ได้บันทึก')
   }
-
-  // Step 3: Insert negative Output VAT record into tax_records (for ภ.พ.30)
-  await client.from('tax_records').insert(buildTaxRecord(journalEntryId))
-
-  // Step 4: Update sales_invoices remaining amount and note/status.
+  let journalEntryId = null
   const newRemaining = Math.max(0, Number(invoice.remaining_amount ?? invoice.total_amount) - amounts.totalAmount)
-  const cnNoteSuffix = ` [ออกใบลดหนี้ ${cnNo} จำนวน ${amounts.totalAmount.toLocaleString('th-TH', { minimumFractionDigits: 2 })} บ.]`
-  const updatedNotes = (invoice.notes ? `${invoice.notes}; ` : '') + cnNoteSuffix.trim()
-  const updatedStatus = newRemaining <= 0 ? 'ลดหนี้ครบถ้วน' : invoice.status
+  try {
+    journalEntryId = await insertJvWithRetry(client, jvPayload, cnNo)
 
-  await client
-    .from('sales_invoices')
-    .update({
-      remaining_amount: round2(newRemaining),
-      notes: updatedNotes,
-      status: updatedStatus,
-    })
-    .eq('id', invoice.id)
+    await mustOk(client.from('journal_entry_lines').insert(buildLines(journalEntryId)))
+    await mustOk(client.from('journal_entries').update({ accounting_status: 'อนุมัติแล้ว' }).eq('id', journalEntryId))
+
+    // negative Output VAT record สำหรับ ภ.พ.30
+    await mustOk(client.from('tax_records').insert(buildTaxRecord(journalEntryId)))
+
+    // อัปเดตยอดค้างและสถานะของ sales_invoices
+    const cnNoteSuffix = ` [ออกใบลดหนี้ ${cnNo} จำนวน ${amounts.totalAmount.toLocaleString('th-TH', { minimumFractionDigits: 2 })} บ.]`
+    const updatedNotes = (invoice.notes ? `${invoice.notes}; ` : '') + cnNoteSuffix.trim()
+    const updatedStatus = newRemaining <= 0 ? 'ลดหนี้ครบถ้วน' : invoice.status
+    await mustOk(
+      client
+        .from('sales_invoices')
+        .update({ remaining_amount: round2(newRemaining), notes: updatedNotes, status: updatedStatus })
+        .eq('id', invoice.id)
+    )
+  } catch (err) {
+    await deleteJvTree(client, journalEntryId).catch(() => {})
+    throw new Error(`บันทึกใบลดหนี้ ${cnNo} ไม่สำเร็จ ระบบยกเลิกรายการที่บันทึกแล้ว: ${err?.message || err}`)
+  }
 
   // Step 5: Self-healing insert into credit_notes table if present
   let creditNoteRow = null

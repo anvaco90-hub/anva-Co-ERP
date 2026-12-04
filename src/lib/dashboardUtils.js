@@ -1,5 +1,4 @@
-const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100
-
+import { round2 } from './tax.js'
 /**
  * Determine whether Supabase returned any real operational records across ERP modules.
  * Prevents Dashboard from forcing fake simulation data just because `sales_invoices` is empty.

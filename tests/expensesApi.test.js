@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {
   createExpense,
   payExpense,
+  payPaymentPreparation,
+  voidPaymentPreparation,
   fetchPoExpense,
   fetchExpenses,
   fetchExpense,
@@ -48,6 +50,25 @@ describe('expensesApi', () => {
       p_expense_id: 'e1', p_amount: 5, p_pay_date: '2026-01-01', p_method: 'cash',
       p_payment_account_id: 'a1', p_reference: null, p_notes: null, p_slip_keys: [], p_advance_payer: null,
     })
+  })
+
+  it('payPaymentPreparation maps camelCase args to p_ params and surfaces RPC errors', async () => {
+    const c = fakeClient()
+    await payPaymentPreparation({ id: 'p1', payDate: '2026-01-01', paymentAccountId: 'a1', whtForm: 'WHT_3' }, c)
+    assert.deepEqual(c.calls[0], {
+      rpc: 'pay_payment_preparation',
+      args: { p_id: 'p1', p_pay_date: '2026-01-01', p_payment_account_id: 'a1', p_wht_form: 'WHT_3', p_slip_keys: null, p_approver: null },
+    })
+    const bad = fakeClient({ rpc: { pay_payment_preparation: { data: null, error: { message: 'โอนจ่ายแล้ว' } } } })
+    await assert.rejects(payPaymentPreparation({ id: 'p1', payDate: 'd', paymentAccountId: 'a' }, bad), { message: 'โอนจ่ายแล้ว' })
+  })
+
+  it('voidPaymentPreparation maps args to p_id/p_reason and surfaces RPC errors', async () => {
+    const c = fakeClient({ rpc: { void_payment_preparation: { data: { id: 'p1', status: 'ยกเลิก' }, error: null } } })
+    assert.deepEqual(await voidPaymentPreparation({ id: 'p1', reason: 'ผิดยอด' }, c), { id: 'p1', status: 'ยกเลิก' })
+    assert.deepEqual(c.calls[0], { rpc: 'void_payment_preparation', args: { p_id: 'p1', p_reason: 'ผิดยอด' } })
+    const bad = fakeClient({ rpc: { void_payment_preparation: { data: null, error: { message: 'ยื่นแล้ว' } } } })
+    await assert.rejects(voidPaymentPreparation({ id: 'p1', reason: 'x' }, bad), { message: 'ยื่นแล้ว' })
   })
 
   it('fetchPoExpense filters po_id and excludes cancelled', async () => {

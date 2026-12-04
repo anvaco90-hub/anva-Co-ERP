@@ -1,7 +1,8 @@
+import { toast } from '../../lib/toast'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { X } from 'lucide-react'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
 import PaymentActionModal from '../../components/PaymentActionModal'
@@ -31,14 +32,14 @@ export default function AccountingDashboard() {
     setLoading(true)
     try {
       const [apRes, retRes, fltRes, expRes, prjRes, vndRes] = await Promise.all([
-        supabase.from('accounts_payable').select('*').order('created_at', { ascending: false }),
+        fetchAll(() => supabase.from('accounts_payable').select('*').order('created_at', { ascending: false })),
         supabase.from('retention_guarantees').select('*, projects(project_code, project_name)').order('created_at', { ascending: false }),
         supabase.from('fleet_card_expenses').select('*, projects(project_code, project_name)').order('transaction_date', { ascending: false }).order('created_at', { ascending: false }),
-        supabase
+        fetchAll(() => supabase
           .from('expenses')
           .select('*, projects(project_code, project_name)')
           .order('expense_date', { ascending: false })
-          .order('created_at', { ascending: false }),
+          .order('created_at', { ascending: false })),
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
         fetchUnifiedVendors().then((data) => ({ data, error: null })).catch((error) => ({ data: [], error })),
       ])
@@ -77,7 +78,7 @@ export default function AccountingDashboard() {
       await loadData()
     } catch (err) {
       console.error('Error approving expense:', err)
-      alert(err.message || 'ไม่สามารถอนุมัติค่าใช้จ่ายได้')
+      toast(err.message || 'ไม่สามารถอนุมัติค่าใช้จ่ายได้')
     } finally {
       setActionLoading(null)
     }

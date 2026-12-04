@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef } from 'react'
+import { useClickOutside } from '../lib/useClickOutside'
 import { Search, X, Building2, CheckCircle2 } from 'lucide-react'
 
 export default function SearchableProjectSelect({
@@ -17,15 +18,7 @@ export default function SearchableProjectSelect({
   const selectedProject = projects.find((p) => p.id === value)
 
   // ปิด dropdown เมื่อคลิกข้างนอก
-  useEffect(() => {
-    function handleClickOutside(e) {
-      if (containerRef.current && !containerRef.current.contains(e.target)) {
-        setIsOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
+  useClickOutside(containerRef, () => { setIsOpen(false) }, isOpen)
 
   const filtered = query.trim()
     ? projects.filter(

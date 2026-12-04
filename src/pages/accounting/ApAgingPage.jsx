@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import SearchableSelect from '../../components/SearchableSelect'
@@ -38,10 +38,10 @@ export default function ApAgingPage() {
     setLoading(true)
     try {
       const [apRes, vndRes] = await Promise.all([
-        supabase
+        fetchAll(() => supabase
           .from('accounts_payable')
           .select('*, vendors(id, vendor_code, vendor_name, tax_id), purchase_orders(id, po_no, project_id, projects(id, project_code, project_name))')
-          .order('created_at', { ascending: false }),
+          .order('created_at', { ascending: false })),
         fetchUnifiedVendors().catch(() => []),
       ]).then(([rawApRes, unifiedVnds]) => {
         const vndList = unifiedVnds || []

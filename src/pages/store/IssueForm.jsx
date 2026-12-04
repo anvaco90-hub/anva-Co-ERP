@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { baht } from '../../lib/projects'
 import { formatIntQty, toIntQty } from '../../lib/store'
@@ -96,11 +96,11 @@ export default function IssueForm() {
         .select('id, project_code, project_name')
         .neq('status', 'completed')
         .order('project_code'),
-      supabase
+      fetchAll(() => supabase
         .from('inventory_items')
         .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, image_url')
         .gt('qty_on_hand', 0)
-        .order('item_name'),
+        .order('item_name')),
     ]).then(async ([pRes, iRes]) => {
       const fetchedProjects = pRes.data ?? []
       setProjects(fetchedProjects)

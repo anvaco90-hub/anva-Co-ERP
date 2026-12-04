@@ -1,6 +1,8 @@
+import { toast } from '../../lib/toast'
+import { confirmDialog, confirmDanger } from '../../lib/confirmDialog'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { PO_STATUS, canCreatePurchasing, canReceiveGoods } from '../../lib/purchasing'
 import { baht } from '../../lib/projects'
@@ -158,7 +160,7 @@ export default function PODetail() {
     try {
       const upUrl = await uploadQuotationFile(file)
       if (upUrl) {
-        await supabase.from('purchase_orders').update({ quotation_url: upUrl }).eq('id', po.id)
+        await supabase.from('purchase_orders').update({ quotation_url: upUrl }).eq('id', po.id).throwOnError()
         setPo((prev) => ({ ...prev, quotation_url: upUrl }))
       }
     } catch (err) {
@@ -260,14 +262,14 @@ export default function PODetail() {
 
   async function receive() {
     if (isFullyReceived) {
-      alert('ใบสั่งซื้อนี้ตรวจรับสินค้าครบถ้วน 100% แล้ว ไม่สามารถรับเพิ่มได้')
+      toast('ใบสั่งซื้อนี้ตรวจรับสินค้าครบถ้วน 100% แล้ว ไม่สามารถรับเพิ่มได้')
       return
     }
     const willAutoDeliver = Boolean(autoDeliverToQuotation && originQuotationId)
     const confirmMsg = willAutoDeliver
       ? `ยืนยันรับของเข้าสโตร์หลัก และเบิกจ่ายส่งมอบลูกค้าตาม ${originQuotationNo || 'ใบเสนอราคา'} ทันที?`
       : 'ยืนยันรับของเข้าสโตร์หลัก? ระบบจะอัปเดตสต็อกและลงบัญชีอัตโนมัติ'
-    if (!confirm(confirmMsg)) return
+    if (!await confirmDialog(confirmMsg)) return
 
     setBusy(true); setError(''); setDone('')
 
@@ -284,7 +286,7 @@ export default function PODetail() {
     }
 
     try {
-      await executePoGoodsReceipt({
+      const grRes = await executePoGoodsReceipt({
         po,
         poItems: items,
         receiveItems,
@@ -297,7 +299,7 @@ export default function PODetail() {
           const [qtRes, qiRes, invRes] = await Promise.all([
             supabase.from('quotations').select('*').eq('id', originQuotationId).single(),
             supabase.from('quotation_items').select('*').eq('quotation_id', originQuotationId),
-            supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost'),
+            fetchAll(() => supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost')),
           ])
           if (qtRes.data && qiRes.data) {
             const linked = await fetchQuotationLinkedDocs(qtRes.data)
@@ -318,7 +320,11 @@ export default function PODetail() {
         }
       }
 
-      setDone(`บันทึกรับของเข้าสโตร์ ลงบัญชี GL/AP เรียบร้อยแล้ว${deliverMsg}`)
+      setDone(
+        grRes?.accountingError
+          ? `รับของเข้าสโตร์แล้ว แต่ลงบัญชี GL/AP ไม่สำเร็จ: ${grRes.accountingError} — อย่ารับของซ้ำ ให้ตรวจสอบบัญชีของ GRN นี้${deliverMsg}`
+          : `บันทึกรับของเข้าสโตร์ ลงบัญชี GL/AP เรียบร้อยแล้ว${deliverMsg}`
+      )
       load()
     } catch (err) {
       console.error('PO goods receipt failed:', err)
@@ -335,7 +341,7 @@ export default function PODetail() {
 
   async function handleConfirmCancelPo() {
     if (!cancelReason || !cancelReason.trim()) {
-      alert('กรุณาระบุเหตุผลในการยกเลิกใบสั่งซื้อ')
+      toast('กรุณาระบุเหตุผลในการยกเลิกใบสั่งซื้อ')
       return
     }
     setCancelling(true)
@@ -364,7 +370,7 @@ export default function PODetail() {
           await supabase.from('purchase_requisitions').update({
             status: 'approved',
             updated_at: new Date().toISOString(),
-          }).eq('id', po.pr_id)
+          }).eq('id', po.pr_id).throwOnError()
         }
       }
 
@@ -380,7 +386,7 @@ export default function PODetail() {
   }
 
   async function removePo() {
-    if (!confirm('ลบใบสั่งซื้อนี้? (ประวัติการลบจะถูกเก็บไว้)')) return
+    if (!await confirmDanger('ลบใบสั่งซื้อนี้? (ประวัติการลบจะถูกเก็บไว้)')) return
     const { error } = await supabase.rpc('delete_purchase_order', { p_po_id: id, p_reason: null })
     if (error) return setError(error.message)
     navigate('/purchasing?tab=po')

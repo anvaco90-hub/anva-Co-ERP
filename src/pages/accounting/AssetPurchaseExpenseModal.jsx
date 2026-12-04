@@ -1,3 +1,4 @@
+import { vendorFormFields } from '../../lib/contactsUtils'
 import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../../lib/supabase'
 import { ensureLegacyVendorId } from '../../lib/contactsSync'
@@ -184,11 +185,12 @@ export default function AssetPurchaseExpenseModal({
     setVendorId(selectedVal)
     const v = vendors.find((x) => x.id === selectedVal)
     if (v) {
-      setVendorName(v.name || v.vendor_name || '')
-      setVendorAddress(v.address || '')
-      setVendorPostalCode(v.postal_code || '')
-      setVendorTaxId((v.tax_id || '').replace(/\D/g, '').slice(0, 13))
-      setVendorBranchNo(v.branch_no || '00000')
+      const f = vendorFormFields(v)
+      setVendorName(f.name)
+      setVendorAddress(f.address)
+      setVendorPostalCode(f.postalCode)
+      setVendorTaxId(f.taxId)
+      setVendorBranchNo(f.branchNo)
     }
   }
 

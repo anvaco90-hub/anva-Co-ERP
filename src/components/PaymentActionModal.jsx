@@ -523,6 +523,9 @@ function PaymentActionModalInner({
       } catch (e) {
         console.warn('Journal entry create error:', e)
       }
+      if (!currentJvId) {
+        throw new Error('สร้างรายการบัญชี (JV) ไม่สำเร็จ — ยังไม่ได้บันทึกการจ่ายเงิน')
+      }
 
       // 3. บันทึกบรรทัดเดบิต/เครดิต (Journal Entry Lines)
       if (currentJvId && cashBankAccId) {
@@ -626,7 +629,7 @@ function PaymentActionModalInner({
             throw new Error(`บันทึกรายการบัญชี (JV lines) ไม่สำเร็จ: ${linesErr.message || linesErr} — ยังไม่ได้บันทึกการจ่ายเงิน`)
           }
           // ปรับสถานะเป็นอนุมัติหลังจากบันทึกบรรทัดเดบิต/เครดิตเรียบร้อย
-          await supabase.from('journal_entries').update({ accounting_status: 'อนุมัติแล้ว' }).eq('id', currentJvId)
+          await supabase.from('journal_entries').update({ accounting_status: 'อนุมัติแล้ว' }).eq('id', currentJvId).throwOnError()
         }
       }
 
@@ -672,21 +675,37 @@ function PaymentActionModalInner({
         journal_entry_id: currentJvId || null,
       }
 
+      // คอลัมน์ที่ขาดไม่ได้ ถ้า DB แจ้งว่าไม่มีคอลัมน์เหล่านี้ห้ามตัดทิ้งเงียบๆ (จะได้รายการจ่ายที่ข้อมูลไม่ครบ)
+      const CRITICAL_TX_COLS = new Set(['transaction_no', 'document_type', 'document_id', 'document_no', 'amount_paid', 'payment_date', 'journal_entry_id'])
       let activeTx = { ...txPayload }
+      let txSaved = false
+      let txLastErr = null
       for (let attempt = 0; attempt < 8; attempt++) {
         const { error: ptErr } = await supabase.from('payment_transactions').insert(activeTx)
-        if (!ptErr) break
+        if (!ptErr) { txSaved = true; break }
+        txLastErr = ptErr
         const colMatch =
           ptErr?.message?.match(/column "(.*?)" of relation "payment_transactions" does not exist/i) ||
           ptErr?.message?.match(/Could not find the '(.*?)' column of 'payment_transactions'/i) ||
           ptErr?.details?.match(/column "(.*?)"/i) ||
           ptErr?.message?.match(/column "(.*?)"/i)
-        if (colMatch && colMatch[1]) {
+        if (colMatch && colMatch[1] && !CRITICAL_TX_COLS.has(colMatch[1])) {
           delete activeTx[colMatch[1]]
           continue
         }
-        console.warn(`Payment transaction notice (optional):`, ptErr?.message || ptErr)
         break
+      }
+      if (!txSaved) {
+        // ย้อน JV ที่เพิ่งสร้าง เพื่อไม่ให้มีรายการบัญชีโดยไม่มีรายการจ่ายเงิน
+        const { error: delLinesErr } = await supabase.from('journal_entry_lines').delete().eq('journal_entry_id', currentJvId)
+        const { error: delJvErr } = await supabase.from('journal_entries').delete().eq('id', currentJvId)
+        const rbErr = delLinesErr || delJvErr
+        throw new Error(
+          `บันทึกรายการจ่ายเงินไม่สำเร็จ: ${txLastErr?.message || txLastErr}` +
+          (rbErr
+            ? ` — ย้อนรายการบัญชีไม่สำเร็จ (${rbErr.message}) JV ยังค้างในระบบ ต้องตรวจสอบและยกเลิกเอง`
+            : ' — ยกเลิกรายการบัญชีที่สร้างไว้แล้ว')
+        )
       }
 
       // 4.5 บันทึกภาษีหัก ณ ที่จ่าย (WHT_3 / WHT_53) ลงตาราง tax_records สำหรับออกรายงานภาษีและ RD Prep

@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef } from 'react'
+import { useClickOutside } from '../lib/useClickOutside'
 import { Search, X, Package, CheckCircle2, Plus } from 'lucide-react'
 import { formatIntQty } from '../lib/store'
 
@@ -31,15 +32,7 @@ export default function SearchableItemSelect({
     setQuery('')
   }
 
-  useEffect(() => {
-    function handleClickOutside(e) {
-      if (containerRef.current && !containerRef.current.contains(e.target)) {
-        setIsOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
+  useClickOutside(containerRef, () => { setIsOpen(false) }, isOpen)
 
   const availableItems = filterAvailableOnly
     ? items.filter((it) => Number(it.qty_on_hand || 0) > 0)

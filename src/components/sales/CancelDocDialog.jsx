@@ -41,7 +41,7 @@ export default function CancelDocDialog({ docType, docId, onClose, onDone }) {
                 className={i.action === 'block' ? 'font-semibold text-rose-600' : 'text-slate-700 dark:text-slate-200'}
               >
                 {i.doc_type} {i.doc_no}
-                {i.action === 'block' ? ' — ยกเลิกไม่ได้ (ภาษีขายยื่นแล้ว หรือรับชำระแบบเดิม) ต้องออกใบลดหนี้' : ' — จะถูกยกเลิก'}
+                {i.action === 'block' ? ' — ยกเลิกไม่ได้ (ภาษีขายยื่นแล้ว หรือรับชำระแบบเดิม) ต้องออกใบลดหนี้' : ' — จะถูกยกเลิก (ถ้ามีรับชำระ/ใบเสร็จ จะถูกกลับรายการด้วย)'}
               </li>
             ))}
           </ul>

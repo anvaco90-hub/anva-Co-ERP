@@ -1,3 +1,6 @@
+import { toast } from '../../lib/toast'
+import { confirmDialog } from '../../lib/confirmDialog'
+import { escHtml } from '../../lib/printElement'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { supabase } from '../../lib/supabase'
 import { fetchUnifiedVendors, buildEntityLookupMap } from '../../lib/contactsSync'
@@ -60,12 +63,6 @@ const WHT_STATUS_META = {
     Icon: Ban,
   },
 }
-
-const escHtml = (val) =>
-  String(val ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
 
 export default function WithholdingTaxPage() {
   const now = new Date()
@@ -154,18 +151,18 @@ export default function WithholdingTaxPage() {
   }, [filteredRecords])
 
   const handleStatusChange = async (row, nextStatus) => {
-    if (nextStatus === '__RESET__') {
-      await supabase.from('tax_records').update({ status: 'รอยื่นภาษี' }).eq('id', row.id)
-    } else {
-      await supabase.from('tax_records').update({ status: nextStatus }).eq('id', row.id)
-    }
+    const { error: stErr } = await supabase
+      .from('tax_records')
+      .update({ status: nextStatus === '__RESET__' ? 'รอยื่นภาษี' : nextStatus })
+      .eq('id', row.id)
+    if (stErr) { toast(`เปลี่ยนสถานะไม่สำเร็จ: ${stErr.message}`); return }
     await loadData()
   }
 
   const handleOnlineFilingExport = async () => {
     const activeRows = filteredRecords.filter((r) => r.status !== 'ยกเลิก')
     if (activeRows.length === 0) {
-      alert('ไม่มีรายการภาษีหัก ณ ที่จ่ายในเดือนที่เลือกสำหรับส่งออก')
+      toast('ไม่มีรายการภาษีหัก ณ ที่จ่ายในเดือนที่เลือกสำหรับส่งออก')
       return
     }
     const exportRows = activeRows.map((r) => ({
@@ -180,8 +177,9 @@ export default function WithholdingTaxPage() {
     exportRDPrepWHT(`RDPREP_WHT_${selectedYear}_${String(selectedMonth).padStart(2, '0')}`, exportRows, formFilter)
 
     const pendingIds = activeRows.filter((r) => r.status !== 'ยื่นภาษีแล้ว').map((r) => r.id)
-    if (pendingIds.length > 0 && window.confirm(`ส่งออกไฟล์ RD Prep เรียบร้อยแล้ว\nต้องการเปลี่ยนสถานะทั้ง ${pendingIds.length} รายการเป็น "ยื่นภาษีแล้ว" ด้วยหรือไม่?`)) {
-      await supabase.from('tax_records').update({ status: 'ยื่นภาษีแล้ว' }).in('id', pendingIds)
+    if (pendingIds.length > 0 && await confirmDialog(`ส่งออกไฟล์ RD Prep เรียบร้อยแล้ว\nต้องการเปลี่ยนสถานะทั้ง ${pendingIds.length} รายการเป็น "ยื่นภาษีแล้ว" ด้วยหรือไม่?`)) {
+      const { error: bulkErr } = await supabase.from('tax_records').update({ status: 'ยื่นภาษีแล้ว' }).in('id', pendingIds)
+      if (bulkErr) { toast(`เปลี่ยนสถานะไม่สำเร็จ: ${bulkErr.message}`); return }
       await loadData()
     }
   }

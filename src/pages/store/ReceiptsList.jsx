@@ -1,12 +1,12 @@
 import { Fragment, useCallback, useEffect, useState, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { canManageStore, formatIntQty, toIntQty } from '../../lib/store'
 import { baht } from '../../lib/projects'
 import { getPoDueStatus, formatThaiDate } from '../../lib/poDueStatus'
 import { buildReceivePayloadItems } from '../../lib/goodsReceiptUtils'
-import { ensureGrnAccountingAndAp } from '../../lib/goodsReceiptAccounting'
+import { executePoGoodsReceipt } from '../../lib/goodsReceiptAccounting'
 import {
   ArrowLeft,
   ChevronDown,
@@ -142,9 +142,9 @@ export default function ReceiptsList() {
       .limit(300)
       .then(({ data, error }) => (error ? setError('โหลดไม่สำเร็จ') : setRows(data ?? [])))
 
-    supabase.from('inventory_items')
+    fetchAll(() => supabase.from('inventory_items')
       .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost')
-      .order('item_name')
+      .order('item_name'))
       .then(({ data }) => setItems(data ?? []))
 
     supabase.from('item_categories')
@@ -274,128 +274,22 @@ export default function ReceiptsList() {
     setReceiveModalError('')
 
     try {
-      // 1. ลองใช้ RPC confirm_goods_receipt
-      const { data: rpcGrnId, error: rpcErr } = await supabase.rpc('confirm_goods_receipt', {
-        p_po_id: receivingPo.id,
-        p_items: itemsToReceive,
-      })
-      let savedGrnId = rpcGrnId || null
-      let savedGrnNo = ''
-
-      if (rpcErr) {
-        console.warn('RPC confirm_goods_receipt failed, running direct fallback:', rpcErr)
-        // Fallback: บันทึกลงตารางโดยตรง
-        let grnNo = `RI${new Date().toISOString().slice(2, 4)}${String(new Date().getMonth() + 1).padStart(2, '0')}${String(Math.floor(Math.random() * 9000) + 1000)}`
-        try {
-          const { data: noData } = await supabase.rpc('next_doc_no', { p_prefix: 'RI' })
-          if (noData) grnNo = noData
-        } catch (_) {}
-
-        const { data: grnRow, error: grnErr } = await supabase
-          .from('goods_receipts')
-          .insert({
-            grn_no: grnNo,
-            po_id: receivingPo.id,
-            received_date: new Date().toISOString().slice(0, 10),
-          })
-          .select('id')
-          .single()
-
-        if (grnErr) throw grnErr
-        const grnId = grnRow.id
-        savedGrnId = grnId
-        savedGrnNo = grnNo
-
-        for (const it of itemsToReceive) {
-          let griId = null
-          const { data: griRow } = await supabase
-            .from('goods_receipt_items')
-            .insert({
-              grn_id: grnId,
-              po_item_id: it.po_item_id,
-              qty_received: it.qty_received,
-              unit_cost: it.unit_cost,
-            })
-            .select('id')
-            .single()
-
-          if (griRow) griId = griRow.id
-
-          const currentItem = poItems.find((x) => x.id === it.po_item_id)
-          if (currentItem) {
-            let targetItemId = null
-            const { data: found } = await supabase
-              .from('inventory_items')
-              .select('id, qty_on_hand, avg_unit_cost')
-              .ilike('item_name', currentItem.item_name.trim())
-              .limit(1)
-
-            if (found && found.length > 0) {
-              targetItemId = found[0].id
-              const curQty = Number(found[0].qty_on_hand || 0)
-              const curAvg = Number(found[0].avg_unit_cost || 0)
-              const nextQty = curQty + it.qty_received
-              const nextAvg = nextQty > 0 ? Math.round(((curQty * curAvg) + (it.qty_received * it.unit_cost)) / nextQty * 100) / 100 : it.unit_cost
-
-              await supabase.from('inventory_items').update({
-                qty_on_hand: nextQty,
-                avg_unit_cost: nextAvg,
-                updated_at: new Date().toISOString(),
-              }).eq('id', targetItemId)
-            } else {
-              const itemCode = `MAT-${Date.now().toString().slice(-6)}`
-              const { data: newInv } = await supabase.from('inventory_items').insert({
-                item_code: itemCode,
-                item_name: currentItem.item_name.trim(),
-                unit: currentItem.unit || 'ชิ้น',
-                qty_on_hand: it.qty_received,
-                avg_unit_cost: it.unit_cost,
-              }).select('id').single()
-              if (newInv) targetItemId = newInv.id
-            }
-
-            if (targetItemId) {
-              await supabase.from('stock_lots').insert({
-                item_id: targetItemId,
-                source_project_id: receivingPo.project_id || null,
-                grn_item_id: griId || null,
-                lot_type: 'receipt',
-                received_date: new Date().toISOString().slice(0, 10),
-                qty_received: it.qty_received,
-                qty_remaining: it.qty_received,
-                unit_cost: it.unit_cost,
-              })
-            }
-
-            const newReceived = (Number(currentItem.qty_received) || 0) + it.qty_received
-            await supabase.from('purchase_order_items').update({ qty_received: newReceived }).eq('id', it.po_item_id)
-          }
-        }
-
-        const allReceived = poItems.every((x) => {
-          const adding = itemsToReceive.find((r) => r.po_item_id === x.id)?.qty_received || 0
-          return (Number(x.qty_received) || 0) + adding >= Number(x.quantity)
-        })
-
-        await supabase.from('purchase_orders').update({
-          status: allReceived ? 'received' : 'partial',
-          updated_at: new Date().toISOString(),
-        }).eq('id', receivingPo.id)
-      }
-
-      await ensureGrnAccountingAndAp({
-        grnId: savedGrnId,
-        grnNo: savedGrnNo,
+      const grRes = await executePoGoodsReceipt({
         po: receivingPo,
         poItems,
-        itemsReceived: itemsToReceive,
-        userId: profile?.id || null,
+        receiveItems: itemsToReceive,
+        actorId: profile?.id || null,
+        client: supabase,
       })
 
-      setSuccess(`ตรวจรับของเข้าสโตร์ ลงบัญชี GL และตั้งเจ้าหนี้ (AP) เรียบร้อยสำหรับ ${receivingPo.po_no}`)
+      setSuccess(
+        grRes?.accountingError
+          ? `รับของเข้าสโตร์แล้วสำหรับ ${receivingPo.po_no} แต่ลงบัญชี/ตั้งเจ้าหนี้ไม่สำเร็จ: ${grRes.accountingError} — อย่ารับของซ้ำ ให้ตรวจสอบบัญชีของ GRN นี้`
+          : `ตรวจรับของเข้าสโตร์ ลงบัญชี GL และตั้งเจ้าหนี้ (AP) เรียบร้อยสำหรับ ${receivingPo.po_no}`
+      )
       setReceivingPo(null)
       loadData()
-      setTimeout(() => setSuccess(''), 4000)
+      setTimeout(() => setSuccess(''), grRes?.accountingError ? 15000 : 4000)
     } catch (err) {
       console.error('Confirm goods receipt failed:', err)
       setReceiveModalError(err.message || 'บันทึกตรวจรับของไม่สำเร็จ')
@@ -424,7 +318,7 @@ export default function ReceiptsList() {
       const newAvg = newQty > 0 ? Math.round(((curQty * curAvg) + (quantity * price)) / newQty * 100) / 100 : price
 
       // 1. บันทึกล็อต
-      await supabase.from('stock_lots').insert({
+      const { data: lotRow, error: lotErr } = await supabase.from('stock_lots').insert({
         item_id: selectedItemId,
         source_project_id: projectId || null,
         lot_type: 'receipt',
@@ -432,13 +326,18 @@ export default function ReceiptsList() {
         qty_remaining: quantity,
         unit_cost: price,
         received_date: taxInvoiceDate || new Date().toISOString().split('T')[0],
-      })
+      }).select('id').single()
+      if (lotErr) throw lotErr
 
-      // 2. อัปเดตสต็อกคงเหลือ
-      await supabase.from('inventory_items').update({
+      // 2. อัปเดตสต็อกคงเหลือ (ล้มแล้วลบล็อตที่เพิ่งสร้าง ไม่ให้ล็อตกับยอดคงเหลือไม่ตรงกัน)
+      const { error: updErr } = await supabase.from('inventory_items').update({
         qty_on_hand: newQty,
         avg_unit_cost: newAvg,
       }).eq('id', selectedItemId)
+      if (updErr) {
+        if (lotRow?.id) await supabase.from('stock_lots').delete().eq('id', lotRow.id)
+        throw updErr
+      }
 
       setSuccess(`รับเข้า "${selectedItem?.item_name}" จำนวน ${quantity} ${selectedItem?.unit || ''} (ราคา @${baht(price)} บ.) เรียบร้อย พร้อมบันทึกทางบัญชี`)
       setTimeout(() => setSuccess(''), 4000)

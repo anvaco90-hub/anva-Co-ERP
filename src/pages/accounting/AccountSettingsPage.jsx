@@ -1,3 +1,4 @@
+import { confirmDialog, confirmDanger } from '../../lib/confirmDialog'
 import { useState, useEffect, useCallback } from 'react'
 import { Settings, Plus } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -60,13 +61,13 @@ export default function AccountSettingsPage() {
     }
   }
 
-  const saveRole = (def) => {
+  const saveRole = async (def) => {
     const acc = accounts.find((a) => a.id === draft[def.key])
     const err = validateRoleAssignment(def.key, acc)
     if (err) return setMsg({ text: err, type: 'error' })
     const billWarn = ['ar_trade', 'output_vat', 'output_vat_undue'].includes(def.key)
       ? '\nเปลี่ยนบัญชีนี้ขณะมีใบวางบิลค้างอยู่ จะทำให้ยอดค้างอยู่บัญชีเดิม ควรเปลี่ยนตอนไม่มีใบวางบิลค้าง' : ''
-    if (!window.confirm(`เอกสารใหม่จะลงบัญชีนี้ เอกสารเก่าไม่เปลี่ยน ยอดจะแยกหลายบัญชี${billWarn}\nยืนยันบันทึก?`)) return
+    if (!await confirmDialog(`เอกสารใหม่จะลงบัญชีนี้ เอกสารเก่าไม่เปลี่ยน ยอดจะแยกหลายบัญชี${billWarn}\nยืนยันบันทึก?`)) return
     run(def.key, () => saveAccountRole(def.key, acc.id), `บันทึกบทบาท "${def.label}" แล้ว`)
   }
 
@@ -198,7 +199,7 @@ export default function AccountSettingsPage() {
                   )}
                   {p.is_active && (
                     <button
-                      onClick={() => window.confirm('ปิดใช้งานบัญชีนี้?') && run('pay', () => deactivatePaymentAccount(p.id), 'ปิดใช้งานแล้ว')}
+                      onClick={async () => await confirmDanger('ปิดใช้งานบัญชีนี้?') && run('pay', () => deactivatePaymentAccount(p.id), 'ปิดใช้งานแล้ว')}
                       className="text-rose-600 font-semibold cursor-pointer"
                     >ปิดใช้งาน</button>
                   )}

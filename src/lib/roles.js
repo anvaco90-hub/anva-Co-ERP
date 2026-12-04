@@ -42,6 +42,8 @@ export const NAV_ITEMS = [
     roles: ['admin', 'accounting', 'management', 'purchasing'],
     children: [
       { path: '/expenses', label: 'แดชบอร์ดสรุปผลค่าใช้จ่าย', roles: ['admin', 'accounting', 'management', 'purchasing'] },
+      { path: '/accounting/expenses', label: 'ค่าใช้จ่ายและเงินสำรองจ่าย (Expenses - EXP)', roles: ['admin', 'accounting', 'management'] },
+      { path: '/accounting/internal-expenses', label: 'ค่าใช้จ่ายสำนักงานและดำเนินงาน (OPEX)', roles: ['admin', 'accounting', 'management'] },
       { path: '/expenses/withholding-tax', label: 'หัก ณ ที่จ่าย (WT)', roles: ['admin', 'accounting', 'management'] },
       { path: '/expenses/payment-prep', label: 'เตรียมจ่ายเงิน (PAY)', roles: ['admin', 'accounting', 'management'] },
       { path: '/expenses/assets', label: 'จัดการสินทรัพย์ (Assets)', roles: ['admin', 'accounting', 'management'] },
@@ -56,9 +58,6 @@ export const NAV_ITEMS = [
       { path: '/accounting/dashboard', label: 'ศูนย์รวมบัญชี (Fleet / ประกันผลงาน)', roles: ['admin', 'accounting', 'management'] },
       { path: '/accounting/ar-aging', label: 'รายงานลูกหนี้ (AR Aging)', roles: ['admin', 'accounting', 'management'] },
       { path: '/accounting/ap-aging', label: 'รายงานเจ้าหนี้ (AP Aging)', roles: ['admin', 'accounting', 'management'] },
-      { path: '/accounting/job-cost-report', label: 'รายงานต้นทุนงาน (รายเดือน)', roles: ['admin', 'accounting', 'management'] },
-      { path: '/accounting/expenses', label: 'ค่าใช้จ่ายและเงินสำรองจ่าย', roles: ['admin', 'accounting', 'management'] },
-      { path: '/accounting/internal-expenses', label: 'ค่าใช้จ่ายสำนักงาน (OPEX)', roles: ['admin', 'accounting', 'management'] },
       { path: '/accounting/tax-reports', label: 'ระบบภาษีครบวงจร (ภ.พ.30/WHT)', roles: ['admin', 'accounting', 'management'] },
       { path: '/accounting/chart-of-accounts', label: 'ผังบัญชี (Chart of Accounts)', roles: ['admin', 'accounting', 'management'] },
       { path: '/accounting/account-settings', label: 'ตั้งค่าบัญชี', roles: ['admin', 'accounting'] },

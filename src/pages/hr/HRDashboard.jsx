@@ -1,3 +1,4 @@
+import { round2 } from '../../lib/tax'
 import { useEffect, useState, useMemo } from 'react'
 import { supabase } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
@@ -17,8 +18,6 @@ const OT_MULT   = 1.5    // OT 1.5 เท่า (อัตราต่ำสุ�
 
 // คำนวณอัตรา OT จากเงินเดือน (เงินเดือน / 26 วัน / 8 ชม. * 1.5)
 const calcOtRate = (salary) => round2(((Number(salary) || 0) / 26 / 8) * OT_MULT)
-const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100
-
 export default function HRDashboard() {
   const [activeTab, setActiveTab] = useState('employees')
   const [employees, setEmployees]   = useState([])

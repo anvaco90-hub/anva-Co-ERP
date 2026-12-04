@@ -1,6 +1,5 @@
+import { round2 } from './tax.js'
 import { detectWhtFormType } from './expenseFormUtils.js'
-
-const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100
 
 export const WHT_INCOME_TYPES = [
   { code: '40_2_SERVICE', label: 'ค่าบริการ / ค่าจ้างทำของ', defaultRate: 3 },

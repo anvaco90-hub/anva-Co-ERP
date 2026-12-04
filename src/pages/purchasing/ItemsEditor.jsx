@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { EMPTY_ITEM, itemsTotal } from '../../lib/purchasing'
 import { baht } from '../../lib/projects'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
@@ -12,10 +12,10 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
   const [catalog, setCatalog] = useState([])
 
   useEffect(() => {
-    supabase
+    fetchAll(() => supabase
       .from('inventory_items')
       .select('id, item_code, item_name, unit, avg_unit_cost')
-      .order('item_name')
+      .order('item_name'))
       .then(({ data }) => setCatalog(data ?? []))
   }, [])
 

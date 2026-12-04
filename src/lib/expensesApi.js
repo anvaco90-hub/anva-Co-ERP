@@ -32,6 +32,24 @@ export const payExpense = (
     p_advance_payer: advancePayer,
   })
 
+// whtForm is 'WHT_3' | 'WHT_53' (required by the RPC when direct items carry WHT); approver is required when the prep is still pending
+export const payPaymentPreparation = (
+  { id, payDate, paymentAccountId, whtForm = null, slipKeys = null, approver = null },
+  client = defaultSupabase
+) =>
+  rpc(client, 'pay_payment_preparation', {
+    p_id: id,
+    p_pay_date: payDate,
+    p_payment_account_id: paymentAccountId,
+    p_wht_form: whtForm,
+    p_slip_keys: slipKeys,
+    p_approver: approver,
+  })
+
+// voids a prep in any status except already-cancelled; a paid prep also reverses its PV/JV/WHT records (075). reason is required
+export const voidPaymentPreparation = ({ id, reason }, client = defaultSupabase) =>
+  rpc(client, 'void_payment_preparation', { p_id: id, p_reason: reason })
+
 export const cancelExpensePayment = (paymentId, reason, client = defaultSupabase) =>
   rpc(client, 'cancel_expense_payment', { p_payment_id: paymentId, p_reason: reason })
 

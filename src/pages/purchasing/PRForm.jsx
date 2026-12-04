@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from 'react'
 import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { fetchUnifiedCustomers, fetchUnifiedVendors, ensureCustomerByName, ensureVendorByName } from '../../lib/contactsSync'
 import { EMPTY_ITEM, itemsValid } from '../../lib/purchasing'
 import { baht } from '../../lib/projects'
@@ -111,7 +111,7 @@ export default function PRForm() {
       Promise.all([
         supabase.from('quotations').select('*').eq('id', qId).single(),
         supabase.from('quotation_items').select('*').eq('quotation_id', qId),
-        supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost'),
+        fetchAll(() => supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost')),
       ]).then(async ([qRes, itemsRes, invRes]) => {
         const qt = qRes.data
         if (qt?.project_id) {

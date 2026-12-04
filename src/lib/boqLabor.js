@@ -1,11 +1,10 @@
+import { round2 } from './tax.js'
 /**
  * BOQ Labor Calculation Helpers
  * สูตรมาตรฐาน: ค่าแรง (บาท) = (kWp * 1000) * 3 (ปัดเศษทศนิยม 2 ตำแหน่ง)
  */
 
 export const LABOR_RATE_PER_WATT = 3
-
-const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100
 
 /**
  * คำนวณค่าแรงจากขนาดระบบ (kWp) ด้วยสูตร (kw * 1000) * ratePerWatt

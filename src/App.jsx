@@ -39,6 +39,7 @@ import SalesDocDetailPage from './pages/sales/SalesDocDetailPage'
 import LegacySalesRedirect from './pages/sales/LegacySalesRedirect'
 import ApAgingPage from './pages/accounting/ApAgingPage'
 import ExpensesPage from './pages/accounting/ExpensesPage'
+import ExpenseModalFormPage from './pages/accounting/ExpenseModalFormPage'
 import InternalExpensesPage from './pages/accounting/InternalExpensesPage'
 import ExpenseListPage from './pages/expenses/ExpenseListPage'
 import ExpenseFormPage from './pages/expenses/ExpenseFormPage'
@@ -139,6 +140,8 @@ export default function App() {
           <Route path="ap-aging" element={<ApAgingPage />} />
           <Route path="expenses" element={<ExpensesPage />} />
           <Route path="expenses/list" element={<ExpenseListPage />} />
+          <Route path="expenses/form" element={<ExpenseModalFormPage />} />
+          <Route path="expenses/form/:id" element={<ExpenseModalFormPage />} />
           <Route path="internal-expenses" element={<InternalExpensesPage />} />
           <Route path="withholding-tax" element={<WithholdingTaxPage />} />
           <Route path="payment-prep" element={<PaymentPreparationPage />} />

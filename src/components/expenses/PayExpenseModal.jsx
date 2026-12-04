@@ -4,8 +4,8 @@ import { fetchPaymentAccounts } from '../../lib/accountRoles'
 import { payExpense, previewPaymentWht } from '../../lib/expensesApi'
 import { ACCEPT_ALL, MAX_SIZE, discardFile, uploadPaymentSlip } from '../../lib/files'
 import { baht } from '../../lib/projects'
+import { localToday } from '../../lib/dates'
 
-const today = () => new Date().toLocaleDateString('sv-SE') // local YYYY-MM-DD (toISOString is UTC)
 const r2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100
 const inputCls = 'mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800'
 const METHODS = [
@@ -18,7 +18,7 @@ const METHODS = [
 export default function PayExpenseModal({ expense, paidSoFar = 0, whtPaidSoFar = 0, onClose, onPaid }) {
   const total = Number(expense.total_amount) || 0
   const remaining = Math.max(0, r2(total - paidSoFar))
-  const [payDate, setPayDate] = useState(today())
+  const [payDate, setPayDate] = useState(localToday())
   const [amount, setAmount] = useState(String(remaining))
   const [method, setMethod] = useState('transfer')
   const [accounts, setAccounts] = useState([])

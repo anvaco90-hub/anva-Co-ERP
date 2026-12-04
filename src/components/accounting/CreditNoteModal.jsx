@@ -426,7 +426,7 @@ export default function CreditNoteModal({
               </label>
               {selectedInvoice && (
                 <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
-                  ยอดค้างรับปัจจุบัน: {formatBaht(selectedInvoice.remaining_amount ?? selectedInvoice.total_amount)}
+                  {taxReceipt ? 'ยอดลดหนี้ได้คงเหลือ' : 'ยอดค้างรับปัจจุบัน'}: {formatBaht(selectedInvoice.remaining_amount ?? selectedInvoice.total_amount)}
                 </span>
               )}
             </div>

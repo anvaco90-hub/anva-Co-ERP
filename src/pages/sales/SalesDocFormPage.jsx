@@ -26,7 +26,7 @@ import {
   resolveBillingParties,
 } from '../../lib/salesDocumentsApi'
 import { loadQuotationInstallments } from '../../lib/salesBilling'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
 import { round2 } from '../../lib/tax'
 
@@ -135,10 +135,10 @@ export default function SalesDocFormPage({ docType }) {
       supabase.from('projects').select('id, project_code, project_name').order('project_code')
         .then(({ data }) => setProjects(data || []))
       fetchUnifiedCustomers().then((l) => setCustomers(l || [])).catch(() => { })
-      supabase
+      fetchAll(() => supabase
         .from('inventory_items')
         .select('id, item_code, item_name, unit, avg_unit_cost, qty_on_hand, item_categories(name)')
-        .order('item_name')
+        .order('item_name'))
         .then(({ data }) => setCatalogItems(data || []))
     }
   }, [docType])
@@ -156,7 +156,15 @@ export default function SalesDocFormPage({ docType }) {
         const { data, error } = await supabase.from(table).select('*').eq('id', form.referenceId).maybeSingle()
         if (!alive) return
         if (error || !data) return setSubmitError(error?.message || 'ไม่พบเอกสารอ้างอิง')
-        setRefDoc(data)
+        let ref = data
+        // INV issued from a BL stores no customer of its own: take it from the BL (CN page showed "ลูกค้าทั่วไป")
+        if (docType === 'CN' && !data.customer_name && data.billing_id) {
+          const { data: bl } = await supabase.from('sales_invoices')
+            .select('customer_name, customer_tax_id, customer_address, customer_branch').eq('id', data.billing_id).maybeSingle()
+          if (!alive) return
+          if (bl) ref = { ...bl, ...data, customer_name: bl.customer_name }
+        }
+        setRefDoc(ref)
         if (docType === 'BL') {
           const [{ installments: rows }, supp] = await Promise.all([
             loadQuotationInstallments(data),

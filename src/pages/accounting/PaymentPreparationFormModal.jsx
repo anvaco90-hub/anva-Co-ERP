@@ -1,7 +1,10 @@
 import { useState, useEffect, useMemo } from 'react'
+import { vendorFormFields } from '../../lib/contactsUtils'
 import { supabase } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
 import { uploadFile } from '../../lib/files'
+import { fetchPaymentAccounts } from '../../lib/accountRoles'
+import { payPaymentPreparation } from '../../lib/expensesApi'
 import { EXPENSE_ACCOUNTS } from './ExpenseFormModal'
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
@@ -106,8 +109,17 @@ export default function PaymentPreparationFormModal({
 
   // Immediate Payment Section
   const [recordPaymentNow, setRecordPaymentNow] = useState(false)
-  const [paymentChannel, setPaymentChannel] = useState('โอนเงินผ่านธนาคาร')
+  const [paymentKind, setPaymentKind] = useState('bank') // company_payment_accounts.kind
+  const [payAccounts, setPayAccounts] = useState([])
+  const [payAccountId, setPayAccountId] = useState('')
+  const [whtForm, setWhtForm] = useState('WHT_3')
   const [paymentDate, setPaymentDate] = useState(today)
+  const payOptions = payAccounts.filter((a) => a.kind === paymentKind)
+  // the picked account must match the chosen kind; fall back to the first one
+  const payAccount = payOptions.some((a) => a.id === payAccountId) ? payAccountId : payOptions[0]?.id || ''
+  useEffect(() => {
+    if (isOpen && recordPaymentNow && payAccounts.length === 0) fetchPaymentAccounts().then(setPayAccounts).catch(() => setPayAccounts([]))
+  }, [isOpen, recordPaymentNow, payAccounts.length])
 
   // UI Controls
   const [saving, setSaving] = useState(false)
@@ -146,7 +158,7 @@ export default function PaymentPreparationFormModal({
     setWhtRate(3)
     setAttachments([])
     setRecordPaymentNow(false)
-    setPaymentChannel('โอนเงินผ่านธนาคาร')
+    setPaymentKind('bank')
     setPaymentDate(nextDate)
     setFormError('')
     setShowSaveMenu(false)
@@ -156,6 +168,15 @@ export default function PaymentPreparationFormModal({
   useEffect(() => {
     if (isOpen) resetForm(today)
   }, [isOpen])
+
+  useEffect(() => {
+    if (!showSaveMenu && !showMoreMenu) return undefined
+    const onKey = (e) => {
+      if (e.key === 'Escape') { setShowSaveMenu(false); setShowMoreMenu(false) }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [showSaveMenu, showMoreMenu])
 
   const summary = useMemo(
     () =>
@@ -182,12 +203,12 @@ export default function PaymentPreparationFormModal({
     setVendorId(selectedVal)
     const v = vendors.find((x) => x.id === selectedVal)
     if (v) {
-      const name = v.name || v.vendor_name || ''
-      setVendorName(name)
-      setVendorAddress(v.address || '')
-      setVendorPostalCode(v.postal_code || '')
-      setVendorTaxId((v.tax_id || '').replace(/\D/g, '').slice(0, 13))
-      setVendorBranchNo(v.branch_no || '00000')
+      const f = vendorFormFields(v)
+      setVendorName(f.name)
+      setVendorAddress(f.address)
+      setVendorPostalCode(f.postalCode)
+      setVendorTaxId(f.taxId)
+      setVendorBranchNo(f.branchNo)
       if (v.bank_name) setBankName(v.bank_name)
       if (v.bank_account_no) {
         setBankAccountNo(v.bank_account_no)
@@ -342,6 +363,11 @@ export default function PaymentPreparationFormModal({
       setFormError('กรุณากรอกรายละเอียดและจำนวนเงินอย่างน้อย 1 รายการ (มากกว่า 0)')
       return
     }
+    if (recordPaymentNow && !payAccount) {
+      setFormError('กรุณาเลือกบัญชีจ่ายเงินก่อนบันทึกจ่ายทันที')
+      return
+    }
+    const directWhtAmount = linePayloads.filter((it) => !it.expense_id).reduce((s, it) => s + Number(it.wht_amount || 0), 0)
 
     setSaving(true)
     setShowSaveMenu(false)
@@ -377,7 +403,7 @@ export default function PaymentPreparationFormModal({
         total_gross: summary.afterDiscount,
         total_wht: summary.whtAmount,
         net_amount: summary.netPayable,
-        status: recordPaymentNow ? 'โอนจ่ายแล้ว' : 'รอดำเนินการ',
+        status: 'รอดำเนินการ',
         attachments,
         notes: notes.trim() || null,
         internal_notes: internalNotes.trim() || null,
@@ -387,32 +413,29 @@ export default function PaymentPreparationFormModal({
       const { data: docRow } = await insertWithFallback('payment_preparations', headerPayload)
 
       if (docRow?.id) {
-        await insertWithFallback(
-          'payment_preparation_items',
-          linePayloads.map((it) => ({
-            payment_preparation_id: docRow.id,
-            ...it,
-          }))
-        )
+        try {
+          await insertWithFallback(
+            'payment_preparation_items',
+            linePayloads.map((it) => ({
+              payment_preparation_id: docRow.id,
+              ...it,
+            }))
+          )
 
-        if (recordPaymentNow) {
-          const linkedExpIds = linePayloads.map((it) => it.expense_id).filter(Boolean)
-          if (linkedExpIds.length > 0) {
-            await supabase
-              .from('expenses')
-              .update({ status: 'จ่ายเงินแล้ว', accounting_status: 'อนุมัติแล้ว', updated_at: new Date().toISOString() })
-              .in('id', linkedExpIds)
+          if (recordPaymentNow) {
+            // one atomic RPC: PV + JV + WHT record + status. Pay now = the creator approves and pays in the same call
+            await payPaymentPreparation({
+              id: docRow.id,
+              payDate: paymentDate || payDate,
+              paymentAccountId: payAccount,
+              whtForm: directWhtAmount > 0 ? whtForm : null,
+              approver: (preparedBy || '').trim() || 'ฝ่ายบัญชี / การเงิน',
+            })
           }
-          await supabase.from('payment_records').insert({
-            document_type: 'PAY',
-            document_id: docRow.id,
-            document_no: finalPayNo,
-            payment_stage: 'full',
-            payment_channel: paymentChannel,
-            amount_paid: summary.netPayable,
-            payment_date: paymentDate || payDate,
-            notes: `จ่ายเงินพร้อมสร้างใบเตรียมจ่าย ${finalPayNo}`,
-          })
+        } catch (innerErr) {
+          await supabase.from('payment_preparation_items').delete().eq('payment_preparation_id', docRow.id)
+          await supabase.from('payment_preparations').delete().eq('id', docRow.id)
+          throw innerErr
         }
       }
 
@@ -1191,14 +1214,33 @@ export default function PaymentPreparationFormModal({
             {recordPaymentNow && (
               <div className="flex flex-wrap items-center gap-2">
                 <select
-                  value={paymentChannel}
-                  onChange={(e) => setPaymentChannel(e.target.value)}
+                  value={paymentKind}
+                  onChange={(e) => setPaymentKind(e.target.value)}
                   className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
                 >
-                  <option value="โอนเงินผ่านธนาคาร">โอนเงินผ่านธนาคาร</option>
-                  <option value="เงินสด">เงินสด</option>
-                  <option value="เช็คสั่งจ่าย">เช็คสั่งจ่าย</option>
+                  <option value="bank">โอนเงินผ่านธนาคาร</option>
+                  <option value="cash">เงินสด</option>
                 </select>
+                <select
+                  value={payAccount}
+                  onChange={(e) => setPayAccountId(e.target.value)}
+                  className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                >
+                  {payOptions.length === 0 && <option value="">— ไม่มีบัญชี{paymentKind === 'cash' ? 'เงินสด' : 'ธนาคาร'} —</option>}
+                  {payOptions.map((a) => (
+                    <option key={a.id} value={a.id}>{a.display_name}{a.account_no ? ` (${a.account_no})` : ''}</option>
+                  ))}
+                </select>
+                {summary.whtAmount > 0 && (
+                  <select
+                    value={whtForm}
+                    onChange={(e) => setWhtForm(e.target.value)}
+                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                  >
+                    <option value="WHT_3">ภ.ง.ด.3</option>
+                    <option value="WHT_53">ภ.ง.ด.53</option>
+                  </select>
+                )}
                 <input
                   type="date"
                   value={paymentDate}

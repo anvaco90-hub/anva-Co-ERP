@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import {
@@ -51,11 +51,11 @@ export default function ArAgingPage() {
     setLoading(true)
     try {
       const [invRes, custRes, prjRes] = await Promise.all([
-        supabase
+        fetchAll(() => supabase
           .from('sales_invoices')
           .select('*, projects(id, project_code, project_name)')
           .order('issue_date', { ascending: false })
-          .order('created_at', { ascending: false }),
+          .order('created_at', { ascending: false })),
         fetchUnifiedCustomers().catch(() => []),
         supabase
           .from('projects')

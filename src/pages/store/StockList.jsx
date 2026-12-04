@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { baht } from '../../lib/projects'
 import { formatIntQty, toIntQty, uploadItemImage } from '../../lib/store'
@@ -237,12 +237,16 @@ export default function StockList() {
 
       // ถ้ามีการระบุจำนวนตั้งต้น > 0 ให้สร้าง stock_lot สำหรับของกลาง
       if (Number(quickForm.initial_qty || 0) > 0) {
-        await supabase.from('stock_lots').insert({
+        const { error: lotErr } = await supabase.from('stock_lots').insert({
           item_id: newIt.id,
           source_project_id: null,
           qty_remaining: Number(quickForm.initial_qty || 0),
           unit_cost: Number(quickForm.avg_cost || 0),
         })
+        if (lotErr) {
+          await supabase.from('inventory_items').delete().eq('id', newIt.id)
+          throw lotErr
+        }
       }
 
       setItems((prev) => [newIt, ...prev])
@@ -281,19 +285,19 @@ export default function StockList() {
   useEffect(() => {
     setLoading(true)
     Promise.all([
-      supabase
+      fetchAll(() => supabase
         .from('inventory_items')
         .select(
           'id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, reorder_point, category_id, image_url, updated_at, created_at, item_categories(id, name, code_prefix)'
         )
         .order('item_code')
-        .order('item_name'),
-      supabase
+        .order('item_name')),
+      fetchAll(() => supabase
         .from('stock_lots')
         .select(
           'item_id, source_project_id, qty_remaining, projects(project_code, project_name)'
         )
-        .gt('qty_remaining', 0),
+        .gt('qty_remaining', 0)),
       supabase
         .from('item_categories')
         .select('id, name, code_prefix')

@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import { useClickOutside } from '../lib/useClickOutside'
 import { Search, X, FileSpreadsheet, CheckCircle2 } from 'lucide-react'
 import { baht } from '../lib/projects'
 
@@ -16,15 +17,7 @@ export default function SearchableBOQSelect({
 
   const selectedBoq = boqs.find((b) => b.id === value)
 
-  useEffect(() => {
-    function handleClickOutside(e) {
-      if (containerRef.current && !containerRef.current.contains(e.target)) {
-        setIsOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
+  useClickOutside(containerRef, () => { setIsOpen(false) }, isOpen)
 
   // ตรวจสอบพื้นที่ว่างด้านล่าง หากเหลือน้อยกว่า 260px และด้านบนมีที่ว่าง ให้เปิดขึ้นด้านบนอัตโนมัติ
   useEffect(() => {

@@ -1,5 +1,4 @@
-const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100
-
+import { round2 } from './tax.js'
 export const PAY_STATUS_OPTIONS = [
   { value: 'รอดำเนินการ', label: 'รอดำเนินการ (รออนุมัติ)' },
   { value: 'อนุมัติแล้ว', label: 'อนุมัติแล้ว (รอโอน)' },

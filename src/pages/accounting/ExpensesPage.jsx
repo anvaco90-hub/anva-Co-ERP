@@ -1,3 +1,6 @@
+import { toast } from '../../lib/toast'
+import { confirmDanger } from '../../lib/confirmDialog'
+import { escHtml } from '../../lib/printElement'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
@@ -11,7 +14,7 @@ import {
   formatAccountingDateFilterLabel,
 } from '../../lib/accountingDateFilter'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
-import ExpenseFormModal from './ExpenseFormModal'
+import PayExpenseModal from '../../components/expenses/PayExpenseModal'
 import Pagination from '../../components/Pagination'
 import SearchableSelect from '../../components/SearchableSelect'
 import {
@@ -47,6 +50,9 @@ export default function ExpensesPage() {
   const initialStatus = searchParams.get('status')
   const initialProject = searchParams.get('project')
   const initialAction = searchParams.get('action')
+  useEffect(() => {
+    if (initialAction === 'create') navigate('/accounting/expenses/form', { replace: true })
+  }, [initialAction, navigate])
 
   const [localDateFilter, setLocalDateFilter] = useState(createDefaultAccountingDateFilter)
   const dateFilter = outletCtx.dateFilter || localDateFilter
@@ -54,6 +60,8 @@ export default function ExpensesPage() {
 
   const [expenses, setExpenses] = useState([])
   const [payStatusById, setPayStatusById] = useState({})
+  const [paidById, setPaidById] = useState({})
+  const [payTarget, setPayTarget] = useState(null) // { row, whtPaid }
   const [projects, setProjects] = useState([])
   const [vendors, setVendors] = useState([])
   const [loading, setLoading] = useState(true)
@@ -74,9 +82,6 @@ export default function ExpensesPage() {
   const [showCreateMenu, setShowCreateMenu] = useState(false)
 
   // Modals & Bulk Actions
-  const [showCreateModal, setShowCreateModal] = useState(initialAction === 'create')
-  const [editingExpense, setEditingExpense] = useState(null)
-  const [createInternalMode, setCreateInternalMode] = useState(false)
   const [selectedExpenseDetail, setSelectedExpenseDetail] = useState(null)
   const [selectedIds, setSelectedIds] = useState([])
   const [bulkStatus, setBulkStatus] = useState('จ่ายเงินแล้ว')
@@ -104,7 +109,7 @@ export default function ExpensesPage() {
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
         fetchUnifiedVendors().then((data) => ({ data, error: null })).catch((error) => ({ data: [], error })),
         // view from 058; missing before that migration, then every row is legacy and status alone is enough
-        supabase.from('expenses_with_payment').select('id, pay_status'),
+        supabase.from('expenses_with_payment').select('id, pay_status, paid_amount'),
       ])
 
       if (expRes.error) throw expRes.error
@@ -112,6 +117,7 @@ export default function ExpensesPage() {
       setProjects(projRes.data || [])
       setVendors(venRes.data || [])
       setPayStatusById(Object.fromEntries((payRes.data || []).map((r) => [r.id, r.pay_status])))
+      setPaidById(Object.fromEntries((payRes.data || []).map((r) => [r.id, Number(r.paid_amount) || 0])))
     } catch (err) {
       console.error('Failed to load expenses:', err)
       setError('ไม่สามารถโหลดข้อมูลค่าใช้จ่ายได้')
@@ -129,9 +135,7 @@ export default function ExpensesPage() {
     const onKeyDown = (e) => {
       if (e.altKey && (e.key === 'n' || e.key === 'N')) {
         e.preventDefault()
-        setEditingExpense(null)
-        setCreateInternalMode(false)
-        setShowCreateModal(true)
+        navigate('/accounting/expenses/form')
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -317,7 +321,7 @@ export default function ExpensesPage() {
       loadData()
     } catch (err) {
       console.error('Error reimbursing expense:', err)
-      alert(err.message || 'บันทึกการคืนเงินไม่สำเร็จ')
+      toast(err.message || 'บันทึกการคืนเงินไม่สำเร็จ')
     } finally {
       setReimbursing(false)
     }
@@ -381,12 +385,6 @@ export default function ExpensesPage() {
   useEffect(() => {
     setCurrentPage(1)
   }, [search, statusFilter, selectedProject, dateFilter, expenseScopeFilter, internalSubFilter])
-
-  const escHtml = (val) =>
-    String(val ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
 
   const handlePrintExpensesReport = () => {
     const win = window.open('', '_blank', 'width=1024,height=760')
@@ -587,7 +585,7 @@ export default function ExpensesPage() {
 
   const handleBulkCancel = async () => {
     if (selectedIds.length === 0) return
-    if (!window.confirm(`ยืนยันยกเลิกรายการที่เลือกจำนวน ${selectedIds.length} รายการ?`)) return
+    if (!await confirmDanger(`ยืนยันยกเลิกรายการที่เลือกจำนวน ${selectedIds.length} รายการ?`)) return
     setBulkBusy(true)
     try {
       await supabase
@@ -643,7 +641,7 @@ export default function ExpensesPage() {
       setShowImportModal(false)
       await loadData()
     } catch (err) {
-      alert(err.message || 'นำเข้าข้อมูลไม่สำเร็จ')
+      toast(err.message || 'นำเข้าข้อมูลไม่สำเร็จ')
     } finally {
       setImporting(false)
     }
@@ -682,9 +680,7 @@ export default function ExpensesPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setEditingExpense(null)
-                  setCreateInternalMode(false)
-                  setShowCreateModal(true)
+                  navigate('/accounting/expenses/form')
                 }}
                 className="inline-flex items-center gap-1.5 bg-[#68B92E] hover:bg-[#529622] px-4 py-2 text-xs font-semibold text-white transition cursor-pointer"
                 title="คีย์ลัด Alt+N"
@@ -707,27 +703,32 @@ export default function ExpensesPage() {
                   type="button"
                   onClick={() => {
                     setShowCreateMenu(false)
-                    setEditingExpense(null)
-                    setCreateInternalMode(false)
-                    setShowCreateModal(true)
+                    navigate('/accounting/expenses/form')
                   }}
                   className="w-full text-left px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-800 cursor-pointer"
                 >
                   เอกสารค่าใช้จ่าย (EXP)
                 </button>
                 <Link
+                  to="/accounting/expenses/list"
+                  onClick={() => setShowCreateMenu(false)}
+                  className="block px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-800"
+                >
+                  รายการ EXP (มุมมองใหม่)
+                </Link>
+                <Link
+                  to="/purchasing?tab=po"
+                  onClick={() => setShowCreateMenu(false)}
+                  className="block px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-800"
+                >
+                  สร้างจากใบสั่งซื้อ (PO) — เปิด PO แล้วกด "สร้างค่าใช้จ่าย"
+                </Link>
+                <Link
                   to="/accounting/expenses/new"
                   onClick={() => setShowCreateMenu(false)}
                   className="block px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-800"
                 >
                   เอกสารค่าใช้จ่าย (ฟอร์มเต็ม / ผูก PO)
-                </Link>
-                <Link
-                  to="/accounting/expenses/list"
-                  onClick={() => setShowCreateMenu(false)}
-                  className="block px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-800"
-                >
-                  รายการ EXP (ฟอร์มเต็ม)
                 </Link>
                 <Link
                   to="/expenses/payment-prep"
@@ -1177,6 +1178,38 @@ export default function ExpensesPage() {
                     {/* Actions */}
                     <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">
+                        {row.is_legacy === false && !row.po_id && row.status !== 'ยกเลิก' && payStatusById[row.id] !== 'ชำระเงินแล้ว' && (
+                          <button
+                            type="button"
+                            onClick={async (e) => {
+                              e.stopPropagation()
+                              const { data: pays, error: payErr } = await supabase
+                                .from('payment_transactions')
+                                .select('wht_amount')
+                                .eq('document_type', 'EXP')
+                                .eq('document_id', row.id)
+                                .or('status.is.null,status.neq.cancelled')
+                              if (payErr) return toast(payErr.message)
+                              setPayTarget({ row, whtPaid: (pays || []).reduce((t, x) => t + (Number(x.wht_amount) || 0), 0) })
+                            }}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-emerald-50 hover:text-emerald-600 hover:border-emerald-200 transition cursor-pointer"
+                            title="บันทึกการจ่ายเงิน (จ่ายได้หลายงวด)"
+                            aria-label="บันทึกการจ่ายเงิน"
+                          >
+                            <CreditCard className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                        {row.is_legacy === false && (
+                          <Link
+                            to={`/accounting/expenses/${row.id}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-violet-50 hover:text-violet-600 hover:border-violet-200 transition"
+                            title="หน้าเอกสาร: ยกเลิกการจ่าย / ยกเลิกเอกสาร"
+                            aria-label="หน้าเอกสาร"
+                          >
+                            <FileText className="h-3.5 w-3.5" />
+                          </Link>
+                        )}
                         <button
                           type="button"
                           onClick={(e) => {
@@ -1186,8 +1219,7 @@ export default function ExpensesPage() {
                               navigate(`/accounting/expenses/${row.id}?edit=1`)
                               return
                             }
-                            setEditingExpense(row)
-                            setShowCreateModal(true)
+                            navigate(`/accounting/expenses/form/${row.id}`)
                           }}
                           className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-amber-50 hover:text-amber-600 hover:border-amber-200 transition cursor-pointer"
                           title="แก้ไขค่าใช้จ่าย"
@@ -1267,21 +1299,13 @@ export default function ExpensesPage() {
         )}
       </div>
 
-      {/* Modal บันทึก / แก้ไขค่าใช้จ่าย */}
-      {showCreateModal && (
-        <ExpenseFormModal
-          isOpen={true}
-          initialInternalMode={createInternalMode}
-          initialExpense={editingExpense}
-          onClose={() => {
-            setShowCreateModal(false)
-            setEditingExpense(null)
-          }}
-          onSuccess={() => {
-            loadData()
-          }}
-          projects={projects}
-          vendors={vendors}
+      {payTarget && (
+        <PayExpenseModal
+          expense={payTarget.row}
+          paidSoFar={paidById[payTarget.row.id] || 0}
+          whtPaidSoFar={payTarget.whtPaid}
+          onClose={() => setPayTarget(null)}
+          onPaid={() => { setPayTarget(null); loadData() }}
         />
       )}
 

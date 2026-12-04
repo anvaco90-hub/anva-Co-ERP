@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { supabase } from '../lib/supabase'
+import { supabase, fetchAll } from '../lib/supabase'
 import { baht, STATUS_LABELS, STATUS_STYLES } from '../lib/projects'
 import { isCancelledStatus } from '../lib/projectFinancials'
 import { fetchUnifiedCustomers, fetchUnifiedVendors, buildEntityLookupMap } from '../lib/contactsSync'
@@ -183,34 +183,34 @@ export default function Dashboard() {
         unifiedCusts,
         unifiedVendors,
       ] = await Promise.all([
-        supabase
+        fetchAll(() => supabase
           .from('sales_invoices')
           .select('id, invoice_no, issue_date, due_date, subtotal, vat_rate, vat_amount, total_amount, paid_amount, remaining_amount, is_opening_balance, status, notes, customer_id, contact_id, project_id, projects(project_code, project_name)')
-          .order('issue_date', { ascending: false }),
+          .order('issue_date', { ascending: false })),
 
         supabase
           .from('quotations')
           .select('id, quotation_no, issue_date, quotation_date, customer_name, total_amount, grand_total, status, project_id')
           .order('issue_date', { ascending: false }),
 
-        supabase
+        fetchAll(() => supabase
           .from('quotation_items')
-          .select('id, quotation_id, item_id, item_name, description, quantity, unit, unit_price, total_amount, quotations(issue_date, quotation_date, status, customer_name)'),
+          .select('id, quotation_id, item_id, item_name, description, quantity, unit, unit_price, total_amount, quotations(issue_date, quotation_date, status, customer_name)')),
 
-        supabase
+        fetchAll(() => supabase
           .from('accounts_payable')
           .select('id, ap_no, vendor_id, vendor_name, invoice_no, invoice_date, due_date, credit_days, total_debt, paid_amount, remaining_amount, status, payment_method, alert_level, po_id, purchase_orders(po_no, project_id, projects(project_name))')
-          .order('due_date', { ascending: true }),
+          .order('due_date', { ascending: true })),
 
-        supabase
+        fetchAll(() => supabase
           .from('expenses')
           .select('id, expense_no, expense_date, due_date, expense_category, account_code, description, payment_method, payment_source, company_bank_account, advance_payer_name, reimbursement_status, subtotal, vat_amount, wht_amount, total_amount, vendor_tax_invoice_no, is_asset, accounting_status, status, project_id, projects(project_name), vendor_id, contact_id, po_id')
-          .order('expense_date', { ascending: false }),
+          .order('expense_date', { ascending: false })),
 
-        supabase
+        fetchAll(() => supabase
           .from('payment_transactions')
           .select('*')
-          .order('payment_date', { ascending: false }),
+          .order('payment_date', { ascending: false })),
 
         supabase
           .from('projects')

@@ -1,3 +1,4 @@
+import { escHtml } from '../../lib/printElement'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { supabase } from '../../lib/supabase'
 import { fetchUnifiedVendors, buildEntityLookupMap } from '../../lib/contactsSync'
@@ -6,6 +7,9 @@ import { exportToCSV, formatThaiDate, thaiBahtText } from '../../lib/accounting'
 import Pagination from '../../components/Pagination'
 import RowActionMenu from '../../components/common/RowActionMenu'
 import PaymentPreparationFormModal from './PaymentPreparationFormModal'
+import PayPreparationModal from './PayPreparationModal'
+import VoidPreparationModal from './VoidPreparationModal'
+import ApprovePreparationModal from './ApprovePreparationModal'
 import {
   PAY_STATUS_OPTIONS,
   generatePayDocNo,
@@ -24,16 +28,10 @@ import {
   Paperclip,
   FileText,
   AlertTriangle,
+  XCircle,
 } from 'lucide-react'
 
-const escHtml = (val) =>
-  String(val ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-
 export default function PaymentPreparationPage() {
-  const today = new Date().toISOString().slice(0, 10)
   const [payDocs, setPayDocs] = useState([])
   const [unpaidExpenses, setUnpaidExpenses] = useState([])
   const [vendors, setVendors] = useState([])
@@ -48,6 +46,9 @@ export default function PaymentPreparationPage() {
 
   // Create Modal state
   const [showCreateModal, setShowCreateModal] = useState(false)
+  const [payingDoc, setPayingDoc] = useState(null)
+  const [approvingDoc, setApprovingDoc] = useState(null)
+  const [voidingDoc, setVoidingDoc] = useState(null)
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -117,47 +118,7 @@ export default function PaymentPreparationPage() {
     return { totalCount: active.length, pendingAmt, approvedAmt, paidAmt }
   }, [payDocs])
 
-  const handleApprovePay = async (doc) => {
-    const approverName = window.prompt('ระบุชื่อผู้อนุมัติ:', (doc.approvers || [])[0] || 'ผู้อนุมัติ')
-    if (!approverName) return
-    const nextApproved = [...new Set([...(doc.approved_by_list || []), approverName.trim()])]
-    await supabase
-      .from('payment_preparations')
-      .update({ status: 'อนุมัติแล้ว', approved_by_list: nextApproved, updated_at: new Date().toISOString() })
-      .eq('id', doc.id)
-    await loadData()
-  }
 
-  const handleMarkPaid = async (doc) => {
-    if (!window.confirm(`ยืนยันการโอนจ่ายเงินใบเตรียมจ่าย ${doc.pay_no} ยอดสุทธิ ${baht(doc.net_amount)} บาท?`)) return
-    await supabase
-      .from('payment_preparations')
-      .update({ status: 'โอนจ่ายแล้ว', updated_at: new Date().toISOString() })
-      .eq('id', doc.id)
-
-    // Settle linked EXP bills
-    const linkedExpIds = (doc.payment_preparation_items || []).map((it) => it.expense_id).filter(Boolean)
-    if (linkedExpIds.length > 0) {
-      await supabase
-        .from('expenses')
-        .update({ status: 'จ่ายเงินแล้ว', accounting_status: 'อนุมัติแล้ว', updated_at: new Date().toISOString() })
-        .in('id', linkedExpIds)
-    }
-
-    await supabase.from('payment_transactions').insert({
-      transaction_no: `PV-${doc.pay_no}`,
-      document_type: 'PAY',
-      document_id: doc.id,
-      document_no: doc.pay_no,
-      payment_stage: 'full',
-      payment_channel: doc.bank_name || 'โอนเงิน',
-      amount_paid: Number(doc.net_amount || 0),
-      payment_date: today,
-      notes: `จ่ายเงินตามใบเตรียมจ่าย ${doc.pay_no}: ${doc.request_reason || ''}`,
-    })
-
-    await loadData()
-  }
 
   const handleExportExcel = (doc) => {
     const rows = buildBankTransferCsvRows(doc, doc.payment_preparation_items || [])
@@ -399,13 +360,13 @@ export default function PaymentPreparationPage() {
                           label: 'อนุมัติใบเตรียมจ่าย',
                           icon: CheckCircle2,
                           hidden: doc.status !== 'รอดำเนินการ',
-                          onClick: () => handleApprovePay(doc),
+                          onClick: () => setApprovingDoc(doc),
                         },
                         {
                           label: 'ยืนยันโอนจ่ายแล้ว',
                           icon: Send,
                           hidden: doc.status !== 'อนุมัติแล้ว',
-                          onClick: () => handleMarkPaid(doc),
+                          onClick: () => setPayingDoc(doc),
                         },
                         {
                           label: 'ดาวน์โหลด Excel โอนเงิน',
@@ -416,6 +377,13 @@ export default function PaymentPreparationPage() {
                           label: 'พิมพ์ใบเตรียมจ่าย (PDF)',
                           icon: Printer,
                           onClick: () => handlePrintPayVoucher(doc),
+                        },
+                        {
+                          label: 'ยกเลิกใบเตรียมจ่าย',
+                          icon: XCircle,
+                          danger: true,
+                          hidden: doc.status === 'ยกเลิก',
+                          onClick: () => setVoidingDoc(doc),
                         },
                       ]}
                     />
@@ -457,6 +425,30 @@ export default function PaymentPreparationPage() {
           </div>
         )}
       </div>
+
+      {approvingDoc && (
+        <ApprovePreparationModal
+          doc={approvingDoc}
+          onClose={() => setApprovingDoc(null)}
+          onApproved={async () => { setApprovingDoc(null); await loadData() }}
+        />
+      )}
+
+      {voidingDoc && (
+        <VoidPreparationModal
+          doc={voidingDoc}
+          onClose={() => setVoidingDoc(null)}
+          onVoided={async () => { setVoidingDoc(null); await loadData() }}
+        />
+      )}
+
+      {payingDoc && (
+        <PayPreparationModal
+          doc={payingDoc}
+          onClose={() => setPayingDoc(null)}
+          onPaid={async () => { setPayingDoc(null); await loadData() }}
+        />
+      )}
 
       <PaymentPreparationFormModal
         isOpen={showCreateModal}
