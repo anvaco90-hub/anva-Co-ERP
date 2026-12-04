@@ -73,7 +73,7 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
                       {it.description && <div className="text-[11px] text-slate-500 mt-0.5 whitespace-pre-line">{it.description}</div>}
                     </td>
                     <td className="py-2 px-2 text-right tabular-nums">{Number(it.quantity).toLocaleString('th-TH')}</td>
-                    <td className="py-2 px-2">{it.unit}</td>
+                    <td className="py-2 px-2">{it.unit || '-'}</td>
                     <td className="py-2 px-2 text-right tabular-nums">{baht(it.unit_price)}</td>
                     <td className="py-2 px-2 text-right tabular-nums">{Number(it.discount_percent || 0)}</td>
                   </>

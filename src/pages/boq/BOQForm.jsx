@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo, Fragment } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import CustomerSelectField from '../../components/CustomerSelectField'
@@ -206,10 +206,10 @@ export default function BOQForm() {
       .then((list) => setContacts(list ?? []))
       .catch(() => {})
 
-    supabase
+    fetchAll(() => supabase
       .from('inventory_items')
       .select('id, item_code, item_name, unit, avg_unit_cost')
-      .order('item_name')
+      .order('item_name'))
       .then(({ data }) => setCatalog(data ?? []))
 
     if (!id) {
@@ -544,7 +544,7 @@ export default function BOQForm() {
 
       // ลบรายการเดิมแล้วใส่ใหม่
       if (isEdit) {
-        await supabase.from('boq_items').delete().eq('boq_id', boqId)
+        await supabase.from('boq_items').delete().eq('boq_id', boqId).throwOnError()
       }
 
       const itemRows = []

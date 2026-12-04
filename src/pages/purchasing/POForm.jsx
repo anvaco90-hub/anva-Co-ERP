@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom'
 import { Upload, FileText, CheckCircle2, Eye, Truck, Building2, Store, Receipt, Package, ArrowLeft, ExternalLink } from 'lucide-react'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
+import { toast } from '../../lib/toast'
 import {
   fetchUnifiedCustomers,
   fetchUnifiedVendors,
@@ -162,7 +163,7 @@ export default function POForm() {
       Promise.all([
         supabase.from('quotations').select('*, projects(id, project_code, project_name)').eq('id', qId).single(),
         supabase.from('quotation_items').select('*').eq('quotation_id', qId),
-        supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost'),
+        fetchAll(() => supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost')),
       ]).then(async ([qRes, itemsRes, invRes]) => {
         const qt = qRes.data
         const qItems = itemsRes.data || []
@@ -604,6 +605,14 @@ export default function POForm() {
         setUploadingQuotation(false)
       }
 
+      // balances only: posted JVs / payments stay untouched, the shortfall is paid later with its own JV
+      const paidSoFar = Number(po?.deposit_paid_amount || 0)
+      const rawRemaining = Math.round((netAmount - paidSoFar) * 100) / 100
+      const hadPayment = Boolean(id) && paidSoFar > 0 && ['ชำระครบแล้ว', 'จ่ายมัดจำแล้ว'].includes(po?.payment_status)
+      const poPayStatusAfterEdit = hadPayment
+        ? (rawRemaining > 0.05 ? 'จ่ายมัดจำแล้ว' : 'ชำระครบแล้ว')
+        : sendToAccounting ? 'รอชำระเงิน' : (po?.payment_status || 'รอชำระเงิน')
+
       const extraFields = {
         buyer_name: buyerName,
         payment_type: paymentType,
@@ -612,7 +621,9 @@ export default function POForm() {
         deposit_amount: calcDepositAmount,
         remaining_amount: Math.max(0, Math.round((netAmount - Number(po?.deposit_paid_amount || 0)) * 100) / 100),
         payment_channel_requested: paymentChannelRequested,
-        payment_status: sendToAccounting ? 'รอชำระเงิน' : (po?.payment_status || 'รอชำระเงิน'),
+        // keep the existing status on edit (forcing 'รอชำระเงิน' reopened paid POs), but a paid PO whose new total
+        // exceeds what was paid goes back to partial so the difference is payable through the normal payment flow
+        payment_status: poPayStatusAfterEdit,
         quotation_id: salesQuotationId || null,
         sales_quotation_no: salesQuotationNo || null,
         quotation_no: quotationNo || null,
@@ -685,16 +696,19 @@ export default function POForm() {
           if (updErr) throw updErr
           updateSuccess = true
         } catch (rpcErr) {
-          console.warn('RPC update_purchase_order error, falling back to direct table update:', rpcErr)
+          // fall back only when the RPC is missing; a business error (e.g. qty below received) must reach the user, not hit the FK on delete
+          const rpcMissing = rpcErr?.code === 'PGRST202' || /Could not find the function/i.test(rpcErr?.message || '')
+          if (!rpcMissing) throw rpcErr
+          console.warn('RPC update_purchase_order missing, falling back to direct table update:', rpcErr)
           // Fallback อัปเดตรายการตรง
           await supabase.from('purchase_orders').update({
             vendor_id: finalVendorId,
             project_id: finalProjectId || pr?.project_id || null,
             total_amount: subtotal,
             grand_total: grandTotal,
-          }).eq('id', id)
+          }).eq('id', id).throwOnError()
 
-          await supabase.from('purchase_order_items').delete().eq('po_id', id)
+          await supabase.from('purchase_order_items').delete().eq('po_id', id).throwOnError()
           const baseItems = p_items.map((it) => ({
             po_id: id,
             item_id: it.item_id || null,
@@ -718,6 +732,40 @@ export default function POForm() {
           }
         }
         await applyExtraFields(id)
+        if (hadPayment) {
+          // The goods-receipt flow keeps ONE AP row per PO (earliest by created_at, see post_goods_receipt_accounting_and_ap)
+          // and its debt is the value received so far. Touch only that row, scaled by the received share of the new total.
+          // RLS: accounting roles only, others are skipped.
+          const receivedValue = items.reduce((s, it) => s + Math.min(Number(it.received) || 0, Number(it.quantity) || 0) * (Number(it.price ?? it.unit_price) || 0), 0)
+          const receivedShare = subtotal > 0 ? Math.min(1, receivedValue / subtotal) : 0
+          const apDebt = Math.round(netAmount * receivedShare * 100) / 100
+          if (apDebt > 0) {
+            const { data: apRow, error: apFindErr } = await supabase
+              .from('accounts_payable')
+              .select('id')
+              .eq('po_id', id)
+              .order('created_at', { ascending: true })
+              .limit(1)
+              .maybeSingle()
+            if (apFindErr) console.warn('AP sync skipped:', apFindErr.message)
+            else if (apRow) {
+              const apRemaining = Math.max(0, Math.round((apDebt - paidSoFar) * 100) / 100)
+              const { error: apErr } = await supabase
+                .from('accounts_payable')
+                .update({
+                  total_debt: apDebt,
+                  paid_amount: paidSoFar,
+                  remaining_amount: apRemaining,
+                  status: apRemaining <= 0.05 ? 'paid' : 'partial',
+                  updated_at: new Date().toISOString(),
+                })
+                .eq('id', apRow.id)
+              if (apErr) console.warn('AP sync skipped:', apErr.message)
+            }
+          }
+          if (rawRemaining > 0.05) toast(`ยอดใบสั่งซื้อเพิ่มขึ้น: ค้างจ่ายเพิ่ม ${rawRemaining.toLocaleString('th-TH', { minimumFractionDigits: 2 })} บาท สถานะเปลี่ยนเป็น "จ่ายมัดจำแล้ว"`, 'info')
+          else if (rawRemaining < -0.05) toast(`ยอดใบสั่งซื้อลดลง: จ่ายเกินไป ${Math.abs(rawRemaining).toLocaleString('th-TH', { minimumFractionDigits: 2 })} บาท ต้องขอคืนจากผู้ขายและบันทึกบัญชีเอง`, 'error')
+        }
         navigate(`/purchasing/po/${id}`)
       } else {
         const isDirectPo = !selectedPrId || selectedPrId === 'DIRECT_PO'
@@ -792,7 +840,7 @@ export default function POForm() {
 
             // อัปเดตสถานะ PR เป็น ordered ถ้ามี PR ผูกไว้
             if (actualPrId) {
-              await supabase.from('purchase_requisitions').update({ status: 'ordered', updated_at: new Date().toISOString() }).eq('id', actualPrId)
+              await supabase.from('purchase_requisitions').update({ status: 'ordered', updated_at: new Date().toISOString() }).eq('id', actualPrId).throwOnError()
             }
           }
         }
@@ -1780,6 +1828,11 @@ export default function POForm() {
           </div>
         </section>
 
+        {id && po?.payment_status === 'ชำระครบแล้ว' && (
+          <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            ใบสั่งซื้อนี้ชำระเงินครบแล้ว: ถ้าแก้ยอด ระบบจะปรับยอดคงค้างของ PO และเจ้าหนี้ (AP) ตามสัดส่วนที่รับของแล้ว แต่ไม่แก้ใบสำคัญรายวัน (JV) และรายการจ่ายเงินที่บันทึกไปแล้ว ยอดเพิ่ม = ค้างจ่ายเพิ่ม (สถานะกลับเป็นจ่ายมัดจำแล้ว) ยอดลด = จ่ายเกิน ต้องขอคืนเอง
+          </p>
+        )}
         {hasReceived && (
           <p className="text-xs text-slate-500">
             * รายการที่ตรวจรับของเข้าสโตร์แล้ว แก้ได้เฉพาะจำนวน (ห้ามต่ำกว่าที่รับแล้ว) เพื่อให้สต็อกถูกต้อง

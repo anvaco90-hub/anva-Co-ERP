@@ -1,3 +1,5 @@
+import { toast } from '../../lib/toast'
+import { confirmDanger } from '../../lib/confirmDialog'
 import { escHtml } from '../../lib/printElement'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom'
@@ -319,7 +321,7 @@ export default function ExpensesPage() {
       loadData()
     } catch (err) {
       console.error('Error reimbursing expense:', err)
-      alert(err.message || 'บันทึกการคืนเงินไม่สำเร็จ')
+      toast(err.message || 'บันทึกการคืนเงินไม่สำเร็จ')
     } finally {
       setReimbursing(false)
     }
@@ -583,7 +585,7 @@ export default function ExpensesPage() {
 
   const handleBulkCancel = async () => {
     if (selectedIds.length === 0) return
-    if (!window.confirm(`ยืนยันยกเลิกรายการที่เลือกจำนวน ${selectedIds.length} รายการ?`)) return
+    if (!await confirmDanger(`ยืนยันยกเลิกรายการที่เลือกจำนวน ${selectedIds.length} รายการ?`)) return
     setBulkBusy(true)
     try {
       await supabase
@@ -639,7 +641,7 @@ export default function ExpensesPage() {
       setShowImportModal(false)
       await loadData()
     } catch (err) {
-      alert(err.message || 'นำเข้าข้อมูลไม่สำเร็จ')
+      toast(err.message || 'นำเข้าข้อมูลไม่สำเร็จ')
     } finally {
       setImporting(false)
     }
@@ -1187,7 +1189,7 @@ export default function ExpensesPage() {
                                 .eq('document_type', 'EXP')
                                 .eq('document_id', row.id)
                                 .or('status.is.null,status.neq.cancelled')
-                              if (payErr) return alert(payErr.message)
+                              if (payErr) return toast(payErr.message)
                               setPayTarget({ row, whtPaid: (pays || []).reduce((t, x) => t + (Number(x.wht_amount) || 0), 0) })
                             }}
                             className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-emerald-50 hover:text-emerald-600 hover:border-emerald-200 transition cursor-pointer"

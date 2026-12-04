@@ -1,3 +1,5 @@
+import { toast } from '../../lib/toast'
+import { confirmDialog, confirmDanger } from '../../lib/confirmDialog'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { supabase } from '../../lib/supabase'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
@@ -338,7 +340,7 @@ export default function AssetManagementPage() {
       resetAssetForm()
       await loadData()
     } catch (err) {
-      alert(err.message || 'บันทึกสินทรัพย์ไม่สำเร็จ')
+      toast(err.message || 'บันทึกสินทรัพย์ไม่สำเร็จ')
     } finally {
       setSavingAsset(false)
     }
@@ -404,7 +406,8 @@ export default function AssetManagementPage() {
       accum_depr_account_code: catAccumAcc,
     }
     if (editingCatId && !String(editingCatId).startsWith('cat-') && !String(editingCatId).startsWith('local-')) {
-      await supabase.from('asset_categories').update(row).eq('id', editingCatId)
+      const { error: catErr } = await supabase.from('asset_categories').update(row).eq('id', editingCatId)
+      if (catErr) { toast(`บันทึกหมวดสินทรัพย์ไม่สำเร็จ: ${catErr.message}`); return }
       setCategories((prev) => prev.map((c) => (c.id === editingCatId ? { ...c, ...row } : c)))
     } else if (editingCatId) {
       setCategories((prev) => prev.map((c) => (c.id === editingCatId ? { ...c, ...row } : c)))
@@ -500,14 +503,14 @@ export default function AssetManagementPage() {
 
   const handlePostDepreciationGL = async () => {
     if (isPeriodLocked) {
-      alert(`ช่วงเวลา ${periodStart} ถึง ${periodEnd} มีการบันทึกบัญชีค่าเสื่อมราคาไปแล้ว (กรุณายกเลิกงวดเดิมในแท็บประวัติก่อนหากต้องการคำนวณใหม่)`)
+      toast(`ช่วงเวลา ${periodStart} ถึง ${periodEnd} มีการบันทึกบัญชีค่าเสื่อมราคาไปแล้ว (กรุณายกเลิกงวดเดิมในแท็บประวัติก่อนหากต้องการคำนวณใหม่)`)
       return
     }
     if (deprTotals.periodDepr <= 0) {
-      alert('ไม่มียอดค่าเสื่อมราคาสำหรับช่วงเวลาที่เลือก')
+      toast('ไม่มียอดค่าเสื่อมราคาสำหรับช่วงเวลาที่เลือก')
       return
     }
-    if (!window.confirm(`ยืนยันบันทึกบัญชีค่าเสื่อมราคาประจำงวด ${periodStart} ถึง ${periodEnd} ยอดรวม ${baht(deprTotals.periodDepr)} บาท?`)) {
+    if (!await confirmDialog(`ยืนยันบันทึกบัญชีค่าเสื่อมราคาประจำงวด ${periodStart} ถึง ${periodEnd} ยอดรวม ${baht(deprTotals.periodDepr)} บาท?`)) {
       return
     }
     setPostingDepr(true)
@@ -536,26 +539,37 @@ export default function AssetManagementPage() {
 
       if (jvErr) throw jvErr
 
-      if (jvRow?.id && coaMap['5240-01'] && coaMap['1590-01']) {
-        await supabase.from('journal_entry_lines').insert([
-          {
-            journal_entry_id: jvRow.id,
-            account_id: coaMap['5240-01'],
-            debit: totalDepr,
-            credit: 0,
-            line_description: `ค่าเสื่อมราคาสินทรัพย์ (${depreciationRows.length} รายการ)`,
-          },
-          {
-            journal_entry_id: jvRow.id,
-            account_id: coaMap['1590-01'],
-            debit: 0,
-            credit: totalDepr,
-            line_description: `ค่าเสื่อมราคาสะสม (${periodStart} - ${periodEnd})`,
-          },
-        ])
+      const rollbackDeprJv = async () => {
+        if (!jvRow?.id) return
+        await supabase.from('journal_entry_lines').delete().eq('journal_entry_id', jvRow.id)
+        await supabase.from('journal_entries').delete().eq('id', jvRow.id)
+      }
+      if (!jvRow?.id || !coaMap['5240-01'] || !coaMap['1590-01']) {
+        await rollbackDeprJv()
+        throw new Error('ไม่พบผังบัญชี 5240-01 / 1590-01 จึงยกเลิกการบันทึกค่าเสื่อมราคา')
+      }
+      const { error: linesErr } = await supabase.from('journal_entry_lines').insert([
+        {
+          journal_entry_id: jvRow.id,
+          account_id: coaMap['5240-01'],
+          debit: totalDepr,
+          credit: 0,
+          line_description: `ค่าเสื่อมราคาสินทรัพย์ (${depreciationRows.length} รายการ)`,
+        },
+        {
+          journal_entry_id: jvRow.id,
+          account_id: coaMap['1590-01'],
+          debit: 0,
+          credit: totalDepr,
+          line_description: `ค่าเสื่อมราคาสะสม (${periodStart} - ${periodEnd})`,
+        },
+      ])
+      if (linesErr) {
+        await rollbackDeprJv()
+        throw linesErr
       }
 
-      await supabase
+      const { error: postErr } = await supabase
         .from('asset_depreciation_postings')
         .insert({
           posting_no: jvNo,
@@ -566,12 +580,15 @@ export default function AssetManagementPage() {
           journal_entry_id: jvRow?.id || null,
           status: 'posted',
         })
-        .then(() => {})
+      if (postErr) {
+        await rollbackDeprJv()
+        throw postErr
+      }
 
       setPostingMsg(`บันทึกบัญชีค่าเสื่อมราคาเลขที่ ${jvNo} ยอด ${baht(totalDepr)} บาท ลงสมุดรายวันเรียบร้อยแล้ว`)
       await loadData()
     } catch (err) {
-      alert(err.message || 'บันทึกบัญชีค่าเสื่อมราคาไม่สำเร็จ')
+      toast(err.message || 'บันทึกบัญชีค่าเสื่อมราคาไม่สำเร็จ')
     } finally {
       setPostingDepr(false)
     }
@@ -922,7 +939,8 @@ export default function AssetManagementPage() {
                                 warning: true,
                                 hidden: a.status === 'disposed',
                                 onClick: async () => {
-                                  await supabase.from('company_assets').update({ status: 'disposed' }).eq('id', a.id)
+                                  const { error: dispErr } = await supabase.from('company_assets').update({ status: 'disposed' }).eq('id', a.id)
+                                  if (dispErr) { toast(`จำหน่ายสินทรัพย์ไม่สำเร็จ: ${dispErr.message}`); return }
                                   await loadData()
                                 },
                               },
@@ -931,8 +949,9 @@ export default function AssetManagementPage() {
                                 icon: Trash2,
                                 danger: true,
                                 onClick: async () => {
-                                  if (!window.confirm(`ยืนยันลบสินทรัพย์ ${a.asset_code}?`)) return
-                                  await supabase.from('company_assets').delete().eq('id', a.id)
+                                  if (!await confirmDanger(`ยืนยันลบสินทรัพย์ ${a.asset_code}?`)) return
+                                  const { error: delErr } = await supabase.from('company_assets').delete().eq('id', a.id)
+                                  if (delErr) { toast(`ลบสินทรัพย์ไม่สำเร็จ: ${delErr.message}`); return }
                                   await loadData()
                                 },
                               },
@@ -1195,8 +1214,9 @@ export default function AssetManagementPage() {
                             <button
                               type="button"
                               onClick={async () => {
-                                if (!window.confirm(`ยืนยันยกเลิกงวด ${p.posting_no} เพื่อปลดล็อกช่วงเวลา?`)) return
-                                await supabase.from('asset_depreciation_postings').update({ status: 'cancelled' }).eq('id', p.id)
+                                if (!await confirmDanger(`ยืนยันยกเลิกงวด ${p.posting_no} เพื่อปลดล็อกช่วงเวลา?`)) return
+                                const { error: cancelErr } = await supabase.from('asset_depreciation_postings').update({ status: 'cancelled' }).eq('id', p.id)
+                                if (cancelErr) { toast(`ยกเลิกงวดไม่สำเร็จ: ${cancelErr.message}`); return }
                                 await loadData()
                               }}
                               className="rounded-lg border border-rose-200 px-2.5 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer"

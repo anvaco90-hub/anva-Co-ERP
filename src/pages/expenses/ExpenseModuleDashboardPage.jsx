@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo, useCallback } from 'react'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import ExpenseDashboardSection from '../../components/dashboard/ExpenseDashboardSection'
 import { RefreshCw, Calendar } from 'lucide-react'
 
@@ -18,14 +18,14 @@ export default function ExpenseModuleDashboardPage() {
     setLoading(true)
     try {
       const [expRes, apRes, taxRes, prjRes] = await Promise.all([
-        supabase
+        fetchAll(() => supabase
           .from('expenses')
           .select('*, projects(project_name)')
-          .order('expense_date', { ascending: false }),
-        supabase
+          .order('expense_date', { ascending: false })),
+        fetchAll(() => supabase
           .from('accounts_payable')
           .select('*, purchase_orders(po_no, project_id, projects(project_name))')
-          .order('due_date', { ascending: true }),
+          .order('due_date', { ascending: true })),
         supabase
           .from('tax_records')
           .select('*')

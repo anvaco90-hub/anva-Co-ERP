@@ -1,3 +1,4 @@
+import { confirmDanger } from '../../lib/confirmDialog'
 import { useCallback, useEffect, useState, useMemo } from "react";
 import { Link, useParams } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
@@ -532,7 +533,7 @@ export default function ProjectDetail() {
 
   // Handle removing item
   const handleRemoveItem = async (itemId) => {
-    if (!confirm("ยืนยันการลบรายการอุปกรณ์/งบประมาณนี้?")) return;
+    if (!await confirmDanger("ยืนยันการลบรายการอุปกรณ์/งบประมาณนี้?")) return;
     setActionError("");
     try {
       if (!isSimulation) {

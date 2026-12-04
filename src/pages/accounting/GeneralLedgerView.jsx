@@ -1,6 +1,6 @@
 import { useState, useEffect, Fragment } from 'react'
 import { X } from 'lucide-react'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
 import SearchableSelect from '../../components/SearchableSelect'
 import SourceItemsBreakdown from '../../components/accounting/SourceItemsBreakdown'
@@ -21,7 +21,7 @@ export default function GeneralLedgerView() {
     setLoading(true)
     try {
       const [jvRes, coaRes] = await Promise.all([
-        supabase
+        fetchAll(() => supabase
           .from('journal_entries')
           .select(`
             *,
@@ -33,7 +33,7 @@ export default function GeneralLedgerView() {
           `)
           .order('entry_date', { ascending: false })
           .order('created_at', { ascending: false })
-          .order('entry_no', { ascending: false }),
+          .order('entry_no', { ascending: false })),
         supabase
           .from('chart_of_accounts')
           .select('*')

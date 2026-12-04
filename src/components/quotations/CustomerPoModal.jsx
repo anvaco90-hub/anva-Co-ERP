@@ -1,8 +1,11 @@
+import { toast } from '../../lib/toast'
 import { useState, useEffect, useMemo } from 'react'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { uploadQuotationFile, openFile } from '../../lib/files'
 import { isQuotationDirectApproval, resolveCustomerApprovalRef } from '../../lib/salesFlowUtils'
 import { buildIssuableStockLines, executeQuotationDirectStockIssue } from '../../lib/quotationStockCheck'
+import { useAuth } from '../../context/AuthContext'
+import { canIssueStock } from '../../lib/store'
 import { X, Check, Upload, FileText, FileCheck2, PackageCheck } from 'lucide-react'
 
 export default function CustomerPoModal({
@@ -28,7 +31,10 @@ export default function CustomerPoModal({
   )
   const [customerSignerName, setCustomerSignerName] = useState(quotation.customer_signer_name || '')
   const [customerPoFileUrl, setCustomerPoFileUrl] = useState(quotation.customer_po_file_url || '')
-  const [autoDeductStock, setAutoDeductStock] = useState(true)
+  // confirm_stock_issue ตรวจ role ในฐานข้อมูล (migration 071) จึงเสนอตัดสต็อกเฉพาะ role ที่เบิกได้
+  const { profile } = useAuth()
+  const userCanIssueStock = canIssueStock(profile?.role)
+  const [autoDeductStock, setAutoDeductStock] = useState(userCanIssueStock)
   const [busy, setBusy] = useState(false)
   const [uploading, setUploading] = useState(false)
 
@@ -42,7 +48,7 @@ export default function CustomerPoModal({
     if (!itemsProp || !inventoryItemsProp) {
       Promise.all([
         supabase.from('quotation_items').select('*').eq('quotation_id', quotation.id),
-        supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost'),
+        fetchAll(() => supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost')),
       ]).then(([qiRes, invRes]) => {
         if (!active) return
         if (qiRes.data) setItems(qiRes.data)
@@ -88,7 +94,7 @@ export default function CustomerPoModal({
       }
       setCustomerPoFileUrl(url)
     } catch {
-      alert('อัปโหลดไฟล์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง')
+      toast('อัปโหลดไฟล์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง')
     } finally {
       setUploading(false)
     }
@@ -97,7 +103,7 @@ export default function CustomerPoModal({
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (!resolvedRefNo) {
-      alert('กรุณาระบุเลขที่ใบสั่งซื้อของลูกค้า (หรือสลับเป็นอ้างอิงเลขที่ใบเสนอราคา)')
+      toast('กรุณาระบุเลขที่ใบสั่งซื้อของลูกค้า (หรือสลับเป็นอ้างอิงเลขที่ใบเสนอราคา)')
       return
     }
 
@@ -119,7 +125,7 @@ export default function CustomerPoModal({
       // BLs are created per installment from the quotation page, never on approval
 
       let stockMsg = ''
-      if (autoDeductStock && issuableLines.length > 0) {
+      if (userCanIssueStock && autoDeductStock && issuableLines.length > 0) {
         try {
           const stockRes = await executeQuotationDirectStockIssue({
             quotation: updatedQt,
@@ -139,7 +145,7 @@ export default function CustomerPoModal({
       if (onSuccess) await onSuccess(updatedQt, stockMsg)
       onClose()
     } catch (err) {
-      alert('บันทึกไม่สำเร็จ: ' + err.message)
+      toast('บันทึกไม่สำเร็จ: ' + err.message)
     } finally {
       setBusy(false)
     }
@@ -318,7 +324,7 @@ export default function CustomerPoModal({
           </div>
 
           {/* ตัวเลือกเบิกจ่ายตัดสต็อกในสโตร์ทันที (Auto Stock-Out) */}
-          {issuableLines.length > 0 && (
+          {userCanIssueStock && issuableLines.length > 0 && (
             <label className="flex items-start gap-2 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/40 p-3 text-xs text-emerald-950 dark:text-emerald-200 cursor-pointer">
               <input
                 type="checkbox"

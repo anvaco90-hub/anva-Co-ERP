@@ -16,10 +16,10 @@ import { buildExpenseFromPo, createExpense, fetchExpense, fetchPoExpense, update
 import { supabase } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
 import { round2 } from '../../lib/tax'
+import { localToday } from '../../lib/dates'
 
 const BASE = '/accounting/expenses'
 const MAX_FILES = 10
-const today = () => new Date().toLocaleDateString('sv-SE') // local YYYY-MM-DD
 const initcap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : s)
 // same rule as expense_save_items (058): coalesce(account_category, initcap(account_type)) in (Expense, Asset)
 const isExpenseAccount = (a) => a.is_active !== false && ['Expense', 'Asset'].includes(a.account_category ?? initcap(a.account_type))
@@ -90,7 +90,7 @@ export default function ExpenseFormPage() {
   const isEdit = Boolean(id)
 
   const [form, setForm] = useState({
-    expenseDate: today(),
+    expenseDate: localToday(),
     dueDate: '',
     vendorPick: '', // unified vendor id chosen in this session
     vendorNew: '', // typed vendor name not in the register; created on save
@@ -165,7 +165,7 @@ export default function ExpenseFormPage() {
         setPoId(e.po_id || null)
         setForm((f) => ({
           ...f,
-          expenseDate: e.expense_date || today(),
+          expenseDate: e.expense_date || localToday(),
           dueDate: e.due_date || '',
           vendorId: e.vendor_id || null,
           contactId: e.contact_id || null,

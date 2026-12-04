@@ -1,3 +1,5 @@
+import { toast } from '../../lib/toast'
+import { confirmDanger } from '../../lib/confirmDialog'
 import { Fragment, useCallback, useEffect, useState, useMemo } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
@@ -162,7 +164,7 @@ export default function PurchasingHub() {
     }
     const dataToExport = activeTab === 'po' ? filteredPos : filteredPrs
     if (dataToExport.length === 0) {
-      alert('ไม่มีข้อมูลสำหรับส่งออก')
+      toast('ไม่มีข้อมูลสำหรับส่งออก')
       return
     }
     let csv = '\uFEFF'
@@ -335,17 +337,17 @@ export default function PurchasingHub() {
   const handleDeletePr = async (prToDelete) => {
     const linked = poByPrId[prToDelete.id] || []
     if (linked.length > 0) {
-      alert(`ไม่สามารถลบใบขอซื้อ ${prToDelete.pr_no} ได้ เนื่องจากมีใบสั่งซื้อ (PO) อ้างอิงอยู่ (${linked.map((p) => p.po_no).join(', ')})`)
+      toast(`ไม่สามารถลบใบขอซื้อ ${prToDelete.pr_no} ได้ เนื่องจากมีใบสั่งซื้อ (PO) อ้างอิงอยู่ (${linked.map((p) => p.po_no).join(', ')})`)
       return
     }
-    if (!confirm(`ยืนยันการลบใบขอซื้อ ${prToDelete.pr_no}? รายการขอซื้อจะถูกลบออกจากระบบ`)) return
+    if (!await confirmDanger(`ยืนยันการลบใบขอซื้อ ${prToDelete.pr_no}? รายการขอซื้อจะถูกลบออกจากระบบ`)) return
     try {
       const { error } = await supabase.from('purchase_requisitions').delete().eq('id', prToDelete.id)
       if (error) throw error
       setPrs((prev) => prev.filter((p) => p.id !== prToDelete.id))
       setActiveDropdown(null)
     } catch (err) {
-      alert('ไม่สามารถลบใบขอซื้อได้: ' + (err.message || 'โปรดตรวจสอบสิทธิ์'))
+      toast('ไม่สามารถลบใบขอซื้อได้: ' + (err.message || 'โปรดตรวจสอบสิทธิ์'))
     }
   }
 
@@ -444,7 +446,7 @@ export default function PurchasingHub() {
 
   // ฟังก์ชันลบ PO
   const handleDeletePo = async (poToDelete) => {
-    if (!confirm(`ยืนยันการลบใบสั่งซื้อ ${poToDelete.po_no}? ข้อมูลและรายการวัสดุจะถูกลบออกจากระบบ`)) return
+    if (!await confirmDanger(`ยืนยันการลบใบสั่งซื้อ ${poToDelete.po_no}? ข้อมูลและรายการวัสดุจะถูกลบออกจากระบบ`)) return
     try {
       const { error: rpcErr } = await supabase.rpc('delete_purchase_order', {
         p_po_id: poToDelete.id,
@@ -458,14 +460,14 @@ export default function PurchasingHub() {
       setPos((prev) => prev.filter((p) => p.id !== poToDelete.id))
       setActiveDropdown(null)
     } catch (err) {
-      alert('ไม่สามารถลบใบสั่งซื้อได้: ' + (err.message || 'โปรดตรวจสอบสิทธิ์หรือรายการตรวจรับของ'))
+      toast('ไม่สามารถลบใบสั่งซื้อได้: ' + (err.message || 'โปรดตรวจสอบสิทธิ์หรือรายการตรวจรับของ'))
     }
   }
 
   // ฟังก์ชันยกเลิก PO จากหน้ารายการ
   const handleConfirmCancelPoList = async () => {
     if (!poToCancel || !cancelListReason.trim()) {
-      alert('กรุณาระบุเหตุผลในการยกเลิกใบสั่งซื้อ')
+      toast('กรุณาระบุเหตุผลในการยกเลิกใบสั่งซื้อ')
       return
     }
     setCancellingList(true)
@@ -487,14 +489,14 @@ export default function PurchasingHub() {
           await supabase.from('purchase_requisitions').update({
             status: 'approved',
             updated_at: new Date().toISOString(),
-          }).eq('id', poToCancel.pr_id)
+          }).eq('id', poToCancel.pr_id).throwOnError()
         }
       }
       setPoToCancel(null)
       setCancelListReason('')
       loadData()
     } catch (err) {
-      alert('ยกเลิกใบสั่งซื้อไม่สำเร็จ: ' + (err.message || 'เกิดข้อผิดพลาด'))
+      toast('ยกเลิกใบสั่งซื้อไม่สำเร็จ: ' + (err.message || 'เกิดข้อผิดพลาด'))
     } finally {
       setCancellingList(false)
     }
@@ -896,7 +898,7 @@ export default function PurchasingHub() {
         >
           <div className="text-xs font-semibold text-sky-700 dark:text-sky-400">ใบขอซื้อ (PR)</div>
           <div className="mt-1 text-2xl font-bold font-mono text-sky-700 dark:text-sky-400 tabular-nums">
-            {prs.length} <span className="text-xs font-normal text-slate-400">รายการ</span>
+            {loading ? '–' : prs.length} <span className="text-xs font-normal text-slate-400">รายการ</span>
           </div>
         </button>
 
@@ -912,7 +914,7 @@ export default function PurchasingHub() {
         >
           <div className="text-xs font-semibold text-amber-700 dark:text-amber-400">ใบสั่งซื้อ (PO)</div>
           <div className="mt-1 text-2xl font-bold font-mono text-amber-700 dark:text-amber-400 tabular-nums">
-            {pos.length} <span className="text-xs font-normal text-slate-400">รายการ</span>
+            {loading ? '–' : pos.length} <span className="text-xs font-normal text-slate-400">รายการ</span>
           </div>
         </button>
 
@@ -928,7 +930,7 @@ export default function PurchasingHub() {
         >
           <div className="text-xs font-semibold text-rose-700 dark:text-rose-400">รอตรวจรับเข้าสโตร์</div>
           <div className="mt-1 text-2xl font-bold font-mono text-rose-700 dark:text-rose-400 tabular-nums">
-            {pendingReceipts.length} <span className="text-xs font-normal text-slate-400">ใบ</span>
+            {loading ? '–' : pendingReceipts.length} <span className="text-xs font-normal text-slate-400">ใบ</span>
           </div>
         </button>
 
@@ -944,7 +946,7 @@ export default function PurchasingHub() {
         >
           <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">วงจรเอกสารครบ</div>
           <div className="mt-1 text-2xl font-bold font-mono text-emerald-700 dark:text-emerald-400 tabular-nums">
-            {completedPos.length} <span className="text-xs font-normal text-slate-400">ปิดงาน</span>
+            {loading ? '–' : completedPos.length} <span className="text-xs font-normal text-slate-400">ปิดงาน</span>
           </div>
         </button>
       </div>

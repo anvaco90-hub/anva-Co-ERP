@@ -1,3 +1,5 @@
+import { toast } from '../../lib/toast'
+import { confirmDanger } from '../../lib/confirmDialog'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
@@ -104,7 +106,7 @@ export default function PRDetail() {
   }, [id])
 
   async function remove() {
-    if (!confirm('ยืนยันลบใบขอซื้อนี้? (ข้อมูลจะถูกจัดเก็บเข้าบันทึกประวัติ)')) return
+    if (!await confirmDanger('ยืนยันลบใบขอซื้อนี้? (ข้อมูลจะถูกจัดเก็บเข้าบันทึกประวัติ)')) return
     setDeleting(true)
     try {
       const { error: rpcErr } = await supabase.rpc('delete_purchase_requisition', {
@@ -117,7 +119,7 @@ export default function PRDetail() {
       }
       navigate('/purchasing?tab=pr')
     } catch (err) {
-      alert('ไม่สามารถลบใบขอซื้อได้: ' + (err.message || err))
+      toast('ไม่สามารถลบใบขอซื้อได้: ' + (err.message || err))
     } finally {
       setDeleting(false)
     }

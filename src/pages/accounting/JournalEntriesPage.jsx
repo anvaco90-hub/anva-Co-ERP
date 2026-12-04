@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, Fragment } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { formatBaht, formatThaiDate, thaiBahtText, getThaiDigitScale } from '../../lib/accounting'
 import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
@@ -40,7 +40,7 @@ export default function JournalEntriesPage() {
     setLoading(true)
     try {
       const [jvRes, coaRes, prjRes, cntRes] = await Promise.all([
-        supabase
+        fetchAll(() => supabase
           .from('journal_entries')
           .select(`
             *,
@@ -52,7 +52,7 @@ export default function JournalEntriesPage() {
           `)
           .order('entry_date', { ascending: false })
           .order('created_at', { ascending: false })
-          .order('entry_no', { ascending: false }),
+          .order('entry_no', { ascending: false })),
         supabase.from('chart_of_accounts').select('*').eq('is_active', true).order('account_code'),
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
         supabase.from('contacts').select('id, company_name, contact_type').order('company_name'),
@@ -149,7 +149,9 @@ export default function JournalEntriesPage() {
   // Calculations for summary stats
   const totalApproved = dateScopedEntries.filter((e) => e.accounting_status === 'อนุมัติแล้ว').length
   const totalPending = dateScopedEntries.filter((e) => e.accounting_status === 'รอดำเนินการ').length
+  // cancelled JVs keep their lines for history but must not count toward the debit total
   const grandDebit = filteredEntries.reduce((sum, e) => {
+    if (e.accounting_status === 'ยกเลิก') return sum
     const lines = e.journal_entry_lines || []
     return sum + lines.reduce((s, l) => s + Number(l.debit || 0), 0)
   }, 0)
@@ -314,7 +316,7 @@ export default function JournalEntriesPage() {
                 <th className="px-3 py-2.5 whitespace-nowrap">เอกสารอ้างอิง</th>
                 <th className="px-3 py-2.5 whitespace-nowrap">โครงการ (Cost Center)</th>
                 <th className="px-3 py-2.5 min-w-[180px]">คำอธิบายรายการ</th>
-                <th className="px-3 py-2.5 text-right whitespace-nowrap">เดบิต (Dr.)</th>
+                <th className="px-3 py-2.5 text-right whitespace-nowrap" title="ผลรวมเดบิตทุกบรรทัดของ JV (เท่ากับผลรวมเครดิตเมื่อสมดุล) ไม่ใช่ยอดของเอกสารต้นทาง เช่น JV ที่มีหลายบรรทัดเดบิตจะสูงกว่ายอด INV">เดบิต (Dr.)</th>
                 <th className="px-3 py-2.5 text-right whitespace-nowrap">เครดิต (Cr.)</th>
                 <th className="px-3 py-2.5 text-center whitespace-nowrap">สถานะบัญชี</th>
                 <th className="px-3 py-2.5 text-center whitespace-nowrap">จัดการ</th>
@@ -341,6 +343,7 @@ export default function JournalEntriesPage() {
                   const isBalanced = Math.abs(totalDr - totalCr) < 0.01 && totalDr > 0
                   const isExpanded = expandedId === entry.id
                   const isApproved = entry.accounting_status === 'อนุมัติแล้ว'
+                  const isCancelled = entry.accounting_status === 'ยกเลิก'
 
                   // Extract reference doc from description or reference_id if available
                   const refDocDisplay = entry.reference_type === 'MANUAL'
@@ -409,6 +412,10 @@ export default function JournalEntriesPage() {
                             <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 text-[10px] px-2.5 py-0.5 rounded-full font-bold">
                               <Lock className="h-3 w-3" /> อนุมัติแล้ว
                             </span>
+                          ) : isCancelled ? (
+                            <span className="inline-flex items-center gap-1 bg-rose-100 text-rose-800 text-[10px] px-2.5 py-0.5 rounded-full font-bold">
+                              ยกเลิก
+                            </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-800 text-[10px] px-2.5 py-0.5 rounded-full font-bold">
                               <AlertCircle className="h-3 w-3" /> รอดำเนินการ
@@ -439,7 +446,7 @@ export default function JournalEntriesPage() {
                             >
                               {isExpanded ? 'ย่อ' : 'ผัง'}
                             </button>
-                            {!isApproved && (
+                            {!isApproved && !isCancelled && (
                               <button
                                 type="button"
                                 onClick={(e) => {
@@ -565,6 +572,7 @@ export default function JournalEntriesPage() {
         const totalCr = lines.reduce((sum, l) => sum + Number(l.credit || 0), 0)
         const isBalanced = Math.abs(totalDr - totalCr) < 0.01 && totalDr > 0
         const isApproved = entry.accounting_status === 'อนุมัติแล้ว'
+        const isCancelled = entry.accounting_status === 'ยกเลิก'
 
         return (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
@@ -638,6 +646,10 @@ export default function JournalEntriesPage() {
                       {isApproved ? (
                         <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 text-[11px] px-2.5 py-0.5 rounded-full font-bold border border-emerald-300">
                           <Lock className="h-3 w-3" /> อนุมัติแล้ว
+                        </span>
+                      ) : isCancelled ? (
+                        <span className="inline-flex items-center gap-1 bg-rose-100 text-rose-800 text-[11px] px-2.5 py-0.5 rounded-full font-bold border border-rose-300">
+                          ยกเลิก
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-800 text-[11px] px-2.5 py-0.5 rounded-full font-bold border border-amber-300">
@@ -782,7 +794,7 @@ export default function JournalEntriesPage() {
                   รหัสอ้างอิง: <span className="font-mono font-bold text-slate-600 dark:text-slate-300">{entry.id?.slice(0, 8)}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  {!isApproved && (
+                  {!isApproved && !isCancelled && (
                     <button
                       type="button"
                       onClick={() => {

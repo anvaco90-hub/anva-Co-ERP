@@ -1,3 +1,5 @@
+import { toast } from '../../lib/toast'
+import { confirmDialog, confirmDanger } from '../../lib/confirmDialog'
 import { useEffect, useState, useRef, useMemo } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import {
@@ -7,7 +9,7 @@ import {
   ArrowLeft, ArrowUpFromLine, Clock, Package, PackageCheck, Paperclip, ReceiptText,
   Warehouse, FileSpreadsheet, MapPin, MoreVertical, Copy
 } from 'lucide-react'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { baht } from '../../lib/projects'
 import { QUOTATION_TYPES, inferQuotationTaxType, round2 } from '../../lib/tax'
@@ -122,7 +124,7 @@ export default function QuotationDetail() {
       setReceivePoItems(list)
       setReceiveQtyMap(initialQty)
     } catch (err) {
-      alert('ไม่สามารถโหลดรายการใน PO ได้: ' + (err.message || ''))
+      toast('ไม่สามารถโหลดรายการใน PO ได้: ' + (err.message || ''))
     }
   }
 
@@ -144,7 +146,7 @@ export default function QuotationDetail() {
 
     setReceivingPoBusy(true)
     try {
-      await executePoGoodsReceipt({
+      const grRes = await executePoGoodsReceipt({
         po: receivingPoModal,
         poItems: receivePoItems,
         receiveItems: payloadItems,
@@ -153,9 +155,9 @@ export default function QuotationDetail() {
 
       let issueSummaryMsg = ''
       if (autoIssueAfterReceive) {
-        const { data: latestInv } = await supabase
+        const { data: latestInv } = await fetchAll(() => supabase
           .from('inventory_items')
-          .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost')
+          .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost'))
         const latestDocs = await fetchQuotationLinkedDocs(quotation)
         const latestIssuedMap = buildIssuedQtyByItemId(latestDocs.issues || [])
         const issueRes = await executeQuotationDirectStockIssue({
@@ -172,7 +174,12 @@ export default function QuotationDetail() {
 
       setReceivingPoModal(null)
       await fetchDetail()
-      alert(`รับของตาม ${receivingPoModal.po_no} เข้าสโตร์และลงบัญชีเรียบร้อยแล้ว${issueSummaryMsg}`)
+      toast(
+        grRes?.accountingError
+          ? `รับของตาม ${receivingPoModal.po_no} เข้าสโตร์แล้ว แต่ลงบัญชี/เจ้าหนี้ไม่สำเร็จ: ${grRes.accountingError}
+อย่ารับของซ้ำ ให้ตรวจสอบบัญชีของ GRN นี้${issueSummaryMsg}`
+          : `รับของตาม ${receivingPoModal.po_no} เข้าสโตร์และลงบัญชีเรียบร้อยแล้ว${issueSummaryMsg}`
+      )
     } catch (err) {
       setReceivingPoError(err.message || 'บันทึกรับของไม่สำเร็จ')
     } finally {
@@ -194,7 +201,7 @@ export default function QuotationDetail() {
   const handleDirectStockIssue = async () => {
     if (!quotation?.id) return
     const confirmMsg = `ยืนยันการเบิกจ่ายสินค้าที่พร้อมส่งมอบ (${stockSummary.issuableCount} รายการ) ตัดสต็อกสโตร์ส่งลูกค้าทันทีใช่หรือไม่?`
-    if (!window.confirm(confirmMsg)) return
+    if (!await confirmDialog(confirmMsg)) return
 
     setIssuingDirectly(true)
     try {
@@ -206,19 +213,19 @@ export default function QuotationDetail() {
         actor: profile,
       })
       if (!res.ok) {
-        alert(res.message || 'ไม่มีสินค้าพร้อมตัดสต็อก')
+        toast(res.message || 'ไม่มีสินค้าพร้อมตัดสต็อก')
         return
       }
       await refreshLinkedDocs(quotation)
       const [invRes, lotsRes] = await Promise.all([
-        supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost'),
+        fetchAll(() => supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost')),
         supabase.from('stock_lots').select('item_id, qty_remaining, source_project_id, projects(project_code, project_name)').gt('qty_remaining', 0),
       ])
       if (invRes.data) setInventoryItems(invRes.data)
       if (lotsRes.data) setStockLots(lotsRes.data)
-      alert(`สำเร็จ: ${res.message}\nยอดคงคลังในสโตร์ลดลงแล้วทันที`)
+      toast(`สำเร็จ: ${res.message}\nยอดคงคลังในสโตร์ลดลงแล้วทันที`)
     } catch (err) {
-      alert('ตัดสต็อกไม่สำเร็จ: ' + (err.message || ''))
+      toast('ตัดสต็อกไม่สำเร็จ: ' + (err.message || ''))
     } finally {
       setIssuingDirectly(false)
     }
@@ -268,9 +275,9 @@ export default function QuotationDetail() {
           }
           return matchedBoq
         })(),
-        supabase
+        fetchAll(() => supabase
           .from('inventory_items')
-          .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost'),
+          .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost')),
         supabase
           .from('stock_lots')
           .select('item_id, source_project_id, qty_remaining, projects(project_code, project_name)')
@@ -304,7 +311,7 @@ export default function QuotationDetail() {
       await saveQuotationWithFallback(supabase, updatePayload, quotation.id)
       setQuotation((prev) => ({ ...prev, ...updatePayload }))
     } catch (err) {
-      alert('เปลี่ยนสถานะไม่สำเร็จ: ' + err.message)
+      toast('เปลี่ยนสถานะไม่สำเร็จ: ' + err.message)
     } finally {
       setUpdatingStatus(false)
     }
@@ -316,7 +323,7 @@ export default function QuotationDetail() {
       (inv) => inv && !['ยกเลิก', 'cancelled'].includes(String(inv.status || '').toLowerCase())
     )
     if (hasActiveInvoice) {
-      alert('ใบเสนอราคานี้มีใบแจ้งหนี้ (AR) แล้ว ไม่สามารถเปลี่ยนโหมด VAT ได้โดยตรง')
+      toast('ใบเสนอราคานี้มีใบแจ้งหนี้ (AR) แล้ว ไม่สามารถเปลี่ยนโหมด VAT ได้โดยตรง')
       return
     }
 
@@ -326,14 +333,14 @@ export default function QuotationDetail() {
       await saveQuotationWithFallback(supabase, updatePayload, quotation.id)
       setQuotation((prev) => (prev ? { ...prev, ...updatePayload } : prev))
     } catch (err) {
-      alert('เปลี่ยนรูปแบบ VAT ไม่สำเร็จ: ' + (err.message || ''))
+      toast('เปลี่ยนรูปแบบ VAT ไม่สำเร็จ: ' + (err.message || ''))
     } finally {
       setUpdatingVat(false)
     }
   }
 
   const handleDelete = async () => {
-    if (!window.confirm(`ยืนยันการลบใบเสนอราคา ${quotation?.quotation_no} หรือไม่? ข้อมูลจะถูกลบถาวร`)) {
+    if (!await confirmDanger(`ยืนยันการลบใบเสนอราคา ${quotation?.quotation_no} หรือไม่? ข้อมูลจะถูกลบถาวร`)) {
       return
     }
     setDeleting(true)
@@ -353,10 +360,10 @@ export default function QuotationDetail() {
         }
       }
 
-      alert('ลบใบเสนอราคาเรียบร้อยแล้ว')
+      toast('ลบใบเสนอราคาเรียบร้อยแล้ว')
       navigate('/quotations')
     } catch (err) {
-      alert('ลบไม่สำเร็จ: ' + err.message)
+      toast('ลบไม่สำเร็จ: ' + err.message)
       setDeleting(false)
     }
   }
@@ -1821,12 +1828,12 @@ export default function QuotationDetail() {
             setQuotation(updatedQt)
             await refreshLinkedDocs(updatedQt)
             const [invRes, lotsRes] = await Promise.all([
-              supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost'),
+              fetchAll(() => supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost')),
               supabase.from('stock_lots').select('item_id, qty_remaining, source_project_id, projects(project_code, project_name)').gt('qty_remaining', 0),
             ])
             if (invRes.data) setInventoryItems(invRes.data)
             if (lotsRes.data) setStockLots(lotsRes.data)
-            alert(`บันทึกการอนุมัติใบเสนอราคาเรียบร้อยแล้ว (สถานะ: ลูกค้าอนุมัติ)${invoiceMsg}`)
+            toast(`บันทึกการอนุมัติใบเสนอราคาเรียบร้อยแล้ว (สถานะ: ลูกค้าอนุมัติ)${invoiceMsg}`)
           }}
         />
       )}

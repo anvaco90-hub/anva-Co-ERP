@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { baht } from '../../lib/projects'
 import { fmtDateTime, formatDateTimeParts } from '../../lib/purchasing'
@@ -174,10 +174,10 @@ export default function AdjustStock() {
   }, [])
 
   const loadItems = useCallback(() => {
-    supabase
+    fetchAll(() => supabase
       .from('inventory_items')
       .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost')
-      .order('item_name')
+      .order('item_name'))
       .then(({ data }) => setItems(data ?? []))
   }, [])
 

@@ -1,3 +1,5 @@
+import { toast } from '../../lib/toast'
+import { confirmDanger } from '../../lib/confirmDialog'
 import { useEffect, useState, useMemo } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
@@ -18,7 +20,7 @@ import EnvelopePrintModal from '../../components/reports/EnvelopePrintModal'
 import QuotationShareModal from '../../components/quotations/QuotationShareModal'
 import CustomerPoModal from '../../components/quotations/CustomerPoModal'
 import CancelDocDialog from '../../components/sales/CancelDocDialog'
-import { createNextInstallmentBilling } from '../../lib/salesBilling'
+import CreateBillingModal from './CreateBillingModal'
 import Pagination from '../../components/Pagination'
 import TableSortFilter from '../../components/TableSortFilter'
 import {
@@ -146,6 +148,7 @@ export default function QuotationList() {
   const [createModalOpen, setCreateModalOpen] = useState(false)
   const [actionMenuId, setActionMenuId] = useState(null)
   const [printTarget, setPrintTarget] = useState(null)
+  const [billingTarget, setBillingTarget] = useState(null)
   const [printItems, setPrintItems] = useState([])
   const [loadingPrint, setLoadingPrint] = useState(false)
   const [envelopeTarget, setEnvelopeTarget] = useState(null)
@@ -292,43 +295,21 @@ export default function QuotationList() {
     }
   }
 
-  const handleCreateBilling = async (q) => {
+  const handleCreateBilling = (q) => {
     setActionMenuId(null)
     // BL dates are editable (spec §6.4): the issue date drives the JV, BL number month, due date and BL-point VAT
-    const issueDate = window.prompt('วันที่ออกใบวางบิล (YYYY-MM-DD)', new Date().toISOString().split('T')[0])
-    if (issueDate == null) return
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(issueDate.trim()) || isNaN(new Date(issueDate.trim()).getTime())) {
-      alert('วันที่ไม่ถูกต้อง กรุณาระบุรูปแบบ YYYY-MM-DD')
-      return
-    }
-    const dueDaysInput = window.prompt('ครบกำหนดชำระ (วัน)', '30')
-    if (dueDaysInput == null) return
-    const dueDays = Number(dueDaysInput)
-    if (!Number.isInteger(dueDays) || dueDays < 0) {
-      alert('จำนวนวันครบกำหนดไม่ถูกต้อง')
-      return
-    }
-    try {
-      const { billing, created } = await createNextInstallmentBilling(q, {
-        issueDate: issueDate.trim(),
-        dueDays,
-        customerPoNo: q.customer_po_no || '',
-      })
-      alert(created ? `สร้างใบวางบิล ${billing.invoice_no} แล้ว` : `มีใบวางบิล ${billing.invoice_no} อยู่แล้ว`)
-    } catch (err) {
-      alert('สร้างใบวางบิลไม่สำเร็จ: ' + (err.message || ''))
-    }
+    setBillingTarget(q)
   }
 
   const handleDelete = async (qToDelete) => {
-    if (!confirm(`ยืนยันการลบใบเสนอราคา ${qToDelete.quotation_no}? ข้อมูลจะถูกลบออกจากระบบอย่างถาวร`)) return
+    if (!await confirmDanger(`ยืนยันการลบใบเสนอราคา ${qToDelete.quotation_no}? ข้อมูลจะถูกลบออกจากระบบอย่างถาวร`)) return
     try {
       const { error } = await supabase.from('quotations').delete().eq('id', qToDelete.id)
       if (error) throw error
       setQuotations((prev) => prev.filter((q) => q.id !== qToDelete.id))
       setActionMenuId(null)
     } catch (err) {
-      alert('ไม่สามารถลบใบเสนอราคาได้: ' + (err.message || 'โปรดตรวจสอบสิทธิ์'))
+      toast('ไม่สามารถลบใบเสนอราคาได้: ' + (err.message || 'โปรดตรวจสอบสิทธิ์'))
     }
   }
 
@@ -1093,6 +1074,8 @@ export default function QuotationList() {
       />
 
       {/* โมดัลพิมพ์ PDF A4 */}
+      {billingTarget && <CreateBillingModal quotation={billingTarget} onClose={() => setBillingTarget(null)} />}
+
       {printTarget && (
         <QuotationPrintModal
           quotation={printTarget}

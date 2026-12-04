@@ -1,3 +1,4 @@
+import { toast } from '../../lib/toast'
 import { useState, useEffect, useMemo } from 'react'
 import {
   Receipt,
@@ -386,7 +387,7 @@ export default function ExpenseFormModal({
             })
           } catch (payErr) {
             // doc exists already: close so a second save cannot create a duplicate
-            alert(`สร้างเอกสาร ${saved.expense_no} แล้ว แต่บันทึกการจ่ายเงินไม่สำเร็จ: ${payErr.message} (จ่ายต่อได้ที่หน้ารายการ)`)
+            toast(`สร้างเอกสาร ${saved.expense_no} แล้ว แต่บันทึกการจ่ายเงินไม่สำเร็จ: ${payErr.message} (จ่ายต่อได้ที่หน้ารายการ)`)
           }
         }
         if (onSuccess) onSuccess(saved)
@@ -477,7 +478,7 @@ export default function ExpenseFormModal({
         } catch (itemsErr) {
           console.warn('expense_items save notice:', itemsErr)
           // header is already saved; tell the user instead of losing the lines silently
-          alert(`บันทึกค่าใช้จ่ายแล้ว แต่บันทึกรายการย่อยไม่สำเร็จ: ${itemsErr?.message || itemsErr}`)
+          toast(`บันทึกค่าใช้จ่ายแล้ว แต่บันทึกรายการย่อยไม่สำเร็จ: ${itemsErr?.message || itemsErr}`)
         }
       }
 

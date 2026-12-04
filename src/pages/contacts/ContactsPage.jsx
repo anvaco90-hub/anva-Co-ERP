@@ -1,3 +1,5 @@
+import { toast } from '../../lib/toast'
+import { confirmDialog } from '../../lib/confirmDialog'
 import { useState, useEffect, useMemo } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import {
@@ -204,7 +206,7 @@ export default function ContactsPage() {
   const handleToggleActive = async (contactToToggle) => {
     const nextState = contactToToggle.is_active === false ? true : false
     const actionText = nextState ? 'เปิดใช้งานคู่ค้ารายนี้อีกครั้ง?' : 'ระงับ/ปิดการใช้งานคู่ค้ารายนี้? (ประวัติธุรกรรมเดิมจะไม่ถูกลบ)'
-    if (!confirm(actionText)) return
+    if (!await confirmDialog(actionText, { danger: !nextState })) return
 
     try {
       const { error } = await supabase
@@ -219,7 +221,7 @@ export default function ContactsPage() {
       )
       setActionMenuId(null)
     } catch (err) {
-      alert('ไม่สามารถเปลี่ยนสถานะได้: ' + (err.message || ''))
+      toast('ไม่สามารถเปลี่ยนสถานะได้: ' + (err.message || ''))
     }
   }
 

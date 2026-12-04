@@ -1,3 +1,4 @@
+import { toast } from '../../lib/toast'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Ban, Building2, ExternalLink, FileText, Pencil, Plus, RefreshCw } from 'lucide-react'
@@ -20,7 +21,7 @@ const taxTypeLabel = (tt) =>
   tt === 'vat_included' ? 'ราคารวม VAT' : tt === 'vat_exempt' ? 'ไม่มี VAT' : 'ราคาไม่รวม VAT'
 const num = (n) => Number(n) || 0
 const keysOf = (v) => (Array.isArray(v) ? v.filter(Boolean) : [])
-const open = (k) => openFile(k).catch((e) => alert(e.message))
+const open = (k) => openFile(k).catch((e) => toast(e.message))
 
 function Row({ k, v, strong }) {
   return (

@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
+import { useClickOutside } from '../lib/useClickOutside'
 import { Search, X, ChevronDown, Check, Plus } from 'lucide-react'
 
 /**
@@ -74,16 +75,7 @@ export default function SearchableSelect({
   }, [normalizedOptions, value])
 
   // ปิด dropdown เมื่อคลิกข้างนอก
-  useEffect(() => {
-    function handleClickOutside(e) {
-      if (containerRef.current && !containerRef.current.contains(e.target)) {
-        setIsOpen(false)
-        setQuery('')
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
+  useClickOutside(containerRef, () => { setIsOpen(false); setQuery('') }, isOpen)
 
   // กรองรายการตาม query
   const filteredOptions = useMemo(() => {

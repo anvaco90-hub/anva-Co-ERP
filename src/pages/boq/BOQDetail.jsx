@@ -1,3 +1,5 @@
+import { toast } from '../../lib/toast'
+import { confirmDanger } from '../../lib/confirmDialog'
 import { useEffect, useState, useMemo, Fragment, useRef } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
@@ -208,14 +210,14 @@ export default function BOQDetail() {
     if (!boq || items.length === 0) return
 
     if (existingQuotation) {
-      alert(`เอกสาร BOQ นี้ได้เคยถูกแปลงเป็นใบเสนอราคาเลขที่ "${existingQuotation.quotation_no}" แล้ว\nระบบจะนำท่านไปยังใบเสนอราคาดังกล่าว`)
+      toast(`เอกสาร BOQ นี้ได้เคยถูกแปลงเป็นใบเสนอราคาเลขที่ "${existingQuotation.quotation_no}" แล้ว\nระบบจะนำท่านไปยังใบเสนอราคาดังกล่าว`)
       navigate(`/quotations/${existingQuotation.id}`)
       return
     }
 
     const alreadyQ = await findLinkedQuotation(boq)
     if (alreadyQ) {
-      alert(`เอกสาร BOQ นี้มีใบเสนอราคาเลขที่ "${alreadyQ.quotation_no}" ในระบบอยู่แล้ว\nระบบจะนำท่านไปยังใบเสนอราคาเดิม`)
+      toast(`เอกสาร BOQ นี้มีใบเสนอราคาเลขที่ "${alreadyQ.quotation_no}" ในระบบอยู่แล้ว\nระบบจะนำท่านไปยังใบเสนอราคาเดิม`)
       setExistingQuotation(alreadyQ)
       navigate(`/quotations/${alreadyQ.id}`)
       return
@@ -285,7 +287,7 @@ export default function BOQDetail() {
       setShowConvertModal(false)
       navigate(`/quotations/${qData.id}`)
     } catch (err) {
-      alert('แปลงเป็นใบเสนอราคาไม่สำเร็จ: ' + err.message)
+      toast('แปลงเป็นใบเสนอราคาไม่สำเร็จ: ' + err.message)
     } finally {
       setConverting(false)
     }
@@ -293,14 +295,14 @@ export default function BOQDetail() {
 
   // ลบ BOQ
   const handleDelete = async () => {
-    if (!window.confirm(`ยืนยันการลบ BOQ ${boq?.boq_no} หรือไม่?`)) return
+    if (!await confirmDanger(`ยืนยันการลบ BOQ ${boq?.boq_no} หรือไม่?`)) return
     try {
       const { error } = await supabase.from('boqs').delete().eq('id', boq.id)
       if (error) throw error
-      alert('ลบเอกสาร BOQ เรียบร้อยแล้ว')
+      toast('ลบเอกสาร BOQ เรียบร้อยแล้ว')
       navigate('/boq')
     } catch (err) {
-      alert('ลบไม่สำเร็จ: ' + err.message)
+      toast('ลบไม่สำเร็จ: ' + err.message)
     }
   }
 

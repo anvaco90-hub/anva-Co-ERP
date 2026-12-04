@@ -1,6 +1,7 @@
+import { toast } from '../../lib/toast'
 import { useEffect, useState, useRef, useMemo } from 'react'
 import { useNavigate, useParams, Link, useSearchParams } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { baht } from '../../lib/projects'
 import {
@@ -286,7 +287,7 @@ export default function QuotationForm() {
       supabase.from('projects').select('id, project_code, project_name, client_name').order('project_code'),
       fetchUnifiedCustomers().catch(() => []),
       supabase.from('boqs').select('*').order('created_at', { ascending: false }),
-      supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost').order('item_name'),
+      fetchAll(() => supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost').order('item_name')),
     ]).then(([projRes, unifiedCusts, boqRes, invRes]) => {
       const projList = projRes.data ?? []
       const custList = unifiedCusts ?? []
@@ -509,7 +510,7 @@ export default function QuotationForm() {
   // เลือกสินค้าจาก Store เข้าแถวรายการ (สำหรับประเภทขายสินค้า)
   const handleSelectCatalogItem = (index, invId) => {
     if (invId && items.some((it, idx) => idx !== index && it.item_id === invId)) {
-      alert('วัสดุ/สินค้านี้ถูกเลือกในรายการอื่นแล้ว สามารถเลือกได้เพียงครั้งเดียว')
+      toast('วัสดุ/สินค้านี้ถูกเลือกในรายการอื่นแล้ว สามารถเลือกได้เพียงครั้งเดียว')
       return
     }
     const selectedInv = catalog.find((c) => c.id === invId) || null
@@ -833,7 +834,7 @@ export default function QuotationForm() {
       // บันทึกรายการย่อยพร้อม Snapshot ต้นทุน (`base_cost`) และราคาขายสุทธิ (`unit_price`, `total_amount`)
       if (savedId && isUUID(savedId) && !planLocked) {
         try {
-          await supabase.from('quotation_items').delete().eq('quotation_id', savedId)
+          await supabase.from('quotation_items').delete().eq('quotation_id', savedId).throwOnError()
           const itemRows = validItems.map((it, idx) => {
             const lineCalc = savePricing.lineRows[idx]
             const qty = isProductMode
@@ -856,9 +857,10 @@ export default function QuotationForm() {
             }
           })
           const { error: itErr } = await saveQuotationItemsWithFallback(supabase, itemRows)
-          if (itErr) console.warn('Items insert warning:', itErr)
+          if (itErr) throw itErr
         } catch (itEx) {
-          console.warn('Items insert exception:', itEx)
+          console.error('Items insert exception:', itEx)
+          throw itEx
         }
       }
 
@@ -871,7 +873,7 @@ export default function QuotationForm() {
           })
         } catch (planErr) {
           // QT already saved: send user to its edit page (avoids duplicate create on re-save)
-          window.alert('บันทึกใบเสนอราคาแล้ว แต่บันทึกแผนงวดไม่สำเร็จ: ' + (planErr.message || ''))
+          toast('บันทึกใบเสนอราคาแล้ว แต่บันทึกแผนงวดไม่สำเร็จ: ' + (planErr.message || ''))
           navigate(`/quotations/${savedId}/edit`)
           return
         }
@@ -1262,6 +1264,11 @@ export default function QuotationForm() {
               value={customerAddress}
               onChange={(e) => setCustomerAddress(e.target.value)}
             />
+            {id && planLocked && (
+              <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-300">
+                มีใบวางบิลแล้ว: ที่อยู่ที่แก้ตรงนี้ไม่กระทบใบวางบิล/ใบกำกับภาษีที่ออกไปแล้ว (เอกสารเหล่านั้นเก็บที่อยู่ ณ วันที่ออก)
+              </p>
+            )}
           </div>
 
           <div>
@@ -1567,7 +1574,8 @@ export default function QuotationForm() {
                     hint="กด Enter ขึ้นบรรทัดใหม่ได้อิสระ • แสดงในใบเสนอราคาและ PDF"
                     rows={3}
                     rightSlot={
-                      it.item_name?.trim() && stock && stock.status !== 'service' ? (
+                      // billed QTs are already fulfilled: a live shortfall badge there is stale noise
+                      !planLocked && it.item_name?.trim() && stock && stock.status !== 'service' ? (
                         <span
                           className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
                             stock.status === 'enough'

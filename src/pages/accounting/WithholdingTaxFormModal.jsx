@@ -1,3 +1,5 @@
+import { confirmDanger } from '../../lib/confirmDialog'
+import { vendorFormFields } from '../../lib/contactsUtils'
 import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
@@ -164,12 +166,13 @@ export default function WithholdingTaxFormModal({
     setVendorId(selectedVal)
     const v = vendors.find((x) => x.id === selectedVal)
     if (v) {
-      const resolvedName = v.name || v.vendor_name || ''
+      const f = vendorFormFields(v)
+      const resolvedName = f.name
       setVendorName(resolvedName)
-      setVendorAddress(v.address || '')
-      setVendorPostalCode(v.postal_code || '')
-      setVendorTaxId((v.tax_id || '').replace(/\D/g, '').slice(0, 13))
-      setVendorBranchNo(v.branch_no || '00000')
+      setVendorAddress(f.address)
+      setVendorPostalCode(f.postalCode)
+      setVendorTaxId(f.taxId)
+      setVendorBranchNo(f.branchNo)
       setTaxType(resolveWhtTaxType(resolvedName, v.entity_type))
     }
   }
@@ -308,7 +311,12 @@ export default function WithholdingTaxFormModal({
           .filter(Boolean)
 
         if (linePayloads.length > 0) {
-          await supabase.from('withholding_tax_items').insert(linePayloads)
+          const { error: itemsErr } = await supabase.from('withholding_tax_items').insert(linePayloads)
+          if (itemsErr) {
+            await supabase.from('withholding_tax_items').delete().eq('wht_id', wtHeader.id)
+            await supabase.from('withholding_taxes').delete().eq('id', wtHeader.id)
+            throw itemsErr
+          }
         }
       }
 
@@ -394,9 +402,9 @@ export default function WithholdingTaxFormModal({
     showToast('ทำสำเนาและออกเลขที่เอกสารใหม่แล้ว')
   }
 
-  const handleCancelDraft = () => {
+  const handleCancelDraft = async () => {
     setShowMoreMenu(false)
-    if (window.confirm('ต้องการล้างข้อมูลและปิดหน้าต่างเอกสารนี้หรือไม่?')) {
+    if (await confirmDanger('ต้องการล้างข้อมูลและปิดหน้าต่างเอกสารนี้หรือไม่?')) {
       onClose()
     }
   }

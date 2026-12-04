@@ -1,6 +1,8 @@
+import { toast } from '../../lib/toast'
+import { confirmDanger } from '../../lib/confirmDialog'
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { canManageStore, getCategoryPrefix, uploadItemImage, formatIntQty, toIntQty } from '../../lib/store'
 import { fmtDateTime, formatDateTimeParts } from '../../lib/purchasing'
@@ -149,11 +151,11 @@ export default function ItemsMaster() {
   const editFileInputRef = useRef(null)
 
   const load = useCallback(() => {
-    supabase
+    fetchAll(() => supabase
       .from('inventory_items')
       .select('*, item_categories(name)')
       .order('item_code')
-      .order('item_name')
+      .order('item_name'))
       .then(({ data, error: itErr }) => {
         if (itErr) setError(itErr.message)
         else setItems(data ?? [])
@@ -432,7 +434,7 @@ export default function ItemsMaster() {
 
   // ลบวัสดุพร้อมเคลียร์ความสัมพันธ์ (Cascade Delete ปลอดภัย)
   async function handleDeleteItem(item) {
-    if (!confirm(`คุณต้องการลบวัสดุ "${item.item_name}" (รหัส: ${item.item_code}) ออกจากระบบหรือไม่?\n\nระบบจะปลดล็อกความสัมพันธ์ในเอกสารและลบออกจากระบบอย่างปลอดภัย`)) {
+    if (!await confirmDanger(`คุณต้องการลบวัสดุ "${item.item_name}" (รหัส: ${item.item_code}) ออกจากระบบหรือไม่?\n\nระบบจะปลดล็อกความสัมพันธ์ในเอกสารและลบออกจากระบบอย่างปลอดภัย`)) {
       return
     }
 
@@ -440,21 +442,8 @@ export default function ItemsMaster() {
     setError('')
 
     try {
-      // ลองใช้ RPC delete_inventory_item_cascade ก่อน
       const { error: rpcErr } = await supabase.rpc('delete_inventory_item_cascade', { p_item_id: item.id })
-
-      if (rpcErr) {
-        // หากไม่มี RPC ให้ลบความสัมพันธ์โดยตรง
-        await supabase.from('purchase_order_items').update({ item_id: null }).eq('item_id', item.id)
-        await supabase.from('quotation_items').update({ item_id: null }).eq('item_id', item.id)
-        await supabase.from('stock_issue_items').delete().eq('item_id', item.id)
-        await supabase.from('stock_adjustments').delete().eq('item_id', item.id)
-        await supabase.from('stock_lots').delete().eq('item_id', item.id)
-        await supabase.from('inventory_stock').delete().eq('item_id', item.id)
-
-        const { error: delErr } = await supabase.from('inventory_items').delete().eq('id', item.id)
-        if (delErr) throw delErr
-      }
+      if (rpcErr) throw rpcErr
 
       // ลบวัสดุสำเร็จแล้ว → ลบรูปของวัสดุนี้บน R2 ด้วย
       discardFile(item.image_url)
@@ -473,7 +462,7 @@ export default function ItemsMaster() {
 
   // ล้างข้อมูลจำลองสโตร์ทั้งหมด (Wipe All Mock Store Data)
   async function handleClearAllMockItems() {
-    if (!confirm('ยืนยันลบข้อมูลวัสดุจำลองทั้งหมดในสโตร์หรือไม่?\n\nการกระทำนี้จะล้างรายการพัสดุจำลองและประวัติสต็อกทดสอบทั้งหมด เพื่อให้คลังสินค้าว่างเปล่า สะอาด 100% พร้อมสำหรับการป้อนข้อมูลจริงของบริษัท')) {
+    if (!await confirmDanger('ยืนยันลบข้อมูลวัสดุจำลองทั้งหมดในสโตร์หรือไม่?\n\nการกระทำนี้จะล้างรายการพัสดุจำลองและประวัติสต็อกทดสอบทั้งหมด เพื่อให้คลังสินค้าว่างเปล่า สะอาด 100% พร้อมสำหรับการป้อนข้อมูลจริงของบริษัท')) {
       return
     }
 
@@ -481,21 +470,8 @@ export default function ItemsMaster() {
     setError('')
 
     try {
-      // ลองใช้ RPC clear_mock_store_data ก่อน
       const { error: rpcErr } = await supabase.rpc('clear_mock_store_data')
-
-      if (rpcErr) {
-        // หากไม่มี RPC ให้ล้างโดยตรง
-        await supabase.from('purchase_order_items').update({ item_id: null }).not('item_id', 'is', null)
-        await supabase.from('quotation_items').update({ item_id: null }).not('item_id', 'is', null)
-        await supabase.from('stock_issue_items').delete().neq('id', '00000000-0000-0000-0000-000000000000')
-        await supabase.from('stock_issues').delete().neq('id', '00000000-0000-0000-0000-000000000000')
-        await supabase.from('stock_adjustments').delete().neq('id', '00000000-0000-0000-0000-000000000000')
-        await supabase.from('stock_lots').delete().neq('id', '00000000-0000-0000-0000-000000000000')
-        await supabase.from('inventory_stock').delete().neq('id', '00000000-0000-0000-0000-000000000000')
-        const { error: delAllErr } = await supabase.from('inventory_items').delete().neq('id', '00000000-0000-0000-0000-000000000000')
-        if (delAllErr) throw delAllErr
-      }
+      if (rpcErr) throw rpcErr
 
       setSuccess('ลบข้อมูลจำลองในสโตร์ทั้งหมดเรียบร้อยแล้ว คลังสินค้าสะอาด 100% พร้อมป้อนข้อมูลจริง!')
       setTimeout(() => setSuccess(''), 5000)
@@ -627,11 +603,11 @@ export default function ItemsMaster() {
   async function handleDeleteCategory(cat) {
     const count = items.filter((i) => i.category_id === cat.id).length
     if (count > 0) {
-      alert(`ไม่สามารถลบหมวดหมู่ "${cat.name}" ได้\n\nเนื่องจากมีรายการพัสดุใช้งานหมวดหมู่นี้อยู่ ${count} รายการ กรุณาย้ายหรือลบรายการพัสดุออกก่อน จึงจะลบหมวดหมู่ได้`)
+      toast(`ไม่สามารถลบหมวดหมู่ "${cat.name}" ได้\n\nเนื่องจากมีรายการพัสดุใช้งานหมวดหมู่นี้อยู่ ${count} รายการ กรุณาย้ายหรือลบรายการพัสดุออกก่อน จึงจะลบหมวดหมู่ได้`)
       return
     }
 
-    if (!confirm(`คุณต้องการลบหมวดหมู่ "${cat.name}" (รหัสคำนำหน้า: ${cat.code_prefix || '-'}) ออกจากระบบหรือไม่?`)) {
+    if (!await confirmDanger(`คุณต้องการลบหมวดหมู่ "${cat.name}" (รหัสคำนำหน้า: ${cat.code_prefix || '-'}) ออกจากระบบหรือไม่?`)) {
       return
     }
 
