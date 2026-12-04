@@ -389,8 +389,8 @@ export default function HRDashboard() {
                 {leaves.map((l) => (
                   <tr key={l.id} className="hover:bg-steel-50/50">
                     <td className="px-4 py-3 font-semibold text-ink">{l.emp_name}</td>
-                    <td className="px-4 py-3 text-xs">
-                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-medium ${
+                    <td className="px-4 py-3 text-xs whitespace-nowrap">
+                      <span className={`inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 rounded font-medium ${
                         l.leave_type === 'sick' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
                       }`}>
                         {l.leave_type === 'sick' ? (
@@ -404,8 +404,8 @@ export default function HRDashboard() {
                     <td className="px-4 py-3 text-center font-bold text-ink">{l.days} วัน</td>
                     <td className="px-4 py-3 text-xs text-steel-500">{l.reason}</td>
                     <td className="px-4 py-3 text-xs text-steel-600 font-medium">{l.approver || 'รออนุมัติ'}</td>
-                    <td className="px-4 py-3 text-center">
-                      <span className={`inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full font-bold ${
+                    <td className="px-4 py-3 text-center whitespace-nowrap">
+                      <span className={`inline-flex items-center gap-1 whitespace-nowrap text-xs px-2.5 py-0.5 rounded-full font-bold ${
                         l.status === 'approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
                       }`}>
                         {l.status === 'approved' ? (
@@ -429,8 +429,8 @@ export default function HRDashboard() {
             <h3 className="font-bold text-ink text-sm">ทะเบียนทรัพย์สินและอุปกรณ์ประจำตัวพนักงาน (Asset Management)</h3>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-steel-600">
-              <thead className="bg-steel-50/75 text-xs font-semibold text-steel-700 border-b border-steel-200">
+            <table className="w-full table-auto text-left text-sm text-steel-600">
+              <thead className="bg-steel-50/75 text-xs font-semibold text-steel-700 border-b border-steel-200 whitespace-nowrap">
                 <tr>
                   <th className="px-4 py-3">รหัสทรัพย์สิน</th>
                   <th className="px-4 py-3">ชื่อทรัพย์สิน</th>
@@ -444,14 +444,14 @@ export default function HRDashboard() {
               <tbody className="divide-y divide-steel-100">
                 {assets.map((ast) => (
                   <tr key={ast.id} className="hover:bg-steel-50/50">
-                    <td className="px-4 py-3 font-mono font-bold text-sky-800 text-xs">{ast.asset_code}</td>
+                    <td className="px-4 py-3 font-mono font-bold text-sky-800 text-xs whitespace-nowrap">{ast.asset_code}</td>
                     <td className="px-4 py-3 font-semibold text-ink">{ast.asset_name}</td>
-                    <td className="px-4 py-3 text-xs text-steel-500">{ast.category}</td>
-                    <td className="px-4 py-3 text-xs font-mono text-steel-400">{ast.serial_no || '-'}</td>
-                    <td className="px-4 py-3 text-sm text-steel-700 font-medium">{ast.assigned_to}</td>
-                    <td className="px-4 py-3 text-right font-mono font-semibold text-ink">{baht(ast.purchase_cost)}</td>
-                    <td className="px-4 py-3 text-center">
-                      <span className="bg-emerald-100 text-emerald-800 text-xs px-2.5 py-0.5 rounded-full font-medium">ใช้งานอยู่</span>
+                    <td className="px-4 py-3 text-xs text-steel-500 whitespace-nowrap">{ast.category}</td>
+                    <td className="px-4 py-3 text-xs font-mono text-steel-400 whitespace-nowrap">{ast.serial_no || '-'}</td>
+                    <td className="px-4 py-3 text-sm text-steel-700 font-medium whitespace-nowrap">{ast.assigned_to}</td>
+                    <td className="px-4 py-3 text-right font-mono font-semibold text-ink tabular-nums whitespace-nowrap">{baht(ast.purchase_cost)}</td>
+                    <td className="px-4 py-3 text-center whitespace-nowrap">
+                      <span className="inline-flex items-center whitespace-nowrap bg-emerald-100 text-emerald-800 text-xs px-2.5 py-0.5 rounded-full font-medium">ใช้งานอยู่</span>
                     </td>
                   </tr>
                 ))}
@@ -586,7 +586,7 @@ export default function HRDashboard() {
 
                 <div className="rounded-xl border border-steel-200 overflow-hidden">
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs text-steel-600">
+                    <table className="w-full table-auto text-left text-xs text-steel-600">
                       <thead className="bg-steel-50 text-steel-700 font-semibold border-b border-steel-200">
                         <tr>
                           <th className="px-3 py-2 w-8">
@@ -738,7 +738,7 @@ export default function HRDashboard() {
               </button>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-steel-600">
+              <table className="w-full table-auto text-left text-xs text-steel-600">
                 <thead className="bg-steel-50/75 font-semibold text-steel-700 border-b border-steel-200">
                   <tr>
                     <th className="px-3 py-2.5">รหัสรอบ</th>
@@ -778,8 +778,8 @@ export default function HRDashboard() {
                         <td className="px-3 py-2 text-right font-mono text-purple-700">{baht(p.ot_amount)}</td>
                         <td className="px-3 py-2 text-right font-mono font-bold">{baht(p.gross_pay)}</td>
                         <td className="px-3 py-2 text-right font-mono text-emerald-700">{baht(p.net_pay)}</td>
-                        <td className="px-3 py-2 text-center">
-                          <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full text-[10px] font-bold">
+                        <td className="px-3 py-2 text-center whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full text-[10px] font-bold">
                             {p.status === 'paid' ? (
                               <><CheckCircle2 className="h-3 w-3 shrink-0" /><span>จ่ายแล้ว</span></>
                             ) : (
