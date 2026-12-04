@@ -46,6 +46,7 @@ import ExpenseDetailPage from './pages/expenses/ExpenseDetailPage'
 import WithholdingTaxPage from './pages/accounting/WithholdingTaxPage'
 import PaymentPreparationPage from './pages/accounting/PaymentPreparationPage'
 import AssetManagementPage from './pages/accounting/AssetManagementPage'
+import CostAllocationPage from './pages/accounting/CostAllocationPage'
 import ExpenseLayout from './pages/expenses/ExpenseLayout'
 import ExpenseModuleDashboardPage from './pages/expenses/ExpenseModuleDashboardPage'
 import TaxReportsPage from './pages/accounting/TaxReportsPage'
@@ -127,6 +128,7 @@ export default function App() {
           <Route path="withholding-tax" element={<WithholdingTaxPage />} />
           <Route path="payment-prep" element={<PaymentPreparationPage />} />
           <Route path="assets" element={<AssetManagementPage />} />
+          <Route path="cost-allocation" element={<CostAllocationPage />} />
         </Route>
         <Route path="accounting" element={guard('/accounting', <AccountingLayout />)}>
           <Route index element={<Navigate to="/accounting/journals" replace />} />

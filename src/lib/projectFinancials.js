@@ -195,6 +195,7 @@ export function computeProjectFinancialSummary({
   expenses = [],
   stockIssues = [],
   stockAdjustments = [],
+  costAllocations = [],
   quotations = [],
   boqs = [],
   salesInvoices = [],
@@ -217,6 +218,9 @@ export function computeProjectFinancialSummary({
     activeExpenses.reduce((sum, exp) => sum + Number(exp?.total_amount || 0), 0)
   )
   const storeMetrics = calculateStoreMaterialNetCost(stockIssues, stockAdjustments)
+  const sharedAllocatedTotal = round2(
+    (costAllocations || []).reduce((sum, al) => sum + Number(al?.allocated_amount || 0), 0)
+  )
 
   const allocatedBudget = round2(
     (budgetItems || []).reduce((sum, item) => sum + Number(item?.budgeted_amount || 0), 0)
@@ -229,7 +233,7 @@ export function computeProjectFinancialSummary({
   )
   const liveDocumentsSpent = Math.max(
     0,
-    round2(poTotalSpent + expTotalSpent + storeMetrics.netStoreDelta)
+    round2(poTotalSpent + expTotalSpent + storeMetrics.netStoreDelta + sharedAllocatedTotal)
   )
   const totalActualSpent = Math.max(itemReportedSpent, liveDocumentsSpent)
 
@@ -329,6 +333,7 @@ export function computeProjectFinancialSummary({
     poPaidTotal,
     expTotalSpent,
     storeIssuedTotal: storeMetrics.issuedTotal,
+    sharedAllocatedTotal,
     storeReturnedTotal: storeMetrics.returnedTotal,
     netStoreDelta: storeMetrics.netStoreDelta,
     netStoreCost: storeMetrics.netStoreCost,

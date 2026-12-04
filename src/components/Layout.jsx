@@ -33,6 +33,7 @@ import {
   Percent,
   CreditCard,
   Landmark,
+  GitBranch,
   LogOut,
   Sun,
   Moon,
@@ -111,6 +112,7 @@ export default function Layout() {
     if (subPath === '/expenses/withholding-tax') return <Percent className="h-3.5 w-3.5 shrink-0" />
     if (subPath === '/expenses/payment-prep') return <CreditCard className="h-3.5 w-3.5 shrink-0" />
     if (subPath === '/expenses/assets') return <Landmark className="h-3.5 w-3.5 shrink-0" />
+    if (subPath === '/expenses/cost-allocation') return <GitBranch className="h-3.5 w-3.5 shrink-0" />
     if (subPath.startsWith('/accounting')) return <Calculator className="h-3.5 w-3.5 shrink-0" />
     return <BookOpen className="h-3.5 w-3.5 shrink-0" />
   }
