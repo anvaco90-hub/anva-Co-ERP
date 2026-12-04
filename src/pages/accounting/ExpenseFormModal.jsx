@@ -21,6 +21,8 @@ import { ensureLegacyVendorId } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
 import { thaiBahtText } from '../../lib/accounting'
 import { uploadFile } from '../../lib/files'
+import { createExpense, payExpense } from '../../lib/expensesApi'
+import { fetchPaymentAccounts } from '../../lib/accountRoles'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
@@ -76,6 +78,7 @@ export default function ExpenseFormModal({
   vendors = [],
   initialInternalMode = false,
   initialExpense = null,
+  asPage = false, // render inline as a page instead of a fixed overlay
 }) {
   if (!isOpen) return null
 
@@ -327,6 +330,70 @@ export default function ExpenseFormModal({
         ? '1520-01'
         : validItems[0]?.account_code || defaultAcc
 
+      // New docs: create_expense posts the AP journal atomically (account roles), pay_expense books each payment.
+      // Editing here is only for old status-driven docs (RPC docs are edited on the full form page).
+      if (!isEdit) {
+        let payAccount = null
+        if (!isAdvance && !isCreditAp) {
+          const accounts = await fetchPaymentAccounts()
+          payAccount = accounts.find((a) => a.account_code === companyBankAccount)
+          if (!payAccount) throw new Error(`บัญชีจ่ายเงิน ${companyBankAccount} ยังไม่ได้ตั้งค่าในหน้า "ตั้งค่าบัญชี"`)
+        }
+        const hasVat = vatEnabled && priceType !== 'no_vat'
+        const saved = await createExpense(
+          {
+            expense_date: expenseDate,
+            due_date: dueDate || expenseDate,
+            vendor_id: resolvedVendorId || null,
+            contact_id: selectedVendor?.contact_id || null,
+            project_id: projectId || null,
+            reference_no: referenceNo.trim() || null,
+            tax_type: !hasVat ? 'vat_exempt' : priceType === 'include_vat' ? 'vat_included' : 'vat_excluded',
+            vat_rate: 7,
+            wht_rate: totals.whtAmount > 0 ? totals.whtRate : 0,
+            wht_form: totals.whtAmount > 0 ? (whtFormCode === 'ภ.ง.ด.3' ? 'WHT_3' : 'WHT_53') : null,
+            vendor_tax_invoice_no: hasVat ? vendorTaxInvoiceNo.trim() || null : null,
+            tax_invoice_date: hasVat ? taxInvoiceDate || null : null,
+            expense_category: isAsset
+              ? 'สินทรัพย์ถาวร'
+              : selectedCategoryLabel || (initialInternalMode ? 'ค่าใช้จ่ายสำนักงานและดำเนินงาน' : 'งานก่อสร้างและดำเนินงาน'),
+            description: primaryDescription,
+            internal_note: [notes.trim(), internalNotes.trim()].filter(Boolean).join(' | ') || null,
+            attachment_keys: docAttachments.map((a) => a.url),
+            evidence_keys: paymentAttachments.map((a) => a.url),
+            expense_kind: initialInternalMode ? 'internal' : 'general',
+          },
+          validItems.map((it) => ({
+            item_name: String(it.description || '').trim() || primaryDescription,
+            quantity: Number(it.quantity) > 0 ? Number(it.quantity) : 1,
+            unit: it.unit || null,
+            unit_price: Math.max(0, Number(it.unit_price) || 0),
+            discount_percent: Math.min(100, Math.max(0, Number(it.discount_pct) || 0)),
+            account_code: isAsset ? '1520-01' : it.account_code || primaryAccountCode,
+          }))
+        )
+        if (isAsset) await supabase.from('expenses').update({ is_asset: true }).eq('id', saved.id)
+        if (!isCreditAp) {
+          try {
+            await payExpense({
+              expenseId: saved.id,
+              amount: saved.total_amount,
+              payDate: expenseDate,
+              method: isAdvance ? 'employee_advance' : payAccount.kind === 'cash' ? 'cash' : 'transfer',
+              paymentAccountId: isAdvance ? null : payAccount.id,
+              reference: companyBankSlipRef || null,
+              advancePayer: isAdvance ? payerName : null,
+            })
+          } catch (payErr) {
+            // doc exists already: close so a second save cannot create a duplicate
+            alert(`สร้างเอกสาร ${saved.expense_no} แล้ว แต่บันทึกการจ่ายเงินไม่สำเร็จ: ${payErr.message} (จ่ายต่อได้ที่หน้ารายการ)`)
+          }
+        }
+        if (onSuccess) onSuccess(saved)
+        onClose()
+        return
+      }
+
       let payload = {
         expense_no: expenseNo.trim(),
         expense_date: expenseDate,
@@ -368,11 +435,9 @@ export default function ExpenseFormModal({
 
       let expData = null
       // modal docs are status-driven; is_legacy keeps expenses_with_payment reading pay status from status (058)
-      let activePayload = isEdit ? { ...payload } : { ...payload, is_legacy: true }
+      let activePayload = { ...payload }
       for (let attempt = 0; attempt < 12; attempt++) {
-        const query = isEdit
-          ? supabase.from('expenses').update(activePayload).eq('id', initialExpense.id).select().single()
-          : supabase.from('expenses').insert(activePayload).select().single()
+        const query = supabase.from('expenses').update(activePayload).eq('id', initialExpense.id).select().single()
         const { data, error: saveError } = await query
 
         if (!saveError && data) {
@@ -392,9 +457,7 @@ export default function ExpenseFormModal({
       // Save multi-line items into expense_items (graceful fallback if migration not yet applied)
       if (expData?.id) {
         try {
-          if (isEdit) {
-            await supabase.from('expense_items').delete().eq('expense_id', expData.id)
-          }
+          await supabase.from('expense_items').delete().eq('expense_id', expData.id)
           const itemRows = validItems.map((it, idx) => ({
             expense_id: expData.id,
             // expense_items columns come from 058_expenses_documents
@@ -418,178 +481,6 @@ export default function ExpenseFormModal({
         }
       }
 
-      // Create/Sync Auto WHT Tax Record if WHT enabled
-      if (!isEdit && whtEnabled && totals.whtAmount > 0 && expData?.id) {
-        try {
-          const wtNo = `WT${expenseDate.replace(/-/g, '').slice(0, 6)}${Math.floor(1000 + Math.random() * 9000)}`
-          const d = new Date(`${expenseDate}T00:00:00`)
-          const whtTaxType = whtFormCode === 'ภ.ง.ด.3' ? 'WHT_3' : 'WHT_53'
-          let wtPayload = {
-            tax_type: whtTaxType,
-            tax_month: Number.isNaN(d.getTime()) ? new Date().getMonth() + 1 : d.getMonth() + 1,
-            tax_year: Number.isNaN(d.getTime()) ? new Date().getFullYear() : d.getFullYear(),
-            document_date: expenseDate,
-            document_no: wtNo,
-            vendor_tax_invoice_no: vendorTaxInvoiceNo.trim() || expenseNo,
-            contact_id: selectedVendor?.contact_id || selectedVendor?.id || null,
-            project_id: projectId || null,
-            base_amount: totals.subtotal,
-            vat_amount: 0,
-            wht_rate: totals.whtRate,
-            wht_amount: totals.whtAmount,
-            status: 'รอยื่นภาษี',
-            income_type: primaryDescription,
-            recipient_name: effectiveVendorName || null,
-            recipient_tax_id: selectedVendor?.tax_id || null,
-            source_expense_id: expData.id,
-          }
-          for (let i = 0; i < 6; i++) {
-            const { error: wtInsErr } = await supabase.from('tax_records').insert(wtPayload)
-            if (!wtInsErr) break
-            const colMatch =
-              wtInsErr?.message?.match(/column "(.*?)" of relation "tax_records" does not exist/i) ||
-              wtInsErr?.message?.match(/Could not find the '(.*?)' column of 'tax_records'/i)
-            if (colMatch && colMatch[1]) {
-              delete wtPayload[colMatch[1]]
-              continue
-            }
-            break
-          }
-        } catch (wtErr) {
-          console.warn('Auto WHT record notice:', wtErr)
-        }
-      }
-
-      // Auto GL Journal Entry on create
-      let currentJvId = null
-      if (!isEdit && expData?.id) {
-        try {
-          const jvDate = expenseDate || today
-          const dateCompact = jvDate.replace(/-/g, '').slice(0, 6)
-          const jvNo = `JV-${expenseNo}-${Math.floor(100 + Math.random() * 900)}`
-          const creditAccCode = !isAdvance && !isCreditAp ? companyBankAccount : '2160-01'
-
-          // Aggregate debit per account_code
-          const rawLineTotalSum = validItems.reduce((s, it) => s + calcExpenseLineTotal(it), 0) || 1
-          const accountTotals = {}
-          validItems.forEach((it) => {
-            const code = isAsset ? '1520-01' : it.account_code || primaryAccountCode
-            const share = calcExpenseLineTotal(it) / rawLineTotalSum
-            accountTotals[code] = (accountTotals[code] || 0) + Math.round(totals.subtotal * share * 100) / 100
-          })
-          // Adjust rounding diff on first code
-          const acctKeys = Object.keys(accountTotals)
-          if (acctKeys.length > 0) {
-            const sumAllocated = acctKeys.reduce((s, k) => s + accountTotals[k], 0)
-            accountTotals[acctKeys[0]] = Math.round((accountTotals[acctKeys[0]] + (totals.subtotal - sumAllocated)) * 100) / 100
-          }
-
-          const neededCoa = [...new Set([...acctKeys, '1150-01', '2140-01', creditAccCode])]
-          const { data: coaData } = await supabase
-            .from('chart_of_accounts')
-            .select('id, account_code')
-            .in('account_code', neededCoa)
-
-          const coaMap = (coaData || []).reduce((acc, c) => ({ ...acc, [c.account_code]: c.id }), {})
-
-          const { data: jvRow } = await supabase
-            .from('journal_entries')
-            .insert({
-              entry_no: jvNo || `EXP${dateCompact}`,
-              entry_date: jvDate,
-              source_module: 'manual',
-              reference_type: 'EXP',
-              reference_id: expData.id,
-              project_id: projectId || null,
-              description: `บันทึกค่าใช้จ่าย ${expenseNo}: ${primaryDescription}`,
-              accounting_status: 'รอดำเนินการ',
-            })
-            .select()
-            .single()
-
-          if (jvRow?.id) {
-            currentJvId = jvRow.id
-            const lines = []
-            acctKeys.forEach((code) => {
-              if (coaMap[code] && accountTotals[code] > 0) {
-                lines.push({
-                  journal_entry_id: jvRow.id,
-                  account_id: coaMap[code],
-                  debit: accountTotals[code],
-                  credit: 0,
-                  line_description: `${primaryDescription} - ${expenseNo}`,
-                })
-              }
-            })
-            if (totals.vatAmount > 0 && coaMap['1150-01']) {
-              lines.push({
-                journal_entry_id: jvRow.id,
-                account_id: coaMap['1150-01'],
-                debit: totals.vatAmount,
-                credit: 0,
-                line_description: `ภาษีซื้อ 7% - ใบกำกับภาษี ${vendorTaxInvoiceNo}`,
-              })
-            }
-            if (totals.whtAmount > 0 && coaMap['2140-01']) {
-              lines.push({
-                journal_entry_id: jvRow.id,
-                account_id: coaMap['2140-01'],
-                debit: 0,
-                credit: totals.whtAmount,
-                line_description: `หัก ณ ที่จ่าย ${totals.whtRate}% (${whtFormCode || ''})`,
-              })
-            }
-            if (coaMap[creditAccCode]) {
-              lines.push({
-                journal_entry_id: jvRow.id,
-                account_id: coaMap[creditAccCode],
-                debit: 0,
-                credit: totals.netPayable,
-                line_description: isCreditAp
-                  ? `ตั้งเจ้าหนี้ค้างชำระ (${expenseNo})`
-                  : isAdvance
-                    ? `เงินสำรองจ่ายรอคืน (${payerName})`
-                    : `ตัดเงินจากบัญชีบริษัท (${creditAccCode})`,
-              })
-            }
-            if (lines.length > 0) {
-              const { error: linesErr } = await supabase.from('journal_entry_lines').insert(lines)
-              if (!linesErr && accStatus === 'อนุมัติแล้ว') {
-                await supabase
-                  .from('journal_entries')
-                  .update({ accounting_status: 'อนุมัติแล้ว' })
-                  .eq('id', jvRow.id)
-              }
-            }
-          }
-        } catch (jvErr) {
-          console.warn('Auto JV warning for expense:', jvErr)
-        }
-      }
-
-      // Payment transaction when paid immediately from company bank
-      if (!isEdit && !isAdvance && !isCreditAp && expData?.id) {
-        try {
-          await supabase.from('payment_transactions').insert({
-            transaction_no: `PV-${expenseNo}`,
-            document_type: 'EXP',
-            document_id: expData.id,
-            document_no: expenseNo,
-            project_id: projectId || null,
-            payment_stage: 'full',
-            payment_channel: paymentMethod === 'โอนเงิน' ? (companyBankAccount || 'โอนเงิน') : paymentMethod,
-            amount_paid: totals.netPayable,
-            payment_date: expenseDate,
-            company_bank_account: companyBankAccount,
-            slip_reference_no: companyBankSlipRef || paymentAttachments[0]?.url || null,
-            notes: `จ่ายค่าใช้จ่าย ${expenseNo}: ${primaryDescription}`,
-            journal_entry_id: currentJvId || null,
-          })
-        } catch (ptErr) {
-          console.warn('Payment transaction notice:', ptErr)
-        }
-      }
-
       if (onSuccess) onSuccess(expData)
       onClose()
     } catch (err) {
@@ -601,8 +492,8 @@ export default function ExpenseFormModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4 backdrop-blur-xs overflow-y-auto">
-      <div className="w-full max-w-5xl rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-800 my-4 overflow-hidden flex flex-col max-h-[93vh]">
+    <div className={asPage ? '' : 'fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4 backdrop-blur-xs overflow-y-auto'}>
+      <div className={`w-full rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col ${asPage ? 'shadow-xs' : 'max-w-5xl shadow-2xl my-4 max-h-[93vh]'}`}>
         {/* Modal Header */}
         <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
@@ -639,7 +530,7 @@ export default function ExpenseFormModal({
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="overflow-y-auto p-5 sm:p-6 space-y-6">
+        <form onSubmit={handleSubmit} className={`${asPage ? '' : 'overflow-y-auto '}p-5 sm:p-6 space-y-6`}>
           {error && (
             <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 flex items-center gap-2 font-medium">
               <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />

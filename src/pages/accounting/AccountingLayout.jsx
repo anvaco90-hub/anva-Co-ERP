@@ -7,7 +7,6 @@ import {
   Percent,
   Receipt,
   FileText,
-  Wallet,
   ShieldCheck,
   Settings,
 } from 'lucide-react'
@@ -40,16 +39,6 @@ const accountingNavGroups = [
   },
   {
     items: [
-      {
-        to: '/accounting/expenses',
-        label: 'ค่าใช้จ่าย & สำรองจ่าย',
-        icon: Receipt,
-      },
-      {
-        to: '/accounting/internal-expenses',
-        label: 'ค่าใช้จ่ายสำนักงาน (OPEX)',
-        icon: Wallet,
-      },
       {
         to: '/accounting/withholding-tax',
         label: 'หัก ณ ที่จ่าย (WT)',
