@@ -10,6 +10,7 @@ import {
 import {
   Users, Clock, Calendar, Briefcase, DollarSign,
   CheckCircle2, AlertCircle, Plus, RefreshCw, ChevronDown,
+  FileText, HeartPulse,
 } from 'lucide-react'
 
 // ── ค่าคงที่ ──────────────────────────────────────────────────────────────
@@ -248,22 +249,23 @@ export default function HRDashboard() {
       {/* Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-steel-200 pb-2">
         {[
-          { key: 'employees',  label: '👥 ทะเบียนพนักงาน' },
-          { key: 'attendance', label: '⏱️ ลงเวลา GPS & OT' },
-          { key: 'leaves',     label: `📝 การขอลา${pendingLeaves > 0 ? ` (${pendingLeaves})` : ''}` },
-          { key: 'assets',     label: '💼 ทรัพย์สินบริษัท' },
-          { key: 'payroll',    label: '💵 จ่ายเงินเดือน→บัญชี' },
-        ].map(({ key, label }) => (
+          { key: 'employees',  label: 'ทะเบียนพนักงาน', Icon: Users },
+          { key: 'attendance', label: 'ลงเวลา GPS & OT', Icon: Clock },
+          { key: 'leaves',     label: `การขอลา${pendingLeaves > 0 ? ` (${pendingLeaves})` : ''}`, Icon: FileText },
+          { key: 'assets',     label: 'ทรัพย์สินบริษัท', Icon: Briefcase },
+          { key: 'payroll',    label: 'จ่ายเงินเดือน → บัญชี', Icon: DollarSign },
+        ].map(({ key, label, Icon }) => (
           <button
             key={key}
             onClick={() => setActiveTab(key)}
-            className={`px-4 py-2 text-sm font-bold rounded-lg transition ${
+            className={`inline-flex items-center gap-1.5 px-4 py-2 text-sm font-bold rounded-lg transition cursor-pointer ${
               activeTab === key
                 ? 'bg-sky-700 text-white shadow'
                 : 'bg-white text-steel-600 hover:bg-steel-100 border border-steel-200'
             }`}
           >
-            {label}
+            <Icon className="h-4 w-4 shrink-0" />
+            <span>{label}</span>
           </button>
         ))}
       </div>
@@ -388,10 +390,14 @@ export default function HRDashboard() {
                   <tr key={l.id} className="hover:bg-steel-50/50">
                     <td className="px-4 py-3 font-semibold text-ink">{l.emp_name}</td>
                     <td className="px-4 py-3 text-xs">
-                      <span className={`px-2 py-0.5 rounded font-medium ${
+                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-medium ${
                         l.leave_type === 'sick' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
                       }`}>
-                        {l.leave_type === 'sick' ? '🤒 ลาป่วย' : '📅 ลากิจ'}
+                        {l.leave_type === 'sick' ? (
+                          <><HeartPulse className="h-3.5 w-3.5 shrink-0" /><span>ลาป่วย</span></>
+                        ) : (
+                          <><Calendar className="h-3.5 w-3.5 shrink-0" /><span>ลากิจ</span></>
+                        )}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-xs">{l.start_date} ถึง {l.end_date}</td>
@@ -399,10 +405,14 @@ export default function HRDashboard() {
                     <td className="px-4 py-3 text-xs text-steel-500">{l.reason}</td>
                     <td className="px-4 py-3 text-xs text-steel-600 font-medium">{l.approver || 'รออนุมัติ'}</td>
                     <td className="px-4 py-3 text-center">
-                      <span className={`text-xs px-2.5 py-0.5 rounded-full font-bold ${
+                      <span className={`inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full font-bold ${
                         l.status === 'approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
                       }`}>
-                        {l.status === 'approved' ? '✅ อนุมัติแล้ว' : '⏳ รออนุมัติ'}
+                        {l.status === 'approved' ? (
+                          <><CheckCircle2 className="h-3.5 w-3.5 shrink-0" /><span>อนุมัติแล้ว</span></>
+                        ) : (
+                          <><Clock className="h-3.5 w-3.5 shrink-0" /><span>รออนุมัติ</span></>
+                        )}
                       </span>
                     </td>
                   </tr>
@@ -769,8 +779,12 @@ export default function HRDashboard() {
                         <td className="px-3 py-2 text-right font-mono font-bold">{baht(p.gross_pay)}</td>
                         <td className="px-3 py-2 text-right font-mono text-emerald-700">{baht(p.net_pay)}</td>
                         <td className="px-3 py-2 text-center">
-                          <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full text-[10px] font-bold">
-                            {p.status === 'paid' ? '✅ จ่ายแล้ว' : p.status}
+                          <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full text-[10px] font-bold">
+                            {p.status === 'paid' ? (
+                              <><CheckCircle2 className="h-3 w-3 shrink-0" /><span>จ่ายแล้ว</span></>
+                            ) : (
+                              <span>{p.status}</span>
+                            )}
                           </span>
                         </td>
                       </tr>
