@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import {
   Package,
@@ -9,8 +9,8 @@ import {
   History,
   RotateCcw,
   ShoppingCart,
-  Sun,
-  Boxes,
+  BellRing,
+  ArrowRight,
 } from 'lucide-react'
 
 const storeNavGroups = [
@@ -41,13 +41,23 @@ const storeNavGroups = [
 export default function StoreLayout() {
   const location = useLocation()
   const [pendingPoCount, setPendingPoCount] = useState(0)
+  const [pendingIssueCount, setPendingIssueCount] = useState(0)
 
   useEffect(() => {
-    supabase
-      .from('purchase_orders')
-      .select('id', { count: 'exact', head: true })
-      .in('status', ['open', 'partial', 'pending_receipt'])
-      .then(({ count }) => setPendingPoCount(count || 0))
+    Promise.all([
+      supabase
+        .from('purchase_orders')
+        .select('id', { count: 'exact', head: true })
+        .in('status', ['open', 'partial', 'pending_receipt']),
+      supabase
+        .from('stock_issues')
+        .select('id', { count: 'exact', head: true })
+        .eq('approval_status', 'รออนุมัติ')
+        .then((r) => (r.error ? { count: 0 } : r)),
+    ]).then(([poRes, issRes]) => {
+      setPendingPoCount(poRes.count || 0)
+      setPendingIssueCount(issRes.count || 0)
+    })
   }, [location.pathname])
 
   return (
@@ -79,6 +89,11 @@ export default function StoreLayout() {
                                 {pendingPoCount}
                               </span>
                     )}
+                          {t.to === '/store/issues' && pendingIssueCount > 0 && (
+                              <span className="rounded-full bg-amber-500 text-slate-950 px-1.5 py-0.2 text-[10px] font-black font-mono">
+                                {pendingIssueCount}
+                              </span>
+                    )}
                             </NavLink>
                           )
                           })}
@@ -89,6 +104,27 @@ export default function StoreLayout() {
                       ))}
                   </div>
                 </div>
+
+      {/* Pending Issue Approval Alert Banner */}
+      {pendingIssueCount > 0 && (
+        <div className="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/90 dark:bg-amber-950/40 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs shadow-2xs">
+          <div className="flex items-center gap-2.5 text-amber-900 dark:text-amber-200 font-semibold">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500/20 text-amber-700 dark:text-amber-300 shrink-0">
+              <BellRing className="h-4 w-4" />
+            </span>
+            <span>
+              มีรายการขอเบิกสินค้าจากคลัง <strong className="font-mono text-sm text-amber-800 dark:text-amber-100">{pendingIssueCount}</strong> รายการ รอการตรวจสอบและอนุมัติ
+            </span>
+          </div>
+          <Link
+            to="/store/issues?tab=pending"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 px-3 py-1.5 font-bold text-slate-950 transition shadow-2xs"
+          >
+            <span>ไปหน้าตรวจสอบ / อนุมัติ</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      )}
 
       {/* Main Page Content */ }
                 < div >

@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo, useCallback, Fragment } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { baht } from '../../lib/projects'
@@ -51,6 +51,7 @@ const ISSUE_SORT_OPTIONS = [
 
 export default function IssueList() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const { profile } = useAuth()
   const canApprove = ['admin', 'management', 'store', 'purchasing'].includes(profile?.role)
   const [approvingId, setApprovingId] = useState(null)
@@ -59,8 +60,18 @@ export default function IssueList() {
   const [projects, setProjects] = useState([])
   const [loading, setLoading] = useState(true)
 
-  // Sub-tabs: 'all' | 'issue' | 'return' | 'adjust'
-  const [activeTab, setActiveTab] = useState('all')
+  // Sub-tabs: 'all' | 'pending' | 'issue' | 'return' | 'adjust'
+  const [activeTab, setActiveTab] = useState(() => {
+    const t = searchParams.get('tab')
+    return ['all', 'pending', 'issue', 'return', 'adjust'].includes(t) ? t : 'all'
+  })
+
+  useEffect(() => {
+    const t = searchParams.get('tab')
+    if (t && ['all', 'pending', 'issue', 'return', 'adjust'].includes(t)) {
+      setActiveTab(t)
+    }
+  }, [searchParams])
 
   // Filters
   const [periodPreset, setPeriodPreset] = useState('all') // all | today | 7days | 30days | thisMonth | thisYear

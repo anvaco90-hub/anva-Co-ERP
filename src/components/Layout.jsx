@@ -67,13 +67,21 @@ export default function Layout() {
   const canGoBack = currentHistIdx > 0
   const canGoForward = currentHistIdx < maxHistIdx
 
-  // ดึงจำนวนใบสั่งซื้อที่รอตรวจรับเข้าสโตร์ (Pending POs) เพื่อแสดง Badge แจ้งเตือนข้างเมนูสโตร์
+  // ดึงจำนวนใบสั่งซื้อที่รอตรวจรับ + ใบเบิกที่รออนุมัติ เพื่อแสดง Badge แจ้งเตือนข้างเมนูสโตร์
   useEffect(() => {
-    supabase
-      .from('purchase_orders')
-      .select('id', { count: 'exact', head: true })
-      .in('status', ['open', 'partial', 'pending_receipt'])
-      .then(({ count }) => setPendingStoreCount(count || 0))
+    Promise.all([
+      supabase
+        .from('purchase_orders')
+        .select('id', { count: 'exact', head: true })
+        .in('status', ['open', 'partial', 'pending_receipt']),
+      supabase
+        .from('stock_issues')
+        .select('id', { count: 'exact', head: true })
+        .eq('approval_status', 'รออนุมัติ')
+        .then((r) => (r.error ? { count: 0 } : r)),
+    ]).then(([poRes, issRes]) => {
+      setPendingStoreCount((poRes.count || 0) + (issRes.count || 0))
+    })
   }, [location.pathname])
 
   const [expandedSections, setExpandedSections] = useState(() =>
