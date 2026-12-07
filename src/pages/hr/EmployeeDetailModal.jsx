@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { uploadFile } from '../../lib/files'
+import { baht } from '../../lib/projects'
+import { formatThaiDate } from '../../lib/accounting'
 import {
   calculateLeaveBalances,
   LEAVE_TYPE_LABELS,
@@ -11,7 +13,7 @@ import {
 } from '../../lib/hrUtils'
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
-import { X, Save, Upload, FileText, Trash2, ExternalLink, UserCheck, Camera, User, Calendar, Building2, AlertCircle } from 'lucide-react'
+import { X, Save, Upload, FileText, Trash2, ExternalLink, UserCheck, Camera, User, Calendar, Building2, AlertCircle, History } from 'lucide-react'
 
 const DOC_TYPES = [
   { value: 'id_card', label: 'สำเนาบัตรประชาชน / ทะเบียนบ้าน' },
@@ -59,6 +61,7 @@ export default function EmployeeDetailModal({
   const [docType, setDocType] = useState('contract')
   const [docName, setDocName] = useState('')
   const [uploadingDoc, setUploadingDoc] = useState(false)
+  const [historyList, setHistoryList] = useState([])
 
   const heldAssets = useMemo(
     () => (isNew ? [] : findEmployeeHeldAssets({ ...employee, ...form }, assets)),
@@ -74,6 +77,14 @@ export default function EmployeeDetailModal({
       .order('created_at', { ascending: false })
       .then((res) => {
         if (!res.error) setDocs(res.data || [])
+      })
+    supabase
+      .from('employee_history')
+      .select('*')
+      .eq('emp_id', employee.id)
+      .order('created_at', { ascending: false })
+      .then((res) => {
+        if (!res.error) setHistoryList(res.data || [])
       })
   }, [employee?.id])
 
@@ -139,6 +150,50 @@ export default function EmployeeDetailModal({
         res = await runSave(basePayload)
       }
       if (res.error) throw res.error
+
+      if (!isNew && employee?.id) {
+        const oldSal = Number(employee.salary || 0)
+        const newSal = Number(basePayload.salary || 0)
+        const oldPos = String(employee.position || '').trim()
+        const newPos = basePayload.position
+        const oldDept = String(employee.department || '').trim()
+        const newDept = basePayload.department
+        const oldStat = String(employee.status || 'active')
+        const newStat = basePayload.status
+
+        const salChanged = oldSal !== newSal
+        const posChanged = oldPos !== newPos || oldDept !== newDept
+        const statChanged = oldStat !== newStat
+
+        if (salChanged || posChanged || statChanged) {
+          const changeType =
+            salChanged && !posChanged && !statChanged
+              ? 'salary'
+              : posChanged && !salChanged && !statChanged
+                ? 'position'
+                : statChanged && !salChanged && !posChanged
+                  ? 'status'
+                  : 'update'
+
+          await supabase
+            .from('employee_history')
+            .insert({
+              emp_id: employee.id,
+              change_type: changeType,
+              old_department: oldDept || null,
+              new_department: newDept || null,
+              old_position: oldPos || null,
+              new_position: newPos || null,
+              old_salary: oldSal,
+              new_salary: newSal,
+              old_status: oldStat,
+              new_status: newStat,
+              effective_date: new Date().toISOString().slice(0, 10),
+            })
+            .then(() => {})
+        }
+      }
+
       onSaved?.(res.data)
       onClose?.()
     } catch (err) {
@@ -521,6 +576,48 @@ export default function EmployeeDetailModal({
               </div>
             )
           })()}
+
+          {/* Section 3.6: Salary, Position & Department History */}
+          {!isNew && (
+            <div className="rounded-xl border border-slate-200 p-4 space-y-2.5">
+              <h4 className="font-bold text-slate-800 flex items-center gap-1.5 border-b border-slate-100 pb-2">
+                <History className="h-4 w-4 text-[#1E88E5]" />
+                <span>ประวัติการปรับเงินเดือน / ย้ายตำแหน่ง ({historyList.length})</span>
+              </h4>
+              {historyList.length === 0 ? (
+                <div className="text-center py-3 text-slate-400">ยังไม่มีประวัติการเปลี่ยนแปลง (ระบบจะบันทึกอัตโนมัติเมื่อแก้ไขเงินเดือน, ตำแหน่ง, แผนก หรือสถานะ)</div>
+              ) : (
+                <div className="divide-y divide-slate-100 max-h-44 overflow-y-auto">
+                  {historyList.map((h) => (
+                    <div key={h.id} className="py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <div className="space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-slate-700">
+                            {formatThaiDate(h.effective_date || String(h.created_at || '').slice(0, 10))}
+                          </span>
+                          {Number(h.old_salary) !== Number(h.new_salary) && (
+                            <span className="rounded bg-emerald-50 border border-emerald-200 px-2 py-0.5 font-mono font-semibold text-emerald-800">
+                              เงินเดือน: {baht(h.old_salary)} → {baht(h.new_salary)} บ.
+                            </span>
+                          )}
+                          {(h.old_position !== h.new_position || h.old_department !== h.new_department) && (
+                            <span className="rounded bg-sky-50 border border-sky-200 px-2 py-0.5 font-semibold text-sky-800">
+                              {[h.old_department, h.old_position].filter(Boolean).join(' · ') || '-'} → {[h.new_department, h.new_position].filter(Boolean).join(' · ')}
+                            </span>
+                          )}
+                          {h.old_status !== h.new_status && (
+                            <span className="rounded bg-amber-50 border border-amber-200 px-2 py-0.5 font-semibold text-amber-800">
+                              สถานะ: {h.old_status === 'inactive' ? 'พ้นสภาพ' : 'ปฏิบัติงาน'} → {h.new_status === 'inactive' ? 'พ้นสภาพ' : 'ปฏิบัติงาน'}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Section 4: Online Documents */}
           {!isNew && (
