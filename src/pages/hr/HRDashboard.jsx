@@ -1,6 +1,6 @@
 import { round2 } from '../../lib/tax'
 import { useEffect, useState, useMemo, useCallback } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { baht } from '../../lib/projects'
@@ -61,6 +61,8 @@ import {
   Camera,
   ExternalLink,
   Building2,
+  BellRing,
+  ArrowRight,
 } from 'lucide-react'
 
 const SSF_RATE = 0.05
@@ -69,6 +71,7 @@ const calcOtRate = (salary) => round2(((Number(salary) || 0) / 26 / 8) * OT_MULT
 
 export default function HRDashboard() {
   const { profile } = useAuth()
+  const [searchParams] = useSearchParams()
   const rawRole = profile?.role || 'admin'
   const isAdminHr = rawRole === 'admin' || rawRole === 'hr'
   const isManagerRole = rawRole === 'management'
@@ -76,7 +79,13 @@ export default function HRDashboard() {
     rawRole === 'employee' ? 'employee' : rawRole === 'management' ? 'manager' : 'admin_hr'
   )
 
-  const [activeTab, setActiveTab] = useState(rawRole === 'employee' ? 'self_service' : 'employees')
+  const urlTab = searchParams.get('tab')
+  const [activeTab, setActiveTab] = useState(
+    urlTab || (rawRole === 'employee' ? 'self_service' : 'employees')
+  )
+  useEffect(() => {
+    if (urlTab) setActiveTab(urlTab)
+  }, [urlTab])
   const [employees, setEmployees] = useState([])
   const [attendance, setAttendance] = useState([])
   const [leaves, setLeaves] = useState([])
@@ -150,7 +159,11 @@ export default function HRDashboard() {
       const [empRes, attRes, levRes, astRes, prjRes, expRes] = await Promise.all([
         supabase.from('employees').select('*').order('emp_code', { ascending: true }),
         supabase.from('attendance_records').select('*').order('work_date', { ascending: false }),
-        supabase.from('leave_requests').select('*').order('start_date', { ascending: false }),
+        supabase
+          .from('leave_requests')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .order('start_date', { ascending: false }),
         supabase.from('company_assets').select('*').order('asset_code', { ascending: true }),
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
         supabase
@@ -177,7 +190,6 @@ export default function HRDashboard() {
           empList.find((e) => e.profile_id === profile?.id || e.full_name === profile?.full_name) ||
           empList[0]
         setSelfEmpId((prev) => prev || matched.id)
-        setLeaveForm((f) => ({ ...f, emp_id: f.emp_id || matched.id }))
       }
     } catch (err) {
       console.error(err)
@@ -363,10 +375,70 @@ export default function HRDashboard() {
     setTimeout(() => win.print(), 250)
   }
 
+  const addDaysIso = (iso, deltaDays) => {
+    const base = new Date(`${iso || new Date().toISOString().slice(0, 10)}T00:00:00`)
+    if (Number.isNaN(base.getTime())) return iso
+    base.setDate(base.getDate() + deltaDays)
+    const y = base.getFullYear()
+    const m = String(base.getMonth() + 1).padStart(2, '0')
+    const d = String(base.getDate()).padStart(2, '0')
+    return `${y}-${m}-${d}`
+  }
+
+  const openLeaveModal = (defaultEmpId = '') => {
+    const today = new Date().toISOString().slice(0, 10)
+    setLeaveForm({
+      emp_id: defaultEmpId,
+      leave_type: '',
+      start_date: today,
+      end_date: today,
+      days: 1,
+      reason: '',
+      attachment_url: '',
+    })
+    setShowLeaveModal(true)
+  }
+
+  const handleLeaveDaysChange = (val) => {
+    const num = Number(val)
+    const span = Math.max(1, Math.ceil(num > 0 ? num : 1))
+    setLeaveForm((f) => ({
+      ...f,
+      days: val,
+      end_date: addDaysIso(f.start_date, span - 1),
+    }))
+  }
+
+  const handleLeaveStartChange = (val) => {
+    setLeaveForm((f) => {
+      const num = Number(f.days)
+      const span = Math.max(1, Math.ceil(num > 0 ? num : 1))
+      return {
+        ...f,
+        start_date: val,
+        end_date: addDaysIso(val, span - 1),
+      }
+    })
+  }
+
+  const handleLeaveEndChange = (val) => {
+    setLeaveForm((f) => {
+      if (!val || !f.start_date) return { ...f, end_date: val }
+      const s = new Date(`${f.start_date}T00:00:00`)
+      const e = new Date(`${val}T00:00:00`)
+      const diff = Math.round((e - s) / 86400000) + 1
+      if (diff < 1) {
+        return { ...f, end_date: f.start_date, days: 1 }
+      }
+      return { ...f, end_date: val, days: diff }
+    })
+  }
+
   // Leave Submit & 2-Step Approval Workflow (Employee -> Manager -> HR Approved)
   async function handleSubmitLeave(e) {
     e.preventDefault()
-    if (!leaveForm.emp_id) return
+    if (!leaveForm.emp_id) return alert('กรุณาเลือกพนักงาน')
+    if (!leaveForm.leave_type) return alert('กรุณาเลือกประเภทการลา')
     setLeaveSaving(true)
     try {
       const emp = employees.find((x) => x.id === leaveForm.emp_id)
@@ -390,8 +462,9 @@ export default function HRDashboard() {
       }
       if (res.error) throw res.error
       setShowLeaveModal(false)
-      setLeaveForm((f) => ({ ...f, reason: '', attachment_url: '' }))
+      setLeaveForm((f) => ({ ...f, emp_id: '', leave_type: '', reason: '', attachment_url: '' }))
       await loadAll()
+      window.dispatchEvent(new Event('hr-leaves-updated'))
     } catch (err) {
       alert(err?.message || 'ส่งคำขอลาไม่สำเร็จ')
     } finally {
@@ -413,7 +486,10 @@ export default function HRDashboard() {
     if (res.error && /column .* does not exist/i.test(res.error.message || '')) {
       res = await supabase.from('leave_requests').update(baseUpd).eq('id', leave.id)
     }
-    if (!res.error) await loadAll()
+    if (!res.error) {
+      await loadAll()
+      window.dispatchEvent(new Event('hr-leaves-updated'))
+    }
   }
 
   async function handleOtApproval(att, nextStatus) {
@@ -768,6 +844,38 @@ export default function HRDashboard() {
         ))}
       </div>
 
+      {/* Prominent Pending Leave Notification Banner */}
+      {roleView !== 'employee' && pendingLeaveItems.length > 0 && (
+        <div className="rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-white shadow-md ring-1 ring-purple-400/50">
+          <div className="flex items-center gap-3 font-semibold">
+            <span className="relative flex h-8 w-8 items-center justify-center rounded-lg bg-white/20 text-white shrink-0">
+              <span className="animate-ping absolute inline-flex h-6 w-6 rounded-lg bg-white/40 opacity-75" />
+              <BellRing className="relative h-4 w-4" />
+            </span>
+            <div className="space-y-0.5">
+              <div className="text-sm font-bold tracking-tight">
+                แจ้งเตือนการลา: มีพนักงานยื่นคำขอลางาน{' '}
+                <span className="inline-flex items-center justify-center rounded-md bg-white px-2 py-0.5 font-mono text-sm font-extrabold text-purple-700 mx-0.5 shadow-2xs">
+                  {pendingLeaveItems.length}
+                </span>{' '}
+                รายการ รอตรวจสอบและอนุมัติ
+              </div>
+              <div className="text-[11px] font-medium text-purple-100">
+                ล่าสุด: {pendingLeaveItems[0]?.emp_name} ({LEAVE_TYPE_LABELS[pendingLeaveItems[0]?.leave_type] || pendingLeaveItems[0]?.leave_type} · {pendingLeaveItems[0]?.start_date})
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab('approvals')}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-white hover:bg-purple-50 px-3.5 py-2 text-xs font-bold text-purple-700 transition shadow-sm shrink-0 cursor-pointer"
+          >
+            <span>ไปตรวจสอบ / อนุมัติเดี๋ยวนี้</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* TAB 1: Employee Management */}
       {activeTab === 'employees' && (
         <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
@@ -1019,7 +1127,7 @@ export default function HRDashboard() {
             </div>
             <button
               type="button"
-              onClick={() => setShowLeaveModal(true)}
+              onClick={() => openLeaveModal('')}
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
             >
               <Plus className="h-4 w-4" />
@@ -1714,7 +1822,7 @@ export default function HRDashboard() {
               <button type="button" onClick={() => setShowCheckInModal(true)} className="rounded-xl bg-[#1E88E5] text-white px-3 py-1.5 font-semibold cursor-pointer">
                 ลงเวลาเข้า-ออกงาน
               </button>
-              <button type="button" onClick={() => setShowLeaveModal(true)} className="rounded-xl bg-[#68B92E] text-white px-3 py-1.5 font-semibold cursor-pointer">
+              <button type="button" onClick={() => openLeaveModal(roleView === 'employee' ? selfEmpId : '')} className="rounded-xl bg-[#68B92E] text-white px-3 py-1.5 font-semibold cursor-pointer">
                 ยื่นคำขอลา
               </button>
             </div>
@@ -1798,11 +1906,12 @@ export default function HRDashboard() {
             </div>
             <form onSubmit={handleSubmitLeave} className="p-5 space-y-3">
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">พนักงาน</label>
+                <label className="block font-semibold text-slate-700 mb-1">พนักงาน *</label>
                 <SearchableSelect
                   size="sm"
                   icon={User}
                   value={leaveForm.emp_id}
+                  placeholder="พิมพ์หรือเลือกชื่อพนักงาน..."
                   onChange={(v) => setLeaveForm({ ...leaveForm, emp_id: v })}
                   options={employees.map((e) => ({
                     value: e.id,
@@ -1815,11 +1924,12 @@ export default function HRDashboard() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">ประเภทการลา</label>
+                  <label className="block font-semibold text-slate-700 mb-1">ประเภทการลา *</label>
                   <SearchableSelect
                     size="sm"
                     icon={Calendar}
                     value={leaveForm.leave_type}
+                    placeholder="เลือกประเภทการลา..."
                     onChange={(v) => setLeaveForm({ ...leaveForm, leave_type: v })}
                     options={[
                       { value: 'annual', label: 'ลาพักร้อน', icon: Calendar },
@@ -1830,17 +1940,17 @@ export default function HRDashboard() {
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">จำนวนวัน</label>
-                  <input type="number" step="0.5" min="0.5" value={leaveForm.days} onChange={(e) => setLeaveForm({ ...leaveForm, days: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-right font-mono" />
+                  <input type="number" step="0.5" min="0.5" value={leaveForm.days} onChange={(e) => handleLeaveDaysChange(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-right font-mono" />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">ตั้งแต่วันที่</label>
-                  <input type="date" value={leaveForm.start_date} onChange={(e) => setLeaveForm({ ...leaveForm, start_date: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2" />
+                  <input type="date" value={leaveForm.start_date} onChange={(e) => handleLeaveStartChange(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2" />
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">ถึงวันที่</label>
-                  <input type="date" value={leaveForm.end_date} onChange={(e) => setLeaveForm({ ...leaveForm, end_date: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2" />
+                  <input type="date" value={leaveForm.end_date} onChange={(e) => handleLeaveEndChange(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2" />
                 </div>
               </div>
               <div>

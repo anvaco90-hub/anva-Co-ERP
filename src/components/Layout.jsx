@@ -69,8 +69,9 @@ export default function Layout() {
   const canGoForward = currentHistIdx < maxHistIdx
 
   const [pendingIssueApprovalCount, setPendingIssueApprovalCount] = useState(0)
+  const [pendingHrLeaveCount, setPendingHrLeaveCount] = useState(0)
 
-  // ดึงจำนวนใบสั่งซื้อที่รอตรวจรับ + ใบเบิกที่รออนุมัติ เพื่อแสดง Badge แจ้งเตือนข้างเมนูสโตร์
+  // ดึงจำนวนใบสั่งซื้อที่รอตรวจรับ + ใบเบิกที่รออนุมัติ + ใบลา HR เพื่อแสดง Badge แจ้งเตือน
   useEffect(() => {
     const fetchPendingCounts = () => {
       Promise.all([
@@ -83,16 +84,26 @@ export default function Layout() {
           .select('id', { count: 'exact', head: true })
           .eq('approval_status', 'รออนุมัติ')
           .then((r) => (r.error ? { count: 0 } : r)),
-      ]).then(([poRes, issRes]) => {
+        supabase
+          .from('leave_requests')
+          .select('id', { count: 'exact', head: true })
+          .in('status', ['pending', 'manager_approved'])
+          .then((r) => (r.error ? { count: 0 } : r)),
+      ]).then(([poRes, issRes, levRes]) => {
         const issCount = issRes.count || 0
         setPendingIssueApprovalCount(issCount)
         setPendingStoreCount((poRes.count || 0) + issCount)
+        setPendingHrLeaveCount(levRes.count || 0)
       })
     }
 
     fetchPendingCounts()
     window.addEventListener('store-issues-updated', fetchPendingCounts)
-    return () => window.removeEventListener('store-issues-updated', fetchPendingCounts)
+    window.addEventListener('hr-leaves-updated', fetchPendingCounts)
+    return () => {
+      window.removeEventListener('store-issues-updated', fetchPendingCounts)
+      window.removeEventListener('hr-leaves-updated', fetchPendingCounts)
+    }
   }, [location.pathname])
 
   const [expandedSections, setExpandedSections] = useState(() =>
@@ -327,6 +338,11 @@ export default function Layout() {
                         {pendingStoreCount}
                       </span>
                     )}
+                    {i.path === '/hr' && pendingHrLeaveCount > 0 && (
+                      <span className="ml-auto rounded-full bg-purple-500 text-white px-2 py-0.5 text-[10px] font-black tabular-nums shadow-sm">
+                        {pendingHrLeaveCount}
+                      </span>
+                    )}
                   </>
                 )}
               </NavLink>
@@ -380,7 +396,7 @@ export default function Layout() {
       {/* Main Workspace Area */}
       <main className="min-w-0 flex-1 p-4 md:p-6 lg:p-8 space-y-4">
         {/* Global Clean Navigation Bar (Modern ERP Design: ปุ่มกลับไป-กลับมา + Breadcrumb เรียบง่าย ไม่รกตา) */}
-        {(location.pathname !== '/' || canGoBack || canGoForward || pendingIssueApprovalCount > 0) && (() => {
+        {(location.pathname !== '/' || canGoBack || canGoForward || pendingIssueApprovalCount > 0 || pendingHrLeaveCount > 0) && (() => {
           const locInfo = getLocationBreadcrumb(location.pathname, location.search)
           const searchParams = new URLSearchParams(location.search)
           const fromQtId = searchParams.get('from_qt') || location.state?.fromQuotationId
@@ -460,6 +476,20 @@ export default function Layout() {
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
+                {pendingHrLeaveCount > 0 && (
+                  <Link
+                    to="/hr?tab=approvals"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-purple-600 hover:bg-purple-700 px-3 py-1 text-xs font-bold text-white shadow-sm ring-2 ring-purple-400/50 transition"
+                    title="มีพนักงานยื่นคำขอลา รออนุมัติ คลิกเพื่อไปตรวจสอบ"
+                  >
+                    <span className="relative flex h-2 w-2 shrink-0">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75" />
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-white" />
+                    </span>
+                    <BellRing className="h-3.5 w-3.5 shrink-0" />
+                    <span>รออนุมัติใบลา {pendingHrLeaveCount} รายการ</span>
+                  </Link>
+                )}
                 {pendingIssueApprovalCount > 0 && (
                   <Link
                     to="/store/issues?tab=pending"
