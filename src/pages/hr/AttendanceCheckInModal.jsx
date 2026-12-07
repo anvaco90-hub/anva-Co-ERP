@@ -1,10 +1,21 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { uploadFile } from '../../lib/files'
-import { MapPin, Camera, Clock, X, CheckCircle2 } from 'lucide-react'
+import { getTodayAttendanceStatus } from '../../lib/hrUtils'
+import { MapPin, Camera, Clock, X, CheckCircle2, AlertCircle } from 'lucide-react'
+
+const fmtTime = (iso) => {
+  if (!iso) return ''
+  try {
+    return new Date(iso).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
+  } catch {
+    return ''
+  }
+}
 
 export default function AttendanceCheckInModal({
   employees = [],
+  attendance = [],
   defaultEmpId = '',
   onClose,
   onSaved,
@@ -19,9 +30,24 @@ export default function AttendanceCheckInModal({
   const [photoUrl, setPhotoUrl] = useState('')
   const [uploadingPhoto, setUploadingPhoto] = useState(false)
   const [status, setStatus] = useState(isDefaultLate ? 'late' : 'present')
-  const [otHours, setOtHours] = useState(0)
+  const [otHours, setOtHours] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+
+  const todayIso = new Date().toISOString().slice(0, 10)
+  const todayStatus = useMemo(
+    () => getTodayAttendanceStatus(empId, attendance, todayIso),
+    [empId, attendance, todayIso]
+  )
+
+  useEffect(() => {
+    if (todayStatus.pendingCheckout) {
+      setMode('check_out')
+    } else if (!todayStatus.hasCheckedIn) {
+      setMode('check_in')
+    }
+    setError('')
+  }, [empId, todayStatus.pendingCheckout, todayStatus.hasCheckedIn])
 
   const captureGps = () => {
     if (!navigator.geolocation) {
@@ -71,8 +97,24 @@ export default function AttendanceCheckInModal({
     setError('')
     try {
       const emp = employees.find((x) => x.id === empId)
-      const todayIso = new Date().toISOString().slice(0, 10)
       const nowIso = new Date().toISOString()
+
+      if (mode === 'check_in') {
+        const { data: dupRow } = await supabase
+          .from('attendance_records')
+          .select('id, check_in_at')
+          .eq('emp_id', empId)
+          .eq('work_date', todayIso)
+          .limit(1)
+          .maybeSingle()
+
+        if (dupRow?.id) {
+          setError('พนักงานรายนี้ลงเวลาเข้างานวันนี้แล้ว ไม่สามารถ Check-in ซ้ำได้ กรุณาใช้โหมด Check-out')
+          setMode('check_out')
+          setSaving(false)
+          return
+        }
+      }
 
       if (mode === 'check_out') {
         const { data: existing } = await supabase
@@ -151,6 +193,31 @@ export default function AttendanceCheckInModal({
           {error && (
             <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700 font-medium">
               {error}
+            </div>
+          )}
+
+          {todayStatus.hasCheckedIn && (
+            <div className={`rounded-xl border px-3 py-2 text-[11px] font-medium flex items-start gap-2 ${
+              todayStatus.hasCheckedOut
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                : 'border-sky-200 bg-sky-50 text-sky-800'
+            }`}>
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+              <div>
+                {todayStatus.hasCheckedOut ? (
+                  <span>
+                    วันนี้ลงเวลาเข้า–ออกงานครบแล้ว
+                    {todayStatus.record?.check_in_at ? ` (เข้า ${fmtTime(todayStatus.record.check_in_at)}` : ''}
+                    {todayStatus.record?.check_out_at ? ` · ออก ${fmtTime(todayStatus.record.check_out_at)})` : ''}
+                  </span>
+                ) : (
+                  <span>
+                    พนักงานรายนี้ Check-in วันนี้แล้ว
+                    {todayStatus.record?.check_in_at ? ` (เวลา ${fmtTime(todayStatus.record.check_in_at)})` : ''}
+                    {' '}— ระบบสลับเป็นโหมด Check-out ให้อัตโนมัติ
+                  </span>
+                )}
+              </div>
             </div>
           )}
 
@@ -251,6 +318,7 @@ export default function AttendanceCheckInModal({
                 min="0"
                 value={otHours}
                 onChange={(e) => setOtHours(e.target.value)}
+                placeholder="0"
                 className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-right font-mono"
               />
             </div>
@@ -262,11 +330,11 @@ export default function AttendanceCheckInModal({
             </button>
             <button
               type="submit"
-              disabled={saving}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 font-semibold text-white cursor-pointer"
+              disabled={saving || (mode === 'check_in' && todayStatus.hasCheckedIn)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 font-semibold text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <CheckCircle2 className="h-4 w-4" />
-              <span>{saving ? 'กำลังบันทึก...' : 'บันทึกเวลาทำงาน'}</span>
+              <span>{saving ? 'กำลังบันทึก...' : mode === 'check_out' ? 'บันทึกเวลาออกงาน' : 'บันทึกเวลาเข้างาน'}</span>
             </button>
           </div>
         </form>
