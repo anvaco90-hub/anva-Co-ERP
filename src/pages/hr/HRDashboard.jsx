@@ -26,6 +26,7 @@ import {
   findDuplicatePayrollEmployees,
   findInactiveEmployeesWithHeldAssets,
   findPendingCheckouts,
+  computeAbsentDeduction,
 } from '../../lib/hrUtils'
 import EmployeeDetailModal from './EmployeeDetailModal'
 import AttendanceCheckInModal from './AttendanceCheckInModal'
@@ -165,6 +166,7 @@ export default function HRDashboard() {
     projectId: '',
     selectedEmpIds: [],
     whtPct: 3,
+    deductAbsent: true,
     notes: '',
   })
   // Per-employee bonus & commission overrides: { [empId]: { diligenceBonus: number, commission: number } }
@@ -642,16 +644,28 @@ export default function HRDashboard() {
         .reduce((s, a) => s + Number(a.ot_hours || 0), 0)
 
       const salary = Number(e.salary || 0)
+      const absentInfo = computeAbsentDeduction({
+        employee: e,
+        attendance,
+        payPeriodStart: payrollForm.payPeriodStart,
+        payPeriodEnd: payrollForm.payPeriodEnd,
+      })
+      const autoAbsentDed = payrollForm.deductAbsent ? absentInfo.deductionAmount : 0
+      const absentDeduction =
+        empExtras[e.id]?.absentDeduction !== undefined
+          ? Math.min(salary, round2(Number(empExtras[e.id].absentDeduction || 0)))
+          : autoAbsentDed
+      const effectiveBaseSalary = Math.max(0, round2(salary - absentDeduction))
       const otRate = calcOtRate(salary)
       const otAmount = round2(otHours * otRate)
       const diligenceBonus = round2(Number(empExtras[e.id]?.diligenceBonus || 0))
       const commission = round2(Number(empExtras[e.id]?.commission || 0))
-      const ssfEmp = round2(Math.min(salary, 15000) * SSF_RATE)
+      const ssfEmp = round2(Math.min(effectiveBaseSalary, 15000) * SSF_RATE)
       const ssfEmpr = ssfEmp
-      const grossBeforeTax = round2(salary + otAmount + diligenceBonus + commission)
+      const grossBeforeTax = round2(effectiveBaseSalary + otAmount + diligenceBonus + commission)
       const whtAmount = round2(grossBeforeTax * (Number(payrollForm.whtPct || 0) / 100))
       const { grossPay, netPay } = computePayrollPlan({
-        baseSalary: salary,
+        baseSalary: effectiveBaseSalary,
         otAmount,
         diligenceBonus,
         commission,
@@ -664,6 +678,9 @@ export default function HRDashboard() {
       return {
         emp: e,
         salary,
+        absentDays: absentInfo.absentDays,
+        absentDeduction,
+        effectiveBaseSalary,
         otHours,
         otRate,
         otAmount,
@@ -756,7 +773,7 @@ export default function HRDashboard() {
           empName: row.emp.full_name,
           department: row.emp.department,
           projectId: payrollForm.projectId || null,
-          baseSalary: row.salary,
+          baseSalary: row.effectiveBaseSalary,
           otHours: row.otHours,
           otRate: row.otRate,
           diligenceBonus: row.diligenceBonus,
@@ -764,7 +781,10 @@ export default function HRDashboard() {
           ssfEmployee: row.ssfEmp,
           ssfEmployer: row.ssfEmpr,
           whtAmount: row.whtAmount,
-          notes: payrollForm.notes,
+          notes:
+            row.absentDeduction > 0
+              ? `${payrollForm.notes ? `${payrollForm.notes} · ` : ''}หักขาดงาน ${row.absentDays} วัน (-${baht(row.absentDeduction)} บ.)`
+              : payrollForm.notes,
         })
       }
       setPayrollSuccess(`บันทึกรอบจ่าย ${runCode} จำนวน ${payrollPreviewRows.length} คน และลงบัญชี GL สำเร็จ`)
@@ -1760,7 +1780,17 @@ export default function HRDashboard() {
               {/* Step 3: Calculation & Submit */}
               <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
                 <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-bold text-slate-900 text-sm">ขั้นที่ 3: ตรวจสอบยอดและยืนยันจ่ายเงินเดือน</span>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="font-bold text-slate-900 text-sm">ขั้นที่ 3: ตรวจสอบยอดและยืนยันจ่ายเงินเดือน</span>
+                    <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={payrollForm.deductAbsent}
+                        onChange={(e) => setPayrollForm((f) => ({ ...f, deductAbsent: e.target.checked }))}
+                      />
+                      <span>หักขาดงานอัตโนมัติ (วันละ ฐาน/26)</span>
+                    </label>
+                  </div>
                   <span className="text-sm font-mono font-bold text-emerald-700">ยอดโอนสุทธิรวม: {baht(previewTotal)} บาท</span>
                 </div>
                 {payrollPreviewRows.length === 0 ? (
@@ -1772,6 +1802,7 @@ export default function HRDashboard() {
                         <tr>
                           <th className="px-3 py-2.5">พนักงาน</th>
                           <th className="px-3 py-2.5 text-right">เงินเดือน</th>
+                          <th className="px-3 py-2.5 text-right">หักขาดงาน</th>
                           <th className="px-3 py-2.5 text-right">OT</th>
                           <th className="px-3 py-2.5 text-right">เบี้ยขยัน</th>
                           <th className="px-3 py-2.5 text-right">คอมมิชชั่น</th>
@@ -1785,6 +1816,14 @@ export default function HRDashboard() {
                           <tr key={r.emp.id} className="hover:bg-slate-50">
                             <td className="px-3 py-2 font-semibold text-slate-900">{r.emp.full_name}</td>
                             <td className="px-3 py-2 text-right font-mono">{baht(r.salary)}</td>
+                            <td className="px-3 py-2 text-right font-mono">
+                              <div className={r.absentDeduction > 0 ? 'text-rose-600 font-semibold' : 'text-slate-400'}>
+                                {r.absentDeduction > 0 ? `-${baht(r.absentDeduction)}` : '-'}
+                              </div>
+                              {r.absentDays > 0 && (
+                                <div className="text-[10px] text-rose-500">ขาด {r.absentDays} วัน</div>
+                              )}
+                            </td>
                             <td className="px-3 py-2 text-right font-mono text-purple-700">{baht(r.otAmount)}</td>
                             <td className="px-3 py-2 text-right">
                               <CurrencyInput
