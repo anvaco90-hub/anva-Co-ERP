@@ -474,25 +474,19 @@ export async function executeQuotationDirectStockIssue({
   const targetSummary = `งานขายส่งมอบลูกค้า (${cust})${quotation.quotation_no ? ` [QT: ${quotation.quotation_no}]` : ''}`
   const formattedNotes = `[ปลายทาง: ${targetSummary} | เหตุผล: ขายสินค้า / ส่งมอบให้ลูกค้า] เบิกจ่ายสินค้าส่งมอบลูกค้าตามใบเสนอราคา ${quotation.quotation_no || ''}`.trim()
 
-  const { data: rpcIssueId, error: rpcErr } = await client.rpc('confirm_stock_issue', {
+  const issueArgs = {
     p_project_id: quotation.project_id || null,
     p_items: payload,
     p_notes: formattedNotes,
     p_issue_target: 'customer',
     p_issue_reason: 'ขายสินค้า / ส่งมอบให้ลูกค้า',
     p_target_location: cust || null,
-  })
-
-  let createdIssueId = rpcIssueId || null
-  if (rpcErr) {
-    const { data: fbIssueId, error: fbErr } = await client.rpc('confirm_stock_issue', {
-      p_project_id: quotation.project_id || null,
-      p_items: payload,
-      p_notes: formattedNotes,
-    })
-    if (fbErr) throw new Error(fbErr.message || rpcErr.message)
-    createdIssueId = fbIssueId || null
   }
+  let res = await client.rpc('confirm_stock_issue', { ...issueArgs, p_require_approval: false })
+  // PGRST202 = DB ที่ยังไม่รัน 079 (ไม่มี p_require_approval); error อื่นห้าม retry เพราะจะได้ใบ "รออนุมัติ"
+  if (res.error?.code === 'PGRST202') res = await client.rpc('confirm_stock_issue', issueArgs)
+  if (res.error) throw new Error(res.error.message)
+  const createdIssueId = res.data || null
 
   // Ensure GL Accounting
   const byId = {}

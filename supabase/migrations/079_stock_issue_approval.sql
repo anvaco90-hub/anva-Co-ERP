@@ -1,7 +1,11 @@
 -- ============================================================================
 -- Migration 079: Store Issue Approval Workflow (รออนุมัติ -> อนุมัติแล้ว / ไม่อนุมัติ)
 -- Stock deduction & GL posting occur ONLY when approved.
+-- Roles: confirm = store/admin/purchasing (same as 071), approve/reject = admin/management/store/purchasing
+-- (same as canApprove in IssueList.jsx). anon/public cannot execute. Reload PostgREST schema after running.
 -- ============================================================================
+
+begin;
 
 ALTER TABLE public.stock_issues
   ADD COLUMN IF NOT EXISTS approval_status text NOT NULL DEFAULT 'อนุมัติแล้ว',
@@ -127,6 +131,12 @@ DECLARE
   v_target text := coalesce(nullif(trim(p_issue_target), ''), 'project');
   v_status text := CASE WHEN coalesce(p_require_approval, true) THEN 'รออนุมัติ' ELSE 'อนุมัติแล้ว' END;
 BEGIN
+  -- role-guard-071
+  IF coalesce(auth.role(), '') <> 'service_role'
+     AND coalesce(public.get_my_role(), '') <> ALL (ARRAY['store','admin','purchasing']) THEN
+    RAISE EXCEPTION 'ไม่มีสิทธิ์ใช้งานฟังก์ชันนี้' USING errcode = '42501';
+  END IF;
+
   BEGIN
     v_issue_no := public.next_doc_no('ISS');
   EXCEPTION WHEN OTHERS THEN
@@ -166,8 +176,10 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.confirm_stock_issue(uuid, jsonb, text, text, text, text, boolean)
+  FROM public, anon;
 GRANT EXECUTE ON FUNCTION public.confirm_stock_issue(uuid, jsonb, text, text, text, text, boolean)
-  TO public, authenticated, anon, service_role;
+  TO authenticated, service_role;
 
 -- Approve pending stock issue
 CREATE OR REPLACE FUNCTION public.approve_stock_issue(p_issue_id uuid)
@@ -179,6 +191,12 @@ AS $$
 DECLARE
   v_status text;
 BEGIN
+  -- role-guard-079
+  IF coalesce(auth.role(), '') <> 'service_role'
+     AND coalesce(public.get_my_role(), '') <> ALL (ARRAY['admin','management','store','purchasing']) THEN
+    RAISE EXCEPTION 'ไม่มีสิทธิ์ใช้งานฟังก์ชันนี้' USING errcode = '42501';
+  END IF;
+
   SELECT approval_status INTO v_status FROM public.stock_issues WHERE id = p_issue_id FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'ไม่พบใบเบิกสินค้า';
@@ -197,8 +215,9 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.approve_stock_issue(uuid) FROM public, anon;
 GRANT EXECUTE ON FUNCTION public.approve_stock_issue(uuid)
-  TO public, authenticated, service_role;
+  TO authenticated, service_role;
 
 -- Reject pending stock issue
 CREATE OR REPLACE FUNCTION public.reject_stock_issue(
@@ -213,6 +232,12 @@ AS $$
 DECLARE
   v_status text;
 BEGIN
+  -- role-guard-079
+  IF coalesce(auth.role(), '') <> 'service_role'
+     AND coalesce(public.get_my_role(), '') <> ALL (ARRAY['admin','management','store','purchasing']) THEN
+    RAISE EXCEPTION 'ไม่มีสิทธิ์ใช้งานฟังก์ชันนี้' USING errcode = '42501';
+  END IF;
+
   SELECT approval_status INTO v_status FROM public.stock_issues WHERE id = p_issue_id FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'ไม่พบใบเบิกสินค้า';
@@ -230,5 +255,13 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.reject_stock_issue(uuid, text) FROM public, anon;
 GRANT EXECUTE ON FUNCTION public.reject_stock_issue(uuid, text)
-  TO public, authenticated, service_role;
+  TO authenticated, service_role;
+
+-- Internal helper: only the SECURITY DEFINER functions above (running as owner) may call it
+REVOKE ALL ON FUNCTION public._finalize_stock_issue_posting(uuid) FROM public, anon, authenticated, service_role;
+
+commit;
+
+notify pgrst, 'reload schema';
