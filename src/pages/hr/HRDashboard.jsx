@@ -25,6 +25,7 @@ import {
   findOverlappingLeave,
   findDuplicatePayrollEmployees,
   findInactiveEmployeesWithHeldAssets,
+  findPendingCheckouts,
 } from '../../lib/hrUtils'
 import EmployeeDetailModal from './EmployeeDetailModal'
 import AttendanceCheckInModal from './AttendanceCheckInModal'
@@ -255,6 +256,7 @@ export default function HRDashboard() {
     () => new Map(inactiveAssetAlerts.map((item) => [item.employee.id, item.heldAssets.length])),
     [inactiveAssetAlerts]
   )
+  const pendingCheckouts = useMemo(() => findPendingCheckouts(attendance), [attendance])
 
   const filteredAttendance = useMemo(() => {
     const q = attSearch.trim().toLowerCase()
@@ -1184,6 +1186,23 @@ export default function HRDashboard() {
       {/* TAB 2: Attendance */}
       {activeTab === 'attendance' && (
         <div className="space-y-3">
+          {pendingCheckouts.length > 0 && (
+            <div className="rounded-xl border border-sky-200 bg-sky-50/80 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-sky-900">
+              <div className="flex items-center gap-2">
+                <Clock className="h-4 w-4 text-[#1E88E5] shrink-0" />
+                <span>
+                  มีรายการลงเวลาเข้างานที่ยังไม่ได้ Check-out จำนวน <strong>{pendingCheckouts.length}</strong> รายการ
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCheckInModal(true)}
+                className="rounded-lg border border-sky-300 bg-white hover:bg-sky-100 px-3 py-1 text-[11px] font-semibold text-[#1E88E5] cursor-pointer"
+              >
+                ลงเวลา Check-out
+              </button>
+            </div>
+          )}
           <AccountingDateFilter
             value={dateFilter}
             onChange={(f) => { setDateFilter(f); setPage('attendance', 1) }}
@@ -2365,6 +2384,7 @@ export default function HRDashboard() {
       {showCheckInModal && (
         <AttendanceCheckInModal
           employees={activeEmployees}
+          attendance={attendance}
           defaultEmpId={selfEmpId}
           onClose={() => setShowCheckInModal(false)}
           onSaved={loadAll}

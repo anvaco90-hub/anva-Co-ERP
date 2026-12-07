@@ -9,6 +9,7 @@ export default function LeaveDetailModal({
   canApproveManager = false,
   canApproveFinal = false,
   onAction,
+  onRequestReject,
   onClose,
 }) {
   if (!leave) return null
@@ -136,6 +137,12 @@ export default function LeaveDetailModal({
               <div className="text-[11px] font-medium text-slate-500">เหตุผลการลา</div>
               <div className="text-slate-800 mt-0.5 leading-relaxed">{leave.reason || '-'}</div>
             </div>
+            {leave.status === 'rejected' && leave.reject_reason && (
+              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5">
+                <div className="text-[11px] font-bold text-rose-700">เหตุผลที่ไม่อนุมัติ</div>
+                <div className="text-rose-800 mt-0.5 leading-relaxed">{leave.reject_reason}</div>
+              </div>
+            )}
           </div>
 
           {/* Attachment Proof */}
@@ -240,7 +247,18 @@ export default function LeaveDetailModal({
               </button>
             )}
             {(leave.status === 'pending' || leave.status === 'manager_approved') && (canApproveManager || canApproveFinal) && (
-              <button type="button" onClick={() => { onAction?.(leave, 'rejected'); onClose?.() }} className="rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 px-3.5 py-2 font-semibold cursor-pointer">
+              <button
+                type="button"
+                onClick={() => {
+                  if (onRequestReject) {
+                    onRequestReject(leave)
+                  } else {
+                    onAction?.(leave, 'rejected')
+                    onClose?.()
+                  }
+                }}
+                className="rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 px-3.5 py-2 font-semibold cursor-pointer"
+              >
                 ปฏิเสธ
               </button>
             )}
