@@ -148,6 +148,10 @@ export default function HRDashboard() {
   const [confirmDeleteEmp, setConfirmDeleteEmp] = useState(null)
   const [deletingEmp, setDeletingEmp] = useState(false)
   const [deleteEmpError, setDeleteEmpError] = useState('')
+  const [rejectTarget, setRejectTarget] = useState(null) // { type: 'leave' | 'ot', item }
+  const [rejectReason, setRejectReason] = useState('')
+  const [rejectError, setRejectError] = useState('')
+  const [rejectSaving, setRejectSaving] = useState(false)
 
   // Self-service employee selector
   const [selfEmpId, setSelfEmpId] = useState('')
@@ -525,7 +529,7 @@ export default function HRDashboard() {
     }
   }
 
-  async function handleLeaveAction(leave, nextStatus) {
+  async function handleLeaveAction(leave, nextStatus, reasonText = '') {
     const actor = profile?.full_name || (roleView === 'manager' ? 'หัวหน้าทีม' : 'HR Admin')
     const baseUpd = { status: nextStatus, approver: actor }
     const extUpd =
@@ -533,7 +537,9 @@ export default function HRDashboard() {
         ? { ...baseUpd, manager_approved_by: actor, manager_approved_at: new Date().toISOString() }
         : nextStatus === 'approved'
           ? { ...baseUpd, approved_by: actor, approved_at: new Date().toISOString() }
-          : baseUpd
+          : nextStatus === 'rejected'
+            ? { ...baseUpd, reject_reason: reasonText.trim() || null }
+            : baseUpd
 
     let res = await supabase.from('leave_requests').update(extUpd).eq('id', leave.id)
     if (res.error && /column .* does not exist/i.test(res.error.message || '')) {
@@ -545,14 +551,53 @@ export default function HRDashboard() {
     }
   }
 
-  async function handleOtApproval(att, nextStatus) {
+  async function handleOtApproval(att, nextStatus, reasonText = '') {
     const actor = profile?.full_name || 'หัวหน้าทีม / HR'
-    const upd =
+    const baseUpd =
       nextStatus === 'rejected'
         ? { ot_status: 'rejected', ot_hours: 0, ot_approved_by: actor, ot_approved_at: new Date().toISOString() }
         : { ot_status: 'approved', ot_approved_by: actor, ot_approved_at: new Date().toISOString() }
-    const res = await supabase.from('attendance_records').update(upd).eq('id', att.id)
+    const extUpd =
+      nextStatus === 'rejected' && reasonText.trim()
+        ? { ...baseUpd, ot_reject_reason: reasonText.trim() }
+        : baseUpd
+
+    let res = await supabase.from('attendance_records').update(extUpd).eq('id', att.id)
+    if (res.error && /column .* does not exist/i.test(res.error.message || '')) {
+      res = await supabase.from('attendance_records').update(baseUpd).eq('id', att.id)
+    }
     if (!res.error) await loadAll()
+  }
+
+  const openRejectModal = (type, item) => {
+    setRejectReason('')
+    setRejectError('')
+    setRejectTarget({ type, item })
+  }
+
+  async function handleConfirmReject(e) {
+    e.preventDefault()
+    if (!rejectTarget?.item) return
+    if (!rejectReason.trim()) {
+      setRejectError('กรุณาระบุเหตุผลที่ไม่อนุมัติ')
+      return
+    }
+    setRejectSaving(true)
+    setRejectError('')
+    try {
+      if (rejectTarget.type === 'leave') {
+        await handleLeaveAction(rejectTarget.item, 'rejected', rejectReason)
+        if (selectedLeave?.id === rejectTarget.item.id) setSelectedLeave(null)
+      } else {
+        await handleOtApproval(rejectTarget.item, 'rejected', rejectReason)
+      }
+      setRejectTarget(null)
+      setRejectReason('')
+    } catch (err) {
+      setRejectError(err?.message || 'ไม่สามารถบันทึกการปฏิเสธได้')
+    } finally {
+      setRejectSaving(false)
+    }
   }
 
   async function handleDeleteEmployee() {
@@ -1488,7 +1533,7 @@ export default function HRDashboard() {
                         {roleView !== 'employee' && (l.status === 'pending' || l.status === 'manager_approved') && (
                           <button
                             type="button"
-                            onClick={() => handleLeaveAction(l, 'rejected')}
+                            onClick={() => openRejectModal('leave', l)}
                             className="rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 px-2 py-1 text-[11px] font-semibold cursor-pointer"
                           >
                             ปฏิเสธ
@@ -1550,7 +1595,7 @@ export default function HRDashboard() {
                           อนุมัติ (HR)
                         </button>
                       )}
-                      <button type="button" onClick={() => handleLeaveAction(l, 'rejected')} className="rounded-lg border border-rose-200 text-rose-600 px-2.5 py-1 font-semibold cursor-pointer">
+                      <button type="button" onClick={() => openRejectModal('leave', l)} className="rounded-lg border border-rose-200 text-rose-600 px-2.5 py-1 font-semibold cursor-pointer">
                         ปฏิเสธ
                       </button>
                     </div>
@@ -1583,7 +1628,7 @@ export default function HRDashboard() {
                       <button type="button" onClick={() => handleOtApproval(a, 'approved')} className="flex-1 rounded-lg bg-emerald-600 text-white py-1 font-semibold cursor-pointer">
                         อนุมัติ OT
                       </button>
-                      <button type="button" onClick={() => handleOtApproval(a, 'rejected')} className="rounded-lg border border-rose-200 text-rose-600 px-2.5 py-1 font-semibold cursor-pointer">
+                      <button type="button" onClick={() => openRejectModal('ot', a)} className="rounded-lg border border-rose-200 text-rose-600 px-2.5 py-1 font-semibold cursor-pointer">
                         ไม่อนุมัติ
                       </button>
                     </div>
@@ -2407,8 +2452,101 @@ export default function HRDashboard() {
           canApproveManager={roleView !== 'employee'}
           canApproveFinal={roleView === 'admin_hr'}
           onAction={handleLeaveAction}
+          onRequestReject={(l) => openRejectModal('leave', l)}
           onClose={() => setSelectedLeave(null)}
         />
+      )}
+
+      {rejectTarget && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden text-xs">
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+              <div className="flex items-center gap-2">
+                <XCircle className="h-4 w-4 text-rose-600" />
+                <h3 className="text-sm font-bold text-slate-900">
+                  {rejectTarget.type === 'leave' ? 'ระบุเหตุผลที่ไม่อนุมัติใบลา' : 'ระบุเหตุผลที่ไม่อนุมัติ OT'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                disabled={rejectSaving}
+                onClick={() => setRejectTarget(null)}
+                className="text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <XCircle className="h-4 w-4" />
+              </button>
+            </div>
+            <form onSubmit={handleConfirmReject} className="p-5 space-y-3">
+              {rejectError && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700 font-medium">
+                  {rejectError}
+                </div>
+              )}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-slate-700">
+                <div className="font-bold text-slate-900">{rejectTarget.item?.emp_name}</div>
+                {rejectTarget.type === 'leave' ? (
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    {LEAVE_TYPE_LABELS[rejectTarget.item?.leave_type] || rejectTarget.item?.leave_type} · {rejectTarget.item?.start_date} ถึง {rejectTarget.item?.end_date} ({rejectTarget.item?.days} วัน)
+                  </div>
+                ) : (
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    วันที่ {rejectTarget.item?.work_date} · ขอทำ OT {rejectTarget.item?.ot_hours} ชม.
+                  </div>
+                )}
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">เหตุผลที่ไม่อนุมัติ *</label>
+                <textarea
+                  rows={3}
+                  autoFocus
+                  value={rejectReason}
+                  onChange={(e) => {
+                    setRejectReason(e.target.value)
+                    if (rejectError) setRejectError('')
+                  }}
+                  placeholder="ระบุเหตุผลเพื่อให้พนักงานทราบ เช่น งานหน้างานเร่งด่วน / เอกสารไม่ครบ..."
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2"
+                />
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {(rejectTarget.type === 'leave'
+                    ? ['งานเร่งด่วน / ขาดกำลังคน', 'เอกสารหลักฐานไม่ครบ', 'ช่วงวันลาซ้ำกับทีม']
+                    : ['ชั่วโมง OT ไม่ตรงเวลาจริง', 'ไม่ได้รับมอบหมายล่วงหน้า', 'หลักฐานลงเวลาไม่ชัดเจน']
+                  ).map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => {
+                        setRejectReason(preset)
+                        setRejectError('')
+                      }}
+                      className="rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 px-2.5 py-0.5 text-[11px] text-slate-600 cursor-pointer"
+                    >
+                      + {preset}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  disabled={rejectSaving}
+                  onClick={() => setRejectTarget(null)}
+                  className="rounded-xl border border-slate-200 px-4 py-2 font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="submit"
+                  disabled={rejectSaving}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 px-4 py-2 font-semibold text-white cursor-pointer disabled:opacity-60"
+                >
+                  <XCircle className="h-3.5 w-3.5" />
+                  <span>{rejectSaving ? 'กำลังบันทึก...' : 'ยืนยันไม่อนุมัติ'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       {selectedAttendance && (
