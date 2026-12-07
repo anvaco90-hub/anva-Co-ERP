@@ -703,10 +703,10 @@ export default function HRDashboard() {
   }, [roleView, pendingLeaveItems.length, totalPendingApprovals])
 
   return (
-    <div className="space-y-4 pb-12 text-slate-900 dark:text-slate-100">
+    <div className="space-y-5 pb-12 text-slate-900 dark:text-slate-100">
       {/* Header + Role Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+      <div className="rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div className="space-y-0.5">
           <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
             ระบบบริหารทรัพยากรบุคคล (HR &amp; Payroll)
           </h1>
@@ -715,7 +715,7 @@ export default function HRDashboard() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           {(isAdminHr || isManagerRole) && (
             <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 text-xs shadow-2xs">
               {[
@@ -765,11 +765,11 @@ export default function HRDashboard() {
 
       {/* Executive Dashboard KPI Strip (ตามมาตรฐาน /modern-erp-design) */}
       {roleView !== 'employee' && (
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5">
           <button
             type="button"
             onClick={() => setActiveTab('employees')}
-            className={`rounded-xl border p-4 text-left transition-all cursor-pointer ${
+            className={`rounded-xl border p-4 text-left transition-all cursor-pointer flex flex-col justify-between ${
               activeTab === 'employees'
                 ? 'border-sky-600 bg-sky-50/80 ring-2 ring-sky-500/25 shadow-sm'
                 : 'border-sky-300 bg-white hover:border-sky-400 shadow-2xs'
@@ -880,16 +880,16 @@ export default function HRDashboard() {
       )}
 
       {/* Navigation Tabs */}
-      <div className="rounded-xl border border-slate-200 bg-white px-2.5 py-2 shadow-2xs flex items-center gap-1 overflow-x-auto no-scrollbar">
+      <div className="rounded-xl border border-slate-200 bg-white p-2 shadow-2xs flex flex-wrap items-center gap-2">
         {visibleTabs.map(({ key, label, Icon }) => (
           <button
             key={key}
             type="button"
             onClick={() => setActiveTab(key)}
-            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium transition cursor-pointer shrink-0 ${
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3.5 py-2 text-xs font-medium transition cursor-pointer shrink-0 ${
               activeTab === key
                 ? 'bg-[#1E88E5] text-white border-[#1E88E5] font-semibold shadow-2xs'
-                : 'bg-white text-slate-700 border-slate-300 hover:border-[#1E88E5]/60 hover:bg-sky-50/50'
+                : 'bg-white text-slate-700 border-slate-200 hover:border-[#1E88E5]/60 hover:bg-sky-50/50'
             }`}
           >
             <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -933,19 +933,19 @@ export default function HRDashboard() {
       {/* TAB 1: Employee Management */}
       {activeTab === 'employees' && (
         <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-          <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
-              <div className="relative flex-1 max-w-sm">
+          <div className="p-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
+              <div className="relative w-full sm:w-72">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
                 <input
                   type="text"
                   value={empSearch}
                   onChange={(e) => setEmpSearch(e.target.value)}
-                  placeholder="ค้นหาพนักงานทันที (รหัส, ชื่อ, ตำแหน่ง, แผนก)..."
-                  className="w-full rounded-xl border border-slate-200 pl-9 pr-3 py-1.5 text-xs"
+                  placeholder="ค้นหาพนักงาน (รหัส, ชื่อ, ตำแหน่ง, แผนก)..."
+                  className="w-full rounded-xl border border-slate-200 pl-9 pr-3 py-2 text-xs"
                 />
               </div>
-              <div className="w-52">
+              <div className="w-full sm:w-56">
                 <SearchableSelect
                   size="sm"
                   icon={Building2}
@@ -959,7 +959,7 @@ export default function HRDashboard() {
                 />
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={handlePrintEmployeeReport}
