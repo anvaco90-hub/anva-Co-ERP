@@ -341,3 +341,38 @@ export function findInactiveEmployeesWithHeldAssets(employees = [], assets = [])
     }))
     .filter((item) => item.heldAssets.length > 0)
 }
+
+/**
+ * ตรวจสอบสถานะการลงเวลาเข้า-ออกงานของพนักงานในวันที่กำหนด
+ */
+export function getTodayAttendanceStatus(empId, attendance = [], todayIso) {
+  const today = todayIso || new Date().toISOString().slice(0, 10)
+  if (!empId) {
+    return { record: null, hasCheckedIn: false, hasCheckedOut: false, pendingCheckout: false }
+  }
+  const record = (attendance || []).find(
+    (a) => a && a.emp_id === empId && String(a.work_date || '') === today
+  ) || null
+
+  if (!record) {
+    return { record: null, hasCheckedIn: false, hasCheckedOut: false, pendingCheckout: false }
+  }
+
+  const hasCheckedIn = Boolean(record.check_in_at) || record.status === 'present' || record.status === 'late'
+  const hasCheckedOut = Boolean(record.check_out_at)
+  return {
+    record,
+    hasCheckedIn,
+    hasCheckedOut,
+    pendingCheckout: hasCheckedIn && !hasCheckedOut,
+  }
+}
+
+/**
+ * ค้นหารายการลงเวลาที่เข้างานแล้วแต่ยังไม่ได้ Check-out
+ */
+export function findPendingCheckouts(attendance = []) {
+  return (attendance || []).filter(
+    (a) => a && a.status !== 'absent' && Boolean(a.check_in_at) && !a.check_out_at
+  )
+}

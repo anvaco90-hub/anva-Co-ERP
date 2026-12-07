@@ -12,6 +12,8 @@ import {
   findDuplicatePayrollEmployees,
   findEmployeeHeldAssets,
   findInactiveEmployeesWithHeldAssets,
+  getTodayAttendanceStatus,
+  findPendingCheckouts,
 } from '../src/lib/hrUtils.js'
 import { computePayrollPlan } from '../src/lib/payrollAccounting.js'
 
@@ -197,4 +199,27 @@ test('findEmployeeHeldAssets & findInactiveEmployeesWithHeldAssets detect unretu
   assert.equal(alerts.length, 1)
   assert.equal(alerts[0].employee.id, 'e1')
   assert.equal(alerts[0].heldAssets.length, 1)
+})
+
+test('getTodayAttendanceStatus & findPendingCheckouts detect duplicate check-in and missing check-out', () => {
+  const att = [
+    { id: 'a1', emp_id: 'e1', work_date: '2026-12-07', status: 'present', check_in_at: '2026-12-07T08:30:00Z', check_out_at: null },
+    { id: 'a2', emp_id: 'e2', work_date: '2026-12-07', status: 'present', check_in_at: '2026-12-07T08:30:00Z', check_out_at: '2026-12-07T17:30:00Z' },
+  ]
+  const st1 = getTodayAttendanceStatus('e1', att, '2026-12-07')
+  assert.equal(st1.hasCheckedIn, true)
+  assert.equal(st1.hasCheckedOut, false)
+  assert.equal(st1.pendingCheckout, true)
+
+  const st2 = getTodayAttendanceStatus('e2', att, '2026-12-07')
+  assert.equal(st2.hasCheckedIn, true)
+  assert.equal(st2.hasCheckedOut, true)
+  assert.equal(st2.pendingCheckout, false)
+
+  const st3 = getTodayAttendanceStatus('e3', att, '2026-12-07')
+  assert.equal(st3.hasCheckedIn, false)
+
+  const pending = findPendingCheckouts(att)
+  assert.equal(pending.length, 1)
+  assert.equal(pending[0].id, 'a1')
 })
