@@ -216,3 +216,10 @@ test('purchasing pages use the shared matrix, so manager and accounting get the 
   const app = read('src/App.jsx')
   assert.equal(app.split('write="purchasing" fallback="/purchasing"').length - 1, 2)
 })
+
+test('employee accounts are loaded and shown only for HR writers', () => {
+  const hr = read('src/pages/hr/HRDashboard.jsx')
+  assert.ok(hr.includes('async function loadAccounts()') && /loadAccounts\(\) \{\s*if \(!canEdit\) return/.test(hr))
+  assert.ok(hr.includes("key: 'accounts'") && hr.includes("filter((t) => canEdit || t.key === 'payroll')"))
+  assert.match(read('src/pages/hr/UserAccounts.jsx'), /assignableRoles\(callerRole\)/)
+})

@@ -45,3 +45,16 @@ test('check script never commits what it changes', () => {
   assert.doesNotMatch(checks(), /^\s*commit\b/im)
   assert.match(checks(), /raise exception 'OK: all 080 checks passed[^\n]*\n\s*end \$\$;\s*$/)
 })
+
+test('081 closes direct writes to profiles and fails loudly if a hole remains', () => {
+  const sql = read('supabase/migrations/081_profiles_lockdown.sql')
+  assert.match(sql, /^begin;$/m)
+  assert.match(sql, /^commit;$/m)
+  assert.match(sql, /drop policy if exists profiles_allow_all on public\.profiles;/)
+  assert.match(sql, /revoke all on public\.profiles from anon;/)
+  assert.match(sql, /raise exception/)
+  assert.doesNotMatch(sql, /using\s*\(\s*true\s*\)/i)
+  const check = read('supabase/tests/081_profiles_lockdown_checks.sql')
+  assert.doesNotMatch(check, /^\s*commit\b/im)
+  assert.match(check, /raise exception 'OK: all 081 checks passed[^\n]*\n\s*end \$\$;\s*$/)
+})

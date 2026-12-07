@@ -12,7 +12,10 @@ import { can, canViewPayroll, requireWrite, errorMessage } from '../../lib/permi
 import { toast } from '../../lib/toast'
 import StatusBadge from '../../components/common/StatusBadge'
 import SkeletonTable from '../../components/common/SkeletonTable'
-import { Users, Clock, Calendar, Briefcase, Wallet, AlertCircle, RefreshCw } from 'lucide-react'
+import { callAdminUsers } from '../../lib/userAccounts'
+import UserAccounts from './UserAccounts'
+import { DataTable, th, td, rowCls, surface, fieldLabel, code, strong, muted, iconButton } from './hrTable'
+import { Users, Clock, Calendar, Briefcase, Wallet, AlertCircle, RefreshCw, KeyRound } from 'lucide-react'
 
 // ── ค่าคงที่ ──────────────────────────────────────────────────────────────
 const SSF_RATE  = 0.05   // ประกันสังคม 5% (ทั้งลูกจ้างและนายจ้าง)
@@ -33,52 +36,6 @@ const badge = (map, value) => {
   return <StatusBadge status={group} label={label} />
 }
 
-const surface = 'rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
-const fieldLabel = 'mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300'
-const code = 'font-mono text-xs font-bold text-sky-800 dark:text-sky-400'
-const strong = 'font-semibold text-slate-900 dark:text-slate-100'
-const muted = 'text-slate-500 dark:text-slate-400'
-const iconButton = 'rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer'
-
-const th = (label, align = 'left') => ({ label, align })
-const td = (align = 'left') =>
-  `px-3.5 py-3 align-middle ${align === 'right' ? 'text-right tabular-nums' : align === 'center' ? 'text-center' : ''}`
-const ALIGN = { left: 'text-left', center: 'text-center', right: 'text-right' }
-
-function DataTable({ title, action, head, rows, empty, renderRow, footer }) {
-  return (
-    <section className={`${surface} overflow-hidden`}>
-      <div className="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 px-4 py-3">
-        <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">{title}</h2>
-        {action}
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full table-auto text-xs text-slate-600 dark:text-slate-300">
-          <thead className="border-b-2 border-slate-300 dark:border-slate-700 bg-slate-100/90 dark:bg-slate-800/90 text-[11px] font-bold text-slate-700 dark:text-slate-200">
-            <tr>
-              {head.map((h, i) => (
-                <th key={i} scope="col" className={`whitespace-nowrap px-3.5 py-3 ${ALIGN[h.align]}`}>{h.label}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-            {rows.length === 0 ? (
-              <tr>
-                <td colSpan={head.length} className={`px-4 py-10 text-center ${muted}`}>{empty}</td>
-              </tr>
-            ) : (
-              rows.map(renderRow)
-            )}
-          </tbody>
-          {footer}
-        </table>
-      </div>
-    </section>
-  )
-}
-
-const rowCls = 'hover:bg-emerald-50/70 dark:hover:bg-slate-800/90 transition-colors'
-
 export default function HRDashboard() {
   const { profile } = useAuth()
   const canEdit = can(profile?.role, 'hr')
@@ -92,6 +49,8 @@ export default function HRDashboard() {
   const [payrollHistory, setPayrollHistory] = useState([])
   const [projects, setProjects]     = useState([])
   const [loading, setLoading]       = useState(true)
+  const [accounts, setAccounts] = useState([])
+  const [accountsError, setAccountsError] = useState('')
 
   // Payroll form state
   const [payrollForm, setPayrollForm] = useState({
@@ -111,7 +70,19 @@ export default function HRDashboard() {
   useEffect(() => {
     loadAll()
     loadPayrollHistory() // การ์ดเงินเดือนต้องมีจำนวนตั้งแต่เปิดหน้า
+    loadAccounts()
   }, [])
+
+  // A failure stays inside the accounts tab, so the rest of HR works before the function is deployed.
+  async function loadAccounts() {
+    if (!canEdit) return
+    try {
+      setAccounts(await callAdminUsers(supabase, 'list'))
+      setAccountsError('')
+    } catch (err) {
+      setAccountsError(err.message)
+    }
+  }
 
   async function loadAll() {
     if (!canEdit) return setLoading(false)
@@ -281,6 +252,7 @@ export default function HRDashboard() {
     { key: 'leaves', label: 'การลา', icon: Calendar, value: pendingLeaves, unit: 'รออนุมัติ', note: `ทั้งหมด ${leaves.length} คำขอ` },
     { key: 'assets', label: 'ทรัพย์สินบริษัท', icon: Briefcase, value: totalAssetsCount, unit: 'รายการ', note: 'ที่พนักงานถือครอง' },
     { key: 'payroll', label: 'เงินเดือน', icon: Wallet, value: payrollHistory.length, unit: 'รายการจ่าย', note: canEdit ? 'จ่ายเงินเดือนและลงบัญชี' : 'ดูประวัติการจ่าย' },
+    { key: 'accounts', label: 'บัญชีผู้ใช้', icon: KeyRound, value: accountsError ? '-' : accounts.length, unit: 'บัญชี', note: accountsError ? 'โหลดไม่สำเร็จ' : `ใช้งานอยู่ ${accounts.filter((a) => a.is_active).length}` },
   ].filter((t) => canEdit || t.key === 'payroll')
 
   const total = (key) => payrollPreviewRows.reduce((s, r) => s + r[key], 0)
@@ -301,7 +273,7 @@ export default function HRDashboard() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         {tabs.map(({ key, label, icon: Icon, value, unit, note }) => {
           const active = activeTab === key
           return (
@@ -416,6 +388,8 @@ export default function HRDashboard() {
             </tr>
           )}
         />
+      ) : activeTab === 'accounts' ? (
+        <UserAccounts accounts={accounts} error={accountsError} reload={loadAccounts} callerId={profile?.id} callerRole={profile?.role} />
       ) : activeTab === 'payroll' ? (
         <div className="space-y-4">
           {canEdit && (
