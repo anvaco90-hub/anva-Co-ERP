@@ -164,21 +164,32 @@ export async function postPayrollToAccounting(entry) {
 
   // ── 3. สร้าง journal_entry ─────────────────────────────────────────────
   const entryNo = `JV-PAY-${uniqueSuffix}`
-  const { data: jeData, error: jeErr } = await supabase
+  const jvPayload = {
+    entry_no:          entryNo,
+    entry_date:        payDate,
+    reference_type:    'PAY_PAYROLL',
+    reference_id:      expData.id,
+    project_id:        projectId || null,
+    source_module:     'hr',
+    source_ref:        runCode,
+    description:       expDesc,
+    accounting_status: 'อนุมัติแล้ว',
+  }
+  let { data: jeData, error: jeErr } = await supabase
     .from('journal_entries')
-    .insert({
-      entry_no:          entryNo,
-      entry_date:        payDate,
-      reference_type:    'PAY_PAYROLL',
-      reference_id:      expData.id,
-      project_id:        projectId || null,
-      source_module:     'hr',
-      source_ref:        runCode,
-      description:       expDesc,
-      accounting_status: 'posted',
-    })
+    .insert(jvPayload)
     .select()
     .single()
+
+  if (jeErr && /reference_type/i.test(jeErr.message || '')) {
+    const retryJv = await supabase
+      .from('journal_entries')
+      .insert({ ...jvPayload, reference_type: 'EXP' })
+      .select()
+      .single()
+    jeData = retryJv.data
+    jeErr = retryJv.error
+  }
 
   if (jeErr) throw new Error(`journal_entry insert failed: ${jeErr.message}`)
 
