@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { uploadFile } from '../../lib/files'
 import {
@@ -7,10 +7,11 @@ import {
   LEAVE_STATUS_META,
   DEFAULT_HR_DEPARTMENTS,
   generateEmpCodeForDepartment,
+  findEmployeeHeldAssets,
 } from '../../lib/hrUtils'
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
-import { X, Save, Upload, FileText, Trash2, ExternalLink, UserCheck, Camera, User, Calendar, Building2 } from 'lucide-react'
+import { X, Save, Upload, FileText, Trash2, ExternalLink, UserCheck, Camera, User, Calendar, Building2, AlertCircle } from 'lucide-react'
 
 const DOC_TYPES = [
   { value: 'id_card', label: 'สำเนาบัตรประชาชน / ทะเบียนบ้าน' },
@@ -25,6 +26,7 @@ export default function EmployeeDetailModal({
   employees = [],
   departmentsList = DEFAULT_HR_DEPARTMENTS,
   leaves = [],
+  assets = [],
   canEdit = true,
   onClose,
   onSaved,
@@ -57,6 +59,11 @@ export default function EmployeeDetailModal({
   const [docType, setDocType] = useState('contract')
   const [docName, setDocName] = useState('')
   const [uploadingDoc, setUploadingDoc] = useState(false)
+
+  const heldAssets = useMemo(
+    () => (isNew ? [] : findEmployeeHeldAssets({ ...employee, ...form }, assets)),
+    [isNew, employee, form, assets]
+  )
 
   useEffect(() => {
     if (!employee?.id) return
@@ -378,6 +385,24 @@ export default function EmployeeDetailModal({
                 />
               </div>
             </div>
+            {form.status === 'inactive' && heldAssets.length > 0 && (
+              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 space-y-1.5">
+                <div className="flex items-center gap-1.5 font-bold text-amber-800">
+                  <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
+                  <span>แจ้งเตือน: พนักงานรายนี้ยังมีทรัพย์สินบริษัทค้างส่งคืน {heldAssets.length} รายการ</span>
+                </div>
+                <ul className="list-disc pl-5 space-y-0.5 text-[11px] text-amber-800">
+                  {heldAssets.map((ast) => (
+                    <li key={ast.id}>
+                      <span className="font-mono font-semibold">{ast.asset_code}</span> · {ast.asset_name} ({ast.category})
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-[11px] text-amber-700">
+                  กรุณาตรวจรับคืนและอัปเดตสถานะ/ผู้ถือครองในแท็บ &ldquo;ทรัพย์สินบริษัท&rdquo;
+                </p>
+              </div>
+            )}
           </div>
 
           {/* Section 3: Leave Quotas & Balances */}
