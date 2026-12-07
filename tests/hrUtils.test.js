@@ -1,0 +1,88 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  filterEmployees,
+  calculateLeaveBalances,
+  computeHrExecutiveKpis,
+  buildPayrollBankCsvRows,
+} from '../src/lib/hrUtils.js'
+import { computePayrollPlan } from '../src/lib/payrollAccounting.js'
+
+test('filterEmployees filters by search query and department', () => {
+  const emps = [
+    { id: '1', emp_code: 'EMP-01', full_name: 'สมชาย ใจดี', department: 'วิศวกรรม', position: 'วิศวกร' },
+    { id: '2', emp_code: 'EMP-02', full_name: 'มานี มีสุข', department: 'บัญชี', position: 'สมุห์บัญชี' },
+  ]
+  assert.equal(filterEmployees(emps, 'สมชาย').length, 1)
+  assert.equal(filterEmployees(emps, '', 'บัญชี').length, 1)
+  assert.equal(filterEmployees(emps, 'EMP-02', 'วิศวกรรม').length, 0)
+})
+
+test('calculateLeaveBalances deducts only approved leaves for the target year', () => {
+  const emp = { id: 'e1', sick_leave_quota: 30, personal_leave_quota: 3, annual_leave_quota: 6 }
+  const leaves = [
+    { emp_id: 'e1', leave_type: 'annual', start_date: '2026-05-10', days: 2, status: 'approved' },
+    { emp_id: 'e1', leave_type: 'annual', start_date: '2026-06-01', days: 1, status: 'pending' },
+    { emp_id: 'e1', leave_type: 'sick', start_date: '2026-04-01', days: 1.5, status: 'approved' },
+    { emp_id: 'e1', leave_type: 'personal', start_date: '2025-12-01', days: 2, status: 'approved' },
+  ]
+  const bal = calculateLeaveBalances(emp, leaves, 2026)
+  assert.equal(bal.annual.used, 2)
+  assert.equal(bal.annual.remaining, 4)
+  assert.equal(bal.sick.remaining, 28.5)
+  assert.equal(bal.personal.remaining, 3)
+})
+
+test('computeHrExecutiveKpis summarizes headcount, payroll, leave today, late, and monthly OT', () => {
+  const kpis = computeHrExecutiveKpis({
+    employees: [
+      { id: 'e1', salary: 30000, status: 'active' },
+      { id: 'e2', salary: 20000, status: 'active' },
+      { id: 'e3', salary: 15000, status: 'inactive' },
+    ],
+    attendance: [
+      { work_date: '2026-12-07', status: 'late', ot_hours: 2 },
+      { work_date: '2026-12-05', status: 'absent', ot_hours: 0 },
+      { work_date: '2026-12-01', status: 'present', ot_hours: 3.5 },
+    ],
+    leaves: [
+      { status: 'approved', start_date: '2026-12-06', end_date: '2026-12-08' },
+      { status: 'manager_approved', start_date: '2026-12-09', end_date: '2026-12-10' },
+    ],
+    todayIso: '2026-12-07',
+    monthPrefix: '2026-12',
+  })
+  assert.equal(kpis.totalEmployees, 2)
+  assert.equal(kpis.monthlySalaryExpense, 50000)
+  assert.equal(kpis.onLeaveToday, 1)
+  assert.equal(kpis.pendingLeaveCount, 1)
+  assert.equal(kpis.lateToday, 1)
+  assert.equal(kpis.absentMonth, 1)
+  assert.equal(kpis.otHoursMonth, 5.5)
+})
+
+test('computePayrollPlan supports diligenceBonus and commission with balanced GL', () => {
+  const plan = computePayrollPlan({
+    baseSalary: 25000,
+    otAmount: 2000,
+    diligenceBonus: 1000,
+    commission: 3000,
+    ssfEmployee: 750,
+    ssfEmployer: 750,
+    whtAmount: 500,
+  })
+  assert.equal(plan.grossPay, 31000)
+  assert.equal(plan.netPay, 29750)
+  const debits = plan.lines.filter((l) => l.side === 'debit').reduce((s, l) => s + l.amount, 0)
+  const credits = plan.lines.filter((l) => l.side === 'credit').reduce((s, l) => s + l.amount, 0)
+  assert.equal(debits, credits)
+})
+
+test('buildPayrollBankCsvRows formats bank export rows cleanly', () => {
+  const rows = buildPayrollBankCsvRows(
+    [{ run_code: 'PAY-202612', emp_id: 'e1', emp_name: 'สมชาย', pay_date: '2026-12-28', net_pay: 29750 }],
+    [{ id: 'e1', emp_code: 'EMP-01', bank_name: 'กสิกรไทย', bank_account_no: '123-4-56789-0' }]
+  )
+  assert.equal(rows[0]['ธนาคาร'], 'กสิกรไทย')
+  assert.equal(rows[0]['ยอดโอนสุทธิ'], 29750)
+})

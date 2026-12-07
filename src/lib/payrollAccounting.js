@@ -49,12 +49,14 @@ async function resolveAccountId(code) {
 export function computePayrollPlan({
   baseSalary = 0,
   otAmount = 0,
+  diligenceBonus = 0,
+  commission = 0,
   ssfEmployee = 0,
   ssfEmployer = 0,
   whtAmount = 0,
   projectId = null,
 }) {
-  const grossPay = round2(baseSalary + otAmount)
+  const grossPay = round2(baseSalary + otAmount + diligenceBonus + commission)
   const netPay   = round2(grossPay - ssfEmployee - whtAmount)
 
   // เลือกบัญชีค่าใช้จ่ายหลัก
@@ -70,6 +72,14 @@ export function computePayrollPlan({
   // Dr. ค่า OT
   if (otAmount > 0) {
     lines.push({ side: 'debit',  account_code: otExpAcct,     amount: round2(otAmount),   memo: 'ค่าล่วงเวลา (OT)' })
+  }
+  // Dr. เบี้ยขยัน
+  if (diligenceBonus > 0) {
+    lines.push({ side: 'debit',  account_code: salaryExpAcct, amount: round2(diligenceBonus), memo: 'เบี้ยขยันพนักงาน' })
+  }
+  // Dr. ค่าคอมมิชชั่น
+  if (commission > 0) {
+    lines.push({ side: 'debit',  account_code: salaryExpAcct, amount: round2(commission), memo: 'ค่าคอมมิชชั่นพนักงาน' })
   }
   // Dr. ประกันสังคมส่วนนายจ้าง
   if (ssfEmployer > 0) {
@@ -103,13 +113,14 @@ export async function postPayrollToAccounting(entry) {
     empId, empName, department,
     projectId = null,
     baseSalary, otHours = 0, otRate = 0,
+    diligenceBonus = 0, commission = 0,
     ssfEmployee = 0, ssfEmployer = 0,
     whtAmount = 0, notes = '',
   } = entry
 
   const otAmount = round2(otHours * otRate)
   const { lines, grossPay, netPay } = computePayrollPlan({
-    baseSalary, otAmount, ssfEmployee, ssfEmployer, whtAmount, projectId,
+    baseSalary, otAmount, diligenceBonus, commission, ssfEmployee, ssfEmployer, whtAmount, projectId,
   })
 
   // ── 1. สร้าง expenses row ──────────────────────────────────────────────
@@ -182,32 +193,48 @@ export async function postPayrollToAccounting(entry) {
   }
 
   // ── 5. สร้าง payroll_entry row ─────────────────────────────────────────
-  const { data: peData, error: peErr } = await supabase
+  const basePayload = {
+    run_code:          runCode,
+    pay_period_start:  payPeriodStart,
+    pay_period_end:    payPeriodEnd,
+    pay_date:          payDate,
+    emp_id:            empId || null,
+    emp_name:          empName || '',
+    department:        department || '',
+    project_id:        projectId || null,
+    base_salary:       baseSalary,
+    ot_hours:          otHours,
+    ot_rate:           otRate,
+    ssf_employee:      ssfEmployee,
+    ssf_employer:      ssfEmployer,
+    wht_amount:        whtAmount,
+    gross_pay:         grossPay,
+    net_pay:           netPay,
+    status:            'paid',
+    expense_id:        expData.id,
+    journal_entry_id:  jeData.id,
+    notes:             notes,
+  }
+
+  let { data: peData, error: peErr } = await supabase
     .from('payroll_entries')
     .insert({
-      run_code:          runCode,
-      pay_period_start:  payPeriodStart,
-      pay_period_end:    payPeriodEnd,
-      pay_date:          payDate,
-      emp_id:            empId || null,
-      emp_name:          empName || '',
-      department:        department || '',
-      project_id:        projectId || null,
-      base_salary:       baseSalary,
-      ot_hours:          otHours,
-      ot_rate:           otRate,
-      ssf_employee:      ssfEmployee,
-      ssf_employer:      ssfEmployer,
-      wht_amount:        whtAmount,
-      gross_pay:         grossPay,
-      net_pay:           netPay,
-      status:            'paid',
-      expense_id:        expData.id,
-      journal_entry_id:  jeData.id,
-      notes:             notes,
+      ...basePayload,
+      diligence_bonus: diligenceBonus,
+      commission:      commission,
     })
     .select()
     .single()
+
+  if (peErr && /diligence_bonus|commission/i.test(peErr.message || '')) {
+    const retry = await supabase
+      .from('payroll_entries')
+      .insert(basePayload)
+      .select()
+      .single()
+    peData = retry.data
+    peErr = retry.error
+  }
 
   if (peErr) throw new Error(`payroll_entry insert failed: ${peErr.message}`)
 

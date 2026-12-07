@@ -1,0 +1,416 @@
+import { useEffect, useState } from 'react'
+import { supabase } from '../../lib/supabase'
+import { uploadFile } from '../../lib/files'
+import { X, Save, Upload, FileText, Trash2, ExternalLink, UserCheck } from 'lucide-react'
+
+const DOC_TYPES = [
+  { value: 'id_card', label: 'สำเนาบัตรประชาชน / ทะเบียนบ้าน' },
+  { value: 'contract', label: 'สัญญาจ้างงาน' },
+  { value: 'certificate', label: 'วุฒิการศึกษา / ใบรับรองวิชาชีพ' },
+  { value: 'bank_book', label: 'หน้าสมุดบัญชีธนาคาร' },
+  { value: 'general', label: 'เอกสารอื่นๆ' },
+]
+
+export default function EmployeeDetailModal({
+  employee,
+  employees = [],
+  canEdit = true,
+  onClose,
+  onSaved,
+}) {
+  const isNew = !employee?.id
+  const [form, setForm] = useState({
+    emp_code: employee?.emp_code || '',
+    full_name: employee?.full_name || '',
+    department: employee?.department || 'วิศวกรรม',
+    position: employee?.position || '',
+    salary: employee?.salary ?? 0,
+    phone: employee?.phone || '',
+    email: employee?.email || '',
+    start_date: employee?.start_date || new Date().toISOString().slice(0, 10),
+    status: employee?.status || 'active',
+    bank_name: employee?.bank_name || '',
+    bank_account_no: employee?.bank_account_no || '',
+    annual_leave_quota: employee?.annual_leave_quota ?? 6,
+    sick_leave_quota: employee?.sick_leave_quota ?? 30,
+    personal_leave_quota: employee?.personal_leave_quota ?? 3,
+    manager_id: employee?.manager_id || '',
+  })
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  const [docs, setDocs] = useState([])
+  const [docType, setDocType] = useState('contract')
+  const [docName, setDocName] = useState('')
+  const [uploadingDoc, setUploadingDoc] = useState(false)
+
+  useEffect(() => {
+    if (!employee?.id) return
+    supabase
+      .from('employee_documents')
+      .select('*')
+      .eq('emp_id', employee.id)
+      .order('created_at', { ascending: false })
+      .then((res) => {
+        if (!res.error) setDocs(res.data || [])
+      })
+  }, [employee?.id])
+
+  const handleSave = async (e) => {
+    e.preventDefault()
+    if (!form.emp_code.trim() || !form.full_name.trim()) {
+      return setError('กรุณากรอกรหัสพนักงานและชื่อ-นามสกุล')
+    }
+    setSaving(true)
+    setError('')
+    try {
+      const basePayload = {
+        emp_code: form.emp_code.trim(),
+        full_name: form.full_name.trim(),
+        department: form.department.trim() || 'ทั่วไป',
+        position: form.position.trim() || 'พนักงาน',
+        salary: Number(form.salary || 0),
+        phone: form.phone.trim() || null,
+        start_date: form.start_date || new Date().toISOString().slice(0, 10),
+        status: form.status || 'active',
+      }
+      const extPayload = {
+        ...basePayload,
+        email: form.email.trim() || null,
+        bank_name: form.bank_name.trim() || null,
+        bank_account_no: form.bank_account_no.trim() || null,
+        annual_leave_quota: Number(form.annual_leave_quota ?? 6),
+        sick_leave_quota: Number(form.sick_leave_quota ?? 30),
+        personal_leave_quota: Number(form.personal_leave_quota ?? 3),
+        manager_id: form.manager_id || null,
+      }
+
+      const runSave = async (payload) => {
+        if (isNew) {
+          return supabase.from('employees').insert(payload).select().single()
+        }
+        return supabase.from('employees').update(payload).eq('id', employee.id).select().single()
+      }
+
+      let res = await runSave(extPayload)
+      if (res.error && /column .* does not exist/i.test(res.error.message || '')) {
+        res = await runSave(basePayload)
+      }
+      if (res.error) throw res.error
+      onSaved?.(res.data)
+      onClose?.()
+    } catch (err) {
+      setError(err?.message || 'บันทึกข้อมูลพนักงานไม่สำเร็จ')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleUploadDoc = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file || !employee?.id) return
+    setUploadingDoc(true)
+    setError('')
+    try {
+      const uploaded = await uploadFile(file, `hr-docs/${employee.id}`)
+      const fileUrl = typeof uploaded === 'string' ? uploaded : uploaded?.url || uploaded?.publicUrl
+      if (!fileUrl) throw new Error('อัปโหลดไฟล์ไม่สำเร็จ')
+      const { data, error: insErr } = await supabase
+        .from('employee_documents')
+        .insert({
+          emp_id: employee.id,
+          doc_type: docType,
+          doc_name: docName.trim() || file.name,
+          file_url: fileUrl,
+        })
+        .select()
+        .single()
+      if (insErr) throw insErr
+      setDocs((prev) => [data, ...prev])
+      setDocName('')
+    } catch (err) {
+      setError(err?.message || 'ไม่สามารถอัปโหลดเอกสารได้ (โปรดรัน Migration 069 หรือตรวจสอบ Storage)')
+    } finally {
+      setUploadingDoc(false)
+      e.target.value = ''
+    }
+  }
+
+  const handleDeleteDoc = async (docId) => {
+    const { error: delErr } = await supabase.from('employee_documents').delete().eq('id', docId)
+    if (!delErr) setDocs((prev) => prev.filter((d) => d.id !== docId))
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+      <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-3.5">
+          <div className="flex items-center gap-2">
+            <UserCheck className="h-5 w-5 text-[#1E88E5]" />
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              {isNew ? 'เพิ่มข้อมูลพนักงานใหม่' : `ประวัติพนักงาน: ${employee.full_name}`}
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSave} className="p-5 space-y-4 text-xs">
+          {error && (
+            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700 font-medium">
+              {error}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">รหัสพนักงาน *</label>
+              <input
+                type="text"
+                disabled={!canEdit}
+                value={form.emp_code}
+                onChange={(e) => setForm({ ...form, emp_code: e.target.value })}
+                placeholder="เช่น EMP-010"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 font-mono"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">ชื่อ - นามสกุล *</label>
+              <input
+                type="text"
+                disabled={!canEdit}
+                value={form.full_name}
+                onChange={(e) => setForm({ ...form, full_name: e.target.value })}
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">แผนก</label>
+              <input
+                type="text"
+                disabled={!canEdit}
+                value={form.department}
+                onChange={(e) => setForm({ ...form, department: e.target.value })}
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">ตำแหน่ง</label>
+              <input
+                type="text"
+                disabled={!canEdit}
+                value={form.position}
+                onChange={(e) => setForm({ ...form, position: e.target.value })}
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">เงินเดือนประจำ (บาท)</label>
+              <input
+                type="number"
+                step="0.01"
+                disabled={!canEdit}
+                value={form.salary}
+                onChange={(e) => setForm({ ...form, salary: e.target.value })}
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-right font-mono"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">วันเริ่มงาน</label>
+              <input
+                type="date"
+                disabled={!canEdit}
+                value={form.start_date}
+                onChange={(e) => setForm({ ...form, start_date: e.target.value })}
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">เบอร์โทรศัพท์</label>
+              <input
+                type="text"
+                disabled={!canEdit}
+                value={form.phone}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">หัวหน้าทีม (Manager)</label>
+              <select
+                disabled={!canEdit}
+                value={form.manager_id}
+                onChange={(e) => setForm({ ...form, manager_id: e.target.value })}
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2"
+              >
+                <option value="">-- ไม่ระบุ --</option>
+                {employees
+                  .filter((x) => x.id !== employee?.id)
+                  .map((m) => (
+                    <option key={m.id} value={m.id}>{m.emp_code} · {m.full_name}</option>
+                  ))}
+              </select>
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">ธนาคาร (รับเงินเดือน)</label>
+              <input
+                type="text"
+                disabled={!canEdit}
+                value={form.bank_name}
+                onChange={(e) => setForm({ ...form, bank_name: e.target.value })}
+                placeholder="เช่น กสิกรไทย / ไทยพาณิชย์"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">เลขที่บัญชีธนาคาร</label>
+              <input
+                type="text"
+                disabled={!canEdit}
+                value={form.bank_account_no}
+                onChange={(e) => setForm({ ...form, bank_account_no: e.target.value })}
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 font-mono"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3">
+            <div>
+              <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">โควตาลาพักร้อน (วัน)</label>
+              <input
+                type="number"
+                step="0.5"
+                disabled={!canEdit}
+                value={form.annual_leave_quota}
+                onChange={(e) => setForm({ ...form, annual_leave_quota: e.target.value })}
+                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-right font-mono"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">โควตาลาป่วย (วัน)</label>
+              <input
+                type="number"
+                step="0.5"
+                disabled={!canEdit}
+                value={form.sick_leave_quota}
+                onChange={(e) => setForm({ ...form, sick_leave_quota: e.target.value })}
+                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-right font-mono"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">โควตาลากิจ (วัน)</label>
+              <input
+                type="number"
+                step="0.5"
+                disabled={!canEdit}
+                value={form.personal_leave_quota}
+                onChange={(e) => setForm({ ...form, personal_leave_quota: e.target.value })}
+                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-right font-mono"
+              />
+            </div>
+          </div>
+
+          {!isNew && (
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                  <FileText className="h-4 w-4 text-[#1E88E5]" />
+                  <span>เอกสารส่วนตัวออนไลน์ ({docs.length})</span>
+                </h4>
+              </div>
+
+              {canEdit && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={docType}
+                    onChange={(e) => setDocType(e.target.value)}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5"
+                  >
+                    {DOC_TYPES.map((dt) => (
+                      <option key={dt.value} value={dt.value}>{dt.label}</option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    value={docName}
+                    onChange={(e) => setDocName(e.target.value)}
+                    placeholder="ชื่อเอกสาร (ถ้าไม่ระบุใช้ชื่อไฟล์)"
+                    className="flex-1 min-w-[160px] rounded-lg border border-slate-200 bg-white px-2.5 py-1.5"
+                  />
+                  <label className="inline-flex items-center gap-1.5 rounded-lg bg-[#1E88E5] hover:bg-[#1976D2] px-3 py-1.5 font-semibold text-white cursor-pointer">
+                    <Upload className="h-3.5 w-3.5" />
+                    <span>{uploadingDoc ? 'กำลังอัปโหลด...' : 'อัปโหลดไฟล์'}</span>
+                    <input type="file" className="hidden" onChange={handleUploadDoc} disabled={uploadingDoc} />
+                  </label>
+                </div>
+              )}
+
+              {docs.length === 0 ? (
+                <div className="text-center py-3 text-slate-400">ยังไม่มีเอกสารแนบออนไลน์</div>
+              ) : (
+                <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {docs.map((d) => (
+                    <div key={d.id} className="flex items-center justify-between py-2 gap-2">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-slate-800 dark:text-slate-200 truncate">{d.doc_name}</div>
+                        <div className="text-[11px] text-slate-400">
+                          {DOC_TYPES.find((t) => t.value === d.doc_type)?.label || d.doc_type}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <a
+                          href={d.file_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-[#1E88E5] hover:bg-sky-50"
+                        >
+                          <ExternalLink className="h-3 w-3" />
+                          <span>เปิดดู</span>
+                        </a>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteDoc(d.id)}
+                            className="rounded-lg p-1 text-rose-500 hover:bg-rose-50 cursor-pointer"
+                            title="ลบเอกสาร"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl border border-slate-200 px-4 py-2 font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+            >
+              ปิด
+            </button>
+            {canEdit && (
+              <button
+                type="submit"
+                disabled={saving}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 font-semibold text-white cursor-pointer disabled:opacity-60"
+              >
+                <Save className="h-4 w-4" />
+                <span>{saving ? 'กำลังบันทึก...' : 'บันทึกข้อมูลพนักงาน'}</span>
+              </button>
+            )}
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}

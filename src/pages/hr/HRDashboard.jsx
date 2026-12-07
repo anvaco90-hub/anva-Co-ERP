@@ -1,97 +1,289 @@
 import { round2 } from '../../lib/tax'
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, useCallback } from 'react'
 import { supabase } from '../../lib/supabase'
+import { useAuth } from '../../context/AuthContext'
 import { baht } from '../../lib/projects'
+import { exportToCSV } from '../../lib/accounting'
 import {
   computePayrollPlan,
   postPayrollToAccounting,
   fetchPayrollHistory,
 } from '../../lib/payrollAccounting'
 import {
-  Users, Clock, Calendar, Briefcase, DollarSign,
-  CheckCircle2, AlertCircle, Plus, RefreshCw, ChevronDown,
-  FileText, HeartPulse,
+  LEAVE_TYPE_LABELS,
+  LEAVE_STATUS_META,
+  filterEmployees,
+  calculateLeaveBalances,
+  computeHrExecutiveKpis,
+  buildPayrollBankCsvRows,
+} from '../../lib/hrUtils'
+import EmployeeDetailModal from './EmployeeDetailModal'
+import AttendanceCheckInModal from './AttendanceCheckInModal'
+import PayslipModal from './PayslipModal'
+import {
+  Users,
+  Clock,
+  Calendar,
+  Briefcase,
+  DollarSign,
+  CheckCircle2,
+  XCircle,
+  AlertCircle,
+  Plus,
+  RefreshCw,
+  Search,
+  MapPin,
+  FileText,
+  HeartPulse,
+  ShieldCheck,
+  Printer,
+  Download,
+  UserCheck,
+  Smartphone,
+  Laptop,
+  Car,
+  Receipt,
+  Sparkles,
 } from 'lucide-react'
 
-// ── ค่าคงที่ ──────────────────────────────────────────────────────────────
-const SSF_RATE  = 0.05   // ประกันสังคม 5% (ทั้งลูกจ้างและนายจ้าง)
-const OT_MULT   = 1.5    // OT 1.5 เท่า (อัตราต่ำสุดตามกฎหมาย)
-
-// คำนวณอัตรา OT จากเงินเดือน (เงินเดือน / 26 วัน / 8 ชม. * 1.5)
+const SSF_RATE = 0.05
+const OT_MULT = 1.5
 const calcOtRate = (salary) => round2(((Number(salary) || 0) / 26 / 8) * OT_MULT)
+
 export default function HRDashboard() {
-  const [activeTab, setActiveTab] = useState('employees')
-  const [employees, setEmployees]   = useState([])
+  const { profile } = useAuth()
+  const rawRole = profile?.role || 'admin'
+  const isAdminHr = rawRole === 'admin' || rawRole === 'hr'
+  const isManagerRole = rawRole === 'management'
+  const [roleView, setRoleView] = useState(
+    rawRole === 'employee' ? 'employee' : rawRole === 'management' ? 'manager' : 'admin_hr'
+  )
+
+  const [activeTab, setActiveTab] = useState(rawRole === 'employee' ? 'self_service' : 'employees')
+  const [employees, setEmployees] = useState([])
   const [attendance, setAttendance] = useState([])
-  const [leaves, setLeaves]         = useState([])
-  const [assets, setAssets]         = useState([])
+  const [leaves, setLeaves] = useState([])
+  const [assets, setAssets] = useState([])
+  const [pendingExpenses, setPendingExpenses] = useState([])
   const [payrollHistory, setPayrollHistory] = useState([])
-  const [projects, setProjects]     = useState([])
-  const [loading, setLoading]       = useState(true)
+  const [projects, setProjects] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  // Search & Filters
+  const [empSearch, setEmpSearch] = useState('')
+  const [empDept, setEmpDept] = useState('ALL')
+  const [attFilter, setAttFilter] = useState('all') // 'all' | 'late' | 'absent' | 'ot'
+  const [assetCatFilter, setAssetCatFilter] = useState('ALL')
+
+  // Modals
+  const [editingEmp, setEditingEmp] = useState(null) // null | {} (new) | emp row
+  const [showCheckInModal, setShowCheckInModal] = useState(false)
+  const [payslipEntry, setPayslipEntry] = useState(null)
+  const [showLeaveModal, setShowLeaveModal] = useState(false)
+  const [leaveForm, setLeaveForm] = useState({
+    emp_id: '',
+    leave_type: 'annual',
+    start_date: new Date().toISOString().slice(0, 10),
+    end_date: new Date().toISOString().slice(0, 10),
+    days: 1,
+    reason: '',
+  })
+  const [leaveSaving, setLeaveSaving] = useState(false)
+
+  // Self-service employee selector
+  const [selfEmpId, setSelfEmpId] = useState('')
 
   // Payroll form state
   const [payrollForm, setPayrollForm] = useState({
-    runCode:        '',
+    runCode: '',
     payPeriodStart: '',
-    payPeriodEnd:   '',
-    payDate:        new Date().toISOString().slice(0, 10),
-    projectId:      '',
-    selectedEmpIds: [],   // เลือกหลายคนได้
-    whtPct:         3,    // WHT ภ.ง.ด.1 (%)
-    notes:          '',
+    payPeriodEnd: '',
+    payDate: new Date().toISOString().slice(0, 10),
+    projectId: '',
+    selectedEmpIds: [],
+    whtPct: 3,
+    notes: '',
   })
-  const [payrollSaving, setPayrollSaving]   = useState(false)
-  const [payrollError, setPayrollError]     = useState('')
+  // Per-employee bonus & commission overrides: { [empId]: { diligenceBonus: number, commission: number } }
+  const [empExtras, setEmpExtras] = useState({})
+  const [payrollSaving, setPayrollSaving] = useState(false)
+  const [payrollError, setPayrollError] = useState('')
   const [payrollSuccess, setPayrollSuccess] = useState('')
 
-  // ── โหลดข้อมูล ──────────────────────────────────────────────────────────
-  useEffect(() => {
-    loadAll()
-  }, [])
-
-  async function loadAll() {
+  const loadAll = useCallback(async () => {
     setLoading(true)
     try {
-      const [empRes, attRes, levRes, astRes, prjRes] = await Promise.all([
+      const [empRes, attRes, levRes, astRes, prjRes, expRes] = await Promise.all([
         supabase.from('employees').select('*').order('emp_code', { ascending: true }),
         supabase.from('attendance_records').select('*').order('work_date', { ascending: false }),
         supabase.from('leave_requests').select('*').order('start_date', { ascending: false }),
         supabase.from('company_assets').select('*').order('asset_code', { ascending: true }),
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
+        supabase
+          .from('expenses')
+          .select('id, doc_no, description, total_amount, expense_date, status, category')
+          .in('status', ['รอคืนเงินสำรองจ่าย', 'รอดำเนินการ'])
+          .order('expense_date', { ascending: false })
+          .limit(50)
+          .then((r) => (r.error ? { data: [] } : r)),
       ])
-      setEmployees(empRes.data || [])
+      const empList = empRes.data || []
+      setEmployees(empList)
       setAttendance(attRes.data || [])
       setLeaves(levRes.data || [])
       setAssets(astRes.data || [])
       setProjects(prjRes.data || [])
+      setPendingExpenses(expRes.data || [])
+
+      if (empList.length > 0) {
+        const matched =
+          empList.find((e) => e.profile_id === profile?.id || e.full_name === profile?.full_name) ||
+          empList[0]
+        setSelfEmpId((prev) => prev || matched.id)
+        setLeaveForm((f) => ({ ...f, emp_id: f.emp_id || matched.id }))
+      }
     } catch (err) {
       console.error(err)
     } finally {
       setLoading(false)
     }
-  }
+  }, [profile?.id, profile?.full_name])
 
-  async function loadPayrollHistory() {
+  const loadPayrollHistory = useCallback(async () => {
     try {
       const rows = await fetchPayrollHistory({ limit: 200 })
       setPayrollHistory(rows)
     } catch (err) {
       console.error('fetchPayrollHistory', err)
     }
+  }, [])
+
+  useEffect(() => {
+    loadAll()
+    loadPayrollHistory()
+  }, [loadAll, loadPayrollHistory])
+
+  // KPIs
+  const kpis = useMemo(
+    () => computeHrExecutiveKpis({ employees, attendance, leaves }),
+    [employees, attendance, leaves]
+  )
+
+  const departments = useMemo(
+    () => [...new Set(employees.map((e) => e.department).filter(Boolean))],
+    [employees]
+  )
+
+  const filteredEmployees = useMemo(
+    () => filterEmployees(employees, empSearch, empDept),
+    [employees, empSearch, empDept]
+  )
+
+  const filteredAttendance = useMemo(() => {
+    if (attFilter === 'late') return attendance.filter((a) => a.status === 'late')
+    if (attFilter === 'absent') return attendance.filter((a) => a.status === 'absent')
+    if (attFilter === 'ot') return attendance.filter((a) => Number(a.ot_hours || 0) > 0)
+    return attendance
+  }, [attendance, attFilter])
+
+  const pendingOtRecords = useMemo(
+    () => attendance.filter((a) => Number(a.ot_hours || 0) > 0 && a.ot_status === 'pending'),
+    [attendance]
+  )
+
+  const pendingLeaveItems = useMemo(
+    () => leaves.filter((l) => l.status === 'pending' || l.status === 'manager_approved'),
+    [leaves]
+  )
+
+  const totalPendingApprovals = pendingLeaveItems.length + pendingOtRecords.length + pendingExpenses.length
+
+  const selfEmployee = useMemo(
+    () => employees.find((e) => e.id === selfEmpId) || employees[0] || null,
+    [employees, selfEmpId]
+  )
+  const selfLeaveBalances = useMemo(
+    () => (selfEmployee ? calculateLeaveBalances(selfEmployee, leaves) : null),
+    [selfEmployee, leaves]
+  )
+  const selfPayslips = useMemo(
+    () => payrollHistory.filter((p) => !selfEmployee || p.emp_id === selfEmployee.id),
+    [payrollHistory, selfEmployee]
+  )
+  const selfAttendance = useMemo(
+    () => attendance.filter((a) => !selfEmployee || a.emp_id === selfEmployee.id),
+    [attendance, selfEmployee]
+  )
+
+  const filteredAssets = useMemo(() => {
+    if (assetCatFilter === 'ALL') return assets
+    return assets.filter((a) => String(a.category || '').includes(assetCatFilter))
+  }, [assets, assetCatFilter])
+
+  // Leave Submit & 2-Step Approval Workflow (Employee -> Manager -> HR Approved)
+  async function handleSubmitLeave(e) {
+    e.preventDefault()
+    if (!leaveForm.emp_id) return
+    setLeaveSaving(true)
+    try {
+      const emp = employees.find((x) => x.id === leaveForm.emp_id)
+      const { error } = await supabase.from('leave_requests').insert({
+        emp_id: leaveForm.emp_id,
+        emp_name: emp?.full_name || '',
+        leave_type: leaveForm.leave_type,
+        start_date: leaveForm.start_date,
+        end_date: leaveForm.end_date,
+        days: Number(leaveForm.days || 1),
+        reason: leaveForm.reason.trim() || '-',
+        status: 'pending',
+      })
+      if (error) throw error
+      setShowLeaveModal(false)
+      setLeaveForm((f) => ({ ...f, reason: '' }))
+      await loadAll()
+    } catch (err) {
+      alert(err?.message || 'ส่งคำขอลาไม่สำเร็จ')
+    } finally {
+      setLeaveSaving(false)
+    }
   }
 
-  // โหลดประวัติ payroll เมื่อสลับมา tab payroll
-  useEffect(() => {
-    if (activeTab === 'payroll') loadPayrollHistory()
-  }, [activeTab])
+  async function handleLeaveAction(leave, nextStatus) {
+    const actor = profile?.full_name || (roleView === 'manager' ? 'หัวหน้าทีม' : 'HR Admin')
+    const baseUpd = { status: nextStatus, approver: actor }
+    const extUpd =
+      nextStatus === 'manager_approved'
+        ? { ...baseUpd, manager_approved_by: actor, manager_approved_at: new Date().toISOString() }
+        : nextStatus === 'approved'
+          ? { ...baseUpd, approved_by: actor, approved_at: new Date().toISOString() }
+          : baseUpd
 
-  // ── KPI ─────────────────────────────────────────────────────────────────
-  const totalPayroll   = employees.reduce((s, e) => s + Number(e.salary || 0), 0)
-  const totalOtHours   = attendance.reduce((s, a) => s + Number(a.ot_hours || 0), 0)
-  const pendingLeaves  = leaves.filter((l) => l.status === 'pending').length
-  const totalAssetsCount = assets.length
+    let res = await supabase.from('leave_requests').update(extUpd).eq('id', leave.id)
+    if (res.error && /column .* does not exist/i.test(res.error.message || '')) {
+      res = await supabase.from('leave_requests').update(baseUpd).eq('id', leave.id)
+    }
+    if (!res.error) await loadAll()
+  }
 
-  // ── คำนวณตัวอย่าง payroll preview สำหรับพนักงานที่เลือก ──────────────
+  async function handleOtApproval(att, nextStatus) {
+    const actor = profile?.full_name || 'หัวหน้าทีม / HR'
+    const upd =
+      nextStatus === 'rejected'
+        ? { ot_status: 'rejected', ot_hours: 0, ot_approved_by: actor, ot_approved_at: new Date().toISOString() }
+        : { ot_status: 'approved', ot_approved_by: actor, ot_approved_at: new Date().toISOString() }
+    const res = await supabase.from('attendance_records').update(upd).eq('id', att.id)
+    if (!res.error) await loadAll()
+  }
+
+  async function handleExpenseApproval(exp) {
+    const { error } = await supabase
+      .from('expenses')
+      .update({ status: 'จ่ายเงินแล้ว', accounting_status: 'อนุมัติแล้ว' })
+      .eq('id', exp.id)
+    if (!error) await loadAll()
+  }
+
+  // Payroll Preview & Posting
   const selectedEmployees = useMemo(
     () => employees.filter((e) => payrollForm.selectedEmpIds.includes(e.id)),
     [employees, payrollForm.selectedEmpIds]
@@ -99,42 +291,58 @@ export default function HRDashboard() {
 
   const payrollPreviewRows = useMemo(() => {
     return selectedEmployees.map((e) => {
-      // หา OT ชั่วโมงในงวดจาก attendance
       const otHours = attendance
         .filter(
           (a) =>
             a.emp_id === e.id &&
+            a.ot_status !== 'rejected' &&
             (!payrollForm.payPeriodStart || a.work_date >= payrollForm.payPeriodStart) &&
             (!payrollForm.payPeriodEnd || a.work_date <= payrollForm.payPeriodEnd)
         )
         .reduce((s, a) => s + Number(a.ot_hours || 0), 0)
 
-      const salary     = Number(e.salary || 0)
-      const otRate     = calcOtRate(salary)
-      const otAmount   = round2(otHours * otRate)
-      const ssfEmp     = round2(Math.min(salary, 15000) * SSF_RATE)
-      const ssfEmpr    = ssfEmp
-      const grossPay   = round2(salary + otAmount)
-      const whtAmount  = round2(grossPay * (Number(payrollForm.whtPct || 0) / 100))
-      const { netPay } = computePayrollPlan({
+      const salary = Number(e.salary || 0)
+      const otRate = calcOtRate(salary)
+      const otAmount = round2(otHours * otRate)
+      const diligenceBonus = round2(Number(empExtras[e.id]?.diligenceBonus || 0))
+      const commission = round2(Number(empExtras[e.id]?.commission || 0))
+      const ssfEmp = round2(Math.min(salary, 15000) * SSF_RATE)
+      const ssfEmpr = ssfEmp
+      const grossBeforeTax = round2(salary + otAmount + diligenceBonus + commission)
+      const whtAmount = round2(grossBeforeTax * (Number(payrollForm.whtPct || 0) / 100))
+      const { grossPay, netPay } = computePayrollPlan({
         baseSalary: salary,
         otAmount,
+        diligenceBonus,
+        commission,
         ssfEmployee: ssfEmp,
         ssfEmployer: ssfEmpr,
         whtAmount,
         projectId: payrollForm.projectId || null,
       })
 
-      return { emp: e, salary, otHours, otRate, otAmount, ssfEmp, ssfEmpr, grossPay, whtAmount, netPay }
+      return {
+        emp: e,
+        salary,
+        otHours,
+        otRate,
+        otAmount,
+        diligenceBonus,
+        commission,
+        ssfEmp,
+        ssfEmpr,
+        grossPay,
+        whtAmount,
+        netPay,
+      }
     })
-  }, [selectedEmployees, attendance, payrollForm])
+  }, [selectedEmployees, attendance, payrollForm, empExtras])
 
   const previewTotal = useMemo(
-    () => payrollPreviewRows.reduce((s, r) => s + r.grossPay, 0),
+    () => payrollPreviewRows.reduce((s, r) => s + r.netPay, 0),
     [payrollPreviewRows]
   )
 
-  // ── Toggle เลือก/ยกเลิกพนักงาน ─────────────────────────────────────────
   function toggleEmp(id) {
     setPayrollForm((f) => ({
       ...f,
@@ -147,217 +355,522 @@ export default function HRDashboard() {
   function selectAllEmps() {
     setPayrollForm((f) => ({
       ...f,
-      selectedEmpIds:
-        f.selectedEmpIds.length === employees.length
-          ? []
-          : employees.map((e) => e.id),
+      selectedEmpIds: f.selectedEmpIds.length === employees.length ? [] : employees.map((e) => e.id),
     }))
   }
 
-  // ── บันทึก payroll ──────────────────────────────────────────────────────
   async function handlePostPayroll(e) {
     e.preventDefault()
     setPayrollError('')
     setPayrollSuccess('')
-
-    if (payrollPreviewRows.length === 0) {
-      return setPayrollError('กรุณาเลือกพนักงานอย่างน้อย 1 คน')
-    }
+    if (payrollPreviewRows.length === 0) return setPayrollError('กรุณาเลือกพนักงานอย่างน้อย 1 คน')
     if (!payrollForm.payPeriodStart || !payrollForm.payPeriodEnd || !payrollForm.payDate) {
       return setPayrollError('กรุณาระบุงวดและวันที่จ่ายเงินเดือนให้ครบ')
     }
-    const runCode =
-      payrollForm.runCode.trim() ||
-      `PAY-${payrollForm.payPeriodEnd.slice(0, 7).replace('-', '')}`
+    const runCode = payrollForm.runCode.trim() || `PAY-${payrollForm.payPeriodEnd.slice(0, 7).replace('-', '')}`
 
     setPayrollSaving(true)
     try {
-      const results = []
       for (const row of payrollPreviewRows) {
-        const res = await postPayrollToAccounting({
+        await postPayrollToAccounting({
           runCode,
           payPeriodStart: payrollForm.payPeriodStart,
-          payPeriodEnd:   payrollForm.payPeriodEnd,
-          payDate:        payrollForm.payDate,
-          empId:          row.emp.id,
-          empName:        row.emp.full_name,
-          department:     row.emp.department,
-          projectId:      payrollForm.projectId || null,
-          baseSalary:     row.salary,
-          otHours:        row.otHours,
-          otRate:         row.otRate,
-          ssfEmployee:    row.ssfEmp,
-          ssfEmployer:    row.ssfEmpr,
-          whtAmount:      row.whtAmount,
-          notes:          payrollForm.notes,
+          payPeriodEnd: payrollForm.payPeriodEnd,
+          payDate: payrollForm.payDate,
+          empId: row.emp.id,
+          empName: row.emp.full_name,
+          department: row.emp.department,
+          projectId: payrollForm.projectId || null,
+          baseSalary: row.salary,
+          otHours: row.otHours,
+          otRate: row.otRate,
+          diligenceBonus: row.diligenceBonus,
+          commission: row.commission,
+          ssfEmployee: row.ssfEmp,
+          ssfEmployer: row.ssfEmpr,
+          whtAmount: row.whtAmount,
+          notes: payrollForm.notes,
         })
-        results.push(res)
       }
-      setPayrollSuccess(
-        `บันทึกสำเร็จ ${results.length} คน รวม ${baht(previewTotal)} บาท ` +
-        `พร้อมลง GL (PAY_PAYROLL) และ Expenses แล้ว`
-      )
-      setPayrollForm((f) => ({ ...f, selectedEmpIds: [] }))
+      setPayrollSuccess(`บันทึกรอบจ่าย ${runCode} จำนวน ${payrollPreviewRows.length} คน และลงบัญชี GL สำเร็จ`)
+      setPayrollForm((f) => ({ ...f, selectedEmpIds: [], runCode: '', notes: '' }))
       await loadPayrollHistory()
     } catch (err) {
-      console.error('postPayrollToAccounting error:', err)
-      setPayrollError(err.message || 'บันทึกเงินเดือนไม่สำเร็จ')
+      setPayrollError(err?.message || 'เกิดข้อผิดพลาดในการบันทึกเงินเดือน')
     } finally {
       setPayrollSaving(false)
     }
   }
 
-  // ── Render ───────────────────────────────────────────────────────────────
+  const handleExportBankFile = () => {
+    const rows = buildPayrollBankCsvRows(payrollHistory, employees)
+    exportToCSV(`Payroll_Bank_Transfer_${new Date().toISOString().slice(0, 10)}`, rows)
+  }
+
+  // Visible tabs by Role
+  const visibleTabs = useMemo(() => {
+    const all = [
+      { key: 'employees', label: 'ข้อมูลพนักงาน', Icon: Users, roles: ['admin_hr', 'manager'] },
+      { key: 'attendance', label: 'ลงเวลา GPS & OT', Icon: Clock, roles: ['admin_hr', 'manager', 'employee'] },
+      { key: 'leaves', label: `ระบบลา${pendingLeaveItems.length > 0 ? ` (${pendingLeaveItems.length})` : ''}`, Icon: FileText, roles: ['admin_hr', 'manager', 'employee'] },
+      { key: 'approvals', label: `ศูนย์อนุมัติ${totalPendingApprovals > 0 ? ` (${totalPendingApprovals})` : ''}`, Icon: ShieldCheck, roles: ['admin_hr', 'manager'] },
+      { key: 'payroll', label: 'เงินเดือน → บัญชี', Icon: DollarSign, roles: ['admin_hr'] },
+      { key: 'assets', label: 'ทรัพย์สินบริษัท', Icon: Briefcase, roles: ['admin_hr', 'manager'] },
+      { key: 'self_service', label: 'Self-Service พนักงาน', Icon: UserCheck, roles: ['admin_hr', 'manager', 'employee'] },
+    ]
+    return all.filter((t) => t.roles.includes(roleView))
+  }, [roleView, pendingLeaveItems.length, totalPendingApprovals])
+
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-ink">ระบบบริหารทรัพยากรบุคคล (HR Management)</h1>
-        <p className="text-xs text-steel-500">
-          ทะเบียนประวัติพนักงาน, ลงเวลาผ่านระบบ GPS &amp; OT หน้างาน, ระบบยื่นใบลา, จ่ายเงินเดือน→บัญชี
-        </p>
-      </div>
+    <div className="space-y-4 pb-12 text-slate-900 dark:text-slate-100">
+      {/* Header + Role Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
+            ระบบบริหารทรัพยากรบุคคล (HR &amp; Payroll)
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            ทะเบียนพนักงาน, ลงเวลา GPS + ถ่ายรูป, ระบบลา 2 ขั้นตอน, เงินเดือน + สลิป PDF, ศูนย์อนุมัติ และ Self-Service
+          </p>
+        </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-        <div className="p-4 bg-white rounded-xl border border-steel-200 shadow-sm">
-          <div className="text-xs text-steel-500 font-medium flex items-center gap-1">
-            <Users className="h-3.5 w-3.5" /> จำนวนพนักงานทั้งหมด
-          </div>
-          <div className="text-2xl font-bold text-ink mt-1">{employees.length} คน</div>
-        </div>
-        <div className="p-4 bg-emerald-50 rounded-xl border border-emerald-200 shadow-sm">
-          <div className="text-xs text-emerald-700 font-medium flex items-center gap-1">
-            <DollarSign className="h-3.5 w-3.5" /> ค่าใช้จ่ายเงินเดือนรวม / เดือน
-          </div>
-          <div className="text-xl font-bold text-emerald-800 mt-1 font-mono">{baht(totalPayroll)} บ.</div>
-        </div>
-        <div className="p-4 bg-purple-50 rounded-xl border border-purple-200 shadow-sm">
-          <div className="text-xs text-purple-700 font-medium flex items-center gap-1">
-            <Clock className="h-3.5 w-3.5" /> ชั่วโมง OT รวม
-          </div>
-          <div className="text-xl font-bold text-purple-800 mt-1 font-mono">{totalOtHours} ชม.</div>
-        </div>
-        <div className="p-4 bg-blue-50 rounded-xl border border-blue-200 shadow-sm">
-          <div className="text-xs text-blue-700 font-medium flex items-center gap-1">
-            <Briefcase className="h-3.5 w-3.5" /> ทรัพย์สินบริษัท
-          </div>
-          <div className="text-xl font-bold text-blue-800 mt-1">{totalAssetsCount} รายการ</div>
-        </div>
-      </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {(isAdminHr || isManagerRole) && (
+            <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 text-xs shadow-2xs">
+              {[
+                ...(isAdminHr ? [{ id: 'admin_hr', label: 'Admin HR' }] : []),
+                { id: 'manager', label: 'Manager' },
+                { id: 'employee', label: 'Employee' },
+              ].map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => {
+                    setRoleView(r.id)
+                    if (r.id === 'employee') setActiveTab('self_service')
+                  }}
+                  className={`rounded-lg px-3 py-1 font-semibold cursor-pointer transition ${
+                    roleView === r.id ? 'bg-[#1E88E5] text-white' : 'text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+          )}
 
-      {/* Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-steel-200 pb-2">
-        {[
-          { key: 'employees',  label: 'ทะเบียนพนักงาน', Icon: Users },
-          { key: 'attendance', label: 'ลงเวลา GPS & OT', Icon: Clock },
-          { key: 'leaves',     label: `การขอลา${pendingLeaves > 0 ? ` (${pendingLeaves})` : ''}`, Icon: FileText },
-          { key: 'assets',     label: 'ทรัพย์สินบริษัท', Icon: Briefcase },
-          { key: 'payroll',    label: 'จ่ายเงินเดือน → บัญชี', Icon: DollarSign },
-        ].map(({ key, label, Icon }) => (
           <button
-            key={key}
-            onClick={() => setActiveTab(key)}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 text-sm font-bold rounded-lg transition cursor-pointer ${
-              activeTab === key
-                ? 'bg-sky-700 text-white shadow'
-                : 'bg-white text-steel-600 hover:bg-steel-100 border border-steel-200'
+            type="button"
+            onClick={() => setShowCheckInModal(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-3.5 py-2 text-xs font-semibold text-white shadow-2xs cursor-pointer"
+          >
+            <MapPin className="h-4 w-4" />
+            <span>ลงเวลา GPS</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              loadAll()
+              loadPayrollHistory()
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs cursor-pointer"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 text-[#1E88E5] ${loading ? 'animate-spin' : ''}`} />
+            <span>รีเฟรช</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Executive Dashboard KPI Strip (ตามมาตรฐาน /modern-erp-design) */}
+      {roleView !== 'employee' && (
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+          <button
+            type="button"
+            onClick={() => setActiveTab('employees')}
+            className={`rounded-xl border p-4 text-left transition-all cursor-pointer ${
+              activeTab === 'employees'
+                ? 'border-sky-600 bg-sky-50/80 ring-2 ring-sky-500/25 shadow-sm'
+                : 'border-sky-300 bg-white hover:border-sky-400 shadow-2xs'
             }`}
           >
-            <Icon className="h-4 w-4 shrink-0" />
+            <div className="text-xs font-semibold text-sky-700 flex items-center justify-between">
+              <span>จำนวนพนักงาน</span>
+              <Users className="h-4 w-4 text-sky-600" />
+            </div>
+            <div className="mt-1.5 text-2xl font-bold font-mono text-sky-800 tabular-nums">
+              {kpis.totalEmployees} <span className="text-xs font-normal text-slate-500">คน</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => roleView === 'admin_hr' && setActiveTab('payroll')}
+            className={`rounded-xl border p-4 text-left transition-all cursor-pointer ${
+              activeTab === 'payroll'
+                ? 'border-emerald-600 bg-emerald-50/80 ring-2 ring-emerald-500/25 shadow-sm'
+                : 'border-emerald-300 bg-white hover:border-emerald-400 shadow-2xs'
+            }`}
+          >
+            <div className="text-xs font-semibold text-emerald-700 flex items-center justify-between">
+              <span>ค่าใช้จ่ายเงินเดือน</span>
+              <DollarSign className="h-4 w-4 text-emerald-600" />
+            </div>
+            <div className="mt-1.5 text-xl font-bold font-mono text-emerald-800 tabular-nums">
+              {baht(kpis.monthlySalaryExpense)} <span className="text-xs font-normal text-slate-500">บ.</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('leaves')}
+            className={`rounded-xl border p-4 text-left transition-all cursor-pointer ${
+              activeTab === 'leaves'
+                ? 'border-purple-600 bg-purple-50/80 ring-2 ring-purple-500/25 shadow-sm'
+                : 'border-purple-300 bg-white hover:border-purple-400 shadow-2xs'
+            }`}
+          >
+            <div className="text-xs font-semibold text-purple-700 flex items-center justify-between">
+              <span>คนลาวันนี้</span>
+              <Calendar className="h-4 w-4 text-purple-600" />
+            </div>
+            <div className="mt-1.5 text-2xl font-bold font-mono text-purple-800 tabular-nums">
+              {kpis.onLeaveToday} <span className="text-xs font-normal text-slate-500">คน</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('attendance')
+              setAttFilter('late')
+            }}
+            className={`rounded-xl border p-4 text-left transition-all cursor-pointer ${
+              activeTab === 'attendance' && attFilter === 'late'
+                ? 'border-rose-600 bg-rose-50/80 ring-2 ring-rose-500/25 shadow-sm'
+                : 'border-rose-300 bg-white hover:border-rose-400 shadow-2xs'
+            }`}
+          >
+            <div className="text-xs font-semibold text-rose-700 flex items-center justify-between">
+              <span>คนมาสายวันนี้</span>
+              <AlertCircle className="h-4 w-4 text-rose-600" />
+            </div>
+            <div className="mt-1.5 text-2xl font-bold font-mono text-rose-800 tabular-nums">
+              {kpis.lateToday} <span className="text-xs font-normal text-slate-500">คน</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('attendance')
+              setAttFilter('ot')
+            }}
+            className={`rounded-xl border p-4 text-left transition-all cursor-pointer ${
+              activeTab === 'attendance' && attFilter === 'ot'
+                ? 'border-amber-600 bg-amber-50/80 ring-2 ring-amber-500/25 shadow-sm'
+                : 'border-amber-300 bg-white hover:border-amber-400 shadow-2xs'
+            }`}
+          >
+            <div className="text-xs font-semibold text-amber-800 flex items-center justify-between">
+              <span>OT เดือนนี้</span>
+              <Clock className="h-4 w-4 text-amber-600" />
+            </div>
+            <div className="mt-1.5 text-2xl font-bold font-mono text-amber-800 tabular-nums">
+              {kpis.otHoursMonth} <span className="text-xs font-normal text-slate-500">ชม.</span>
+            </div>
+          </button>
+        </div>
+      )}
+
+      {/* Navigation Tabs */}
+      <div className="rounded-xl border border-slate-200 bg-white px-2.5 py-2 shadow-2xs flex items-center gap-1 overflow-x-auto no-scrollbar">
+        {visibleTabs.map(({ key, label, Icon }) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setActiveTab(key)}
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium transition cursor-pointer shrink-0 ${
+              activeTab === key
+                ? 'bg-[#1E88E5] text-white border-[#1E88E5] font-semibold shadow-2xs'
+                : 'bg-white text-slate-700 border-slate-300 hover:border-[#1E88E5]/60 hover:bg-sky-50/50'
+            }`}
+          >
+            <Icon className="h-3.5 w-3.5 shrink-0" />
             <span>{label}</span>
           </button>
         ))}
       </div>
 
-      {loading ? (
-        <div className="p-12 text-center text-steel-400">กำลังโหลดข้อมูลบุคลากร...</div>
-
-      ) : activeTab === 'employees' ? (
-        /* ── TAB 1: ทะเบียนพนักงาน ── */
-        <div className="rounded-xl border border-steel-200 bg-white shadow-sm overflow-hidden">
-          <div className="p-4 bg-steel-50 border-b border-steel-200">
-            <h3 className="font-bold text-ink text-sm">รายชื่อพนักงานประจำ ANVA &amp; CO., LTD.</h3>
+      {/* TAB 1: Employee Management */}
+      {activeTab === 'employees' && (
+        <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+          <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+              <div className="relative flex-1 max-w-sm">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                <input
+                  type="text"
+                  value={empSearch}
+                  onChange={(e) => setEmpSearch(e.target.value)}
+                  placeholder="ค้นหาพนักงานทันที (รหัส, ชื่อ, ตำแหน่ง, แผนก)..."
+                  className="w-full rounded-xl border border-slate-200 pl-9 pr-3 py-1.5 text-xs"
+                />
+              </div>
+              <select
+                value={empDept}
+                onChange={(e) => setEmpDept(e.target.value)}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold"
+              >
+                <option value="ALL">ทุกแผนก ({employees.length})</option>
+                {departments.map((d) => (
+                  <option key={d} value={d}>{d}</option>
+                ))}
+              </select>
+            </div>
+            {roleView === 'admin_hr' && (
+              <button
+                type="button"
+                onClick={() => setEditingEmp({})}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
+              >
+                <Plus className="h-4 w-4" />
+                <span>เพิ่มพนักงานใหม่</span>
+              </button>
+            )}
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full table-auto text-left text-sm text-steel-600">
-              <thead className="bg-steel-50/75 text-xs font-semibold text-steel-700 border-b border-steel-200 whitespace-nowrap">
+            <table className="w-full table-auto text-left text-xs text-slate-600">
+              <thead className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-700 whitespace-nowrap">
                 <tr>
                   <th className="px-4 py-3">รหัส</th>
-                  <th className="px-4 py-3">ชื่อ - สกุล</th>
-                  <th className="px-4 py-3">แผนก</th>
-                  <th className="px-4 py-3">ตำแหน่ง</th>
-                  <th className="px-4 py-3 text-right">เงินเดือนฐาน</th>
-                  <th className="px-4 py-3 text-right">อัตรา OT/ชม.</th>
-                  <th className="px-4 py-3">เบอร์ติดต่อ</th>
+                  <th className="px-4 py-3">ชื่อ - นามสกุล</th>
+                  <th className="px-4 py-3">แผนก / ตำแหน่ง</th>
                   <th className="px-4 py-3">วันเริ่มงาน</th>
+                  <th className="px-4 py-3">เบอร์ติดต่อ</th>
+                  <th className="px-4 py-3 text-right">เงินเดือน (บาท)</th>
+                  <th className="px-4 py-3 text-center">เอกสาร / รายละเอียด</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-steel-100">
-                {employees.map((e) => (
-                  <tr key={e.id} className="hover:bg-steel-50/50">
-                    <td className="px-4 py-3 font-mono font-bold text-sky-800 text-xs">{e.emp_code}</td>
-                    <td className="px-4 py-3 font-semibold text-ink">{e.full_name}</td>
-                    <td className="px-4 py-3 text-xs">
-                      <span className="bg-steel-100 text-steel-700 px-2 py-0.5 rounded">{e.department}</span>
+              <tbody className="divide-y divide-slate-100">
+                {filteredEmployees.map((emp) => (
+                  <tr key={emp.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-3 font-mono font-bold text-[#1E88E5] whitespace-nowrap">{emp.emp_code}</td>
+                    <td className="px-4 py-3 font-semibold text-slate-900">{emp.full_name}</td>
+                    <td className="px-4 py-3">
+                      <span className="font-semibold text-slate-700">{emp.department}</span>
+                      <span className="text-slate-400"> · {emp.position}</span>
                     </td>
-                    <td className="px-4 py-3 text-sm">{e.position}</td>
-                    <td className="px-4 py-3 text-right font-mono text-ink">{baht(e.salary)}</td>
-                    <td className="px-4 py-3 text-right font-mono text-purple-700">{baht(calcOtRate(e.salary))}</td>
-                    <td className="px-4 py-3 text-xs text-steel-500 font-mono">{e.phone || '-'}</td>
-                    <td className="px-4 py-3 text-xs text-steel-500">{e.start_date || '-'}</td>
+                    <td className="px-4 py-3 font-mono whitespace-nowrap">{emp.start_date}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">{emp.phone || '-'}</td>
+                    <td className="px-4 py-3 text-right font-mono font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+                      {roleView === 'admin_hr' ? baht(emp.salary) : '***'}
+                    </td>
+                    <td className="px-4 py-3 text-center whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => setEditingEmp(emp)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 hover:border-[#1E88E5] px-2.5 py-1 font-semibold text-[#1E88E5] cursor-pointer"
+                      >
+                        <FileText className="h-3.5 w-3.5" />
+                        <span>ประวัติ &amp; เอกสาร</span>
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         </div>
+      )}
 
-      ) : activeTab === 'attendance' ? (
-        /* ── TAB 2: ลงเวลา GPS & OT ── */
-        <div className="rounded-xl border border-steel-200 bg-white shadow-sm overflow-hidden">
-          <div className="p-4 bg-steel-50 border-b border-steel-200">
-            <h3 className="font-bold text-ink text-sm">ประวัติการลงเวลาและพิกัด Check-in หน้างาน (GPS Mobile)</h3>
+      {/* TAB 2: Attendance */}
+      {activeTab === 'attendance' && (
+        <div className="space-y-3">
+          <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                { key: 'all', label: `ทั้งหมด (${attendance.length})` },
+                { key: 'late', label: `มาสาย (เดือนนี้ ${kpis.lateMonth})` },
+                { key: 'absent', label: `ขาดงาน (เดือนนี้ ${kpis.absentMonth})` },
+                { key: 'ot', label: `มี OT (เดือนนี้ ${kpis.otHoursMonth} ชม.)` },
+              ].map((f) => (
+                <button
+                  key={f.key}
+                  type="button"
+                  onClick={() => setAttFilter(f.key)}
+                  className={`rounded-lg border px-3 py-1.5 font-semibold cursor-pointer transition ${
+                    attFilter === f.key
+                      ? 'bg-[#1E88E5] text-white border-[#1E88E5]'
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowCheckInModal(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-3.5 py-1.5 font-semibold text-white cursor-pointer"
+            >
+              <MapPin className="h-3.5 w-3.5" />
+              <span>Check-in / Check-out</span>
+            </button>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full table-auto text-left text-sm text-steel-600">
-              <thead className="bg-steel-50/75 text-xs font-semibold text-steel-700 border-b border-steel-200 whitespace-nowrap">
-                <tr>
-                  <th className="px-4 py-3">วันที่</th>
-                  <th className="px-4 py-3">พนักงาน</th>
-                  <th className="px-4 py-3 text-center">เวลาเข้า</th>
-                  <th className="px-4 py-3 text-center">เวลาออก</th>
-                  <th className="px-4 py-3">พิกัด GPS</th>
-                  <th className="px-4 py-3 text-center">OT (ชม.)</th>
-                  <th className="px-4 py-3 text-right">ค่า OT</th>
-                  <th className="px-4 py-3 text-center">สถานะ</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-steel-100">
-                {attendance.map((a) => {
-                  const emp    = employees.find((e) => e.id === a.emp_id)
-                  const otRate = calcOtRate(emp?.salary ?? 0)
-                  const otAmt  = round2(Number(a.ot_hours || 0) * otRate)
-                  return (
-                    <tr key={a.id} className="hover:bg-steel-50/50">
-                      <td className="px-4 py-3 text-xs font-semibold text-ink">{a.work_date}</td>
-                      <td className="px-4 py-3 font-medium text-ink">{a.emp_name}</td>
-                      <td className="px-4 py-3 text-center font-mono text-emerald-700 font-bold">{a.check_in_time}</td>
-                      <td className="px-4 py-3 text-center font-mono text-sky-700 font-bold">{a.check_out_time}</td>
-                      <td className="px-4 py-3 text-xs text-steel-500">{a.gps_location}</td>
-                      <td className="px-4 py-3 text-center font-mono font-bold text-purple-700">
-                        {Number(a.ot_hours) > 0 ? `+${a.ot_hours}` : '-'}
+
+          <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full table-auto text-left text-xs text-slate-600">
+                <thead className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-700 whitespace-nowrap">
+                  <tr>
+                    <th className="px-4 py-3">วันที่</th>
+                    <th className="px-4 py-3">พนักงาน</th>
+                    <th className="px-4 py-3">เข้า / ออกงาน</th>
+                    <th className="px-4 py-3">พิกัด GPS</th>
+                    <th className="px-4 py-3 text-center">รูปยืนยัน</th>
+                    <th className="px-4 py-3 text-right">OT (ชม.)</th>
+                    <th className="px-4 py-3 text-center">สถานะ</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredAttendance.map((a) => (
+                    <tr key={a.id} className="hover:bg-slate-50">
+                      <td className="px-4 py-3 font-mono whitespace-nowrap">{a.work_date}</td>
+                      <td className="px-4 py-3 font-semibold text-slate-900">{a.emp_name}</td>
+                      <td className="px-4 py-3 font-mono whitespace-nowrap">
+                        {a.check_in_at ? new Date(a.check_in_at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) : '-'}
+                        {' / '}
+                        {a.check_out_at ? new Date(a.check_out_at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) : '-'}
                       </td>
-                      <td className="px-4 py-3 text-right font-mono text-purple-800 text-xs">
-                        {otAmt > 0 ? baht(otAmt) : '-'}
-                      </td>
+                      <td className="px-4 py-3 text-slate-500">{a.gps_location || '-'}</td>
                       <td className="px-4 py-3 text-center">
-                        <span className={`text-xs px-2.5 py-0.5 rounded-full font-medium ${
-                          a.status === 'normal' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                        {a.photo_url ? (
+                          <a href={a.photo_url} target="_blank" rel="noreferrer" className="inline-block">
+                            <img src={a.photo_url} alt="Proof" className="h-7 w-7 rounded object-cover border border-slate-200 mx-auto" />
+                          </a>
+                        ) : (
+                          <span className="text-slate-300">-</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono font-semibold text-amber-700 tabular-nums whitespace-nowrap">
+                        {Number(a.ot_hours || 0) > 0 ? `${a.ot_hours} ชม.` : '-'}
+                      </td>
+                      <td className="px-4 py-3 text-center whitespace-nowrap">
+                        <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold ${
+                          a.status === 'late'
+                            ? 'bg-rose-100 text-rose-700'
+                            : a.status === 'absent'
+                              ? 'bg-slate-200 text-slate-700'
+                              : 'bg-emerald-100 text-emerald-700'
                         }`}>
-                          {a.status === 'normal' ? 'ตรงเวลา' : 'สาย'}
+                          {a.status === 'late' ? 'มาสาย' : a.status === 'absent' ? 'ขาดงาน' : 'ตรงเวลา'}
                         </span>
                       </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: Leave Requests (2-Step Workflow) */}
+      {activeTab === 'leaves' && (
+        <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+          <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">ระบบลางาน (พนักงาน → หัวหน้า → อนุมัติ)</h3>
+              <p className="text-[11px] text-slate-500">รองรับลาป่วย, ลากิจ และลาพักร้อน</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowLeaveModal(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              <span>ยื่นใบลา</span>
+            </button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full table-auto text-left text-xs text-slate-600">
+              <thead className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-700 whitespace-nowrap">
+                <tr>
+                  <th className="px-4 py-3">พนักงาน</th>
+                  <th className="px-4 py-3">ประเภท</th>
+                  <th className="px-4 py-3">ช่วงวันที่ลา</th>
+                  <th className="px-4 py-3 text-center">จำนวนวัน</th>
+                  <th className="px-4 py-3">เหตุผล</th>
+                  <th className="px-4 py-3 text-center">สถานะ Workflow</th>
+                  {roleView !== 'employee' && <th className="px-4 py-3 text-right">จัดการ</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {leaves.map((l) => {
+                  const meta = LEAVE_STATUS_META[l.status] || { label: l.status, tone: 'slate' }
+                  return (
+                    <tr key={l.id} className="hover:bg-slate-50">
+                      <td className="px-4 py-3 font-semibold text-slate-900">{l.emp_name}</td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${
+                          l.leave_type === 'sick'
+                            ? 'bg-rose-100 text-rose-800'
+                            : l.leave_type === 'annual'
+                              ? 'bg-sky-100 text-sky-800'
+                              : 'bg-amber-100 text-amber-800'
+                        }`}>
+                          {l.leave_type === 'sick' ? <HeartPulse className="h-3 w-3" /> : <Calendar className="h-3 w-3" />}
+                          <span>{LEAVE_TYPE_LABELS[l.leave_type] || l.leave_type}</span>
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 font-mono whitespace-nowrap">{l.start_date} ถึง {l.end_date}</td>
+                      <td className="px-4 py-3 text-center font-bold whitespace-nowrap">{l.days} วัน</td>
+                      <td className="px-4 py-3 text-slate-500">{l.reason}</td>
+                      <td className="px-4 py-3 text-center whitespace-nowrap">
+                        <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${
+                          meta.tone === 'emerald'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : meta.tone === 'sky'
+                              ? 'bg-sky-100 text-sky-800'
+                              : meta.tone === 'rose'
+                                ? 'bg-rose-100 text-rose-800'
+                                : 'bg-amber-100 text-amber-800'
+                        }`}>
+                          {meta.label}
+                        </span>
+                      </td>
+                      {roleView !== 'employee' && (
+                        <td className="px-4 py-3 text-right whitespace-nowrap space-x-1">
+                          {l.status === 'pending' && (
+                            <button
+                              type="button"
+                              onClick={() => handleLeaveAction(l, 'manager_approved')}
+                              className="rounded-lg bg-sky-600 hover:bg-sky-700 px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                            >
+                              หัวหน้าอนุมัติ
+                            </button>
+                          )}
+                          {(l.status === 'pending' || l.status === 'manager_approved') && roleView === 'admin_hr' && (
+                            <button
+                              type="button"
+                              onClick={() => handleLeaveAction(l, 'approved')}
+                              className="rounded-lg bg-emerald-600 hover:bg-emerald-700 px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                            >
+                              อนุมัติขั้นสุดท้าย
+                            </button>
+                          )}
+                          {(l.status === 'pending' || l.status === 'manager_approved') && (
+                            <button
+                              type="button"
+                              onClick={() => handleLeaveAction(l, 'rejected')}
+                              className="rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 px-2 py-1 text-[11px] font-semibold cursor-pointer"
+                            >
+                              ปฏิเสธ
+                            </button>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   )
                 })}
@@ -365,72 +878,328 @@ export default function HRDashboard() {
             </table>
           </div>
         </div>
+      )}
 
-      ) : activeTab === 'leaves' ? (
-        /* ── TAB 3: การขอลา ── */
-        <div className="rounded-xl border border-steel-200 bg-white shadow-sm overflow-hidden">
-          <div className="p-4 bg-steel-50 border-b border-steel-200">
-            <h3 className="font-bold text-ink text-sm">คำขอลาพักผ่อน / ลากิจ / ลาป่วย และขั้นตอนการอนุมัติ</h3>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full table-auto text-left text-sm text-steel-600">
-              <thead className="bg-steel-50/75 text-xs font-semibold text-steel-700 border-b border-steel-200 whitespace-nowrap">
-                <tr>
-                  <th className="px-4 py-3">พนักงาน</th>
-                  <th className="px-4 py-3">ประเภทการลา</th>
-                  <th className="px-4 py-3">ช่วงวันที่ลา</th>
-                  <th className="px-4 py-3 text-center">จำนวนวัน</th>
-                  <th className="px-4 py-3">เหตุผล</th>
-                  <th className="px-4 py-3">ผู้อนุมัติ</th>
-                  <th className="px-4 py-3 text-center">สถานะ</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-steel-100">
-                {leaves.map((l) => (
-                  <tr key={l.id} className="hover:bg-steel-50/50">
-                    <td className="px-4 py-3 font-semibold text-ink">{l.emp_name}</td>
-                    <td className="px-4 py-3 text-xs whitespace-nowrap">
-                      <span className={`inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 rounded font-medium ${
-                        l.leave_type === 'sick' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
-                      }`}>
-                        {l.leave_type === 'sick' ? (
-                          <><HeartPulse className="h-3.5 w-3.5 shrink-0" /><span>ลาป่วย</span></>
-                        ) : (
-                          <><Calendar className="h-3.5 w-3.5 shrink-0" /><span>ลากิจ</span></>
-                        )}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-xs">{l.start_date} ถึง {l.end_date}</td>
-                    <td className="px-4 py-3 text-center font-bold text-ink">{l.days} วัน</td>
-                    <td className="px-4 py-3 text-xs text-steel-500">{l.reason}</td>
-                    <td className="px-4 py-3 text-xs text-steel-600 font-medium">{l.approver || 'รออนุมัติ'}</td>
-                    <td className="px-4 py-3 text-center whitespace-nowrap">
-                      <span className={`inline-flex items-center gap-1 whitespace-nowrap text-xs px-2.5 py-0.5 rounded-full font-bold ${
-                        l.status === 'approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                      }`}>
-                        {l.status === 'approved' ? (
-                          <><CheckCircle2 className="h-3.5 w-3.5 shrink-0" /><span>อนุมัติแล้ว</span></>
-                        ) : (
-                          <><Clock className="h-3.5 w-3.5 shrink-0" /><span>รออนุมัติ</span></>
-                        )}
-                      </span>
-                    </td>
-                  </tr>
+      {/* TAB 4: Approval Center (Leave + OT + Expenses) */}
+      {activeTab === 'approvals' && roleView !== 'employee' && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {/* 1. Leave Approvals */}
+          <div className="rounded-xl border border-slate-200 bg-white shadow-sm p-4 space-y-3">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                <Calendar className="h-4 w-4 text-purple-600" />
+                <span>อนุมัติการลา ({pendingLeaveItems.length})</span>
+              </h3>
+            </div>
+            {pendingLeaveItems.length === 0 ? (
+              <div className="text-xs text-slate-400 py-6 text-center">ไม่มีคำขอลาค้างอนุมัติ</div>
+            ) : (
+              <div className="space-y-2 text-xs">
+                {pendingLeaveItems.map((l) => (
+                  <div key={l.id} className="rounded-xl border border-slate-200 p-3 space-y-2">
+                    <div className="flex justify-between font-bold text-slate-800">
+                      <span>{l.emp_name}</span>
+                      <span className="text-purple-700">{LEAVE_TYPE_LABELS[l.leave_type] || l.leave_type} ({l.days} วัน)</span>
+                    </div>
+                    <div className="text-[11px] text-slate-500">{l.start_date} – {l.end_date} · {l.reason}</div>
+                    <div className="flex gap-1.5">
+                      {l.status === 'pending' && (
+                        <button type="button" onClick={() => handleLeaveAction(l, 'manager_approved')} className="flex-1 rounded-lg bg-sky-600 text-white py-1 font-semibold cursor-pointer">
+                          หัวหน้าอนุมัติ
+                        </button>
+                      )}
+                      {roleView === 'admin_hr' && (
+                        <button type="button" onClick={() => handleLeaveAction(l, 'approved')} className="flex-1 rounded-lg bg-emerald-600 text-white py-1 font-semibold cursor-pointer">
+                          อนุมัติ (HR)
+                        </button>
+                      )}
+                      <button type="button" onClick={() => handleLeaveAction(l, 'rejected')} className="rounded-lg border border-rose-200 text-rose-600 px-2.5 py-1 font-semibold cursor-pointer">
+                        ปฏิเสธ
+                      </button>
+                    </div>
+                  </div>
                 ))}
-              </tbody>
-            </table>
+              </div>
+            )}
+          </div>
+
+          {/* 2. OT Approvals */}
+          <div className="rounded-xl border border-slate-200 bg-white shadow-sm p-4 space-y-3">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                <Clock className="h-4 w-4 text-amber-600" />
+                <span>อนุมัติ OT ({pendingOtRecords.length})</span>
+              </h3>
+            </div>
+            {pendingOtRecords.length === 0 ? (
+              <div className="text-xs text-slate-400 py-6 text-center">ไม่มีรายการ OT รออนุมัติ</div>
+            ) : (
+              <div className="space-y-2 text-xs">
+                {pendingOtRecords.map((a) => (
+                  <div key={a.id} className="rounded-xl border border-slate-200 p-3 space-y-2">
+                    <div className="flex justify-between font-bold text-slate-800">
+                      <span>{a.emp_name}</span>
+                      <span className="text-amber-700 font-mono">{a.ot_hours} ชม.</span>
+                    </div>
+                    <div className="text-[11px] text-slate-500">วันที่ {a.work_date} · {a.gps_location || '-'}</div>
+                    <div className="flex gap-1.5">
+                      <button type="button" onClick={() => handleOtApproval(a, 'approved')} className="flex-1 rounded-lg bg-emerald-600 text-white py-1 font-semibold cursor-pointer">
+                        อนุมัติ OT
+                      </button>
+                      <button type="button" onClick={() => handleOtApproval(a, 'rejected')} className="rounded-lg border border-rose-200 text-rose-600 px-2.5 py-1 font-semibold cursor-pointer">
+                        ไม่อนุมัติ
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* 3. Expense Reimbursements */}
+          <div className="rounded-xl border border-slate-200 bg-white shadow-sm p-4 space-y-3">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                <Receipt className="h-4 w-4 text-emerald-600" />
+                <span>อนุมัติเบิกค่าใช้จ่าย ({pendingExpenses.length})</span>
+              </h3>
+            </div>
+            {pendingExpenses.length === 0 ? (
+              <div className="text-xs text-slate-400 py-6 text-center">ไม่มีบิลเบิกค่าใช้จ่ายรออนุมัติ</div>
+            ) : (
+              <div className="space-y-2 text-xs">
+                {pendingExpenses.map((ex) => (
+                  <div key={ex.id} className="rounded-xl border border-slate-200 p-3 space-y-2">
+                    <div className="flex justify-between font-bold text-slate-800">
+                      <span className="font-mono text-[#1E88E5]">{ex.doc_no || 'EXP'}</span>
+                      <span className="font-mono text-emerald-700">{baht(ex.total_amount)} บ.</span>
+                    </div>
+                    <div className="text-[11px] text-slate-600 truncate">{ex.description}</div>
+                    <button
+                      type="button"
+                      onClick={() => handleExpenseApproval(ex)}
+                      className="w-full rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white py-1 font-semibold cursor-pointer"
+                    >
+                      อนุมัติ &amp; ปิดยอดจ่าย
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
+      )}
 
-      ) : activeTab === 'assets' ? (
-        /* ── TAB 4: ทรัพย์สินบริษัท ── */
-        <div className="rounded-xl border border-steel-200 bg-white shadow-sm overflow-hidden">
-          <div className="p-4 bg-steel-50 border-b border-steel-200">
-            <h3 className="font-bold text-ink text-sm">ทะเบียนทรัพย์สินและอุปกรณ์ประจำตัวพนักงาน (Asset Management)</h3>
+      {/* TAB 5: Payroll (Salary + OT + Bonus + Commission + SSF + Tax -> Payslip PDF & Bank CSV) */}
+      {activeTab === 'payroll' && roleView === 'admin_hr' && (
+        <div className="space-y-4">
+          <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+            <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <DollarSign className="h-4 w-4 text-[#1E88E5]" />
+                  <span>ประมวลผลเงินเดือน (เงินเดือน + OT + เบี้ยขยัน + ค่าคอมมิชชั่น - SSF - ภาษี)</span>
+                </h3>
+              </div>
+              <div className="text-xs font-mono font-bold text-emerald-700">ยอดโอนสุทธิ: {baht(previewTotal)} บาท</div>
+            </div>
+
+            <form onSubmit={handlePostPayroll} className="p-4 space-y-4 text-xs">
+              {payrollError && <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700">{payrollError}</div>}
+              {payrollSuccess && <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-700">{payrollSuccess}</div>}
+
+              <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">รหัสรอบจ่าย</label>
+                  <input type="text" placeholder="PAY-202612" value={payrollForm.runCode} onChange={(e) => setPayrollForm({ ...payrollForm, runCode: e.target.value })} className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 font-mono" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">ต้นงวด *</label>
+                  <input type="date" required value={payrollForm.payPeriodStart} onChange={(e) => setPayrollForm({ ...payrollForm, payPeriodStart: e.target.value })} className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">สิ้นงวด *</label>
+                  <input type="date" required value={payrollForm.payPeriodEnd} onChange={(e) => setPayrollForm({ ...payrollForm, payPeriodEnd: e.target.value })} className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">วันที่จ่ายจริง *</label>
+                  <input type="date" required value={payrollForm.payDate} onChange={(e) => setPayrollForm({ ...payrollForm, payDate: e.target.value })} className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">โครงการ (ถ้ามี)</label>
+                  <select value={payrollForm.projectId} onChange={(e) => setPayrollForm({ ...payrollForm, projectId: e.target.value })} className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5">
+                    <option value="">-- สำนักงานใหญ่ --</option>
+                    {projects.map((p) => <option key={p.id} value={p.id}>{p.project_code} · {p.project_name}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">ภาษี ภ.ง.ด.1 (%)</label>
+                  <input type="number" step="0.5" min="0" value={payrollForm.whtPct} onChange={(e) => setPayrollForm({ ...payrollForm, whtPct: e.target.value })} className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-right font-mono" />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-slate-700">เลือกพนักงาน ({payrollForm.selectedEmpIds.length}/{employees.length} คน)</span>
+                  <button type="button" onClick={selectAllEmps} className="text-[#1E88E5] font-semibold hover:underline cursor-pointer">
+                    {payrollForm.selectedEmpIds.length === employees.length ? 'ยกเลิกทั้งหมด' : 'เลือกทุกคน'}
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                  {employees.map((e) => {
+                    const checked = payrollForm.selectedEmpIds.includes(e.id)
+                    return (
+                      <label key={e.id} className={`flex items-center gap-2 rounded-xl border px-3 py-2 cursor-pointer transition ${checked ? 'border-[#1E88E5] bg-sky-50' : 'border-slate-200 hover:bg-slate-50'}`}>
+                        <input type="checkbox" checked={checked} onChange={() => toggleEmp(e.id)} />
+                        <div className="min-w-0">
+                          <div className="font-semibold text-slate-900 truncate">{e.full_name}</div>
+                          <div className="text-[11px] text-slate-400 font-mono">{baht(e.salary)} บ.</div>
+                        </div>
+                      </label>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {payrollPreviewRows.length > 0 && (
+                <div className="overflow-x-auto rounded-xl border border-slate-200">
+                  <table className="w-full table-auto text-left text-xs">
+                    <thead className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-700 whitespace-nowrap">
+                      <tr>
+                        <th className="px-3 py-2">พนักงาน</th>
+                        <th className="px-3 py-2 text-right">เงินเดือน</th>
+                        <th className="px-3 py-2 text-right">OT</th>
+                        <th className="px-3 py-2 text-right">เบี้ยขยัน</th>
+                        <th className="px-3 py-2 text-right">คอมมิชชั่น</th>
+                        <th className="px-3 py-2 text-right">ประกันสังคม</th>
+                        <th className="px-3 py-2 text-right">ภาษี</th>
+                        <th className="px-3 py-2 text-right">สุทธิ</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {payrollPreviewRows.map((r) => (
+                        <tr key={r.emp.id}>
+                          <td className="px-3 py-2 font-semibold">{r.emp.full_name}</td>
+                          <td className="px-3 py-2 text-right font-mono">{baht(r.salary)}</td>
+                          <td className="px-3 py-2 text-right font-mono text-purple-700">{baht(r.otAmount)}</td>
+                          <td className="px-3 py-2 text-right">
+                            <input
+                              type="number"
+                              min="0"
+                              value={empExtras[r.emp.id]?.diligenceBonus ?? 0}
+                              onChange={(ev) => setEmpExtras((prev) => ({ ...prev, [r.emp.id]: { ...prev[r.emp.id], diligenceBonus: ev.target.value } }))}
+                              className="w-20 rounded border border-slate-200 px-1.5 py-0.5 text-right font-mono"
+                            />
+                          </td>
+                          <td className="px-3 py-2 text-right">
+                            <input
+                              type="number"
+                              min="0"
+                              value={empExtras[r.emp.id]?.commission ?? 0}
+                              onChange={(ev) => setEmpExtras((prev) => ({ ...prev, [r.emp.id]: { ...prev[r.emp.id], commission: ev.target.value } }))}
+                              className="w-20 rounded border border-slate-200 px-1.5 py-0.5 text-right font-mono"
+                            />
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono text-rose-700">-{baht(r.ssfEmp)}</td>
+                          <td className="px-3 py-2 text-right font-mono text-rose-700">-{baht(r.whtAmount)}</td>
+                          <td className="px-3 py-2 text-right font-mono font-bold text-emerald-700">{baht(r.netPay)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              <div className="flex justify-end">
+                <button type="submit" disabled={payrollSaving} className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 font-semibold text-white cursor-pointer disabled:opacity-60">
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span>{payrollSaving ? 'กำลังบันทึก...' : 'บันทึกจ่ายเงินเดือน & ลงบัญชี GL'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          {/* Payroll History + Payslip PDF + Bank Export */}
+          <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+            <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-slate-900">ประวัติการจ่ายเงินเดือน &amp; ออกสลิป PDF / ส่งธนาคาร ({payrollHistory.length})</h3>
+              <button
+                type="button"
+                onClick={handleExportBankFile}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5 text-[#1E88E5]" />
+                <span>ส่งออกไฟล์โอนธนาคาร (CSV)</span>
+              </button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full table-auto text-left text-xs text-slate-600">
+                <thead className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-700 whitespace-nowrap">
+                  <tr>
+                    <th className="px-3 py-2.5">รอบจ่าย</th>
+                    <th className="px-3 py-2.5">วันที่จ่าย</th>
+                    <th className="px-3 py-2.5">พนักงาน</th>
+                    <th className="px-3 py-2.5 text-right">เงินเดือน+OT+อื่นๆ</th>
+                    <th className="px-3 py-2.5 text-right">สุทธิ</th>
+                    <th className="px-3 py-2.5 text-center">สลิปเงินเดือน</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {payrollHistory.map((p) => (
+                    <tr key={p.id} className="hover:bg-slate-50">
+                      <td className="px-3 py-2 font-mono font-bold text-[#1E88E5] whitespace-nowrap">{p.run_code}</td>
+                      <td className="px-3 py-2 font-mono whitespace-nowrap">{p.pay_date}</td>
+                      <td className="px-3 py-2 font-semibold text-slate-900">{p.emp_name}</td>
+                      <td className="px-3 py-2 text-right font-mono whitespace-nowrap">{baht(p.gross_pay)}</td>
+                      <td className="px-3 py-2 text-right font-mono font-bold text-emerald-700 whitespace-nowrap">{baht(p.net_pay)}</td>
+                      <td className="px-3 py-2 text-center whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => setPayslipEntry(p)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 hover:border-[#1E88E5] px-2.5 py-1 text-[11px] font-semibold text-[#1E88E5] cursor-pointer"
+                        >
+                          <Printer className="h-3 w-3" />
+                          <span>สลิป PDF</span>
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 6: Asset Management (Phone / Laptop / Vehicle) */}
+      {activeTab === 'assets' && (
+        <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+          <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-bold text-slate-900 text-sm">ทะเบียนทรัพย์สินและอุปกรณ์ประจำตัวพนักงาน</h3>
+            <div className="flex flex-wrap gap-1.5 text-xs">
+              {[
+                { key: 'ALL', label: 'ทั้งหมด', Icon: Briefcase },
+                { key: 'โทรศัพท์', label: 'โทรศัพท์', Icon: Smartphone },
+                { key: 'คอมพิวเตอร์', label: 'โน้ตบุ๊ก / ไอที', Icon: Laptop },
+                { key: 'ยานพาหนะ', label: 'รถบริษัท', Icon: Car },
+              ].map(({ key, label, Icon }) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setAssetCatFilter(key)}
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-semibold cursor-pointer ${
+                    assetCatFilter === key ? 'bg-[#1E88E5] text-white border-[#1E88E5]' : 'bg-white text-slate-600 border-slate-200'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full table-auto text-left text-sm text-steel-600">
-              <thead className="bg-steel-50/75 text-xs font-semibold text-steel-700 border-b border-steel-200 whitespace-nowrap">
+            <table className="w-full table-auto text-left text-xs text-slate-600">
+              <thead className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-700 whitespace-nowrap">
                 <tr>
                   <th className="px-4 py-3">รหัสทรัพย์สิน</th>
                   <th className="px-4 py-3">ชื่อทรัพย์สิน</th>
@@ -441,17 +1210,17 @@ export default function HRDashboard() {
                   <th className="px-4 py-3 text-center">สถานะ</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-steel-100">
-                {assets.map((ast) => (
-                  <tr key={ast.id} className="hover:bg-steel-50/50">
-                    <td className="px-4 py-3 font-mono font-bold text-sky-800 text-xs whitespace-nowrap">{ast.asset_code}</td>
-                    <td className="px-4 py-3 font-semibold text-ink">{ast.asset_name}</td>
-                    <td className="px-4 py-3 text-xs text-steel-500 whitespace-nowrap">{ast.category}</td>
-                    <td className="px-4 py-3 text-xs font-mono text-steel-400 whitespace-nowrap">{ast.serial_no || '-'}</td>
-                    <td className="px-4 py-3 text-sm text-steel-700 font-medium whitespace-nowrap">{ast.assigned_to}</td>
-                    <td className="px-4 py-3 text-right font-mono font-semibold text-ink tabular-nums whitespace-nowrap">{baht(ast.purchase_cost)}</td>
+              <tbody className="divide-y divide-slate-100">
+                {filteredAssets.map((ast) => (
+                  <tr key={ast.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-3 font-mono font-bold text-[#1E88E5] whitespace-nowrap">{ast.asset_code}</td>
+                    <td className="px-4 py-3 font-semibold text-slate-900">{ast.asset_name}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">{ast.category}</td>
+                    <td className="px-4 py-3 font-mono text-slate-400 whitespace-nowrap">{ast.serial_no || '-'}</td>
+                    <td className="px-4 py-3 font-medium whitespace-nowrap">{ast.assigned_to || '-'}</td>
+                    <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums whitespace-nowrap">{baht(ast.purchase_cost)}</td>
                     <td className="px-4 py-3 text-center whitespace-nowrap">
-                      <span className="inline-flex items-center whitespace-nowrap bg-emerald-100 text-emerald-800 text-xs px-2.5 py-0.5 rounded-full font-medium">ใช้งานอยู่</span>
+                      <span className="inline-flex items-center rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 font-medium">ใช้งานอยู่</span>
                     </td>
                   </tr>
                 ))}
@@ -459,343 +1228,189 @@ export default function HRDashboard() {
             </table>
           </div>
         </div>
+      )}
 
-      ) : activeTab === 'payroll' ? (
-        /* ── TAB 5: จ่ายเงินเดือน→บัญชี ── */
-        <div className="space-y-5">
-
-          {/* ── ฟอร์มจ่ายเงินเดือน ── */}
-          <div className="bg-white rounded-xl border border-steel-200 shadow-sm">
-            <div className="p-4 bg-sky-50 border-b border-sky-200 flex items-center justify-between">
+      {/* TAB 7: Employee Self-Service */}
+      {activeTab === 'self_service' && (
+        <div className="space-y-4">
+          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <Sparkles className="h-5 w-5 text-[#1E88E5]" />
               <div>
-                <h3 className="font-bold text-ink text-sm flex items-center gap-2">
-                  <DollarSign className="h-4 w-4 text-sky-700" />
-                  ประมวลผลและบันทึกจ่ายเงินเดือน (Payroll Run)
-                </h3>
-                <p className="text-xs text-steel-500 mt-0.5">
-                  เลือกพนักงาน → ระบุงวด → กดบันทึก จะสร้าง Expenses + GL (Dr.5200/5121 Cr.2130) อัตโนมัติ
-                </p>
+                <h3 className="text-sm font-bold text-slate-900">Employee Self-Service</h3>
+                <p className="text-[11px] text-slate-500">ดูวันลาคงเหลือ, สลิปเงินเดือน PDF และประวัติการทำงานของตนเอง</p>
               </div>
-              <button
-                onClick={loadAll}
-                className="p-1.5 rounded-lg border border-steel-200 hover:bg-steel-100 text-steel-500"
-                title="รีเฟรชข้อมูล"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
+            </div>
+            <div className="flex items-center gap-2 text-xs">
+              {roleView !== 'employee' && (
+                <select
+                  value={selfEmpId}
+                  onChange={(e) => setSelfEmpId(e.target.value)}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-semibold"
+                >
+                  {employees.map((e) => (
+                    <option key={e.id} value={e.id}>{e.emp_code} · {e.full_name}</option>
+                  ))}
+                </select>
+              )}
+              <button type="button" onClick={() => setShowCheckInModal(true)} className="rounded-xl bg-[#1E88E5] text-white px-3 py-1.5 font-semibold cursor-pointer">
+                ลงเวลาเข้า-ออกงาน
+              </button>
+              <button type="button" onClick={() => setShowLeaveModal(true)} className="rounded-xl bg-[#68B92E] text-white px-3 py-1.5 font-semibold cursor-pointer">
+                ยื่นคำขอลา
               </button>
             </div>
+          </div>
 
-            <form onSubmit={handlePostPayroll} className="p-4 space-y-4 text-xs">
-              {/* งวดและวันที่ */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div>
-                  <label className="font-bold text-steel-700 block mb-1">รหัสรอบจ่าย</label>
-                  <input
-                    type="text"
-                    placeholder="เช่น PAY-202611"
-                    value={payrollForm.runCode}
-                    onChange={(e) => setPayrollForm(f => ({ ...f, runCode: e.target.value }))}
-                    className="w-full px-2.5 py-1.5 border border-steel-300 rounded-lg font-mono text-ink focus:ring-1 focus:ring-sky-500"
-                  />
+          {selfLeaveBalances && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {[
+                { key: 'annual', label: 'ลาพักร้อนคงเหลือ', color: 'sky', data: selfLeaveBalances.annual },
+                { key: 'sick', label: 'ลาป่วยคงเหลือ', color: 'rose', data: selfLeaveBalances.sick },
+                { key: 'personal', label: 'ลากิจคงเหลือ', color: 'amber', data: selfLeaveBalances.personal },
+              ].map((b) => (
+                <div key={b.key} className={`rounded-xl border border-${b.color}-300 bg-white p-4 shadow-2xs`}>
+                  <div className={`text-xs font-semibold text-${b.color}-700`}>{b.label}</div>
+                  <div className="mt-1 text-2xl font-bold font-mono text-slate-900">
+                    {b.data.remaining} <span className="text-xs font-normal text-slate-500">/ {b.data.quota} วัน</span>
+                  </div>
+                  <div className="mt-1 text-[11px] text-slate-400">ใช้ไปแล้ว {b.data.used} วัน</div>
                 </div>
-                <div>
-                  <label className="font-bold text-steel-700 block mb-1">ต้นงวด *</label>
-                  <input
-                    type="date"
-                    required
-                    value={payrollForm.payPeriodStart}
-                    onChange={(e) => setPayrollForm(f => ({ ...f, payPeriodStart: e.target.value }))}
-                    className="w-full px-2.5 py-1.5 border border-steel-300 rounded-lg text-ink focus:ring-1 focus:ring-sky-500"
-                  />
+              ))}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="rounded-xl border border-slate-200 bg-white shadow-sm p-4 space-y-2">
+              <h4 className="text-xs font-bold text-slate-900 border-b border-slate-100 pb-2">สลิปเงินเดือนของฉัน ({selfPayslips.length})</h4>
+              {selfPayslips.length === 0 ? (
+                <div className="text-xs text-slate-400 py-6 text-center">ยังไม่มีข้อมูลสลิปเงินเดือน</div>
+              ) : (
+                <div className="divide-y divide-slate-100 text-xs">
+                  {selfPayslips.map((p) => (
+                    <div key={p.id} className="py-2 flex items-center justify-between gap-2">
+                      <div>
+                        <div className="font-semibold text-slate-900">{p.run_code} · จ่าย {p.pay_date}</div>
+                        <div className="text-[11px] text-slate-500">ยอดสุทธิ {baht(p.net_pay)} บาท</div>
+                      </div>
+                      <button type="button" onClick={() => setPayslipEntry(p)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 font-semibold text-[#1E88E5] cursor-pointer">
+                        <Printer className="h-3.5 w-3.5" />
+                        <span>เปิดสลิป PDF</span>
+                      </button>
+                    </div>
+                  ))}
                 </div>
-                <div>
-                  <label className="font-bold text-steel-700 block mb-1">สิ้นงวด *</label>
-                  <input
-                    type="date"
-                    required
-                    value={payrollForm.payPeriodEnd}
-                    onChange={(e) => setPayrollForm(f => ({ ...f, payPeriodEnd: e.target.value }))}
-                    className="w-full px-2.5 py-1.5 border border-steel-300 rounded-lg text-ink focus:ring-1 focus:ring-sky-500"
-                  />
+              )}
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-white shadow-sm p-4 space-y-2">
+              <h4 className="text-xs font-bold text-slate-900 border-b border-slate-100 pb-2">ประวัติการทำงาน &amp; OT ล่าสุด ({selfAttendance.length})</h4>
+              {selfAttendance.length === 0 ? (
+                <div className="text-xs text-slate-400 py-6 text-center">ยังไม่มีประวัติลงเวลา</div>
+              ) : (
+                <div className="divide-y divide-slate-100 text-xs">
+                  {selfAttendance.slice(0, 10).map((a) => (
+                    <div key={a.id} className="py-2 flex items-center justify-between gap-2">
+                      <div>
+                        <div className="font-mono font-semibold text-slate-900">{a.work_date}</div>
+                        <div className="text-[11px] text-slate-500">{a.gps_location || '-'}</div>
+                      </div>
+                      <div className="text-right">
+                        <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${a.status === 'late' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                          {a.status === 'late' ? 'มาสาย' : 'ตรงเวลา'}
+                        </span>
+                        {Number(a.ot_hours || 0) > 0 && <div className="text-[11px] font-mono text-amber-700 mt-0.5">OT {a.ot_hours} ชม.</div>}
+                      </div>
+                    </div>
+                  ))}
                 </div>
-                <div>
-                  <label className="font-bold text-steel-700 block mb-1">วันที่จ่าย *</label>
-                  <input
-                    type="date"
-                    required
-                    value={payrollForm.payDate}
-                    onChange={(e) => setPayrollForm(f => ({ ...f, payDate: e.target.value }))}
-                    className="w-full px-2.5 py-1.5 border border-steel-300 rounded-lg text-ink focus:ring-1 focus:ring-sky-500"
-                  />
-                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Leave Request Modal */}
+      {showLeaveModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden text-xs">
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+              <h3 className="text-sm font-bold text-slate-900">ยื่นคำขอลา (ส่งหัวหน้าอนุมัติ)</h3>
+              <button type="button" onClick={() => setShowLeaveModal(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer"><XCircle className="h-4 w-4" /></button>
+            </div>
+            <form onSubmit={handleSubmitLeave} className="p-5 space-y-3">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">พนักงาน</label>
+                <select value={leaveForm.emp_id} onChange={(e) => setLeaveForm({ ...leaveForm, emp_id: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2">
+                  {employees.map((e) => <option key={e.id} value={e.id}>{e.emp_code} · {e.full_name}</option>)}
+                </select>
               </div>
-
-              {/* โครงการ และ WHT */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-steel-700 block mb-1">โครงการ (ถ้าเป็นค่าแรงหน้างาน)</label>
-                  <select
-                    value={payrollForm.projectId}
-                    onChange={(e) => setPayrollForm(f => ({ ...f, projectId: e.target.value }))}
-                    className="w-full px-2.5 py-1.5 border border-steel-300 rounded-lg text-ink bg-white focus:ring-1 focus:ring-sky-500"
-                  >
-                    <option value="">— ไม่ระบุโครงการ (เงินเดือนทั่วไป) —</option>
-                    {projects.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.project_code} — {p.project_name}
-                      </option>
-                    ))}
+                  <label className="block font-semibold text-slate-700 mb-1">ประเภทการลา</label>
+                  <select value={leaveForm.leave_type} onChange={(e) => setLeaveForm({ ...leaveForm, leave_type: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2">
+                    <option value="annual">ลาพักร้อน</option>
+                    <option value="sick">ลาป่วย</option>
+                    <option value="personal">ลากิจ</option>
                   </select>
                 </div>
                 <div>
-                  <label className="font-bold text-steel-700 block mb-1">อัตรา WHT ภ.ง.ด.1 (%)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="40"
-                    step="0.1"
-                    value={payrollForm.whtPct}
-                    onChange={(e) => setPayrollForm(f => ({ ...f, whtPct: e.target.value }))}
-                    className="w-full px-2.5 py-1.5 border border-steel-300 rounded-lg font-mono text-ink focus:ring-1 focus:ring-sky-500"
-                  />
+                  <label className="block font-semibold text-slate-700 mb-1">จำนวนวัน</label>
+                  <input type="number" step="0.5" min="0.5" value={leaveForm.days} onChange={(e) => setLeaveForm({ ...leaveForm, days: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-right font-mono" />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">ตั้งแต่วันที่</label>
+                  <input type="date" value={leaveForm.start_date} onChange={(e) => setLeaveForm({ ...leaveForm, start_date: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2" />
                 </div>
                 <div>
-                  <label className="font-bold text-steel-700 block mb-1">หมายเหตุ</label>
-                  <input
-                    type="text"
-                    value={payrollForm.notes}
-                    onChange={(e) => setPayrollForm(f => ({ ...f, notes: e.target.value }))}
-                    placeholder="งวดประจำเดือน..."
-                    className="w-full px-2.5 py-1.5 border border-steel-300 rounded-lg text-ink focus:ring-1 focus:ring-sky-500"
-                  />
+                  <label className="block font-semibold text-slate-700 mb-1">ถึงวันที่</label>
+                  <input type="date" value={leaveForm.end_date} onChange={(e) => setLeaveForm({ ...leaveForm, end_date: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2" />
                 </div>
               </div>
-
-              {/* ตารางเลือกพนักงาน + preview */}
               <div>
-                <div className="flex items-center justify-between mb-2">
-                  <label className="font-bold text-steel-700">เลือกพนักงาน ({payrollForm.selectedEmpIds.length}/{employees.length})</label>
-                  <button
-                    type="button"
-                    onClick={selectAllEmps}
-                    className="text-sky-700 font-bold text-xs hover:underline"
-                  >
-                    {payrollForm.selectedEmpIds.length === employees.length ? 'ยกเลิกทั้งหมด' : 'เลือกทั้งหมด'}
-                  </button>
-                </div>
-
-                <div className="rounded-xl border border-steel-200 overflow-hidden">
-                  <div className="overflow-x-auto">
-                    <table className="w-full table-auto text-left text-xs text-steel-600">
-                      <thead className="bg-steel-50 text-steel-700 font-semibold border-b border-steel-200">
-                        <tr>
-                          <th className="px-3 py-2 w-8">
-                            <input
-                              type="checkbox"
-                              checked={payrollForm.selectedEmpIds.length === employees.length && employees.length > 0}
-                              onChange={selectAllEmps}
-                              className="h-3.5 w-3.5 rounded"
-                            />
-                          </th>
-                          <th className="px-3 py-2">พนักงาน</th>
-                          <th className="px-3 py-2">แผนก</th>
-                          <th className="px-3 py-2 text-right">เงินเดือน</th>
-                          <th className="px-3 py-2 text-right text-purple-700">OT (ชม.)</th>
-                          <th className="px-3 py-2 text-right text-purple-700">ค่า OT</th>
-                          <th className="px-3 py-2 text-right text-amber-700">ประกัน สสค.</th>
-                          <th className="px-3 py-2 text-right text-rose-700">WHT</th>
-                          <th className="px-3 py-2 text-right font-bold text-emerald-800">ยอดโอนสุทธิ</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-steel-100">
-                        {employees.map((e) => {
-                          const isSelected = payrollForm.selectedEmpIds.includes(e.id)
-                          const preview    = payrollPreviewRows.find((r) => r.emp.id === e.id)
-                          return (
-                            <tr
-                              key={e.id}
-                              className={`cursor-pointer transition ${isSelected ? 'bg-sky-50/70' : 'hover:bg-steel-50/40'}`}
-                              onClick={() => toggleEmp(e.id)}
-                            >
-                              <td className="px-3 py-2">
-                                <input
-                                  type="checkbox"
-                                  checked={isSelected}
-                                  readOnly
-                                  className="h-3.5 w-3.5 rounded pointer-events-none"
-                                />
-                              </td>
-                              <td className="px-3 py-2">
-                                <span className="font-semibold text-ink block">{e.full_name}</span>
-                                <span className="text-[10px] text-sky-700 font-mono">{e.emp_code}</span>
-                              </td>
-                              <td className="px-3 py-2 text-steel-500">{e.department}</td>
-                              <td className="px-3 py-2 text-right font-mono">{baht(e.salary)}</td>
-                              <td className="px-3 py-2 text-right font-mono text-purple-700">
-                                {isSelected && preview ? preview.otHours : '-'}
-                              </td>
-                              <td className="px-3 py-2 text-right font-mono text-purple-700">
-                                {isSelected && preview ? baht(preview.otAmount) : '-'}
-                              </td>
-                              <td className="px-3 py-2 text-right font-mono text-amber-700">
-                                {isSelected && preview ? baht(preview.ssfEmp) : '-'}
-                              </td>
-                              <td className="px-3 py-2 text-right font-mono text-rose-700">
-                                {isSelected && preview ? baht(preview.whtAmount) : '-'}
-                              </td>
-                              <td className="px-3 py-2 text-right font-mono font-bold text-emerald-800">
-                                {isSelected && preview ? baht(preview.netPay) : '-'}
-                              </td>
-                            </tr>
-                          )
-                        })}
-                      </tbody>
-                      {selectedEmployees.length > 0 && (
-                        <tfoot className="bg-sky-50 border-t-2 border-sky-300 text-xs font-bold">
-                          <tr>
-                            <td colSpan="3" className="px-3 py-2 text-sky-800">
-                              รวม {selectedEmployees.length} คน
-                            </td>
-                            <td className="px-3 py-2 text-right font-mono">
-                              {baht(payrollPreviewRows.reduce((s, r) => s + r.salary, 0))}
-                            </td>
-                            <td className="px-3 py-2 text-right font-mono text-purple-700">
-                              {payrollPreviewRows.reduce((s, r) => s + r.otHours, 0).toFixed(1)}
-                            </td>
-                            <td className="px-3 py-2 text-right font-mono text-purple-700">
-                              {baht(payrollPreviewRows.reduce((s, r) => s + r.otAmount, 0))}
-                            </td>
-                            <td className="px-3 py-2 text-right font-mono text-amber-700">
-                              {baht(payrollPreviewRows.reduce((s, r) => s + r.ssfEmp, 0))}
-                            </td>
-                            <td className="px-3 py-2 text-right font-mono text-rose-700">
-                              {baht(payrollPreviewRows.reduce((s, r) => s + r.whtAmount, 0))}
-                            </td>
-                            <td className="px-3 py-2 text-right font-mono font-bold text-emerald-800 bg-emerald-50">
-                              {baht(payrollPreviewRows.reduce((s, r) => s + r.netPay, 0))}
-                            </td>
-                          </tr>
-                        </tfoot>
-                      )}
-                    </table>
-                  </div>
-                </div>
+                <label className="block font-semibold text-slate-700 mb-1">เหตุผล</label>
+                <textarea rows={2} value={leaveForm.reason} onChange={(e) => setLeaveForm({ ...leaveForm, reason: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2" placeholder="ระบุเหตุผลการลา..." />
               </div>
-
-              {/* GL Preview Banner */}
-              {selectedEmployees.length > 0 && (
-                <div className="p-3 bg-sky-50 border border-sky-200 rounded-xl text-xs">
-                  <div className="font-bold text-sky-800 mb-1 flex items-center gap-1">
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    GL ที่จะถูกสร้างอัตโนมัติ ({payrollForm.projectId ? 'Dr. 5121 ต้นทุนค่าแรงโครงการ' : 'Dr. 5200-01 ค่าใช้จ่ายเงินเดือน'})
-                  </div>
-                  <div className="text-steel-600 space-y-0.5 font-mono">
-                    <div>Dr. {payrollForm.projectId ? '5121' : '5200-01'} ..... {baht(previewTotal)}</div>
-                    <div>Cr. 2130-01 (เงินเดือนค้างจ่าย) ..... {baht(previewTotal)}</div>
-                  </div>
-                </div>
-              )}
-
-              {/* Error / Success */}
-              {payrollError && (
-                <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium flex items-center gap-2">
-                  <AlertCircle className="h-4 w-4 shrink-0" />{payrollError}
-                </div>
-              )}
-              {payrollSuccess && (
-                <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-700 font-semibold flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 shrink-0" />{payrollSuccess}
-                </div>
-              )}
-
-              <div className="flex justify-end">
-                <button
-                  type="submit"
-                  disabled={payrollSaving || selectedEmployees.length === 0}
-                  className="px-6 py-2.5 bg-sky-700 text-white rounded-xl hover:bg-sky-800 font-bold shadow-sm flex items-center gap-2 disabled:opacity-50 text-xs"
-                >
-                  {payrollSaving ? (
-                    <><RefreshCw className="h-4 w-4 animate-spin" /> กำลังบันทึก...</>
-                  ) : (
-                    <><DollarSign className="h-4 w-4" /> บันทึกจ่ายเงินเดือน + ลง GL</>
-                  )}
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button type="button" onClick={() => setShowLeaveModal(false)} className="rounded-xl border border-slate-200 px-4 py-2 font-semibold text-slate-600 cursor-pointer">ยกเลิก</button>
+                <button type="submit" disabled={leaveSaving} className="rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 font-semibold text-white cursor-pointer">
+                  {leaveSaving ? 'กำลังส่ง...' : 'ส่งคำขอลา'}
                 </button>
               </div>
             </form>
           </div>
-
-          {/* ── ประวัติการจ่ายเงินเดือน ── */}
-          <div className="bg-white rounded-xl border border-steel-200 shadow-sm overflow-hidden">
-            <div className="p-3 bg-steel-50 border-b border-steel-200 flex items-center justify-between">
-              <h3 className="font-bold text-ink text-sm flex items-center gap-2">
-                <Calendar className="h-4 w-4 text-steel-600" /> ประวัติรอบจ่ายเงินเดือน (Payroll History)
-              </h3>
-              <button
-                onClick={loadPayrollHistory}
-                className="p-1.5 rounded-lg border border-steel-200 hover:bg-steel-100 text-steel-500"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-              </button>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full table-auto text-left text-xs text-steel-600">
-                <thead className="bg-steel-50/75 font-semibold text-steel-700 border-b border-steel-200">
-                  <tr>
-                    <th className="px-3 py-2.5">รหัสรอบ</th>
-                    <th className="px-3 py-2.5">พนักงาน</th>
-                    <th className="px-3 py-2.5">แผนก</th>
-                    <th className="px-3 py-2.5">งวด</th>
-                    <th className="px-3 py-2.5">วันที่จ่าย</th>
-                    <th className="px-3 py-2.5">โครงการ</th>
-                    <th className="px-3 py-2.5 text-right">เงินเดือน</th>
-                    <th className="px-3 py-2.5 text-right text-purple-700">OT</th>
-                    <th className="px-3 py-2.5 text-right font-bold">Gross</th>
-                    <th className="px-3 py-2.5 text-right text-emerald-700">Net</th>
-                    <th className="px-3 py-2.5 text-center">สถานะ</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-steel-100">
-                  {payrollHistory.length === 0 ? (
-                    <tr>
-                      <td colSpan="11" className="px-3 py-10 text-center text-steel-400">
-                        ยังไม่มีประวัติการจ่ายเงินเดือน — กรอกฟอร์มด้านบนเพื่อเริ่มต้น
-                      </td>
-                    </tr>
-                  ) : (
-                    payrollHistory.map((p) => (
-                      <tr key={p.id} className="hover:bg-steel-50/40">
-                        <td className="px-3 py-2 font-mono font-bold text-sky-800">{p.run_code}</td>
-                        <td className="px-3 py-2 font-semibold text-ink">{p.emp_name}</td>
-                        <td className="px-3 py-2 text-steel-500">{p.department}</td>
-                        <td className="px-3 py-2 font-mono text-[10px] text-steel-500">
-                          {p.pay_period_start} → {p.pay_period_end}
-                        </td>
-                        <td className="px-3 py-2 font-mono">{p.pay_date}</td>
-                        <td className="px-3 py-2 text-sky-700 text-[10px]">
-                          {p.projects?.project_code || '-'}
-                        </td>
-                        <td className="px-3 py-2 text-right font-mono">{baht(p.base_salary)}</td>
-                        <td className="px-3 py-2 text-right font-mono text-purple-700">{baht(p.ot_amount)}</td>
-                        <td className="px-3 py-2 text-right font-mono font-bold">{baht(p.gross_pay)}</td>
-                        <td className="px-3 py-2 text-right font-mono text-emerald-700">{baht(p.net_pay)}</td>
-                        <td className="px-3 py-2 text-center whitespace-nowrap">
-                          <span className="inline-flex items-center gap-1 whitespace-nowrap bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full text-[10px] font-bold">
-                            {p.status === 'paid' ? (
-                              <><CheckCircle2 className="h-3 w-3 shrink-0" /><span>จ่ายแล้ว</span></>
-                            ) : (
-                              <span>{p.status}</span>
-                            )}
-                          </span>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
         </div>
-      ) : null}
+      )}
+
+      {/* Modals */}
+      {editingEmp !== null && (
+        <EmployeeDetailModal
+          employee={editingEmp}
+          employees={employees}
+          canEdit={roleView === 'admin_hr'}
+          onClose={() => setEditingEmp(null)}
+          onSaved={loadAll}
+        />
+      )}
+
+      {showCheckInModal && (
+        <AttendanceCheckInModal
+          employees={employees}
+          defaultEmpId={selfEmpId}
+          onClose={() => setShowCheckInModal(false)}
+          onSaved={loadAll}
+        />
+      )}
+
+      {payslipEntry && (
+        <PayslipModal
+          entry={payslipEntry}
+          employee={employees.find((e) => e.id === payslipEntry.emp_id)}
+          onClose={() => setPayslipEntry(null)}
+        />
+      )}
     </div>
   )
 }

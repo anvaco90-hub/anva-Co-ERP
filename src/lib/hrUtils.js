@@ -1,0 +1,128 @@
+import { round2 } from './tax.js'
+
+export const LEAVE_TYPE_LABELS = {
+  sick: 'ลาป่วย',
+  personal: 'ลากิจ',
+  annual: 'ลาพักร้อน',
+}
+
+export const LEAVE_STATUS_META = {
+  pending: { label: 'รอหัวหน้าอนุมัติ', tone: 'amber' },
+  manager_approved: { label: 'หัวหน้าอนุมัติ (รอ HR)', tone: 'sky' },
+  approved: { label: 'อนุมัติแล้ว', tone: 'emerald' },
+  rejected: { label: 'ไม่อนุมัติ', tone: 'rose' },
+}
+
+export function filterEmployees(employees = [], query = '', department = 'ALL') {
+  const q = String(query || '').trim().toLowerCase()
+  return (employees || []).filter((e) => {
+    if (department !== 'ALL' && e.department !== department) return false
+    if (!q) return true
+    return [e.emp_code, e.full_name, e.department, e.position, e.phone]
+      .filter(Boolean)
+      .some((v) => String(v).toLowerCase().includes(q))
+  })
+}
+
+export function calculateLeaveBalances(employee, leaves = [], year) {
+  const targetYear = String(year || new Date().getFullYear())
+  const quotas = {
+    sick: Number(employee?.sick_leave_quota ?? 30),
+    personal: Number(employee?.personal_leave_quota ?? 3),
+    annual: Number(employee?.annual_leave_quota ?? 6),
+  }
+
+  const used = { sick: 0, personal: 0, annual: 0 }
+  for (const lv of leaves || []) {
+    if (employee?.id && lv.emp_id !== employee.id) continue
+    if (lv.status !== 'approved') continue
+    if (lv.start_date && !String(lv.start_date).startsWith(targetYear)) continue
+    if (used[lv.leave_type] !== undefined) {
+      used[lv.leave_type] = round2(used[lv.leave_type] + Number(lv.days || 0))
+    }
+  }
+
+  return {
+    sick: { quota: quotas.sick, used: used.sick, remaining: Math.max(0, round2(quotas.sick - used.sick)) },
+    personal: { quota: quotas.personal, used: used.personal, remaining: Math.max(0, round2(quotas.personal - used.personal)) },
+    annual: { quota: quotas.annual, used: used.annual, remaining: Math.max(0, round2(quotas.annual - used.annual)) },
+  }
+}
+
+export function computeAttendanceStats(attendance = [], todayIso, monthPrefix) {
+  const today = todayIso || new Date().toISOString().slice(0, 10)
+  const month = monthPrefix || today.slice(0, 7)
+  let lateToday = 0
+  let lateMonth = 0
+  let absentMonth = 0
+  let otHoursMonth = 0
+  let presentToday = 0
+
+  for (const a of attendance || []) {
+    const wd = String(a.work_date || '')
+    const isToday = wd === today
+    const isMonth = wd.startsWith(month)
+
+    if (isToday) {
+      if (a.status === 'late') lateToday += 1
+      if (a.status === 'present' || a.status === 'late') presentToday += 1
+    }
+    if (isMonth) {
+      if (a.status === 'late') lateMonth += 1
+      if (a.status === 'absent') absentMonth += 1
+      otHoursMonth = round2(otHoursMonth + Number(a.ot_hours || 0))
+    }
+  }
+
+  return { presentToday, lateToday, lateMonth, absentMonth, otHoursMonth }
+}
+
+export function computeHrExecutiveKpis({
+  employees = [],
+  attendance = [],
+  leaves = [],
+  todayIso,
+  monthPrefix,
+}) {
+  const today = todayIso || new Date().toISOString().slice(0, 10)
+  const month = monthPrefix || today.slice(0, 7)
+
+  const activeEmployees = (employees || []).filter((e) => e.status !== 'inactive')
+  const monthlySalaryExpense = round2(
+    activeEmployees.reduce((s, e) => s + Number(e.salary || 0), 0)
+  )
+
+  const onLeaveToday = (leaves || []).filter(
+    (l) => l.status === 'approved' && l.start_date <= today && l.end_date >= today
+  ).length
+
+  const pendingLeaveCount = (leaves || []).filter(
+    (l) => l.status === 'pending' || l.status === 'manager_approved'
+  ).length
+
+  const attStats = computeAttendanceStats(attendance, today, month)
+
+  return {
+    totalEmployees: activeEmployees.length,
+    monthlySalaryExpense,
+    onLeaveToday,
+    pendingLeaveCount,
+    ...attStats,
+  }
+}
+
+export function buildPayrollBankCsvRows(payrollRows = [], employees = []) {
+  const empMap = new Map((employees || []).map((e) => [e.id, e]))
+  return (payrollRows || []).map((row) => {
+    const emp = empMap.get(row.emp_id) || {}
+    return {
+      รหัสรอบจ่าย: row.run_code || '',
+      รหัสพนักงาน: emp.emp_code || '',
+      ชื่อพนักงาน: row.emp_name || emp.full_name || '',
+      ธนาคาร: emp.bank_name || '-',
+      เลขที่บัญชี: emp.bank_account_no || '-',
+      วันที่จ่าย: row.pay_date || '',
+      ยอดโอนสุทธิ: round2(row.net_pay || 0),
+    }
+  })
+}

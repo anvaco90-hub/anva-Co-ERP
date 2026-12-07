@@ -5,10 +5,11 @@ export const ROLE_LABELS = {
   store: 'สโตร์',
   hr: 'ฝ่ายบุคคล',
   management: 'ผู้บริหาร',
+  employee: 'พนักงาน',
 }
 
 export const NAV_ITEMS = [
-  { path: '/', label: 'แดชบอร์ด', roles: ['admin', 'accounting', 'purchasing', 'store', 'hr', 'management'] },
+  { path: '/', label: 'แดชบอร์ด', roles: ['admin', 'accounting', 'purchasing', 'store', 'hr', 'management', 'employee'] },
   { path: '/projects', label: 'โครงการ', roles: ['admin', 'management', 'accounting', 'purchasing', 'store'] },
   {
     path: '/quotations',
@@ -63,5 +64,5 @@ export const NAV_ITEMS = [
       { path: '/accounting/account-settings', label: 'ตั้งค่าบัญชี', roles: ['admin', 'accounting'] },
     ],
   },
-  { path: '/hr', label: 'บุคลากร', roles: ['admin', 'hr', 'management'] },
+  { path: '/hr', label: 'บุคลากร', roles: ['admin', 'hr', 'management', 'employee'] },
 ]
