@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { uploadFile } from '../../lib/files'
-import { calculateLeaveBalances } from '../../lib/hrUtils'
-import { X, Save, Upload, FileText, Trash2, ExternalLink, UserCheck, Camera, User } from 'lucide-react'
+import { calculateLeaveBalances, LEAVE_TYPE_LABELS, LEAVE_STATUS_META } from '../../lib/hrUtils'
+import { X, Save, Upload, FileText, Trash2, ExternalLink, UserCheck, Camera, User, Calendar } from 'lucide-react'
 
 const DOC_TYPES = [
   { value: 'id_card', label: 'สำเนาบัตรประชาชน / ทะเบียนบ้าน' },
@@ -412,6 +412,58 @@ export default function EmployeeDetailModal({
               )
             })()}
           </div>
+
+          {/* Section 3.5: Employee Leave History */}
+          {!isNew && (() => {
+            const empLeaves = (leaves || []).filter((l) => l.emp_id === employee.id || l.emp_name === employee.full_name)
+            return (
+              <div className="rounded-xl border border-slate-200 p-4 space-y-2.5">
+                <h4 className="font-bold text-slate-800 flex items-center gap-1.5 border-b border-slate-100 pb-2">
+                  <Calendar className="h-4 w-4 text-[#1E88E5]" />
+                  <span>ประวัติการลางาน ({empLeaves.length} ครั้ง)</span>
+                </h4>
+                {empLeaves.length === 0 ? (
+                  <div className="text-center py-3 text-slate-400">ยังไม่มีประวัติการลางาน</div>
+                ) : (
+                  <div className="divide-y divide-slate-100 max-h-44 overflow-y-auto">
+                    {empLeaves.map((l) => {
+                      const st = LEAVE_STATUS_META[l.status] || { label: l.status, tone: 'slate' }
+                      return (
+                        <div key={l.id} className="py-2 flex items-start justify-between gap-3">
+                          <div className="space-y-0.5 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-bold text-slate-800">{LEAVE_TYPE_LABELS[l.leave_type] || l.leave_type}</span>
+                              <span className="font-mono text-slate-500">{l.start_date} – {l.end_date}</span>
+                              <span className="font-bold text-[#1E88E5]">({l.days} วัน)</span>
+                            </div>
+                            <div className="text-[11px] text-slate-500">เหตุผล: {l.reason || '-'}</div>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            {l.attachment_url && (
+                              <a href={l.attachment_url} target="_blank" rel="noreferrer" className="text-[#1E88E5] hover:underline text-[11px] font-semibold">
+                                ดูรูปแนบ
+                              </a>
+                            )}
+                            <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              st.tone === 'emerald'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : st.tone === 'sky'
+                                  ? 'bg-sky-100 text-sky-800'
+                                  : st.tone === 'rose'
+                                    ? 'bg-rose-100 text-rose-800'
+                                    : 'bg-amber-100 text-amber-800'
+                            }`}>
+                              {st.label}
+                            </span>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            )
+          })()}
 
           {/* Section 4: Online Documents */}
           {!isNew && (
