@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { uploadFile } from '../../lib/files'
-import { X, Save, Upload, FileText, Trash2, ExternalLink, UserCheck } from 'lucide-react'
+import { X, Save, Upload, FileText, Trash2, ExternalLink, UserCheck, Camera, User } from 'lucide-react'
 
 const DOC_TYPES = [
   { value: 'id_card', label: 'สำเนาบัตรประชาชน / ทะเบียนบ้าน' },
@@ -29,6 +29,7 @@ export default function EmployeeDetailModal({
     email: employee?.email || '',
     start_date: employee?.start_date || new Date().toISOString().slice(0, 10),
     status: employee?.status || 'active',
+    avatar_url: employee?.avatar_url || '',
     bank_name: employee?.bank_name || '',
     bank_account_no: employee?.bank_account_no || '',
     annual_leave_quota: employee?.annual_leave_quota ?? 6,
@@ -37,6 +38,7 @@ export default function EmployeeDetailModal({
     manager_id: employee?.manager_id || '',
   })
   const [saving, setSaving] = useState(false)
+  const [uploadingAvatar, setUploadingAvatar] = useState(false)
   const [error, setError] = useState('')
 
   const [docs, setDocs] = useState([])
@@ -55,6 +57,25 @@ export default function EmployeeDetailModal({
         if (!res.error) setDocs(res.data || [])
       })
   }, [employee?.id])
+
+  const handleAvatarUpload = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploadingAvatar(true)
+    setError('')
+    try {
+      const uploaded = await uploadFile(file, 'hr-avatars')
+      const url = typeof uploaded === 'string' ? uploaded : uploaded?.url || uploaded?.publicUrl
+      if (url) setForm((f) => ({ ...f, avatar_url: url }))
+    } catch {
+      const reader = new FileReader()
+      reader.onload = () => setForm((f) => ({ ...f, avatar_url: String(reader.result || '') }))
+      reader.readAsDataURL(file)
+    } finally {
+      setUploadingAvatar(false)
+      e.target.value = ''
+    }
+  }
 
   const handleSave = async (e) => {
     e.preventDefault()
@@ -76,6 +97,7 @@ export default function EmployeeDetailModal({
       }
       const extPayload = {
         ...basePayload,
+        avatar_url: form.avatar_url || null,
         email: form.email.trim() || null,
         bank_name: form.bank_name.trim() || null,
         bank_account_no: form.bank_account_no.trim() || null,
@@ -130,7 +152,7 @@ export default function EmployeeDetailModal({
       setDocs((prev) => [data, ...prev])
       setDocName('')
     } catch (err) {
-      setError(err?.message || 'ไม่สามารถอัปโหลดเอกสารได้ (โปรดรัน Migration 069 หรือตรวจสอบ Storage)')
+      setError(err?.message || 'ไม่สามารถอัปโหลดเอกสารได้')
     } finally {
       setUploadingDoc(false)
       e.target.value = ''
@@ -144,7 +166,7 @@ export default function EmployeeDetailModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl">
+      <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-3.5">
           <div className="flex items-center gap-2">
             <UserCheck className="h-5 w-5 text-[#1E88E5]" />
@@ -161,128 +183,179 @@ export default function EmployeeDetailModal({
           </button>
         </div>
 
-        <form onSubmit={handleSave} className="p-5 space-y-4 text-xs">
+        <form onSubmit={handleSave} className="p-5 space-y-5 text-xs">
           {error && (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700 font-medium">
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700 font-medium">
               {error}
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">รหัสพนักงาน *</label>
-              <input
-                type="text"
-                disabled={!canEdit}
-                value={form.emp_code}
-                onChange={(e) => setForm({ ...form, emp_code: e.target.value })}
-                placeholder="เช่น EMP-010"
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 font-mono"
-              />
+          {/* Top Profile Header: Photo + Core Info */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col sm:flex-row gap-5 items-center sm:items-start">
+            <div className="flex flex-col items-center gap-2 shrink-0">
+              <div className="h-24 w-24 rounded-xl border-2 border-slate-200 bg-white overflow-hidden flex items-center justify-center shadow-2xs">
+                {form.avatar_url ? (
+                  <img src={form.avatar_url} alt={form.full_name || 'Employee'} className="h-full w-full object-cover" />
+                ) : (
+                  <User className="h-10 w-10 text-slate-300" />
+                )}
+              </div>
+              {canEdit && (
+                <label className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 cursor-pointer">
+                  <Camera className="h-3.5 w-3.5 text-[#1E88E5]" />
+                  <span>{uploadingAvatar ? 'กำลังอัปโหลด...' : 'อัปโหลดรูป'}</span>
+                  <input type="file" accept="image/*" className="hidden" onChange={handleAvatarUpload} disabled={uploadingAvatar} />
+                </label>
+              )}
             </div>
-            <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">ชื่อ - นามสกุล *</label>
-              <input
-                type="text"
-                disabled={!canEdit}
-                value={form.full_name}
-                onChange={(e) => setForm({ ...form, full_name: e.target.value })}
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2"
-              />
-            </div>
-            <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">แผนก</label>
-              <input
-                type="text"
-                disabled={!canEdit}
-                value={form.department}
-                onChange={(e) => setForm({ ...form, department: e.target.value })}
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2"
-              />
-            </div>
-            <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">ตำแหน่ง</label>
-              <input
-                type="text"
-                disabled={!canEdit}
-                value={form.position}
-                onChange={(e) => setForm({ ...form, position: e.target.value })}
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2"
-              />
-            </div>
-            <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">เงินเดือนประจำ (บาท)</label>
-              <input
-                type="number"
-                step="0.01"
-                disabled={!canEdit}
-                value={form.salary}
-                onChange={(e) => setForm({ ...form, salary: e.target.value })}
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-right font-mono"
-              />
-            </div>
-            <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">วันเริ่มงาน</label>
-              <input
-                type="date"
-                disabled={!canEdit}
-                value={form.start_date}
-                onChange={(e) => setForm({ ...form, start_date: e.target.value })}
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2"
-              />
-            </div>
-            <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">เบอร์โทรศัพท์</label>
-              <input
-                type="text"
-                disabled={!canEdit}
-                value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2"
-              />
-            </div>
-            <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">หัวหน้าทีม (Manager)</label>
-              <select
-                disabled={!canEdit}
-                value={form.manager_id}
-                onChange={(e) => setForm({ ...form, manager_id: e.target.value })}
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2"
-              >
-                <option value="">-- ไม่ระบุ --</option>
-                {employees
-                  .filter((x) => x.id !== employee?.id)
-                  .map((m) => (
-                    <option key={m.id} value={m.id}>{m.emp_code} · {m.full_name}</option>
-                  ))}
-              </select>
-            </div>
-            <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">ธนาคาร (รับเงินเดือน)</label>
-              <input
-                type="text"
-                disabled={!canEdit}
-                value={form.bank_name}
-                onChange={(e) => setForm({ ...form, bank_name: e.target.value })}
-                placeholder="เช่น กสิกรไทย / ไทยพาณิชย์"
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2"
-              />
-            </div>
-            <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">เลขที่บัญชีธนาคาร</label>
-              <input
-                type="text"
-                disabled={!canEdit}
-                value={form.bank_account_no}
-                onChange={(e) => setForm({ ...form, bank_account_no: e.target.value })}
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 font-mono"
-              />
+
+            <div className="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">รหัสพนักงาน *</label>
+                <input
+                  type="text"
+                  disabled={!canEdit}
+                  value={form.emp_code}
+                  onChange={(e) => setForm({ ...form, emp_code: e.target.value })}
+                  placeholder="เช่น EMP-010"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">ชื่อ - นามสกุล *</label>
+                <input
+                  type="text"
+                  disabled={!canEdit}
+                  value={form.full_name}
+                  onChange={(e) => setForm({ ...form, full_name: e.target.value })}
+                  placeholder="ชื่อ นามสกุล"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">แผนก</label>
+                <input
+                  type="text"
+                  disabled={!canEdit}
+                  value={form.department}
+                  onChange={(e) => setForm({ ...form, department: e.target.value })}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">ตำแหน่ง</label>
+                <input
+                  type="text"
+                  disabled={!canEdit}
+                  value={form.position}
+                  onChange={(e) => setForm({ ...form, position: e.target.value })}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2"
+                />
+              </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3">
+          {/* Section 2: Contact, Employment & Salary */}
+          <div className="rounded-xl border border-slate-200 p-4 space-y-3">
+            <h4 className="font-bold text-slate-800 border-b border-slate-100 pb-2">ข้อมูลการจ้างงาน &amp; บัญชีรับเงินเดือน</h4>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">เงินเดือนประจำ (บาท)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  disabled={!canEdit}
+                  value={form.salary}
+                  onChange={(e) => setForm({ ...form, salary: e.target.value })}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-right font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">วันเริ่มงาน</label>
+                <input
+                  type="date"
+                  disabled={!canEdit}
+                  value={form.start_date}
+                  onChange={(e) => setForm({ ...form, start_date: e.target.value })}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">สถานะ</label>
+                <select
+                  disabled={!canEdit}
+                  value={form.status}
+                  onChange={(e) => setForm({ ...form, status: e.target.value })}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2"
+                >
+                  <option value="active">ปฏิบัติงาน (Active)</option>
+                  <option value="inactive">พ้นสภาพ (Inactive)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">เบอร์โทรศัพท์</label>
+                <input
+                  type="text"
+                  disabled={!canEdit}
+                  value={form.phone}
+                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">อีเมล</label>
+                <input
+                  type="email"
+                  disabled={!canEdit}
+                  value={form.email}
+                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">หัวหน้าทีม (Manager)</label>
+                <select
+                  disabled={!canEdit}
+                  value={form.manager_id}
+                  onChange={(e) => setForm({ ...form, manager_id: e.target.value })}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2"
+                >
+                  <option value="">-- ไม่ระบุ --</option>
+                  {employees
+                    .filter((x) => x.id !== employee?.id)
+                    .map((m) => (
+                      <option key={m.id} value={m.id}>{m.emp_code} · {m.full_name}</option>
+                    ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">ธนาคาร (รับเงินเดือน)</label>
+                <input
+                  type="text"
+                  disabled={!canEdit}
+                  value={form.bank_name}
+                  onChange={(e) => setForm({ ...form, bank_name: e.target.value })}
+                  placeholder="เช่น กสิกรไทย / ไทยพาณิชย์"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-semibold text-slate-700 mb-1">เลขที่บัญชีธนาคาร</label>
+                <input
+                  type="text"
+                  disabled={!canEdit}
+                  value={form.bank_account_no}
+                  onChange={(e) => setForm({ ...form, bank_account_no: e.target.value })}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Section 3: Leave Quotas */}
+          <div className="grid grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
             <div>
-              <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">โควตาลาพักร้อน (วัน)</label>
+              <label className="block font-semibold text-slate-600 mb-1">โควตาลาพักร้อน (วัน)</label>
               <input
                 type="number"
                 step="0.5"
@@ -293,7 +366,7 @@ export default function EmployeeDetailModal({
               />
             </div>
             <div>
-              <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">โควตาลาป่วย (วัน)</label>
+              <label className="block font-semibold text-slate-600 mb-1">โควตาลาป่วย (วัน)</label>
               <input
                 type="number"
                 step="0.5"
@@ -304,7 +377,7 @@ export default function EmployeeDetailModal({
               />
             </div>
             <div>
-              <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">โควตาลากิจ (วัน)</label>
+              <label className="block font-semibold text-slate-600 mb-1">โควตาลากิจ (วัน)</label>
               <input
                 type="number"
                 step="0.5"
@@ -316,14 +389,13 @@ export default function EmployeeDetailModal({
             </div>
           </div>
 
+          {/* Section 4: Online Documents */}
           {!isNew && (
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 space-y-3">
-              <div className="flex items-center justify-between">
-                <h4 className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                  <FileText className="h-4 w-4 text-[#1E88E5]" />
-                  <span>เอกสารส่วนตัวออนไลน์ ({docs.length})</span>
-                </h4>
-              </div>
+            <div className="rounded-xl border border-slate-200 p-4 space-y-3">
+              <h4 className="font-bold text-slate-800 flex items-center gap-1.5">
+                <FileText className="h-4 w-4 text-[#1E88E5]" />
+                <span>เอกสารส่วนตัวออนไลน์ ({docs.length})</span>
+              </h4>
 
               {canEdit && (
                 <div className="flex flex-wrap items-center gap-2">
@@ -354,11 +426,11 @@ export default function EmployeeDetailModal({
               {docs.length === 0 ? (
                 <div className="text-center py-3 text-slate-400">ยังไม่มีเอกสารแนบออนไลน์</div>
               ) : (
-                <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                <div className="divide-y divide-slate-100">
                   {docs.map((d) => (
                     <div key={d.id} className="flex items-center justify-between py-2 gap-2">
                       <div className="min-w-0">
-                        <div className="font-semibold text-slate-800 dark:text-slate-200 truncate">{d.doc_name}</div>
+                        <div className="font-semibold text-slate-800 truncate">{d.doc_name}</div>
                         <div className="text-[11px] text-slate-400">
                           {DOC_TYPES.find((t) => t.value === d.doc_type)?.label || d.doc_type}
                         </div>
@@ -391,7 +463,7 @@ export default function EmployeeDetailModal({
             </div>
           )}
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
             <button
               type="button"
               onClick={onClose}
