@@ -1,5 +1,5 @@
-import { useState, useRef, useEffect, useMemo } from 'react'
-import { useClickOutside } from '../lib/useClickOutside'
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react'
+import { createPortal } from 'react-dom'
 import { Search, X, ChevronDown, Check, Plus } from 'lucide-react'
 
 /**
@@ -28,35 +28,60 @@ export default function SearchableSelect({
   const [isOpen, setIsOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [highlightedIndex, setHighlightedIndex] = useState(0)
-  const [dropUp, setDropUp] = useState(false)
-  const [alignRight, setAlignRight] = useState(false)
+  const [menuStyle, setMenuStyle] = useState(null)
   const containerRef = useRef(null)
+  const menuRef = useRef(null)
   const inputRef = useRef(null)
+  const optionRefs = useRef([])
 
-  // ตรวจจับตำแหน่งเพื่อเปิด Dropdown ขึ้นด้านบน (Dropup) และชิดขวาอัตโนมัติเมื่ออยู่ใกล้ขอบขวาของหน้าจอ
+  const updatePosition = useCallback(() => {
+    if (!containerRef.current) return
+    const rect = containerRef.current.getBoundingClientRect()
+    const vw = window.innerWidth
+    const vh = window.innerHeight
+    const pad = 12
+    const gap = 6
+
+    const width = Math.min(
+      Math.max(rect.width, vw >= 768 ? 340 : rect.width),
+      vw - pad * 2
+    )
+    const left = Math.max(pad, Math.min(rect.left, vw - width - pad))
+
+    const spaceBelow = Math.max(0, vh - rect.bottom - pad - gap)
+    const spaceAbove = Math.max(0, rect.top - pad - gap)
+
+    const shouldDropUp =
+      placement === 'top'
+        ? true
+        : placement === 'bottom'
+          ? false
+          : spaceBelow < 200 && spaceAbove > spaceBelow
+
+    const availableSpace = shouldDropUp ? spaceAbove : spaceBelow
+    const maxHeight = Math.max(140, Math.min(288, availableSpace))
+
+    setMenuStyle(
+      shouldDropUp
+        ? { left, width, bottom: vh - rect.top + gap, maxHeight }
+        : { left, width, top: rect.bottom + gap, maxHeight }
+    )
+  }, [placement])
+
+  // อัปเดตตำแหน่ง Portal Dropdown เมื่อเปิด, เลื่อนหน้าจอ (ทุก scroll container), หรือปรับขนาดหน้าจอ
   useEffect(() => {
-    if (isOpen && containerRef.current) {
-      const rect = containerRef.current.getBoundingClientRect()
-      const estWidth = Math.max(rect.width, window.innerWidth >= 768 ? 400 : rect.width)
-      setAlignRight(rect.left + estWidth > window.innerWidth - 16)
-
-      if (placement === 'top') {
-        setDropUp(true)
-        return
-      }
-      if (placement === 'bottom') {
-        setDropUp(false)
-        return
-      }
-      const spaceBelow = window.innerHeight - rect.bottom
-      const spaceAbove = rect.top
-      if (spaceBelow < 320 && spaceAbove > 180) {
-        setDropUp(true)
-      } else {
-        setDropUp(false)
-      }
+    if (!isOpen) {
+      setMenuStyle(null)
+      return undefined
     }
-  }, [isOpen, placement])
+    updatePosition()
+    window.addEventListener('scroll', updatePosition, true)
+    window.addEventListener('resize', updatePosition)
+    return () => {
+      window.removeEventListener('scroll', updatePosition, true)
+      window.removeEventListener('resize', updatePosition)
+    }
+  }, [isOpen, updatePosition])
 
   // Normalize options to support both [{value, label}] and simple ['string'] arrays
   const normalizedOptions = useMemo(() => {
@@ -74,8 +99,17 @@ export default function SearchableSelect({
     return normalizedOptions.find((opt) => String(opt.value ?? '') === String(value ?? ''))
   }, [normalizedOptions, value])
 
-  // ปิด dropdown เมื่อคลิกข้างนอก
-  useClickOutside(containerRef, () => { setIsOpen(false); setQuery('') }, isOpen)
+  // ปิด dropdown เมื่อคลิกข้างนอก (รองรับ Portal menu)
+  useEffect(() => {
+    if (!isOpen) return undefined
+    const handleOutside = (e) => {
+      if (containerRef.current?.contains(e.target) || menuRef.current?.contains(e.target)) return
+      setIsOpen(false)
+      setQuery('')
+    }
+    document.addEventListener('mousedown', handleOutside)
+    return () => document.removeEventListener('mousedown', handleOutside)
+  }, [isOpen])
 
   // กรองรายการตาม query
   const filteredOptions = useMemo(() => {
@@ -94,6 +128,12 @@ export default function SearchableSelect({
   useEffect(() => {
     setHighlightedIndex(0)
   }, [filteredOptions])
+
+  // เลื่อนรายการที่ไฮไลต์ให้มองเห็นเมื่อใช้ลูกศร ↑ ↓
+  useEffect(() => {
+    if (!isOpen) return
+    optionRefs.current[highlightedIndex]?.scrollIntoView({ block: 'nearest' })
+  }, [highlightedIndex, isOpen])
 
   const handleSelect = (opt) => {
     onChange(opt.value, opt)
@@ -284,12 +324,18 @@ export default function SearchableSelect({
         </div>
       </div>
 
-      {/* Dropdown ผลการค้นหา - ปรับให้ทึบแสง 100% กว้างชัดเจน และรองรับเปิดขึ้นด้านบน (Dropup) ไม่ให้ล้นขอบจอ */}
-      {isOpen && (
+      {/* Dropdown ผลการค้นหา - แสดงผ่าน Portal แบบ fixed เพื่อรองรับทุกตำแหน่งและไม่ถูกตัดขอบเมื่อเลื่อนหรืออยู่ในกรอบ overflow */}
+      {isOpen && menuStyle && createPortal(
         <div
-          className={`absolute ${alignRight ? 'right-0' : 'left-0'} z-[100] w-full min-w-[260px] md:min-w-[400px] max-w-[calc(100vw-2rem)] max-h-72 overflow-y-auto rounded-xl border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl animate-in fade-in zoom-in-95 duration-100 ${
-            dropUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
-          }`}
+          ref={menuRef}
+          style={{
+            position: 'fixed',
+            left: `${menuStyle.left}px`,
+            width: `${menuStyle.width}px`,
+            maxHeight: `${menuStyle.maxHeight}px`,
+            ...(menuStyle.top !== undefined ? { top: `${menuStyle.top}px` } : { bottom: `${menuStyle.bottom}px` }),
+          }}
+          className="z-[9999] overflow-y-auto overscroll-contain rounded-xl border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl animate-in fade-in zoom-in-95 duration-100"
         >
           <div className="sticky top-0 z-20 flex items-center justify-between border-b border-steel-200 dark:border-slate-700 bg-steel-100 dark:bg-slate-800 px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-steel-700 dark:text-slate-300 opacity-100 shadow-xs">
             <span>
@@ -333,6 +379,7 @@ export default function SearchableSelect({
               return (
                 <button
                   key={opt.value ?? idx}
+                  ref={(el) => { optionRefs.current[idx] = el }}
                   type="button"
                   onClick={() => handleSelect(opt)}
                   onMouseEnter={() => setHighlightedIndex(idx)}
@@ -375,6 +422,7 @@ export default function SearchableSelect({
             {/* ตัวเลือกสร้างใหม่กรณี allowCustom */}
             {allowCustom && query.trim() && !isExactMatch && (
               <button
+                ref={(el) => { optionRefs.current[filteredOptions.length] = el }}
                 type="button"
                 onClick={() => handleSelectCustom(query)}
                 onMouseEnter={() => setHighlightedIndex(filteredOptions.length)}
@@ -394,7 +442,8 @@ export default function SearchableSelect({
               </button>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {error && <p className="mt-1 text-xs text-rose-600 font-medium">{error}</p>}
