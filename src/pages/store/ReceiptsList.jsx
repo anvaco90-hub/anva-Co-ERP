@@ -35,7 +35,7 @@ const TYPE = { receipt: 'รับเข้าสโตร์', adjustment: 'ป
 export default function ReceiptsList() {
   const navigate = useNavigate()
   const { profile } = useAuth()
-  const canEdit = can(profile?.role, 'stock_master')
+  const canEdit = can(profile?.role, 'purchasing')
 
   const [rows, setRows] = useState(null)
   const [items, setItems] = useState([])
@@ -340,7 +340,7 @@ export default function ReceiptsList() {
         throw updErr
       }
 
-      setSuccess(`รับเข้า "${selectedItem?.item_name}" จำนวน ${quantity} ${selectedItem?.unit || ''} (ราคา @${baht(price)} บ.) เรียบร้อย พร้อมบันทึกทางบัญชี`)
+      setSuccess(`รับเข้า "${selectedItem?.item_name}" จำนวน ${quantity} ${selectedItem?.unit || ''} (ราคา @${baht(price)} บ.) เรียบร้อย (เพิ่มสต็อกเท่านั้น ไม่ได้ลงบัญชี)`)
       setTimeout(() => setSuccess(''), 4000)
       setSelectedItemId('')
       setQty('')
@@ -545,7 +545,7 @@ export default function ReceiptsList() {
           </button>
           <div>
             <h2 className="text-xl font-bold text-ink dark:text-slate-100">ประวัติการรับวัสดุเข้าสโตร์ (Goods Receipts - RI)</h2>
-            <p className="text-xs text-steel-500 dark:text-slate-400">แสดงรายการล็อตที่รับเข้าสโตร์ ทั้งจากใบสั่งซื้อ (PO) และรับเข้าโดยตรง พร้อมผูก General Ledger</p>
+            <p className="text-xs text-steel-500 dark:text-slate-400">แสดงรายการล็อตที่รับเข้าสโตร์ ทั้งจากใบสั่งซื้อ (PO) และรับเข้าโดยตรง (ลงบัญชีเฉพาะการรับตาม PO)</p>
           </div>
         </div>
         {canEdit && (
@@ -595,7 +595,7 @@ export default function ReceiptsList() {
                 value={vendorTaxInvoiceNo}
                 onChange={(e) => setVendorTaxInvoiceNo(e.target.value)}
               />
-              <span className="text-[10px] text-steel-500">สำหรับบันทึกภาษีซื้อ (Input VAT) และการตรวจสอบสโตร์</span>
+              <span className="text-[10px] text-steel-500">ช่องนี้ยังไม่ถูกบันทึก การรับเข้าโดยตรงไม่ลงบัญชีและภาษีซื้อ</span>
             </div>
 
             <div>
@@ -622,7 +622,7 @@ export default function ReceiptsList() {
                 value={selectedItemId}
                 onChange={handleItemSelect}
                 placeholder="พิมพ์ค้นหารหัส หรือชื่อพัสดุ..."
-                onCreateNew={handleOpenQuickItemModal}
+                onCreateNew={can(profile?.role, 'stock_master') ? handleOpenQuickItemModal : undefined}
                 required
               />
             </div>
@@ -696,7 +696,7 @@ export default function ReceiptsList() {
               onClick={handleDirectStockIn}
               disabled={saving || !selectedItemId || !Number(qty) || Number(unitPrice) < 0}
             >
-              {saving ? 'กำลังบันทึก...' : 'ยืนยันรับเข้าสโตร์และบันทึกบัญชี'}
+              {saving ? 'กำลังบันทึก...' : 'ยืนยันรับเข้าสโตร์'}
             </button>
           </div>
         </div>

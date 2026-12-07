@@ -223,3 +223,23 @@ test('employee accounts are loaded and shown only for HR writers', () => {
   assert.ok(hr.includes("key: 'accounts'") && hr.includes("filter((t) => canEdit || t.key === 'payroll')"))
   assert.match(read('src/pages/hr/UserAccounts.jsx'), /assignableRoles\(callerRole\)/)
 })
+
+test('the inactive account screen has a way back to login', () => {
+  const src = read('src/components/ProtectedRoute.jsx')
+  assert.ok(src.includes('onClick={signOut}') && src.includes('กลับไปหน้าเข้าสู่ระบบ'))
+})
+
+test('every department can receive stock directly, only the store creates items there', () => {
+  const src = read('src/pages/store/ReceiptsList.jsx')
+  assert.match(src, /const canEdit = can\(profile\?\.role, 'purchasing'\)/)
+  assert.match(src, /onCreateNew=\{can\(profile\?\.role, 'stock_master'\) \? handleOpenQuickItemModal : undefined\}/)
+  for (const role of ['management', 'accounting', 'purchasing', 'store']) assert.ok(can(role, 'purchasing'), role)
+})
+
+test('quotation quick receive issues stock only for roles that may, and an issue failure keeps the receipt', () => {
+  const src = read('src/pages/quotations/QuotationDetail.jsx')
+  assert.match(src, /const willAutoIssue = autoIssueAfterReceive && userCanIssueStock/)
+  assert.match(src, /if \(willAutoIssue\) \{\s+try \{/)
+  assert.match(src, /ไม่ต้องรับซ้ำ/)
+  assert.match(src, /\{userCanIssueStock && \(\s+<label/)
+})

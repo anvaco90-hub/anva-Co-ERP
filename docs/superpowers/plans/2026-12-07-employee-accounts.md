@@ -108,7 +108,7 @@ There is no rollback file: undoing this would reopen the hole, and the admin and
 
 ### Task 5: Deploy and verify
 
-- [ ] **Step 1:** User deploys `admin-users` from both files (`rules.js` must be added as a second file; with the CLI use `--project-ref uvtwigedoqnjevamcvre`), keeps JWT verification on, runs `081` and its check, and turns off "Allow new users to sign up".
-- [ ] **Step 2:** With the user logged in, check in the browser: the list loads; create a `[QA-TEST]` account per department; edit one; reset a password; disable one.
-- [ ] **Step 3:** The user signs in with the new accounts for the per-department check that the permissions plan still has open (Task 9, step 4).
-- [ ] **Step 4:** Report per CLAUDE.md §7.
+- [x] **Step 1:** User deploys `admin-users` from both files (`rules.js` must be added as a second file; with the CLI use `--project-ref uvtwigedoqnjevamcvre`), keeps JWT verification on, runs `081` and its check, and turns off "Allow new users to sign up".
+- [x] **Step 2:** With the user logged in, check in the browser: the list loads; create a `[QA-TEST]` account per department; edit one; reset a password; disable one.
+- [x] **Step 3:** The user signs in with the new accounts for the per-department check that the permissions plan still has open (Task 9, step 4).
+- [x] **Step 4:** Report per CLAUDE.md §7.

@@ -178,6 +178,9 @@ export async function ensureGrnAccountingAndAp(
     receivedDate: docDate,
   })
 
+  // A journal failure is thrown only after tax and AP are recorded: stock is already committed by then.
+  let jvError = null
+
   // Step C: Ensure GL Journal Entry + Input VAT tax record (only if DB trigger hasn't already created it)
   if (resolvedGrnId && financials.subtotalPreVat > 0) {
     const { data: existingJvList } = await client
@@ -201,7 +204,15 @@ export async function ensureGrnAccountingAndAp(
       const inputVatAccId = coaMap['1150-01']
       const apAccId = coaMap['2110-01']
 
-      if (invAccId && apAccId) {
+      const missing = [
+        !invAccId && '1140-01',
+        financials.vatAmount > 0 && !inputVatAccId && '1150-01',
+        !apAccId && '2110-01',
+      ].filter(Boolean)
+
+      if (missing.length > 0) {
+        jvError = `ไม่พบรหัสบัญชี ${missing.join(', ')} ในผังบัญชี จึงไม่ได้ลงสมุดรายวัน`
+      } else {
         let entryNo = generateJvNo(docDate)
         try {
           const { data: generatedNo } = await client.rpc('generate_journal_entry_no', {
@@ -226,7 +237,9 @@ export async function ensureGrnAccountingAndAp(
           .select('id')
           .single()
 
-        if (!jvErr && jvRow?.id) {
+        if (jvErr || !jvRow?.id) {
+          jvError = `บันทึกสมุดรายวันไม่สำเร็จ: ${jvErr?.message || 'ไม่ได้เลขที่รายการ'}`
+        } else {
           jvId = jvRow.id
           const lines = [
             {
@@ -239,7 +252,7 @@ export async function ensureGrnAccountingAndAp(
             },
           ]
 
-          if (financials.vatAmount > 0 && inputVatAccId) {
+          if (financials.vatAmount > 0) {
             lines.push({
               journal_entry_id: jvId,
               account_id: inputVatAccId,
@@ -259,11 +272,20 @@ export async function ensureGrnAccountingAndAp(
             line_description: `เจ้าหนี้การค้า - ${resolvedGrnNo}`,
           })
 
-          await client.from('journal_entry_lines').insert(lines)
-          await client
-            .from('goods_receipts')
-            .update({ journal_entry_id: jvId })
-            .eq('id', resolvedGrnId)
+          const { error: lineErr } = await client.from('journal_entry_lines').insert(lines)
+          if (lineErr) {
+            // a header without lines would count as "already posted" on the next run
+            await client.from('journal_entry_lines').delete().eq('journal_entry_id', jvId)
+            const { error: delErr } = await client.from('journal_entries').delete().eq('id', jvId)
+            jvError = `บันทึกรายการสมุดรายวันไม่สำเร็จ: ${lineErr.message}`
+            if (delErr) jvError += ` (ลบสมุดรายวัน ${entryNo} ไม่สำเร็จ กรุณาลบเอง)`
+            jvId = null
+          } else {
+            await client
+              .from('goods_receipts')
+              .update({ journal_entry_id: jvId })
+              .eq('id', resolvedGrnId)
+          }
         }
       }
     }
@@ -377,6 +399,8 @@ export async function ensureGrnAccountingAndAp(
       break
     }
   }
+
+  if (jvError) throw new Error(jvError)
 
   return { ok: true, grnId: resolvedGrnId, grnNo: resolvedGrnNo, financials }
 }

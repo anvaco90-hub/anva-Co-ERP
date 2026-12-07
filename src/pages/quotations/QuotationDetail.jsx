@@ -147,6 +147,7 @@ export default function QuotationDetail() {
 
     setReceivingPoBusy(true)
     try {
+      const willAutoIssue = autoIssueAfterReceive && userCanIssueStock
       const grRes = await executePoGoodsReceipt({
         po: receivingPoModal,
         poItems: receivePoItems,
@@ -155,21 +156,26 @@ export default function QuotationDetail() {
       })
 
       let issueSummaryMsg = ''
-      if (autoIssueAfterReceive) {
-        const { data: latestInv } = await fetchAll(() => supabase
-          .from('inventory_items')
-          .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost'))
-        const latestDocs = await fetchQuotationLinkedDocs(quotation)
-        const latestIssuedMap = buildIssuedQtyByItemId(latestDocs.issues || [])
-        const issueRes = await executeQuotationDirectStockIssue({
-          quotation,
-          quotationItems: items,
-          inventoryItems: latestInv || inventoryItems,
-          alreadyIssuedQtyByItemId: latestIssuedMap,
-          actor: profile,
-        })
-        if (issueRes?.ok) {
-          issueSummaryMsg = `\nและ${issueRes.message}`
+      if (willAutoIssue) {
+        try {
+          const { data: latestInv } = await fetchAll(() => supabase
+            .from('inventory_items')
+            .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost'))
+          const latestDocs = await fetchQuotationLinkedDocs(quotation)
+          const latestIssuedMap = buildIssuedQtyByItemId(latestDocs.issues || [])
+          const issueRes = await executeQuotationDirectStockIssue({
+            quotation,
+            quotationItems: items,
+            inventoryItems: latestInv || inventoryItems,
+            alreadyIssuedQtyByItemId: latestIssuedMap,
+            actor: profile,
+          })
+          if (issueRes?.ok) {
+            issueSummaryMsg = `\nและ${issueRes.message}`
+          }
+        } catch (issueErr) {
+          // the receipt is already committed: reporting this as a failed receipt invites a second one
+          issueSummaryMsg = `\nแต่เบิกส่งมอบไม่สำเร็จ: ${issueErr.message} (ของเข้าสโตร์แล้ว ไม่ต้องรับซ้ำ ให้เบิกจากหน้าเบิกของ)`
         }
       }
 
@@ -1124,8 +1130,8 @@ export default function QuotationDetail() {
                             <PackageCheck className="h-3 w-3" />
                             <span>
                               {deliveryProgress.isPartialDelivered && poRemainQty > 0
-                                ? `รับค้างอีก ${formatIntQty(poRemainQty)} & ส่งมอบ (${nextPo.po_no})`
-                                : `รับเข้าสโตร์ & ส่งมอบ (${nextPo.po_no})`}
+                                ? `รับค้างอีก ${formatIntQty(poRemainQty)}${userCanIssueStock ? ' & ส่งมอบ' : ''} (${nextPo.po_no})`
+                                : `รับเข้าสโตร์${userCanIssueStock ? ' & ส่งมอบ' : ''} (${nextPo.po_no})`}
                             </span>
                           </button>
                         )
@@ -1852,7 +1858,7 @@ export default function QuotationDetail() {
                 <div className="flex items-center gap-2 min-w-0">
                     <PackageCheck className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0" />
                     <span className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                      รับของเข้าสโตร์ &amp; ส่งมอบ ({receivingPoModal.po_no})
+                      รับของเข้าสโตร์{userCanIssueStock && ' & ส่งมอบ'} ({receivingPoModal.po_no})
                     </span>
                 </div>
                 <button
@@ -1907,6 +1913,7 @@ export default function QuotationDetail() {
                   </div>
                 </div>
 
+                {userCanIssueStock && (
                 <label className="flex items-start gap-2.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/40 p-3 cursor-pointer select-none">
                   <input
                     type="checkbox"
@@ -1921,6 +1928,7 @@ export default function QuotationDetail() {
                     </div>
                   </div>
                 </label>
+                )}
 
                 <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
                   <button
@@ -1938,7 +1946,7 @@ export default function QuotationDetail() {
                   >
                     {receivingPoBusy
                       ? 'กำลังดำเนินการ...'
-                      : autoIssueAfterReceive
+                      : autoIssueAfterReceive && userCanIssueStock
                         ? 'ยืนยันรับเข้าสโตร์ & ส่งมอบลูกค้า'
                         : 'ยืนยันรับเข้าสโตร์ (RI)'}
                   </button>

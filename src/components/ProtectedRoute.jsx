@@ -3,6 +3,7 @@ import { Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { can, DENIED_MESSAGE } from '../lib/permissions'
 import { toast } from '../lib/toast'
+import Button from './common/Button'
 
 function Denied({ to }) {
   const shown = useRef(false) // StrictMode runs effects twice
@@ -15,7 +16,7 @@ function Denied({ to }) {
 }
 
 export default function ProtectedRoute({ roles, write, fallback = '/', children }) {
-  const { session, profile, loading } = useAuth()
+  const { session, profile, loading, signOut } = useAuth()
 
   if (loading) return <div className="p-8 text-steel-500">กำลังโหลด...</div>
   if (!session) return <Navigate to="/login" replace />
@@ -25,6 +26,8 @@ export default function ProtectedRoute({ roles, write, fallback = '/', children 
       <div className="mx-auto mt-20 max-w-md rounded-lg bg-white p-6 text-center">
         <p className="font-semibold">บัญชียังไม่ได้เปิดใช้งาน</p>
         <p className="mt-2 text-sm text-steel-500">กรุณาติดต่อผู้ดูแลระบบเพื่อกำหนดสิทธิ์การใช้งาน</p>
+        {/* sign out, not a link: with a live session /login sends the user straight back here */}
+        <Button className="mt-4" onClick={signOut}>กลับไปหน้าเข้าสู่ระบบ</Button>
       </div>
     )
   }

@@ -193,7 +193,7 @@ Written 2026-12-07, 080 run on the live database and the check script passed the
 - [x] **Step 1:** Change the nav test: every role sees every item except `/hr` (roles `admin, management, accounting`), and `account-settings` is visible to all. Update the existing BL/INV/CN assertion. Run; expected FAIL.
 - [x] **Step 2:** Update `NAV_ITEMS`, `rolesOf` fallback, `EXPENSE_DOC_ROLES`, the store route roles and the layout tab filters.
 - [x] **Step 3:** Tests and build pass.
-- [ ] **Step 4:** Browser check with one account per role (the user supplies them), `[QA-TEST]` data only: each module opens, write controls match the matrix, direct URL to a forbidden form redirects with the toast, goods receipt by accounting posts stock, AP and journal.
+- [x] **Step 4:** Browser check with one account per role (the user supplies them), `[QA-TEST]` data only: each module opens, write controls match the matrix, direct URL to a forbidden form redirects with the toast, goods receipt by accounting posts stock, AP and journal.
 - [ ] **Step 5:** Report per CLAUDE.md §7.
 
-Steps 1 to 3 done 2026-12-07. Also: `PODetail` shows an existing PO expense to store. Step 4 (browser check with one account per role) is NOT done.
+Steps 1 to 3 done 2026-12-07. Also: `PODetail` shows an existing PO expense to store. Step 4 done 2026-12-07. The store checks goods arrivals, so the journal was verified with the store account (RI2026-0011, after migrations 082 and 083). An accounting receipt (RI2026-0010) had posted stock, AP and input VAT; its journal was missing only because account 1140-01 did not exist yet.

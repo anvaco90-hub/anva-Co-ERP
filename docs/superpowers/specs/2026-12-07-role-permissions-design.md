@@ -21,7 +21,7 @@ The manager, who also does HR work, uses the `management` role. The `hr` role is
 | `projects` | Projects, project budget | edit | view | view | view |
 | `quotations` | Quotations, BOQ, customers | edit | edit | edit | edit |
 | `sales_docs` | Billing notes, tax invoices, credit notes | edit | edit | view | view |
-| `purchasing` | PR, PO, goods receipt, vendors | edit | edit | edit | edit |
+| `purchasing` | PR, PO, goods receipt (from a PO or direct stock-in), vendors | edit | edit | edit | edit |
 | `stock_issue` | Stock issues | view | view | edit | edit |
 | `stock_master` | Stock adjustment, item master | view | view | view | edit |
 | `expenses` | Expense documents | edit | edit | edit | view |
