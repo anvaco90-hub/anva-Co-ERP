@@ -13,7 +13,7 @@ import {
 } from '../../lib/hrUtils'
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
-import { X, Save, Upload, FileText, Trash2, ExternalLink, UserCheck, Camera, User, Calendar, Building2, AlertCircle, History } from 'lucide-react'
+import { X, Save, Upload, FileText, Trash2, ExternalLink, UserCheck, Camera, User, Calendar, Building2, AlertCircle, History, ChevronDown, Search } from 'lucide-react'
 
 const DOC_TYPES = [
   { value: 'id_card', label: 'สำเนาบัตรประชาชน / ทะเบียนบ้าน' },
@@ -62,6 +62,11 @@ export default function EmployeeDetailModal({
   const [docName, setDocName] = useState('')
   const [uploadingDoc, setUploadingDoc] = useState(false)
   const [historyList, setHistoryList] = useState([])
+  const [showLeaveHistory, setShowLeaveHistory] = useState(false)
+  const [leaveTypeFilter, setLeaveTypeFilter] = useState('ALL')
+  const [leaveYearFilter, setLeaveYearFilter] = useState('ALL')
+  const [leaveMonthFilter, setLeaveMonthFilter] = useState('ALL')
+  const [leaveSearch, setLeaveSearch] = useState('')
 
   const heldAssets = useMemo(
     () => (isNew ? [] : findEmployeeHeldAssets({ ...employee, ...form }, assets)),
@@ -525,52 +530,153 @@ export default function EmployeeDetailModal({
             })()}
           </div>
 
-          {/* Section 3.5: Employee Leave History */}
+          {/* Section 3.5: Employee Leave History (Collapsed by default + filterable by type & date) */}
           {!isNew && (() => {
             const empLeaves = (leaves || []).filter((l) => l.emp_id === employee.id || l.emp_name === employee.full_name)
+            const availableYears = [...new Set(empLeaves.map((l) => String(l.start_date || '').slice(0, 4)).filter((y) => /^\d{4}$/.test(y)))].sort((a, b) => b.localeCompare(a))
+            const thaiMonths = [
+              { value: '01', label: 'มกราคม' }, { value: '02', label: 'กุมภาพันธ์' }, { value: '03', label: 'มีนาคม' },
+              { value: '04', label: 'เมษายน' }, { value: '05', label: 'พฤษภาคม' }, { value: '06', label: 'มิถุนายน' },
+              { value: '07', label: 'กรกฎาคม' }, { value: '08', label: 'สิงหาคม' }, { value: '09', label: 'กันยายน' },
+              { value: '10', label: 'ตุลาคม' }, { value: '11', label: 'พฤศจิกายน' }, { value: '12', label: 'ธันวาคม' },
+            ]
+            const filteredEmpLeaves = empLeaves.filter((l) => {
+              if (leaveTypeFilter !== 'ALL' && l.leave_type !== leaveTypeFilter) return false
+              const sDate = String(l.start_date || '')
+              if (leaveYearFilter !== 'ALL' && !sDate.startsWith(leaveYearFilter)) return false
+              if (leaveMonthFilter !== 'ALL' && sDate.slice(5, 7) !== leaveMonthFilter) return false
+              if (leaveSearch.trim()) {
+                const q = leaveSearch.toLowerCase().trim()
+                const hit =
+                  sDate.includes(q) ||
+                  String(l.end_date || '').includes(q) ||
+                  String(l.reason || '').toLowerCase().includes(q) ||
+                  String(LEAVE_TYPE_LABELS[l.leave_type] || '').toLowerCase().includes(q)
+                if (!hit) return false
+              }
+              return true
+            })
+            const filteredDaysTotal = filteredEmpLeaves.reduce((s, l) => s + Number(l.days || 0), 0)
+
             return (
-              <div className="rounded-xl border border-slate-200 p-4 space-y-2.5">
-                <h4 className="font-bold text-slate-800 flex items-center gap-1.5 border-b border-slate-100 pb-2">
-                  <Calendar className="h-4 w-4 text-[#1E88E5]" />
-                  <span>ประวัติการลางาน ({empLeaves.length} ครั้ง)</span>
-                </h4>
-                {empLeaves.length === 0 ? (
-                  <div className="text-center py-3 text-slate-400">ยังไม่มีประวัติการลางาน</div>
-                ) : (
-                  <div className="divide-y divide-slate-100 max-h-44 overflow-y-auto">
-                    {empLeaves.map((l) => {
-                      const st = LEAVE_STATUS_META[l.status] || { label: l.status, tone: 'slate' }
-                      return (
-                        <div key={l.id} className="py-2 flex items-start justify-between gap-3">
-                          <div className="space-y-0.5 min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-bold text-slate-800">{LEAVE_TYPE_LABELS[l.leave_type] || l.leave_type}</span>
-                              <span className="font-mono text-slate-500">{l.start_date} – {l.end_date}</span>
-                              <span className="font-bold text-[#1E88E5]">({l.days} วัน)</span>
+              <div className="rounded-xl border border-slate-200 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowLeaveHistory((v) => !v)}
+                  className="w-full px-4 py-3 bg-slate-50/70 hover:bg-slate-100/70 flex items-center justify-between gap-2 text-left cursor-pointer transition"
+                >
+                  <div className="flex items-center gap-2 font-bold text-slate-800">
+                    <Calendar className="h-4 w-4 text-[#1E88E5]" />
+                    <span>ประวัติการลางาน ({empLeaves.length} ครั้ง)</span>
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1E88E5]">
+                    <span>{showLeaveHistory ? 'ซ่อนประวัติ' : 'กดเพื่อดู / ค้นหาประวัติ'}</span>
+                    <ChevronDown className={`h-4 w-4 transition-transform ${showLeaveHistory ? 'rotate-180' : ''}`} />
+                  </span>
+                </button>
+
+                {showLeaveHistory && (
+                  <div className="p-4 space-y-3 border-t border-slate-200 bg-white">
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                      <select
+                        value={leaveTypeFilter}
+                        onChange={(e) => setLeaveTypeFilter(e.target.value)}
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
+                      >
+                        <option value="ALL">ทุกประเภทการลา</option>
+                        <option value="annual">ลาพักร้อน</option>
+                        <option value="sick">ลาป่วย</option>
+                        <option value="personal">ลากิจ</option>
+                      </select>
+                      <select
+                        value={leaveYearFilter}
+                        onChange={(e) => setLeaveYearFilter(e.target.value)}
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
+                      >
+                        <option value="ALL">ทุกปี</option>
+                        {availableYears.map((y) => (
+                          <option key={y} value={y}>ปี {Number(y) + 543}</option>
+                        ))}
+                      </select>
+                      <select
+                        value={leaveMonthFilter}
+                        onChange={(e) => setLeaveMonthFilter(e.target.value)}
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
+                      >
+                        <option value="ALL">ทุกเดือน</option>
+                        {thaiMonths.map((m) => (
+                          <option key={m.value} value={m.value}>{m.label}</option>
+                        ))}
+                      </select>
+                      <div className="relative">
+                        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                        <input
+                          type="text"
+                          value={leaveSearch}
+                          onChange={(e) => setLeaveSearch(e.target.value)}
+                          placeholder="ค้นหาวันที่ / เหตุผล..."
+                          className="w-full rounded-lg border border-slate-200 pl-8 pr-2.5 py-1.5 text-xs"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between text-[11px] text-slate-500">
+                      <span>แสดง {filteredEmpLeaves.length} จาก {empLeaves.length} รายการ (รวม {filteredDaysTotal} วัน)</span>
+                      {(leaveTypeFilter !== 'ALL' || leaveYearFilter !== 'ALL' || leaveMonthFilter !== 'ALL' || leaveSearch) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLeaveTypeFilter('ALL')
+                            setLeaveYearFilter('ALL')
+                            setLeaveMonthFilter('ALL')
+                            setLeaveSearch('')
+                          }}
+                          className="text-[#1E88E5] hover:underline font-semibold cursor-pointer"
+                        >
+                          ล้างตัวกรอง
+                        </button>
+                      )}
+                    </div>
+
+                    {filteredEmpLeaves.length === 0 ? (
+                      <div className="text-center py-4 text-slate-400">ไม่พบประวัติการลางานตามเงื่อนไขที่เลือก</div>
+                    ) : (
+                      <div className="divide-y divide-slate-100 max-h-56 overflow-y-auto">
+                        {filteredEmpLeaves.map((l) => {
+                          const st = LEAVE_STATUS_META[l.status] || { label: l.status, tone: 'slate' }
+                          return (
+                            <div key={l.id} className="py-2.5 flex items-start justify-between gap-3">
+                              <div className="space-y-0.5 min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="font-bold text-slate-800">{LEAVE_TYPE_LABELS[l.leave_type] || l.leave_type}</span>
+                                  <span className="text-slate-600">{formatThaiDate(l.start_date)} – {formatThaiDate(l.end_date)}</span>
+                                  <span className="font-bold text-[#1E88E5]">({l.days} วัน)</span>
+                                </div>
+                                <div className="text-[11px] text-slate-500">เหตุผล: {l.reason || '-'}</div>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                {l.attachment_url && (
+                                  <a href={l.attachment_url} target="_blank" rel="noreferrer" className="text-[#1E88E5] hover:underline text-[11px] font-semibold">
+                                    ดูรูปแนบ
+                                  </a>
+                                )}
+                                <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                  st.tone === 'emerald'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : st.tone === 'sky'
+                                      ? 'bg-sky-100 text-sky-800'
+                                      : st.tone === 'rose'
+                                        ? 'bg-rose-100 text-rose-800'
+                                        : 'bg-amber-100 text-amber-800'
+                                }`}>
+                                  {st.label}
+                                </span>
+                              </div>
                             </div>
-                            <div className="text-[11px] text-slate-500">เหตุผล: {l.reason || '-'}</div>
-                          </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            {l.attachment_url && (
-                              <a href={l.attachment_url} target="_blank" rel="noreferrer" className="text-[#1E88E5] hover:underline text-[11px] font-semibold">
-                                ดูรูปแนบ
-                              </a>
-                            )}
-                            <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                              st.tone === 'emerald'
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : st.tone === 'sky'
-                                  ? 'bg-sky-100 text-sky-800'
-                                  : st.tone === 'rose'
-                                    ? 'bg-rose-100 text-rose-800'
-                                    : 'bg-amber-100 text-amber-800'
-                            }`}>
-                              {st.label}
-                            </span>
-                          </div>
-                        </div>
-                      )
-                    })}
+                          )
+                        })}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
