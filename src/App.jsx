@@ -124,11 +124,16 @@ export default function App() {
         {/* EXP form/detail sit outside AccountingLayout so purchasing (PO -> EXP) can reach them */}
         <Route path="accounting/expenses/new" element={<ProtectedRoute roles={EXPENSE_DOC_ROLES}><ExpenseFormPage /></ProtectedRoute>} />
         <Route path="accounting/expenses/:id" element={<ProtectedRoute roles={EXPENSE_DOC_ROLES}><ExpenseDetailOrEdit /></ProtectedRoute>} />
-        <Route path="expenses" element={guard('/expenses', <ExpenseLayout />)}>
-          <Route index element={<ExpenseModuleDashboardPage />} />
-          <Route path="withholding-tax" element={<WithholdingTaxPage />} />
-          <Route path="payment-prep" element={<PaymentPreparationPage />} />
-          <Route path="assets" element={<AssetManagementPage />} />
+        <Route element={guard('/expenses', <ExpenseLayout />)}>
+          <Route path="expenses" element={<ExpenseModuleDashboardPage />} />
+          <Route path="expenses/withholding-tax" element={<WithholdingTaxPage />} />
+          <Route path="expenses/payment-prep" element={<PaymentPreparationPage />} />
+          <Route path="expenses/assets" element={<AssetManagementPage />} />
+          <Route path="accounting/expenses" element={<ExpensesPage />} />
+          <Route path="accounting/expenses/list" element={<ExpenseListPage />} />
+          <Route path="accounting/expenses/form" element={<ExpenseModalFormPage />} />
+          <Route path="accounting/expenses/form/:id" element={<ExpenseModalFormPage />} />
+          <Route path="accounting/internal-expenses" element={<InternalExpensesPage />} />
         </Route>
         <Route path="accounting" element={guard('/accounting', <AccountingLayout />)}>
           <Route index element={<Navigate to="/accounting/journals" replace />} />
@@ -138,11 +143,6 @@ export default function App() {
           <Route path="credit-notes/*" element={<LegacySalesRedirect />} />
           <Route path="ar-aging" element={<ArAgingPage />} />
           <Route path="ap-aging" element={<ApAgingPage />} />
-          <Route path="expenses" element={<ExpensesPage />} />
-          <Route path="expenses/list" element={<ExpenseListPage />} />
-          <Route path="expenses/form" element={<ExpenseModalFormPage />} />
-          <Route path="expenses/form/:id" element={<ExpenseModalFormPage />} />
-          <Route path="internal-expenses" element={<InternalExpensesPage />} />
           <Route path="withholding-tax" element={<WithholdingTaxPage />} />
           <Route path="payment-prep" element={<PaymentPreparationPage />} />
           <Route path="assets" element={<AssetManagementPage />} />
