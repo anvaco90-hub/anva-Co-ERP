@@ -132,7 +132,6 @@ export default function ReceiptsList() {
   const [qty, setQty] = useState('')
   const [unitPrice, setUnitPrice] = useState('')
   const [projectId, setProjectId] = useState('')
-  const [vendorTaxInvoiceNo, setVendorTaxInvoiceNo] = useState('')
   const [taxInvoiceDate, setTaxInvoiceDate] = useState(new Date().toISOString().slice(0, 10))
 
   const loadData = useCallback(() => {
@@ -346,7 +345,6 @@ export default function ReceiptsList() {
       setQty('')
       setUnitPrice('')
       setProjectId('')
-      setVendorTaxInvoiceNo('')
       setShowStockInForm(false)
       loadData()
     } catch (err) {
@@ -568,10 +566,10 @@ export default function ReceiptsList() {
           <div className="flex items-center justify-between pb-3 border-b border-emerald-200">
             <div>
               <h3 className="font-bold text-emerald-950 flex items-center gap-2">
-                <span>บันทึกรับวัสดุเข้าสโตร์ (Direct Stock-In & Tax Invoice)</span>
+                <span>บันทึกรับวัสดุเข้าสโตร์ (Direct Stock-In)</span>
               </h3>
               <p className="text-xs text-emerald-800 mt-0.5">
-                ระบุจำนวน ราคาต่อหน่วย เลขที่ใบกำกับภาษี และโครงการที่ตัดต้นทุน (P&L Allocation)
+                ระบุจำนวน ราคาต่อหน่วย และโครงการที่ตัดต้นทุน (เพิ่มสต็อกเท่านั้น ไม่ลงบัญชีและภาษีซื้อ)
               </p>
             </div>
             <button
@@ -582,25 +580,11 @@ export default function ReceiptsList() {
             </button>
           </div>
 
-          {/* แถวที่ 1: เลขที่ใบกำกับภาษี และวันที่ */}
+          {/* แถวที่ 1: วันที่รับของ */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-white rounded-lg border border-emerald-200">
             <div>
               <label className="block text-xs font-bold text-emerald-950 mb-1">
-                เลขที่ใบกำกับภาษี / ใบส่งของอ้างอิงของผู้ขาย (Vendor Tax Invoice No.)
-              </label>
-              <input
-                type="text"
-                placeholder="เช่น TAX-SCG-99812"
-                className="input w-full text-xs font-mono"
-                value={vendorTaxInvoiceNo}
-                onChange={(e) => setVendorTaxInvoiceNo(e.target.value)}
-              />
-              <span className="text-[10px] text-steel-500">ช่องนี้ยังไม่ถูกบันทึก การรับเข้าโดยตรงไม่ลงบัญชีและภาษีซื้อ</span>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-emerald-950 mb-1">
-                วันที่ใบกำกับภาษี / วันที่รับของจริง
+                วันที่รับของจริง
               </label>
               <input
                 type="date"
