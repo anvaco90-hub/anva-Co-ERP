@@ -280,8 +280,8 @@ export default function HRDashboard() {
             <h3 className="font-bold text-ink text-sm">รายชื่อพนักงานประจำ ANVA &amp; CO., LTD.</h3>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-steel-600">
-              <thead className="bg-steel-50/75 text-xs font-semibold text-steel-700 border-b border-steel-200">
+            <table className="w-full table-auto text-left text-sm text-steel-600">
+              <thead className="bg-steel-50/75 text-xs font-semibold text-steel-700 border-b border-steel-200 whitespace-nowrap">
                 <tr>
                   <th className="px-4 py-3">รหัส</th>
                   <th className="px-4 py-3">ชื่อ - สกุล</th>
@@ -320,8 +320,8 @@ export default function HRDashboard() {
             <h3 className="font-bold text-ink text-sm">ประวัติการลงเวลาและพิกัด Check-in หน้างาน (GPS Mobile)</h3>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-steel-600">
-              <thead className="bg-steel-50/75 text-xs font-semibold text-steel-700 border-b border-steel-200">
+            <table className="w-full table-auto text-left text-sm text-steel-600">
+              <thead className="bg-steel-50/75 text-xs font-semibold text-steel-700 border-b border-steel-200 whitespace-nowrap">
                 <tr>
                   <th className="px-4 py-3">วันที่</th>
                   <th className="px-4 py-3">พนักงาน</th>
@@ -373,8 +373,8 @@ export default function HRDashboard() {
             <h3 className="font-bold text-ink text-sm">คำขอลาพักผ่อน / ลากิจ / ลาป่วย และขั้นตอนการอนุมัติ</h3>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-steel-600">
-              <thead className="bg-steel-50/75 text-xs font-semibold text-steel-700 border-b border-steel-200">
+            <table className="w-full table-auto text-left text-sm text-steel-600">
+              <thead className="bg-steel-50/75 text-xs font-semibold text-steel-700 border-b border-steel-200 whitespace-nowrap">
                 <tr>
                   <th className="px-4 py-3">พนักงาน</th>
                   <th className="px-4 py-3">ประเภทการลา</th>
