@@ -15,6 +15,8 @@ import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
 import { X, Save, Upload, FileText, Trash2, ExternalLink, UserCheck, Camera, User, Calendar, Building2, AlertCircle, History, ChevronDown, Search, Filter, HeartPulse, Clock, CheckCircle2, XCircle } from 'lucide-react'
 
+let employeeHistoryTableUnavailable = false
+
 const DOC_TYPES = [
   { value: 'id_card', label: 'สำเนาบัตรประชาชน / ทะเบียนบ้าน' },
   { value: 'contract', label: 'สัญญาจ้างงาน' },
@@ -83,14 +85,22 @@ export default function EmployeeDetailModal({
       .then((res) => {
         if (!res.error) setDocs(res.data || [])
       })
-    supabase
-      .from('employee_history')
-      .select('*')
-      .eq('emp_id', employee.id)
-      .order('created_at', { ascending: false })
-      .then((res) => {
-        if (!res.error) setHistoryList(res.data || [])
-      })
+    if (!employeeHistoryTableUnavailable) {
+      supabase
+        .from('employee_history')
+        .select('*')
+        .eq('emp_id', employee.id)
+        .order('created_at', { ascending: false })
+        .then((res) => {
+          if (res.error) {
+            if (res.status === 404 || res.error?.code === 'PGRST205' || /does not exist/i.test(res.error.message || '')) {
+              employeeHistoryTableUnavailable = true
+            }
+            return
+          }
+          setHistoryList(res.data || [])
+        })
+    }
   }, [employee?.id])
 
   const handleAvatarUpload = async (e) => {
@@ -170,7 +180,7 @@ export default function EmployeeDetailModal({
         const posChanged = oldPos !== newPos || oldDept !== newDept
         const statChanged = oldStat !== newStat
 
-        if (salChanged || posChanged || statChanged) {
+        if ((salChanged || posChanged || statChanged) && !employeeHistoryTableUnavailable) {
           const changeType =
             salChanged && !posChanged && !statChanged
               ? 'salary'
