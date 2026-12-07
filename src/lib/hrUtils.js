@@ -307,3 +307,37 @@ export function findDuplicatePayrollEmployees({
     message: `พบพนักงานที่บันทึกจ่ายเงินเดือนในงวดที่ทับซ้อนแล้ว: ${names}`,
   }
 }
+
+const RELEASED_ASSET_STATUSES = new Set(['available', 'returned', 'disposed', 'retired'])
+
+/**
+ * ค้นหาทรัพย์สินบริษัทที่พนักงานยังถือครองอยู่ (ยังไม่ส่งคืน/จำหน่าย)
+ */
+export function findEmployeeHeldAssets(employee, assets = []) {
+  if (!employee) return []
+  const fullName = String(employee.full_name || '').trim().toLowerCase()
+  const empCode = String(employee.emp_code || '').trim().toLowerCase()
+  if (!fullName && !empCode) return []
+
+  return (assets || []).filter((ast) => {
+    if (!ast) return false
+    const status = String(ast.status || 'in_use').toLowerCase()
+    if (RELEASED_ASSET_STATUSES.has(status)) return false
+    const assigned = String(ast.assigned_to || '').trim().toLowerCase()
+    if (!assigned) return false
+    return (fullName && assigned === fullName) || (empCode && assigned === empCode) || (fullName && assigned.includes(fullName))
+  })
+}
+
+/**
+ * ค้นหาพนักงานที่พ้นสภาพ (inactive) แต่ยังมีทรัพย์สินบริษัทค้างส่งคืน
+ */
+export function findInactiveEmployeesWithHeldAssets(employees = [], assets = []) {
+  return (employees || [])
+    .filter((e) => e && e.status === 'inactive')
+    .map((employee) => ({
+      employee,
+      heldAssets: findEmployeeHeldAssets(employee, assets),
+    }))
+    .filter((item) => item.heldAssets.length > 0)
+}

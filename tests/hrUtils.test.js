@@ -10,6 +10,8 @@ import {
   validateLeaveRequestQuota,
   findOverlappingLeave,
   findDuplicatePayrollEmployees,
+  findEmployeeHeldAssets,
+  findInactiveEmployeesWithHeldAssets,
 } from '../src/lib/hrUtils.js'
 import { computePayrollPlan } from '../src/lib/payrollAccounting.js'
 
@@ -175,4 +177,24 @@ test('findDuplicatePayrollEmployees detects employees already paid in overlappin
     payPeriodEnd: '2027-01-31',
   })
   assert.equal(okNextMonth.hasDuplicates, false)
+})
+
+test('findEmployeeHeldAssets & findInactiveEmployeesWithHeldAssets detect unreturned assets for inactive staff', () => {
+  const employees = [
+    { id: 'e1', emp_code: 'EMP-001', full_name: 'สมชาย ใจดี', status: 'inactive' },
+    { id: 'e2', emp_code: 'EMP-002', full_name: 'มานี มีสุข', status: 'active' },
+  ]
+  const assets = [
+    { id: 'a1', asset_code: 'AST-01', asset_name: 'MacBook Pro', assigned_to: 'สมชาย ใจดี', status: 'in_use' },
+    { id: 'a2', asset_code: 'AST-02', asset_name: 'iPhone', assigned_to: 'สมชาย ใจดี', status: 'returned' },
+    { id: 'a3', asset_code: 'AST-03', asset_name: 'Dell', assigned_to: 'มานี มีสุข', status: 'in_use' },
+  ]
+  const heldE1 = findEmployeeHeldAssets(employees[0], assets)
+  assert.equal(heldE1.length, 1)
+  assert.equal(heldE1[0].asset_code, 'AST-01')
+
+  const alerts = findInactiveEmployeesWithHeldAssets(employees, assets)
+  assert.equal(alerts.length, 1)
+  assert.equal(alerts[0].employee.id, 'e1')
+  assert.equal(alerts[0].heldAssets.length, 1)
 })
