@@ -44,8 +44,42 @@ import {
   Percent,
   Users,
   ChevronDown,
+  XCircle,
 } from 'lucide-react'
 import { EXPENSE_STATUS_OPTIONS } from '../../lib/expenseFormUtils'
+
+const EXPENSE_BUSINESS_STATUS_META = {
+  'รอดำเนินการ': {
+    Icon: Clock,
+    pillCls: 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100',
+    dotCls: 'bg-slate-400',
+    menuItemCls: 'text-slate-700 hover:bg-slate-50',
+  },
+  'รอชำระเงิน': {
+    Icon: CreditCard,
+    pillCls: 'bg-orange-50 text-orange-800 border-orange-300 hover:bg-orange-100',
+    dotCls: 'bg-orange-500',
+    menuItemCls: 'text-orange-800 hover:bg-orange-50/70',
+  },
+  'รอคืนเงินสำรองจ่าย': {
+    Icon: ArrowRightLeft,
+    pillCls: 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100',
+    dotCls: 'bg-amber-500',
+    menuItemCls: 'text-amber-800 hover:bg-amber-50/70',
+  },
+  'จ่ายเงินแล้ว': {
+    Icon: CheckCircle2,
+    pillCls: 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100',
+    dotCls: 'bg-emerald-500',
+    menuItemCls: 'text-emerald-800 hover:bg-emerald-50/70',
+  },
+  'ยกเลิก': {
+    Icon: XCircle,
+    pillCls: 'bg-rose-50 text-rose-700 border-rose-300 hover:bg-rose-100',
+    dotCls: 'bg-rose-500',
+    menuItemCls: 'text-rose-700 hover:bg-rose-50/70',
+  },
+}
 
 export default function ExpensesPage() {
   const outletCtx = useOutletContext() || {}
@@ -84,6 +118,14 @@ export default function ExpensesPage() {
   const [pageSize, setPageSize] = useState(20) // 10 | 20 | 30 | 50
   const [showAllTotals, setShowAllTotals] = useState(false)
   const [showCreateMenu, setShowCreateMenu] = useState(false)
+  const [openStatusRowId, setOpenStatusRowId] = useState(null)
+
+  useEffect(() => {
+    if (!openStatusRowId) return undefined
+    const closeMenu = () => setOpenStatusRowId(null)
+    document.addEventListener('click', closeMenu)
+    return () => document.removeEventListener('click', closeMenu)
+  }, [openStatusRowId])
 
   // Modals & Bulk Actions
   const [selectedExpenseDetail, setSelectedExpenseDetail] = useState(null)
@@ -654,8 +696,8 @@ export default function ExpensesPage() {
   return (
     <div className="space-y-4">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-4 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div className="space-y-1">
           <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
             บันทึกค่าใช้จ่ายและเงินสำรองจ่าย (Expenses - EXP)
           </h1>
@@ -663,7 +705,7 @@ export default function ExpensesPage() {
             บริหารจัดการค่าใช้จ่ายหน้างาน โครงการ EPC โซลาร์รูฟท็อป แหล่งเงินบริษัท และการเคลียร์คืนเงินสำรองจ่าย
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setShowImportModal(true)}
@@ -874,26 +916,30 @@ export default function ExpensesPage() {
             </button>
           </div>
 
-          {/* Status Tabs with Independent Borders & Active Colors */}
+          {/* Status Tabs with Icons, Independent Borders & Active Colors */}
           <div className="flex flex-wrap items-center gap-1.5">
             {[
-              { id: 'all', label: 'ทั้งหมด', activeCls: 'bg-sky-700 text-white border-sky-800 shadow-sm font-bold ring-2 ring-sky-500/20', inactiveCls: 'border-steel-300 bg-white text-steel-700 hover:border-sky-400 hover:text-sky-800' },
-              { id: 'pending', label: 'รอดำเนินการ', activeCls: 'bg-amber-500 text-white border-amber-600 shadow-sm font-bold ring-2 ring-amber-500/20', inactiveCls: 'border-amber-300/80 bg-amber-50/70 text-amber-800 hover:bg-amber-100' },
-              { id: 'waiting_payment', label: 'รอชำระเงิน', activeCls: 'bg-orange-500 text-white border-orange-600 shadow-sm font-bold ring-2 ring-orange-500/20', inactiveCls: 'border-orange-300/80 bg-orange-50/70 text-orange-800 hover:bg-orange-100' },
-              { id: 'pending_reimburse', label: `รอคืนเงินสำรองจ่าย (${pendingReimburseItems.length})`, activeCls: 'bg-amber-500 text-white border-amber-600 shadow-sm font-bold ring-2 ring-amber-500/20', inactiveCls: 'border-amber-300/80 bg-amber-50/70 text-amber-800 hover:bg-amber-100' },
-              { id: 'paid', label: 'จ่ายเงินแล้ว', activeCls: 'bg-emerald-600 text-white border-emerald-700 shadow-sm font-bold ring-2 ring-emerald-500/20', inactiveCls: 'border-emerald-300/80 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100' },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setStatusFilter(tab.id)}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-xl border transition shadow-2xs ${
-                  statusFilter === tab.id ? tab.activeCls : tab.inactiveCls
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+              { id: 'all', label: 'ทั้งหมด', Icon: Filter, activeCls: 'bg-sky-700 text-white border-sky-800 shadow-sm font-bold ring-2 ring-sky-500/20', inactiveCls: 'border-steel-300 bg-white text-steel-700 hover:border-sky-400 hover:text-sky-800' },
+              { id: 'pending', label: 'รอดำเนินการ', Icon: Clock, activeCls: 'bg-slate-700 text-white border-slate-800 shadow-sm font-bold ring-2 ring-slate-500/20', inactiveCls: 'border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100' },
+              { id: 'waiting_payment', label: 'รอชำระเงิน', Icon: CreditCard, activeCls: 'bg-orange-500 text-white border-orange-600 shadow-sm font-bold ring-2 ring-orange-500/20', inactiveCls: 'border-orange-300/80 bg-orange-50/70 text-orange-800 hover:bg-orange-100' },
+              { id: 'pending_reimburse', label: `รอคืนเงินสำรองจ่าย (${pendingReimburseItems.length})`, Icon: ArrowRightLeft, activeCls: 'bg-amber-500 text-white border-amber-600 shadow-sm font-bold ring-2 ring-amber-500/20', inactiveCls: 'border-amber-300/80 bg-amber-50/70 text-amber-800 hover:bg-amber-100' },
+              { id: 'paid', label: 'จ่ายเงินแล้ว', Icon: CheckCircle2, activeCls: 'bg-emerald-600 text-white border-emerald-700 shadow-sm font-bold ring-2 ring-emerald-500/20', inactiveCls: 'border-emerald-300/80 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100' },
+            ].map((tab) => {
+              const TabIcon = tab.Icon
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setStatusFilter(tab.id)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border transition shadow-2xs cursor-pointer ${
+                    statusFilter === tab.id ? tab.activeCls : tab.inactiveCls
+                  }`}
+                >
+                  <TabIcon className="h-3.5 w-3.5 shrink-0" />
+                  <span>{tab.label}</span>
+                </button>
+              )
+            })}
           </div>
         </div>
 
@@ -1037,11 +1083,11 @@ export default function ExpensesPage() {
       )}
 
       {/* Expenses Table */}
-      <div className="overflow-x-auto rounded-xl border border-steel-200 bg-white shadow-sm">
+      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm min-h-[260px]">
         <table className="table-auto w-full text-left text-xs text-slate-600 dark:text-slate-300">
           <thead>
-            <tr className="border-b border-steel-200 bg-steel-50/80 text-left text-steel-700 font-bold text-[11px]">
-              <th className="py-2.5 px-3 w-9 text-center">
+            <tr className="border-b-2 border-slate-200 bg-slate-100/90 text-left text-slate-700 font-bold text-[11px] divide-x divide-slate-200/70">
+              <th className="py-3 px-2.5 w-9 text-center">
                 <input
                   type="checkbox"
                   checked={paginatedExpenses.length > 0 && paginatedExpenses.every((r) => selectedIds.includes(r.id))}
@@ -1050,26 +1096,23 @@ export default function ExpensesPage() {
                   aria-label="เลือกทั้งหมดในหน้านี้"
                 />
               </th>
-              <th className="py-2.5 px-2 whitespace-nowrap text-center">สลิป/ไฟล์</th>
-              <th className="py-2.5 px-3.5 whitespace-nowrap">เลขที่เอกสาร</th>
-              <th className="py-2.5 px-3 whitespace-nowrap">วันที่</th>
-              <th className="py-2.5 px-3 min-w-[180px]">รายละเอียด / คู่ค้า</th>
-              <th className="py-2.5 px-3 whitespace-nowrap">โครงการ</th>
-              <th className="py-2.5 px-3 whitespace-nowrap">แหล่งที่มาของเงิน</th>
-              <th className="py-2.5 px-3 text-right whitespace-nowrap">มูลค่ารวมสุทธิ</th>
-              <th className="py-2.5 px-3 text-center whitespace-nowrap">สถานะธุรกิจ</th>
-              <th className="py-2.5 px-3 text-center whitespace-nowrap">สถานะบัญชี (GL)</th>
-              <th className="py-2.5 px-3.5 text-right whitespace-nowrap">การจัดการ</th>
+              <th className="py-3 px-3 whitespace-nowrap">เลขที่เอกสาร / วันที่</th>
+              <th className="py-3 px-3 min-w-[200px]">รายการ / คู่ค้า &amp; โครงการ</th>
+              <th className="py-3 px-3 whitespace-nowrap">แหล่งเงิน</th>
+              <th className="py-3 px-3 text-right whitespace-nowrap">มูลค่ารวมสุทธิ (บาท)</th>
+              <th className="py-3 px-3 text-center whitespace-nowrap">สถานะธุรกิจ</th>
+              <th className="py-3 px-3 text-center whitespace-nowrap">สถานะบัญชี (GL)</th>
+              <th className="py-3 px-3 text-right whitespace-nowrap">จัดการ</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-steel-100">
+          <tbody className="divide-y divide-slate-100">
             {loading ? (
               <tr>
-                <td colSpan={11} className="py-8 text-center text-steel-400">กำลังโหลดรายการค่าใช้จ่าย...</td>
+                <td colSpan={8} className="py-8 text-center text-steel-400">กำลังโหลดรายการค่าใช้จ่าย...</td>
               </tr>
             ) : filteredExpenses.length === 0 ? (
               <tr>
-                <td colSpan={11} className="py-8 text-center text-steel-400">ไม่พบรายการค่าใช้จ่ายตามเงื่อนไขที่เลือก</td>
+                <td colSpan={8} className="py-8 text-center text-steel-400">ไม่พบรายการค่าใช้จ่ายตามเงื่อนไขที่เลือก</td>
               </tr>
             ) : (
               paginatedExpenses.map((row) => {
@@ -1079,6 +1122,9 @@ export default function ExpensesPage() {
                 const attachCount =
                   (Array.isArray(row.doc_attachments) ? row.doc_attachments.length : 0) +
                   (Array.isArray(row.payment_attachments) ? row.payment_attachments.length : 0)
+                const currentStatus = row.status || 'รอดำเนินการ'
+                const statusMeta = EXPENSE_BUSINESS_STATUS_META[currentStatus] || EXPENSE_BUSINESS_STATUS_META['รอดำเนินการ']
+                const StatusIcon = statusMeta.Icon
 
                 return (
                   <tr
@@ -1087,7 +1133,7 @@ export default function ExpensesPage() {
                     className="hover:bg-sky-50/60 dark:hover:bg-slate-800/80 transition cursor-pointer group"
                     title="คลิกเพื่อดูรายละเอียดค่าใช้จ่ายทั้งหมด"
                   >
-                    <td className="py-2.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
+                    <td className="py-2.5 px-2.5 text-center" onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
                         checked={selectedIds.includes(row.id)}
@@ -1095,82 +1141,66 @@ export default function ExpensesPage() {
                         className="h-3.5 w-3.5 rounded cursor-pointer"
                       />
                     </td>
-                    <td className="py-2.5 px-2 text-center whitespace-nowrap">
-                      {attachCount > 0 || row.reimbursement_slip_url ? (
-                        <span className="inline-flex items-center gap-1 rounded-lg bg-sky-50 border border-sky-200 px-2 py-1 text-[10px] font-bold text-sky-700">
-                          <Paperclip className="h-3 w-3" />
-                          {attachCount || 1}
-                        </span>
-                      ) : (
-                        <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-300">
-                          <FileText className="h-3.5 w-3.5" />
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-2.5 px-3.5 font-mono font-bold text-sky-800 whitespace-nowrap">
-                      <div>{row.expense_no}</div>
+                    <td className="py-2.5 px-3 whitespace-nowrap">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono font-bold text-sky-800">{row.expense_no}</span>
+                        {(attachCount > 0 || row.reimbursement_slip_url) && (
+                          <span
+                            className="inline-flex items-center gap-0.5 rounded bg-sky-50 border border-sky-200 px-1.5 py-0.5 text-[10px] font-bold text-sky-700"
+                            title={`มีไฟล์แนบ ${attachCount || 1} ไฟล์`}
+                          >
+                            <Paperclip className="h-2.5 w-2.5" />
+                            {attachCount || 1}
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-1.5 text-[11px] font-mono text-slate-500">
+                        <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${statusMeta.dotCls}`} />
+                        <span>{row.expense_date}</span>
+                      </div>
                       {row.vendor_tax_invoice_no && (
-                        <div className="text-[10px] text-emerald-700 font-mono">
+                        <div className="text-[10px] text-emerald-700 font-mono truncate max-w-[150px]" title={row.vendor_tax_invoice_no}>
                           {row.vendor_tax_invoice_no}
                         </div>
                       )}
                     </td>
-                    <td className="py-2.5 px-3 whitespace-nowrap text-steel-700 font-mono">
-                      <span className="inline-flex items-center gap-1.5">
-                        <span
-                          className={`h-2 w-2 rounded-full shrink-0 ${
-                            row.status === 'จ่ายเงินแล้ว'
-                              ? 'bg-[#68B92E]'
-                              : row.status === 'รอชำระเงิน' || isReimbursable
-                                ? 'bg-amber-500'
-                                : 'bg-slate-400'
-                          }`}
-                        />
-                        <span>{row.expense_date}</span>
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-3 min-w-[180px]">
-                      <div className="font-semibold text-slate-900 dark:text-slate-100 line-clamp-1">{row.description}</div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {row.vendors?.vendor_name || 'คู่ค้าทั่วไป'}
+                    <td className="py-2.5 px-3 min-w-[200px] max-w-[280px]">
+                      <div className="font-semibold text-slate-900 dark:text-slate-100 line-clamp-1" title={row.description}>
+                        {row.description}
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                        <span className="truncate max-w-[140px]">{row.vendors?.vendor_name || 'คู่ค้าทั่วไป'}</span>
+                        {row.projects ? (
+                          <Link
+                            to={`/projects/${row.project_id || row.projects.id}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-0.5 rounded bg-sky-50 border border-sky-200 px-1.5 py-0.2 text-[10px] font-semibold text-sky-700 hover:bg-sky-100"
+                            title={`[${row.projects.project_code}] ${row.projects.project_name || ''}`}
+                          >
+                            <Building2 className="h-2.5 w-2.5 shrink-0" />
+                            <span>{row.projects.project_code}</span>
+                          </Link>
+                        ) : (
+                          <span className="rounded bg-slate-100 px-1.5 py-0.2 text-[10px] text-slate-500">
+                            ส่วนกลาง
+                          </span>
+                        )}
                         {row.is_asset && (
-                          <span className="ml-1 text-[10px] bg-purple-100 text-purple-800 px-1.5 py-0.2 rounded font-bold">
+                          <span className="text-[10px] bg-purple-100 text-purple-800 px-1.5 py-0.2 rounded font-bold">
                             สินทรัพย์
                           </span>
                         )}
                       </div>
                     </td>
                     <td className="py-2.5 px-3 whitespace-nowrap">
-                      {row.projects ? (
-                        <div className="text-xs">
-                          <Link
-                            to={`/projects/${row.project_id || row.projects.id}`}
-                            onClick={(e) => e.stopPropagation()}
-                            className="font-semibold text-sky-700 hover:text-sky-900 hover:underline inline-flex items-center gap-1"
-                            title={`[${row.projects.project_code}] ${row.projects.project_name || ''}`}
-                          >
-                            <Building2 className="h-3 w-3 text-sky-500 shrink-0" />
-                            <span>[{row.projects.project_code}]</span>
-                          </Link>
-                          <span className="text-steel-400 block text-[10px] line-clamp-1">{row.projects.project_name}</span>
-                        </div>
-                      ) : (
-                        <span className="text-steel-400">ส่วนกลาง / Overhead</span>
-                      )}
-                    </td>
-                    <td className="py-2.5 px-3 whitespace-nowrap">
                       {isAdvance ? (
-                        <div className="text-[11px]">
-                          <span className="font-bold text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 inline-block">
-                            สำรองจ่าย: {row.advance_payer_name || 'หัวหน้างาน'}
-                          </span>
-                        </div>
+                        <span className="font-semibold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 inline-block text-[11px]">
+                          สำรอง: {row.advance_payer_name || 'หัวหน้างาน'}
+                        </span>
                       ) : (
-                        <div className="text-[11px]">
-                          <span className="font-semibold text-sky-800 bg-sky-50 px-1.5 py-0.5 rounded border border-sky-200 inline-block">
-                            โอน: {row.company_bank_account === '1110-03' ? 'SCB' : 'KBANK'}
-                          </span>
-                        </div>
+                        <span className="font-semibold text-sky-800 bg-sky-50 px-2 py-0.5 rounded-md border border-sky-200 inline-block text-[11px]">
+                          โอน: {row.company_bank_account === '1110-03' ? 'SCB' : 'KBANK'}
+                        </span>
                       )}
                     </td>
                     <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap tabular-nums">
@@ -1182,42 +1212,68 @@ export default function ExpensesPage() {
                       )}
                     </td>
 
-                    {/* Badge 1: Inline Status Dropdown */}
-                    <td className="py-2.5 px-3 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                      <select
-                        value={row.status || 'รอดำเนินการ'}
-                        onChange={(e) => handleInlineStatusChange(row, e.target.value)}
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold border cursor-pointer outline-none ${
-                          row.status === 'จ่ายเงินแล้ว'
-                            ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                            : row.status === 'รอชำระเงิน'
-                              ? 'bg-orange-100 text-orange-900 border-orange-300'
-                              : row.status === 'รอคืนเงินสำรองจ่าย'
-                                ? 'bg-amber-100 text-amber-900 border-amber-300'
-                                : row.status === 'ยกเลิก'
-                                  ? 'bg-rose-100 text-rose-800 border-rose-300'
-                                  : 'bg-steel-100 text-steel-700 border-steel-200'
-                        }`}
-                      >
-                        {EXPENSE_STATUS_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>{opt.label}</option>
-                        ))}
-                      </select>
+                    {/* Badge 1: Color-coded Business Status Dropdown with Icons & Dividers */}
+                    <td className="py-2.5 px-3 text-center whitespace-nowrap relative" onClick={(e) => e.stopPropagation()}>
+                      <div className="relative inline-block">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setOpenStatusRowId((prev) => (prev === row.id ? null : row.id))
+                          }}
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold border transition cursor-pointer ${statusMeta.pillCls}`}
+                        >
+                          <StatusIcon className="h-3.5 w-3.5 shrink-0" />
+                          <span>{currentStatus}</span>
+                          <ChevronDown className="h-3 w-3 opacity-70" />
+                        </button>
+                        {openStatusRowId === row.id && (
+                          <div className="absolute left-0 mt-1.5 min-w-[220px] w-max rounded-xl border border-slate-200 bg-white shadow-xl z-40 py-1 divide-y divide-slate-100 text-left">
+                            {EXPENSE_STATUS_OPTIONS.map((opt) => {
+                              const optMeta = EXPENSE_BUSINESS_STATUS_META[opt.value] || EXPENSE_BUSINESS_STATUS_META['รอดำเนินการ']
+                              const OptIcon = optMeta.Icon
+                              const isSelected = currentStatus === opt.value
+                              return (
+                                <button
+                                  key={opt.value}
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenStatusRowId(null)
+                                    if (!isSelected) handleInlineStatusChange(row, opt.value)
+                                  }}
+                                  className={`w-full px-3.5 py-2 text-xs font-semibold whitespace-nowrap flex items-center justify-between gap-4 transition cursor-pointer ${optMeta.menuItemCls} ${
+                                    isSelected ? 'bg-slate-50/90' : ''
+                                  }`}
+                                >
+                                  <span className="inline-flex items-center gap-2">
+                                    <OptIcon className="h-3.5 w-3.5 shrink-0" />
+                                    <span>{opt.label}</span>
+                                  </span>
+                                  <span className={`h-2 w-2 rounded-full shrink-0 ${optMeta.dotCls}`} />
+                                </button>
+                              )
+                            })}
+                          </div>
+                        )}
+                      </div>
                     </td>
 
                     {/* Badge 2: Accounting Status */}
                     <td className="py-2.5 px-3 text-center whitespace-nowrap">
                       {row.accounting_status === 'อนุมัติแล้ว' ? (
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          อนุมัติแล้ว
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <CheckCircle2 className="h-3 w-3" />
+                          <span>อนุมัติแล้ว</span>
                         </span>
                       ) : row.accounting_status === 'ยกเลิก' ? (
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                          ยกเลิก
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                          <XCircle className="h-3 w-3" />
+                          <span>ยกเลิก</span>
                         </span>
                       ) : (
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-                          รอดำเนินการ
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                          <Clock className="h-3 w-3" />
+                          <span>รอดำเนินการ</span>
                         </span>
                       )}
                     </td>
