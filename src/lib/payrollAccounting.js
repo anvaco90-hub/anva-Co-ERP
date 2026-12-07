@@ -172,7 +172,7 @@ export async function postPayrollToAccounting(entry) {
       reference_type:    'PAY_PAYROLL',
       reference_id:      expData.id,
       project_id:        projectId || null,
-      source_module:     'hr_payroll',
+      source_module:     'hr',
       source_ref:        runCode,
       description:       expDesc,
       accounting_status: 'posted',
