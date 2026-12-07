@@ -1,0 +1,170 @@
+import { LEAVE_TYPE_LABELS, LEAVE_STATUS_META } from '../../lib/hrUtils'
+import { Calendar, CheckCircle2, Clock, ExternalLink, FileText, HeartPulse, X, XCircle } from 'lucide-react'
+
+export default function LeaveDetailModal({
+  leave,
+  allLeaves = [],
+  canApproveManager = false,
+  canApproveFinal = false,
+  onAction,
+  onClose,
+}) {
+  if (!leave) return null
+
+  const meta = LEAVE_STATUS_META[leave.status] || { label: leave.status, tone: 'slate' }
+  const empHistory = (allLeaves || []).filter(
+    (l) => l.id !== leave.id && (leave.emp_id ? l.emp_id === leave.emp_id : l.emp_name === leave.emp_name)
+  )
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+      <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl text-xs">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-5 py-3.5">
+          <div className="flex items-center gap-2">
+            <FileText className="h-5 w-5 text-[#1E88E5]" />
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">รายละเอียดเอกสารใบลา</h3>
+              <p className="text-[11px] text-slate-500">{leave.emp_name}</p>
+            </div>
+          </div>
+          <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 cursor-pointer">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="p-5 space-y-4">
+          {/* Core Info */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <div className="text-[11px] text-slate-500">พนักงาน</div>
+              <div className="font-bold text-slate-900 mt-0.5">{leave.emp_name}</div>
+            </div>
+            <div>
+              <div className="text-[11px] text-slate-500">ประเภทการลา</div>
+              <div className="mt-0.5">
+                <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold ${
+                  leave.leave_type === 'sick'
+                    ? 'bg-rose-100 text-rose-800'
+                    : leave.leave_type === 'annual'
+                      ? 'bg-sky-100 text-sky-800'
+                      : 'bg-amber-100 text-amber-800'
+                }`}>
+                  {leave.leave_type === 'sick' ? <HeartPulse className="h-3 w-3" /> : <Calendar className="h-3 w-3" />}
+                  <span>{LEAVE_TYPE_LABELS[leave.leave_type] || leave.leave_type}</span>
+                </span>
+              </div>
+            </div>
+            <div>
+              <div className="text-[11px] text-slate-500">ช่วงวันที่ลา</div>
+              <div className="font-mono font-semibold text-slate-800 mt-0.5">{leave.start_date} – {leave.end_date}</div>
+            </div>
+            <div>
+              <div className="text-[11px] text-slate-500">จำนวน / สถานะ</div>
+              <div className="mt-0.5 flex items-center gap-1.5 flex-wrap">
+                <span className="font-bold text-slate-900">{leave.days} วัน</span>
+                <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                  meta.tone === 'emerald'
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : meta.tone === 'sky'
+                      ? 'bg-sky-100 text-sky-800'
+                      : meta.tone === 'rose'
+                        ? 'bg-rose-100 text-rose-800'
+                        : 'bg-amber-100 text-amber-800'
+                }`}>
+                  {meta.label}
+                </span>
+              </div>
+            </div>
+            <div className="col-span-2 sm:col-span-4 border-t border-slate-200 pt-2.5">
+              <div className="text-[11px] text-slate-500">เหตุผลการลา</div>
+              <div className="text-slate-800 mt-0.5">{leave.reason || '-'}</div>
+            </div>
+          </div>
+
+          {/* Attachment Proof */}
+          {leave.attachment_url && (
+            <div className="rounded-xl border border-slate-200 p-3.5 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-800">หลักฐาน / รูปภาพประกอบ</span>
+                <a href={leave.attachment_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[#1E88E5] font-semibold hover:underline">
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  <span>เปิดภาพเต็ม</span>
+                </a>
+              </div>
+              <img src={leave.attachment_url} alt="Leave proof" className="max-h-56 rounded-lg border border-slate-200 object-contain" />
+            </div>
+          )}
+
+          {/* Approval Timeline */}
+          <div className="rounded-xl border border-slate-200 p-3.5 space-y-2">
+            <div className="font-bold text-slate-800 border-b border-slate-100 pb-1.5">ประวัติการดำเนินการ (Approval Timeline)</div>
+            <div className="space-y-1.5 text-[11px]">
+              <div className="flex items-center justify-between text-slate-700">
+                <span className="inline-flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 text-slate-400" /> 1. พนักงานยื่นใบลา</span>
+                <span className="font-mono text-slate-500">{leave.created_at ? new Date(leave.created_at).toLocaleString('th-TH') : leave.start_date}</span>
+              </div>
+              <div className="flex items-center justify-between text-slate-700">
+                <span className="inline-flex items-center gap-1.5"><CheckCircle2 className={`h-3.5 w-3.5 ${leave.manager_approved_by ? 'text-sky-600' : 'text-slate-300'}`} /> 2. หัวหน้าอนุมัติ</span>
+                <span className="text-slate-500">{leave.manager_approved_by ? `${leave.manager_approved_by}` : 'รอดำเนินการ'}</span>
+              </div>
+              <div className="flex items-center justify-between text-slate-700">
+                <span className="inline-flex items-center gap-1.5">
+                  {leave.status === 'rejected' ? <XCircle className="h-3.5 w-3.5 text-rose-600" /> : <CheckCircle2 className={`h-3.5 w-3.5 ${leave.status === 'approved' ? 'text-emerald-600' : 'text-slate-300'}`} />}
+                  3. อนุมัติขั้นสุดท้าย (HR)
+                </span>
+                <span className="text-slate-500">
+                  {leave.status === 'approved' ? (leave.approved_by || leave.approver || 'อนุมัติแล้ว') : leave.status === 'rejected' ? (leave.reject_reason || 'ไม่อนุมัติ') : 'รอดำเนินการ'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Employee's Past Leave History */}
+          <div className="rounded-xl border border-slate-200 p-3.5 space-y-2">
+            <div className="font-bold text-slate-800 border-b border-slate-100 pb-1.5">ประวัติการลาย้อนหลังของ {leave.emp_name} ({empHistory.length})</div>
+            {empHistory.length === 0 ? (
+              <div className="text-center py-3 text-slate-400">ไม่มีประวัติการลาอื่น</div>
+            ) : (
+              <div className="divide-y divide-slate-100 max-h-40 overflow-y-auto">
+                {empHistory.map((h) => {
+                  const hMeta = LEAVE_STATUS_META[h.status] || { label: h.status }
+                  return (
+                    <div key={h.id} className="py-1.5 flex items-center justify-between gap-2 text-[11px]">
+                      <div>
+                        <span className="font-semibold text-slate-800">{LEAVE_TYPE_LABELS[h.leave_type] || h.leave_type}</span>
+                        <span className="font-mono text-slate-500 ml-2">{h.start_date} – {h.end_date} ({h.days} วัน)</span>
+                      </div>
+                      <span className="font-semibold text-slate-600">{hMeta.label}</span>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Footer Actions */}
+          <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
+            {leave.status === 'pending' && canApproveManager && (
+              <button type="button" onClick={() => { onAction?.(leave, 'manager_approved'); onClose?.() }} className="rounded-xl bg-sky-600 hover:bg-sky-700 px-3.5 py-2 font-semibold text-white cursor-pointer">
+                หัวหน้าอนุมัติ
+              </button>
+            )}
+            {(leave.status === 'pending' || leave.status === 'manager_approved') && canApproveFinal && (
+              <button type="button" onClick={() => { onAction?.(leave, 'approved'); onClose?.() }} className="rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 font-semibold text-white cursor-pointer">
+                อนุมัติขั้นสุดท้าย
+              </button>
+            )}
+            {(leave.status === 'pending' || leave.status === 'manager_approved') && (canApproveManager || canApproveFinal) && (
+              <button type="button" onClick={() => { onAction?.(leave, 'rejected'); onClose?.() }} className="rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 px-3.5 py-2 font-semibold cursor-pointer">
+                ปฏิเสธ
+              </button>
+            )}
+            <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 px-4 py-2 font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">
+              ปิด
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
