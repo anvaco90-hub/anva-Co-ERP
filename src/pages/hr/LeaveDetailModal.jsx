@@ -1,5 +1,6 @@
 import { LEAVE_TYPE_LABELS, LEAVE_STATUS_META, calculateLeaveBalances } from '../../lib/hrUtils'
-import { Calendar, CheckCircle2, Clock, ExternalLink, FileText, HeartPulse, X, XCircle } from 'lucide-react'
+import { formatThaiDate } from '../../lib/accounting'
+import { Calendar, CheckCircle2, Clock, ExternalLink, FileText, HeartPulse, User, X, XCircle } from 'lucide-react'
 
 export default function LeaveDetailModal({
   leave,
@@ -22,69 +23,118 @@ export default function LeaveDetailModal({
     empAllLeaves
   )
   const totalApprovedDays = balances.annual.used + balances.sick.used + balances.personal.used
+  const currentTypeBal = balances[leave.leave_type] || null
+  const leaveTypeLabel = LEAVE_TYPE_LABELS[leave.leave_type] || leave.leave_type
+  const statusPillCls =
+    meta.tone === 'emerald'
+      ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+      : meta.tone === 'sky'
+        ? 'bg-sky-100 text-sky-800 border-sky-200'
+        : meta.tone === 'rose'
+          ? 'bg-rose-100 text-rose-800 border-rose-200'
+          : 'bg-amber-100 text-amber-800 border-amber-200'
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
       <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl text-xs">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-5 py-3.5">
-          <div className="flex items-center gap-2">
-            <FileText className="h-5 w-5 text-[#1E88E5]" />
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 border border-sky-200 text-[#1E88E5]">
+              <FileText className="h-4 w-4" />
+            </span>
             <div>
               <h3 className="text-sm font-bold text-slate-900">รายละเอียดเอกสารใบลา</h3>
-              <p className="text-[11px] text-slate-500">{leave.emp_name}</p>
+              <p className="text-[11px] text-slate-500">
+                {leave.emp_name}
+                {employee?.emp_code ? ` · ${employee.emp_code}` : ''}
+                {employee?.department ? ` · ${employee.department}` : ''}
+              </p>
             </div>
           </div>
-          <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 cursor-pointer">
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${statusPillCls}`}>
+              {meta.label}
+            </span>
+            <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 cursor-pointer">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         <div className="p-5 space-y-4">
-          {/* Core Info */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div>
-              <div className="text-[11px] text-slate-500">พนักงาน</div>
-              <div className="font-bold text-slate-900 mt-0.5">{leave.emp_name}</div>
-            </div>
-            <div>
-              <div className="text-[11px] text-slate-500">ประเภทการลา</div>
-              <div className="mt-0.5">
-                <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold ${
-                  leave.leave_type === 'sick'
-                    ? 'bg-rose-100 text-rose-800'
-                    : leave.leave_type === 'annual'
-                      ? 'bg-sky-100 text-sky-800'
-                      : 'bg-amber-100 text-amber-800'
-                }`}>
-                  {leave.leave_type === 'sick' ? <HeartPulse className="h-3 w-3" /> : <Calendar className="h-3 w-3" />}
-                  <span>{LEAVE_TYPE_LABELS[leave.leave_type] || leave.leave_type}</span>
-                </span>
+          {/* Structured Leave Info */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
+                <div className="text-[11px] font-medium text-slate-500 flex items-center gap-1">
+                  <User className="h-3 w-3 text-slate-400" />
+                  <span>ชื่อพนักงาน</span>
+                </div>
+                <div className="mt-1 text-sm font-bold text-slate-900">{leave.emp_name}</div>
+                {(employee?.emp_code || employee?.position) && (
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    {[employee?.emp_code, employee?.department, employee?.position].filter(Boolean).join(' · ')}
+                  </div>
+                )}
               </div>
-            </div>
-            <div>
-              <div className="text-[11px] text-slate-500">ช่วงวันที่ลา</div>
-              <div className="font-mono font-semibold text-slate-800 mt-0.5">{leave.start_date} – {leave.end_date}</div>
-            </div>
-            <div>
-              <div className="text-[11px] text-slate-500">จำนวน / สถานะ</div>
-              <div className="mt-0.5 flex items-center gap-1.5 flex-wrap">
-                <span className="font-bold text-slate-900">{leave.days} วัน</span>
-                <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                  meta.tone === 'emerald'
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : meta.tone === 'sky'
-                      ? 'bg-sky-100 text-sky-800'
-                      : meta.tone === 'rose'
-                        ? 'bg-rose-100 text-rose-800'
+
+              <div className="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
+                <div className="text-[11px] font-medium text-slate-500">ประเภทการลา</div>
+                <div className="mt-1.5 flex items-center justify-between gap-2">
+                  <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
+                    leave.leave_type === 'sick'
+                      ? 'bg-rose-100 text-rose-800'
+                      : leave.leave_type === 'annual'
+                        ? 'bg-sky-100 text-sky-800'
                         : 'bg-amber-100 text-amber-800'
-                }`}>
-                  {meta.label}
-                </span>
+                  }`}>
+                    {leave.leave_type === 'sick' ? <HeartPulse className="h-3.5 w-3.5" /> : <Calendar className="h-3.5 w-3.5" />}
+                    <span>{leaveTypeLabel}</span>
+                  </span>
+                  <span className="text-base font-extrabold font-mono text-[#1E88E5]">
+                    {leave.days} วัน
+                  </span>
+                </div>
               </div>
             </div>
-            <div className="col-span-2 sm:col-span-4 border-t border-slate-200 pt-2.5">
-              <div className="text-[11px] text-slate-500">เหตุผลการลา</div>
-              <div className="text-slate-800 mt-0.5">{leave.reason || '-'}</div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="sm:col-span-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
+                <div className="text-[11px] font-medium text-slate-500">วันที่ลา – ถึงวันที่</div>
+                <div className="mt-1 text-xs sm:text-sm font-bold text-slate-900">
+                  {formatThaiDate(leave.start_date)} ถึง {formatThaiDate(leave.end_date)}
+                </div>
+                <div className="text-[10px] font-mono text-slate-400 mt-0.5">
+                  ({leave.start_date} – {leave.end_date} · รวม {leave.days} วัน)
+                </div>
+              </div>
+
+              <div className={`rounded-lg border px-3.5 py-2.5 ${
+                currentTypeBal && currentTypeBal.remaining <= 0
+                  ? 'border-rose-200 bg-rose-50/70'
+                  : 'border-emerald-200 bg-emerald-50/70'
+              }`}>
+                <div className="text-[11px] font-medium text-slate-600">จำนวนลาที่เหลือ ({leaveTypeLabel})</div>
+                {currentTypeBal ? (
+                  <>
+                    <div className={`mt-1 text-base font-extrabold font-mono ${
+                      currentTypeBal.remaining <= 0 ? 'text-rose-700' : 'text-emerald-700'
+                    }`}>
+                      {currentTypeBal.remaining} วัน
+                    </div>
+                    <div className="text-[10px] text-slate-500 mt-0.5">
+                      ใช้แล้ว {currentTypeBal.used} / โควตา {currentTypeBal.quota} วัน
+                    </div>
+                  </>
+                ) : (
+                  <div className="mt-1 text-sm font-bold text-slate-700">-</div>
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
+              <div className="text-[11px] font-medium text-slate-500">เหตุผลการลา</div>
+              <div className="text-slate-800 mt-0.5 leading-relaxed">{leave.reason || '-'}</div>
             </div>
           </div>
 
@@ -164,7 +214,7 @@ export default function LeaveDetailModal({
                       <div className="space-y-0.5">
                         <div className="flex items-center gap-2">
                           <span className="font-semibold text-slate-800">{LEAVE_TYPE_LABELS[h.leave_type] || h.leave_type}</span>
-                          <span className="font-mono text-slate-500">{h.start_date} – {h.end_date}</span>
+                          <span className="text-slate-500">{formatThaiDate(h.start_date)} – {formatThaiDate(h.end_date)}</span>
                           <span className="font-bold text-[#1E88E5]">({h.days} วัน)</span>
                         </div>
                         <div className="text-slate-500">เหตุผล: {h.reason || '-'}</div>
