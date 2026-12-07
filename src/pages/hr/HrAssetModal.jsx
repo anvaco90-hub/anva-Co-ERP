@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { uploadFile } from '../../lib/files'
+import CurrencyInput from '../../components/CurrencyInput'
 import { X, Save, Camera, Briefcase } from 'lucide-react'
 
 const ASSET_CATEGORIES = [
@@ -20,7 +21,7 @@ export default function HrAssetModal({ asset, employees = [], onClose, onSaved }
     serial_no: asset?.serial_no || '',
     assigned_to: asset?.assigned_to || '',
     purchase_date: asset?.purchase_date || new Date().toISOString().slice(0, 10),
-    purchase_cost: asset?.purchase_cost ?? 0,
+    purchase_cost: asset?.purchase_cost ?? '',
     status: asset?.status || 'in_use',
     image_url: asset?.image_url || '',
   })
@@ -189,12 +190,11 @@ export default function HrAssetModal({ asset, employees = [], onClose, onSaved }
             </div>
             <div>
               <label className="block font-semibold text-slate-700 mb-1">มูลค่าซื้อ (บาท)</label>
-              <input
-                type="number"
-                step="0.01"
+              <CurrencyInput
                 value={form.purchase_cost}
-                onChange={(e) => setForm({ ...form, purchase_cost: e.target.value })}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-right font-mono"
+                onChange={(val) => setForm({ ...form, purchase_cost: val })}
+                placeholder="ระบุมูลค่าซื้อ เช่น 35,000"
+                color="sky"
               />
             </div>
           </div>

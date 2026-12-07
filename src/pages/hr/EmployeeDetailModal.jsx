@@ -9,6 +9,7 @@ import {
   generateEmpCodeForDepartment,
 } from '../../lib/hrUtils'
 import SearchableSelect from '../../components/SearchableSelect'
+import CurrencyInput from '../../components/CurrencyInput'
 import { X, Save, Upload, FileText, Trash2, ExternalLink, UserCheck, Camera, User, Calendar, Building2 } from 'lucide-react'
 
 const DOC_TYPES = [
@@ -35,7 +36,7 @@ export default function EmployeeDetailModal({
     full_name: employee?.full_name || '',
     department: employee?.department || '',
     position: employee?.position || '',
-    salary: employee?.salary ?? 0,
+    salary: employee?.salary ?? '',
     phone: employee?.phone || '',
     email: employee?.email || '',
     start_date: employee?.start_date || new Date().toISOString().slice(0, 10),
@@ -43,9 +44,9 @@ export default function EmployeeDetailModal({
     avatar_url: employee?.avatar_url || '',
     bank_name: employee?.bank_name || '',
     bank_account_no: employee?.bank_account_no || '',
-    annual_leave_quota: employee?.annual_leave_quota ?? 6,
-    sick_leave_quota: employee?.sick_leave_quota ?? 30,
-    personal_leave_quota: employee?.personal_leave_quota ?? 3,
+    annual_leave_quota: employee?.annual_leave_quota ?? '',
+    sick_leave_quota: employee?.sick_leave_quota ?? '',
+    personal_leave_quota: employee?.personal_leave_quota ?? '',
     manager_id: employee?.manager_id || '',
   })
   const [saving, setSaving] = useState(false)
@@ -112,9 +113,9 @@ export default function EmployeeDetailModal({
         email: form.email.trim() || null,
         bank_name: form.bank_name.trim() || null,
         bank_account_no: form.bank_account_no.trim() || null,
-        annual_leave_quota: Number(form.annual_leave_quota ?? 6),
-        sick_leave_quota: Number(form.sick_leave_quota ?? 30),
-        personal_leave_quota: Number(form.personal_leave_quota ?? 3),
+        annual_leave_quota: form.annual_leave_quota === '' || form.annual_leave_quota === null ? 0 : Number(form.annual_leave_quota),
+        sick_leave_quota: form.sick_leave_quota === '' || form.sick_leave_quota === null ? 0 : Number(form.sick_leave_quota),
+        personal_leave_quota: form.personal_leave_quota === '' || form.personal_leave_quota === null ? 0 : Number(form.personal_leave_quota),
         manager_id: form.manager_id || null,
       }
 
@@ -289,13 +290,12 @@ export default function EmployeeDetailModal({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">เงินเดือนประจำ (บาท)</label>
-                <input
-                  type="number"
-                  step="0.01"
+                <CurrencyInput
                   disabled={!canEdit}
                   value={form.salary}
-                  onChange={(e) => setForm({ ...form, salary: e.target.value })}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-right font-mono"
+                  onChange={(val) => setForm({ ...form, salary: val })}
+                  placeholder="ระบุเงินเดือน เช่น 25,000"
+                  color="emerald"
                 />
               </div>
               <div>
@@ -391,9 +391,11 @@ export default function EmployeeDetailModal({
                     <input
                       type="number"
                       step="0.5"
+                      min="0"
                       disabled={!canEdit}
                       value={form.annual_leave_quota}
                       onChange={(e) => setForm({ ...form, annual_leave_quota: e.target.value })}
+                      placeholder="ระบุจำนวนวัน"
                       className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-right font-mono"
                     />
                     {bal && (
@@ -407,9 +409,11 @@ export default function EmployeeDetailModal({
                     <input
                       type="number"
                       step="0.5"
+                      min="0"
                       disabled={!canEdit}
                       value={form.sick_leave_quota}
                       onChange={(e) => setForm({ ...form, sick_leave_quota: e.target.value })}
+                      placeholder="ระบุจำนวนวัน"
                       className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-right font-mono"
                     />
                     {bal && (
@@ -423,9 +427,11 @@ export default function EmployeeDetailModal({
                     <input
                       type="number"
                       step="0.5"
+                      min="0"
                       disabled={!canEdit}
                       value={form.personal_leave_quota}
                       onChange={(e) => setForm({ ...form, personal_leave_quota: e.target.value })}
+                      placeholder="ระบุจำนวนวัน"
                       className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-right font-mono"
                     />
                     {bal && (

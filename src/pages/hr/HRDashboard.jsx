@@ -31,6 +31,7 @@ import LeaveDetailModal from './LeaveDetailModal'
 import AttendanceDetailModal from './AttendanceDetailModal'
 import Pagination from '../../components/Pagination'
 import SearchableSelect from '../../components/SearchableSelect'
+import CurrencyInput from '../../components/CurrencyInput'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import {
   createDefaultAccountingDateFilter,
@@ -134,7 +135,7 @@ export default function HRDashboard() {
     leave_type: 'annual',
     start_date: new Date().toISOString().slice(0, 10),
     end_date: new Date().toISOString().slice(0, 10),
-    days: 1,
+    days: '',
     reason: '',
     attachment_url: '',
   })
@@ -413,7 +414,7 @@ export default function HRDashboard() {
       leave_type: '',
       start_date: today,
       end_date: today,
-      days: 1,
+      days: '',
       reason: '',
       attachment_url: '',
     })
@@ -422,8 +423,12 @@ export default function HRDashboard() {
   }
 
   const handleLeaveDaysChange = (val) => {
-    const num = parseInt(val, 10)
-    const intDays = Number.isNaN(num) || num < 1 ? 1 : num
+    const cleaned = String(val || '').replace(/[^0-9]/g, '')
+    if (cleaned === '') {
+      setLeaveForm((f) => ({ ...f, days: '' }))
+      return
+    }
+    const intDays = Math.max(1, parseInt(cleaned, 10))
     setLeaveForm((f) => ({
       ...f,
       days: intDays,
@@ -433,7 +438,8 @@ export default function HRDashboard() {
 
   const handleLeaveStartChange = (val) => {
     setLeaveForm((f) => {
-      const intDays = Math.max(1, parseInt(f.days, 10) || 1)
+      const parsed = parseInt(f.days, 10)
+      const intDays = !Number.isNaN(parsed) && parsed >= 1 ? parsed : 1
       return {
         ...f,
         start_date: val,
@@ -472,11 +478,12 @@ export default function HRDashboard() {
     e.preventDefault()
     if (!leaveForm.emp_id) return alert('กรุณาเลือกพนักงาน')
     if (!leaveForm.leave_type) return alert('กรุณาเลือกประเภทการลา')
+    const intDays = parseInt(leaveForm.days, 10)
+    if (!intDays || intDays < 1) return alert('กรุณาระบุจำนวนวันลา')
     if (!leaveQuotaCheck.valid) return alert(leaveQuotaCheck.message)
     setLeaveSaving(true)
     try {
       const emp = employees.find((x) => x.id === leaveForm.emp_id)
-      const intDays = Math.max(1, parseInt(leaveForm.days, 10) || 1)
       const baseRow = {
         emp_id: leaveForm.emp_id,
         emp_name: emp?.full_name || '',
@@ -1663,21 +1670,21 @@ export default function HRDashboard() {
                             <td className="px-3 py-2 text-right font-mono">{baht(r.salary)}</td>
                             <td className="px-3 py-2 text-right font-mono text-purple-700">{baht(r.otAmount)}</td>
                             <td className="px-3 py-2 text-right">
-                              <input
-                                type="number"
-                                min="0"
-                                value={empExtras[r.emp.id]?.diligenceBonus ?? 0}
-                                onChange={(ev) => setEmpExtras((prev) => ({ ...prev, [r.emp.id]: { ...prev[r.emp.id], diligenceBonus: ev.target.value } }))}
-                                className="w-20 rounded-lg border border-slate-200 px-2 py-1 text-right font-mono"
+                              <CurrencyInput
+                                value={empExtras[r.emp.id]?.diligenceBonus ?? ''}
+                                onChange={(val) => setEmpExtras((prev) => ({ ...prev, [r.emp.id]: { ...prev[r.emp.id], diligenceBonus: val } }))}
+                                placeholder="0"
+                                color="sky"
+                                className="w-28"
                               />
                             </td>
                             <td className="px-3 py-2 text-right">
-                              <input
-                                type="number"
-                                min="0"
-                                value={empExtras[r.emp.id]?.commission ?? 0}
-                                onChange={(ev) => setEmpExtras((prev) => ({ ...prev, [r.emp.id]: { ...prev[r.emp.id], commission: ev.target.value } }))}
-                                className="w-20 rounded-lg border border-slate-200 px-2 py-1 text-right font-mono"
+                              <CurrencyInput
+                                value={empExtras[r.emp.id]?.commission ?? ''}
+                                onChange={(val) => setEmpExtras((prev) => ({ ...prev, [r.emp.id]: { ...prev[r.emp.id], commission: val } }))}
+                                placeholder="0"
+                                color="emerald"
+                                className="w-28"
                               />
                             </td>
                             <td className="px-3 py-2 text-right font-mono text-rose-700">-{baht(r.ssfEmp)}</td>
@@ -2048,8 +2055,16 @@ export default function HRDashboard() {
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">จำนวนวัน (จำนวนเต็ม)</label>
-                  <input type="number" step="1" min="1" value={leaveForm.days} onChange={(e) => handleLeaveDaysChange(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-right font-mono" />
+                  <label className="block font-semibold text-slate-700 mb-1">จำนวนวัน (จำนวนเต็ม) *</label>
+                  <input
+                    type="number"
+                    step="1"
+                    min="1"
+                    value={leaveForm.days}
+                    onChange={(e) => handleLeaveDaysChange(e.target.value)}
+                    placeholder="ระบุจำนวนวัน"
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-right font-mono"
+                  />
                 </div>
               </div>
               {leaveQuotaCheck.remaining !== null && (
@@ -2108,7 +2123,7 @@ export default function HRDashboard() {
               )}
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
                 <button type="button" onClick={() => setShowLeaveModal(false)} className="rounded-xl border border-slate-200 px-4 py-2 font-semibold text-slate-600 cursor-pointer">ยกเลิก</button>
-                <button type="submit" disabled={leaveSaving || !leaveQuotaCheck.valid} className="rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 font-semibold text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                <button type="submit" disabled={leaveSaving || !leaveForm.days || Number(leaveForm.days) < 1 || !leaveQuotaCheck.valid} className="rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 font-semibold text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
                   {leaveSaving ? 'กำลังส่ง...' : 'ส่งคำขอลา'}
                 </button>
               </div>

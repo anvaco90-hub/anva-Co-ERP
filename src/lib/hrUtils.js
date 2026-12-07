@@ -81,7 +81,8 @@ export function calculateLeaveBalances(employee, leaves = [], year) {
 }
 
 export function validateLeaveRequestQuota({ employee, leaves = [], leaveType, days, year }) {
-  const reqDays = Math.max(1, Math.round(Number(days) || 0))
+  const rawNum = Number(days)
+  const reqDays = Number.isFinite(rawNum) && rawNum > 0 ? Math.round(rawNum) : 0
   if (!employee || !leaveType) {
     return { valid: true, requestedDays: reqDays, remaining: null, quota: null, message: '' }
   }
@@ -89,6 +90,16 @@ export function validateLeaveRequestQuota({ employee, leaves = [], leaveType, da
   const bal = balances[leaveType]
   if (!bal) {
     return { valid: true, requestedDays: reqDays, remaining: null, quota: null, message: '' }
+  }
+  if (reqDays === 0) {
+    return {
+      valid: true,
+      requestedDays: 0,
+      remaining: bal.remaining,
+      quota: bal.quota,
+      used: bal.used,
+      message: '',
+    }
   }
   const exceeded = reqDays > bal.remaining
   return {
