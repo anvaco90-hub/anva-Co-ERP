@@ -116,6 +116,7 @@ export default function HRDashboard() {
   })
   // Per-employee bonus & commission overrides: { [empId]: { diligenceBonus: number, commission: number } }
   const [empExtras, setEmpExtras] = useState({})
+  const [payrollSubTab, setPayrollSubTab] = useState('run') // 'run' | 'history'
   const [payrollSaving, setPayrollSaving] = useState(false)
   const [payrollError, setPayrollError] = useState('')
   const [payrollSuccess, setPayrollSuccess] = useState('')
@@ -132,7 +133,6 @@ export default function HRDashboard() {
         supabase
           .from('expenses')
           .select('*')
-          .in('status', ['รอคืนเงินสำรองจ่าย', 'รอดำเนินการ'])
           .order('expense_date', { ascending: false })
           .limit(50)
           .then((r) => (r.error ? { data: [] } : r)),
@@ -143,7 +143,11 @@ export default function HRDashboard() {
       setLeaves(levRes.data || [])
       setAssets(astRes.data || [])
       setProjects(prjRes.data || [])
-      setPendingExpenses(expRes.data || [])
+      setPendingExpenses(
+        (expRes.data || []).filter((ex) =>
+          ['รอคืนเงินสำรองจ่าย', 'รอดำเนินการ', 'pending', 'รอชำระเงิน'].includes(ex.status)
+        )
+      )
 
       if (empList.length > 0) {
         const matched =
@@ -745,7 +749,12 @@ export default function HRDashboard() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredEmployees.map((emp) => (
-                  <tr key={emp.id} className="hover:bg-slate-50">
+                  <tr
+                    key={emp.id}
+                    onClick={() => setEditingEmp(emp)}
+                    className="hover:bg-sky-50/50 cursor-pointer transition"
+                    title="คลิกเพื่อดูข้อมูลพนักงานและเอกสาร"
+                  >
                     <td className="px-4 py-2.5 text-center">
                       {emp.avatar_url ? (
                         <img src={emp.avatar_url} alt={emp.full_name} className="h-9 w-9 rounded-lg object-cover border border-slate-200 mx-auto" />
@@ -769,7 +778,10 @@ export default function HRDashboard() {
                     <td className="px-4 py-3 text-center whitespace-nowrap">
                       <button
                         type="button"
-                        onClick={() => setEditingEmp(emp)}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setEditingEmp(emp)
+                        }}
                         className="inline-flex items-center gap-1 rounded-lg border border-slate-200 hover:border-[#1E88E5] px-2.5 py-1 font-semibold text-[#1E88E5] cursor-pointer"
                       >
                         <FileText className="h-3.5 w-3.5" />
@@ -835,7 +847,15 @@ export default function HRDashboard() {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {filteredAttendance.map((a) => (
-                    <tr key={a.id} className="hover:bg-slate-50">
+                    <tr
+                      key={a.id}
+                      onClick={() => {
+                        const emp = employees.find((x) => x.id === a.emp_id)
+                        if (emp) setEditingEmp(emp)
+                      }}
+                      className="hover:bg-sky-50/50 cursor-pointer transition"
+                      title="คลิกเพื่อดูข้อมูลพนักงาน"
+                    >
                       <td className="px-4 py-3 font-mono whitespace-nowrap">{a.work_date}</td>
                       <td className="px-4 py-3 font-semibold text-slate-900">{a.emp_name}</td>
                       <td className="px-4 py-3 font-mono whitespace-nowrap">
@@ -846,7 +866,7 @@ export default function HRDashboard() {
                       <td className="px-4 py-3 text-slate-500">{a.gps_location || '-'}</td>
                       <td className="px-4 py-3 text-center">
                         {a.photo_url ? (
-                          <a href={a.photo_url} target="_blank" rel="noreferrer" className="inline-block">
+                          <a href={a.photo_url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="inline-block">
                             <img src={a.photo_url} alt="Proof" className="h-7 w-7 rounded object-cover border border-slate-200 mx-auto" />
                           </a>
                         ) : (
@@ -911,7 +931,15 @@ export default function HRDashboard() {
                 {leaves.map((l) => {
                   const meta = LEAVE_STATUS_META[l.status] || { label: l.status, tone: 'slate' }
                   return (
-                    <tr key={l.id} className="hover:bg-slate-50">
+                    <tr
+                      key={l.id}
+                      onClick={() => {
+                        const emp = employees.find((x) => x.id === l.emp_id)
+                        if (emp) setEditingEmp(emp)
+                      }}
+                      className="hover:bg-sky-50/50 cursor-pointer transition"
+                      title="คลิกเพื่อดูข้อมูลพนักงาน"
+                    >
                       <td className="px-4 py-3 font-semibold text-slate-900">{l.emp_name}</td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${
@@ -930,7 +958,7 @@ export default function HRDashboard() {
                       <td className="px-4 py-3 text-slate-500">{l.reason}</td>
                       <td className="px-4 py-3 text-center">
                         {l.attachment_url ? (
-                          <a href={l.attachment_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[#1E88E5] hover:underline font-semibold">
+                          <a href={l.attachment_url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 text-[#1E88E5] hover:underline font-semibold">
                             <img src={l.attachment_url} alt="Leave attachment" className="h-7 w-7 rounded object-cover border border-slate-200" />
                           </a>
                         ) : (
@@ -951,7 +979,7 @@ export default function HRDashboard() {
                         </span>
                       </td>
                       {roleView !== 'employee' && (
-                        <td className="px-4 py-3 text-right whitespace-nowrap space-x-1">
+                        <td className="px-4 py-3 text-right whitespace-nowrap space-x-1" onClick={(e) => e.stopPropagation()}>
                           {l.status === 'pending' && (
                             <button
                               type="button"
@@ -1106,34 +1134,55 @@ export default function HRDashboard() {
         </div>
       )}
 
-      {/* TAB 5: Payroll (Salary + OT + Bonus + Commission + SSF + Tax -> Payslip PDF & Bank CSV) */}
+      {/* TAB 5: Payroll (Simplified 2-SubTab Layout) */}
       {activeTab === 'payroll' && roleView === 'admin_hr' && (
         <div className="space-y-4">
-          <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-            <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <DollarSign className="h-4 w-4 text-[#1E88E5]" />
-                  <span>ประมวลผลเงินเดือน (เงินเดือน + OT + เบี้ยขยัน + ค่าคอมมิชชั่น - SSF - ภาษี)</span>
-                </h3>
-              </div>
-              <div className="text-xs font-mono font-bold text-emerald-700">ยอดโอนสุทธิ: {baht(previewTotal)} บาท</div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 text-xs shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setPayrollSubTab('run')}
+                className={`rounded-lg px-4 py-1.5 font-semibold cursor-pointer transition ${
+                  payrollSubTab === 'run' ? 'bg-[#1E88E5] text-white' : 'text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                1. ทำรอบจ่ายเงินเดือนใหม่
+              </button>
+              <button
+                type="button"
+                onClick={() => setPayrollSubTab('history')}
+                className={`rounded-lg px-4 py-1.5 font-semibold cursor-pointer transition ${
+                  payrollSubTab === 'history' ? 'bg-[#1E88E5] text-white' : 'text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                2. ประวัติจ่าย &amp; สลิป PDF ({payrollHistory.length})
+              </button>
             </div>
 
-            <form onSubmit={handlePostPayroll} className="p-4 space-y-5 text-xs">
-              {payrollError && <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700">{payrollError}</div>}
-              {payrollSuccess && <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-700">{payrollSuccess}</div>}
+            {payrollSubTab === 'history' && (
+              <button
+                type="button"
+                onClick={handleExportBankFile}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5 text-[#1E88E5]" />
+                <span>ส่งออกไฟล์โอนธนาคาร (CSV)</span>
+              </button>
+            )}
+          </div>
 
-              {/* Step 1: Period & Employee Selection */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-4">
-                <div className="font-bold text-slate-800 border-b border-slate-200 pb-2">
-                  ขั้นตอนที่ 1: กำหนดรอบจ่ายและเลือกพนักงาน
+          {payrollSubTab === 'run' ? (
+            <form onSubmit={handlePostPayroll} className="space-y-4 text-xs">
+              {payrollError && <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-rose-700 font-semibold">{payrollError}</div>}
+              {payrollSuccess && <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-emerald-700 font-semibold">{payrollSuccess}</div>}
+
+              {/* Step 1: Period */}
+              <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                  <span className="font-bold text-slate-900 text-sm">ขั้นที่ 1: กำหนดงวดและวันที่จ่าย</span>
+                  <span className="text-[11px] text-slate-400">ระบบคำนวณ OT, ประกันสังคม 5% และภาษี ภ.ง.ด.1 ให้อัตโนมัติ</span>
                 </div>
                 <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">รหัสรอบจ่าย</label>
-                    <input type="text" placeholder="PAY-202612" value={payrollForm.runCode} onChange={(e) => setPayrollForm({ ...payrollForm, runCode: e.target.value })} className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono" />
-                  </div>
                   <div>
                     <label className="block font-semibold text-slate-700 mb-1">ต้นงวด *</label>
                     <input type="date" required value={payrollForm.payPeriodStart} onChange={(e) => setPayrollForm({ ...payrollForm, payPeriodStart: e.target.value })} className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5" />
@@ -1147,151 +1196,160 @@ export default function HRDashboard() {
                     <input type="date" required value={payrollForm.payDate} onChange={(e) => setPayrollForm({ ...payrollForm, payDate: e.target.value })} className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5" />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">โครงการ (ถ้ามี)</label>
-                    <select value={payrollForm.projectId} onChange={(e) => setPayrollForm({ ...payrollForm, projectId: e.target.value })} className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5">
-                      <option value="">-- สำนักงานใหญ่ --</option>
-                      {projects.map((p) => <option key={p.id} value={p.id}>{p.project_code} · {p.project_name}</option>)}
-                    </select>
+                    <label className="block font-semibold text-slate-700 mb-1">รหัสรอบ (อัตโนมัติได้)</label>
+                    <input type="text" placeholder="PAY-202612" value={payrollForm.runCode} onChange={(e) => setPayrollForm({ ...payrollForm, runCode: e.target.value })} className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono" />
                   </div>
                   <div>
                     <label className="block font-semibold text-slate-700 mb-1">ภาษี ภ.ง.ด.1 (%)</label>
                     <input type="number" step="0.5" min="0" value={payrollForm.whtPct} onChange={(e) => setPayrollForm({ ...payrollForm, whtPct: e.target.value })} className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-right font-mono" />
                   </div>
-                </div>
-
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-slate-700">เลือกพนักงาน ({payrollForm.selectedEmpIds.length}/{employees.length} คน)</span>
-                    <button type="button" onClick={selectAllEmps} className="text-[#1E88E5] font-semibold hover:underline cursor-pointer">
-                      {payrollForm.selectedEmpIds.length === employees.length ? 'ยกเลิกทั้งหมด' : 'เลือกทุกคน'}
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-                    {employees.map((e) => {
-                      const checked = payrollForm.selectedEmpIds.includes(e.id)
-                      return (
-                        <label key={e.id} className={`flex items-center gap-2 rounded-xl border bg-white px-3 py-2 cursor-pointer transition ${checked ? 'border-[#1E88E5] bg-sky-50 ring-1 ring-[#1E88E5]/30' : 'border-slate-200 hover:bg-slate-50'}`}>
-                          <input type="checkbox" checked={checked} onChange={() => toggleEmp(e.id)} />
-                          <div className="min-w-0">
-                            <div className="font-semibold text-slate-900 truncate">{e.full_name}</div>
-                            <div className="text-[11px] text-slate-400 font-mono">{baht(e.salary)} บ.</div>
-                          </div>
-                        </label>
-                      )
-                    })}
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">ลงต้นทุนโครงการ</label>
+                    <select value={payrollForm.projectId} onChange={(e) => setPayrollForm({ ...payrollForm, projectId: e.target.value })} className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5">
+                      <option value="">สำนักงานใหญ่</option>
+                      {projects.map((p) => <option key={p.id} value={p.id}>{p.project_code} · {p.project_name}</option>)}
+                    </select>
                   </div>
                 </div>
               </div>
 
-              {/* Step 2: Calculation Preview */}
-
-              {payrollPreviewRows.length > 0 && (
-                <div className="overflow-x-auto rounded-xl border border-slate-200">
-                  <table className="w-full table-auto text-left text-xs">
-                    <thead className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-700 whitespace-nowrap">
-                      <tr>
-                        <th className="px-3 py-2">พนักงาน</th>
-                        <th className="px-3 py-2 text-right">เงินเดือน</th>
-                        <th className="px-3 py-2 text-right">OT</th>
-                        <th className="px-3 py-2 text-right">เบี้ยขยัน</th>
-                        <th className="px-3 py-2 text-right">คอมมิชชั่น</th>
-                        <th className="px-3 py-2 text-right">ประกันสังคม</th>
-                        <th className="px-3 py-2 text-right">ภาษี</th>
-                        <th className="px-3 py-2 text-right">สุทธิ</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {payrollPreviewRows.map((r) => (
-                        <tr key={r.emp.id}>
-                          <td className="px-3 py-2 font-semibold">{r.emp.full_name}</td>
-                          <td className="px-3 py-2 text-right font-mono">{baht(r.salary)}</td>
-                          <td className="px-3 py-2 text-right font-mono text-purple-700">{baht(r.otAmount)}</td>
-                          <td className="px-3 py-2 text-right">
-                            <input
-                              type="number"
-                              min="0"
-                              value={empExtras[r.emp.id]?.diligenceBonus ?? 0}
-                              onChange={(ev) => setEmpExtras((prev) => ({ ...prev, [r.emp.id]: { ...prev[r.emp.id], diligenceBonus: ev.target.value } }))}
-                              className="w-20 rounded border border-slate-200 px-1.5 py-0.5 text-right font-mono"
-                            />
-                          </td>
-                          <td className="px-3 py-2 text-right">
-                            <input
-                              type="number"
-                              min="0"
-                              value={empExtras[r.emp.id]?.commission ?? 0}
-                              onChange={(ev) => setEmpExtras((prev) => ({ ...prev, [r.emp.id]: { ...prev[r.emp.id], commission: ev.target.value } }))}
-                              className="w-20 rounded border border-slate-200 px-1.5 py-0.5 text-right font-mono"
-                            />
-                          </td>
-                          <td className="px-3 py-2 text-right font-mono text-rose-700">-{baht(r.ssfEmp)}</td>
-                          <td className="px-3 py-2 text-right font-mono text-rose-700">-{baht(r.whtAmount)}</td>
-                          <td className="px-3 py-2 text-right font-mono font-bold text-emerald-700">{baht(r.netPay)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+              {/* Step 2: Select Employees */}
+              <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                  <span className="font-bold text-slate-900 text-sm">
+                    ขั้นที่ 2: เลือกพนักงานที่จะจ่าย ({payrollForm.selectedEmpIds.length}/{employees.length} คน)
+                  </span>
+                  <button type="button" onClick={selectAllEmps} className="text-[#1E88E5] font-semibold hover:underline cursor-pointer">
+                    {payrollForm.selectedEmpIds.length === employees.length ? 'ยกเลิกทั้งหมด' : 'เลือกทุกคน'}
+                  </button>
                 </div>
-              )}
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                  {employees.map((e) => {
+                    const checked = payrollForm.selectedEmpIds.includes(e.id)
+                    return (
+                      <label key={e.id} className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 cursor-pointer transition ${checked ? 'border-[#1E88E5] bg-sky-50 ring-1 ring-[#1E88E5]/30' : 'border-slate-200 hover:bg-slate-50'}`}>
+                        <input type="checkbox" checked={checked} onChange={() => toggleEmp(e.id)} />
+                        <div className="min-w-0">
+                          <div className="font-semibold text-slate-900 truncate">{e.full_name}</div>
+                          <div className="text-[11px] text-slate-400 font-mono">{baht(e.salary)} บ.</div>
+                        </div>
+                      </label>
+                    )
+                  })}
+                </div>
+              </div>
 
-              <div className="flex justify-end">
-                <button type="submit" disabled={payrollSaving} className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 font-semibold text-white cursor-pointer disabled:opacity-60">
-                  <CheckCircle2 className="h-4 w-4" />
-                  <span>{payrollSaving ? 'กำลังบันทึก...' : 'บันทึกจ่ายเงินเดือน & ลงบัญชี GL'}</span>
-                </button>
+              {/* Step 3: Calculation & Submit */}
+              <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+                <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-slate-900 text-sm">ขั้นที่ 3: ตรวจสอบยอดและยืนยันจ่ายเงินเดือน</span>
+                  <span className="text-sm font-mono font-bold text-emerald-700">ยอดโอนสุทธิรวม: {baht(previewTotal)} บาท</span>
+                </div>
+                {payrollPreviewRows.length === 0 ? (
+                  <div className="p-8 text-center text-slate-400">กรุณาติ๊กเลือกพนักงานในขั้นที่ 2 เพื่อดูรายละเอียดการคำนวณ</div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full table-auto text-left text-xs">
+                      <thead className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-700 whitespace-nowrap">
+                        <tr>
+                          <th className="px-3 py-2.5">พนักงาน</th>
+                          <th className="px-3 py-2.5 text-right">เงินเดือน</th>
+                          <th className="px-3 py-2.5 text-right">OT</th>
+                          <th className="px-3 py-2.5 text-right">เบี้ยขยัน</th>
+                          <th className="px-3 py-2.5 text-right">คอมมิชชั่น</th>
+                          <th className="px-3 py-2.5 text-right">ประกันสังคม</th>
+                          <th className="px-3 py-2.5 text-right">ภาษี</th>
+                          <th className="px-3 py-2.5 text-right">โอนสุทธิ</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {payrollPreviewRows.map((r) => (
+                          <tr key={r.emp.id} className="hover:bg-slate-50">
+                            <td className="px-3 py-2 font-semibold text-slate-900">{r.emp.full_name}</td>
+                            <td className="px-3 py-2 text-right font-mono">{baht(r.salary)}</td>
+                            <td className="px-3 py-2 text-right font-mono text-purple-700">{baht(r.otAmount)}</td>
+                            <td className="px-3 py-2 text-right">
+                              <input
+                                type="number"
+                                min="0"
+                                value={empExtras[r.emp.id]?.diligenceBonus ?? 0}
+                                onChange={(ev) => setEmpExtras((prev) => ({ ...prev, [r.emp.id]: { ...prev[r.emp.id], diligenceBonus: ev.target.value } }))}
+                                className="w-20 rounded-lg border border-slate-200 px-2 py-1 text-right font-mono"
+                              />
+                            </td>
+                            <td className="px-3 py-2 text-right">
+                              <input
+                                type="number"
+                                min="0"
+                                value={empExtras[r.emp.id]?.commission ?? 0}
+                                onChange={(ev) => setEmpExtras((prev) => ({ ...prev, [r.emp.id]: { ...prev[r.emp.id], commission: ev.target.value } }))}
+                                className="w-20 rounded-lg border border-slate-200 px-2 py-1 text-right font-mono"
+                              />
+                            </td>
+                            <td className="px-3 py-2 text-right font-mono text-rose-700">-{baht(r.ssfEmp)}</td>
+                            <td className="px-3 py-2 text-right font-mono text-rose-700">-{baht(r.whtAmount)}</td>
+                            <td className="px-3 py-2 text-right font-mono font-bold text-emerald-700">{baht(r.netPay)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                <div className="p-4 border-t border-slate-100 bg-slate-50/60 flex justify-end">
+                  <button type="submit" disabled={payrollSaving || payrollPreviewRows.length === 0} className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-5 py-2 font-semibold text-white cursor-pointer disabled:opacity-50">
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span>{payrollSaving ? 'กำลังบันทึก...' : 'ยืนยันจ่ายเงินเดือน & ลงบัญชี GL'}</span>
+                  </button>
+                </div>
               </div>
             </form>
-          </div>
-
-          {/* Payroll History + Payslip PDF + Bank Export */}
-          <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-            <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-slate-900">ประวัติการจ่ายเงินเดือน &amp; ออกสลิป PDF / ส่งธนาคาร ({payrollHistory.length})</h3>
-              <button
-                type="button"
-                onClick={handleExportBankFile}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 cursor-pointer"
-              >
-                <Download className="h-3.5 w-3.5 text-[#1E88E5]" />
-                <span>ส่งออกไฟล์โอนธนาคาร (CSV)</span>
-              </button>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full table-auto text-left text-xs text-slate-600">
-                <thead className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-700 whitespace-nowrap">
-                  <tr>
-                    <th className="px-3 py-2.5">รอบจ่าย</th>
-                    <th className="px-3 py-2.5">วันที่จ่าย</th>
-                    <th className="px-3 py-2.5">พนักงาน</th>
-                    <th className="px-3 py-2.5 text-right">เงินเดือน+OT+อื่นๆ</th>
-                    <th className="px-3 py-2.5 text-right">สุทธิ</th>
-                    <th className="px-3 py-2.5 text-center">สลิปเงินเดือน</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {payrollHistory.map((p) => (
-                    <tr key={p.id} className="hover:bg-slate-50">
-                      <td className="px-3 py-2 font-mono font-bold text-[#1E88E5] whitespace-nowrap">{p.run_code}</td>
-                      <td className="px-3 py-2 font-mono whitespace-nowrap">{p.pay_date}</td>
-                      <td className="px-3 py-2 font-semibold text-slate-900">{p.emp_name}</td>
-                      <td className="px-3 py-2 text-right font-mono whitespace-nowrap">{baht(p.gross_pay)}</td>
-                      <td className="px-3 py-2 text-right font-mono font-bold text-emerald-700 whitespace-nowrap">{baht(p.net_pay)}</td>
-                      <td className="px-3 py-2 text-center whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => setPayslipEntry(p)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 hover:border-[#1E88E5] px-2.5 py-1 text-[11px] font-semibold text-[#1E88E5] cursor-pointer"
-                        >
-                          <Printer className="h-3 w-3" />
-                          <span>สลิป PDF</span>
-                        </button>
-                      </td>
+          ) : (
+            <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full table-auto text-left text-xs text-slate-600">
+                  <thead className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-700 whitespace-nowrap">
+                    <tr>
+                      <th className="px-4 py-3">รอบจ่าย</th>
+                      <th className="px-4 py-3">วันที่จ่าย</th>
+                      <th className="px-4 py-3">พนักงาน</th>
+                      <th className="px-4 py-3 text-right">รายได้รวม</th>
+                      <th className="px-4 py-3 text-right">โอนสุทธิ</th>
+                      <th className="px-4 py-3 text-center">สลิปเงินเดือน</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {payrollHistory.map((p) => (
+                      <tr
+                        key={p.id}
+                        onClick={() => setPayslipEntry(p)}
+                        className="hover:bg-sky-50/50 cursor-pointer transition"
+                        title="คลิกเพื่อดูและพิมพ์สลิปเงินเดือน PDF"
+                      >
+                        <td className="px-4 py-3 font-mono font-bold text-[#1E88E5] whitespace-nowrap">{p.run_code}</td>
+                        <td className="px-4 py-3 font-mono whitespace-nowrap">{p.pay_date}</td>
+                        <td className="px-4 py-3 font-semibold text-slate-900">{p.emp_name}</td>
+                        <td className="px-4 py-3 text-right font-mono whitespace-nowrap">{baht(p.gross_pay)}</td>
+                        <td className="px-4 py-3 text-right font-mono font-bold text-emerald-700 whitespace-nowrap">{baht(p.net_pay)}</td>
+                        <td className="px-4 py-3 text-center whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setPayslipEntry(p)
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 hover:border-[#1E88E5] px-2.5 py-1 text-[11px] font-semibold text-[#1E88E5] cursor-pointer"
+                          >
+                            <Printer className="h-3 w-3" />
+                            <span>สลิป PDF</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
 
@@ -1360,7 +1418,12 @@ export default function HRDashboard() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredAssets.map((ast) => (
-                  <tr key={ast.id} className="hover:bg-slate-50">
+                  <tr
+                    key={ast.id}
+                    onClick={() => roleView === 'admin_hr' && setEditingAsset(ast)}
+                    className={`hover:bg-sky-50/50 transition ${roleView === 'admin_hr' ? 'cursor-pointer' : ''}`}
+                    title={roleView === 'admin_hr' ? 'คลิกเพื่อแก้ไขข้อมูลทรัพย์สิน' : undefined}
+                  >
                     <td className="px-4 py-2.5 text-center">
                       {ast.image_url ? (
                         <img src={ast.image_url} alt={ast.asset_name} className="h-9 w-9 rounded-lg object-cover border border-slate-200 mx-auto" />
