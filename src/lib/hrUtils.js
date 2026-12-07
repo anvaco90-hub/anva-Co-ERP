@@ -219,3 +219,91 @@ export function buildPayrollBankCsvRows(payrollRows = [], employees = []) {
     }
   })
 }
+
+const BLOCKING_LEAVE_STATUSES = new Set(['pending', 'manager_approved', 'approved'])
+
+/**
+ * ตรวจสอบว่าช่วงวันลาทับซ้อนกับคำขอลาเดิมที่รออนุมัติหรืออนุมัติแล้วหรือไม่
+ */
+export function findOverlappingLeave({
+  empId,
+  startDate,
+  endDate,
+  leaves = [],
+  excludeLeaveId = null,
+}) {
+  if (!empId || !startDate || !endDate) {
+    return { hasOverlap: false, conflict: null, message: '' }
+  }
+  const conflict = (leaves || []).find((l) => {
+    if (!l || l.emp_id !== empId) return false
+    if (excludeLeaveId && l.id === excludeLeaveId) return false
+    if (!BLOCKING_LEAVE_STATUSES.has(l.status)) return false
+    const lStart = String(l.start_date || '')
+    const lEnd = String(l.end_date || l.start_date || '')
+    if (!lStart || !lEnd) return false
+    return lStart <= endDate && lEnd >= startDate
+  })
+
+  if (!conflict) {
+    return { hasOverlap: false, conflict: null, message: '' }
+  }
+
+  const typeLabel = LEAVE_TYPE_LABELS[conflict.leave_type] || conflict.leave_type || 'ลา'
+  const statusLabel = LEAVE_STATUS_META[conflict.status]?.label || conflict.status
+  return {
+    hasOverlap: true,
+    conflict,
+    message: `มีรายการลาที่ทับซ้อนในช่วงวันที่นี้แล้ว (${conflict.start_date} ถึง ${conflict.end_date} · ${typeLabel} · ${statusLabel})`,
+  }
+}
+
+/**
+ * ตรวจสอบว่ามีพนักงานที่ถูกจ่ายเงินเดือนในงวดวันที่ทับซ้อนกันแล้วหรือไม่
+ */
+export function findDuplicatePayrollEmployees({
+  selectedEmployees = [],
+  payrollHistory = [],
+  payPeriodStart,
+  payPeriodEnd,
+}) {
+  if (!payPeriodStart || !payPeriodEnd || !selectedEmployees.length) {
+    return { hasDuplicates: false, duplicates: [], message: '' }
+  }
+
+  const activeEntries = (payrollHistory || []).filter((p) => p && p.status !== 'cancelled')
+  const duplicates = []
+
+  for (const emp of selectedEmployees) {
+    if (!emp?.id) continue
+    const match = activeEntries.find((p) => {
+      if (p.emp_id !== emp.id) return false
+      if (p.pay_period_start && p.pay_period_end) {
+        return p.pay_period_start <= payPeriodEnd && p.pay_period_end >= payPeriodStart
+      }
+      const payMonth = String(p.pay_date || '').slice(0, 7)
+      return payMonth && (payMonth === payPeriodStart.slice(0, 7) || payMonth === payPeriodEnd.slice(0, 7))
+    })
+    if (match) {
+      duplicates.push({
+        empId: emp.id,
+        empName: emp.full_name || match.emp_name || '',
+        runCode: match.run_code || '',
+        payPeriodStart: match.pay_period_start || '',
+        payPeriodEnd: match.pay_period_end || '',
+        status: match.status || '',
+      })
+    }
+  }
+
+  if (duplicates.length === 0) {
+    return { hasDuplicates: false, duplicates: [], message: '' }
+  }
+
+  const names = duplicates.map((d) => `${d.empName} (${d.runCode})`).join(', ')
+  return {
+    hasDuplicates: true,
+    duplicates,
+    message: `พบพนักงานที่บันทึกจ่ายเงินเดือนในงวดที่ทับซ้อนแล้ว: ${names}`,
+  }
+}

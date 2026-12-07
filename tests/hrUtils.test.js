@@ -8,6 +8,8 @@ import {
   getActiveEmployees,
   generateEmpCodeForDepartment,
   validateLeaveRequestQuota,
+  findOverlappingLeave,
+  findDuplicatePayrollEmployees,
 } from '../src/lib/hrUtils.js'
 import { computePayrollPlan } from '../src/lib/payrollAccounting.js'
 
@@ -129,4 +131,48 @@ test('validateLeaveRequestQuota blocks leave requests exceeding remaining balanc
   const over = validateLeaveRequestQuota({ employee: emp, leaves, leaveType: 'annual', days: 3, year: 2026 })
   assert.equal(over.valid, false)
   assert.match(over.message, /เกินสิทธิ์/)
+})
+
+test('findOverlappingLeave detects overlapping active/pending leaves and ignores rejected', () => {
+  const leaves = [
+    { id: 'l1', emp_id: 'e1', leave_type: 'annual', start_date: '2026-12-10', end_date: '2026-12-12', status: 'approved' },
+    { id: 'l2', emp_id: 'e1', leave_type: 'sick', start_date: '2026-12-15', end_date: '2026-12-15', status: 'rejected' },
+  ]
+  const overlap = findOverlappingLeave({ empId: 'e1', startDate: '2026-12-11', endDate: '2026-12-13', leaves })
+  assert.equal(overlap.hasOverlap, true)
+  assert.equal(overlap.conflict.id, 'l1')
+
+  const okRejected = findOverlappingLeave({ empId: 'e1', startDate: '2026-12-15', endDate: '2026-12-15', leaves })
+  assert.equal(okRejected.hasOverlap, false)
+
+  const okOther = findOverlappingLeave({ empId: 'e1', startDate: '2026-12-13', endDate: '2026-12-14', leaves })
+  assert.equal(okOther.hasOverlap, false)
+})
+
+test('findDuplicatePayrollEmployees detects employees already paid in overlapping period and ignores cancelled', () => {
+  const selectedEmployees = [
+    { id: 'e1', full_name: 'สมชาย' },
+    { id: 'e2', full_name: 'มานี' },
+  ]
+  const payrollHistory = [
+    { emp_id: 'e1', emp_name: 'สมชาย', run_code: 'PAY-202612', pay_period_start: '2026-12-01', pay_period_end: '2026-12-31', status: 'paid' },
+    { emp_id: 'e2', emp_name: 'มานี', run_code: 'PAY-202612-OLD', pay_period_start: '2026-12-01', pay_period_end: '2026-12-31', status: 'cancelled' },
+  ]
+  const dup = findDuplicatePayrollEmployees({
+    selectedEmployees,
+    payrollHistory,
+    payPeriodStart: '2026-12-01',
+    payPeriodEnd: '2026-12-31',
+  })
+  assert.equal(dup.hasDuplicates, true)
+  assert.equal(dup.duplicates.length, 1)
+  assert.equal(dup.duplicates[0].empId, 'e1')
+
+  const okNextMonth = findDuplicatePayrollEmployees({
+    selectedEmployees,
+    payrollHistory,
+    payPeriodStart: '2027-01-01',
+    payPeriodEnd: '2027-01-31',
+  })
+  assert.equal(okNextMonth.hasDuplicates, false)
 })
