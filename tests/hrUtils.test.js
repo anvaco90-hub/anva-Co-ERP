@@ -14,6 +14,7 @@ import {
   findInactiveEmployeesWithHeldAssets,
   getTodayAttendanceStatus,
   findPendingCheckouts,
+  computeAbsentDeduction,
 } from '../src/lib/hrUtils.js'
 import { computePayrollPlan } from '../src/lib/payrollAccounting.js'
 
@@ -222,4 +223,23 @@ test('getTodayAttendanceStatus & findPendingCheckouts detect duplicate check-in 
   const pending = findPendingCheckouts(att)
   assert.equal(pending.length, 1)
   assert.equal(pending[0].id, 'a1')
+})
+
+test('computeAbsentDeduction counts absent days in period and calculates daily deduction', () => {
+  const emp = { id: 'e1', salary: 26000 }
+  const att = [
+    { emp_id: 'e1', work_date: '2026-12-03', status: 'absent' },
+    { emp_id: 'e1', work_date: '2026-12-10', status: 'absent' },
+    { emp_id: 'e1', work_date: '2026-11-28', status: 'absent' },
+    { emp_id: 'e1', work_date: '2026-12-04', status: 'present' },
+  ]
+  const res = computeAbsentDeduction({
+    employee: emp,
+    attendance: att,
+    payPeriodStart: '2026-12-01',
+    payPeriodEnd: '2026-12-31',
+  })
+  assert.equal(res.absentDays, 2)
+  assert.equal(res.dailyRate, 1000)
+  assert.equal(res.deductionAmount, 2000)
 })

@@ -376,3 +376,30 @@ export function findPendingCheckouts(attendance = []) {
     (a) => a && a.status !== 'absent' && Boolean(a.check_in_at) && !a.check_out_at
   )
 }
+
+/**
+ * คำนวณยอดหักขาดงานอัตโนมัติจากบันทึก attendance ที่ status = 'absent' ในงวดเงินเดือน
+ */
+export function computeAbsentDeduction({
+  employee,
+  attendance = [],
+  payPeriodStart,
+  payPeriodEnd,
+  workingDaysPerMonth = 26,
+}) {
+  if (!employee?.id) return { absentDays: 0, dailyRate: 0, deductionAmount: 0 }
+  const salary = Number(employee.salary || 0)
+  const dailyRate = workingDaysPerMonth > 0 ? round2(salary / workingDaysPerMonth) : 0
+
+  const absentDays = (attendance || []).filter(
+    (a) =>
+      a &&
+      a.emp_id === employee.id &&
+      a.status === 'absent' &&
+      (!payPeriodStart || String(a.work_date || '') >= payPeriodStart) &&
+      (!payPeriodEnd || String(a.work_date || '') <= payPeriodEnd)
+  ).length
+
+  const deductionAmount = Math.min(salary, round2(absentDays * dailyRate))
+  return { absentDays, dailyRate, deductionAmount }
+}
