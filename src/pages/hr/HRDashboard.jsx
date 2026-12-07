@@ -24,6 +24,7 @@ import {
   buildPayrollBankCsvRows,
   findOverlappingLeave,
   findDuplicatePayrollEmployees,
+  findInactiveEmployeesWithHeldAssets,
 } from '../../lib/hrUtils'
 import EmployeeDetailModal from './EmployeeDetailModal'
 import AttendanceCheckInModal from './AttendanceCheckInModal'
@@ -257,6 +258,14 @@ export default function HRDashboard() {
   const filteredEmployees = useMemo(
     () => filterEmployees(employees, empSearch, empDept),
     [employees, empSearch, empDept]
+  )
+  const inactiveAssetAlerts = useMemo(
+    () => findInactiveEmployeesWithHeldAssets(employees, assets),
+    [employees, assets]
+  )
+  const inactiveHeldAssetMap = useMemo(
+    () => new Map(inactiveAssetAlerts.map((item) => [item.employee.id, item.heldAssets.length])),
+    [inactiveAssetAlerts]
   )
 
   const filteredAttendance = useMemo(() => {
@@ -1048,6 +1057,28 @@ export default function HRDashboard() {
               )}
             </div>
           </div>
+          {inactiveAssetAlerts.length > 0 && (
+            <div className="mx-4 mt-3 rounded-xl border border-amber-300 bg-amber-50/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" />
+                <span>
+                  พบพนักงานพ้นสภาพที่ยังมีทรัพย์สินบริษัทค้างส่งคืน:{' '}
+                  <strong>
+                    {inactiveAssetAlerts
+                      .map((item) => `${item.employee.full_name} (${item.heldAssets.length} รายการ)`)
+                      .join(', ')}
+                  </strong>
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('assets')}
+                className="rounded-lg border border-amber-400 bg-white hover:bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-800 cursor-pointer"
+              >
+                ตรวจสอบทรัพย์สิน
+              </button>
+            </div>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full table-auto text-left text-xs text-slate-600">
               <thead className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-700 whitespace-nowrap">
@@ -1092,11 +1123,18 @@ export default function HRDashboard() {
                       {roleView === 'admin_hr' ? baht(emp.salary) : '***'}
                     </td>
                     <td className="px-4 py-3 text-center whitespace-nowrap">
-                      <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                        emp.status === 'inactive' ? 'bg-slate-200 text-slate-600' : 'bg-emerald-100 text-emerald-800'
-                      }`}>
-                        {emp.status === 'inactive' ? 'พ้นสภาพ' : 'ปฏิบัติงาน'}
-                      </span>
+                      <div className="inline-flex flex-col items-center gap-1">
+                        <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                          emp.status === 'inactive' ? 'bg-slate-200 text-slate-600' : 'bg-emerald-100 text-emerald-800'
+                        }`}>
+                          {emp.status === 'inactive' ? 'พ้นสภาพ' : 'ปฏิบัติงาน'}
+                        </span>
+                        {emp.status === 'inactive' && inactiveHeldAssetMap.get(emp.id) > 0 && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 border border-amber-300 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                            ค้างคืนทรัพย์สิน {inactiveHeldAssetMap.get(emp.id)} ชิ้น
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-4 py-3 text-center whitespace-nowrap">
                       <div className="inline-flex items-center justify-center gap-1.5">
@@ -1328,6 +1366,28 @@ export default function HRDashboard() {
               </div>
             </div>
           </div>
+          {inactiveAssetAlerts.length > 0 && (
+            <div className="mx-4 mt-3 rounded-xl border border-amber-300 bg-amber-50/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" />
+                <span>
+                  พบพนักงานพ้นสภาพที่ยังมีทรัพย์สินบริษัทค้างส่งคืน:{' '}
+                  <strong>
+                    {inactiveAssetAlerts
+                      .map((item) => `${item.employee.full_name} (${item.heldAssets.length} รายการ)`)
+                      .join(', ')}
+                  </strong>
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('assets')}
+                className="rounded-lg border border-amber-400 bg-white hover:bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-800 cursor-pointer"
+              >
+                ตรวจสอบทรัพย์สิน
+              </button>
+            </div>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full table-auto text-left text-xs text-slate-600">
               <thead className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-700 whitespace-nowrap">
@@ -1870,6 +1930,28 @@ export default function HRDashboard() {
               ))}
             </div>
           </div>
+          {inactiveAssetAlerts.length > 0 && (
+            <div className="mx-4 mt-3 rounded-xl border border-amber-300 bg-amber-50/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" />
+                <span>
+                  พบพนักงานพ้นสภาพที่ยังมีทรัพย์สินบริษัทค้างส่งคืน:{' '}
+                  <strong>
+                    {inactiveAssetAlerts
+                      .map((item) => `${item.employee.full_name} (${item.heldAssets.length} รายการ)`)
+                      .join(', ')}
+                  </strong>
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('assets')}
+                className="rounded-lg border border-amber-400 bg-white hover:bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-800 cursor-pointer"
+              >
+                ตรวจสอบทรัพย์สิน
+              </button>
+            </div>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full table-auto text-left text-xs text-slate-600">
               <thead className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-700 whitespace-nowrap">
@@ -2233,6 +2315,7 @@ export default function HRDashboard() {
           employees={employees}
           departmentsList={departmentsList}
           leaves={leaves}
+          assets={assets}
           canEdit={roleView === 'admin_hr'}
           onClose={() => setEditingEmp(null)}
           onSaved={loadAll}
