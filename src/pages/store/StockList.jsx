@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
+import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
 import { formatIntQty, toIntQty, uploadItemImage } from '../../lib/store'
 import { discardFile } from '../../lib/files'
@@ -39,6 +40,8 @@ import {
 
 export default function StockList() {
   const { profile } = useAuth()
+  const canIssue = can(profile?.role, 'stock_issue')
+  const canManage = can(profile?.role, 'stock_master')
   const navigate = useNavigate()
 
   // State Data
@@ -467,25 +470,27 @@ export default function StockList() {
             <Printer className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
             <span>พิมพ์รายงานสต็อก (PDF)</span>
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setQuickForm({
-                name: '',
-                category_id: cats[0]?.id || '',
-                unit: 'ชิ้น',
-                reorder_point: 5,
-                initial_qty: 0,
-                avg_cost: 0,
-              })
-              setQuickError('')
-              setShowQuickAddModal(true)
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-amber-500 dark:hover:bg-amber-400 px-3.5 py-1.5 text-xs font-semibold text-white dark:text-slate-950 shadow-xs transition cursor-pointer"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>+ เพิ่มพัสดุใหม่</span>
-          </button>
+          {canManage && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuickForm({
+                  name: '',
+                  category_id: cats[0]?.id || '',
+                  unit: 'ชิ้น',
+                  reorder_point: 5,
+                  initial_qty: 0,
+                  avg_cost: 0,
+                })
+                setQuickError('')
+                setShowQuickAddModal(true)
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-amber-500 dark:hover:bg-amber-400 px-3.5 py-1.5 text-xs font-semibold text-white dark:text-slate-950 shadow-xs transition cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>+ เพิ่มพัสดุใหม่</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -964,17 +969,19 @@ export default function StockList() {
 
                 {/* 3. Action Footer (2 ปุ่มชัดเจน: เบิก และ สั่ง PR — กดการ์ดเพื่อดูรายละเอียดและแก้ไข) */}
                 <div className="p-2.5 pt-2 grid grid-cols-2 gap-1.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/60">
-                  <Link
-                    to={`/store/issue/new?item_id=${it.id}`}
-                    className={`flex items-center justify-center gap-1 rounded-xl py-1.5 text-xs font-bold transition text-center shadow-2xs ${itemOut
-                        ? 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-600 cursor-not-allowed pointer-events-none'
-                        : 'bg-slate-900 hover:bg-slate-800 dark:bg-amber-500 dark:hover:bg-amber-400 text-amber-400 dark:text-slate-950 dark:font-black'
-                      }`}
-                    title="เบิกวัสดุเข้าโครงการ"
-                  >
-                    <ArrowUpFromLine className="h-3.5 w-3.5" />
-                    <span>เบิก</span>
-                  </Link>
+                  {canIssue && (
+                    <Link
+                      to={`/store/issue/new?item_id=${it.id}`}
+                      className={`flex items-center justify-center gap-1 rounded-xl py-1.5 text-xs font-bold transition text-center shadow-2xs ${itemOut
+                          ? 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-600 cursor-not-allowed pointer-events-none'
+                          : 'bg-slate-900 hover:bg-slate-800 dark:bg-amber-500 dark:hover:bg-amber-400 text-amber-400 dark:text-slate-950 dark:font-black'
+                        }`}
+                      title="เบิกวัสดุเข้าโครงการ"
+                    >
+                      <ArrowUpFromLine className="h-3.5 w-3.5" />
+                      <span>เบิก</span>
+                    </Link>
+                  )}
 
                   <Link
                     to={`/purchasing/pr/new?item_id=${it.id}`}
@@ -1118,16 +1125,18 @@ export default function StockList() {
                         {/* ปุ่มจัดการ */}
                         <td className="py-3 text-center pr-4">
                           <div className="flex items-center justify-center gap-1.5">
-                            <Link
-                              to={`/store/issue/new?item_id=${i.id}`}
-                              className={`rounded-lg px-2.5 py-1 text-xs font-bold transition flex items-center gap-1 ${isItemOut
-                                  ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-600 pointer-events-none'
-                                  : 'bg-slate-900 hover:bg-slate-800 dark:bg-amber-500 dark:hover:bg-amber-400 text-amber-400 dark:text-slate-950 dark:font-black'
-                                }`}
-                            >
-                              <ArrowUpFromLine className="h-3 w-3" />
-                              <span>เบิก</span>
-                            </Link>
+                            {canIssue && (
+                              <Link
+                                to={`/store/issue/new?item_id=${i.id}`}
+                                className={`rounded-lg px-2.5 py-1 text-xs font-bold transition flex items-center gap-1 ${isItemOut
+                                    ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-600 pointer-events-none'
+                                    : 'bg-slate-900 hover:bg-slate-800 dark:bg-amber-500 dark:hover:bg-amber-400 text-amber-400 dark:text-slate-950 dark:font-black'
+                                  }`}
+                              >
+                                <ArrowUpFromLine className="h-3 w-3" />
+                                <span>เบิก</span>
+                              </Link>
+                            )}
 
                             <Link
                               to={`/purchasing/pr/new?item_id=${i.id}`}
@@ -1159,13 +1168,15 @@ export default function StockList() {
                                   <Boxes className="h-4 w-4 text-sky-600 dark:text-amber-400" />
                                   <span>ล็อตที่มาของวัสดุ (ตามโครงการ / สต็อกส่วนกลาง)</span>
                                 </span>
-                                <Link
-                                  to="/store/adjust"
-                                  className="text-sky-700 dark:text-sky-400 hover:underline flex items-center gap-1"
-                                >
-                                  <span>ปรับปรุงสต็อก / รับคืนจากโครงการ</span>
-                                  <ChevronRight className="h-3.5 w-3.5" />
-                                </Link>
+                                {canManage && (
+                                  <Link
+                                    to="/store/adjust"
+                                    className="text-sky-700 dark:text-sky-400 hover:underline flex items-center gap-1"
+                                  >
+                                    <span>ปรับปรุงสต็อก / รับคืนจากโครงการ</span>
+                                    <ChevronRight className="h-3.5 w-3.5" />
+                                  </Link>
+                                )}
                               </div>
 
                               {origins(i.id).length === 0 ? (
@@ -1245,7 +1256,7 @@ export default function StockList() {
                 </span>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
-                {!isEditingDetail && (
+                {canManage && !isEditingDetail && (
                   <button
                     type="button"
                     onClick={startEditDetail}
@@ -1518,13 +1529,15 @@ export default function StockList() {
 
                   {/* Actions */}
                   <div className="pt-2 grid grid-cols-2 gap-2">
-                    <Link
-                      to={`/store/issue/new?item_id=${selectedDetailItem.id}`}
-                      className="flex items-center justify-center gap-1.5 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-amber-500 dark:hover:bg-amber-400 text-amber-400 dark:text-slate-950 dark:font-black py-2.5 text-xs font-bold transition shadow-xs"
-                    >
-                      <ArrowUpFromLine className="h-4 w-4" />
-                      <span>เบิกใช้วัสดุนี้</span>
-                    </Link>
+                    {canIssue && (
+                      <Link
+                        to={`/store/issue/new?item_id=${selectedDetailItem.id}`}
+                        className="flex items-center justify-center gap-1.5 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-amber-500 dark:hover:bg-amber-400 text-amber-400 dark:text-slate-950 dark:font-black py-2.5 text-xs font-bold transition shadow-xs"
+                      >
+                        <ArrowUpFromLine className="h-4 w-4" />
+                        <span>เบิกใช้วัสดุนี้</span>
+                      </Link>
+                    )}
 
                     <Link
                       to={`/purchasing/pr/new?item_id=${selectedDetailItem.id}`}
@@ -1549,14 +1562,16 @@ export default function StockList() {
                       <span>ดูประวัติการเบิกใช้ในโครงการ</span>
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={startEditDetail}
-                      className="text-sky-700 dark:text-sky-400 hover:text-sky-900 dark:hover:text-sky-300 font-bold hover:underline flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Edit3 className="h-3.5 w-3.5" />
-                      <span>แก้ไขข้อมูลพัสดุนี้</span>
-                    </button>
+                    {canManage && (
+                      <button
+                        type="button"
+                        onClick={startEditDetail}
+                        className="text-sky-700 dark:text-sky-400 hover:text-sky-900 dark:hover:text-sky-300 font-bold hover:underline flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                        <span>แก้ไขข้อมูลพัสดุนี้</span>
+                      </button>
+                    )}
                   </div>
                 </>
               )}

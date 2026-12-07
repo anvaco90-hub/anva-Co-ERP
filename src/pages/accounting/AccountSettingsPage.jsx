@@ -8,6 +8,8 @@ import {
   ROLE_DEFS, fetchAccountRoles, saveAccountRole, validateRoleAssignment,
   fetchPaymentAccounts, savePaymentAccount, deactivatePaymentAccount,
 } from '../../lib/accountRoles'
+import { useAuth } from '../../context/AuthContext'
+import { requireWrite } from '../../lib/permissions'
 
 const accOpt = (a) => ({
   value: a.id,
@@ -19,6 +21,7 @@ const inputCls = 'w-full px-2.5 py-1.5 border border-steel-300 rounded-lg text-x
 const emptyPay = { kind: 'bank', display_name: '', bank_name: '', account_no: '', account_id: '' }
 
 export default function AccountSettingsPage() {
+  const { profile } = useAuth()
   const [accounts, setAccounts] = useState([])
   const [roles, setRoles] = useState({}) // role_key -> account_id (saved)
   const [draft, setDraft] = useState({}) // role_key -> account_id (edited)
@@ -49,6 +52,7 @@ export default function AccountSettingsPage() {
   useEffect(() => { load() }, [load])
 
   const run = async (key, fn, okText) => {
+    if (!requireWrite(profile?.role, 'accounting')) return
     setBusy(key)
     try {
       await fn()
@@ -142,8 +146,8 @@ export default function AccountSettingsPage() {
         <div className="p-3.5 border-b border-steel-200 flex items-center justify-between">
           <h2 className="font-bold text-sm text-ink">บัญชีเงินสด / ธนาคาร</h2>
           <div className="flex gap-2">
-            <button onClick={() => setShowCoa(true)} className="px-3 py-1.5 border border-steel-300 rounded-lg text-xs font-semibold cursor-pointer">เพิ่มบัญชีใหม่ใน COA</button>
-            <button onClick={() => setPayForm({ ...emptyPay })} className="flex items-center gap-1 px-3 py-1.5 bg-sky-700 text-white rounded-lg text-xs font-bold cursor-pointer">
+            <button onClick={() => requireWrite(profile?.role, 'accounting') && setShowCoa(true)} className="px-3 py-1.5 border border-steel-300 rounded-lg text-xs font-semibold cursor-pointer">เพิ่มบัญชีใหม่ใน COA</button>
+            <button onClick={() => requireWrite(profile?.role, 'accounting') && setPayForm({ ...emptyPay })} className="flex items-center gap-1 px-3 py-1.5 bg-sky-700 text-white rounded-lg text-xs font-bold cursor-pointer">
               <Plus className="h-3.5 w-3.5" />เพิ่มบัญชี
             </button>
           </div>
@@ -190,7 +194,7 @@ export default function AccountSettingsPage() {
                 <td className="px-4 py-2 font-mono text-sky-800">{p.account_code}</td>
                 <td className="px-4 py-2">{p.is_active ? 'ใช้งาน' : 'ปิดใช้งาน'}</td>
                 <td className="px-4 py-2 whitespace-nowrap">
-                  <button onClick={() => setPayForm({ ...emptyPay, ...p })} className="text-sky-700 font-semibold mr-3 cursor-pointer">แก้ไข</button>
+                  <button onClick={() => requireWrite(profile?.role, 'accounting') && setPayForm({ ...emptyPay, ...p })} className="text-sky-700 font-semibold mr-3 cursor-pointer">แก้ไข</button>
                   {!p.is_active && (
                     <button
                       onClick={() => run('pay', () => savePaymentAccount({ id: p.id, is_active: true }), 'เปิดใช้งานแล้ว')}

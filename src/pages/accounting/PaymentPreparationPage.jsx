@@ -30,8 +30,11 @@ import {
   AlertTriangle,
   XCircle,
 } from 'lucide-react'
+import { useAuth } from '../../context/AuthContext'
+import { requireWrite } from '../../lib/permissions'
 
 export default function PaymentPreparationPage() {
+  const { profile } = useAuth()
   const [payDocs, setPayDocs] = useState([])
   const [unpaidExpenses, setUnpaidExpenses] = useState([])
   const [vendors, setVendors] = useState([])
@@ -207,7 +210,7 @@ export default function PaymentPreparationPage() {
         </div>
         <button
           type="button"
-          onClick={() => setShowCreateModal(true)}
+          onClick={() => requireWrite(profile?.role, 'accounting') && setShowCreateModal(true)}
           className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition cursor-pointer"
         >
           <Plus className="h-4 w-4" />
@@ -360,13 +363,13 @@ export default function PaymentPreparationPage() {
                           label: 'อนุมัติใบเตรียมจ่าย',
                           icon: CheckCircle2,
                           hidden: doc.status !== 'รอดำเนินการ',
-                          onClick: () => setApprovingDoc(doc),
+                          onClick: () => requireWrite(profile?.role, 'accounting') && setApprovingDoc(doc),
                         },
                         {
                           label: 'ยืนยันโอนจ่ายแล้ว',
                           icon: Send,
                           hidden: doc.status !== 'อนุมัติแล้ว',
-                          onClick: () => setPayingDoc(doc),
+                          onClick: () => requireWrite(profile?.role, 'accounting') && setPayingDoc(doc),
                         },
                         {
                           label: 'ดาวน์โหลด Excel โอนเงิน',
@@ -383,7 +386,7 @@ export default function PaymentPreparationPage() {
                           icon: XCircle,
                           danger: true,
                           hidden: doc.status === 'ยกเลิก',
-                          onClick: () => setVoidingDoc(doc),
+                          onClick: () => requireWrite(profile?.role, 'accounting') && setVoidingDoc(doc),
                         },
                       ]}
                     />

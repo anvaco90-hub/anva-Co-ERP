@@ -17,8 +17,11 @@ import {
 } from 'lucide-react'
 import CreditNoteModal from '../../components/accounting/CreditNoteModal'
 import SearchableSelect from '../../components/SearchableSelect'
+import { useAuth } from '../../context/AuthContext'
+import { requireWrite } from '../../lib/permissions'
 
 export default function ArAgingPage() {
+  const { profile } = useAuth()
   const outletCtx = useOutletContext() || {}
   const [localDateFilter, setLocalDateFilter] = useState(createDefaultAccountingDateFilter)
   const dateFilter = outletCtx.dateFilter || localDateFilter
@@ -336,7 +339,7 @@ export default function ArAgingPage() {
           </Link>
           <button
             type="button"
-            onClick={() => setShowOpeningModal(true)}
+            onClick={() => requireWrite(profile?.role, 'accounting') && setShowOpeningModal(true)}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-slate-300 text-slate-700 rounded-xl text-xs font-semibold hover:bg-slate-50 hover:border-slate-400 transition whitespace-nowrap cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5 text-purple-600" />
@@ -691,6 +694,7 @@ export default function ArAgingPage() {
                           <button
                             type="button"
                             onClick={() => {
+                              if (!requireWrite(profile?.role, 'sales_docs')) return
                               setTargetCnReceipt(row.activeInv)
                               setShowCreditNoteModal(true)
                             }}
@@ -749,6 +753,7 @@ export default function ArAgingPage() {
             !selectedArDetail.activeInv
               ? null
               : () => {
+                  if (!requireWrite(profile?.role, 'sales_docs')) return
                   setTargetCnReceipt(selectedArDetail.activeInv)
                   setShowCreditNoteModal(true)
                   setSelectedArDetail(null)

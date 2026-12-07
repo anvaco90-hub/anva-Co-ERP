@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
+import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
 import { formatIntQty, toIntQty } from '../../lib/store'
 import { buildIssuableStockLines } from '../../lib/quotationStockCheck'
@@ -63,6 +64,7 @@ export default function IssueForm() {
   const navigate = useNavigate()
   const location = useLocation()
   const { profile } = useAuth()
+  const canManage = can(profile?.role, 'stock_master')
   const [projects, setProjects] = useState([])
   const [items, setItems] = useState([])
   const [lines, setLines] = useState([{ ...EMPTY_LINE }])
@@ -344,12 +346,14 @@ export default function IssueForm() {
                           <span>ย้อนกลับ</span>
                         </button>
 
-                        <Link
-                          to="/store/adjust"
-                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 text-xs font-semibold transition shadow-2xs"
-                        >
-                          <span>คืนของเข้าสโตร์</span>
-                        </Link>
+                        {canManage && (
+                          <Link
+                            to="/store/adjust"
+                            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 text-xs font-semibold transition shadow-2xs"
+                          >
+                            <span>คืนของเข้าสโตร์</span>
+                          </Link>
+                        )}
                       </div>
                   </div>
                 </div>
@@ -705,12 +709,14 @@ export default function IssueForm() {
 
                   {/* Action Buttons */}
                   <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
-                    <Link
-                      to="/store/adjust"
-                      className="text-xs text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-300 font-semibold flex items-center gap-1"
-                    >
-                      <span>หากต้องการนำของเหลือมาคืนสโตร์  คลิกไปที่ "คืนของ"</span>
-                    </Link>
+                    {canManage && (
+                      <Link
+                        to="/store/adjust"
+                        className="text-xs text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-300 font-semibold flex items-center gap-1"
+                      >
+                        <span>หากต้องการนำของเหลือมาคืนสโตร์  คลิกไปที่ "คืนของ"</span>
+                      </Link>
+                    )}
 
                     <div className="flex items-center gap-3">
                       <button

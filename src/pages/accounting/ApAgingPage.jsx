@@ -11,8 +11,11 @@ import {
   Building2, Calendar, Filter, Search, Download, RefreshCw, FileText,
   AlertCircle, CheckCircle2, ChevronRight, Check, Eye, X, Printer, ExternalLink, Plus
 } from 'lucide-react'
+import { useAuth } from '../../context/AuthContext'
+import { requireWrite } from '../../lib/permissions'
 
 export default function ApAgingPage() {
+  const { profile } = useAuth()
   const outletCtx = useOutletContext() || {}
   const [localDateFilter, setLocalDateFilter] = useState(createDefaultAccountingDateFilter)
   const dateFilter = outletCtx.dateFilter || localDateFilter
@@ -200,7 +203,7 @@ export default function ApAgingPage() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setShowOpeningModal(true)}
+            onClick={() => requireWrite(profile?.role, 'accounting') && setShowOpeningModal(true)}
             className="flex items-center gap-1.5 px-3.5 py-2 bg-amber-500 text-slate-950 rounded-lg text-xs font-bold hover:bg-amber-600 shadow transition cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />

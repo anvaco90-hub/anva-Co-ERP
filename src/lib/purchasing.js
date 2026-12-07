@@ -12,9 +12,6 @@ export const PO_STATUS = {
   cancelled: { label: 'ยกเลิก', cls: 'bg-rose-100 text-rose-800 border border-rose-300' },
 }
 
-export const canCreatePurchasing = (role) => ['purchasing', 'store', 'admin'].includes(role)
-export const canReceiveGoods = (role) => ['purchasing', 'store', 'admin'].includes(role)
-
 export const EMPTY_ITEM = { item_name: '', quantity: '', unit: '', price: '' }
 export const itemsValid = (items) =>
   items.length > 0 && items.every((i) => i.item_name.trim() && Number(i.quantity) > 0)

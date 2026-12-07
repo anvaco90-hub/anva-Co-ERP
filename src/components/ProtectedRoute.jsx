@@ -1,7 +1,20 @@
+import { useEffect, useRef } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { can, DENIED_MESSAGE } from '../lib/permissions'
+import { toast } from '../lib/toast'
 
-export default function ProtectedRoute({ roles, children }) {
+function Denied({ to }) {
+  const shown = useRef(false) // StrictMode runs effects twice
+  useEffect(() => {
+    if (shown.current) return
+    shown.current = true
+    toast(DENIED_MESSAGE, 'error')
+  }, [])
+  return <Navigate to={to} replace />
+}
+
+export default function ProtectedRoute({ roles, write, fallback = '/', children }) {
   const { session, profile, loading } = useAuth()
 
   if (loading) return <div className="p-8 text-steel-500">กำลังโหลด...</div>
@@ -16,5 +29,6 @@ export default function ProtectedRoute({ roles, children }) {
     )
   }
   if (roles && !roles.includes(profile.role)) return <Navigate to="/" replace />
+  if (write && !can(profile.role, write)) return <Denied to={fallback} />
   return children
 }

@@ -6,7 +6,8 @@ import {
   upsertUnifiedContactFromLegacy,
 } from '../../lib/contactsSync'
 import { useAuth } from '../../context/AuthContext'
-import { canCreatePurchasing, PO_STATUS } from '../../lib/purchasing'
+import { PO_STATUS } from '../../lib/purchasing'
+import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
 import Badge from './Badge'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
@@ -17,7 +18,7 @@ const EMPTY = { vendor_code: '', vendor_name: '', contact_person: '', phone: '',
 
 export default function Vendors() {
   const { profile } = useAuth()
-  const canEdit = canCreatePurchasing(profile.role)
+  const canEdit = can(profile.role, 'purchasing')
   const [rows, setRows] = useState([])
   const [vendorPos, setVendorPos] = useState({}) // vendorId -> list of POs
   const [form, setForm] = useState(EMPTY)

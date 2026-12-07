@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate, useSearchParams } from 'react-router-dom'
+import { Routes, Route, Navigate, useSearchParams, useParams } from 'react-router-dom'
 import ProtectedRoute from './components/ProtectedRoute'
 import Layout from './components/Layout'
 import Login from './pages/Login'
@@ -55,8 +55,9 @@ import ChartOfAccountsPage from './pages/accounting/ChartOfAccountsPage'
 import AccountSettingsPage from './pages/accounting/AccountSettingsPage'
 import HRDashboard from './pages/hr/HRDashboard'
 import ContactsPage from './pages/contacts/ContactsPage'
-import { NAV_ITEMS } from './lib/roles'
+import { NAV_ITEMS, ROLE_LABELS } from './lib/roles'
 
+const ALL_ROLES = Object.keys(ROLE_LABELS)
 const rolesOf = (path) => {
   for (const item of NAV_ITEMS) {
     if (item.path === path) return item.roles
@@ -65,13 +66,14 @@ const rolesOf = (path) => {
       if (child) return child.roles || item.roles
     }
   }
-  return ['admin', 'accounting', 'management']
+  return ALL_ROLES
 }
-const EXPENSE_DOC_ROLES = ['admin', 'accounting', 'management', 'purchasing']
 // detail page's Edit button links to /accounting/expenses/:id?edit=1
 function ExpenseDetailOrEdit() {
   const [params] = useSearchParams()
-  return params.get('edit') === '1' ? <ExpenseFormPage /> : <ExpenseDetailPage />
+  const { id } = useParams()
+  if (params.get('edit') !== '1') return <ExpenseDetailPage />
+  return <ProtectedRoute write="expenses" fallback={`/accounting/expenses/${id}`}><ExpenseFormPage /></ProtectedRoute>
 }
 const guard = (path, el) => <ProtectedRoute roles={rolesOf(path)}>{el}</ProtectedRoute>
 const guarded = (path, title, step) => (
@@ -88,9 +90,9 @@ export default function App() {
         <Route index element={<Dashboard />} />
         <Route path="projects" element={guard('/projects', <ProjectList />)} />
         {/* สร้าง/แก้ไขจำกัดเฉพาะ admin + management (ตรงกับ RLS) */}
-        <Route path="projects/new" element={<ProtectedRoute roles={['admin', 'management']}><ProjectForm /></ProtectedRoute>} />
+        <Route path="projects/new" element={<ProtectedRoute write="projects" fallback="/projects"><ProjectForm /></ProtectedRoute>} />
         <Route path="projects/:id" element={guard('/projects', <ProjectDetail />)} />
-        <Route path="projects/:id/edit" element={<ProtectedRoute roles={['admin', 'management']}><ProjectForm /></ProtectedRoute>} />
+        <Route path="projects/:id/edit" element={<ProtectedRoute write="projects" fallback="/projects"><ProjectForm /></ProtectedRoute>} />
         <Route path="quotations" element={guard('/quotations', <QuotationList />)} />
         <Route path="quotations/new" element={guard('/quotations', <QuotationForm />)} />
         <Route path="quotations/:id" element={guard('/quotations', <QuotationDetail />)} />
@@ -106,24 +108,24 @@ export default function App() {
           <Route path="pr" element={<Navigate to="/purchasing?tab=pr" replace />} />
           <Route path="pr/new" element={<PRForm />} />
           <Route path="pr/:id" element={<PRDetail />} />
-          <Route path="pr/:id/edit" element={<ProtectedRoute roles={['purchasing', 'store', 'admin']}><PRForm /></ProtectedRoute>} />
+          <Route path="pr/:id/edit" element={<ProtectedRoute write="purchasing" fallback="/purchasing"><PRForm /></ProtectedRoute>} />
           <Route path="po" element={<Navigate to="/purchasing?tab=po" replace />} />
           <Route path="po/new" element={<POForm />} />
           <Route path="po/:id" element={<PODetail />} />
-          <Route path="po/:id/edit" element={<ProtectedRoute roles={['purchasing', 'store', 'admin']}><POForm /></ProtectedRoute>} />
+          <Route path="po/:id/edit" element={<ProtectedRoute write="purchasing" fallback="/purchasing"><POForm /></ProtectedRoute>} />
           <Route path="vendors" element={<Vendors />} />
         </Route>
-        <Route path="store" element={<ProtectedRoute roles={['admin', 'store', 'management', 'purchasing']}><StoreLayout /></ProtectedRoute>}>
+        <Route path="store" element={<ProtectedRoute roles={ALL_ROLES}><StoreLayout /></ProtectedRoute>}>
           <Route index element={<StockList />} />
           <Route path="receipts" element={<ReceiptsList />} />
-          <Route path="issue/new" element={<ProtectedRoute roles={['store', 'admin', 'purchasing']}><IssueForm /></ProtectedRoute>} />
+          <Route path="issue/new" element={<ProtectedRoute write="stock_issue" fallback="/store/issues"><IssueForm /></ProtectedRoute>} />
           <Route path="issues" element={<IssueList />} />
-          <Route path="adjust" element={<ProtectedRoute roles={['store', 'admin']}><AdjustStock /></ProtectedRoute>} />
+          <Route path="adjust" element={<ProtectedRoute write="stock_master" fallback="/store"><AdjustStock /></ProtectedRoute>} />
           <Route path="items" element={<ItemsMaster />} />
         </Route>
         {/* EXP form/detail sit outside AccountingLayout so purchasing (PO -> EXP) can reach them */}
-        <Route path="accounting/expenses/new" element={<ProtectedRoute roles={EXPENSE_DOC_ROLES}><ExpenseFormPage /></ProtectedRoute>} />
-        <Route path="accounting/expenses/:id" element={<ProtectedRoute roles={EXPENSE_DOC_ROLES}><ExpenseDetailOrEdit /></ProtectedRoute>} />
+        <Route path="accounting/expenses/new" element={<ProtectedRoute roles={ALL_ROLES}><ProtectedRoute write="expenses" fallback="/accounting/expenses"><ExpenseFormPage /></ProtectedRoute></ProtectedRoute>} />
+        <Route path="accounting/expenses/:id" element={<ProtectedRoute roles={ALL_ROLES}><ExpenseDetailOrEdit /></ProtectedRoute>} />
         <Route path="expenses" element={guard('/expenses', <ExpenseLayout />)}>
           <Route index element={<ExpenseModuleDashboardPage />} />
           <Route path="withholding-tax" element={<WithholdingTaxPage />} />
@@ -140,8 +142,8 @@ export default function App() {
           <Route path="ap-aging" element={<ApAgingPage />} />
           <Route path="expenses" element={<ExpensesPage />} />
           <Route path="expenses/list" element={<ExpenseListPage />} />
-          <Route path="expenses/form" element={<ExpenseModalFormPage />} />
-          <Route path="expenses/form/:id" element={<ExpenseModalFormPage />} />
+          <Route path="expenses/form" element={<ProtectedRoute write="expenses" fallback="/accounting/expenses"><ExpenseModalFormPage /></ProtectedRoute>} />
+          <Route path="expenses/form/:id" element={<ProtectedRoute write="expenses" fallback="/accounting/expenses"><ExpenseModalFormPage /></ProtectedRoute>} />
           <Route path="internal-expenses" element={<InternalExpensesPage />} />
           <Route path="withholding-tax" element={<WithholdingTaxPage />} />
           <Route path="payment-prep" element={<PaymentPreparationPage />} />
@@ -154,7 +156,7 @@ export default function App() {
         </Route>
         {[['billing', 'BL'], ['receipts', 'INV'], ['credit-notes', 'CN']].flatMap(([seg, t]) => [
           <Route key={`${t}-list`} path={`sales/${seg}`} element={guard(`/sales/${seg}`, <SalesDocListPage key={t} docType={t} />)} />,
-          <Route key={`${t}-new`} path={`sales/${seg}/new`} element={guard(`/sales/${seg}`, <SalesDocFormPage key={t} docType={t} />)} />,
+          <Route key={`${t}-new`} path={`sales/${seg}/new`} element={guard(`/sales/${seg}`, <ProtectedRoute write="sales_docs" fallback={`/sales/${seg}`}><SalesDocFormPage key={t} docType={t} /></ProtectedRoute>)} />,
           <Route key={`${t}-id`} path={`sales/${seg}/:id`} element={guard(`/sales/${seg}`, <SalesDocDetailPage key={t} docType={t} />)} />,
         ])}
         <Route path="hr" element={guard('/hr', <HRDashboard />)} />

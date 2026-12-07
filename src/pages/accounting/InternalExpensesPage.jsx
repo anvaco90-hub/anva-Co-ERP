@@ -35,6 +35,8 @@ import {
   Clock,
   Tag,
 } from 'lucide-react'
+import { useAuth } from '../../context/AuthContext'
+import { requireWrite } from '../../lib/permissions'
 
 function getCategoryBadgeCls(key) {
   switch (key) {
@@ -54,6 +56,7 @@ function getCategoryBadgeCls(key) {
 }
 
 export default function InternalExpensesPage() {
+  const { profile } = useAuth()
   const outletCtx = useOutletContext() || {}
   const [localDateFilter, setLocalDateFilter] = useState(createDefaultAccountingDateFilter)
   const dateFilter = outletCtx.dateFilter || localDateFilter
@@ -172,6 +175,7 @@ export default function InternalExpensesPage() {
 
   const handleAddCategory = async (e) => {
     e.preventDefault()
+    if (!requireWrite(profile?.role, 'expenses')) return
     if (!newCategoryName.trim()) return
     const updated = await addInternalCategoryDb({
       label: newCategoryName.trim(),
@@ -184,6 +188,7 @@ export default function InternalExpensesPage() {
   }
 
   const handleDeleteCustomCategory = async (catObj) => {
+    if (!requireWrite(profile?.role, 'expenses')) return
     const updated = await removeInternalCategoryDb(catObj)
     setCategories(updated)
     if (categoryFilter === catObj?.key) setCategoryFilter('all')

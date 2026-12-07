@@ -5,7 +5,7 @@ import { uploadQuotationFile, openFile } from '../../lib/files'
 import { isQuotationDirectApproval, resolveCustomerApprovalRef } from '../../lib/salesFlowUtils'
 import { buildIssuableStockLines, executeQuotationDirectStockIssue } from '../../lib/quotationStockCheck'
 import { useAuth } from '../../context/AuthContext'
-import { canIssueStock } from '../../lib/store'
+import { can } from '../../lib/permissions'
 import { X, Check, Upload, FileText, FileCheck2, PackageCheck } from 'lucide-react'
 
 export default function CustomerPoModal({
@@ -33,7 +33,7 @@ export default function CustomerPoModal({
   const [customerPoFileUrl, setCustomerPoFileUrl] = useState(quotation.customer_po_file_url || '')
   // confirm_stock_issue ตรวจ role ในฐานข้อมูล (migration 071) จึงเสนอตัดสต็อกเฉพาะ role ที่เบิกได้
   const { profile } = useAuth()
-  const userCanIssueStock = canIssueStock(profile?.role)
+  const userCanIssueStock = can(profile?.role, 'stock_issue')
   const [autoDeductStock, setAutoDeductStock] = useState(userCanIssueStock)
   const [busy, setBusy] = useState(false)
   const [uploading, setUploading] = useState(false)

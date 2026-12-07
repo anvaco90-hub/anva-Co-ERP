@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo, useCallback, Fragment } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
+import { can, STOCK_APPROVER_ROLES } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
 import { fmtDateTime, formatDateTimeParts } from '../../lib/purchasing'
 import { formatIntQty, toIntQty } from '../../lib/store'
@@ -53,7 +54,9 @@ export default function IssueList() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { profile } = useAuth()
-  const canApprove = ['admin', 'management', 'store', 'purchasing'].includes(profile?.role)
+  const canApprove = STOCK_APPROVER_ROLES.includes(profile?.role)
+  const canIssue = can(profile?.role, 'stock_issue')
+  const canManage = can(profile?.role, 'stock_master')
   const [approvingId, setApprovingId] = useState(null)
   const [issues, setIssues] = useState([])
   const [adjustments, setAdjustments] = useState([])
@@ -466,21 +469,25 @@ export default function IssueList() {
         </div>
 
         <div className="flex items-center gap-2">
-          <Link
-            to="/store/issue/new"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-3.5 py-1.5 text-xs shadow-xs transition"
-          >
-            <ArrowUpFromLine className="h-3.5 w-3.5" />
-            <span>+ เบิกของ</span>
-          </Link>
+          {canIssue && (
+            <Link
+              to="/store/issue/new"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-3.5 py-1.5 text-xs shadow-xs transition"
+            >
+              <ArrowUpFromLine className="h-3.5 w-3.5" />
+              <span>+ เบิกของ</span>
+            </Link>
+          )}
 
-          <Link
-            to="/store/adjust"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3.5 py-1.5 text-xs shadow-xs transition"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            <span>คืนของ</span>
-          </Link>
+          {canManage && (
+            <Link
+              to="/store/adjust"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3.5 py-1.5 text-xs shadow-xs transition"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>คืนของ</span>
+            </Link>
+          )}
         </div>
       </div>
 

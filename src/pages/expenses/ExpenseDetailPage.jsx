@@ -12,6 +12,7 @@ import { computePoPaymentSummary } from '../../lib/purchasing'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { baht } from '../../lib/projects'
+import { requireWrite } from '../../lib/permissions'
 
 const LIST = '/accounting/expenses'
 const card = 'rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-2xs'
@@ -186,7 +187,7 @@ export default function ExpenseDetailPage() {
                 แก้ไข
               </Button>
             )}
-            <Button variant="danger" size="sm" icon={<Ban className="h-3.5 w-3.5" />} onClick={() => setCancelDocOpen(true)}>
+            <Button variant="danger" size="sm" icon={<Ban className="h-3.5 w-3.5" />} onClick={() => requireWrite(profile?.role, 'expenses') && setCancelDocOpen(true)}>
               ยกเลิกเอกสาร
             </Button>
           </div>
@@ -318,7 +319,7 @@ export default function ExpenseDetailPage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-slate-900 dark:text-white">บันทึกการชำระเงิน</h2>
           {!readOnly && remaining > 0.005 && (
-            <Button size="sm" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => (e.po_id ? openPoPayment() : setPayOpen(true))}>
+            <Button size="sm" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => requireWrite(profile?.role, 'accounting') && (e.po_id ? openPoPayment() : setPayOpen(true))}>
               เพิ่มการชำระเงิน
             </Button>
           )}
@@ -362,7 +363,7 @@ export default function ExpenseDetailPage() {
                       </td>
                       <td className="py-2 text-right">
                         {canCancel && (
-                          <Button variant="ghost" size="sm" onClick={() => setCancelPayment(p)}>ยกเลิก</Button>
+                          <Button variant="ghost" size="sm" onClick={() => requireWrite(profile?.role, 'accounting') && setCancelPayment(p)}>ยกเลิก</Button>
                         )}
                       </td>
                     </tr>

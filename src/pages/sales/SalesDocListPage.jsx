@@ -9,6 +9,8 @@ import { DOC_META, STATUS_OPTIONS, docDate, docNo, docStatus, statusGroup } from
 import { fetchDocChain, fetchSalesDocs } from '../../lib/salesDocumentsApi'
 import { docTitles, effectiveVatPoint } from '../../lib/salesDocuments'
 import { supabase } from '../../lib/supabase'
+import { useAuth } from '../../context/AuthContext'
+import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
 
 const SUBTITLE = {
@@ -61,6 +63,8 @@ async function attachDisplay(docType, rows) {
 const menuItem = 'flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition'
 
 export default function SalesDocListPage({ docType }) {
+  const { profile } = useAuth()
+  const canWrite = can(profile?.role, 'sales_docs')
   const meta = DOC_META[docType]
   const navigate = useNavigate()
   const [search, setSearch] = useState('')
@@ -116,7 +120,7 @@ export default function SalesDocListPage({ docType }) {
         onClick: () => navigate(`${meta.base}/${row.id}`),
       },
     ]
-    if (docType === 'BL' && st === 'รอเก็บเงิน') {
+    if (canWrite && docType === 'BL' && st === 'รอเก็บเงิน') {
       out.push({
         label: `ออก${docTitles(effectiveVatPoint(row)).inv}`,
         icon: Receipt,
@@ -125,7 +129,7 @@ export default function SalesDocListPage({ docType }) {
         onClick: () => navigate(`${DOC_META.INV.base}/new?billing_id=${row.id}`),
       })
     }
-    if (docType === 'INV' && st !== 'ยกเลิก') {
+    if (canWrite && docType === 'INV' && st !== 'ยกเลิก') {
       out.push({
         label: 'ออกใบลดหนี้ (CN)',
         icon: FilePlus2,
@@ -142,7 +146,7 @@ export default function SalesDocListPage({ docType }) {
       dividerBefore: true,
       onClick: () => openPrint(row),
     })
-    if (st !== 'ยกเลิก') {
+    if (canWrite && st !== 'ยกเลิก') {
       const cancelLabel =
         docType === 'BL' ? 'ยกเลิกใบวางบิล' : docType === 'INV' ? 'ยกเลิกใบเสร็จ/ใบกำกับภาษี' : 'ยกเลิกใบลดหนี้'
       out.push({
@@ -181,13 +185,15 @@ export default function SalesDocListPage({ docType }) {
           <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">{meta.title}</h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">{SUBTITLE[docType]}</p>
         </div>
-        <Link
-          to={`${meta.base}/new`}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-amber-500 dark:hover:bg-amber-400 px-3.5 py-1.5 text-xs font-semibold text-white dark:text-slate-950 shadow-xs transition"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          <span>{meta.createLabel}</span>
-        </Link>
+        {canWrite && (
+          <Link
+            to={`${meta.base}/new`}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-amber-500 dark:hover:bg-amber-400 px-3.5 py-1.5 text-xs font-semibold text-white dark:text-slate-950 shadow-xs transition"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>{meta.createLabel}</span>
+          </Link>
+        )}
       </div>
 
       {/* 2. Metric cards = status filter */}

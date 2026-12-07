@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
-import { PR_STATUS, canCreatePurchasing, formatDateTimeParts } from '../../lib/purchasing'
+import { PR_STATUS, formatDateTimeParts } from '../../lib/purchasing'
+import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
 import { formatThaiDate } from '../../lib/poDueStatus'
 import { thaiBahtText } from './PODetail'
@@ -41,7 +42,7 @@ export default function PRDetail() {
   const [searchParams] = useSearchParams()
   const location = useLocation()
   const { profile } = useAuth()
-  const canEdit = canCreatePurchasing(profile?.role)
+  const canEdit = can(profile?.role, 'purchasing')
 
   const [pr, setPr] = useState(null)
   const originQuotationId = searchParams.get('from_qt') || location.state?.fromQuotationId || pr?.quotation_id

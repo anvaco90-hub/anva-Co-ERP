@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState, useMemo } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
-import { canManageStore, getCategoryPrefix, uploadItemImage, formatIntQty, toIntQty } from '../../lib/store'
+import { can } from '../../lib/permissions'
+import { getCategoryPrefix, uploadItemImage, formatIntQty, toIntQty } from '../../lib/store'
 import { fmtDateTime, formatDateTimeParts } from '../../lib/purchasing'
 import { baht } from '../../lib/projects'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
@@ -69,7 +70,7 @@ const isOut = (item) => Number(item.qty_on_hand || 0) <= 0
 export default function ItemsMaster() {
   const navigate = useNavigate()
   const { profile } = useAuth()
-  const canEdit = canManageStore(profile.role)
+  const canEdit = can(profile.role, 'stock_master')
 
   const [items, setItems] = useState([])
   const [cats, setCats] = useState([])
@@ -710,12 +711,14 @@ export default function ItemsMaster() {
             <span className="hidden sm:inline">จัดการหมวดหมู่</span> ({cats.length})
           </button>
 
-          <Link
-            to="/store/adjust"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-3.5 py-1.5 text-xs transition shadow-xs"
-          >
-            <span>ปรับปรุงสต็อก / รับคืน</span>
-          </Link>
+          {canEdit && (
+            <Link
+              to="/store/adjust"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-3.5 py-1.5 text-xs transition shadow-xs"
+            >
+              <span>ปรับปรุงสต็อก / รับคืน</span>
+            </Link>
+          )}
         </div>
       </div>
 

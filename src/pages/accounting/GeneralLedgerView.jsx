@@ -4,8 +4,11 @@ import { supabase, fetchAll } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
 import SearchableSelect from '../../components/SearchableSelect'
 import SourceItemsBreakdown from '../../components/accounting/SourceItemsBreakdown'
+import { useAuth } from '../../context/AuthContext'
+import { requireWrite } from '../../lib/permissions'
 
 export default function GeneralLedgerView() {
+  const { profile } = useAuth()
   const [subTab, setSubTab] = useState('journals') // 'journals' | 'coa'
   const [entries, setEntries] = useState([])
   const [coaList, setCoaList] = useState([])
@@ -55,6 +58,7 @@ export default function GeneralLedgerView() {
 
   // Approve Journal Entry (Post GL)
   const handleApproveEntry = async (entry) => {
+    if (!requireWrite(profile?.role, 'accounting')) return
     setActionLoading(entry.id)
     setMsg({ text: '', type: '' })
     try {

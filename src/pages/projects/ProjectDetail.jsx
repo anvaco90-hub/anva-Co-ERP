@@ -3,7 +3,8 @@ import { useCallback, useEffect, useState, useMemo } from "react";
 import { Link, useParams } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../context/AuthContext";
-import { BUDGET_CATEGORIES, baht, canEditProjects } from "../../lib/projects";
+import { BUDGET_CATEGORIES, baht } from "../../lib/projects";
+import { can } from "../../lib/permissions";
 import {
   computeProjectFinancialSummary,
   isCancelledStatus,
@@ -79,7 +80,9 @@ async function safeListQuery(promise, label) {
 export default function ProjectDetail() {
   const { id } = useParams();
   const { profile } = useAuth();
-  const canEdit = canEditProjects(profile.role);
+  const canEdit = can(profile.role, "projects");
+  const canIssue = can(profile.role, "stock_issue");
+  const canReturnStock = can(profile.role, "stock_master");
 
   const [project, setProject] = useState(null);
   const [notFound, setNotFound] = useState(false);
@@ -1534,13 +1537,21 @@ export default function ProjectDetail() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2 text-xs font-bold flex-wrap">
-                  <Link to={`/store/issues/new?project=${id}`} className="text-amber-700 dark:text-amber-400 hover:underline">+ เบิกพัสดุ</Link>
-                  <span className="text-slate-300 dark:text-slate-700">|</span>
-                  <Link to={`/store/adjust?project=${id}&tab=return_stock`} className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 hover:underline">
-                    <RotateCcw className="h-3 w-3" />
-                    <span>คืนคลัง</span>
-                  </Link>
-                  <span className="text-slate-300 dark:text-slate-700">|</span>
+                  {canIssue && (
+                    <>
+                      <Link to={`/store/issue/new?project=${id}`} className="text-amber-700 dark:text-amber-400 hover:underline">+ เบิกพัสดุ</Link>
+                      <span className="text-slate-300 dark:text-slate-700">|</span>
+                    </>
+                  )}
+                  {canReturnStock && (
+                    <>
+                      <Link to={`/store/adjust?project=${id}&tab=return_stock`} className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 hover:underline">
+                        <RotateCcw className="h-3 w-3" />
+                        <span>คืนคลัง</span>
+                      </Link>
+                      <span className="text-slate-300 dark:text-slate-700">|</span>
+                    </>
+                  )}
                   <Link to="/store/issues" className="text-slate-700 dark:text-slate-300 hover:underline flex items-center gap-1">
                     <span>ประวัติ</span>
                     <ArrowRight className="h-3 w-3" />

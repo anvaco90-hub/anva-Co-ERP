@@ -5,6 +5,8 @@ import {
   ChevronDown, ChevronRight, RefreshCw, Folder, FolderOpen, Tag, X
 } from 'lucide-react'
 import SearchableSelect from '../../components/SearchableSelect'
+import { useAuth } from '../../context/AuthContext'
+import { requireWrite } from '../../lib/permissions'
 
 export const ACCOUNT_CATEGORIES = [
   { id: 'Asset', name: '1. สินทรัพย์ (Assets)', codePrefix: '1', badgeCls: 'bg-sky-100 text-sky-800 border-sky-300' },
@@ -15,6 +17,7 @@ export const ACCOUNT_CATEGORIES = [
 ]
 
 export default function ChartOfAccountsPage() {
+  const { profile } = useAuth()
   const [accounts, setAccounts] = useState([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
@@ -104,14 +107,14 @@ export default function ChartOfAccountsPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setShowOpeningModal(true)}
+            onClick={() => requireWrite(profile?.role, 'accounting') && setShowOpeningModal(true)}
             className="flex items-center gap-1.5 px-3.5 py-2 bg-amber-500 text-slate-950 rounded-lg text-xs font-bold hover:bg-amber-600 shadow transition cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             <span>ตั้งยอดยกมาต้นงวด</span>
           </button>
           <button
-            onClick={() => setModalAccount({})}
+            onClick={() => requireWrite(profile?.role, 'accounting') && setModalAccount({})}
             className="flex items-center gap-1.5 px-3.5 py-2 bg-sky-700 text-white rounded-lg text-xs font-bold hover:bg-sky-800 shadow transition cursor-pointer"
           >
             <Plus className="h-4 w-4" />
@@ -277,7 +280,7 @@ export default function ChartOfAccountsPage() {
                                   <button
                                     onClick={(e) => {
                                       e.stopPropagation()
-                                      setModalAccount(acc)
+                                      if (requireWrite(profile?.role, 'accounting')) setModalAccount(acc)
                                     }}
                                     className="inline-flex items-center gap-1 text-sky-700 hover:text-sky-900 font-semibold text-[11px] px-2 py-1 rounded hover:bg-sky-50 transition cursor-pointer"
                                   >
@@ -338,7 +341,7 @@ export default function ChartOfAccountsPage() {
                 onClick={() => {
                   const acc = selectedAccount
                   setSelectedAccount(null)
-                  setModalAccount(acc)
+                  if (requireWrite(profile?.role, 'accounting')) setModalAccount(acc)
                 }}
                 className="rounded-lg bg-sky-700 px-4 py-1.5 text-xs font-semibold text-white hover:bg-sky-800 cursor-pointer"
               >

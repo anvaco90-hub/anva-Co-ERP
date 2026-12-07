@@ -8,8 +8,11 @@ import { baht } from '../../lib/projects'
 import PaymentActionModal from '../../components/PaymentActionModal'
 import SourceItemsBreakdown from '../../components/accounting/SourceItemsBreakdown'
 import GeneralLedgerView from './GeneralLedgerView'
+import { useAuth } from '../../context/AuthContext'
+import { requireWrite } from '../../lib/permissions'
 
 export default function AccountingDashboard() {
+  const { profile } = useAuth()
   const [activeTab, setActiveTab] = useState('expenses') // 'expenses' | 'ap' | 'gl' | 'retention' | 'fleet'
   const [apList, setApList] = useState([])
   const [retentionList, setRetentionList] = useState([])
@@ -63,6 +66,7 @@ export default function AccountingDashboard() {
 
   // Quick Approve Expense (triggers auto JV & Tax records in PostgreSQL)
   const handleApproveExpense = async (exp) => {
+    if (!requireWrite(profile?.role, 'accounting')) return
     setActionLoading(exp.id)
     try {
       const { error } = await supabase
@@ -398,6 +402,7 @@ export default function AccountingDashboard() {
                                   <button
                                       onClick = {(e) => {
                                   e.stopPropagation()
+                                    if (!requireWrite(profile?.role, 'accounting')) return
                                     setPaymentModalData({
                                   docId: exp.id,
                                 docNo: exp.expense_no,
@@ -471,6 +476,7 @@ export default function AccountingDashboard() {
                           <button
                               onClick = {(e) => {
                           e.stopPropagation()
+                            if (!requireWrite(profile?.role, 'accounting')) return
                             setPaymentModalData({
                           docId: item.po_id || item.id,
                         docNo: item.po_no || item.invoice_no || 'AP-DUE',

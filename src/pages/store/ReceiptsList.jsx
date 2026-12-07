@@ -2,7 +2,8 @@ import { Fragment, useCallback, useEffect, useState, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
-import { canManageStore, formatIntQty, toIntQty } from '../../lib/store'
+import { can } from '../../lib/permissions'
+import { formatIntQty, toIntQty } from '../../lib/store'
 import { baht } from '../../lib/projects'
 import { getPoDueStatus, formatThaiDate } from '../../lib/poDueStatus'
 import { buildReceivePayloadItems } from '../../lib/goodsReceiptUtils'
@@ -34,7 +35,7 @@ const TYPE = { receipt: 'รับเข้าสโตร์', adjustment: 'ป
 export default function ReceiptsList() {
   const navigate = useNavigate()
   const { profile } = useAuth()
-  const canEdit = canManageStore(profile?.role)
+  const canEdit = can(profile?.role, 'stock_master')
 
   const [rows, setRows] = useState(null)
   const [items, setItems] = useState([])

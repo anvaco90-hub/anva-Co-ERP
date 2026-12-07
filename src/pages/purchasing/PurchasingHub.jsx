@@ -5,7 +5,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { useAuth } from '../../context/AuthContext'
-import { PR_STATUS, PO_STATUS, canCreatePurchasing, canReceiveGoods, formatDateTimeParts } from '../../lib/purchasing'
+import { PR_STATUS, PO_STATUS, formatDateTimeParts } from '../../lib/purchasing'
+import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
 import { computePoTotals } from '../../lib/tax'
 import { extractPrSourceQuotation } from '../../lib/salesFlowUtils'
@@ -196,7 +197,7 @@ export default function PurchasingHub() {
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(15) // 10 | 15 | 30 | 50
 
-  const canCreate = canCreatePurchasing(profile.role)
+  const canCreate = can(profile.role, 'purchasing')
 
   const activeChips = useMemo(() => {
     const chips = []
@@ -235,7 +236,7 @@ export default function PurchasingHub() {
     }
     return chips
   }, [filterProject, filterDueStatus, filterStatus, dateFrom, dateTo, projects])
-  const canReceive = canReceiveGoods(profile.role)
+  const canReceive = can(profile.role, 'purchasing')
 
   const loadData = useCallback(async () => {
     setLoading(true)

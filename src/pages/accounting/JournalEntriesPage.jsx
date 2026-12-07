@@ -13,8 +13,11 @@ import {
   Search, Filter, RefreshCw, FileText, Check, Trash2, Calendar, Building2,
   Eye, X, Printer, ExternalLink, Calculator, Tag, MessageSquare, Layers, Scale, Receipt
 } from 'lucide-react'
+import { useAuth } from '../../context/AuthContext'
+import { requireWrite } from '../../lib/permissions'
 
 export default function JournalEntriesPage() {
+  const { profile } = useAuth()
   const outletCtx = useOutletContext() || {}
   const [localDateFilter, setLocalDateFilter] = useState(createDefaultAccountingDateFilter)
   const dateFilter = outletCtx.dateFilter || localDateFilter
@@ -85,6 +88,7 @@ export default function JournalEntriesPage() {
 
   // Action: Approve Entry (Lock and Post to GL)
   const handleApproveEntry = async (entry) => {
+    if (!requireWrite(profile?.role, 'accounting')) return
     setActionLoading(entry.id)
     setToastMsg({ text: '', type: '' })
     try {
@@ -175,7 +179,7 @@ export default function JournalEntriesPage() {
         </div>
         <div className="flex items-center gap-2">
           <button
-            onClick={() => setShowManualModal(true)}
+            onClick={() => requireWrite(profile?.role, 'accounting') && setShowManualModal(true)}
             className="flex items-center gap-1.5 px-3.5 py-2 bg-sky-700 text-white rounded-lg text-xs font-bold hover:bg-sky-800 shadow transition"
           >
             <Plus className="h-4 w-4" />

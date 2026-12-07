@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
+import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
 import { QUOTATION_TYPES, inferQuotationTaxType, round2 } from '../../lib/tax'
 import { fetchQuotationLinkedDocs } from '../../lib/salesBilling'
@@ -34,7 +35,7 @@ import {
   buildQuotationStatusTransitionPayload,
   saveQuotationWithFallback,
 } from '../../lib/boqToQuotation'
-import { canIssueStock, formatIntQty } from '../../lib/store'
+import { formatIntQty } from '../../lib/store'
 import { openFile } from '../../lib/files'
 import R2Image from '../../components/R2Image'
 import QuotationPrintModal from '../../components/reports/QuotationPrintModal'
@@ -415,7 +416,7 @@ export default function QuotationDetail() {
     ]
     return summarizeQuotationPrCoverage(shortfallItems, existingOrderedItems)
   }, [quotation, items, inventoryItems, linkedDocs.prs, linkedDocs.pos, alreadyIssuedQtyByItemId])
-  const userCanIssueStock = canIssueStock(profile?.role)
+  const userCanIssueStock = can(profile?.role, 'stock_issue')
 
   // ตรวจสอบว่าสินค้าทุกรายการได้รับการเบิกจ่ายส่งมอบลูกค้าครบ 100% แล้วหรือไม่
   const allItemsFullyIssued = useMemo(() => {
@@ -1239,7 +1240,7 @@ export default function QuotationDetail() {
       <QuotationInstallmentsPanel
         quotation={quotation}
         // /sales/billing/new is guarded to these roles (src/lib/roles.js): hide a link others cannot open
-        canBill={canOpenPr && ['admin', 'accounting', 'management'].includes(profile?.role)}
+        canBill={canOpenPr && can(profile?.role, 'sales_docs')}
       />
 
       {/* 4. ข้อมูลหลัก 2 คอลัมน์ (Master Details Grid) */}

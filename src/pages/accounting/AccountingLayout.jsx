@@ -10,7 +10,6 @@ import {
   ShieldCheck,
   Settings,
 } from 'lucide-react'
-import { useAuth } from '../../context/AuthContext'
 import { createDefaultAccountingDateFilter } from '../../lib/accountingDateFilter'
 
 const accountingNavGroups = [
@@ -77,7 +76,6 @@ const accountingNavGroups = [
         to: '/accounting/account-settings',
         label: 'ตั้งค่าบัญชี',
         icon: Settings,
-        roles: ['admin', 'accounting'],
       },
       {
         to: '/accounting/dashboard',
@@ -90,7 +88,6 @@ const accountingNavGroups = [
 
 export default function AccountingLayout() {
   const [dateFilter, setDateFilter] = useState(createDefaultAccountingDateFilter)
-  const { profile } = useAuth()
 
   return (
     <div className="space-y-4 pb-12 text-slate-900 dark:text-slate-100">
@@ -99,7 +96,7 @@ export default function AccountingLayout() {
         <div className="flex items-center gap-1 overflow-x-auto">
           {accountingNavGroups.map((group, gIdx) => (
             <div key={gIdx} className="flex items-center gap-1 shrink-0">
-              {group.items.filter((t) => !t.roles || t.roles.includes(profile?.role)).map((t) => {
+              {group.items.map((t) => {
                 const Icon = t.icon
                 return (
                   <NavLink

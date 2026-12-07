@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
-import { PO_STATUS, canCreatePurchasing, canReceiveGoods } from '../../lib/purchasing'
+import { PO_STATUS } from '../../lib/purchasing'
+import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
 import { computePoTotals } from '../../lib/tax'
 import { buildReceivePayloadItems } from '../../lib/goodsReceiptUtils'
@@ -130,11 +131,10 @@ export default function PODetail() {
 
   const [po, setPo] = useState(null)
   const [poExpense, setPoExpense] = useState(null)
-  const canSeeExpense = ['admin', 'accounting', 'management', 'purchasing'].includes(profile?.role)
   useEffect(() => {
-    if (!po?.id || !canSeeExpense) return
+    if (!po?.id) return
     fetchPoExpense(po.id).then(setPoExpense).catch(() => setPoExpense(null))
-  }, [po?.id, canSeeExpense])
+  }, [po?.id])
   const originQuotationId = searchParams.get('from_qt') || location.state?.fromQuotationId || po?.quotation_id
   const originQuotationNo = searchParams.get('from_qt_no') || location.state?.fromQuotationNo || po?.sales_quotation_no
   const [autoDeliverToQuotation, setAutoDeliverToQuotation] = useState(true)
@@ -402,8 +402,8 @@ export default function PODetail() {
   const grandTotalVal = poTotals.netPayable
 
   const isFullyReceived = po.status === 'received' || (items.length > 0 && items.every((i) => Number(i.qty_received) >= Number(i.quantity)))
-  const canEdit = canCreatePurchasing(profile.role) && po.status !== 'cancelled' && po.status !== 'received'
-  const canReceive = canReceiveGoods(profile.role) && ['open', 'partial'].includes(po.status) && !isFullyReceived
+  const canEdit = can(profile.role, 'purchasing') && po.status !== 'cancelled' && po.status !== 'received'
+  const canReceive = can(profile.role, 'purchasing') && ['open', 'partial'].includes(po.status) && !isFullyReceived
   const anyQty = items.some((i) => Number(qty[i.id]) > 0)
 
   const dueStatus = getPoDueStatus(po)
@@ -536,7 +536,7 @@ export default function PODetail() {
                 </button>
               )}
 
-              {canSeeExpense && (
+              {(poExpense || can(profile?.role, 'expenses')) && (
                 <Link
                   to={poExpense ? `/accounting/expenses/${poExpense.id}` : `/accounting/expenses/new?po=${po.id}`}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 h-9 px-3.5 text-xs font-medium text-slate-700 dark:text-slate-200 transition shadow-2xs"
@@ -635,7 +635,7 @@ export default function PODetail() {
                         <span>{viewStyle === 'portal' ? 'สลับเป็นแบบฟอร์ม A4' : 'สลับเป็นมุมมองระบบ'}</span>
                       </button>
 
-                      {canCreatePurchasing(profile.role) && !isFullyReceived && po.status !== 'cancelled' && (
+                      {can(profile.role, 'purchasing') && !isFullyReceived && po.status !== 'cancelled' && (
                         <>
                           <div className="my-1 border-t border-slate-100 dark:border-slate-700" />
                           <button
@@ -652,7 +652,7 @@ export default function PODetail() {
                         </>
                       )}
 
-                      {canCreatePurchasing(profile.role) && !isFullyReceived && (
+                      {can(profile.role, 'purchasing') && !isFullyReceived && (
                         <button
                           type="button"
                           onClick={() => {

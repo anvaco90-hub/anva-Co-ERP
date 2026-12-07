@@ -50,6 +50,8 @@ import {
   Printer,
   FileText,
 } from 'lucide-react'
+import { useAuth } from '../../context/AuthContext'
+import { requireWrite } from '../../lib/permissions'
 
 const ASSET_STATUS_META = {
   in_use: {
@@ -87,6 +89,7 @@ const ASSET_COA_OPTIONS = [
 ]
 
 export default function AssetManagementPage() {
+  const { profile } = useAuth()
   const today = new Date().toISOString().slice(0, 10)
   const yearStart = `${today.slice(0, 4)}-01-01`
 
@@ -264,7 +267,7 @@ export default function AssetManagementPage() {
     setNotes(a.notes || '')
     setImageUrl(a.image_url || '')
     setAttachments(Array.isArray(a.attachments) ? a.attachments : [])
-    setShowRegisterModal(true)
+    if (requireWrite(profile?.role, 'accounting')) setShowRegisterModal(true)
   }
 
   const handleSelectExpensePurchase = (expId) => {
@@ -387,7 +390,7 @@ export default function AssetManagementPage() {
       setCatDeprAcc('5240-01')
       setCatAccumAcc('1590-01')
     }
-    setShowCatModal(true)
+    if (requireWrite(profile?.role, 'accounting')) setShowCatModal(true)
   }
 
   const handleSaveCategory = async (e) => {
@@ -502,6 +505,7 @@ export default function AssetManagementPage() {
   }
 
   const handlePostDepreciationGL = async () => {
+    if (!requireWrite(profile?.role, 'accounting')) return
     if (isPeriodLocked) {
       toast(`ช่วงเวลา ${periodStart} ถึง ${periodEnd} มีการบันทึกบัญชีค่าเสื่อมราคาไปแล้ว (กรุณายกเลิกงวดเดิมในแท็บประวัติก่อนหากต้องการคำนวณใหม่)`)
       return
@@ -658,7 +662,7 @@ export default function AssetManagementPage() {
                         type="button"
                         onClick={() => {
                           setShowAddMenu(false)
-                          setShowBuyAssetExpModal(true)
+                          if (requireWrite(profile?.role, 'accounting')) setShowBuyAssetExpModal(true)
                         }}
                         className="w-full text-left px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-800 cursor-pointer flex items-center gap-2"
                       >
@@ -670,7 +674,7 @@ export default function AssetManagementPage() {
                         onClick={() => {
                           setShowAddMenu(false)
                           resetAssetForm('opening_balance')
-                          setShowRegisterModal(true)
+                          if (requireWrite(profile?.role, 'accounting')) setShowRegisterModal(true)
                         }}
                         className="w-full text-left px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-800 cursor-pointer flex items-center gap-2"
                       >
@@ -908,6 +912,7 @@ export default function AssetManagementPage() {
                                 currentValue={curKey}
                                 options={Object.values(ASSET_STATUS_META)}
                                 onSelect={async (nextStatus) => {
+                                  if (!requireWrite(profile?.role, 'accounting')) return
                                   await supabase
                                     .from('company_assets')
                                     .update({ status: nextStatus })
@@ -939,6 +944,7 @@ export default function AssetManagementPage() {
                                 warning: true,
                                 hidden: a.status === 'disposed',
                                 onClick: async () => {
+                                  if (!requireWrite(profile?.role, 'accounting')) return
                                   const { error: dispErr } = await supabase.from('company_assets').update({ status: 'disposed' }).eq('id', a.id)
                                   if (dispErr) { toast(`จำหน่ายสินทรัพย์ไม่สำเร็จ: ${dispErr.message}`); return }
                                   await loadData()
@@ -949,6 +955,7 @@ export default function AssetManagementPage() {
                                 icon: Trash2,
                                 danger: true,
                                 onClick: async () => {
+                                  if (!requireWrite(profile?.role, 'accounting')) return
                                   if (!await confirmDanger(`ยืนยันลบสินทรัพย์ ${a.asset_code}?`)) return
                                   const { error: delErr } = await supabase.from('company_assets').delete().eq('id', a.id)
                                   if (delErr) { toast(`ลบสินทรัพย์ไม่สำเร็จ: ${delErr.message}`); return }
@@ -1214,6 +1221,7 @@ export default function AssetManagementPage() {
                             <button
                               type="button"
                               onClick={async () => {
+                                if (!requireWrite(profile?.role, 'accounting')) return
                                 if (!await confirmDanger(`ยืนยันยกเลิกงวด ${p.posting_no} เพื่อปลดล็อกช่วงเวลา?`)) return
                                 const { error: cancelErr } = await supabase.from('asset_depreciation_postings').update({ status: 'cancelled' }).eq('id', p.id)
                                 if (cancelErr) { toast(`ยกเลิกงวดไม่สำเร็จ: ${cancelErr.message}`); return }

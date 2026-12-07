@@ -3,6 +3,8 @@ import { confirmDanger } from '../../lib/confirmDialog'
 import { useEffect, useState, useMemo } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { useAuth } from '../../context/AuthContext'
+import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
 import { getCustomerApprovalDisplay } from '../../lib/salesFlowUtils'
 import {
@@ -109,6 +111,8 @@ function getExpiryInfo(q) {
 }
 
 export default function QuotationList() {
+  const { profile } = useAuth()
+  const canBill = can(profile?.role, 'sales_docs')
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
 
@@ -1004,7 +1008,7 @@ export default function QuotationList() {
                                   <span>ทำซ้ำใบเสนอราคา (Duplicate)</span>
                                 </Link>
 
-                                {isApproved && (
+                                {isApproved && canBill && (
                                   <button
                                     type="button"
                                     onClick={() => handleCreateBilling(q)}

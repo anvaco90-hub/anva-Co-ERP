@@ -13,6 +13,8 @@ import { fetchDocChain, fetchDocItems, fetchQuotationSupplementalDetails, isSumm
 import { docTitles, effectiveVatPoint, printTitle } from '../../lib/salesDocuments'
 import { inferQuotationTaxType } from '../../lib/tax'
 import { supabase } from '../../lib/supabase'
+import { useAuth } from '../../context/AuthContext'
+import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
 
 const accountName = (code) => [...COMPANY_BANKS, ...CASH_SOURCES].find((a) => a.code === code)?.name || code || '-'
@@ -39,6 +41,8 @@ function Row({ k, v, strong }) {
 }
 
 export default function SalesDocDetailPage({ docType }) {
+  const { profile } = useAuth()
+  const canWrite = can(profile?.role, 'sales_docs')
   const { id } = useParams()
   const navigate = useNavigate()
   const meta = DOC_META[docType]
@@ -186,12 +190,12 @@ export default function SalesDocDetailPage({ docType }) {
           <button type="button" onClick={() => setPrintOpen(true)} className={`${btn} border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800`}>
             <Printer className="h-3.5 w-3.5" /> พิมพ์
           </button>
-          {next && (
+          {canWrite && next && (
             <Link to={next.to} className={`${btn} bg-emerald-600 hover:bg-emerald-700 dark:bg-amber-500 dark:hover:bg-amber-400 text-white dark:text-slate-950`}>
               <FilePlus2 className="h-3.5 w-3.5" /> {next.label}
             </Link>
           )}
-          {st !== 'ยกเลิก' && (
+          {canWrite && st !== 'ยกเลิก' && (
             <button type="button" onClick={() => setCancelOpen(true)} className={`${btn} border border-rose-300 text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-300 dark:hover:bg-rose-950/40`}>
               <Ban className="h-3.5 w-3.5" /> ยกเลิก
             </button>
@@ -369,7 +373,7 @@ export default function SalesDocDetailPage({ docType }) {
             <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-[11px] font-mono font-bold text-slate-700 dark:text-slate-300">
               {(showQtItemsPrimary ? qtItems : enrichedDocItems).length} รายการ
             </span>
-            {docType === 'BL' && summaryOnly && qtItems.length === 0 && st !== 'ยกเลิก' && (
+            {canWrite && docType === 'BL' && summaryOnly && qtItems.length === 0 && st !== 'ยกเลิก' && (
               <button
                 type="button"
                 onClick={() => setBackfillOpen(true)}
@@ -389,7 +393,7 @@ export default function SalesDocDetailPage({ docType }) {
             <span>
               เอกสารนี้ถูกสร้างไว้แบบยอดรวมเดิมโดยไม่ได้บันทึกรายการสินค้าย่อยไว้ในฐานข้อมูล — เอกสารที่สร้างใหม่จากใบเสนอราคาหรือหน้าออกบิลจะแสดงรายการสินค้าครบทุกบรรทัดอัตโนมัติ
             </span>
-            {docType === 'BL' && st !== 'ยกเลิก' && (
+            {canWrite && docType === 'BL' && st !== 'ยกเลิก' && (
               <button
                 type="button"
                 onClick={() => setBackfillOpen(true)}

@@ -22,6 +22,8 @@ import {
   Ban,
   RotateCcw,
 } from 'lucide-react'
+import { useAuth } from '../../context/AuthContext'
+import { requireWrite } from '../../lib/permissions'
 
 const THAI_MONTHS = [
   'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
@@ -65,6 +67,7 @@ const WHT_STATUS_META = {
 }
 
 export default function WithholdingTaxPage() {
+  const { profile } = useAuth()
   const now = new Date()
   const [selectedYear, setSelectedYear] = useState(now.getFullYear())
   const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1)
@@ -151,6 +154,7 @@ export default function WithholdingTaxPage() {
   }, [filteredRecords])
 
   const handleStatusChange = async (row, nextStatus) => {
+    if (!requireWrite(profile?.role, 'accounting')) return
     const { error: stErr } = await supabase
       .from('tax_records')
       .update({ status: nextStatus === '__RESET__' ? 'รอยื่นภาษี' : nextStatus })
@@ -160,6 +164,7 @@ export default function WithholdingTaxPage() {
   }
 
   const handleOnlineFilingExport = async () => {
+    if (!requireWrite(profile?.role, 'accounting')) return
     const activeRows = filteredRecords.filter((r) => r.status !== 'ยกเลิก')
     if (activeRows.length === 0) {
       toast('ไม่มีรายการภาษีหัก ณ ที่จ่ายในเดือนที่เลือกสำหรับส่งออก')
@@ -300,7 +305,7 @@ export default function WithholdingTaxPage() {
           </button>
           <button
             type="button"
-            onClick={() => setShowCreateModal(true)}
+            onClick={() => requireWrite(profile?.role, 'accounting') && setShowCreateModal(true)}
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition cursor-pointer"
           >
             <Plus className="h-4 w-4" />

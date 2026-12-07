@@ -42,8 +42,11 @@ import {
   FileSpreadsheet,
 } from 'lucide-react'
 import { EXPENSE_STATUS_OPTIONS } from '../../lib/expenseFormUtils'
+import { useAuth } from '../../context/AuthContext'
+import { requireWrite } from '../../lib/permissions'
 
 export default function ExpensesPage() {
+  const { profile } = useAuth()
   const outletCtx = useOutletContext() || {}
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
@@ -540,6 +543,7 @@ export default function ExpensesPage() {
 
   // Inline Status Change (Dropdown ในตาราง)
   const handleInlineStatusChange = async (row, newStatus) => {
+    if (!requireWrite(profile?.role, newStatus === 'ยกเลิก' ? 'expenses' : 'accounting')) return
     const accStatus = newStatus === 'จ่ายเงินแล้ว' ? 'อนุมัติแล้ว' : newStatus === 'ยกเลิก' ? 'ยกเลิก' : 'รอดำเนินการ'
     const { error: upErr } = await supabase
       .from('expenses')
@@ -568,6 +572,7 @@ export default function ExpensesPage() {
   }
 
   const handleBulkStatusUpdate = async () => {
+    if (!requireWrite(profile?.role, 'accounting')) return
     if (selectedIds.length === 0) return
     setBulkBusy(true)
     try {
@@ -584,6 +589,7 @@ export default function ExpensesPage() {
   }
 
   const handleBulkCancel = async () => {
+    if (!requireWrite(profile?.role, 'expenses')) return
     if (selectedIds.length === 0) return
     if (!await confirmDanger(`ยืนยันยกเลิกรายการที่เลือกจำนวน ${selectedIds.length} รายการ?`)) return
     setBulkBusy(true)
@@ -660,7 +666,7 @@ export default function ExpensesPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setShowImportModal(true)}
+            onClick={() => requireWrite(profile?.role, 'expenses') && setShowImportModal(true)}
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 shadow-2xs transition cursor-pointer"
           >
             <FileSpreadsheet className="h-4 w-4 text-[#1E88E5]" />
@@ -1190,6 +1196,7 @@ export default function ExpensesPage() {
                                 .eq('document_id', row.id)
                                 .or('status.is.null,status.neq.cancelled')
                               if (payErr) return toast(payErr.message)
+                              if (!requireWrite(profile?.role, 'accounting')) return
                               setPayTarget({ row, whtPaid: (pays || []).reduce((t, x) => t + (Number(x.wht_amount) || 0), 0) })
                             }}
                             className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-emerald-50 hover:text-emerald-600 hover:border-emerald-200 transition cursor-pointer"
@@ -1244,6 +1251,7 @@ export default function ExpensesPage() {
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation()
+                              if (!requireWrite(profile?.role, 'accounting')) return
                               setReimburseTarget(row)
                             }}
                             className="inline-flex items-center gap-1 rounded-md bg-amber-600 px-2.5 py-1 text-xs font-bold text-white shadow-sm hover:bg-amber-700 transition cursor-pointer"
@@ -1726,6 +1734,7 @@ export default function ExpensesPage() {
                       onClick={() => {
                         const target = row
                         setSelectedExpenseDetail(null)
+                        if (!requireWrite(profile?.role, 'accounting')) return
                         setReimburseTarget(target)
                       }}
                       className="rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold px-3.5 py-2 text-xs transition flex items-center gap-1.5 shadow-xs cursor-pointer"

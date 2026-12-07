@@ -11,6 +11,7 @@ Principle: invoke the skill that matches the task before starting work. Direct u
 - Supabase project is `uvtwigedoqnjevamcvre`. Never touch `nlcqwnarugheqhlbipfr` (the CLI may be linked to it). RPC 404 = wrong project or schema not reloaded.
 - Report outcomes faithfully: say plainly what was not run in a browser or against the DB.
 - `HANDOFF.md` is a scratch file. Do not commit it.
+- Write specs and design docs (`docs/superpowers/specs/`) in English. Chat replies stay in Thai.
 
 ## 1. Before any task
 1. Read the real structure before editing: `anthropic-skills:accurate-file-reader`; `graphify:graphify` if `graphify-out/` exists.

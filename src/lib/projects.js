@@ -23,5 +23,3 @@ export const BUDGET_CATEGORIES = [
 
 export const baht = (n) =>
   Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-
-export const canEditProjects = (role) => ['admin', 'management'].includes(role)

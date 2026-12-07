@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import { NAV_ITEMS } from '../src/lib/roles.js'
 import {
   getInitialExpandedSections,
@@ -99,12 +100,7 @@ describe('Sidebar Section Highlighting & Breadcrumbs (src/lib/navigation.js)', (
 })
 
 describe('Sales documents under งานขายและเสนอราคา', () => {
-  it('BL/INV/CN menu items live in the sales section for accounting roles only', () => {
-    const sales = NAV_ITEMS.find((i) => i.path === '/quotations')
-    for (const path of ['/sales/billing', '/sales/receipts', '/sales/credit-notes']) {
-      const child = sales.children.find((c) => c.path === path)
-      assert.deepEqual(child.roles, ['admin', 'accounting', 'management'])
-    }
+  it('BL/INV/CN menu items live in the sales section, not under accounting', () => {
     const acc = NAV_ITEMS.find((i) => i.path === '/accounting')
     const accPaths = acc.children.map((c) => c.path)
     for (const old of ['/accounting/billing', '/accounting/tax-invoices', '/accounting/credit-notes']) {
@@ -128,5 +124,26 @@ describe('Sales documents under งานขายและเสนอราค
   it('sales section is active on /sales pages', () => {
     const sales = NAV_ITEMS.find((i) => i.path === '/quotations')
     assert.equal(isNavSectionActive(sales, '/sales/billing/abc', ''), true)
+  })
+})
+
+describe('Every department can view every module except HR', () => {
+  const everyone = ['accounting', 'admin', 'management', 'purchasing', 'store']
+  it('opens all menu items to all roles', () => {
+    const items = NAV_ITEMS.filter((i) => i.path !== '/hr').flatMap((i) => [i, ...(i.children || [])])
+    for (const item of items) assert.deepEqual([...item.roles].sort(), everyone, item.path)
+  })
+  it('keeps HR for manager, plus accounting to read payroll', () => {
+    assert.deepEqual([...NAV_ITEMS.find((i) => i.path === '/hr').roles].sort(), ['accounting', 'admin', 'management'])
+  })
+  it('routes and accounting tabs have no narrower role list of their own', () => {
+    for (const file of ['src/App.jsx', 'src/pages/accounting/AccountingLayout.jsx']) {
+      const src = fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')
+      assert.doesNotMatch(src, /\[\s*'(admin|accounting|management|purchasing|store)'\s*,/, file)
+    }
+  })
+  it('PO page shows the expense link to store only when a document exists', () => {
+    const src = fs.readFileSync(new URL('../src/pages/purchasing/PODetail.jsx', import.meta.url), 'utf8')
+    assert.match(src, /\(poExpense \|\| can\(profile\??\.role, 'expenses'\)\) && \(/)
   })
 })

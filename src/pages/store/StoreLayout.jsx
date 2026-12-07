@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useAuth } from '../../context/AuthContext'
+import { can } from '../../lib/permissions'
 import { NavLink, Outlet, useLocation, Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import {
@@ -25,8 +27,8 @@ const storeNavGroups = [
     groupLabel: 'งานรับ-เบิก-คืน พัสดุ',
     items: [
       { to: '/store/receipts', label: 'รับของเข้า', icon: ArrowDownToLine },
-      { to: '/store/issue/new', label: 'เบิกของ', icon: ArrowUpFromLine },
-      { to: '/store/adjust', label: 'คืนของ', icon: RotateCcw },
+      { to: '/store/issue/new', label: 'เบิกของ', icon: ArrowUpFromLine, module: 'stock_issue' },
+      { to: '/store/adjust', label: 'คืนของ', icon: RotateCcw, module: 'stock_master' },
       { to: '/store/issues', label: 'ประวัติเบิก-คืน', icon: History },
     ],
   },
@@ -40,6 +42,7 @@ const storeNavGroups = [
 
 export default function StoreLayout() {
   const location = useLocation()
+  const { profile } = useAuth()
   const [pendingPoCount, setPendingPoCount] = useState(0)
   const [pendingIssueCount, setPendingIssueCount] = useState(0)
 
@@ -73,7 +76,7 @@ export default function StoreLayout() {
             <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
               {storeNavGroups.map((group, gIdx) => (
                   <div key={gIdx} className="flex items-center gap-1 shrink-0">
-                    {group.items.map((t) => {
+                    {group.items.filter((t) => !t.module || can(profile?.role, t.module)).map((t) => {
                       const Icon = t.icon
                       return (
                         <NavLink
