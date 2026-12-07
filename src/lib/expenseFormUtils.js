@@ -109,3 +109,154 @@ export function computeExpenseTotals({
     netPayable,
   }
 }
+
+/**
+ * สรุปยอดค่าใช้จ่ายสำหรับฝ่ายบัญชี (แยก VAT, WHT, สถานะจ่าย, COGS/OPEX/CAPEX, แหล่งเงิน และ GL)
+ * ตัดรายการที่สถานะ 'ยกเลิก' ออกจากการคำนวณ
+ */
+export function computeExpensesAccountingSummary(rows = [], payStatusById = {}) {
+  const summary = {
+    activeCount: 0,
+    cancelledCount: 0,
+    subtotalTotal: 0,
+    vatTotal: 0,
+    whtTotal: 0,
+    wht3Total: 0,
+    wht53Total: 0,
+    grossTotal: 0,
+    netPayableTotal: 0,
+    paidTotal: 0,
+    paidCount: 0,
+    pendingApTotal: 0,
+    pendingApCount: 0,
+    pendingReimburseTotal: 0,
+    pendingReimburseCount: 0,
+    projectTotal: 0,
+    projectCount: 0,
+    opexTotal: 0,
+    opexCount: 0,
+    assetTotal: 0,
+    assetCount: 0,
+    kbankTotal: 0,
+    scbTotal: 0,
+    advanceTotal: 0,
+    glApprovedCount: 0,
+    glApprovedTotal: 0,
+    glPendingCount: 0,
+    glPendingTotal: 0,
+  }
+
+  for (const row of rows || []) {
+    if (!row) continue
+    if (row.status === 'ยกเลิก') {
+      summary.cancelledCount += 1
+      continue
+    }
+
+    summary.activeCount += 1
+    const total = round2(Number(row.total_amount || 0))
+    const vat = round2(Number(row.vat_amount || 0))
+    const sub = row.subtotal !== undefined && row.subtotal !== null
+      ? round2(Number(row.subtotal || 0))
+      : round2(Math.max(0, total - vat))
+    const wht = round2(Number(row.wht_amount || 0))
+    const net = round2(Math.max(0, total - wht))
+
+    summary.subtotalTotal = round2(summary.subtotalTotal + sub)
+    summary.vatTotal = round2(summary.vatTotal + vat)
+    summary.whtTotal = round2(summary.whtTotal + wht)
+    summary.grossTotal = round2(summary.grossTotal + total)
+    summary.netPayableTotal = round2(summary.netPayableTotal + net)
+
+    if (wht > 0) {
+      const form =
+        row.wht_form === 'WHT_3'
+          ? 'ภ.ง.ด.3'
+          : row.wht_form === 'WHT_53'
+            ? 'ภ.ง.ด.53'
+            : detectWhtFormType(row.vendors?.vendor_name || row.vendor_name || '')
+      if (form === 'ภ.ง.ด.3') {
+        summary.wht3Total = round2(summary.wht3Total + wht)
+      } else {
+        summary.wht53Total = round2(summary.wht53Total + wht)
+      }
+    }
+
+    const isPaid = row.status === 'จ่ายเงินแล้ว' || payStatusById[row.id] === 'ชำระเงินแล้ว'
+    const isReimb = row.status === 'รอคืนเงินสำรองจ่าย' || row.reimbursement_status === 'รอคืนเงินสำรองจ่าย'
+
+    if (isPaid) {
+      summary.paidCount += 1
+      summary.paidTotal = round2(summary.paidTotal + net)
+    } else if (isReimb) {
+      summary.pendingReimburseCount += 1
+      summary.pendingReimburseTotal = round2(summary.pendingReimburseTotal + total)
+    } else {
+      summary.pendingApCount += 1
+      summary.pendingApTotal = round2(summary.pendingApTotal + net)
+    }
+
+    if (row.is_asset) {
+      summary.assetCount += 1
+      summary.assetTotal = round2(summary.assetTotal + total)
+    } else if (row.project_id) {
+      summary.projectCount += 1
+      summary.projectTotal = round2(summary.projectTotal + total)
+    } else {
+      summary.opexCount += 1
+      summary.opexTotal = round2(summary.opexTotal + total)
+    }
+
+    if (row.payment_source === 'advance_payment') {
+      summary.advanceTotal = round2(summary.advanceTotal + total)
+    } else if (row.company_bank_account === '1110-03') {
+      summary.scbTotal = round2(summary.scbTotal + net)
+    } else {
+      summary.kbankTotal = round2(summary.kbankTotal + net)
+    }
+
+    if (row.accounting_status === 'อนุมัติแล้ว') {
+      summary.glApprovedCount += 1
+      summary.glApprovedTotal = round2(summary.glApprovedTotal + total)
+    } else {
+      summary.glPendingCount += 1
+      summary.glPendingTotal = round2(summary.glPendingTotal + total)
+    }
+  }
+
+  return summary
+}
+
+/**
+ * สร้างแถวข้อมูลสำหรับส่งออกรายงานบัญชีค่าใช้จ่าย (CSV / Excel)
+ */
+export function buildExpensesAccountingCsvRows(rows = []) {
+  return (rows || []).map((row) => {
+    const total = round2(Number(row.total_amount || 0))
+    const vat = round2(Number(row.vat_amount || 0))
+    const sub = row.subtotal !== undefined && row.subtotal !== null
+      ? round2(Number(row.subtotal || 0))
+      : round2(Math.max(0, total - vat))
+    const wht = round2(Number(row.wht_amount || 0))
+    const net = round2(Math.max(0, total - wht))
+    return {
+      เลขที่เอกสาร: row.expense_no || '',
+      วันที่: row.expense_date || '',
+      เลขที่ใบกำกับภาษี: row.vendor_tax_invoice_no || '',
+      คู่ค้า: row.vendors?.vendor_name || row.vendor_name || 'คู่ค้าทั่วไป',
+      รายละเอียด: row.description || '',
+      โครงการ: row.projects?.project_code ? `[${row.projects.project_code}] ${row.projects.project_name || ''}` : 'ส่วนกลาง / OPEX',
+      ประเภท: row.is_asset ? 'สินทรัพย์ถาวร' : row.project_id ? 'ต้นทุนโครงการ' : 'ค่าใช้จ่ายสำนักงาน',
+      แหล่งเงิน: row.payment_source === 'advance_payment'
+        ? `สำรองจ่าย: ${row.advance_payer_name || ''}`
+        : `โอน: ${row.company_bank_account === '1110-03' ? 'SCB' : 'KBANK'}`,
+      ยอดก่อนVAT: sub,
+      ภาษีซื้อVAT: vat,
+      หักณที่จ่ายWHT: wht,
+      ยอดรวม: total,
+      ยอดจ่ายสุทธิ: net,
+      สถานะธุรกิจ: row.status || '',
+      สถานะบัญชีGL: row.accounting_status || 'รอดำเนินการ',
+    }
+  })
+}
