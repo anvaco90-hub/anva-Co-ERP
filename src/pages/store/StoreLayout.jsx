@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import {
   Package,
@@ -9,8 +9,8 @@ import {
   History,
   RotateCcw,
   ShoppingCart,
-  Sun,
-  Boxes,
+  BellRing,
+  ArrowRight,
 } from 'lucide-react'
 
 const storeNavGroups = [
@@ -41,13 +41,29 @@ const storeNavGroups = [
 export default function StoreLayout() {
   const location = useLocation()
   const [pendingPoCount, setPendingPoCount] = useState(0)
+  const [pendingIssueCount, setPendingIssueCount] = useState(0)
 
   useEffect(() => {
-    supabase
-      .from('purchase_orders')
-      .select('id', { count: 'exact', head: true })
-      .in('status', ['open', 'partial', 'pending_receipt'])
-      .then(({ count }) => setPendingPoCount(count || 0))
+    const fetchPendingCounts = () => {
+      Promise.all([
+        supabase
+          .from('purchase_orders')
+          .select('id', { count: 'exact', head: true })
+          .in('status', ['open', 'partial', 'pending_receipt']),
+        supabase
+          .from('stock_issues')
+          .select('id', { count: 'exact', head: true })
+          .eq('approval_status', 'รออนุมัติ')
+          .then((r) => (r.error ? { count: 0 } : r)),
+      ]).then(([poRes, issRes]) => {
+        setPendingPoCount(poRes.count || 0)
+        setPendingIssueCount(issRes.count || 0)
+      })
+    }
+
+    fetchPendingCounts()
+    window.addEventListener('store-issues-updated', fetchPendingCounts)
+    return () => window.removeEventListener('store-issues-updated', fetchPendingCounts)
   }, [location.pathname])
 
   return (
@@ -79,6 +95,11 @@ export default function StoreLayout() {
                                 {pendingPoCount}
                               </span>
                     )}
+                          {t.to === '/store/issues' && pendingIssueCount > 0 && (
+                              <span className="rounded-full bg-amber-500 text-slate-950 px-1.5 py-0.2 text-[10px] font-black font-mono">
+                                {pendingIssueCount}
+                              </span>
+                    )}
                             </NavLink>
                           )
                           })}
@@ -89,6 +110,33 @@ export default function StoreLayout() {
                       ))}
                   </div>
                 </div>
+
+      {/* Pending Issue Approval Alert Banner */}
+      {pendingIssueCount > 0 && (
+        <div className="rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-white shadow-md ring-1 ring-amber-400/50">
+          <div className="flex items-center gap-3 font-semibold">
+            <span className="relative flex h-8 w-8 items-center justify-center rounded-lg bg-white/20 text-white shrink-0">
+              <span className="animate-ping absolute inline-flex h-6 w-6 rounded-lg bg-white/40 opacity-75" />
+              <BellRing className="relative h-4 w-4" />
+            </span>
+            <div className="space-y-0.5">
+              <div className="text-sm font-bold tracking-tight">
+                แจ้งเตือน: มีรายการขอเบิกสินค้าจากคลัง <span className="inline-flex items-center justify-center rounded-md bg-white px-2 py-0.5 font-mono text-sm font-extrabold text-amber-700 mx-0.5 shadow-2xs">{pendingIssueCount}</span> รายการ รออนุมัติ!
+              </div>
+              <div className="text-[11px] font-medium text-amber-50">
+                กรุณาตรวจสอบรายการและกดอนุมัติเพื่อตัดสต็อกและบันทึกต้นทุนเข้าโครงการ
+              </div>
+            </div>
+          </div>
+          <Link
+            to="/store/issues?tab=pending"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-white hover:bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-700 transition shadow-sm shrink-0"
+          >
+            <span>ไปตรวจสอบ / อนุมัติเดี๋ยวนี้</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      )}
 
       {/* Main Page Content */ }
                 < div >

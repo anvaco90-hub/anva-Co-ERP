@@ -150,6 +150,7 @@ export function calculateStoreMaterialNetCost(stockIssues = [], stockAdjustments
   let issuedTotal = 0
   for (const iss of stockIssues || []) {
     if (!iss || isCancelledStatus(iss.status)) continue
+    if (iss.approval_status === 'รออนุมัติ' || iss.approval_status === 'ไม่อนุมัติ') continue
     for (const line of iss.stock_issue_items || []) {
       const unitCost =
         Number(line?.unit_cost) > 0

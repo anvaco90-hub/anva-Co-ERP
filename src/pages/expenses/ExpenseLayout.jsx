@@ -8,6 +8,7 @@ import {
   CreditCard,
   Landmark,
   Users,
+  GitBranch,
 } from 'lucide-react'
 import { createDefaultAccountingDateFilter } from '../../lib/accountingDateFilter'
 

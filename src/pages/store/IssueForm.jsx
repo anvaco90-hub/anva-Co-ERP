@@ -268,7 +268,7 @@ export default function IssueForm() {
       ? projectId
       : (targetType === 'customer' && projectId ? projectId : null)
 
-    // เรียก confirm_stock_issue
+    // เรียก confirm_stock_issue (ส่งคำขอรออนุมัติก่อนตัดสต็อกและลงต้นทุน)
     const { data: rpcIssueId, error: rpcErr } = await supabase.rpc('confirm_stock_issue', {
       p_project_id: effectiveProjId,
       p_items: payload,
@@ -276,9 +276,9 @@ export default function IssueForm() {
       p_issue_target: targetType,
       p_issue_reason: issueReason,
       p_target_location: targetLocToSave,
+      p_require_approval: true,
     })
 
-    let createdIssueId = rpcIssueId || null
     if (rpcErr) {
       const { data: fbIssueId, error: fallbackErr } = await supabase.rpc('confirm_stock_issue', {
         p_project_id: effectiveProjId,
@@ -291,17 +291,17 @@ export default function IssueForm() {
         setError(fallbackErr.message || rpcErr.message)
         return
       }
-      createdIssueId = fbIssueId || null
-    }
 
-    await ensureStockIssueAccounting({
-      issueId: createdIssueId,
-      projectId: effectiveProjId,
-      issueTarget: targetType,
-      lines: payload,
-      itemsMap: byId,
-      userId: profile?.id || null,
-    }).catch((accErr) => console.warn('ensureStockIssueAccounting notice:', accErr))
+      // Fallback legacy mode (if Migration 064 hasn't been applied yet)
+      await ensureStockIssueAccounting({
+        issueId: fbIssueId || null,
+        projectId: effectiveProjId,
+        issueTarget: targetType,
+        lines: payload,
+        itemsMap: byId,
+        userId: profile?.id || null,
+      }).catch((accErr) => console.warn('ensureStockIssueAccounting notice:', accErr))
+    }
 
     setBusy(false)
     navigate('/store/issues')
@@ -329,7 +329,7 @@ export default function IssueForm() {
                           เบิกของ (Material Requisition)
                         </h1>
                           <p className="text-xs text-slate-500 dark:text-slate-400">
-                            หยิบของไปใช้งานที่โครงการ ออฟฟิศ หรือหน้างาน ระบบจะตัดยอดคงคลังทันที
+                            ส่งคำขอเบิกวัสดุไปใช้งานที่โครงการ ออฟฟิศ หรือหน้างาน (ตัดสต็อกและบันทึกต้นทุนเมื่อได้รับอนุมัติ)
                           </p>
                         </div>
                       </div>
@@ -728,7 +728,7 @@ export default function IssueForm() {
                         className="btn-primary flex items-center gap-2"
                       >
                         <CheckCircle2 className="h-4 w-4" />
-                        <span>{busy ? 'กำลังบันทึก...' : 'ยืนยันการเบิกของ'}</span>
+                        <span>{busy ? 'กำลังส่งคำขอ...' : 'ส่งคำขอเบิกของ (รออนุมัติ)'}</span>
                       </button>
                     </div>
                   </div>
