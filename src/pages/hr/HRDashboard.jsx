@@ -22,6 +22,8 @@ import {
   validateLeaveRequestQuota,
   computeHrExecutiveKpis,
   buildPayrollBankCsvRows,
+  findOverlappingLeave,
+  findDuplicatePayrollEmployees,
 } from '../../lib/hrUtils'
 import EmployeeDetailModal from './EmployeeDetailModal'
 import AttendanceCheckInModal from './AttendanceCheckInModal'
@@ -473,6 +475,15 @@ export default function HRDashboard() {
     })
   }, [employees, leaves, leaveForm.emp_id, leaveForm.leave_type, leaveForm.days, leaveForm.start_date])
 
+  const leaveOverlapCheck = useMemo(() => {
+    return findOverlappingLeave({
+      empId: leaveForm.emp_id,
+      startDate: leaveForm.start_date,
+      endDate: leaveForm.end_date,
+      leaves,
+    })
+  }, [leaveForm.emp_id, leaveForm.start_date, leaveForm.end_date, leaves])
+
   // Leave Submit & 2-Step Approval Workflow (Employee -> Manager -> HR Approved)
   async function handleSubmitLeave(e) {
     e.preventDefault()
@@ -481,6 +492,7 @@ export default function HRDashboard() {
     const intDays = parseInt(leaveForm.days, 10)
     if (!intDays || intDays < 1) return alert('กรุณาระบุจำนวนวันลา')
     if (!leaveQuotaCheck.valid) return alert(leaveQuotaCheck.message)
+    if (leaveOverlapCheck.hasOverlap) return alert(leaveOverlapCheck.message)
     setLeaveSaving(true)
     try {
       const emp = employees.find((x) => x.id === leaveForm.emp_id)
@@ -674,6 +686,15 @@ export default function HRDashboard() {
     }
   }
 
+  const payrollDuplicateCheck = useMemo(() => {
+    return findDuplicatePayrollEmployees({
+      selectedEmployees,
+      payrollHistory,
+      payPeriodStart: payrollForm.payPeriodStart,
+      payPeriodEnd: payrollForm.payPeriodEnd,
+    })
+  }, [selectedEmployees, payrollHistory, payrollForm.payPeriodStart, payrollForm.payPeriodEnd])
+
   async function handlePostPayroll(e) {
     e.preventDefault()
     setPayrollError('')
@@ -681,6 +702,9 @@ export default function HRDashboard() {
     if (payrollPreviewRows.length === 0) return setPayrollError('กรุณาเลือกพนักงานอย่างน้อย 1 คน')
     if (!payrollForm.payPeriodStart || !payrollForm.payPeriodEnd || !payrollForm.payDate) {
       return setPayrollError('กรุณาระบุงวดและวันที่จ่ายเงินเดือนให้ครบ')
+    }
+    if (payrollDuplicateCheck.hasDuplicates) {
+      return setPayrollError(payrollDuplicateCheck.message)
     }
     const runCode = payrollForm.runCode.trim() || `PAY-${payrollForm.payPeriodEnd.slice(0, 7).replace('-', '')}`
 
@@ -1696,8 +1720,14 @@ export default function HRDashboard() {
                     </table>
                   </div>
                 )}
+                {payrollDuplicateCheck.hasDuplicates && (
+                  <div className="mx-4 mb-3 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700 flex items-center gap-2">
+                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    <span>{payrollDuplicateCheck.message}</span>
+                  </div>
+                )}
                 <div className="p-4 border-t border-slate-100 bg-slate-50/60 flex justify-end">
-                  <button type="submit" disabled={payrollSaving || payrollPreviewRows.length === 0} className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-5 py-2 font-semibold text-white cursor-pointer disabled:opacity-50">
+                  <button type="submit" disabled={payrollSaving || payrollPreviewRows.length === 0 || payrollDuplicateCheck.hasDuplicates} className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-5 py-2 font-semibold text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
                     <CheckCircle2 className="h-4 w-4" />
                     <span>{payrollSaving ? 'กำลังบันทึก...' : 'ยืนยันจ่ายเงินเดือน & ลงบัญชี GL'}</span>
                   </button>
@@ -2038,6 +2068,11 @@ export default function HRDashboard() {
                   }))}
                 />
               </div>
+              {leaveOverlapCheck.hasOverlap && (
+                <div className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-[11px] font-semibold text-rose-700">
+                  {leaveOverlapCheck.message}
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">ประเภทการลา *</label>
@@ -2078,6 +2113,11 @@ export default function HRDashboard() {
                       ? `สิทธิ์คงเหลือ (${LEAVE_TYPE_LABELS[leaveForm.leave_type]}): ${leaveQuotaCheck.remaining} วัน (จากโควตา ${leaveQuotaCheck.quota} วัน)`
                       : leaveQuotaCheck.message}
                   </span>
+                </div>
+              )}
+              {leaveOverlapCheck.hasOverlap && (
+                <div className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-[11px] font-semibold text-rose-700">
+                  {leaveOverlapCheck.message}
                 </div>
               )}
               <div className="grid grid-cols-2 gap-3">
@@ -2123,7 +2163,7 @@ export default function HRDashboard() {
               )}
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
                 <button type="button" onClick={() => setShowLeaveModal(false)} className="rounded-xl border border-slate-200 px-4 py-2 font-semibold text-slate-600 cursor-pointer">ยกเลิก</button>
-                <button type="submit" disabled={leaveSaving || !leaveForm.days || Number(leaveForm.days) < 1 || !leaveQuotaCheck.valid} className="rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 font-semibold text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                <button type="submit" disabled={leaveSaving || !leaveForm.days || Number(leaveForm.days) < 1 || !leaveQuotaCheck.valid || leaveOverlapCheck.hasOverlap} className="rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 font-semibold text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
                   {leaveSaving ? 'กำลังส่ง...' : 'ส่งคำขอลา'}
                 </button>
               </div>
