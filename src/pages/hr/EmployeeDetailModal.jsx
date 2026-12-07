@@ -13,7 +13,7 @@ import {
 } from '../../lib/hrUtils'
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
-import { X, Save, Upload, FileText, Trash2, ExternalLink, UserCheck, Camera, User, Calendar, Building2, AlertCircle, History, ChevronDown, Search } from 'lucide-react'
+import { X, Save, Upload, FileText, Trash2, ExternalLink, UserCheck, Camera, User, Calendar, Building2, AlertCircle, History, ChevronDown, Search, Filter, HeartPulse, Clock, CheckCircle2, XCircle } from 'lucide-react'
 
 const DOC_TYPES = [
   { value: 'id_card', label: 'สำเนาบัตรประชาชน / ทะเบียนบ้าน' },
@@ -577,37 +577,50 @@ export default function EmployeeDetailModal({
 
                 {showLeaveHistory && (
                   <div className="p-4 space-y-3 border-t border-slate-200 bg-white">
-                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
-                      <select
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                      <SearchableSelect
+                        size="sm"
+                        icon={Filter}
                         value={leaveTypeFilter}
-                        onChange={(e) => setLeaveTypeFilter(e.target.value)}
-                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
-                      >
-                        <option value="ALL">ทุกประเภทการลา</option>
-                        <option value="annual">ลาพักร้อน</option>
-                        <option value="sick">ลาป่วย</option>
-                        <option value="personal">ลากิจ</option>
-                      </select>
-                      <select
+                        onChange={(v) => setLeaveTypeFilter(v || 'ALL')}
+                        placeholder="ประเภทการลา..."
+                        options={[
+                          { value: 'ALL', label: 'ทุกประเภทการลา', icon: Filter },
+                          { value: 'annual', label: 'ลาพักร้อน', icon: Calendar },
+                          { value: 'sick', label: 'ลาป่วย', icon: HeartPulse },
+                          { value: 'personal', label: 'ลากิจ', icon: Clock },
+                        ]}
+                      />
+                      <SearchableSelect
+                        size="sm"
+                        icon={Calendar}
                         value={leaveYearFilter}
-                        onChange={(e) => setLeaveYearFilter(e.target.value)}
-                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
-                      >
-                        <option value="ALL">ทุกปี</option>
-                        {availableYears.map((y) => (
-                          <option key={y} value={y}>ปี {Number(y) + 543}</option>
-                        ))}
-                      </select>
-                      <select
+                        onChange={(v) => setLeaveYearFilter(v || 'ALL')}
+                        placeholder="เลือกปี..."
+                        options={[
+                          { value: 'ALL', label: 'ทุกปี', icon: Calendar },
+                          ...availableYears.map((y) => ({
+                            value: y,
+                            label: `ปี ${Number(y) + 543}`,
+                            icon: Calendar,
+                          })),
+                        ]}
+                      />
+                      <SearchableSelect
+                        size="sm"
+                        icon={Clock}
                         value={leaveMonthFilter}
-                        onChange={(e) => setLeaveMonthFilter(e.target.value)}
-                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
-                      >
-                        <option value="ALL">ทุกเดือน</option>
-                        {thaiMonths.map((m) => (
-                          <option key={m.value} value={m.value}>{m.label}</option>
-                        ))}
-                      </select>
+                        onChange={(v) => setLeaveMonthFilter(v || 'ALL')}
+                        placeholder="เลือกเดือน..."
+                        options={[
+                          { value: 'ALL', label: 'ทุกเดือน', icon: Clock },
+                          ...thaiMonths.map((m) => ({
+                            value: m.value,
+                            label: m.label,
+                            icon: Calendar,
+                          })),
+                        ]}
+                      />
                       <div className="relative">
                         <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
                         <input
@@ -615,7 +628,7 @@ export default function EmployeeDetailModal({
                           value={leaveSearch}
                           onChange={(e) => setLeaveSearch(e.target.value)}
                           placeholder="ค้นหาวันที่ / เหตุผล..."
-                          className="w-full rounded-lg border border-slate-200 pl-8 pr-2.5 py-1.5 text-xs"
+                          className="w-full h-full rounded-lg border border-slate-200 pl-8 pr-2.5 py-1.5 text-xs"
                         />
                       </div>
                     </div>
@@ -648,7 +661,22 @@ export default function EmployeeDetailModal({
                             <div key={l.id} className="py-2.5 flex items-start justify-between gap-3">
                               <div className="space-y-0.5 min-w-0">
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <span className="font-bold text-slate-800">{LEAVE_TYPE_LABELS[l.leave_type] || l.leave_type}</span>
+                                  <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                                    l.leave_type === 'sick'
+                                      ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                      : l.leave_type === 'annual'
+                                        ? 'bg-sky-50 text-sky-700 border border-sky-200'
+                                        : 'bg-amber-50 text-amber-700 border border-amber-200'
+                                  }`}>
+                                    {l.leave_type === 'sick' ? (
+                                      <HeartPulse className="h-3 w-3" />
+                                    ) : l.leave_type === 'personal' ? (
+                                      <Clock className="h-3 w-3" />
+                                    ) : (
+                                      <Calendar className="h-3 w-3" />
+                                    )}
+                                    <span>{LEAVE_TYPE_LABELS[l.leave_type] || l.leave_type}</span>
+                                  </span>
                                   <span className="text-slate-600">{formatThaiDate(l.start_date)} – {formatThaiDate(l.end_date)}</span>
                                   <span className="font-bold text-[#1E88E5]">({l.days} วัน)</span>
                                 </div>
@@ -660,7 +688,7 @@ export default function EmployeeDetailModal({
                                     ดูรูปแนบ
                                   </a>
                                 )}
-                                <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
                                   st.tone === 'emerald'
                                     ? 'bg-emerald-100 text-emerald-800'
                                     : st.tone === 'sky'
@@ -669,7 +697,14 @@ export default function EmployeeDetailModal({
                                         ? 'bg-rose-100 text-rose-800'
                                         : 'bg-amber-100 text-amber-800'
                                 }`}>
-                                  {st.label}
+                                  {st.tone === 'emerald' ? (
+                                    <CheckCircle2 className="h-3 w-3" />
+                                  ) : st.tone === 'rose' ? (
+                                    <XCircle className="h-3 w-3" />
+                                  ) : (
+                                    <Clock className="h-3 w-3" />
+                                  )}
+                                  <span>{st.label}</span>
                                 </span>
                               </div>
                             </div>
