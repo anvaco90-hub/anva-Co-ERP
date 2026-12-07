@@ -92,7 +92,8 @@ export default function EmployeeDetailModal({
         return supabase.from('employees').update(payload).eq('id', employee.id).select().single()
       }
 
-      let res = await runSave(extPayload)
+      const hasExtendedCols = !isNew && 'annual_leave_quota' in employee
+      let res = await runSave(hasExtendedCols || isNew ? extPayload : basePayload)
       if (res.error && /column .* does not exist/i.test(res.error.message || '')) {
         res = await runSave(basePayload)
       }

@@ -121,7 +121,7 @@ export default function HRDashboard() {
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
         supabase
           .from('expenses')
-          .select('id, doc_no, description, total_amount, expense_date, status, category')
+          .select('id, expense_no, description, total_amount, expense_date, status, category')
           .in('status', ['รอคืนเงินสำรองจ่าย', 'รอดำเนินการ'])
           .order('expense_date', { ascending: false })
           .limit(50)
@@ -971,7 +971,7 @@ export default function HRDashboard() {
                 {pendingExpenses.map((ex) => (
                   <div key={ex.id} className="rounded-xl border border-slate-200 p-3 space-y-2">
                     <div className="flex justify-between font-bold text-slate-800">
-                      <span className="font-mono text-[#1E88E5]">{ex.doc_no || 'EXP'}</span>
+                      <span className="font-mono text-[#1E88E5]">{ex.expense_no || 'EXP'}</span>
                       <span className="font-mono text-emerald-700">{baht(ex.total_amount)} บ.</span>
                     </div>
                     <div className="text-[11px] text-slate-600 truncate">{ex.description}</div>
