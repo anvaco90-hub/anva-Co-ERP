@@ -1,8 +1,9 @@
-import { LEAVE_TYPE_LABELS, LEAVE_STATUS_META } from '../../lib/hrUtils'
+import { LEAVE_TYPE_LABELS, LEAVE_STATUS_META, calculateLeaveBalances } from '../../lib/hrUtils'
 import { Calendar, CheckCircle2, Clock, ExternalLink, FileText, HeartPulse, X, XCircle } from 'lucide-react'
 
 export default function LeaveDetailModal({
   leave,
+  employee = null,
   allLeaves = [],
   canApproveManager = false,
   canApproveFinal = false,
@@ -12,9 +13,15 @@ export default function LeaveDetailModal({
   if (!leave) return null
 
   const meta = LEAVE_STATUS_META[leave.status] || { label: leave.status, tone: 'slate' }
-  const empHistory = (allLeaves || []).filter(
-    (l) => l.id !== leave.id && (leave.emp_id ? l.emp_id === leave.emp_id : l.emp_name === leave.emp_name)
+  const empAllLeaves = (allLeaves || []).filter(
+    (l) => (leave.emp_id ? l.emp_id === leave.emp_id : l.emp_name === leave.emp_name)
   )
+  const empHistory = empAllLeaves.filter((l) => l.id !== leave.id)
+  const balances = calculateLeaveBalances(
+    employee || { id: leave.emp_id, sick_leave_quota: 30, personal_leave_quota: 3, annual_leave_quota: 6 },
+    empAllLeaves
+  )
+  const totalApprovedDays = balances.annual.used + balances.sick.used + balances.personal.used
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
@@ -119,22 +126,50 @@ export default function LeaveDetailModal({
             </div>
           </div>
 
-          {/* Employee's Past Leave History */}
-          <div className="rounded-xl border border-slate-200 p-3.5 space-y-2">
-            <div className="font-bold text-slate-800 border-b border-slate-100 pb-1.5">ประวัติการลาย้อนหลังของ {leave.emp_name} ({empHistory.length})</div>
+          {/* Employee's Leave Summary & Past History */}
+          <div className="rounded-xl border border-slate-200 p-3.5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+              <span className="font-bold text-slate-800">
+                สรุปวันลาของ {leave.emp_name} (ใช้ไปแล้วทั้งหมด {totalApprovedDays} วัน)
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div className="rounded-lg border border-sky-200 bg-sky-50/60 px-3 py-2">
+                <div className="text-[11px] font-semibold text-sky-800">ลาพักร้อน (โควตา {balances.annual.quota} วัน)</div>
+                <div className="mt-0.5 text-xs font-bold text-slate-900">
+                  ใช้แล้ว {balances.annual.used} วัน · <span className="text-sky-700">เหลือ {balances.annual.remaining} วัน</span>
+                </div>
+              </div>
+              <div className="rounded-lg border border-rose-200 bg-rose-50/60 px-3 py-2">
+                <div className="text-[11px] font-semibold text-rose-800">ลาป่วย (โควตา {balances.sick.quota} วัน)</div>
+                <div className="mt-0.5 text-xs font-bold text-slate-900">
+                  ใช้แล้ว {balances.sick.used} วัน · <span className="text-rose-700">เหลือ {balances.sick.remaining} วัน</span>
+                </div>
+              </div>
+              <div className="rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2">
+                <div className="text-[11px] font-semibold text-amber-800">ลากิจ (โควตา {balances.personal.quota} วัน)</div>
+                <div className="mt-0.5 text-xs font-bold text-slate-900">
+                  ใช้แล้ว {balances.personal.used} วัน · <span className="text-amber-700">เหลือ {balances.personal.remaining} วัน</span>
+                </div>
+              </div>
+            </div>
             {empHistory.length === 0 ? (
               <div className="text-center py-3 text-slate-400">ไม่มีประวัติการลาอื่น</div>
             ) : (
-              <div className="divide-y divide-slate-100 max-h-40 overflow-y-auto">
+              <div className="divide-y divide-slate-100 max-h-44 overflow-y-auto">
                 {empHistory.map((h) => {
                   const hMeta = LEAVE_STATUS_META[h.status] || { label: h.status }
                   return (
-                    <div key={h.id} className="py-1.5 flex items-center justify-between gap-2 text-[11px]">
-                      <div>
-                        <span className="font-semibold text-slate-800">{LEAVE_TYPE_LABELS[h.leave_type] || h.leave_type}</span>
-                        <span className="font-mono text-slate-500 ml-2">{h.start_date} – {h.end_date} ({h.days} วัน)</span>
+                    <div key={h.id} className="py-2 flex items-start justify-between gap-2 text-[11px]">
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-slate-800">{LEAVE_TYPE_LABELS[h.leave_type] || h.leave_type}</span>
+                          <span className="font-mono text-slate-500">{h.start_date} – {h.end_date}</span>
+                          <span className="font-bold text-[#1E88E5]">({h.days} วัน)</span>
+                        </div>
+                        <div className="text-slate-500">เหตุผล: {h.reason || '-'}</div>
                       </div>
-                      <span className="font-semibold text-slate-600">{hMeta.label}</span>
+                      <span className="font-semibold text-slate-600 shrink-0">{hMeta.label}</span>
                     </div>
                   )
                 })}

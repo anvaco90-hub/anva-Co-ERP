@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { uploadFile } from '../../lib/files'
+import { calculateLeaveBalances } from '../../lib/hrUtils'
 import { X, Save, Upload, FileText, Trash2, ExternalLink, UserCheck, Camera, User } from 'lucide-react'
 
 const DOC_TYPES = [
@@ -14,6 +15,7 @@ const DOC_TYPES = [
 export default function EmployeeDetailModal({
   employee,
   employees = [],
+  leaves = [],
   canEdit = true,
   onClose,
   onSaved,
@@ -352,41 +354,63 @@ export default function EmployeeDetailModal({
             </div>
           </div>
 
-          {/* Section 3: Leave Quotas */}
+          {/* Section 3: Leave Quotas & Balances */}
           <div className="grid grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-            <div>
-              <label className="block font-semibold text-slate-600 mb-1">โควตาลาพักร้อน (วัน)</label>
-              <input
-                type="number"
-                step="0.5"
-                disabled={!canEdit}
-                value={form.annual_leave_quota}
-                onChange={(e) => setForm({ ...form, annual_leave_quota: e.target.value })}
-                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-right font-mono"
-              />
-            </div>
-            <div>
-              <label className="block font-semibold text-slate-600 mb-1">โควตาลาป่วย (วัน)</label>
-              <input
-                type="number"
-                step="0.5"
-                disabled={!canEdit}
-                value={form.sick_leave_quota}
-                onChange={(e) => setForm({ ...form, sick_leave_quota: e.target.value })}
-                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-right font-mono"
-              />
-            </div>
-            <div>
-              <label className="block font-semibold text-slate-600 mb-1">โควตาลากิจ (วัน)</label>
-              <input
-                type="number"
-                step="0.5"
-                disabled={!canEdit}
-                value={form.personal_leave_quota}
-                onChange={(e) => setForm({ ...form, personal_leave_quota: e.target.value })}
-                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-right font-mono"
-              />
-            </div>
+            {(() => {
+              const bal = !isNew ? calculateLeaveBalances({ ...employee, ...form }, leaves) : null
+              return (
+                <>
+                  <div>
+                    <label className="block font-semibold text-slate-600 mb-1">โควตาลาพักร้อน (วัน)</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      disabled={!canEdit}
+                      value={form.annual_leave_quota}
+                      onChange={(e) => setForm({ ...form, annual_leave_quota: e.target.value })}
+                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-right font-mono"
+                    />
+                    {bal && (
+                      <div className="mt-1 text-[11px] text-sky-700 font-semibold">
+                        ลาแล้ว {bal.annual.used} · เหลือ {bal.annual.remaining} วัน
+                      </div>
+                    )}
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-600 mb-1">โควตาลาป่วย (วัน)</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      disabled={!canEdit}
+                      value={form.sick_leave_quota}
+                      onChange={(e) => setForm({ ...form, sick_leave_quota: e.target.value })}
+                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-right font-mono"
+                    />
+                    {bal && (
+                      <div className="mt-1 text-[11px] text-rose-700 font-semibold">
+                        ลาแล้ว {bal.sick.used} · เหลือ {bal.sick.remaining} วัน
+                      </div>
+                    )}
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-600 mb-1">โควตาลากิจ (วัน)</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      disabled={!canEdit}
+                      value={form.personal_leave_quota}
+                      onChange={(e) => setForm({ ...form, personal_leave_quota: e.target.value })}
+                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-right font-mono"
+                    />
+                    {bal && (
+                      <div className="mt-1 text-[11px] text-amber-700 font-semibold">
+                        ลาแล้ว {bal.personal.used} · เหลือ {bal.personal.remaining} วัน
+                      </div>
+                    )}
+                  </div>
+                </>
+              )
+            })()}
           </div>
 
           {/* Section 4: Online Documents */}

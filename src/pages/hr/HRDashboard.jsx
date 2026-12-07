@@ -24,6 +24,15 @@ import EmployeeDetailModal from './EmployeeDetailModal'
 import AttendanceCheckInModal from './AttendanceCheckInModal'
 import PayslipModal from './PayslipModal'
 import HrAssetModal from './HrAssetModal'
+import LeaveDetailModal from './LeaveDetailModal'
+import AttendanceDetailModal from './AttendanceDetailModal'
+import Pagination from '../../components/Pagination'
+import SearchableSelect from '../../components/SearchableSelect'
+import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
+import {
+  createDefaultAccountingDateFilter,
+  matchesAccountingDateFilter,
+} from '../../lib/accountingDateFilter'
 import {
   Users,
   Clock,
@@ -51,6 +60,7 @@ import {
   User,
   Camera,
   ExternalLink,
+  Building2,
 } from 'lucide-react'
 
 const SSF_RATE = 0.05
@@ -80,11 +90,24 @@ export default function HRDashboard() {
   const [empSearch, setEmpSearch] = useState('')
   const [empDept, setEmpDept] = useState('ALL')
   const [attFilter, setAttFilter] = useState('all') // 'all' | 'late' | 'absent' | 'ot'
+  const [attSearch, setAttSearch] = useState('')
+  const [leaveSearch, setLeaveSearch] = useState('')
+  const [leaveStatusFilter, setLeaveStatusFilter] = useState('ALL')
+  const [leaveTypeFilter, setLeaveTypeFilter] = useState('ALL')
+  const [payrollSearch, setPayrollSearch] = useState('')
   const [assetCatFilter, setAssetCatFilter] = useState('ALL')
+  const [assetSearch, setAssetSearch] = useState('')
+  const [pageSize, setPageSize] = useState(10)
+  const [pageByTab, setPageByTab] = useState({})
+  const [dateFilter, setDateFilter] = useState(createDefaultAccountingDateFilter)
+  const getPage = (tab) => pageByTab[tab] || 1
+  const setPage = (tab, p) => setPageByTab((prev) => ({ ...prev, [tab]: p }))
 
   // Modals
   const [editingEmp, setEditingEmp] = useState(null) // null | {} (new) | emp row
   const [editingAsset, setEditingAsset] = useState(null) // null | {} (new) | asset row
+  const [selectedLeave, setSelectedLeave] = useState(null)
+  const [selectedAttendance, setSelectedAttendance] = useState(null)
   const [showCheckInModal, setShowCheckInModal] = useState(false)
   const [payslipEntry, setPayslipEntry] = useState(null)
   const [showLeaveModal, setShowLeaveModal] = useState(false)
@@ -194,11 +217,16 @@ export default function HRDashboard() {
   )
 
   const filteredAttendance = useMemo(() => {
-    if (attFilter === 'late') return attendance.filter((a) => a.status === 'late')
-    if (attFilter === 'absent') return attendance.filter((a) => a.status === 'absent')
-    if (attFilter === 'ot') return attendance.filter((a) => Number(a.ot_hours || 0) > 0)
-    return attendance
-  }, [attendance, attFilter])
+    const q = attSearch.trim().toLowerCase()
+    return attendance.filter((a) => {
+      if (!matchesAccountingDateFilter(a.work_date, dateFilter)) return false
+      if (attFilter === 'late' && a.status !== 'late') return false
+      if (attFilter === 'absent' && a.status !== 'absent') return false
+      if (attFilter === 'ot' && Number(a.ot_hours || 0) <= 0) return false
+      if (!q) return true
+      return [a.emp_name, a.gps_location, a.work_date].filter(Boolean).some((v) => String(v).toLowerCase().includes(q))
+    })
+  }, [attendance, attFilter, attSearch, dateFilter])
 
   const pendingOtRecords = useMemo(
     () => attendance.filter((a) => Number(a.ot_hours || 0) > 0 && a.ot_status === 'pending'),
@@ -229,10 +257,42 @@ export default function HRDashboard() {
     [attendance, selfEmployee]
   )
 
+  const filteredLeaves = useMemo(() => {
+    const q = leaveSearch.trim().toLowerCase()
+    return leaves.filter((l) => {
+      if (!matchesAccountingDateFilter(l.start_date, dateFilter)) return false
+      if (leaveStatusFilter !== 'ALL' && l.status !== leaveStatusFilter) return false
+      if (leaveTypeFilter !== 'ALL' && l.leave_type !== leaveTypeFilter) return false
+      if (!q) return true
+      return [l.emp_name, l.reason, l.start_date].filter(Boolean).some((v) => String(v).toLowerCase().includes(q))
+    })
+  }, [leaves, leaveSearch, leaveStatusFilter, leaveTypeFilter, dateFilter])
+
+  const filteredPayrollHistory = useMemo(() => {
+    const q = payrollSearch.trim().toLowerCase()
+    return payrollHistory.filter((p) => {
+      if (!matchesAccountingDateFilter(p.pay_date, dateFilter)) return false
+      if (!q) return true
+      return [p.run_code, p.emp_name, p.pay_date, p.department].filter(Boolean).some((v) => String(v).toLowerCase().includes(q))
+    })
+  }, [payrollHistory, payrollSearch, dateFilter])
+
   const filteredAssets = useMemo(() => {
-    if (assetCatFilter === 'ALL') return assets
-    return assets.filter((a) => String(a.category || '').includes(assetCatFilter))
-  }, [assets, assetCatFilter])
+    const q = assetSearch.trim().toLowerCase()
+    return assets.filter((a) => {
+      if (assetCatFilter !== 'ALL' && !String(a.category || '').includes(assetCatFilter)) return false
+      if (!q) return true
+      return [a.asset_code, a.asset_name, a.serial_no, a.assigned_to, a.category]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q))
+    })
+  }, [assets, assetCatFilter, assetSearch])
+
+  const paginate = (list, tab) => {
+    const p = getPage(tab)
+    const start = (p - 1) * pageSize
+    return list.slice(start, start + pageSize)
+  }
 
   const handleLeaveAttachment = async (e) => {
     const file = e.target.files?.[0]
@@ -701,16 +761,19 @@ export default function HRDashboard() {
                   className="w-full rounded-xl border border-slate-200 pl-9 pr-3 py-1.5 text-xs"
                 />
               </div>
-              <select
-                value={empDept}
-                onChange={(e) => setEmpDept(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold"
-              >
-                <option value="ALL">ทุกแผนก ({employees.length})</option>
-                {departments.map((d) => (
-                  <option key={d} value={d}>{d}</option>
-                ))}
-              </select>
+              <div className="w-52">
+                <SearchableSelect
+                  size="sm"
+                  icon={Building2}
+                  value={empDept}
+                  onChange={(v) => { setEmpDept(v || 'ALL'); setPage('employees', 1) }}
+                  options={[
+                    { value: 'ALL', label: `ทุกแผนก (${employees.length})`, icon: Building2 },
+                    ...departments.map((d) => ({ value: d, label: d, icon: Users })),
+                  ]}
+                  placeholder="เลือกแผนก..."
+                />
+              </div>
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -748,7 +811,7 @@ export default function HRDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredEmployees.map((emp) => (
+                {paginate(filteredEmployees, 'employees').map((emp) => (
                   <tr
                     key={emp.id}
                     onClick={() => setEditingEmp(emp)}
@@ -793,33 +856,57 @@ export default function HRDashboard() {
               </tbody>
             </table>
           </div>
+          <Pagination
+            currentPage={getPage('employees')}
+            totalItems={filteredEmployees.length}
+            pageSize={pageSize}
+            onPageChange={(p) => setPage('employees', p)}
+            onPageSizeChange={(sz) => { setPageSize(sz); setPage('employees', 1) }}
+          />
         </div>
       )}
 
       {/* TAB 2: Attendance */}
       {activeTab === 'attendance' && (
         <div className="space-y-3">
+          <AccountingDateFilter
+            value={dateFilter}
+            onChange={(f) => { setDateFilter(f); setPage('attendance', 1) }}
+            dateLabel="ช่วงเวลาลงเวลา"
+          />
           <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {[
-                { key: 'all', label: `ทั้งหมด (${attendance.length})` },
-                { key: 'late', label: `มาสาย (เดือนนี้ ${kpis.lateMonth})` },
-                { key: 'absent', label: `ขาดงาน (เดือนนี้ ${kpis.absentMonth})` },
-                { key: 'ot', label: `มี OT (เดือนนี้ ${kpis.otHoursMonth} ชม.)` },
-              ].map((f) => (
-                <button
-                  key={f.key}
-                  type="button"
-                  onClick={() => setAttFilter(f.key)}
-                  className={`rounded-lg border px-3 py-1.5 font-semibold cursor-pointer transition ${
-                    attFilter === f.key
-                      ? 'bg-[#1E88E5] text-white border-[#1E88E5]'
-                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+              <div className="relative flex-1 max-w-xs">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                <input
+                  type="text"
+                  value={attSearch}
+                  onChange={(e) => { setAttSearch(e.target.value); setPage('attendance', 1) }}
+                  placeholder="ค้นหาชื่อพนักงาน, พิกัด, วันที่..."
+                  className="w-full rounded-xl border border-slate-200 pl-9 pr-3 py-1.5 text-xs"
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  { key: 'all', label: `ทั้งหมด (${attendance.length})` },
+                  { key: 'late', label: `มาสาย (${kpis.lateMonth})` },
+                  { key: 'absent', label: `ขาดงาน (${kpis.absentMonth})` },
+                  { key: 'ot', label: `มี OT (${kpis.otHoursMonth} ชม.)` },
+                ].map((f) => (
+                  <button
+                    key={f.key}
+                    type="button"
+                    onClick={() => { setAttFilter(f.key); setPage('attendance', 1) }}
+                    className={`rounded-lg border px-3 py-1.5 font-semibold cursor-pointer transition ${
+                      attFilter === f.key
+                        ? 'bg-[#1E88E5] text-white border-[#1E88E5]'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
             </div>
             <button
               type="button"
@@ -846,15 +933,12 @@ export default function HRDashboard() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {filteredAttendance.map((a) => (
+                  {paginate(filteredAttendance, 'attendance').map((a) => (
                     <tr
                       key={a.id}
-                      onClick={() => {
-                        const emp = employees.find((x) => x.id === a.emp_id)
-                        if (emp) setEditingEmp(emp)
-                      }}
+                      onClick={() => setSelectedAttendance(a)}
                       className="hover:bg-sky-50/50 cursor-pointer transition"
-                      title="คลิกเพื่อดูข้อมูลพนักงาน"
+                      title="คลิกเพื่อดูรายละเอียดการลงเวลาและประวัติ"
                     >
                       <td className="px-4 py-3 font-mono whitespace-nowrap">{a.work_date}</td>
                       <td className="px-4 py-3 font-semibold text-slate-900">{a.emp_name}</td>
@@ -892,6 +976,13 @@ export default function HRDashboard() {
                 </tbody>
               </table>
             </div>
+            <Pagination
+              currentPage={getPage('attendance')}
+              totalItems={filteredAttendance.length}
+              pageSize={pageSize}
+              onPageChange={(p) => setPage('attendance', p)}
+              onPageSizeChange={(sz) => { setPageSize(sz); setPage('attendance', 1) }}
+            />
           </div>
         </div>
       )}
@@ -901,8 +992,8 @@ export default function HRDashboard() {
         <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
           <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">ระบบลางาน (พนักงาน → หัวหน้า → อนุมัติ)</h3>
-              <p className="text-[11px] text-slate-500">รองรับลาป่วย, ลากิจ และลาพักร้อน</p>
+              <h3 className="text-sm font-bold text-slate-900">ระบบลางานและประวัติใบลา (พนักงาน → หัวหน้า → อนุมัติ)</h3>
+              <p className="text-[11px] text-slate-500">คลิกที่แถวเพื่อดูรายละเอียดเอกสารใบลา หลักฐานแนบ และประวัติการอนุมัติ</p>
             </div>
             <button
               type="button"
@@ -912,6 +1003,54 @@ export default function HRDashboard() {
               <Plus className="h-4 w-4" />
               <span>ยื่นใบลา</span>
             </button>
+          </div>
+          <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/50 space-y-2.5 text-xs">
+            <AccountingDateFilter
+              value={dateFilter}
+              onChange={(f) => { setDateFilter(f); setPage('leaves', 1) }}
+              dateLabel="ช่วงวันที่ลา"
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative flex-1 min-w-[200px] max-w-xs">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                <input
+                  type="text"
+                  value={leaveSearch}
+                  onChange={(e) => { setLeaveSearch(e.target.value); setPage('leaves', 1) }}
+                  placeholder="ค้นหาชื่อพนักงาน, เหตุผล, วันที่..."
+                  className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-1.5 text-xs"
+                />
+              </div>
+              <div className="w-48">
+                <SearchableSelect
+                  size="sm"
+                  icon={Calendar}
+                  value={leaveTypeFilter}
+                  onChange={(v) => { setLeaveTypeFilter(v || 'ALL'); setPage('leaves', 1) }}
+                  options={[
+                    { value: 'ALL', label: 'ทุกประเภทการลา', icon: FileText },
+                    { value: 'annual', label: 'ลาพักร้อน', icon: Calendar },
+                    { value: 'sick', label: 'ลาป่วย', icon: HeartPulse },
+                    { value: 'personal', label: 'ลากิจ', icon: Clock },
+                  ]}
+                />
+              </div>
+              <div className="w-52">
+                <SearchableSelect
+                  size="sm"
+                  icon={CheckCircle2}
+                  value={leaveStatusFilter}
+                  onChange={(v) => { setLeaveStatusFilter(v || 'ALL'); setPage('leaves', 1) }}
+                  options={[
+                    { value: 'ALL', label: `ทุกสถานะ (${leaves.length})`, icon: FileText },
+                    { value: 'pending', label: 'รอหัวหน้าอนุมัติ', icon: Clock },
+                    { value: 'manager_approved', label: 'หัวหน้าอนุมัติ (รอ HR)', icon: ShieldCheck },
+                    { value: 'approved', label: 'อนุมัติแล้ว', icon: CheckCircle2 },
+                    { value: 'rejected', label: 'ไม่อนุมัติ', icon: XCircle },
+                  ]}
+                />
+              </div>
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full table-auto text-left text-xs text-slate-600">
@@ -928,17 +1067,14 @@ export default function HRDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {leaves.map((l) => {
+                {paginate(filteredLeaves, 'leaves').map((l) => {
                   const meta = LEAVE_STATUS_META[l.status] || { label: l.status, tone: 'slate' }
                   return (
                     <tr
                       key={l.id}
-                      onClick={() => {
-                        const emp = employees.find((x) => x.id === l.emp_id)
-                        if (emp) setEditingEmp(emp)
-                      }}
+                      onClick={() => setSelectedLeave(l)}
                       className="hover:bg-sky-50/50 cursor-pointer transition"
-                      title="คลิกเพื่อดูข้อมูลพนักงาน"
+                      title="คลิกเพื่อดูรายละเอียดเอกสารใบลาและประวัติการอนุมัติ"
                     >
                       <td className="px-4 py-3 font-semibold text-slate-900">{l.emp_name}</td>
                       <td className="px-4 py-3 whitespace-nowrap">
@@ -1015,6 +1151,13 @@ export default function HRDashboard() {
               </tbody>
             </table>
           </div>
+          <Pagination
+            currentPage={getPage('leaves')}
+            totalItems={filteredLeaves.length}
+            pageSize={pageSize}
+            onPageChange={(p) => setPage('leaves', p)}
+            onPageSizeChange={(sz) => { setPageSize(sz); setPage('leaves', 1) }}
+          />
         </div>
       )}
 
@@ -1205,10 +1348,22 @@ export default function HRDashboard() {
                   </div>
                   <div>
                     <label className="block font-semibold text-slate-700 mb-1">ลงต้นทุนโครงการ</label>
-                    <select value={payrollForm.projectId} onChange={(e) => setPayrollForm({ ...payrollForm, projectId: e.target.value })} className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5">
-                      <option value="">สำนักงานใหญ่</option>
-                      {projects.map((p) => <option key={p.id} value={p.id}>{p.project_code} · {p.project_name}</option>)}
-                    </select>
+                    <SearchableSelect
+                      size="sm"
+                      icon={Building2}
+                      value={payrollForm.projectId}
+                      onChange={(v) => setPayrollForm({ ...payrollForm, projectId: v })}
+                      options={[
+                        { value: '', label: 'สำนักงานใหญ่ (OPEX)', icon: Building2 },
+                        ...projects.map((p) => ({
+                          value: p.id,
+                          badge: p.project_code,
+                          label: p.project_name,
+                          icon: Briefcase,
+                        })),
+                      ]}
+                      placeholder="เลือกโครงการ..."
+                    />
                   </div>
                 </div>
               </div>
@@ -1304,7 +1459,25 @@ export default function HRDashboard() {
               </div>
             </form>
           ) : (
-            <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+            <div className="space-y-3">
+              <AccountingDateFilter
+                value={dateFilter}
+                onChange={(f) => { setDateFilter(f); setPage('payroll', 1) }}
+                dateLabel="ช่วงวันที่จ่าย"
+              />
+              <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+              <div className="p-3.5 border-b border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="relative flex-1 min-w-[200px] max-w-xs">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                  <input
+                    type="text"
+                    value={payrollSearch}
+                    onChange={(e) => { setPayrollSearch(e.target.value); setPage('payroll', 1) }}
+                    placeholder="ค้นหารหัสรอบ, ชื่อพนักงาน, วันที่..."
+                    className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-1.5 text-xs"
+                  />
+                </div>
+              </div>
               <div className="overflow-x-auto">
                 <table className="w-full table-auto text-left text-xs text-slate-600">
                   <thead className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-700 whitespace-nowrap">
@@ -1318,7 +1491,7 @@ export default function HRDashboard() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {payrollHistory.map((p) => (
+                    {paginate(filteredPayrollHistory, 'payroll').map((p) => (
                       <tr
                         key={p.id}
                         onClick={() => setPayslipEntry(p)}
@@ -1348,6 +1521,14 @@ export default function HRDashboard() {
                   </tbody>
                 </table>
               </div>
+              <Pagination
+                currentPage={getPage('payroll')}
+                totalItems={filteredPayrollHistory.length}
+                pageSize={pageSize}
+                onPageChange={(p) => setPage('payroll', p)}
+                onPageSizeChange={(sz) => { setPageSize(sz); setPage('payroll', 1) }}
+              />
+            </div>
             </div>
           )}
         </div>
@@ -1381,25 +1562,37 @@ export default function HRDashboard() {
               )}
             </div>
           </div>
-          <div className="px-4 py-2.5 border-b border-slate-100 bg-slate-50/50 flex flex-wrap gap-1.5 text-xs">
-            {[
-              { key: 'ALL', label: 'ทั้งหมด', Icon: Briefcase },
-              { key: 'โทรศัพท์', label: 'โทรศัพท์', Icon: Smartphone },
-              { key: 'คอมพิวเตอร์', label: 'โน้ตบุ๊ก / ไอที', Icon: Laptop },
-              { key: 'ยานพาหนะ', label: 'รถบริษัท', Icon: Car },
-            ].map(({ key, label, Icon }) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setAssetCatFilter(key)}
-                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-semibold cursor-pointer ${
-                  assetCatFilter === key ? 'bg-[#1E88E5] text-white border-[#1E88E5]' : 'bg-white text-slate-600 border-slate-200'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                <span>{label}</span>
-              </button>
-            ))}
+          <div className="px-4 py-2.5 border-b border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="relative flex-1 min-w-[200px] max-w-xs">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+              <input
+                type="text"
+                value={assetSearch}
+                onChange={(e) => { setAssetSearch(e.target.value); setPage('assets', 1) }}
+                placeholder="ค้นหารหัส, ชื่อทรัพย์สิน, ผู้ถือครอง..."
+                className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-1.5 text-xs"
+              />
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { key: 'ALL', label: 'ทั้งหมด', Icon: Briefcase },
+                { key: 'โทรศัพท์', label: 'โทรศัพท์', Icon: Smartphone },
+                { key: 'คอมพิวเตอร์', label: 'โน้ตบุ๊ก / ไอที', Icon: Laptop },
+                { key: 'ยานพาหนะ', label: 'รถบริษัท', Icon: Car },
+              ].map(({ key, label, Icon }) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => { setAssetCatFilter(key); setPage('assets', 1) }}
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-semibold cursor-pointer ${
+                    assetCatFilter === key ? 'bg-[#1E88E5] text-white border-[#1E88E5]' : 'bg-white text-slate-600 border-slate-200'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full table-auto text-left text-xs text-slate-600">
@@ -1417,7 +1610,7 @@ export default function HRDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredAssets.map((ast) => (
+                {paginate(filteredAssets, 'assets').map((ast) => (
                   <tr
                     key={ast.id}
                     onClick={() => roleView === 'admin_hr' && setEditingAsset(ast)}
@@ -1458,6 +1651,13 @@ export default function HRDashboard() {
               </tbody>
             </table>
           </div>
+          <Pagination
+            currentPage={getPage('assets')}
+            totalItems={filteredAssets.length}
+            pageSize={pageSize}
+            onPageChange={(p) => setPage('assets', p)}
+            onPageSizeChange={(sz) => { setPageSize(sz); setPage('assets', 1) }}
+          />
         </div>
       )}
 
@@ -1474,15 +1674,20 @@ export default function HRDashboard() {
             </div>
             <div className="flex items-center gap-2 text-xs">
               {roleView !== 'employee' && (
-                <select
-                  value={selfEmpId}
-                  onChange={(e) => setSelfEmpId(e.target.value)}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-semibold"
-                >
-                  {employees.map((e) => (
-                    <option key={e.id} value={e.id}>{e.emp_code} · {e.full_name}</option>
-                  ))}
-                </select>
+                <div className="w-60">
+                  <SearchableSelect
+                    size="sm"
+                    icon={User}
+                    value={selfEmpId}
+                    onChange={(v) => setSelfEmpId(v)}
+                    options={employees.map((e) => ({
+                      value: e.id,
+                      badge: e.emp_code,
+                      label: e.full_name,
+                      icon: User,
+                    }))}
+                  />
+                </div>
               )}
               <button type="button" onClick={() => setShowCheckInModal(true)} className="rounded-xl bg-[#1E88E5] text-white px-3 py-1.5 font-semibold cursor-pointer">
                 ลงเวลาเข้า-ออกงาน
@@ -1572,18 +1777,34 @@ export default function HRDashboard() {
             <form onSubmit={handleSubmitLeave} className="p-5 space-y-3">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">พนักงาน</label>
-                <select value={leaveForm.emp_id} onChange={(e) => setLeaveForm({ ...leaveForm, emp_id: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2">
-                  {employees.map((e) => <option key={e.id} value={e.id}>{e.emp_code} · {e.full_name}</option>)}
-                </select>
+                <SearchableSelect
+                  size="sm"
+                  icon={User}
+                  value={leaveForm.emp_id}
+                  onChange={(v) => setLeaveForm({ ...leaveForm, emp_id: v })}
+                  options={employees.map((e) => ({
+                    value: e.id,
+                    badge: e.emp_code,
+                    label: e.full_name,
+                    subLabel: `${e.department} · ${e.position}`,
+                    icon: User,
+                  }))}
+                />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">ประเภทการลา</label>
-                  <select value={leaveForm.leave_type} onChange={(e) => setLeaveForm({ ...leaveForm, leave_type: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2">
-                    <option value="annual">ลาพักร้อน</option>
-                    <option value="sick">ลาป่วย</option>
-                    <option value="personal">ลากิจ</option>
-                  </select>
+                  <SearchableSelect
+                    size="sm"
+                    icon={Calendar}
+                    value={leaveForm.leave_type}
+                    onChange={(v) => setLeaveForm({ ...leaveForm, leave_type: v })}
+                    options={[
+                      { value: 'annual', label: 'ลาพักร้อน', icon: Calendar },
+                      { value: 'sick', label: 'ลาป่วย', icon: HeartPulse },
+                      { value: 'personal', label: 'ลากิจ', icon: Clock },
+                    ]}
+                  />
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">จำนวนวัน</label>
@@ -1633,6 +1854,7 @@ export default function HRDashboard() {
         <EmployeeDetailModal
           employee={editingEmp}
           employees={employees}
+          leaves={leaves}
           canEdit={roleView === 'admin_hr'}
           onClose={() => setEditingEmp(null)}
           onSaved={loadAll}
@@ -1662,6 +1884,26 @@ export default function HRDashboard() {
           entry={payslipEntry}
           employee={employees.find((e) => e.id === payslipEntry.emp_id)}
           onClose={() => setPayslipEntry(null)}
+        />
+      )}
+
+      {selectedLeave && (
+        <LeaveDetailModal
+          leave={selectedLeave}
+          employee={employees.find((e) => e.id === selectedLeave.emp_id)}
+          allLeaves={leaves}
+          canApproveManager={roleView !== 'employee'}
+          canApproveFinal={roleView === 'admin_hr'}
+          onAction={handleLeaveAction}
+          onClose={() => setSelectedLeave(null)}
+        />
+      )}
+
+      {selectedAttendance && (
+        <AttendanceDetailModal
+          record={selectedAttendance}
+          allAttendance={attendance}
+          onClose={() => setSelectedAttendance(null)}
         />
       )}
     </div>
