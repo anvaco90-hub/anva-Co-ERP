@@ -1,8 +1,15 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { uploadFile } from '../../lib/files'
-import { calculateLeaveBalances, LEAVE_TYPE_LABELS, LEAVE_STATUS_META } from '../../lib/hrUtils'
-import { X, Save, Upload, FileText, Trash2, ExternalLink, UserCheck, Camera, User, Calendar } from 'lucide-react'
+import {
+  calculateLeaveBalances,
+  LEAVE_TYPE_LABELS,
+  LEAVE_STATUS_META,
+  DEFAULT_HR_DEPARTMENTS,
+  generateEmpCodeForDepartment,
+} from '../../lib/hrUtils'
+import SearchableSelect from '../../components/SearchableSelect'
+import { X, Save, Upload, FileText, Trash2, ExternalLink, UserCheck, Camera, User, Calendar, Building2 } from 'lucide-react'
 
 const DOC_TYPES = [
   { value: 'id_card', label: 'สำเนาบัตรประชาชน / ทะเบียนบ้าน' },
@@ -15,6 +22,7 @@ const DOC_TYPES = [
 export default function EmployeeDetailModal({
   employee,
   employees = [],
+  departmentsList = DEFAULT_HR_DEPARTMENTS,
   leaves = [],
   canEdit = true,
   onClose,
@@ -24,7 +32,7 @@ export default function EmployeeDetailModal({
   const [form, setForm] = useState({
     emp_code: employee?.emp_code || '',
     full_name: employee?.full_name || '',
-    department: employee?.department || 'วิศวกรรม',
+    department: employee?.department || '',
     position: employee?.position || '',
     salary: employee?.salary ?? 0,
     phone: employee?.phone || '',
@@ -235,13 +243,30 @@ export default function EmployeeDetailModal({
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">แผนก</label>
-                <input
-                  type="text"
+                <label className="block font-semibold text-slate-700 mb-1">แผนก *</label>
+                <SearchableSelect
+                  size="sm"
                   disabled={!canEdit}
+                  icon={Building2}
                   value={form.department}
-                  onChange={(e) => setForm({ ...form, department: e.target.value })}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2"
+                  placeholder="เลือกแผนก (รันรหัสพนักงานอัตโนมัติ)..."
+                  onChange={(deptName) => {
+                    const matchedDept = departmentsList.find((d) => d.dept_name === deptName)
+                    setForm((prev) => ({
+                      ...prev,
+                      department: deptName,
+                      emp_code:
+                        isNew && matchedDept
+                          ? generateEmpCodeForDepartment(matchedDept.dept_code, employees)
+                          : prev.emp_code,
+                    }))
+                  }}
+                  options={departmentsList.map((d) => ({
+                    value: d.dept_name,
+                    badge: d.dept_code,
+                    label: d.dept_name,
+                    icon: Building2,
+                  }))}
                 />
               </div>
               <div>

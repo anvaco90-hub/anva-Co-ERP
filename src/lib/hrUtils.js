@@ -13,6 +13,37 @@ export const LEAVE_STATUS_META = {
   rejected: { label: 'ไม่อนุมัติ', tone: 'rose' },
 }
 
+export const DEFAULT_HR_DEPARTMENTS = [
+  { dept_code: 'ENG', dept_name: 'วิศวกรรมและโครงการ' },
+  { dept_code: 'ACC', dept_name: 'บัญชีและการเงิน' },
+  { dept_code: 'PUR', dept_name: 'จัดซื้อ' },
+  { dept_code: 'STR', dept_name: 'สโตร์และคลังสินค้า' },
+  { dept_code: 'SAL', dept_name: 'ขายและการตลาด' },
+  { dept_code: 'HR', dept_name: 'ทรัพยากรบุคคล' },
+  { dept_code: 'ADM', dept_name: 'ธุรการและบริหาร' },
+]
+
+export function getActiveEmployees(employees = []) {
+  return (employees || []).filter((e) => e.status !== 'inactive')
+}
+
+export function generateEmpCodeForDepartment(deptCode, existingEmployees = []) {
+  const cleanCode = String(deptCode || 'EMP')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '') || 'EMP'
+  const prefix = `EMP-${cleanCode}-`
+  let maxNum = 0
+  for (const emp of existingEmployees || []) {
+    const code = String(emp?.emp_code || '').toUpperCase()
+    if (code.startsWith(prefix)) {
+      const n = parseInt(code.slice(prefix.length), 10)
+      if (!Number.isNaN(n) && n > maxNum) maxNum = n
+    }
+  }
+  return `${prefix}${String(maxNum + 1).padStart(3, '0')}`
+}
+
 export function filterEmployees(employees = [], query = '', department = 'ALL') {
   const q = String(query || '').trim().toLowerCase()
   return (employees || []).filter((e) => {
@@ -46,6 +77,29 @@ export function calculateLeaveBalances(employee, leaves = [], year) {
     sick: { quota: quotas.sick, used: used.sick, remaining: Math.max(0, round2(quotas.sick - used.sick)) },
     personal: { quota: quotas.personal, used: used.personal, remaining: Math.max(0, round2(quotas.personal - used.personal)) },
     annual: { quota: quotas.annual, used: used.annual, remaining: Math.max(0, round2(quotas.annual - used.annual)) },
+  }
+}
+
+export function validateLeaveRequestQuota({ employee, leaves = [], leaveType, days, year }) {
+  const reqDays = Math.max(1, Math.round(Number(days) || 0))
+  if (!employee || !leaveType) {
+    return { valid: true, requestedDays: reqDays, remaining: null, quota: null, message: '' }
+  }
+  const balances = calculateLeaveBalances(employee, leaves, year)
+  const bal = balances[leaveType]
+  if (!bal) {
+    return { valid: true, requestedDays: reqDays, remaining: null, quota: null, message: '' }
+  }
+  const exceeded = reqDays > bal.remaining
+  return {
+    valid: !exceeded,
+    requestedDays: reqDays,
+    remaining: bal.remaining,
+    quota: bal.quota,
+    used: bal.used,
+    message: exceeded
+      ? `จำนวนวันลาเกินสิทธิ์คงเหลือ (${LEAVE_TYPE_LABELS[leaveType] || leaveType}: ขอลา ${reqDays} วัน แต่คงเหลือ ${bal.remaining} วัน)`
+      : '',
   }
 }
 

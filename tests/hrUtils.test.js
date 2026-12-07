@@ -5,6 +5,9 @@ import {
   calculateLeaveBalances,
   computeHrExecutiveKpis,
   buildPayrollBankCsvRows,
+  getActiveEmployees,
+  generateEmpCodeForDepartment,
+  validateLeaveRequestQuota,
 } from '../src/lib/hrUtils.js'
 import { computePayrollPlan } from '../src/lib/payrollAccounting.js'
 
@@ -92,4 +95,38 @@ test('buildPayrollBankCsvRows formats bank export rows cleanly', () => {
   )
   assert.equal(rows[0]['ธนาคาร'], 'กสิกรไทย')
   assert.equal(rows[0]['ยอดโอนสุทธิ'], 29750)
+})
+
+test('getActiveEmployees excludes inactive employees', () => {
+  const active = getActiveEmployees([
+    { id: '1', status: 'active' },
+    { id: '2', status: 'inactive' },
+    { id: '3' },
+  ])
+  assert.equal(active.length, 2)
+})
+
+test('generateEmpCodeForDepartment increments sequence per department prefix', () => {
+  const emps = [
+    { emp_code: 'EMP-ENG-001' },
+    { emp_code: 'EMP-ENG-002' },
+    { emp_code: 'EMP-ACC-005' },
+  ]
+  assert.equal(generateEmpCodeForDepartment('ENG', emps), 'EMP-ENG-003')
+  assert.equal(generateEmpCodeForDepartment('ACC', emps), 'EMP-ACC-006')
+  assert.equal(generateEmpCodeForDepartment('HR', emps), 'EMP-HR-001')
+})
+
+test('validateLeaveRequestQuota blocks leave requests exceeding remaining balance', () => {
+  const emp = { id: 'e1', annual_leave_quota: 6, sick_leave_quota: 30, personal_leave_quota: 3 }
+  const leaves = [
+    { emp_id: 'e1', leave_type: 'annual', start_date: '2026-02-01', days: 4, status: 'approved' },
+  ]
+  const ok = validateLeaveRequestQuota({ employee: emp, leaves, leaveType: 'annual', days: 2, year: 2026 })
+  assert.equal(ok.valid, true)
+  assert.equal(ok.remaining, 2)
+
+  const over = validateLeaveRequestQuota({ employee: emp, leaves, leaveType: 'annual', days: 3, year: 2026 })
+  assert.equal(over.valid, false)
+  assert.match(over.message, /เกินสิทธิ์/)
 })
