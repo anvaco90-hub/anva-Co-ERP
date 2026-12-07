@@ -42,6 +42,10 @@ import {
 
 export { getLocationBreadcrumb }
 
+// เมนูแบบย่อ (จอ md ขึ้นไป): ซ่อนข้อความจนกว่าจะ hover หรือโฟกัสด้วยคีย์บอร์ด โดยไม่ขยับตำแหน่งไอคอน
+const RAIL_TEXT =
+  'whitespace-nowrap md:opacity-0 md:group-hover:opacity-100 md:group-has-[:focus-visible]:opacity-100'
+
 export default function Layout() {
   const { profile, signOut } = useAuth()
   const { theme, toggleTheme, isDark } = useTheme()
@@ -213,16 +217,18 @@ export default function Layout() {
       </header>
 
       {/* Luxury Enterprise Sidebar */}
+      {/* กล่องนี้จองที่ 72px ให้เนื้อหา ส่วน aside กางทับเนื้อหาได้ (z สูงกว่าแถบ breadcrumb แต่ต่ำกว่า modal) */}
+      <div className="md:w-[72px] md:shrink-0 md:sticky md:top-0 md:h-screen md:z-[45] print:hidden">
       <aside
-        className={`${open ? 'block' : 'hidden'} w-full bg-[#0B111E] p-4 text-white md:flex md:flex-col md:w-64 md:shrink-0 md:sticky md:top-0 md:h-screen md:overflow-y-auto shadow-xl z-40 border-r border-slate-800/80`}
+        className={`${open ? 'block' : 'hidden'} group w-full bg-[#0B111E] p-4 text-white md:flex md:flex-col md:w-[72px] md:hover:w-64 md:has-[:focus-visible]:w-64 md:transition-[width] md:duration-200 motion-reduce:transition-none md:h-screen md:overflow-y-auto md:overflow-x-hidden md:[scrollbar-width:none] md:hover:[scrollbar-width:auto] md:has-[:focus-visible]:[scrollbar-width:auto] shadow-xl border-r border-slate-800/80`}
       >
         {/* Brand Header */}
         <div className="mb-6 hidden pb-4 border-b border-slate-800/80 md:block">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 via-emerald-500 to-teal-700 text-white font-black text-xl shadow-lg shadow-emerald-500/25 border border-emerald-300/30">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 via-emerald-500 to-teal-700 text-white font-black text-xl shadow-lg shadow-emerald-500/25 border border-emerald-300/30">
               A
             </div>
-            <div>
+            <div className={RAIL_TEXT}>
               <div className="text-base font-black tracking-tight text-white flex items-center gap-1.5">
                 <span>anva-Co</span>
                 <span className="text-[9px] font-black bg-gradient-to-r from-emerald-400/20 to-emerald-500/30 text-emerald-300 border border-emerald-400/30 px-1.5 py-0.2 rounded tracking-widest">
@@ -237,7 +243,7 @@ export default function Layout() {
         </div>
 
         {/* Navigation Section */}
-        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-3 mb-2">
+        <div className={`text-[10px] font-bold uppercase tracking-wider text-slate-500 px-3 mb-2 shrink-0 overflow-hidden ${RAIL_TEXT}`}>
           เมนูระบบ (Navigation)
         </div>
 
@@ -265,17 +271,17 @@ export default function Layout() {
                       <span className={isSectionActive ? 'text-emerald-400' : 'text-slate-400'}>
                         {icon}
                       </span>
-                      <span className="truncate">{i.label}</span>
+                      <span className={`truncate ${RAIL_TEXT}`}>{i.label}</span>
                     </span>
                     {isExpanded ? (
-                      <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                      <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-slate-400 ${RAIL_TEXT}`} />
                     ) : (
-                      <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                      <ChevronRight className={`h-3.5 w-3.5 shrink-0 text-slate-400 ${RAIL_TEXT}`} />
                     )}
                   </button>
 
                   {isExpanded && (
-                    <div className="ml-3.5 pl-2 py-0.5 space-y-0.5 border-l border-slate-800">
+                    <div className="ml-3.5 pl-2 py-0.5 space-y-0.5 border-l border-slate-800 md:ml-0 md:pl-0 md:border-l-0 md:group-hover:ml-3.5 md:group-hover:pl-2 md:group-hover:border-l md:group-has-[:focus-visible]:ml-3.5 md:group-has-[:focus-visible]:pl-2 md:group-has-[:focus-visible]:border-l">
                       {i.children.map((sub) => {
                         const active = isNavChildActive(sub.path, location.pathname, location.search)
                         return (
@@ -283,7 +289,7 @@ export default function Layout() {
                             key={sub.path}
                             to={sub.path}
                             onClick={() => setOpen(false)}
-                            className={`flex items-center gap-2 rounded-r-lg px-2.5 py-1.5 text-xs transition-colors duration-150 border-l-2 ${
+                            className={`flex items-center gap-2 rounded-r-lg px-2.5 py-1.5 md:px-3 md:group-hover:px-2.5 md:group-has-[:focus-visible]:px-2.5 text-xs transition-colors duration-150 border-l-2 ${
                               active
                                 ? 'bg-emerald-500/15 text-emerald-300 font-semibold border-emerald-400'
                                 : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.04] border-transparent font-medium'
@@ -292,7 +298,7 @@ export default function Layout() {
                             <span className={active ? 'text-emerald-400' : 'text-slate-500'}>
                               {getChildIcon(sub.path)}
                             </span>
-                            <span className="truncate">{sub.label}</span>
+                            <span className={`truncate ${RAIL_TEXT}`}>{sub.label}</span>
                           </NavLink>
                         )
                       })}
@@ -318,12 +324,15 @@ export default function Layout() {
               >
                 {({ isActive }) => (
                   <>
-                    <span className={isActive ? 'text-emerald-400' : 'text-slate-400'}>
+                    <span className={`relative ${isActive ? 'text-emerald-400' : 'text-slate-400'}`}>
                       {icon}
+                      {i.path === '/store' && pendingStoreCount > 0 && (
+                        <span className="absolute -right-1 -top-1 hidden h-2 w-2 rounded-full bg-rose-500 md:block md:group-hover:hidden md:group-has-[:focus-visible]:hidden" />
+                      )}
                     </span>
-                    <span className="truncate">{i.label}</span>
+                    <span className={`truncate ${RAIL_TEXT}`}>{i.label}</span>
                     {i.path === '/store' && pendingStoreCount > 0 && (
-                      <span className="ml-auto rounded-full bg-rose-500 text-white px-2 py-0.5 text-[10px] font-black tabular-nums shadow-sm">
+                      <span className={`ml-auto rounded-full bg-rose-500 text-white px-2 py-0.5 text-[10px] font-black tabular-nums shadow-sm ${RAIL_TEXT}`}>
                         {pendingStoreCount}
                       </span>
                     )}
@@ -339,7 +348,7 @@ export default function Layout() {
           <button
             type="button"
             onClick={toggleTheme}
-            className="w-full flex items-center justify-between rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] px-3 py-2 text-xs font-medium text-slate-300 transition-colors cursor-pointer"
+            className="w-full flex items-center justify-between rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] px-3 py-2 text-xs font-medium text-slate-300 transition-colors cursor-pointer whitespace-nowrap"
             title="เปลี่ยนธีมหน้าจอ (กลางวัน / กลางคืน)"
           >
             <span className="flex items-center gap-2">
@@ -348,19 +357,19 @@ export default function Layout() {
               ) : (
                 <Moon className="h-4 w-4 text-sky-400" />
               )}
-              <span>{isDark ? 'โหมดกลางคืน (Dark)' : 'โหมดกลางวัน (Light)'}</span>
+              <span className={RAIL_TEXT}>{isDark ? 'โหมดกลางคืน (Dark)' : 'โหมดกลางวัน (Light)'}</span>
             </span>
-            <span className="text-[10px] font-semibold text-slate-400">
+            <span className={`text-[10px] font-semibold text-slate-400 ${RAIL_TEXT}`}>
               {isDark ? 'สว่าง' : 'มืด'}
             </span>
           </button>
 
-          <div className="rounded-xl bg-white/[0.04] border border-white/[0.07] p-3">
+          <div className="rounded-xl bg-white/[0.04] border border-white/[0.07] p-3 md:px-[3px] md:group-hover:px-3 md:group-has-[:focus-visible]:px-3">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-700 text-white font-bold text-xs uppercase">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-700 text-white font-bold text-xs uppercase">
                 {profile.full_name?.charAt(0) || 'U'}
               </div>
-              <div className="min-w-0 flex-1">
+              <div className={`min-w-0 flex-1 ${RAIL_TEXT}`}>
                 <div className="font-semibold text-xs text-white truncate">{profile.full_name}</div>
                 <div className="text-[10px] text-emerald-400/90 font-medium truncate">{ROLE_LABELS[profile.role]}</div>
               </div>
@@ -368,14 +377,15 @@ export default function Layout() {
             <button
               type="button"
               onClick={signOut}
-              className="mt-2.5 w-full flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[11px] font-semibold text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors cursor-pointer"
+              className="mt-2.5 w-full flex items-center justify-center md:justify-start md:px-2.5 gap-1.5 rounded-lg py-1.5 text-[11px] font-semibold text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors cursor-pointer"
             >
-              <LogOut className="h-3 w-3" />
-              <span>ออกจากระบบ</span>
+              <LogOut className="h-3 w-3 shrink-0" />
+              <span className={RAIL_TEXT}>ออกจากระบบ</span>
             </button>
           </div>
         </div>
       </aside>
+      </div>
 
       {/* Main Workspace Area */}
       <main className="min-w-0 flex-1 p-4 md:p-6 lg:p-8 space-y-4">
