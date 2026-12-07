@@ -999,7 +999,7 @@ export default function HRDashboard() {
 
       {/* TAB 1: Employee Management */}
       {activeTab === 'employees' && (
-        <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+        <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-visible">
           <div className="p-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
               <div className="relative w-full sm:w-72">
@@ -1095,7 +1095,27 @@ export default function HRDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {paginate(filteredEmployees, 'employees').map((emp) => (
+                {filteredEmployees.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} className="px-4 py-10 text-center text-slate-400 space-y-2">
+                      <div>ไม่พบข้อมูลพนักงานตามเงื่อนไขที่เลือก</div>
+                      {(empSearch || empDept !== 'ALL') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEmpSearch('')
+                            setEmpDept('ALL')
+                            setPage('employees', 1)
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-[#1E88E5] cursor-pointer"
+                        >
+                          แสดงพนักงานทั้งหมด
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ) : (
+                  paginate(filteredEmployees, 'employees').map((emp) => (
                   <tr
                     key={emp.id}
                     onClick={() => setEditingEmp(emp)}
@@ -1166,7 +1186,8 @@ export default function HRDashboard() {
                       </div>
                     </td>
                   </tr>
-                ))}
+                  ))
+                )}
               </tbody>
             </table>
           </div>
