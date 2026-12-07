@@ -67,6 +67,7 @@ import {
   BellRing,
   ArrowRight,
   Eye,
+  Trash2,
 } from 'lucide-react'
 
 const SSF_RATE = 0.05
@@ -140,6 +141,9 @@ export default function HRDashboard() {
   const [uploadingLeavePhoto, setUploadingLeavePhoto] = useState(false)
   const [showLeaveExtras, setShowLeaveExtras] = useState(false)
   const [leaveSaving, setLeaveSaving] = useState(false)
+  const [confirmDeleteEmp, setConfirmDeleteEmp] = useState(null)
+  const [deletingEmp, setDeletingEmp] = useState(false)
+  const [deleteEmpError, setDeleteEmpError] = useState('')
 
   // Self-service employee selector
   const [selfEmpId, setSelfEmpId] = useState('')
@@ -539,6 +543,29 @@ export default function HRDashboard() {
       .update({ status: 'จ่ายเงินแล้ว', accounting_status: 'อนุมัติแล้ว' })
       .eq('id', exp.id)
     if (!error) await loadAll()
+  }
+
+  async function handleDeleteEmployee() {
+    if (!confirmDeleteEmp?.id) return
+    setDeletingEmp(true)
+    setDeleteEmpError('')
+    try {
+      const targetId = confirmDeleteEmp.id
+      await supabase.from('payroll_entries').update({ emp_id: null }).eq('emp_id', targetId)
+      await supabase.from('employees').update({ manager_id: null }).eq('manager_id', targetId)
+      const { error: delErr } = await supabase.from('employees').delete().eq('id', targetId)
+      if (delErr) throw delErr
+
+      if (editingEmp?.id === targetId) setEditingEmp(null)
+      if (selfEmpId === targetId) setSelfEmpId('')
+      setConfirmDeleteEmp(null)
+      await loadAll()
+      window.dispatchEvent(new Event('hr-leaves-updated'))
+    } catch (err) {
+      setDeleteEmpError(err?.message || 'ไม่สามารถลบพนักงานได้ กรุณาลองใหม่อีกครั้ง')
+    } finally {
+      setDeletingEmp(false)
+    }
   }
 
   // Payroll Preview & Posting
@@ -1041,17 +1068,33 @@ export default function HRDashboard() {
                       </span>
                     </td>
                     <td className="px-4 py-3 text-center whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          setEditingEmp(emp)
-                        }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 hover:border-[#1E88E5] px-2.5 py-1 font-semibold text-[#1E88E5] cursor-pointer"
-                      >
-                        <FileText className="h-3.5 w-3.5" />
-                        <span>ประวัติ &amp; เอกสาร</span>
-                      </button>
+                      <div className="inline-flex items-center justify-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setEditingEmp(emp)
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 hover:border-[#1E88E5] px-2.5 py-1 font-semibold text-[#1E88E5] cursor-pointer"
+                        >
+                          <FileText className="h-3.5 w-3.5" />
+                          <span>ประวัติ &amp; เอกสาร</span>
+                        </button>
+                        {roleView === 'admin_hr' && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setDeleteEmpError('')
+                              setConfirmDeleteEmp(emp)
+                            }}
+                            title={`ลบพนักงาน ${emp.full_name}`}
+                            className="inline-flex items-center justify-center rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 p-1.5 text-rose-600 cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -2138,7 +2181,69 @@ export default function HRDashboard() {
           canEdit={roleView === 'admin_hr'}
           onClose={() => setEditingEmp(null)}
           onSaved={loadAll}
+          onRequestDelete={(emp) => {
+            setDeleteEmpError('')
+            setConfirmDeleteEmp(emp)
+          }}
         />
+      )}
+
+      {confirmDeleteEmp && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden text-xs">
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+              <div className="flex items-center gap-2">
+                <Trash2 className="h-4 w-4 text-rose-600" />
+                <h3 className="text-sm font-bold text-slate-900">ยืนยันการลบพนักงาน</h3>
+              </div>
+              <button
+                type="button"
+                disabled={deletingEmp}
+                onClick={() => setConfirmDeleteEmp(null)}
+                className="text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <XCircle className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-3">
+              {deleteEmpError && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700 font-medium">
+                  {deleteEmpError}
+                </div>
+              )}
+              <p className="text-slate-700 leading-relaxed">
+                คุณต้องการลบข้อมูลพนักงาน{' '}
+                <span className="font-bold text-slate-900">{confirmDeleteEmp.full_name}</span>{' '}
+                <span className="font-mono text-[#1E88E5]">({confirmDeleteEmp.emp_code})</span>{' '}
+                ออกจากระบบใช่หรือไม่?
+              </p>
+              <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2.5 text-[11px] text-amber-800 space-y-1">
+                <p className="font-semibold">หมายเหตุ:</p>
+                <p>• ประวัติการลงเวลา คำขอลา และเอกสารแนบของพนักงานรายนี้จะถูกลบออกด้วย</p>
+                <p>• รายการจ่ายเงินเดือนย้อนหลัง (Payroll) จะยังคงถูกเก็บรักษาไว้ในระบบบัญชี</p>
+              </div>
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  disabled={deletingEmp}
+                  onClick={() => setConfirmDeleteEmp(null)}
+                  className="rounded-xl border border-slate-200 px-4 py-2 font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="button"
+                  disabled={deletingEmp}
+                  onClick={handleDeleteEmployee}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 px-4 py-2 font-semibold text-white cursor-pointer disabled:opacity-60"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>{deletingEmp ? 'กำลังลบ...' : 'ยืนยันลบพนักงาน'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
 
       {editingAsset !== null && (
