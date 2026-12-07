@@ -459,11 +459,12 @@ export default function Layout() {
                     )}
                     <Link
                       to={locInfo.modulePath || '/'}
-                      className="font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition hidden md:inline hover:underline truncate"
+                      className="inline-flex items-center rounded-md bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 px-2 py-0.5 font-semibold text-[#1E88E5] dark:text-sky-300 hover:bg-sky-100 transition shrink-0"
+                      title={`โมดูล: ${locInfo.module}`}
                     >
                       {locInfo.module}
                     </Link>
-                    <ChevronRight className="h-3.5 w-3.5 text-slate-400 shrink-0 hidden md:inline" />
+                    <ChevronRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
                     <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
                       {locInfo.feature}
                     </span>

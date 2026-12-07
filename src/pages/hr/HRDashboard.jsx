@@ -82,7 +82,7 @@ const calcOtRate = (salary) => round2(((Number(salary) || 0) / 26 / 8) * OT_MULT
 
 export default function HRDashboard() {
   const { profile } = useAuth()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const rawRole = profile?.role || 'admin'
   const isAdminHr = rawRole === 'admin' || rawRole === 'hr'
   const isManagerRole = rawRole === 'management'
@@ -97,6 +97,10 @@ export default function HRDashboard() {
   useEffect(() => {
     if (urlTab) setActiveTab(urlTab)
   }, [urlTab])
+  const selectHrTab = useCallback((tabKey) => {
+    setActiveTab(tabKey)
+    setSearchParams({ tab: tabKey }, { replace: true })
+  }, [setSearchParams])
   const [employees, setEmployees] = useState([])
   const [departmentsList, setDepartmentsList] = useState(DEFAULT_HR_DEPARTMENTS)
   const [showDeptModal, setShowDeptModal] = useState(false)
@@ -999,7 +1003,7 @@ export default function HRDashboard() {
           <button
             key={key}
             type="button"
-            onClick={() => setActiveTab(key)}
+            onClick={() => selectHrTab(key)}
             className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3.5 py-2 text-xs font-medium transition cursor-pointer shrink-0 ${
               activeTab === key
                 ? 'bg-[#1E88E5] text-white border-[#1E88E5] font-semibold shadow-2xs'

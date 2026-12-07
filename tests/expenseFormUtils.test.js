@@ -5,6 +5,8 @@ import {
   detectWhtFormType,
   calcExpenseLineTotal,
   computeExpenseTotals,
+  computeExpensesAccountingSummary,
+  buildExpensesAccountingCsvRows,
 } from '../src/lib/expenseFormUtils.js'
 
 test('calcDueDateFromCredit adds credit days accurately', () => {
@@ -61,4 +63,59 @@ test('computeExpenseTotals handles exclude_vat, include_vat, no_vat, and pre-VAT
   assert.equal(noVat.subtotal, 10000)
   assert.equal(noVat.vatAmount, 0)
   assert.equal(noVat.totalAmount, 10000)
+})
+
+test('computeExpensesAccountingSummary aggregates VAT, WHT, cost types, sources, and excludes cancelled', () => {
+  const rows = [
+    {
+      id: '1',
+      expense_no: 'EXP-01',
+      subtotal: 10000,
+      vat_amount: 700,
+      wht_amount: 300,
+      wht_form: 'WHT_53',
+      total_amount: 10700,
+      status: 'จ่ายเงินแล้ว',
+      accounting_status: 'อนุมัติแล้ว',
+      project_id: 'p1',
+      company_bank_account: '1110-02',
+    },
+    {
+      id: '2',
+      expense_no: 'EXP-02',
+      subtotal: 5000,
+      vat_amount: 0,
+      wht_amount: 150,
+      wht_form: 'WHT_3',
+      total_amount: 5000,
+      status: 'รอคืนเงินสำรองจ่าย',
+      accounting_status: 'รอดำเนินการ',
+      payment_source: 'advance_payment',
+      is_asset: false,
+    },
+    {
+      id: '3',
+      expense_no: 'EXP-03',
+      total_amount: 9999,
+      status: 'ยกเลิก',
+    },
+  ]
+  const sum = computeExpensesAccountingSummary(rows)
+  assert.equal(sum.activeCount, 2)
+  assert.equal(sum.cancelledCount, 1)
+  assert.equal(sum.subtotalTotal, 15000)
+  assert.equal(sum.vatTotal, 700)
+  assert.equal(sum.whtTotal, 450)
+  assert.equal(sum.wht53Total, 300)
+  assert.equal(sum.wht3Total, 150)
+  assert.equal(sum.paidTotal, 10400)
+  assert.equal(sum.pendingReimburseTotal, 5000)
+  assert.equal(sum.projectTotal, 10700)
+  assert.equal(sum.opexTotal, 5000)
+  assert.equal(sum.glApprovedCount, 1)
+  assert.equal(sum.glPendingCount, 1)
+
+  const csv = buildExpensesAccountingCsvRows(rows)
+  assert.equal(csv.length, 3)
+  assert.equal(csv[0]['ภาษีซื้อVAT'], 700)
 })
