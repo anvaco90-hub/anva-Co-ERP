@@ -81,32 +81,60 @@ export function computeHrExecutiveKpis({
   employees = [],
   attendance = [],
   leaves = [],
+  payrollHistory = [],
   todayIso,
   monthPrefix,
 }) {
   const today = todayIso || new Date().toISOString().slice(0, 10)
   const month = monthPrefix || today.slice(0, 7)
+  const year = today.slice(0, 4)
 
   const activeEmployees = (employees || []).filter((e) => e.status !== 'inactive')
   const monthlySalaryExpense = round2(
     activeEmployees.reduce((s, e) => s + Number(e.salary || 0), 0)
   )
 
-  const onLeaveToday = (leaves || []).filter(
+  const onLeaveTodayRows = (leaves || []).filter(
     (l) => l.status === 'approved' && l.start_date <= today && l.end_date >= today
-  ).length
+  )
+  const onLeaveToday = onLeaveTodayRows.length
+  const onLeaveTodayNames = onLeaveTodayRows.map((l) => l.emp_name).filter(Boolean)
 
   const pendingLeaveCount = (leaves || []).filter(
     (l) => l.status === 'pending' || l.status === 'manager_approved'
   ).length
 
+  const paidThisMonth = round2(
+    (payrollHistory || [])
+      .filter((p) => String(p.pay_date || '').startsWith(month) && p.status !== 'cancelled')
+      .reduce((s, p) => s + Number(p.net_pay ?? p.gross_pay ?? 0), 0)
+  )
+  const paidThisYear = round2(
+    (payrollHistory || [])
+      .filter((p) => String(p.pay_date || '').startsWith(year) && p.status !== 'cancelled')
+      .reduce((s, p) => s + Number(p.net_pay ?? p.gross_pay ?? 0), 0)
+  )
+
+  const otHoursYear = round2(
+    (attendance || [])
+      .filter((a) => String(a.work_date || '').startsWith(year))
+      .reduce((s, a) => s + Number(a.ot_hours || 0), 0)
+  )
+
   const attStats = computeAttendanceStats(attendance, today, month)
 
   return {
+    todayIso: today,
+    monthPrefix: month,
+    yearPrefix: year,
     totalEmployees: activeEmployees.length,
     monthlySalaryExpense,
+    paidThisMonth,
+    paidThisYear,
     onLeaveToday,
+    onLeaveTodayNames,
     pendingLeaveCount,
+    otHoursYear,
     ...attStats,
   }
 }

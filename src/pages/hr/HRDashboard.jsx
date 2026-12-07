@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { baht } from '../../lib/projects'
-import { exportToCSV } from '../../lib/accounting'
+import { exportToCSV, formatThaiDate } from '../../lib/accounting'
 import { uploadFile } from '../../lib/files'
 import { escHtml } from '../../lib/printElement'
 import {
@@ -202,9 +202,16 @@ export default function HRDashboard() {
 
   // KPIs
   const kpis = useMemo(
-    () => computeHrExecutiveKpis({ employees, attendance, leaves }),
-    [employees, attendance, leaves]
+    () => computeHrExecutiveKpis({ employees, attendance, leaves, payrollHistory }),
+    [employees, attendance, leaves, payrollHistory]
   )
+  const kpiDateLabel = formatThaiDate(kpis.todayIso)
+  const kpiMonthLabel = useMemo(() => {
+    const [y, m] = String(kpis.monthPrefix || '').split('-').map(Number)
+    const months = ['', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
+    return `${months[m] || ''} ${y ? y + 543 : ''}`
+  }, [kpis.monthPrefix])
+  const kpiYearBe = Number(kpis.yearPrefix || new Date().getFullYear()) + 543
 
   const departments = useMemo(
     () => [...new Set(employees.map((e) => e.department).filter(Boolean))],
@@ -645,6 +652,7 @@ export default function HRDashboard() {
             <div className="mt-1.5 text-2xl font-bold font-mono text-sky-800 tabular-nums">
               {kpis.totalEmployees} <span className="text-xs font-normal text-slate-500">คน</span>
             </div>
+            <div className="mt-1 text-[11px] text-slate-500">ณ วันที่ {kpiDateLabel}</div>
           </button>
 
           <button
@@ -657,11 +665,16 @@ export default function HRDashboard() {
             }`}
           >
             <div className="text-xs font-semibold text-emerald-700 flex items-center justify-between">
-              <span>ค่าใช้จ่ายเงินเดือน</span>
+              <span>ค่าใช้จ่ายเงินเดือน ({kpiMonthLabel})</span>
               <DollarSign className="h-4 w-4 text-emerald-600" />
             </div>
             <div className="mt-1.5 text-xl font-bold font-mono text-emerald-800 tabular-nums">
-              {baht(kpis.monthlySalaryExpense)} <span className="text-xs font-normal text-slate-500">บ.</span>
+              {baht(kpis.paidThisMonth > 0 ? kpis.paidThisMonth : kpis.monthlySalaryExpense)}{' '}
+              <span className="text-xs font-normal text-slate-500">บ.</span>
+            </div>
+            <div className="mt-1 text-[11px] text-slate-600 space-y-0.5">
+              <div>จ่ายจริงเดือนนี้: <strong className="font-mono">{baht(kpis.paidThisMonth)}</strong> บ.</div>
+              <div>จ่ายสะสมปี {kpiYearBe}: <strong className="font-mono">{baht(kpis.paidThisYear)}</strong> บ.</div>
             </div>
           </button>
 
@@ -680,6 +693,9 @@ export default function HRDashboard() {
             </div>
             <div className="mt-1.5 text-2xl font-bold font-mono text-purple-800 tabular-nums">
               {kpis.onLeaveToday} <span className="text-xs font-normal text-slate-500">คน</span>
+            </div>
+            <div className="mt-1 text-[11px] text-purple-700/80 truncate" title={kpis.onLeaveTodayNames.join(', ')}>
+              วันที่ {kpiDateLabel}{kpis.onLeaveTodayNames.length > 0 ? ` · ${kpis.onLeaveTodayNames.join(', ')}` : ''}
             </div>
           </button>
 
@@ -702,6 +718,9 @@ export default function HRDashboard() {
             <div className="mt-1.5 text-2xl font-bold font-mono text-rose-800 tabular-nums">
               {kpis.lateToday} <span className="text-xs font-normal text-slate-500">คน</span>
             </div>
+            <div className="mt-1 text-[11px] text-rose-700/80">
+              วันที่ {kpiDateLabel} · เดือนนี้ {kpis.lateMonth} ครั้ง
+            </div>
           </button>
 
           <button
@@ -717,11 +736,14 @@ export default function HRDashboard() {
             }`}
           >
             <div className="text-xs font-semibold text-amber-800 flex items-center justify-between">
-              <span>OT เดือนนี้</span>
+              <span>OT เดือนนี้ ({kpiMonthLabel})</span>
               <Clock className="h-4 w-4 text-amber-600" />
             </div>
             <div className="mt-1.5 text-2xl font-bold font-mono text-amber-800 tabular-nums">
               {kpis.otHoursMonth} <span className="text-xs font-normal text-slate-500">ชม.</span>
+            </div>
+            <div className="mt-1 text-[11px] text-amber-800/80">
+              สะสมทั้งปี {kpiYearBe}: {kpis.otHoursYear} ชม.
             </div>
           </button>
         </div>

@@ -46,19 +46,26 @@ test('computeHrExecutiveKpis summarizes headcount, payroll, leave today, late, a
       { work_date: '2026-12-01', status: 'present', ot_hours: 3.5 },
     ],
     leaves: [
-      { status: 'approved', start_date: '2026-12-06', end_date: '2026-12-08' },
+      { status: 'approved', start_date: '2026-12-06', end_date: '2026-12-08', emp_name: 'สมชาย' },
       { status: 'manager_approved', start_date: '2026-12-09', end_date: '2026-12-10' },
+    ],
+    payrollHistory: [
+      { pay_date: '2026-12-05', net_pay: 45000, status: 'paid' },
+      { pay_date: '2026-11-28', net_pay: 48000, status: 'paid' },
     ],
     todayIso: '2026-12-07',
     monthPrefix: '2026-12',
   })
   assert.equal(kpis.totalEmployees, 2)
   assert.equal(kpis.monthlySalaryExpense, 50000)
+  assert.equal(kpis.paidThisMonth, 45000)
+  assert.equal(kpis.paidThisYear, 93000)
   assert.equal(kpis.onLeaveToday, 1)
   assert.equal(kpis.pendingLeaveCount, 1)
   assert.equal(kpis.lateToday, 1)
   assert.equal(kpis.absentMonth, 1)
   assert.equal(kpis.otHoursMonth, 5.5)
+  assert.equal(kpis.otHoursYear, 5.5)
 })
 
 test('computePayrollPlan supports diligenceBonus and commission with balanced GL', () => {
