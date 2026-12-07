@@ -126,20 +126,22 @@ export async function postPayrollToAccounting(entry) {
   // ── 1. สร้าง expenses row ──────────────────────────────────────────────
   const expCategory = projectId ? 'ค่าแรงโครงการ' : 'เงินเดือนพนักงาน'
   const expDesc     = `${runCode} — ${empName || 'พนักงาน'} (${payPeriodStart} ถึง ${payPeriodEnd})`
+  const uniqueSuffix = `${Date.now().toString().slice(-5)}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`
+  const expenseNo   = `EXP-PAY-${uniqueSuffix}`
 
   const { data: expData, error: expErr } = await supabase
     .from('expenses')
     .insert({
+      expense_no:         expenseNo,
       description:        expDesc,
-      amount:             grossPay,
+      subtotal:           grossPay,
       total_amount:       grossPay,
-      category:           expCategory,
+      expense_category:   expCategory,
       expense_date:       payDate,
       status:             'จ่ายเงินแล้ว',
       accounting_status:  'อนุมัติแล้ว',
       payment_method:     'โอนธนาคาร',
       project_id:         projectId || null,
-      notes:              notes,
     })
     .select()
     .single()
@@ -161,35 +163,39 @@ export async function postPayrollToAccounting(entry) {
   const allLines    = [...debitLines, ...creditLines]
 
   // ── 3. สร้าง journal_entry ─────────────────────────────────────────────
+  const entryNo = `JV-PAY-${uniqueSuffix}`
   const { data: jeData, error: jeErr } = await supabase
     .from('journal_entries')
     .insert({
-      entry_date:     payDate,
-      reference_type: 'PAY_PAYROLL',
-      reference_id:   expData.id,
-      description:    expDesc,
-      total_amount:   grossPay,
-      status:         'posted',
+      entry_no:          entryNo,
+      entry_date:        payDate,
+      reference_type:    'PAY_PAYROLL',
+      reference_id:      expData.id,
+      project_id:        projectId || null,
+      source_module:     'hr_payroll',
+      source_ref:        runCode,
+      description:       expDesc,
+      accounting_status: 'posted',
     })
     .select()
     .single()
 
   if (jeErr) throw new Error(`journal_entry insert failed: ${jeErr.message}`)
 
-  // ── 4. สร้าง journal_entry_items ──────────────────────────────────────
-  const jeItems = allLines
+  // ── 4. สร้าง journal_entry_lines ──────────────────────────────────────
+  const jeLines = allLines
     .filter(l => l.account_id)
     .map(l => ({
       journal_entry_id: jeData.id,
       account_id:       l.account_id,
-      description:      l.memo,
-      debit_amount:     l.side === 'debit'  ? l.amount : 0,
-      credit_amount:    l.side === 'credit' ? l.amount : 0,
+      line_description: l.memo,
+      debit:            l.side === 'debit'  ? l.amount : 0,
+      credit:           l.side === 'credit' ? l.amount : 0,
     }))
 
-  if (jeItems.length > 0) {
-    const { error: jiErr } = await supabase.from('journal_entry_items').insert(jeItems)
-    if (jiErr) console.warn('journal_entry_items insert warn:', jiErr.message)
+  if (jeLines.length > 0) {
+    const { error: jiErr } = await supabase.from('journal_entry_lines').insert(jeLines)
+    if (jiErr) console.warn('journal_entry_lines insert warn:', jiErr.message)
   }
 
   // ── 5. สร้าง payroll_entry row ─────────────────────────────────────────
