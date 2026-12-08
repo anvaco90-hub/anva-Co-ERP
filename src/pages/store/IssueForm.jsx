@@ -5,7 +5,7 @@ import { useAuth } from '../../context/AuthContext'
 import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
 import { formatIntQty, toIntQty } from '../../lib/store'
-import { buildIssuableStockLines } from '../../lib/quotationStockCheck'
+import { buildIssuableStockLines, buildIssuedQtyByItemId } from '../../lib/quotationStockCheck'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import SearchableItemSelect from '../../components/SearchableItemSelect'
@@ -145,18 +145,9 @@ export default function IssueForm() {
           try {
             const { data: matchedIssues } = await supabase
               .from('stock_issues')
-              .select('id, stock_issue_items(item_id, quantity)')
+              .select('id, approval_status, stock_issue_items(item_id, quantity)')
               .ilike('notes', `%${qt.quotation_no}%`)
-            if (matchedIssues && Array.isArray(matchedIssues)) {
-              for (const iss of matchedIssues) {
-                for (const sit of iss.stock_issue_items || []) {
-                  if (sit.item_id) {
-                    const c = alreadyIssuedQtyByItemId.get(sit.item_id) || 0
-                    alreadyIssuedQtyByItemId.set(sit.item_id, c + Number(sit.quantity || 0))
-                  }
-                }
-              }
-            }
+            alreadyIssuedQtyByItemId = buildIssuedQtyByItemId(matchedIssues || [])
           } catch {
             // keep safe empty map
           }

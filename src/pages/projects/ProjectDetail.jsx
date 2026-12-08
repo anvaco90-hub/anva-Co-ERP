@@ -11,6 +11,7 @@ import {
   normalizeBudgetCategory,
 } from "../../lib/projectFinancials";
 import StatusBadge from "./StatusBadge";
+import { isStockIssuePosted } from "../../lib/quotationStockCheck";
 import { FieldError, fieldErrorClass } from "../../components/FieldError";
 import {
   SIMULATED_PROJECTS,
@@ -170,7 +171,7 @@ export default function ProjectDetail() {
           safeListQuery(
             supabase
               .from("stock_issues")
-              .select("id, issue_no, issue_date, notes, created_at, stock_issue_items(quantity, unit_cost, inventory_items(id, item_code, item_name, unit, avg_unit_cost))")
+              .select("id, issue_no, issue_date, notes, created_at, approval_status, stock_issue_items(quantity, unit_cost, inventory_items(id, item_code, item_name, unit, avg_unit_cost))")
               .eq("project_id", id)
               .order("created_at", { ascending: false })
               .then(async (res) => {
@@ -780,7 +781,7 @@ export default function ProjectDetail() {
             </div>
           </div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-slate-800 pt-2 space-y-0.5">
-            <div>PO จริง {activePOs.length} ใบ · EXP {activeExpenses.length} ใบ · เบิกสโตร์ {stockIssues.length} ครั้ง</div>
+            <div>PO จริง {activePOs.length} ใบ · EXP {activeExpenses.length} ใบ · เบิกสโตร์ {stockIssues.filter(isStockIssuePosted).length} ครั้ง</div>
             <div>วางบิลลูกค้า {baht(billedTotal)} บ. (รับชำระแล้ว {baht(collectedTotal)} บ.)</div>
           </div>
         </div>
@@ -1572,6 +1573,9 @@ export default function ProjectDetail() {
                           <span className="rounded bg-orange-100 dark:bg-orange-950 px-1.5 py-0.5 text-[10px] font-black text-orange-800 dark:text-orange-300 border border-orange-200 dark:border-orange-800">ISSUE</span>
                           <span className="font-mono text-xs font-bold text-slate-900 dark:text-slate-200">{iss.issue_no}</span>
                           <span className="text-[10px] text-slate-400 font-mono">{iss.issue_date}</span>
+                          {!isStockIssuePosted(iss) && (
+                            <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400">{iss.approval_status} · ยังไม่นับต้นทุน</span>
+                          )}
                         </div>
                         <div className="text-xs text-slate-700 dark:text-slate-300 mt-1 truncate">
                           {(iss.stock_issue_items || []).length} รายการ {iss.notes ? `· ${iss.notes}` : ""}

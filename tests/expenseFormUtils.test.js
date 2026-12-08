@@ -6,7 +6,7 @@ import {
   detectWhtFormType,
   calcExpenseLineTotal,
   computeExpenseTotals,
-  expenseStatusOptionsFor,
+  expenseStatusOptionsFor, parseBillCsv,
   computeExpensesAccountingSummary,
   buildExpensesAccountingCsvRows,
 } from '../src/lib/expenseFormUtils.js'
@@ -138,4 +138,28 @@ test('asset purchase posts through the expense RPCs, never a direct insert', () 
   assert.match(src, /await createExpense\(/)
   assert.match(src, /await payExpense\(/)
   assert.doesNotMatch(src, /is_legacy: true|insertWithFallback\('expenses'/)
+})
+
+test('parseBillCsv builds createExpense arguments and rejects bad rows instead of guessing', () => {
+  const rows = parseBillCsv([
+    'วันที่,รายละเอียด,รหัสบัญชี,ยอดก่อนVAT,VAT,เลขใบกำกับภาษี',
+    '2026-12-03,ค่าวัสดุ,5110-01,2500,7,IV-001',
+    '2026-12-04,ค่าน้ำ,,100.50,0',
+    '2026-02-30,วันไม่มีจริง,5110-01,100,0',
+    '2026-12-03,ยอดผิด,5110-01,abc,0',
+    '2026-12-03,ไม่มีใบกำกับ,5110-01,100,7',
+    '2026-12-03,VAT แปลก,5110-01,100,3',
+    '2026-12-03,มีลูกน้ำ,5110-01,2,500,7,IV-002',
+  ].join('\n'))
+
+  assert.equal(rows.length, 7)
+  assert.deepEqual(rows[0].header, {
+    expense_date: '2026-12-03', due_date: '2026-12-03', description: 'ค่าวัสดุ',
+    tax_type: 'vat_excluded', vat_rate: 7, vendor_tax_invoice_no: 'IV-001',
+  })
+  assert.deepEqual(rows[0].items, [{ item_name: 'ค่าวัสดุ', quantity: 1, unit_price: 2500, account_code: '5110-01' }])
+  assert.equal(rows[1].header.tax_type, 'vat_exempt')
+  assert.equal(rows[1].header.vat_rate, 0)
+  assert.equal(rows[1].items[0].account_code, '')
+  for (const bad of rows.slice(2)) assert.ok(bad.error, bad.line)
 })

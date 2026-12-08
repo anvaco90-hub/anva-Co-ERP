@@ -100,9 +100,7 @@ export default function PaymentPreparationFormModal({
   const [bankAccountNo, setBankAccountNo] = useState('')
   const [bankAccountName, setBankAccountName] = useState('')
 
-  // Totals & Discount & WHT
-  const [discountMode, setDiscountMode] = useState('percent') // 'percent' | 'amount'
-  const [discountValue, setDiscountValue] = useState('0.00')
+  // Totals & WHT
   const [enableWht, setEnableWht] = useState(false)
   const [whtRate, setWhtRate] = useState(3)
 
@@ -155,8 +153,6 @@ export default function PaymentPreparationFormModal({
     setBankName('KBANK')
     setBankAccountNo('')
     setBankAccountName('')
-    setDiscountMode('percent')
-    setDiscountValue('0.00')
     setEnableWht(false)
     setWhtRate(3)
     setAttachments([])
@@ -185,12 +181,10 @@ export default function PaymentPreparationFormModal({
     () =>
       computePayFormSummary({
         items,
-        discountMode,
-        discountValue,
         enableWht,
         whtRate,
       }),
-    [items, discountMode, discountValue, enableWht, whtRate]
+    [items, enableWht, whtRate]
   )
 
   const vendorOptions = useMemo(
@@ -306,12 +300,8 @@ export default function PaymentPreparationFormModal({
     })
   }
 
-  // the RPC rejects a header that differs from the sum of its lines; a discounted doc keeps the form summary
-  const lineTotals = computePayBatchTotals(buildActiveItemPayloads())
-  const totals =
-    summary.discountAmount > 0
-      ? { totalGross: summary.afterDiscount, totalWht: summary.whtAmount, netAmount: summary.netPayable }
-      : lineTotals
+  // the RPC rejects a header that differs from the sum of its lines
+  const totals = computePayBatchTotals(buildActiveItemPayloads())
 
   const buildPrintPreview = (finalPayNo, lineItems) => ({
     pay_no: finalPayNo,
@@ -375,10 +365,6 @@ export default function PaymentPreparationFormModal({
       setFormError(`${badExp.expense.expense_no}: ยอดจ่ายต้องมากกว่า 0 และไม่เกินยอดคงค้าง ${baht(badExp.expense.remaining_amount)}`)
       return
     }
-    if (summary.discountAmount > 0 && linePayloads.some((it) => it.expense_id)) {
-      setFormError('ใบที่ดึงบิลค้างจ่ายใส่ส่วนลดท้ายบิลไม่ได้')
-      return
-    }
     // no default: a direct payment booked to 2110-01 debits AP with no payable behind it
     if (linePayloads.some((it) => !it.expense_id && !it.account_code)) {
       setFormError('กรุณาเลือกผังบัญชีให้ครบทุกรายการ')
@@ -418,8 +404,6 @@ export default function PaymentPreparationFormModal({
         prepared_by: preparedBy.trim() || 'ฝ่ายบัญชี / การเงิน',
         requested_by: requestedBy.trim() || 'ผู้ขออนุมัติ',
         approvers,
-        discount_percent: summary.discountPercent,
-        discount_amount: summary.discountAmount,
         wht_rate: summary.whtRate,
         total_gross: totals.totalGross,
         total_wht: totals.totalWht,
@@ -1096,34 +1080,6 @@ export default function PaymentPreparationFormModal({
                 <div className="flex justify-between text-[#0077A8]">
                   <span>รวมเป็นเงิน</span>
                   <span className="tabular-nums font-medium text-slate-800">{baht(summary.subtotal)}</span>
-                </div>
-
-                <div className="flex items-center justify-between text-[#0077A8] gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <span>ส่วนลด</span>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={discountValue}
-                      onChange={(e) => setDiscountValue(e.target.value)}
-                      className="w-16 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-right text-slate-800 font-mono tabular-nums"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setDiscountMode((m) => (m === 'percent' ? 'amount' : 'percent'))}
-                      className="px-1.5 py-0.5 rounded border border-slate-200 bg-white text-[11px] font-bold text-slate-700 cursor-pointer"
-                      title="สลับ % / บาท"
-                    >
-                      {discountMode === 'percent' ? '%' : '฿'}
-                    </button>
-                  </div>
-                  <span className="tabular-nums font-medium text-slate-800">{baht(summary.discountAmount)}</span>
-                </div>
-
-                <div className="flex justify-between text-[#0077A8]">
-                  <span>ราคาหลังหักส่วนลด</span>
-                  <span className="tabular-nums font-medium text-slate-800">{baht(summary.afterDiscount)}</span>
                 </div>
 
                 <div className="flex justify-between items-baseline border-t border-slate-200 pt-2 font-bold text-[#0077A8]">

@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo } from 'react'
 import { baht } from '../../lib/projects'
 import { supabase } from '../../lib/supabase'
+import { isStockIssuePosted } from '../../lib/quotationStockCheck'
 import R2Image from '../R2Image'
 
 const THAI_MONTHS = [
@@ -99,7 +100,7 @@ export default function InventoryReportModal({
             .lte('received_date', dateRange.end),
           supabase
             .from('stock_issues')
-            .select('id, issue_date, stock_issue_items(item_id, quantity)')
+            .select('id, issue_date, approval_status, stock_issue_items(item_id, quantity)')
             .gte('issue_date', dateRange.start)
             .lte('issue_date', dateRange.end),
           supabase
@@ -119,7 +120,7 @@ export default function InventoryReportModal({
           })
 
           // 2. เบิกจ่าย
-          ; (issuesRes.data || []).forEach((iss) => {
+          ; (issuesRes.data || []).filter(isStockIssuePosted).forEach((iss) => {
             ; (iss.stock_issue_items || []).forEach((item) => {
               if (!item.item_id) return
               if (!moveMap[item.item_id]) moveMap[item.item_id] = { inQty: 0, outQty: 0, adjQty: 0 }

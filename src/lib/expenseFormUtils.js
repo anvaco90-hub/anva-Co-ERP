@@ -270,3 +270,37 @@ export function expenseStatusOptionsFor(row, payStatus) {
   const canPay = !row.po_id && payStatus !== 'ชำระเงินแล้ว'
   return EXPENSE_STATUS_OPTIONS.filter((o) => o.value === 'ยกเลิก' || (canPay && o.value === 'จ่ายเงินแล้ว'))
 }
+
+const isRealDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v)
+
+// CSV นำเข้าบิล: วันที่,รายละเอียด,รหัสบัญชี,ยอดก่อนVAT,VAT(0|7),เลขใบกำกับภาษี
+// แถวที่ผิดคืน { line, error } ไม่เดาค่าแทน เพราะแต่ละแถวลงบัญชีจริงผ่าน create_expense
+export function parseBillCsv(text) {
+  const lines = String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+  if (/^"?(วันที่|date)/i.test(lines[0] || '')) lines.shift()
+  return lines.map((line) => {
+    const cells = line.split(',').map((c) => c.trim())
+    const [date, desc, accountCode, subRaw, vatRaw, taxInvoiceNo = ''] = cells
+    const amount = Number(subRaw)
+    let error = ''
+    if (cells.length < 5 || cells.length > 6) error = 'จำนวนคอลัมน์ไม่ถูกต้อง (ห้ามมีลูกน้ำในรายละเอียดหรือยอดเงิน)'
+    else if (!isRealDate(date)) error = 'วันที่ต้องเป็น YYYY-MM-DD'
+    else if (!(amount > 0)) error = 'ยอดก่อน VAT ต้องเป็นตัวเลขมากกว่า 0'
+    else if (vatRaw !== '0' && vatRaw !== '7') error = 'VAT ต้องเป็น 0 หรือ 7'
+    else if (vatRaw === '7' && !taxInvoiceNo) error = 'VAT 7% ต้องระบุเลขใบกำกับภาษี'
+    if (error) return { line, error }
+    const description = desc || 'นำเข้าจากบิล/ใบเสร็จ'
+    return {
+      line,
+      header: {
+        expense_date: date,
+        due_date: date,
+        description,
+        tax_type: vatRaw === '7' ? 'vat_excluded' : 'vat_exempt',
+        vat_rate: Number(vatRaw),
+        vendor_tax_invoice_no: taxInvoiceNo,
+      },
+      items: [{ item_name: description, quantity: 1, unit_price: amount, account_code: accountCode }],
+    }
+  })
+}

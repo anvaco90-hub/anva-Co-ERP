@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { generatePayDocNo, computePayBatchTotals, computePayFormSummary, buildBankTransferCsvRows, expensePayRow, buildPayLine } from '../src/lib/paymentPrepUtils.js'
@@ -63,4 +64,10 @@ test('partial payment of an EXP takes WHT pro rata', () => {
   const exp = { id: 'e2', total_amount: 10700, wht_amount: 300, wht_rate: 3, paid_amount: 0, remaining_amount: 10700 }
   const line = buildPayLine({ ...expensePayRow(exp), unit_price: '5350' })
   assert.equal(line.wht_amount, 150)
+})
+
+// pay_payment_preparation (072/074) rejects any prep with a discount, so the form must not offer one
+test('payment preparation form saves no discount', () => {
+  const src = readFileSync(new URL('../src/pages/accounting/PaymentPreparationFormModal.jsx', import.meta.url), 'utf8')
+  assert.doesNotMatch(src, /discount_amount|discount_percent|setDiscountValue/)
 })

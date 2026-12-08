@@ -16,7 +16,7 @@ import {
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import PayExpenseModal from '../../components/expenses/PayExpenseModal'
 import { ReasonDialog } from '../expenses/ExpenseDetailPage'
-import { cancelExpense } from '../../lib/expensesApi'
+import { cancelExpense, createExpense } from '../../lib/expensesApi'
 import Pagination from '../../components/Pagination'
 import SearchableSelect from '../../components/SearchableSelect'
 import {
@@ -54,6 +54,7 @@ import {
   isRpcDoc,
   computeExpensesAccountingSummary,
   buildExpensesAccountingCsvRows,
+  parseBillCsv,
 } from '../../lib/expenseFormUtils'
 import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
@@ -146,7 +147,8 @@ export default function ExpensesPage() {
   const [bulkBusy, setBulkBusy] = useState(false)
   const [cancelTargets, setCancelTargets] = useState(null)
   const [showImportModal, setShowImportModal] = useState(false)
-  const [importCsvText, setImportCsvText] = useState('วันที่(YYYY-MM-DD),รายละเอียด,หมวดหมู่บัญชี,ยอดก่อนVAT,VAT(0หรือ7)\n2026-12-03,ค่าวัสดุสิ้นเปลืองหน้างาน,5110-01,2500,7')
+  const [importCsvText, setImportCsvText] = useState('')
+  const [importErrors, setImportErrors] = useState([])
   const [importing, setImporting] = useState(false)
   const [reimburseTarget, setReimburseTarget] = useState(null)
   const [reimburseBank, setReimburseBank] = useState('1110-02')
@@ -710,46 +712,30 @@ export default function ExpensesPage() {
   // Import Bills & Receipts (CSV)
   const handleImportBills = async (e) => {
     e.preventDefault()
-    const lines = importCsvText
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean)
-    if (lines.length === 0) return
-    const dataLines = lines[0].includes('วันที่') || lines[0].toLowerCase().includes('date') ? lines.slice(1) : lines
-    if (dataLines.length === 0) return
+    const rows = parseBillCsv(importCsvText)
+    if (rows.length === 0) return
 
     setImporting(true)
     try {
-      const rows = dataLines.map((line, idx) => {
-        const [dateRaw, descRaw, accRaw, subRaw, vatRaw] = line.split(',').map((c) => c?.trim() || '')
-        const expDate = /^\d{4}-\d{2}-\d{2}$/.test(dateRaw) ? dateRaw : new Date().toISOString().slice(0, 10)
-        const subtotal = Math.max(0, Number(subRaw) || 0)
-        const vatRate = Number(vatRaw) === 7 ? 7 : 0
-        const vatAmount = Math.round(subtotal * (vatRate / 100) * 100) / 100
-        const totalAmount = Math.round((subtotal + vatAmount) * 100) / 100
-        const docNo = `EXP${expDate.replace(/-/g, '').slice(0, 6)}${Math.floor(1000 + Math.random() * 9000) + idx}`
-        return {
-          expense_no: docNo,
-          expense_date: expDate,
-          due_date: expDate,
-          description: descRaw || 'นำเข้าจากบิล/ใบเสร็จ',
-          account_code: accRaw || '5110-01',
-          subtotal,
-          vat_rate: vatRate,
-          vat_amount: vatAmount,
-          wht_rate: 0,
-          wht_amount: 0,
-          total_amount: totalAmount,
-          status: 'รอชำระเงิน',
-          accounting_status: 'รอดำเนินการ',
+      // ทีละใบ: แถวที่สำเร็จถูกเอาออกจากกล่อง กดนำเข้าซ้ำจึงไม่เกิดใบซ้ำ
+      const failed = []
+      for (const row of rows) {
+        let error = row.error
+        if (!error) {
+          try {
+            await createExpense(row.header, row.items)
+          } catch (err) {
+            error = err.message || 'นำเข้าไม่สำเร็จ'
+          }
         }
-      })
-      const { error: insErr } = await supabase.from('expenses').insert(rows)
-      if (insErr) throw insErr
-      setShowImportModal(false)
-      await loadData()
-    } catch (err) {
-      toast(err.message || 'นำเข้าข้อมูลไม่สำเร็จ')
+        if (error) failed.push({ line: row.line, error })
+      }
+      const saved = rows.length - failed.length
+      setImportCsvText(failed.map((f) => f.line).join('\n'))
+      setImportErrors(failed.map((f, i) => `บรรทัด ${i + 1}: ${f.error}`))
+      if (failed.length === 0) setShowImportModal(false)
+      toast(`นำเข้าสำเร็จ ${saved} ใบ${failed.length ? ` · ไม่สำเร็จ ${failed.length} แถว` : ''}`)
+      if (saved > 0) await loadData()
     } finally {
       setImporting(false)
     }
@@ -1625,7 +1611,7 @@ export default function ExpensesPage() {
                 <FileSpreadsheet className="h-5 w-5 text-[#1E88E5]" />
                 <div>
                   <h3 className="font-bold text-slate-900 text-sm">นำเข้าบิลและใบเสร็จ (Import Bills)</h3>
-                  <p className="text-[11px] text-slate-500">วางข้อมูลรูปแบบ CSV: วันที่,รายละเอียด,รหัสบัญชี,ยอดก่อนVAT,VAT(0 หรือ 7)</p>
+                  <p className="text-[11px] text-slate-500">วางข้อมูลรูปแบบ CSV: วันที่,รายละเอียด,รหัสบัญชี,ยอดก่อนVAT,VAT(0 หรือ 7),เลขใบกำกับภาษี (บังคับเมื่อ VAT 7)</p>
                 </div>
               </div>
               <button type="button" onClick={() => setShowImportModal(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer">
@@ -1636,8 +1622,15 @@ export default function ExpensesPage() {
               rows={7}
               value={importCsvText}
               onChange={(e) => setImportCsvText(e.target.value)}
+              placeholder="2026-12-03,ค่าวัสดุสิ้นเปลืองหน้างาน,5110-01,2500,7,IV-0001"
+              aria-label="ข้อมูล CSV ที่จะนำเข้า"
               className="w-full rounded-xl border border-slate-300 p-3 font-mono text-xs"
             />
+            {importErrors.length > 0 && (
+              <ul role="alert" className="max-h-32 overflow-y-auto text-[11px] text-rose-700 space-y-0.5">
+                {importErrors.map((msg) => <li key={msg}>{msg}</li>)}
+              </ul>
+            )}
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setShowImportModal(false)} className="rounded-lg border border-slate-200 px-3.5 py-1.5 font-semibold text-slate-600 cursor-pointer">
                 ยกเลิก
