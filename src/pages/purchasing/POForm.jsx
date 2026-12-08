@@ -472,7 +472,8 @@ export default function POForm() {
     ? Math.max(0, Math.round((netAmount - calcDepositAmount) * 100) / 100)
     : netAmount
 
-  const handlePercentChange = (val) => {
+  const handlePercentChange = (input) => {
+    const val = Number(input) > 100 ? '100' : input
     setDepositPercent(val)
     const p = parseFloat(val)
     if (!isNaN(p) && netAmount > 0) {
@@ -483,7 +484,8 @@ export default function POForm() {
     }
   }
 
-  const handleAmountChange = (val) => {
+  const handleAmountChange = (input) => {
+    const val = netAmount > 0 && Number(input) > netAmount ? String(netAmount) : input
     setDepositAmount(val)
     const a = parseFloat(val)
     if (!isNaN(a) && netAmount > 0) {

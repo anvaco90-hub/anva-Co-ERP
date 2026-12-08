@@ -129,7 +129,7 @@ function PaymentActionModalInner({
 
   // ฟังก์ชันคำนวณมัดจำแบบ Real-time
   const handleDepositPercentChange = (pct) => {
-    setDepositPercent(pct)
+    setDepositPercent(Number(pct) > 100 ? '100' : pct)
     const p = Math.max(0, Math.min(100, Number(pct) || 0))
     const calc = Math.round((Number(totalAmount) * (p / 100)) * 100) / 100
     setPayAmount(String(Math.min(calc, outstanding)))
