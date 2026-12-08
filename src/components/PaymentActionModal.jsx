@@ -396,14 +396,7 @@ function PaymentActionModalInner({
         setUploadingAttachment(true)
         try {
           const upRes = await uploadFile(attachedFile, 'delivery-notes')
-          if (upRes?.r2Key) {
-            uploadedAttachmentUrl = upRes.r2Key
-          } else if (upRes?.name) {
-            uploadedAttachmentUrl = upRes.name
-          }
-        } catch (upErr) {
-          console.warn('Attachment upload fallback:', upErr)
-          uploadedAttachmentUrl = attachedFile.name
+          uploadedAttachmentUrl = upRes.r2Key
         } finally {
           setUploadingAttachment(false)
         }

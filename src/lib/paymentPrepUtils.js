@@ -53,6 +53,42 @@ export function buildPayLine(row, { enableWht = false, whtRate = 0 } = {}) {
   }
 }
 
+// Bank fields always follow the picked payee, so one vendor's account never stays under another's name
+export function vendorBankFields(v) {
+  const accountNo = v?.bank_account_no || ''
+  return {
+    bankName: v?.bank_name || 'KBANK',
+    bankAccountNo: accountNo,
+    bankAccountName: accountNo ? v.bank_account_name || v.name || v.vendor_name || '' : '',
+  }
+}
+
+export const UNKNOWN_PAYEE = 'ผู้ขายทั่วไป'
+
+// A preparation has one payee and one bank account, so every imported bill must belong to that payee. '' = OK
+export function payeeConflict(bills, payeeName) {
+  if (!bills.length) return ''
+  const names = [...new Set(bills.map((b) => b.resolved_vendor || UNKNOWN_PAYEE))]
+  if (names.length > 1) return `บิลคนละผู้ขายรวมในใบเดียวไม่ได้ (${names.join(', ')})`
+  const [billPayee] = names
+  const payee = String(payeeName || '').trim()
+  // shortcut: bills with no vendor record pass any payee, fix when CSV import carries a vendor
+  if (billPayee === UNKNOWN_PAYEE || payee === billPayee.trim()) return ''
+  return `บิลที่เลือกเป็นของ ${billPayee} แต่ผู้รับเงินคือ ${payee || '(ว่าง)'}`
+}
+
+// Deletes only a still-pending preparation (items cascade). The status filter is re-checked under the row lock,
+// so a payment that committed but lost its response keeps its source document. false = kept or unknown.
+export async function discardUnpaidPreparation(client, id) {
+  const { data, error } = await client
+    .from('payment_preparations')
+    .delete()
+    .eq('id', id)
+    .eq('status', 'รอดำเนินการ')
+    .select('id')
+  return !error && data?.length > 0
+}
+
 export function computePayBatchTotals(items = []) {
   let totalGross = 0
   let totalWht = 0

@@ -253,14 +253,8 @@ export default function ExpenseFormModal({
             url: res?.r2Key || res?.url || file.name,
             uploadedAt: new Date().toISOString(),
           })
-        } catch {
-          uploaded.push({
-            name: file.name,
-            size: file.size,
-            type: file.type || '',
-            url: file.name,
-            uploadedAt: new Date().toISOString(),
-          })
+        } catch (err) {
+          toast(`${file.name}: ${err.message}`, 'error')
         }
       }
       if (boxType === 'doc') setDocAttachments((prev) => [...prev, ...uploaded].slice(0, 10))

@@ -1553,8 +1553,8 @@ export default function AssetManagementPage() {
                             try {
                               const r = await uploadFile(f, 'delivery-notes')
                               setAttachments((p) => [...p, { name: f.name, url: r?.r2Key || f.name }])
-                            } catch {
-                              setAttachments((p) => [...p, { name: f.name, url: f.name }])
+                            } catch (err) {
+                              toast(`${f.name}: ${err.message}`, 'error')
                             }
                           }
                         }}

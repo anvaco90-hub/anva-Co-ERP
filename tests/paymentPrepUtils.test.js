@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { generatePayDocNo, computePayBatchTotals, computePayFormSummary, buildBankTransferCsvRows, expensePayRow, buildPayLine } from '../src/lib/paymentPrepUtils.js'
+import { generatePayDocNo, computePayBatchTotals, computePayFormSummary, buildBankTransferCsvRows, expensePayRow, buildPayLine, vendorBankFields, discardUnpaidPreparation, payeeConflict } from '../src/lib/paymentPrepUtils.js'
 
 test('generatePayDocNo follows PAYYYYYMMXXXX format', () => {
   const no = generatePayDocNo('2026-12-03')
@@ -70,4 +70,34 @@ test('partial payment of an EXP takes WHT pro rata', () => {
 test('payment preparation form saves no discount', () => {
   const src = readFileSync(new URL('../src/pages/accounting/PaymentPreparationFormModal.jsx', import.meta.url), 'utf8')
   assert.doesNotMatch(src, /discount_amount|discount_percent|setDiscountValue/)
+})
+
+test('vendorBankFields: a vendor without an account clears the previous one', () => {
+  assert.deepEqual(vendorBankFields({ name: 'B' }), { bankName: 'KBANK', bankAccountNo: '', bankAccountName: '' })
+  assert.deepEqual(vendorBankFields({ name: 'A', bank_name: 'SCB', bank_account_no: '1' }), {
+    bankName: 'SCB', bankAccountNo: '1', bankAccountName: 'A',
+  })
+})
+
+test('discardUnpaidPreparation: true only when a pending row was deleted', async () => {
+  const client = (result) => {
+    const filters = []
+    const q = { delete: () => q, eq: (k, v) => (filters.push([k, v]), q), select: async () => result }
+    return { from: () => q, filters }
+  }
+  const ok = client({ data: [{ id: 'x' }], error: null })
+  assert.equal(await discardUnpaidPreparation(ok, 'x'), true)
+  assert.deepEqual(ok.filters, [['id', 'x'], ['status', 'รอดำเนินการ']])
+  assert.equal(await discardUnpaidPreparation(client({ data: [], error: null }), 'x'), false)
+  assert.equal(await discardUnpaidPreparation(client({ data: null, error: new Error('offline') }), 'x'), false)
+})
+
+test('payeeConflict: one preparation takes bills of its payee only', () => {
+  const a = { resolved_vendor: 'A' }
+  assert.equal(payeeConflict([], 'X'), '')
+  assert.equal(payeeConflict([a, a], ' A '), '')
+  assert.equal(payeeConflict([{ resolved_vendor: 'ผู้ขายทั่วไป' }], 'X'), '')
+  assert.match(payeeConflict([a, { resolved_vendor: 'B' }], 'A'), /คนละผู้ขาย/)
+  assert.match(payeeConflict([a], 'B'), /เป็นของ A/)
+  assert.match(payeeConflict([a], ''), /เป็นของ A/)
 })

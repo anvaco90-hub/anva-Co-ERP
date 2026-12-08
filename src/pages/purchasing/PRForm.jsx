@@ -287,7 +287,7 @@ export default function PRForm() {
       const saved = splitPrNotes(a.data.notes)
       setNotes(saved.notes)
       setVatIncluded(saved.vatIncluded)
-      setItems((b.data ?? []).map((i) => ({ item_name: i.item_name, quantity: String(i.quantity), unit: i.unit ?? '', price: String(i.estimated_price ?? '') })))
+      setItems((b.data ?? []).map((i) => ({ id: i.id, item_name: i.item_name, quantity: String(i.quantity), unit: i.unit ?? '', price: String(i.estimated_price ?? '') })))
     })
   }, [id, params])
 
@@ -322,7 +322,7 @@ export default function PRForm() {
       }
 
       const savedNotes = joinPrNotes(notes, vatIncluded)
-      const p_items = items.map((i) => ({ item_name: i.item_name, quantity: Number(i.quantity), unit: i.unit, estimated_price: Number(i.price) || 0 }))
+      const p_items = items.map((i) => ({ id: i.id, item_name: i.item_name, quantity: Number(i.quantity), unit: i.unit, estimated_price: Number(i.price) || 0 }))
       const { data, error } = id
         ? await supabase.rpc('update_purchase_requisition', { p_pr_id: id, p_project_id: finalProjectId, p_notes: savedNotes || null, p_items })
         : await supabase.rpc('create_purchase_requisition', { p_project_id: finalProjectId, p_notes: savedNotes || null, p_items })

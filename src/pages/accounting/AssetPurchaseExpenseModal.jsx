@@ -212,8 +212,8 @@ export default function AssetPurchaseExpenseModal({
         try {
           const res = await uploadFile(f, 'delivery-notes')
           list.push({ name: f.name, url: res?.r2Key || res?.url || f.name })
-        } catch {
-          list.push({ name: f.name, url: f.name })
+        } catch (err) {
+          toast(`${f.name}: ${err.message}`, 'error')
         }
       }
       if (target === 'general') {
@@ -949,11 +949,11 @@ export default function AssetPurchaseExpenseModal({
                 <span className="text-xs font-semibold text-slate-600">
                   {uploading ? 'กำลังอัปโหลด...' : 'เลือกไฟล์ หรือลากมาวางที่นี่'}
                 </span>
-                <span className="text-[10px] text-slate-400">JPG, JPEG, PNG, XLS, XLSX และ PDF</span>
+                <span className="text-[10px] text-slate-400">JPG, JPEG, PNG และ PDF</span>
                 <input
                   type="file"
                   multiple
-                  accept=".jpg,.jpeg,.png,.xls,.xlsx,.pdf"
+                  accept=".jpg,.jpeg,.png,.pdf"
                   onChange={(e) => handleUpload(e.target.files, 'general')}
                   className="hidden"
                 />
@@ -969,11 +969,11 @@ export default function AssetPurchaseExpenseModal({
                 <span className="text-xs font-semibold text-slate-600">
                   {uploading ? 'กำลังอัปโหลด...' : 'เลือกไฟล์ หรือลากมาวางที่นี่'}
                 </span>
-                <span className="text-[10px] text-slate-400">JPG, JPEG, PNG, XLS, XLSX และ PDF</span>
+                <span className="text-[10px] text-slate-400">JPG, JPEG, PNG และ PDF</span>
                 <input
                   type="file"
                   multiple
-                  accept=".jpg,.jpeg,.png,.xls,.xlsx,.pdf"
+                  accept=".jpg,.jpeg,.png,.pdf"
                   onChange={(e) => handleUpload(e.target.files, 'finance')}
                   className="hidden"
                 />

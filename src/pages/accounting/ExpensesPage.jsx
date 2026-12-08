@@ -252,13 +252,7 @@ export default function ExpensesPage() {
       // 0. อัปโหลดไฟล์สลิปหลักฐานการโอนคืน (ถ้ามี)
       let uploadedSlipUrl = null
       if (reimburseFile) {
-        try {
-          const upRes = await uploadFile(reimburseFile, 'delivery-notes')
-          uploadedSlipUrl = upRes?.r2Key || upRes?.name || reimburseFile.name
-        } catch (upErr) {
-          console.warn('Reimburse file upload fallback:', upErr)
-          uploadedSlipUrl = reimburseFile.name
-        }
+        uploadedSlipUrl = (await uploadFile(reimburseFile, 'delivery-notes')).r2Key
       }
 
       // 1. สร้างสมุดรายวันตัดเงินคืนพนักงาน: Dr. เงินสำรองจ่ายค้างคืน (legacy 2160-01 / ใหม่ employee_advance_payable) / Cr. บัญชีบริษัท

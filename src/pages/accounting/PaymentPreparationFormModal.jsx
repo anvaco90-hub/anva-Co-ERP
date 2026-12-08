@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { vendorFormFields } from '../../lib/contactsUtils'
+import { vendorFormFields, buildEntityLookupMap } from '../../lib/contactsUtils'
 import { supabase } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
 import { uploadFile } from '../../lib/files'
@@ -14,7 +14,12 @@ import {
   computePayBatchTotals,
   expensePayRow,
   buildPayLine,
+  vendorBankFields,
+  discardUnpaidPreparation,
+  payeeConflict,
+  UNKNOWN_PAYEE,
 } from '../../lib/paymentPrepUtils'
+import { toast } from '../../lib/toast'
 import {
   FileText,
   Pencil,
@@ -196,9 +201,18 @@ export default function PaymentPreparationFormModal({
     [vendors]
   )
 
+  const applyVendorBank = (v) => {
+    const b = vendorBankFields(v)
+    setBankName(b.bankName)
+    setBankAccountNo(b.bankAccountNo)
+    setBankAccountName(b.bankAccountName)
+    if (b.bankAccountNo) setShowBankSection(true)
+  }
+
   const handleSelectVendor = (selectedVal) => {
     setVendorId(selectedVal)
     const v = vendors.find((x) => x.id === selectedVal)
+    applyVendorBank(v)
     if (v) {
       const f = vendorFormFields(v)
       setVendorName(f.name)
@@ -206,12 +220,6 @@ export default function PaymentPreparationFormModal({
       setVendorPostalCode(f.postalCode)
       setVendorTaxId(f.taxId)
       setVendorBranchNo(f.branchNo)
-      if (v.bank_name) setBankName(v.bank_name)
-      if (v.bank_account_no) {
-        setBankAccountNo(v.bank_account_no)
-        setBankAccountName(name)
-        setShowBankSection(true)
-      }
     }
   }
 
@@ -235,6 +243,11 @@ export default function PaymentPreparationFormModal({
       setShowExpPicker(false)
       return
     }
+    const billPayee = picked[0].resolved_vendor
+    const known = billPayee && billPayee !== UNKNOWN_PAYEE
+    const bills = [...items.filter((r) => r.expense).map((r) => r.expense), ...picked]
+    const conflict = payeeConflict(bills, vendorName.trim() || billPayee)
+    if (conflict) return setFormError(conflict)
     const { data: pays, error: payErr } = await supabase
       .from('payment_transactions')
       .select('document_id, wht_amount')
@@ -248,9 +261,13 @@ export default function PaymentPreparationFormModal({
       const nonEmpty = prev.filter((r) => String(r.description || '').trim() || Number(r.unit_price || 0) > 0)
       return [...nonEmpty, ...importedRows]
     })
-    if (!vendorName && picked[0]?.resolved_vendor) {
-      setVendorName(picked[0].resolved_vendor)
+    if (!vendorName.trim() && known) {
+      const byId = buildEntityLookupMap(vendors)
+      const v = byId.get(picked[0].vendor_id) || byId.get(picked[0].contact_id)
+      if (v) handleSelectVendor(v.id)
+      else setVendorName(billPayee)
     }
+    setFormError('')
     setShowExpPicker(false)
     setSelectedExpIds([])
   }
@@ -266,8 +283,8 @@ export default function PaymentPreparationFormModal({
         try {
           const res = await uploadFile(f, 'delivery-notes')
           uploaded.push({ name: f.name, url: res?.r2Key || res?.url || f.name })
-        } catch {
-          uploaded.push({ name: f.name, url: f.name })
+        } catch (err) {
+          toast(`${f.name}: ${err.message}`, 'error')
         }
       }
       setAttachments((prev) => [...prev, ...uploaded].slice(0, 10))
@@ -365,6 +382,12 @@ export default function PaymentPreparationFormModal({
       setFormError(`${badExp.expense.expense_no}: ยอดจ่ายต้องมากกว่า 0 และไม่เกินยอดคงค้าง ${baht(badExp.expense.remaining_amount)}`)
       return
     }
+    // the payee can be changed after the import
+    const conflict = payeeConflict(items.filter((r) => r.expense).map((r) => r.expense), vendorName)
+    if (conflict) {
+      setFormError(conflict)
+      return
+    }
     // no default: a direct payment booked to 2110-01 debits AP with no payable behind it
     if (linePayloads.some((it) => !it.expense_id && !it.account_code)) {
       setFormError('กรุณาเลือกผังบัญชีให้ครบทุกรายการ')
@@ -438,9 +461,12 @@ export default function PaymentPreparationFormModal({
             })
           }
         } catch (innerErr) {
-          await supabase.from('payment_preparation_items').delete().eq('payment_preparation_id', docRow.id)
-          await supabase.from('payment_preparations').delete().eq('id', docRow.id)
-          throw innerErr
+          if (await discardUnpaidPreparation(supabase, docRow.id)) throw innerErr
+          // close the form: saving again could pay the same bills twice
+          toast(`${innerErr?.message || 'บันทึกไม่สำเร็จ'} · ใบ ${finalPayNo} ยังอยู่ในระบบ ตรวจสอบสถานะก่อนบันทึกใหม่`, 'error')
+          if (onSuccess) await onSuccess()
+          onClose()
+          return
         }
       }
 
@@ -689,7 +715,10 @@ export default function PaymentPreparationFormModal({
                     value={vendorName}
                     onChange={(e) => {
                       setVendorName(e.target.value)
-                      if (vendorId) setVendorId('')
+                      if (vendorId) {
+                        setVendorId('')
+                        applyVendorBank(null)
+                      }
                     }}
                     placeholder="หรือพิมพ์ชื่อผู้จำหน่าย / ผู้รับเงิน"
                     className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs focus:border-[#00AEEF] outline-none"
@@ -1140,11 +1169,11 @@ export default function PaymentPreparationFormModal({
               <span className="text-xs font-semibold text-slate-600">
                 {uploading ? 'กำลังอัปโหลดไฟล์...' : 'เลือกไฟล์ หรือลากมาวางที่นี่'}
               </span>
-              <span className="text-[11px] text-slate-400 mt-0.5">JPG, JPEG, PNG, XLS, XLSX และ PDF</span>
+              <span className="text-[11px] text-slate-400 mt-0.5">JPG, JPEG, PNG และ PDF</span>
               <input
                 type="file"
                 multiple
-                accept=".jpg,.jpeg,.png,.xls,.xlsx,.pdf"
+                accept=".jpg,.jpeg,.png,.pdf"
                 onChange={(e) => handleUploadAttachments(e.target.files)}
                 className="hidden"
               />

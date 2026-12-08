@@ -121,6 +121,12 @@ export function joinPrNotes(notes, vatIncluded) {
   return vatIncluded ? [clean, PR_VAT_TAG].filter(Boolean).join('\n') : clean
 }
 
+// Picking a PR: a tagged PR forces "VAT included"; an untagged one only undoes that, and keeps an exempt PO exempt
+export function poTaxTypeFromPr(prVatIncluded, current) {
+  if (prVatIncluded) return 'vat_included'
+  return current === 'vat_exempt' ? current : 'vat_excluded'
+}
+
 /**
  * Auto-filled prices are pre-VAT costs (`autoCost`). Keep them in step with the PO tax mode;
  * a price the buyer typed has no `autoCost` or no longer matches it, and stays as is.

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { splitPrNotes, joinPrNotes, PR_VAT_TAG, buildPurchaseItemsFromQuotation, repriceAutoItems } from '../src/lib/purchasingPricing.js'
+import { splitPrNotes, joinPrNotes, PR_VAT_TAG, buildPurchaseItemsFromQuotation, repriceAutoItems, poTaxTypeFromPr } from '../src/lib/purchasingPricing.js'
 
 test('the VAT tag is held apart from the notes the user edits', () => {
   const saved = joinPrNotes('ด่วน', true)
@@ -28,4 +28,10 @@ test('quotation prices synced with VAT are not taxed a second time, and untickin
   const items = [{ ...row, price: '107' }]
   assert.equal(repriceAutoItems(items, true), items)
   assert.equal(repriceAutoItems(items, false)[0].price, '100')
+})
+
+test('picking an untagged PR keeps a VAT-exempt PO exempt', () => {
+  assert.equal(poTaxTypeFromPr(false, 'vat_exempt'), 'vat_exempt')
+  assert.equal(poTaxTypeFromPr(false, 'vat_included'), 'vat_excluded')
+  assert.equal(poTaxTypeFromPr(true, 'vat_exempt'), 'vat_included')
 })

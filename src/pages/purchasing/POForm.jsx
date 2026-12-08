@@ -14,7 +14,7 @@ import { EMPTY_ITEM, itemsValid } from '../../lib/purchasing'
 import { getItemVendorHistory } from '../../lib/purchasingHistory'
 import { baht } from '../../lib/projects'
 import { calculateTaxBreakdown, inferPoTaxType, inferQuotationTaxType } from '../../lib/tax'
-import { buildPurchaseItemsFromQuotation, computeRemainingPrItems, repriceAutoItems, splitPrNotes } from '../../lib/purchasingPricing'
+import { buildPurchaseItemsFromQuotation, computeRemainingPrItems, repriceAutoItems, splitPrNotes, poTaxTypeFromPr } from '../../lib/purchasingPricing'
 import { extractPrSourceQuotation } from '../../lib/salesFlowUtils'
 import { fetchQuotationLinkedDocs } from '../../lib/salesBilling'
 import {
@@ -355,7 +355,7 @@ export default function POForm() {
     // a duplicated PO keeps its own tax type unless the PR is tagged
     const prVatIncluded = splitPrNotes(a.data.notes).vatIncluded
     if (prVatIncluded || !params.get('duplicate_from')) {
-      setTaxType(prVatIncluded ? 'vat_included' : 'vat_excluded')
+      setTaxType((current) => poTaxTypeFromPr(prVatIncluded, current))
     }
     if (a.data.suggested_vendor) {
       setCustomVendorName(a.data.suggested_vendor)
