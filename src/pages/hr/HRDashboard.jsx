@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext'
 import { baht } from '../../lib/projects'
 import { exportToCSV, formatThaiDate } from '../../lib/accounting'
 import { uploadFile } from '../../lib/files'
-import { can, canViewPayroll, requireWrite, errorMessage } from '../../lib/permissions'
+import { can, requireWrite, errorMessage } from '../../lib/permissions'
 import { toast } from '../../lib/toast'
 import { callAdminUsers } from '../../lib/userAccounts'
 import UserAccounts from './UserAccounts'
@@ -94,9 +94,7 @@ export default function HRDashboard() {
   const [accountsError, setAccountsError] = useState('')
 
   const urlTab = searchParams.get('tab')
-  // accounting reads payroll history only, whatever the URL asks for
-  const [selectedTab, setActiveTab] = useState(urlTab || 'employees')
-  const activeTab = canEdit ? selectedTab : 'payroll'
+  const [activeTab, setActiveTab] = useState(urlTab || 'employees')
   useEffect(() => {
     if (urlTab) setActiveTab(urlTab)
   }, [urlTab])
@@ -795,19 +793,17 @@ export default function HRDashboard() {
     exportToCSV(`Payroll_Bank_Transfer_${new Date().toISOString().slice(0, 10)}`, rows)
   }
 
-  // accounting sees the payroll tab only
   const visibleTabs = [
     { key: 'employees', label: 'ข้อมูลพนักงาน', Icon: Users },
     { key: 'attendance', label: 'ลงเวลา GPS & OT', Icon: Clock },
     { key: 'leaves', label: `ระบบลา${pendingLeaveItems.length > 0 ? ` (${pendingLeaveItems.length})` : ''}`, Icon: FileText },
     { key: 'approvals', label: `ศูนย์อนุมัติ${totalPendingApprovals > 0 ? ` (${totalPendingApprovals})` : ''}`, Icon: ShieldCheck },
-    { key: 'payroll', label: canEdit ? 'เงินเดือน' : 'ประวัติเงินเดือน', Icon: DollarSign },
+    { key: 'payroll', label: 'เงินเดือน', Icon: DollarSign },
     { key: 'assets', label: 'ทรัพย์สินบริษัท', Icon: Briefcase },
     { key: 'accounts', label: 'บัญชีผู้ใช้', Icon: KeyRound },
-  ].filter((t) => canEdit || t.key === 'payroll')
-  const payrollView = canEdit ? payrollSubTab : 'history'
+  ]
 
-  if (!canViewPayroll(profile?.role)) return null
+  if (!canEdit) return null
 
   return (
     <div className="space-y-5 pb-12 text-slate-900 dark:text-slate-100">
@@ -1634,27 +1630,27 @@ export default function HRDashboard() {
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 text-xs shadow-2xs">
-              {canEdit && <button
+              <button
                 type="button"
                 onClick={() => setPayrollSubTab('run')}
                 className={`rounded-lg px-4 py-1.5 font-semibold cursor-pointer transition ${
-                  payrollView === 'run' ? 'bg-[#1E88E5] text-white' : 'text-slate-600 hover:bg-slate-50'
+                  payrollSubTab === 'run' ? 'bg-[#1E88E5] text-white' : 'text-slate-600 hover:bg-slate-50'
                 }`}
               >
                 1. ทำรอบจ่ายเงินเดือนใหม่
-              </button>}
+              </button>
               <button
                 type="button"
                 onClick={() => setPayrollSubTab('history')}
                 className={`rounded-lg px-4 py-1.5 font-semibold cursor-pointer transition ${
-                  payrollView === 'history' ? 'bg-[#1E88E5] text-white' : 'text-slate-600 hover:bg-slate-50'
+                  payrollSubTab === 'history' ? 'bg-[#1E88E5] text-white' : 'text-slate-600 hover:bg-slate-50'
                 }`}
               >
                 2. ประวัติจ่าย &amp; สลิป PDF ({payrollHistory.length})
               </button>
             </div>
 
-            {canEdit && payrollView === 'history' && (
+            {payrollSubTab === 'history' && (
               <button
                 type="button"
                 onClick={handleExportBankFile}
@@ -1666,7 +1662,7 @@ export default function HRDashboard() {
             )}
           </div>
 
-          {payrollView === 'run' ? (
+          {payrollSubTab === 'run' ? (
             <form onSubmit={handlePostPayroll} className="space-y-4 text-xs">
               {payrollError && <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-rose-700 font-semibold">{payrollError}</div>}
               {payrollSuccess && <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-emerald-700 font-semibold">{payrollSuccess}</div>}

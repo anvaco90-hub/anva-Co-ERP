@@ -166,8 +166,8 @@ describe('Every department can view every module except HR', () => {
     const items = NAV_ITEMS.filter((i) => i.path !== '/hr').flatMap((i) => [i, ...(i.children || [])])
     for (const item of items) assert.deepEqual([...item.roles].sort(), everyone, item.path)
   })
-  it('keeps HR for manager, plus accounting to read payroll', () => {
-    assert.deepEqual([...NAV_ITEMS.find((i) => i.path === '/hr').roles].sort(), ['accounting', 'admin', 'management'])
+  it('keeps HR for admin and manager only', () => {
+    assert.deepEqual([...NAV_ITEMS.find((i) => i.path === '/hr').roles].sort(), ['admin', 'management'])
   })
   it('routes and accounting tabs have no narrower role list of their own', () => {
     for (const file of ['src/App.jsx', 'src/pages/accounting/AccountingLayout.jsx']) {

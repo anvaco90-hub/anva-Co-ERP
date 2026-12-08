@@ -32,7 +32,7 @@ Designer's calls (the user may override):
 
 - Stock issue approval stays with manager, purchasing and store (migration 079), although the manager cannot create a stock issue.
 - Customers follow the `quotations` rights. Vendors follow the `purchasing` rights.
-- Accounting can view payroll history but cannot run payroll.
+- Accounting has no access to HR, payroll included (changed 2026-12-08, migration 090).
 - Paying an expense (and cancelling a payment) is an `accounting` action, not an `expenses` action.
 - Purchasing keeps today's limits inside the expense pages.
 
@@ -62,7 +62,7 @@ Designer's calls (the user may override):
 - Drop all existing policies on that table first (loop over `pg_policies`). Policies combine with OR, so one old permissive policy would cancel the new rule.
 - Read policies: open to every signed-in user with a role, except HR tables.
 - HR tables (`employees`, `attendance_records`, `leave_requests`): read and write for the manager only. In the migration files today, every role can read `employees`, which holds salaries.
-- `payroll_entries`: accounting can read; the manager can read and write.
+- `payroll_entries`: only the manager can read and write.
 - `security definer` functions that write data: add a `can_write` check, because they bypass RLS. This also replaces the role guard added by migration 071.
 
 ### Accepted limitation

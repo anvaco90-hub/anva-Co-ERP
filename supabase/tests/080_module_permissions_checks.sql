@@ -141,7 +141,7 @@ begin
       end if;
     end loop;
 
-    -- 3. Reading: HR closed to others, payroll open to accounting, expenses open to store.
+    -- 3. Reading: HR (payroll included, see 090) closed to others, expenses open to store.
     foreach v_tbl in array array['employees', 'attendance_records', 'leave_requests', 'payroll_entries', 'expenses', 'journal_entries'] loop
       execute format('select count(*) from public.%I', v_tbl) into v_total;
       if v_total = 0 then
@@ -153,7 +153,7 @@ begin
       reset role;
       v_expected := case
         when v_tbl in ('employees', 'attendance_records', 'leave_requests') then v_role in ('admin', 'management')
-        when v_tbl = 'payroll_entries' then v_role in ('admin', 'management', 'accounting')
+        when v_tbl = 'payroll_entries' then v_role in ('admin', 'management')
         when v_tbl = 'expenses' and v_role = 'purchasing' then null  -- sees PO documents only, may be none
         else true
       end;

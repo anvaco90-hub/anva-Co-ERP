@@ -29,8 +29,6 @@ export const can = (role, module) =>
 export const canView = (role, module) =>
   module === 'hr' ? can(role, 'hr') : MODULES.includes(module) && (role === 'admin' || ALL.includes(role))
 
-export const canViewPayroll = (role) => can(role, 'hr') || role === 'accounting'
-
 export function requireWrite(role, module) {
   const ok = can(role, module)
   if (!ok) toast(DENIED_MESSAGE, 'error')

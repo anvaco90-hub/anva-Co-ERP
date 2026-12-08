@@ -66,6 +66,5 @@ export const NAV_ITEMS = [
       { path: '/accounting/account-settings', label: 'ตั้งค่าบัญชี', roles: ALL_ROLES },
     ],
   },
-  // accounting opens HR to read payroll only
-  { path: '/hr', label: 'บุคลากร', roles: ['admin', 'management', 'accounting'] },
+  { path: '/hr', label: 'บุคลากร', roles: ['admin', 'management'] },
 ]

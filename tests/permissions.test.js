@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  MODULES, DENIED_MESSAGE, can, canView, canViewPayroll, requireWrite, errorMessage,
+  MODULES, DENIED_MESSAGE, can, canView, requireWrite, errorMessage,
 } from '../src/lib/permissions.js'
 
 // Copied from docs/superpowers/specs/2026-12-07-role-permissions-design.md
@@ -37,13 +37,10 @@ test('unknown role or module is denied', () => {
   assert.equal(canView('hr', 'projects'), false)
 })
 
-test('HR is hidden from other departments, accounting sees payroll only', () => {
+test('HR, payroll included, is hidden from other departments', () => {
   assert.equal(canView('store', 'hr'), false)
   assert.equal(canView('accounting', 'hr'), false)
   assert.equal(canView('store', 'accounting'), true)
-  assert.equal(canViewPayroll('accounting'), true)
-  assert.equal(canViewPayroll('management'), true)
-  assert.equal(canViewPayroll('purchasing'), false)
 })
 
 test('requireWrite and errorMessage', () => {

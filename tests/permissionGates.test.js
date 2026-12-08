@@ -16,9 +16,9 @@ test('gated pages use lib/permissions', () => {
   }
 })
 
-test('HR page limits accounting to payroll history', () => {
+test('HR page renders and loads for HR writers only', () => {
   const src = read('src/pages/hr/HRDashboard.jsx')
-  assert.match(src, /canViewPayroll\(/)
+  assert.match(src, /if \(!canEdit\) return null/)
   assert.match(src, /if \(!canEdit\) return setLoading\(false\)/)
 })
 
@@ -117,7 +117,7 @@ test('profile is declared before any permission check that reads it', () => {
   for (const file of files) {
     const src = read(file)
     const declared = src.search(/const \{[^}]*\bprofile\b[^}]*\} = useAuth\(\)/)
-    const used = src.search(/(can\(|canViewPayroll\(|includes\(|requireWrite\()profile\??\./)
+    const used = src.search(/(can\(|includes\(|requireWrite\()profile\??\./)
     if (used >= 0) assert.ok(declared >= 0 && declared < used, file)
   }
 })
@@ -220,7 +220,7 @@ test('purchasing pages use the shared matrix, so manager and accounting get the 
 test('employee accounts are loaded and shown only for HR writers', () => {
   const hr = read('src/pages/hr/HRDashboard.jsx')
   assert.ok(hr.includes('async function loadAccounts()') && /loadAccounts\(\) \{\s*if \(!canEdit\) return/.test(hr))
-  assert.ok(hr.includes("key: 'accounts'") && hr.includes("filter((t) => canEdit || t.key === 'payroll')"))
+  assert.ok(hr.includes("key: 'accounts'"))
   assert.match(read('src/pages/hr/UserAccounts.jsx'), /assignableRoles\(callerRole\)/)
 })
 
