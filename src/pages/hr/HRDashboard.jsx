@@ -37,6 +37,7 @@ import AttendanceDetailModal from './AttendanceDetailModal'
 import Pagination from '../../components/Pagination'
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
+import ModuleTabsBar from '../../components/common/ModuleTabsBar'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import {
   createDefaultAccountingDateFilter,
@@ -998,23 +999,17 @@ export default function HRDashboard() {
       )}
 
       {/* Navigation Tabs */}
-      <div className="rounded-xl border border-slate-200 bg-white p-2 shadow-2xs flex flex-wrap items-center gap-2">
-        {visibleTabs.map(({ key, label, Icon }) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => selectHrTab(key)}
-            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3.5 py-2 text-xs font-medium transition cursor-pointer shrink-0 ${
-              activeTab === key
-                ? 'bg-[#1E88E5] text-white border-[#1E88E5] font-semibold shadow-2xs'
-                : 'bg-white text-slate-700 border-slate-200 hover:border-[#1E88E5]/60 hover:bg-sky-50/50'
-            }`}
-          >
-            <Icon className="h-3.5 w-3.5 shrink-0" />
-            <span>{label}</span>
-          </button>
-        ))}
-      </div>
+      <ModuleTabsBar
+        accent="sky"
+        sticky={false}
+        activeKey={activeTab}
+        onSelect={selectHrTab}
+        items={visibleTabs.map(({ key, label, Icon }) => ({
+          key,
+          label,
+          icon: Icon,
+        }))}
+      />
 
       {/* Prominent Pending Leave Notification Banner */}
       {roleView !== 'employee' && pendingLeaveItems.length > 0 && (

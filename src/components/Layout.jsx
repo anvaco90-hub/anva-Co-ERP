@@ -38,6 +38,8 @@ import {
   LogOut,
   Sun,
   Moon,
+  PanelLeftClose,
+  Pin,
 } from 'lucide-react'
 
 export { getLocationBreadcrumb }
@@ -46,6 +48,24 @@ export default function Layout() {
   const { profile, signOut } = useAuth()
   const { theme, toggleTheme, isDark } = useTheme()
   const [open, setOpen] = useState(false)
+  const [sidebarPinned, setSidebarPinned] = useState(() => {
+    try {
+      return localStorage.getItem('erp_sidebar_pinned') === 'true'
+    } catch {
+      return false
+    }
+  })
+  const [sidebarHovered, setSidebarHovered] = useState(false)
+  const isSidebarExpanded = sidebarPinned || sidebarHovered || open
+  const toggleSidebarPin = () => {
+    setSidebarPinned((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem('erp_sidebar_pinned', String(next))
+      } catch {}
+      return next
+    })
+  }
   const [pendingStoreCount, setPendingStoreCount] = useState(0)
   const location = useLocation()
   const navigate = useNavigate()
@@ -223,42 +243,94 @@ export default function Layout() {
         </div>
       </header>
 
-      {/* Luxury Enterprise Sidebar */}
+      {/* Desktop Spacer so hovering unpinned sidebar overlays cleanly without shifting workspace */}
+      <div
+        className={`hidden md:block shrink-0 transition-all duration-200 ${
+          sidebarPinned ? 'w-64' : 'w-[72px]'
+        }`}
+      />
+
+      {/* Luxury Enterprise Sidebar (Mini-rail + Hover-to-expand + Pin toggle) */}
       <aside
-        className={`${open ? 'block' : 'hidden'} w-full bg-[#0B111E] p-4 text-white md:flex md:flex-col md:w-64 md:shrink-0 md:sticky md:top-0 md:h-screen md:overflow-y-auto shadow-xl z-40 border-r border-slate-800/80`}
+        onMouseEnter={() => setSidebarHovered(true)}
+        onMouseLeave={() => setSidebarHovered(false)}
+        className={`${open ? 'flex flex-col' : 'hidden'} w-full bg-[#0B111E] ${
+          isSidebarExpanded ? 'p-4' : 'p-2.5 items-center'
+        } text-white md:flex md:flex-col md:fixed md:left-0 md:top-0 md:h-screen md:overflow-y-auto shadow-2xl z-50 border-r border-slate-800/80 transition-all duration-200 ${
+          isSidebarExpanded ? 'md:w-64' : 'md:w-[72px]'
+        }`}
       >
         {/* Brand Header */}
-        <div className="mb-6 hidden pb-4 border-b border-slate-800/80 md:block">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 via-emerald-500 to-teal-700 text-white font-black text-xl shadow-lg shadow-emerald-500/25 border border-emerald-300/30">
+        <div className={`mb-5 hidden pb-4 border-b border-slate-800/80 md:flex items-center ${isSidebarExpanded ? 'justify-between w-full' : 'justify-center'}`}>
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 via-emerald-500 to-teal-700 text-white font-black text-xl shadow-lg shadow-emerald-500/25 border border-emerald-300/30">
               A
             </div>
-            <div>
-              <div className="text-base font-black tracking-tight text-white flex items-center gap-1.5">
-                <span>anva-Co</span>
-                <span className="text-[9px] font-black bg-gradient-to-r from-emerald-400/20 to-emerald-500/30 text-emerald-300 border border-emerald-400/30 px-1.5 py-0.2 rounded tracking-widest">
-                  PRO
-                </span>
+            {isSidebarExpanded && (
+              <div className="min-w-0">
+                <div className="text-base font-black tracking-tight text-white flex items-center gap-1.5">
+                  <span>anva-Co</span>
+                  <span className="text-[9px] font-black bg-gradient-to-r from-emerald-400/20 to-emerald-500/30 text-emerald-300 border border-emerald-400/30 px-1.5 py-0.2 rounded tracking-widest">
+                    PRO
+                  </span>
+                </div>
+                <div className="text-[10px] text-slate-400 uppercase tracking-widest font-mono truncate">
+                  Construction &amp; ERP
+                </div>
               </div>
-              <div className="text-[10px] text-slate-400 uppercase tracking-widest font-mono">
-                Construction & ERP
-              </div>
-            </div>
+            )}
           </div>
+          {isSidebarExpanded && (
+            <button
+              type="button"
+              onClick={toggleSidebarPin}
+              title={sidebarPinned ? 'พับเมนูอัตโนมัติ (เปิดเมื่อวางเมาส์)' : 'ปักหมุดเปิดเมนูค้างไว้'}
+              className={`rounded-lg p-1.5 transition cursor-pointer shrink-0 ${
+                sidebarPinned
+                  ? 'bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30'
+                  : 'text-slate-400 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              {sidebarPinned ? <PanelLeftClose className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
+            </button>
+          )}
         </div>
 
         {/* Navigation Section */}
-        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-3 mb-2">
-          เมนูระบบ (Navigation)
-        </div>
+        {isSidebarExpanded && (
+          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-3 mb-2">
+            เมนูระบบ (Navigation)
+          </div>
+        )}
 
-        <nav className="space-y-1 flex-1">
+        <nav className={`space-y-1 flex-1 ${isSidebarExpanded ? 'w-full' : 'w-full flex flex-col items-center'}`}>
           {items.map((i) => {
             const icon = getSectionIcon(i.path)
 
             if (i.children && i.children.length > 0) {
               const isSectionActive = isNavSectionActive(i, location.pathname, location.search)
               const isExpanded = expandedSections[i.path] ?? isSectionActive
+
+              if (!isSidebarExpanded) {
+                return (
+                  <button
+                    key={i.path}
+                    type="button"
+                    onClick={() => {
+                      setSidebarHovered(true)
+                      toggleSection(i.path)
+                    }}
+                    title={i.label}
+                    className={`flex h-10 w-10 items-center justify-center rounded-xl transition cursor-pointer ${
+                      isSectionActive
+                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+                        : 'text-slate-400 hover:bg-white/[0.06] hover:text-white'
+                    }`}
+                  >
+                    {icon}
+                  </button>
+                )
+              }
 
               return (
                 <div key={i.path} className="space-y-0.5">
@@ -313,6 +385,33 @@ export default function Layout() {
               )
             }
 
+            if (!isSidebarExpanded) {
+              const badgeCount =
+                i.path === '/store' ? pendingStoreCount : i.path === '/hr' ? pendingHrLeaveCount : 0
+              return (
+                <NavLink
+                  key={i.path}
+                  to={i.path}
+                  end={i.path === '/'}
+                  title={i.label}
+                  className={({ isActive }) =>
+                    `relative flex h-10 w-10 items-center justify-center rounded-xl transition ${
+                      isActive
+                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+                        : 'text-slate-400 hover:bg-white/[0.06] hover:text-white'
+                    }`
+                  }
+                >
+                  {icon}
+                  {badgeCount > 0 && (
+                    <span className="absolute -top-1 -right-1 h-4 min-w-[16px] rounded-full bg-rose-500 px-1 text-[9px] font-black text-white flex items-center justify-center">
+                      {badgeCount}
+                    </span>
+                  )}
+                </NavLink>
+              )
+            }
+
             return (
               <NavLink
                 key={i.path}
@@ -351,46 +450,65 @@ export default function Layout() {
         </nav>
 
         {/* User Profile Card & Single Theme Switcher at Bottom */}
-        <div className="mt-auto pt-4 border-t border-slate-800/80 space-y-2">
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="w-full flex items-center justify-between rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] px-3 py-2 text-xs font-medium text-slate-300 transition-colors cursor-pointer"
-            title="เปลี่ยนธีมหน้าจอ (กลางวัน / กลางคืน)"
-          >
-            <span className="flex items-center gap-2">
-              {isDark ? (
-                <Sun className="h-4 w-4 text-amber-400" />
-              ) : (
-                <Moon className="h-4 w-4 text-sky-400" />
-              )}
-              <span>{isDark ? 'โหมดกลางคืน (Dark)' : 'โหมดกลางวัน (Light)'}</span>
-            </span>
-            <span className="text-[10px] font-semibold text-slate-400">
-              {isDark ? 'สว่าง' : 'มืด'}
-            </span>
-          </button>
-
-          <div className="rounded-xl bg-white/[0.04] border border-white/[0.07] p-3">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-700 text-white font-bold text-xs uppercase">
-                {profile.full_name?.charAt(0) || 'U'}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="font-semibold text-xs text-white truncate">{profile.full_name}</div>
-                <div className="text-[10px] text-emerald-400/90 font-medium truncate">{ROLE_LABELS[profile.role]}</div>
-              </div>
-            </div>
+        {isSidebarExpanded ? (
+          <div className="mt-auto pt-4 border-t border-slate-800/80 space-y-2 w-full">
             <button
               type="button"
-              onClick={signOut}
-              className="mt-2.5 w-full flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[11px] font-semibold text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors cursor-pointer"
+              onClick={toggleTheme}
+              className="w-full flex items-center justify-between rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] px-3 py-2 text-xs font-medium text-slate-300 transition-colors cursor-pointer"
+              title="เปลี่ยนธีมหน้าจอ (กลางวัน / กลางคืน)"
             >
-              <LogOut className="h-3 w-3" />
-              <span>ออกจากระบบ</span>
+              <span className="flex items-center gap-2">
+                {isDark ? (
+                  <Sun className="h-4 w-4 text-amber-400" />
+                ) : (
+                  <Moon className="h-4 w-4 text-sky-400" />
+                )}
+                <span>{isDark ? 'โหมดกลางคืน (Dark)' : 'โหมดกลางวัน (Light)'}</span>
+              </span>
+              <span className="text-[10px] font-semibold text-slate-400">
+                {isDark ? 'สว่าง' : 'มืด'}
+              </span>
             </button>
+
+            <div className="rounded-xl bg-white/[0.04] border border-white/[0.07] p-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-700 text-white font-bold text-xs uppercase">
+                  {profile.full_name?.charAt(0) || 'U'}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="font-semibold text-xs text-white truncate">{profile.full_name}</div>
+                  <div className="text-[10px] text-emerald-400/90 font-medium truncate">{ROLE_LABELS[profile.role]}</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={signOut}
+                className="mt-2.5 w-full flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[11px] font-semibold text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors cursor-pointer"
+              >
+                <LogOut className="h-3 w-3" />
+                <span>ออกจากระบบ</span>
+              </button>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="mt-auto pt-3 border-t border-slate-800/80 flex flex-col items-center gap-2 w-full">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              title={isDark ? 'โหมดกลางวัน' : 'โหมดกลางคืน'}
+              className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/[0.04] hover:bg-white/[0.1] text-slate-300 cursor-pointer"
+            >
+              {isDark ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-sky-400" />}
+            </button>
+            <div
+              title={`${profile.full_name} (${ROLE_LABELS[profile.role]})`}
+              className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-700 text-white font-bold text-xs uppercase"
+            >
+              {profile.full_name?.charAt(0) || 'U'}
+            </div>
+          </div>
+        )}
       </aside>
 
       {/* Main Workspace Area */}
