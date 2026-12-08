@@ -5,7 +5,7 @@ import { fetchUnifiedCustomers, fetchUnifiedVendors, ensureCustomerByName, ensur
 import { EMPTY_ITEM, itemsValid } from '../../lib/purchasing'
 import { baht } from '../../lib/projects'
 import { inferQuotationTaxType, round2 } from '../../lib/tax'
-import { buildPurchaseItemsFromQuotation } from '../../lib/purchasingPricing'
+import { buildPurchaseItemsFromQuotation, repriceAutoItems, splitPrNotes, joinPrNotes } from '../../lib/purchasingPricing'
 import {
   buildShortfallPrItems,
   canCreatePrFromQuotation,
@@ -32,6 +32,7 @@ export default function PRForm() {
   const [suggestedVendor, setSuggestedVendor] = useState('')
   const [vendors, setVendors] = useState([])
   const [notes, setNotes] = useState('')
+  const [vatIncluded, setVatIncluded] = useState(false)
   const [items, setItems] = useState([{ ...EMPTY_ITEM }])
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
@@ -47,7 +48,11 @@ export default function PRForm() {
   const [includeAlreadyRequested, setIncludeAlreadyRequested] = useState(false)
   const [prPriceMode, setPrPriceMode] = useState('cost_baseline') // 'cost_baseline' | 'net_before_vat' | 'with_vat'
   const loadedQuotationRef = useRef(false)
-  const PR_VAT_INCLUDED_TAG = '[ราคารวม VAT 7% แล้ว]'
+
+  // auto-filled prices are pre-VAT costs: add VAT while this PR's prices include it
+  useEffect(() => {
+    setItems((prev) => repriceAutoItems(prev, vatIncluded))
+  }, [vatIncluded, items])
 
   const buildSyncedItems = (mode, syncData, includeAllOverride = includeAlreadyRequested) => {
     const paramsObj = {
@@ -85,17 +90,7 @@ export default function PRForm() {
       setItems(refItems.length > 0 ? refItems : [{ ...EMPTY_ITEM }])
     }
 
-    setNotes((prev) => {
-      const cleaned = (prev || '')
-        .split('\n')
-        .filter((line) => line.trim() !== PR_VAT_INCLUDED_TAG)
-        .join('\n')
-        .trim()
-      if (mode === 'with_vat' && syncData.hasVat) {
-        return cleaned ? `${cleaned}\n${PR_VAT_INCLUDED_TAG}` : PR_VAT_INCLUDED_TAG
-      }
-      return cleaned
-    })
+    setVatIncluded(mode === 'with_vat' && Boolean(syncData.hasVat))
   }
 
   useEffect(() => {
@@ -266,6 +261,7 @@ export default function PRForm() {
             quantity: '1',
             unit: data.unit || 'ชิ้น',
             price: data.avg_unit_cost ? String(data.avg_unit_cost) : '',
+            autoCost: Number(data.avg_unit_cost) || undefined,
             item_id: data.id,
           }])
         }
@@ -286,7 +282,9 @@ export default function PRForm() {
       }
       if (a.data.customer_name) setCustomerName(a.data.customer_name)
       if (a.data.suggested_vendor) setSuggestedVendor(a.data.suggested_vendor)
-      if (a.data.notes) setNotes(a.data.notes)
+      const saved = splitPrNotes(a.data.notes)
+      setNotes(saved.notes)
+      setVatIncluded(saved.vatIncluded)
       setItems((b.data ?? []).map((i) => ({ item_name: i.item_name, quantity: String(i.quantity), unit: i.unit ?? '', price: String(i.estimated_price ?? '') })))
     })
   }, [id, params])
@@ -321,10 +319,11 @@ export default function PRForm() {
         if (chosenP) finalCustomProjectName = `${chosenP.project_code} ${chosenP.project_name}`
       }
 
+      const savedNotes = joinPrNotes(notes, vatIncluded)
       const p_items = items.map((i) => ({ item_name: i.item_name, quantity: Number(i.quantity), unit: i.unit, estimated_price: Number(i.price) || 0 }))
       const { data, error } = id
-        ? await supabase.rpc('update_purchase_requisition', { p_pr_id: id, p_project_id: finalProjectId, p_notes: notes || null, p_items })
-        : await supabase.rpc('create_purchase_requisition', { p_project_id: finalProjectId, p_notes: notes || null, p_items })
+        ? await supabase.rpc('update_purchase_requisition', { p_pr_id: id, p_project_id: finalProjectId, p_notes: savedNotes || null, p_items })
+        : await supabase.rpc('create_purchase_requisition', { p_project_id: finalProjectId, p_notes: savedNotes || null, p_items })
 
       if (error) throw error
 
@@ -336,7 +335,7 @@ export default function PRForm() {
           suggested_vendor: suggestedVendor.trim() || null,
           quotation_id: salesQuotationId || null,
           sales_quotation_no: salesQuotationNo || null,
-          notes: notes || null,
+          notes: savedNotes || null,
         }
         for (let attempt = 0; attempt < 4; attempt++) {
           const updRes = await supabase.from('purchase_requisitions').update(prPayload).eq('id', targetPrId)
@@ -360,7 +359,7 @@ export default function PRForm() {
             finalCustomProjectName ? `[โครงการ: ${finalCustomProjectName}]` : '',
             suggestedVendor.trim() ? `[ร้านค้าแนะนำ: ${suggestedVendor.trim()}]` : '',
           ].filter(Boolean).join(' ')
-          prPayload.notes = (notes ? `${notes}\n${tags}` : tags) || null
+          prPayload.notes = (savedNotes ? `${savedNotes}\n${tags}` : tags) || null
         }
       }
 
@@ -698,6 +697,15 @@ export default function PRForm() {
               <span>รายการวัสดุขอซื้อ *</span>
             </h3>
           </div>
+          <label className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-sky-600"
+              checked={vatIncluded}
+              onChange={(e) => setVatIncluded(e.target.checked)}
+            />
+            <span>ราคาต่อหน่วยรวม VAT 7% แล้ว</span>
+          </label>
           <div>
             <ItemsEditor
               items={items}
@@ -705,7 +713,7 @@ export default function PRForm() {
                 setItems(newItems)
                 if (errors.items) setErrors((prev) => ({ ...prev, items: '' }))
               }}
-              priceLabel="ราคาประมาณ/หน่วย"
+              priceLabel={vatIncluded ? 'ราคาประมาณ/หน่วย (รวม VAT)' : 'ราคาประมาณ/หน่วย'}
               showErrors={showItemErrors}
             />
             <FieldError error={errors.items} />

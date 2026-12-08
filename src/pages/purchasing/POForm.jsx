@@ -14,7 +14,7 @@ import { EMPTY_ITEM, itemsValid } from '../../lib/purchasing'
 import { getItemVendorHistory } from '../../lib/purchasingHistory'
 import { baht } from '../../lib/projects'
 import { calculateTaxBreakdown, inferPoTaxType, inferQuotationTaxType } from '../../lib/tax'
-import { buildPurchaseItemsFromQuotation, computeRemainingPrItems } from '../../lib/purchasingPricing'
+import { buildPurchaseItemsFromQuotation, computeRemainingPrItems, repriceAutoItems, splitPrNotes } from '../../lib/purchasingPricing'
 import { extractPrSourceQuotation } from '../../lib/salesFlowUtils'
 import { fetchQuotationLinkedDocs } from '../../lib/salesBilling'
 import {
@@ -109,6 +109,11 @@ export default function POForm() {
   const [projectId, setProjectId] = useState('')
 
   // โหลดรายชื่อผู้ขายและโครงการ
+  // auto-filled prices are pre-VAT costs: add VAT while the PO price includes it
+  useEffect(() => {
+    setItems((prev) => repriceAutoItems(prev, taxType === 'vat_included'))
+  }, [taxType, items])
+
   useEffect(() => {
     fetchUnifiedVendors().then((data) => setVendors(data ?? []))
     supabase.from('projects').select('id, project_code, project_name').order('project_code').then(({ data }) => setProjects(data ?? []))
@@ -347,8 +352,10 @@ export default function POForm() {
       setSalesQuotationNo(sourceQt.quotationNo)
     }
     // หาก PR ต้นทางระบุว่ากรอกราคาต่อหน่วยแบบรวม VAT 7% แล้ว ให้ตั้ง PO เป็น vat_included เพื่อไม่บวกซ้ำ
-    if (a.data.notes && a.data.notes.includes('[ราคารวม VAT 7% แล้ว]')) {
-      setTaxType('vat_included')
+    // a duplicated PO keeps its own tax type unless the PR is tagged
+    const prVatIncluded = splitPrNotes(a.data.notes).vatIncluded
+    if (prVatIncluded || !params.get('duplicate_from')) {
+      setTaxType(prVatIncluded ? 'vat_included' : 'vat_excluded')
     }
     if (a.data.suggested_vendor) {
       setCustomVendorName(a.data.suggested_vendor)

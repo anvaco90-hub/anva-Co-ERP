@@ -23,6 +23,7 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
     const updated = items.map((it, idx) => {
       if (idx !== i) return it
       const next = { ...it, [k]: v }
+      if (k === 'price') delete next.autoCost
       // บังคับจำนวนพัสดุให้เป็นจำนวนเต็ม (Integer)
       if (k === 'quantity') {
         const cleanInt = v === '' ? '' : String(Math.max(0, parseInt(v, 10) || 0))
@@ -34,7 +35,10 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
         if (found) {
           next.item_id = found.id
           if (!next.unit && found.unit) next.unit = found.unit
-          if (!next.price && found.avg_unit_cost) next.price = String(found.avg_unit_cost)
+          if (!next.price && found.avg_unit_cost) {
+            next.price = String(found.avg_unit_cost)
+            next.autoCost = Number(found.avg_unit_cost)
+          }
         } else {
           next.item_id = null
         }
@@ -53,6 +57,7 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
         item_name: catalogItem.item_name,
         unit: catalogItem.unit || it.unit || '',
         price: catalogItem.avg_unit_cost ? String(catalogItem.avg_unit_cost) : it.price || '',
+        autoCost: catalogItem.avg_unit_cost ? Number(catalogItem.avg_unit_cost) : it.autoCost,
       }
     })
     onChange(updated)
