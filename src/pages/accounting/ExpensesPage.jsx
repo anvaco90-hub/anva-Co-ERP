@@ -2,11 +2,13 @@ import { toast } from '../../lib/toast'
 import { escHtml } from '../../lib/printElement'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
+import { isCancelledStatus } from '../../lib/projectFinancials'
+import { localToday } from '../../lib/dates'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
 import { exportToCSV } from '../../lib/accounting'
-import { uploadFile } from '../../lib/files'
+import { openFile, uploadFile } from '../../lib/files'
 import { getRoleCodes } from '../../lib/accountRoles'
 import {
   createDefaultAccountingDateFilter,
@@ -55,6 +57,7 @@ import {
   computeExpensesAccountingSummary,
   buildExpensesAccountingCsvRows,
   parseBillCsv,
+  deriveExpenseRow,
 } from '../../lib/expenseFormUtils'
 import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
@@ -113,7 +116,6 @@ export default function ExpensesPage() {
   const [paidById, setPaidById] = useState({})
   const [payTarget, setPayTarget] = useState(null) // { row, whtPaid }
   const [projects, setProjects] = useState([])
-  const [vendors, setVendors] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -152,7 +154,7 @@ export default function ExpensesPage() {
   const [importing, setImporting] = useState(false)
   const [reimburseTarget, setReimburseTarget] = useState(null)
   const [reimburseBank, setReimburseBank] = useState('1110-02')
-  const [reimburseDate, setReimburseDate] = useState(new Date().toISOString().slice(0, 10))
+  const [reimburseDate, setReimburseDate] = useState(localToday())
   const [reimburseSlip, setReimburseSlip] = useState('')
   const [reimburseFile, setReimburseFile] = useState(null)
   const [reimbursing, setReimbursing] = useState(false)
@@ -161,23 +163,34 @@ export default function ExpensesPage() {
     setLoading(true)
     setError('')
     try {
-      const [expRes, projRes, venRes, payRes] = await Promise.all([
+      const [expRes, projRes, vendors, payRes, txRes] = await Promise.all([
         supabase
           .from('expenses')
           .select('*, projects(id, project_code, project_name)')
           .order('expense_date', { ascending: false })
           .order('created_at', { ascending: false }),
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
-        fetchUnifiedVendors().then((data) => ({ data, error: null })).catch((error) => ({ data: [], error })),
+        // includeInactive: an old document must still show its vendor
+        fetchUnifiedVendors({ includeInactive: true }).catch(() => []),
         // view from 058; missing before that migration, then every row is legacy and status alone is enough
         supabase.from('expenses_with_payment').select('id, pay_status, paid_amount'),
+        fetchAll(() => supabase
+          .from('payment_transactions')
+          .select('document_type, document_id, payment_stage, payment_method, company_bank_account, amount_paid, status, slip_keys')),
       ])
 
       if (expRes.error) throw expRes.error
-      setExpenses(expRes.data || [])
+      const payStatus = Object.fromEntries((payRes.data || []).map((r) => [r.id, r.pay_status]))
+      const txByDoc = {}
+      for (const t of txRes.data || []) (txByDoc[t.document_id] ||= []).push(t)
+      setExpenses((expRes.data || []).map((e) => deriveExpenseRow(e, {
+        payStatus: payStatus[e.id],
+        // a PO-linked EXP is paid through its PO
+        payments: txRes.error ? null : [...(txByDoc[e.id] || []), ...(e.po_id ? txByDoc[e.po_id] || [] : [])],
+        vendors,
+      })))
       setProjects(projRes.data || [])
-      setVendors(venRes.data || [])
-      setPayStatusById(Object.fromEntries((payRes.data || []).map((r) => [r.id, r.pay_status])))
+      setPayStatusById(payStatus)
       setPaidById(Object.fromEntries((payRes.data || []).map((r) => [r.id, Number(r.paid_amount) || 0])))
     } catch (err) {
       console.error('Failed to load expenses:', err)
@@ -204,15 +217,16 @@ export default function ExpensesPage() {
   }, [])
 
   // คำนวณสรุปยอด KPIs
-  const totalAmount = expenses.reduce((s, e) => s + Number(e.total_amount || 0), 0)
-  const pendingReimburseItems = expenses.filter(
+  const liveExpenses = expenses.filter((e) => !isCancelledStatus(e.status))
+  const totalAmount = liveExpenses.reduce((s, e) => s + Number(e.total_amount || 0), 0)
+  const pendingReimburseItems = liveExpenses.filter(
     (e) => e.status === 'รอคืนเงินสำรองจ่าย' || e.reimbursement_status === 'รอคืนเงินสำรองจ่าย'
   )
   const pendingReimburseTotal = pendingReimburseItems.reduce((s, e) => s + Number(e.total_amount || 0), 0)
   // new EXP keep status 'รอดำเนินการ'; their paid state is the view's pay_status
   const isPaid = (e) =>
     e.status === 'จ่ายเงินแล้ว' || payStatusById[e.id] === 'ชำระเงินแล้ว'
-  const paidItems = expenses.filter(isPaid)
+  const paidItems = liveExpenses.filter(isPaid)
   const paidTotal = paidItems.reduce((s, e) => s + Number(e.total_amount || 0), 0)
 
   // จัดการยืนยันการคืนเงินสำรองจ่าย (Reimbursement Execution)
@@ -244,7 +258,7 @@ export default function ExpensesPage() {
         netPay = Math.round(netPay * 100) / 100
         if (!(netPay > 0)) throw new Error('ไม่พบรายการพนักงานสำรองจ่ายที่ยังไม่ยกเลิกของ EXP นี้')
       }
-      const dateStr = reimburseDate || new Date().toISOString().slice(0, 10)
+      const dateStr = reimburseDate || localToday()
       const dateCompact = dateStr.replace(/-/g, '').slice(0, 6)
       const pvNo = `PV-REIMB${dateCompact}${Math.floor(1000 + Math.random() * 9000)}`
       const jvNo = `PAY${dateCompact}${Math.floor(1000 + Math.random() * 9000)}`
@@ -325,8 +339,7 @@ export default function ExpensesPage() {
         payment_date: dateStr,
         company_bank_account: reimburseBank,
         slip_reference_no: reimburseSlip || uploadedSlipUrl || null,
-        attachment_url: uploadedSlipUrl || null,
-        attachment_name: reimburseFile?.name || null,
+        slip_keys: uploadedSlipUrl ? [uploadedSlipUrl] : [],
         notes: `โอนเงินคืนสำรองจ่ายให้แก่ ${exp.advance_payer_name || 'ผู้สำรองจ่าย'}`,
         journal_entry_id: jv.id,
       }
@@ -349,7 +362,6 @@ export default function ExpensesPage() {
         ...(legacy ? { status: 'จ่ายเงินแล้ว', accounting_status: 'อนุมัติแล้ว' } : {}),
         reimbursement_status: 'คืนเงินแล้ว',
         reimbursement_date: dateStr,
-        reimbursement_slip_url: uploadedSlipUrl || null,
         updated_at: new Date().toISOString(),
       }
 
@@ -443,7 +455,7 @@ export default function ExpensesPage() {
 
   const handleExportAccountingCsv = () => {
     const rows = buildExpensesAccountingCsvRows(filteredExpenses)
-    exportToCSV(`Expenses_Accounting_Report_${new Date().toISOString().slice(0, 10)}`, rows)
+    exportToCSV(`Expenses_Accounting_Report_${localToday()}`, rows)
   }
 
   // รีเซ็ตหน้ากลับไปหน้าที่ 1 เมื่อตัวกรองหรือคำค้นหาเปลี่ยน
@@ -461,11 +473,12 @@ export default function ExpensesPage() {
         ? 'รายงานค่าใช้จ่ายโครงการ'
         : 'รายงานค่าใช้จ่ายบริษัททั้งหมด'
     const periodLabel = formatAccountingDateFilterLabel(dateFilter)
-    const sumSubtotal = filteredExpenses.reduce((s, e) => s + Number(e.subtotal || 0), 0)
-    const sumVat = filteredExpenses.reduce((s, e) => s + Number(e.vat_amount || 0), 0)
-    const sumTotal = filteredExpenses.reduce((s, e) => s + Number(e.total_amount || 0), 0)
+    const reportRows = filteredExpenses.filter((e) => !isCancelledStatus(e.status))
+    const sumSubtotal = reportRows.reduce((s, e) => s + Number(e.subtotal || 0), 0)
+    const sumVat = reportRows.reduce((s, e) => s + Number(e.vat_amount || 0), 0)
+    const sumTotal = reportRows.reduce((s, e) => s + Number(e.total_amount || 0), 0)
 
-    const rowsHtml = filteredExpenses
+    const rowsHtml = reportRows
       .map(
         (r, i) => `
         <tr>
@@ -497,7 +510,7 @@ export default function ExpensesPage() {
   @media print { body { padding: 0; } }
 </style></head><body>
   <h1>บริษัท อันวาแอนด์โค จำกัด (ANVA &amp; CO.)</h1>
-  <div class="meta"><strong>${scopeTitle}</strong> · ช่วงเวลา: ${escHtml(periodLabel)} · จำนวน ${filteredExpenses.length} รายการ</div>
+  <div class="meta"><strong>${scopeTitle}</strong> · ช่วงเวลา: ${escHtml(periodLabel)} · จำนวน ${reportRows.length} รายการ</div>
   <table>
     <thead>
       <tr>
@@ -515,7 +528,7 @@ export default function ExpensesPage() {
     <tbody>${rowsHtml || '<tr><td colspan="9" style="text-align:center;">ไม่มีรายการ</td></tr>'}</tbody>
     <tfoot>
       <tr>
-        <td colspan="6" style="text-align:right;">รวมทั้งสิ้น (${filteredExpenses.length} รายการ)</td>
+        <td colspan="6" style="text-align:right;">รวมทั้งสิ้น (${reportRows.length} รายการ)</td>
         <td style="text-align:right;">${baht(sumSubtotal)}</td>
         <td style="text-align:right;">${baht(sumVat)}</td>
         <td style="text-align:right;">${baht(sumTotal)} บาท</td>
@@ -1298,12 +1311,14 @@ export default function ExpensesPage() {
               </tr>
             ) : (
               paginatedExpenses.map((row) => {
-                const isReimbursable = row.status === 'รอคืนเงินสำรองจ่าย' || row.reimbursement_status === 'รอคืนเงินสำรองจ่าย'
+                const isReimbursable = !isCancelledStatus(row.status) && (row.status === 'รอคืนเงินสำรองจ่าย' || row.reimbursement_status === 'รอคืนเงินสำรองจ่าย')
                 const isAdvance = row.payment_source === 'advance_payment'
                 const netAmount = Number(row.total_amount) - Number(row.wht_amount || 0)
                 const attachCount =
                   (Array.isArray(row.doc_attachments) ? row.doc_attachments.length : 0) +
-                  (Array.isArray(row.payment_attachments) ? row.payment_attachments.length : 0)
+                  (Array.isArray(row.payment_attachments) ? row.payment_attachments.length : 0) +
+                  (Array.isArray(row.attachment_keys) ? row.attachment_keys.length : 0) +
+                  (Array.isArray(row.evidence_keys) ? row.evidence_keys.length : 0)
                 const currentStatus = row.status || 'รอดำเนินการ'
                 const statusMeta = EXPENSE_BUSINESS_STATUS_META[currentStatus] || EXPENSE_BUSINESS_STATUS_META['รอดำเนินการ']
                 const StatusIcon = statusMeta.Icon
@@ -1381,7 +1396,7 @@ export default function ExpensesPage() {
                         </span>
                       ) : (
                         <span className="font-semibold text-sky-800 bg-sky-50 px-2 py-0.5 rounded-md border border-sky-200 inline-block text-[11px]">
-                          โอน: {row.company_bank_account === '1110-03' ? 'SCB' : 'KBANK'}
+                          {row.fundingLabel}
                         </span>
                       )}
                     </td>
@@ -1569,9 +1584,9 @@ export default function ExpensesPage() {
             {showAllTotals && (
               <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-end gap-6 text-xs">
                 <div>จำนวนรายการที่กรอง: <strong>{filteredExpenses.length} รายการ</strong></div>
-                <div>มูลค่าก่อน VAT: <strong className="tabular-nums">{baht(filteredExpenses.reduce((s, r) => s + Number(r.subtotal || 0), 0))} บ.</strong></div>
-                <div>VAT รวม: <strong className="tabular-nums">{baht(filteredExpenses.reduce((s, r) => s + Number(r.vat_amount || 0), 0))} บ.</strong></div>
-                <div className="text-[#1E88E5]">ยอดรวมสุทธิทั้งหมด: <strong className="tabular-nums text-sm">{baht(filteredExpenses.reduce((s, r) => s + Number(r.total_amount || 0), 0))} บาท</strong></div>
+                <div>มูลค่าก่อน VAT: <strong className="tabular-nums">{baht(filteredExpenses.filter((r) => !isCancelledStatus(r.status)).reduce((s, r) => s + Number(r.subtotal || 0), 0))} บ.</strong></div>
+                <div>VAT รวม: <strong className="tabular-nums">{baht(filteredExpenses.filter((r) => !isCancelledStatus(r.status)).reduce((s, r) => s + Number(r.vat_amount || 0), 0))} บ.</strong></div>
+                <div className="text-[#1E88E5]">ยอดรวมสุทธิทั้งหมด: <strong className="tabular-nums text-sm">{baht(filteredExpenses.filter((r) => !isCancelledStatus(r.status)).reduce((s, r) => s + Number(r.total_amount || 0), 0))} บาท</strong></div>
               </div>
             )}
           </div>
@@ -1789,7 +1804,7 @@ export default function ExpensesPage() {
       {/* Modal แสดงรายละเอียดค่าใช้จ่าย (Expense Detail Modal) */}
       {selectedExpenseDetail && (() => {
         const row = selectedExpenseDetail
-        const isReimbursable = row.status === 'รอคืนเงินสำรองจ่าย' || row.reimbursement_status === 'รอคืนเงินสำรองจ่าย'
+        const isReimbursable = !isCancelledStatus(row.status) && (row.status === 'รอคืนเงินสำรองจ่าย' || row.reimbursement_status === 'รอคืนเงินสำรองจ่าย')
         const isAdvance = row.payment_source === 'advance_payment'
         const netAmount = Number(row.total_amount || 0) - Number(row.wht_amount || 0)
         const subtotal = Number(row.subtotal_amount || 0) > 0 ? Number(row.subtotal_amount) : Number(row.total_amount || 0) - Number(row.vat_amount || 0)
@@ -1890,7 +1905,7 @@ export default function ExpensesPage() {
                         </span>
                       ) : (
                         <span className="font-semibold text-sky-800 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/60 px-2 py-0.5 rounded border border-sky-200 inline-block">
-                          โอนจากบัญชีบริษัท: {row.company_bank_account === '1110-03' ? 'SCB ไทยพาณิชย์' : 'KBANK กสิกรไทย'}
+                          {row.fundingLabel}
                         </span>
                       )}
                     </div>
@@ -1898,7 +1913,15 @@ export default function ExpensesPage() {
                   <div>
                     <span className="text-slate-500 dark:text-slate-400">สถานะการบันทึกบัญชี (GL):</span>
                     <div className="mt-0.5">
-                      {row.accounting_status === 'อนุมัติแล้ว' ? (
+                      {isCancelledStatus(row.status) || row.accounting_status === 'ยกเลิก' ? (
+                        <>
+                          <span className="inline-flex items-center gap-1 bg-rose-100 dark:bg-rose-950/80 text-rose-800 dark:text-rose-300 px-2 py-0.5 rounded text-[11px] font-bold border border-rose-300">
+                            <XCircle className="h-3 w-3" />
+                            <span>ยกเลิกแล้ว</span>
+                          </span>
+                          {row.cancel_reason && <div className="mt-1 text-rose-600">เหตุผล: {row.cancel_reason}</div>}
+                        </>
+                      ) : row.accounting_status === 'อนุมัติแล้ว' ? (
                         <span className="inline-flex items-center gap-1 bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded text-[11px] font-bold border border-emerald-300">
                           <CheckCircle2 className="h-3 w-3" />
                           <span>อนุมัติลงสมุดรายวันแล้ว</span>
@@ -1977,20 +2000,31 @@ export default function ExpensesPage() {
                     </a>
                   ) : null}
 
+                  {[...(row.attachment_keys || []), ...(row.evidence_keys || [])].filter(Boolean).map((key, i) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => openFile(key).catch((e) => toast(e.message))}
+                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-sky-300 dark:border-sky-700 text-xs font-bold text-sky-800 dark:text-sky-300 hover:bg-sky-100 transition shadow-2xs cursor-pointer"
+                    >
+                      <FileText className="h-4 w-4 text-sky-600" />
+                      <span>ไฟล์แนบ {i + 1}</span>
+                    </button>
+                  ))}
+
                   {row.reimbursement_slip_url ? (
-                    <a
-                      href={row.reimbursement_slip_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <button
+                      type="button"
+                      onClick={() => openFile(row.reimbursement_slip_url).catch((e) => toast(e.message))}
                       className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 text-xs font-bold text-amber-800 dark:text-amber-300 hover:bg-amber-100 transition shadow-2xs"
                     >
                       <Paperclip className="h-4 w-4 text-amber-600" />
                       <span>สลิปการโอนเงินคืนสำรองจ่าย</span>
                       <ExternalLink className="h-3 w-3 text-amber-500 shrink-0" />
-                    </a>
+                    </button>
                   ) : null}
 
-                  {!row.attachment_url && !row.receipt_url && !row.reimbursement_slip_url && (
+                  {!row.attachment_url && !row.receipt_url && !row.reimbursement_slip_url && !row.attachment_keys?.length && !row.evidence_keys?.length && (
                     <span className="text-xs text-slate-500 italic">
                       {row.vendor_tax_invoice_no
                         ? `อ้างอิงตามเลขที่ใบกำกับภาษี: ${row.vendor_tax_invoice_no} (ไม่มีไฟล์แนบในระบบ)`

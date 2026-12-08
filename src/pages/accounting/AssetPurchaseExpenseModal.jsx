@@ -1,6 +1,7 @@
 import { vendorFormFields } from '../../lib/contactsUtils'
 import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../../lib/supabase'
+import { localToday } from '../../lib/dates'
 import { ensureLegacyVendorId } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
 import { uploadFile } from '../../lib/files'
@@ -57,7 +58,7 @@ export default function AssetPurchaseExpenseModal({
   projects = [],
   categories = DEFAULT_ASSET_CATEGORIES,
 }) {
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localToday()
   const defaultCat = categories[0]?.name || DEFAULT_ASSET_CATEGORIES[0].name
 
   // Header

@@ -9,6 +9,7 @@ import {
   applyDocVatOverride,
   expenseStatusOptionsFor, parseBillCsv,
   computeExpensesAccountingSummary,
+  deriveExpenseRow,
   buildExpensesAccountingCsvRows,
 } from '../src/lib/expenseFormUtils.js'
 
@@ -180,4 +181,28 @@ test('applyDocVatOverride (ExpenseFormPage) matches the RPC split', () => {
   assert.deepEqual([inc.subtotal, inc.vat_amount, inc.total_amount, inc.wht_amount, inc.net], [999.95, 70.05, 1070, 30, 1040])
   const exc = applyDocVatOverride(auto, 70.05, 'vat_excluded', 3)
   assert.deepEqual([exc.subtotal, exc.total_amount, exc.wht_amount], [1000, 1070.05, 30])
+})
+
+test('deriveExpenseRow: RPC doc takes paid state, bank, vendor and slip from real sources', () => {
+  const row = { id: 'e1', is_legacy: false, status: 'รอดำเนินการ', total_amount: 1070, wht_amount: 30, vendor_id: 'v1', company_bank_account: '1110-02' }
+  const payments = [
+    { document_type: 'EXP', amount_paid: 500, company_bank_account: '1110-03' },
+    { document_type: 'EXP', amount_paid: 999, company_bank_account: '1110-02', status: 'cancelled' },
+    { document_type: 'AP', payment_stage: 'advance_reimburse', amount_paid: 100, slip_keys: ['slip.pdf'] },
+  ]
+  const d = deriveExpenseRow(row, { payStatus: 'ชำระบางส่วน', payments, vendors: [{ legacyVendorId: 'v1', vendor_name: 'ร้าน A' }] })
+  assert.equal(d.status, 'รอดำเนินการ')
+  assert.equal(d.vendors.vendor_name, 'ร้าน A')
+  assert.deepEqual(d.bankPaid, { '1110-03': 500 })
+  assert.equal(d.cashPaid, 500)
+  assert.equal(d.fundingLabel, 'โอน: SCB')
+  assert.equal(d.reimbursement_slip_url, 'slip.pdf')
+  assert.equal(deriveExpenseRow(row, { payStatus: 'ชำระเงินแล้ว' }).status, 'จ่ายเงินแล้ว')
+  assert.equal(deriveExpenseRow(row, {}).fundingLabel, 'ยังไม่จ่าย')
+
+  const s = computeExpensesAccountingSummary([d], { e1: 'ชำระบางส่วน' })
+  assert.equal(s.paidTotal, 500)
+  assert.equal(s.pendingApTotal, 540)
+  assert.equal(s.scbTotal, 500)
+  assert.equal(s.kbankTotal, 0)
 })

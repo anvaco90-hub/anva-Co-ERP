@@ -2,6 +2,7 @@ import { escHtml } from '../../lib/printElement'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useOutletContext, useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { isCancelledStatus } from '../../lib/projectFinancials'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
 import {
@@ -163,7 +164,7 @@ export default function InternalExpensesPage() {
     let utilities = 0
     let repairAndTravel = 0
     let officeAndOther = 0
-    dateScopedExpenses.forEach((e) => {
+    dateScopedExpenses.filter((e) => !isCancelledStatus(e.status)).forEach((e) => {
       const amt = Number(e.total_amount || 0)
       total += amt
       if (e.categoryKey === 'utilities') utilities += amt
@@ -199,11 +200,12 @@ export default function InternalExpensesPage() {
     if (!win) return
     const periodLabel = formatAccountingDateFilterLabel(dateFilter)
     const catLabel = categoryFilter === 'all' ? 'ทั้งหมด' : getCategoryLabel(categoryFilter)
-    const sumSub = filteredExpenses.reduce((s, e) => s + Number(e.subtotal || 0), 0)
-    const sumVat = filteredExpenses.reduce((s, e) => s + Number(e.vat_amount || 0), 0)
-    const sumTotal = filteredExpenses.reduce((s, e) => s + Number(e.total_amount || 0), 0)
+    const reportRows = filteredExpenses.filter((e) => !isCancelledStatus(e.status))
+    const sumSub = reportRows.reduce((s, e) => s + Number(e.subtotal || 0), 0)
+    const sumVat = reportRows.reduce((s, e) => s + Number(e.vat_amount || 0), 0)
+    const sumTotal = reportRows.reduce((s, e) => s + Number(e.total_amount || 0), 0)
 
-    const rowsHtml = filteredExpenses
+    const rowsHtml = reportRows
       .map(
         (r, i) => `
         <tr>
@@ -235,7 +237,7 @@ export default function InternalExpensesPage() {
   @media print { body { padding: 0; } }
 </style></head><body>
   <h1>บริษัท อันวาแอนด์โค จำกัด (ANVA &amp; CO.)</h1>
-  <div class="meta"><strong>รายงานค่าใช้จ่ายสำนักงานและดำเนินงาน (OPEX)</strong> · หมวด: ${escHtml(catLabel)} · ช่วงเวลา: ${escHtml(periodLabel)} · จำนวน ${filteredExpenses.length} รายการ</div>
+  <div class="meta"><strong>รายงานค่าใช้จ่ายสำนักงานและดำเนินงาน (OPEX)</strong> · หมวด: ${escHtml(catLabel)} · ช่วงเวลา: ${escHtml(periodLabel)} · จำนวน ${reportRows.length} รายการ</div>
   <table>
     <thead>
       <tr>
@@ -253,7 +255,7 @@ export default function InternalExpensesPage() {
     <tbody>${rowsHtml || '<tr><td colspan="9" style="text-align:center;">ไม่มีรายการ</td></tr>'}</tbody>
     <tfoot>
       <tr>
-        <td colspan="6" style="text-align:right;">รวมทั้งสิ้น (${filteredExpenses.length} รายการ)</td>
+        <td colspan="6" style="text-align:right;">รวมทั้งสิ้น (${reportRows.length} รายการ)</td>
         <td style="text-align:right;">${baht(sumSub)}</td>
         <td style="text-align:right;">${baht(sumVat)}</td>
         <td style="text-align:right;">${baht(sumTotal)} บาท</td>

@@ -202,8 +202,10 @@ export function computeExpensesAccountingSummary(rows = [], payStatusById = {}) 
       summary.pendingReimburseCount += 1
       summary.pendingReimburseTotal = round2(summary.pendingReimburseTotal + total)
     } else {
+      const cash = row.cashPaid || 0 // partial payments: only the rest is still owed
+      summary.paidTotal = round2(summary.paidTotal + cash)
       summary.pendingApCount += 1
-      summary.pendingApTotal = round2(summary.pendingApTotal + net)
+      summary.pendingApTotal = round2(summary.pendingApTotal + Math.max(0, net - cash))
     }
 
     if (row.is_asset) {
@@ -219,6 +221,9 @@ export function computeExpensesAccountingSummary(rows = [], payStatusById = {}) 
 
     if (row.payment_source === 'advance_payment') {
       summary.advanceTotal = round2(summary.advanceTotal + total)
+    } else if (row.bankPaid) {
+      summary.scbTotal = round2(summary.scbTotal + (row.bankPaid['1110-03'] || 0))
+      summary.kbankTotal = round2(summary.kbankTotal + (row.bankPaid['1110-02'] || 0))
     } else if (row.company_bank_account === '1110-03') {
       summary.scbTotal = round2(summary.scbTotal + net)
     } else {
@@ -259,7 +264,7 @@ export function buildExpensesAccountingCsvRows(rows = []) {
       ประเภท: row.is_asset ? 'สินทรัพย์ถาวร' : row.project_id ? 'ต้นทุนโครงการ' : 'ค่าใช้จ่ายสำนักงาน',
       แหล่งเงิน: row.payment_source === 'advance_payment'
         ? `สำรองจ่าย: ${row.advance_payer_name || ''}`
-        : `โอน: ${row.company_bank_account === '1110-03' ? 'SCB' : 'KBANK'}`,
+        : row.fundingLabel || `โอน: ${row.company_bank_account === '1110-03' ? 'SCB' : 'KBANK'}`,
       ยอดก่อนVAT: sub,
       ภาษีซื้อVAT: vat,
       หักณที่จ่ายWHT: wht,
@@ -269,6 +274,51 @@ export function buildExpensesAccountingCsvRows(rows = []) {
       สถานะบัญชีGL: row.accounting_status || 'รอดำเนินการ',
     }
   })
+}
+
+const BANK_SHORT = { '1110-02': 'KBANK', '1110-03': 'SCB' }
+
+/**
+ * Values the expense list shows, taken from their real source: RPC docs (is_legacy=false) never
+ * maintain status or company_bank_account. payments = null means they could not be loaded.
+ */
+export function deriveExpenseRow(row, { payStatus, payments = [], vendors = [] } = {}) {
+  const vendor =
+    vendors.find((v) => row.contact_id && v.contactId === row.contact_id) ||
+    vendors.find((v) => row.vendor_id && v.legacyVendorId === row.vendor_id)
+  const live = (payments || []).filter((p) => p.status !== 'cancelled')
+  const slip = live.find((p) => p.payment_stage === 'advance_reimburse' && p.slip_keys?.[0])
+  const out = {
+    ...row,
+    vendors: vendor ? { vendor_name: vendor.vendor_name } : null,
+    reimbursement_slip_url: slip?.slip_keys[0] || row.reimbursement_slip_url || null,
+  }
+  if (row.is_legacy !== false) {
+    out.fundingLabel = `โอน: ${row.company_bank_account === '1110-03' ? 'SCB' : 'KBANK'}`
+    return out
+  }
+
+  if (row.status === 'รอดำเนินการ') {
+    if (row.reimbursement_status === 'รอคืนเงินสำรองจ่าย') out.status = 'รอคืนเงินสำรองจ่าย'
+    else if (payStatus === 'ชำระเงินแล้ว') out.status = 'จ่ายเงินแล้ว'
+  }
+
+  const paid = live.filter((p) => ['EXP', 'PO'].includes(p.document_type) && p.payment_stage !== 'advance_reimburse')
+  out.cashPaid = 0
+  out.bankPaid = {}
+  for (const p of paid) {
+    const amount = Number(p.amount_paid) || 0
+    out.cashPaid = round2(out.cashPaid + amount)
+    if (p.company_bank_account) {
+      out.bankPaid[p.company_bank_account] = round2((out.bankPaid[p.company_bank_account] || 0) + amount)
+    }
+  }
+  const banks = Object.keys(out.bankPaid).sort()
+  if (!payments) out.fundingLabel = '-'
+  else if (banks.length) out.fundingLabel = `โอน: ${banks.map((c) => BANK_SHORT[c] || c).join(', ')}`
+  else if (!paid.length) out.fundingLabel = 'ยังไม่จ่าย'
+  else out.fundingLabel = paid.some((p) => p.payment_method === 'cash') ? 'เงินสด' : 'จ่ายแล้ว'
+  return out
 }
 
 // these own a journal or a PO: status changes only through the RPCs

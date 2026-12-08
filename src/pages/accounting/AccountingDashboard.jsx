@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { X, Eye, FileText } from 'lucide-react'
 import { supabase, fetchAll } from '../../lib/supabase'
+import { isCancelledStatus } from '../../lib/projectFinancials'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
 import PaymentActionModal from '../../components/PaymentActionModal'
@@ -102,7 +103,7 @@ export default function AccountingDashboard() {
   // Calculations for KPI Cards
   const totalApDebt = apList.reduce((sum, item) => sum + Number(item.total_debt || 0), 0)
   const totalApRemaining = apList.reduce((sum, item) => sum + Number(item.remaining_amount || 0), 0)
-  const totalExpenses = expensesList.reduce((sum, item) => sum + Number(item.total_amount || 0), 0)
+  const totalExpenses = expensesList.filter((item) => !isCancelledStatus(item.status)).reduce((sum, item) => sum + Number(item.total_amount || 0), 0)
   const totalRetention = retentionList.reduce((sum, item) => sum + Number(item.retention_amount || 0), 0)
   const totalFuel = fleetList.reduce((sum, item) => sum + Number(item.amount || 0), 0)
 

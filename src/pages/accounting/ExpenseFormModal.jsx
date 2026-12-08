@@ -18,6 +18,7 @@ import {
   Percent,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { localToday } from '../../lib/dates'
 import { ensureLegacyVendorId, ensureVendorByName } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
 import { thaiBahtText } from '../../lib/accounting'
@@ -82,8 +83,7 @@ export default function ExpenseFormModal({
   if (!isOpen) return null
 
   const isEdit = Boolean(initialExpense?.id)
-  const today = new Date().toISOString().slice(0, 10)
-  const defaultDocNo = `EXP${today.replace(/-/g, '').slice(0, 6)}${Math.floor(1000 + Math.random() * 9000)}`
+  const today = localToday()
   const defaultAcc = initialInternalMode ? '5230-01' : '5110-01'
 
   const [categories, setCategories] = useState(loadInternalCategories)
@@ -97,7 +97,7 @@ export default function ExpenseFormModal({
   }, [])
 
   // Header states
-  const [expenseNo, setExpenseNo] = useState(initialExpense?.expense_no || defaultDocNo)
+  const [expenseNo, setExpenseNo] = useState(initialExpense?.expense_no || '') // '' = the server numbers it
   const [expenseDate, setExpenseDate] = useState(initialExpense?.expense_date || today)
   const [creditDays, setCreditDays] = useState(Number(initialExpense?.credit_days || 0))
   const [dueDate, setDueDate] = useState(
@@ -342,6 +342,7 @@ export default function ExpenseFormModal({
         const hasVat = vatEnabled && priceType !== 'no_vat'
         const saved = await createExpense(
           {
+            expense_no: expenseNo.trim() || null,
             expense_date: expenseDate,
             due_date: dueDate || expenseDate,
             vendor_id: resolvedVendorId || null,
@@ -553,7 +554,9 @@ export default function ExpenseFormModal({
                   type="text"
                   value={expenseNo}
                   onChange={(e) => setExpenseNo(e.target.value)}
-                  required
+                  required={isEdit}
+                  maxLength={40}
+                  placeholder="อัตโนมัติ (พิมพ์เพื่อกำหนดเอง)"
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold text-slate-800 focus:border-[#1E88E5] outline-none"
                 />
               </div>
