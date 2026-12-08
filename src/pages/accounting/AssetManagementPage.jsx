@@ -174,6 +174,7 @@ export default function AssetManagementPage() {
           .from('expenses')
           .select('id, expense_no, expense_date, description, subtotal, total_amount, is_asset')
           .eq('is_asset', true)
+          .neq('status', 'ยกเลิก')
           .order('expense_date', { ascending: false }),
         supabase
           .from('asset_categories')

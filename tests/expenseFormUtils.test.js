@@ -6,6 +6,7 @@ import {
   detectWhtFormType,
   calcExpenseLineTotal,
   computeExpenseTotals,
+  applyDocVatOverride,
   expenseStatusOptionsFor, parseBillCsv,
   computeExpensesAccountingSummary,
   buildExpensesAccountingCsvRows,
@@ -162,4 +163,21 @@ test('parseBillCsv builds createExpense arguments and rejects bad rows instead o
   assert.equal(rows[1].header.vat_rate, 0)
   assert.equal(rows[1].items[0].account_code, '')
   for (const bad of rows.slice(2)) assert.ok(bad.error, bad.line)
+})
+
+// same rule as expense_vat_override (096): a typed VAT keeps the typed prices; the other side absorbs the satang
+test('computeExpenseTotals VAT override keeps sub + vat = total', () => {
+  const items = [{ quantity: 1, unit_price: 1070, discount_pct: 0 }]
+  const inc = computeExpenseTotals({ items, priceType: 'include_vat', vatOverride: '70.05', whtEnabled: true, whtRate: 3 })
+  assert.deepEqual([inc.subtotal, inc.vatAmount, inc.totalAmount, inc.whtAmount], [999.95, 70.05, 1070, 30])
+  const exc = computeExpenseTotals({ items, priceType: 'exclude_vat', vatOverride: '74.95' })
+  assert.deepEqual([exc.subtotal, exc.vatAmount, exc.totalAmount], [1070, 74.95, 1144.95])
+})
+
+test('applyDocVatOverride (ExpenseFormPage) matches the RPC split', () => {
+  const auto = { gross: 1070, subtotal: 1000, vat_amount: 70, total_amount: 1070, wht_amount: 30, net: 1040 }
+  const inc = applyDocVatOverride(auto, '70.05', 'vat_included', 3)
+  assert.deepEqual([inc.subtotal, inc.vat_amount, inc.total_amount, inc.wht_amount, inc.net], [999.95, 70.05, 1070, 30, 1040])
+  const exc = applyDocVatOverride(auto, 70.05, 'vat_excluded', 3)
+  assert.deepEqual([exc.subtotal, exc.total_amount, exc.wht_amount], [1000, 1070.05, 30])
 })

@@ -18,7 +18,7 @@ import {
   Percent,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
-import { ensureLegacyVendorId } from '../../lib/contactsSync'
+import { ensureLegacyVendorId, ensureVendorByName } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
 import { thaiBahtText } from '../../lib/accounting'
 import { uploadFile } from '../../lib/files'
@@ -58,8 +58,6 @@ export const WHT_RATES = [
   { rate: 3, label: '3% - ค่าจ้างทำของ / ค่าบริการ / ผู้รับเหมา' },
   { rate: 5, label: '5% - ค่าเช่าทรัพย์สิน / ยานพาหนะ' },
 ]
-
-const CURRENCY_OPTIONS = ['THB', 'USD', 'EUR', 'JPY', 'CNY']
 
 const createEmptyItem = (defaultAccount = '5110-01') => ({
   id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -105,7 +103,8 @@ export default function ExpenseFormModal({
   const [dueDate, setDueDate] = useState(
     initialExpense?.due_date || calcDueDateFromCredit(initialExpense?.expense_date || today, initialExpense?.credit_days || 0)
   )
-  const [currency, setCurrency] = useState(initialExpense?.currency || 'THB')
+  // THB only: create_expense has no currency or exchange rate
+  const currency = initialExpense?.currency || 'THB'
   const [referenceNo, setReferenceNo] = useState(initialExpense?.reference_no || '')
   const [priceType, setPriceType] = useState(initialExpense?.price_type || (initialInternalMode ? 'no_vat' : 'exclude_vat'))
 
@@ -281,6 +280,11 @@ export default function ExpenseFormModal({
     if (validItems.length === 0 || !String(validItems[0]?.description || '').trim()) {
       newErrors.description = 'กรุณาระบุรายละเอียดรายการค่าใช้จ่ายอย่างน้อย 1 บรรทัด'
     }
+    const vatTyped = vatEnabled && priceType !== 'no_vat' && vatOverride !== ''
+    if (vatTyped) {
+      const auto = computeExpenseTotals({ items, priceType, vatEnabled, vatRate: 7 }).vatAmount
+      if (Math.abs(totals.vatAmount - auto) > 1) newErrors.vatOverride = `ยอด VAT ที่ปรับต้องต่างจาก ${baht(auto)} ไม่เกิน 1 บาท`
+    }
     if (vatEnabled && priceType !== 'no_vat' && !vendorTaxInvoiceNo.trim()) {
       newErrors.vendorTaxInvoiceNo = 'กรุณาระบุเลขที่ใบกำกับภาษีของผู้ขายสำหรับ VAT 7%'
     }
@@ -290,7 +294,7 @@ export default function ExpenseFormModal({
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors)
-      setError('ไม่สามารถบันทึกได้: กรุณาตรวจสอบช่องที่มีข้อความเตือนสีแดง')
+      setError(newErrors.vatOverride || 'ไม่สามารถบันทึกได้: กรุณาตรวจสอบช่องที่มีข้อความเตือนสีแดง')
       if (newErrors.vendorTaxInvoiceNo) setActiveBottomTab('tax_invoice')
       return
     }
@@ -311,11 +315,12 @@ export default function ExpenseFormModal({
           : advancePayerName.trim()
         : null
 
+      const typedVendor = !vendorId && vendorNameCustom.trim() ? await ensureVendorByName(vendorNameCustom) : null
       const resolvedVendorId = selectedVendor
         ? await ensureLegacyVendorId(selectedVendor)
         : vendorId
           ? await ensureLegacyVendorId(vendorId)
-          : null
+          : typedVendor?.legacyVendorId || null
 
       const primaryDescription =
         validItems.length === 1
@@ -340,11 +345,12 @@ export default function ExpenseFormModal({
             expense_date: expenseDate,
             due_date: dueDate || expenseDate,
             vendor_id: resolvedVendorId || null,
-            contact_id: selectedVendor?.contact_id || null,
+            contact_id: selectedVendor?.contactId || typedVendor?.contactId || null,
             project_id: projectId || null,
             reference_no: referenceNo.trim() || null,
             tax_type: !hasVat ? 'vat_exempt' : priceType === 'include_vat' ? 'vat_included' : 'vat_excluded',
             vat_rate: 7,
+            vat_override: vatTyped ? totals.vatAmount : null,
             wht_rate: totals.whtAmount > 0 ? totals.whtRate : 0,
             wht_form: totals.whtAmount > 0 ? (whtFormCode === 'ภ.ง.ด.3' ? 'WHT_3' : 'WHT_53') : null,
             vendor_tax_invoice_no: hasVat ? vendorTaxInvoiceNo.trim() || null : null,
@@ -638,7 +644,7 @@ export default function ExpenseFormModal({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">เลขที่อ้างอิง / สกุลเงิน</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">เลขที่อ้างอิง</label>
                 <div className="flex gap-2">
                   <input
                     type="text"
@@ -647,15 +653,6 @@ export default function ExpenseFormModal({
                     onChange={(e) => setReferenceNo(e.target.value)}
                     className="flex-1 min-w-0 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs"
                   />
-                  <select
-                    value={currency}
-                    onChange={(e) => setCurrency(e.target.value)}
-                    className="w-20 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs font-semibold"
-                  >
-                    {CURRENCY_OPTIONS.map((c) => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </select>
                 </div>
               </div>
             </div>

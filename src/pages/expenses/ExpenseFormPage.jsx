@@ -10,6 +10,7 @@ import { useAuth } from '../../context/AuthContext'
 import { ACCEPT_ALL, openFile, uploadFile } from '../../lib/files'
 import { ensureLegacyVendorId, ensureVendorByName, fetchUnifiedVendors } from '../../lib/contactsSync'
 import { computeDocTotals, emptyItem } from '../../lib/salesDocForm'
+import { applyDocVatOverride } from '../../lib/expenseFormUtils'
 import { detectWhtFormType } from '../../lib/poPaymentAccounting'
 import { getRoleCodes } from '../../lib/accountRoles'
 import { buildExpenseFromPo, createExpense, fetchExpense, fetchPoExpense, updateExpense } from '../../lib/expensesApi'
@@ -100,6 +101,7 @@ export default function ExpenseFormPage() {
     quotationId: null,
     referenceNo: '',
     taxType: 'vat_excluded',
+    vatOverride: '', // hand-adjusted VAT; '' = computed
     discountAmount: 0,
     whtRate: 0,
     whtForm: '',
@@ -163,6 +165,9 @@ export default function ExpenseFormPage() {
         else if (!e.po_id && !e.journal_entry_id) setBlocked('EXP นี้ยังไม่ได้ตั้งเจ้าหนี้ แก้ไขผ่านหน้านี้ไม่ได้')
         else if (payments.length > 0) setBlocked('มีการชำระเงินแล้ว ต้องยกเลิกการชำระเงินก่อนแก้ไข')
         setPoId(e.po_id || null)
+        // keep a hand-adjusted VAT: update_expense recomputes unless the header carries it (096)
+        const autoVat = computeDocTotals({ items, taxType: e.tax_type || 'vat_excluded', vatRate: 7, discountAmount: e.discount_amount }).vat_amount
+        const typedVat = !e.po_id && Math.abs(Number(e.vat_amount) - autoVat) >= 0.005 ? String(e.vat_amount) : ''
         setForm((f) => ({
           ...f,
           expenseDate: e.expense_date || localToday(),
@@ -173,6 +178,7 @@ export default function ExpenseFormPage() {
           quotationId: e.quotation_id || null,
           referenceNo: e.reference_no || '',
           taxType: e.tax_type || 'vat_excluded',
+          vatOverride: typedVat,
           discountAmount: Number(e.discount_amount) || 0,
           whtRate: Number(e.wht_rate) || 0,
           whtForm: e.wht_form || '',
@@ -262,7 +268,9 @@ export default function ExpenseFormPage() {
   const hasVat = form.taxType !== 'vat_exempt'
   // PO mode follows the PO's rate (vat_exempt is zeroed by taxType); otherwise 7%
   const vatRate = po && Number(po.vat_rate) > 0 ? Number(po.vat_rate) : 7
-  const totals = computeDocTotals({ items: form.items, taxType: form.taxType, vatRate, discountAmount: form.discountAmount, whtRate: form.whtRate })
+  const autoTotals = computeDocTotals({ items: form.items, taxType: form.taxType, vatRate, discountAmount: form.discountAmount, whtRate: form.whtRate })
+  const vatTyped = !locked && hasVat && form.vatOverride !== ''
+  const totals = vatTyped ? applyDocVatOverride(autoTotals, form.vatOverride, form.taxType, form.whtRate) : autoTotals
   // same rule as create_expense: coalesce(nullif(grand_total, 0), total_amount)
   const poTotal = po ? round2(Number(po.grand_total) || Number(po.total_amount) || 0) : null
   const poMismatch = poTotal != null && Math.abs(totals.total_amount - poTotal) > 0.01
@@ -316,6 +324,7 @@ export default function ExpenseFormPage() {
     })
     if (Number(form.whtRate) > 0 && !form.whtForm) e.whtForm = 'กรุณาเลือกแบบ ภ.ง.ด. ของหัก ณ ที่จ่าย'
     if (!(totals.total_amount > 0)) e.total = 'ยอดค่าใช้จ่ายต้องมากกว่า 0'
+    if (vatTyped && Math.abs(totals.vat_amount - autoTotals.vat_amount) > 1) e.vatOverride = `ยอด VAT ที่ปรับต้องต่างจาก ${baht(autoTotals.vat_amount)} ไม่เกิน 1 บาท`
     return e
   }
 
@@ -348,6 +357,7 @@ export default function ExpenseFormPage() {
         reference_no: form.referenceNo.trim() || null,
         tax_type: form.taxType,
         vat_rate: vatRate,
+        vat_override: vatTyped ? totals.vat_amount : null,
         discount_amount: Number(form.discountAmount) || 0,
         wht_rate: Number(form.whtRate) || 0,
         wht_form: Number(form.whtRate) > 0 ? form.whtForm : null,
@@ -550,6 +560,15 @@ export default function ExpenseFormPage() {
               {Number(form.discountAmount) > 0 && <Row k="ส่วนลด" v={-Number(form.discountAmount)} />}
               <Row k={form.taxType === 'vat_included' ? 'มูลค่าก่อน VAT (ถอดจากยอดรวม)' : 'มูลค่าก่อน VAT'} v={totals.subtotal} />
               <Row k={`VAT ${hasVat ? vatRate : 0}%`} v={totals.vat_amount} />
+              {!locked && hasVat && (
+                <Field id="vatoverride" title="ปรับยอด VAT เอง (ต่างได้ไม่เกิน 1 บาท)" error={errors.vatOverride}>
+                  <input
+                    id="vatoverride" type="number" step="0.01" min="0" value={form.vatOverride}
+                    placeholder={String(autoTotals.vat_amount)} onChange={(e) => set({ vatOverride: e.target.value })}
+                    className={`${input} text-right tabular-nums`}
+                  />
+                </Field>
+              )}
               <div className="flex justify-between font-extrabold text-base text-sky-900 dark:text-sky-300 border-t-2 border-sky-400 dark:border-sky-600 pt-3">
                 <span>ยอดรวมทั้งสิ้น</span>
                 <span className="tabular-nums">{baht(totals.total_amount)}</span>

@@ -73,6 +73,9 @@ export function computeExpenseTotals({
   )
 
   const rate = vatEnabled && priceType !== 'no_vat' ? Math.max(0, Number(vatRate) || 0) : 0
+  const typedVat = vatOverride !== null && vatOverride !== '' && !Number.isNaN(Number(vatOverride))
+    ? round2(Math.max(0, Number(vatOverride)))
+    : null
   let subtotal = rawSum
   let vatAmount = 0
 
@@ -80,15 +83,12 @@ export function computeExpenseTotals({
     subtotal = rawSum
     vatAmount = 0
   } else if (priceType === 'include_vat') {
-    subtotal = round2(rawSum / (1 + rate / 100))
-    vatAmount = vatOverride !== null && vatOverride !== '' && !Number.isNaN(Number(vatOverride))
-      ? round2(Math.max(0, Number(vatOverride)))
-      : round2(rawSum - subtotal)
+    // the typed prices are the gross: a typed VAT moves the base, not the total (096)
+    vatAmount = typedVat ?? round2(rawSum - round2(rawSum / (1 + rate / 100)))
+    subtotal = round2(rawSum - vatAmount)
   } else {
     subtotal = rawSum
-    vatAmount = vatOverride !== null && vatOverride !== '' && !Number.isNaN(Number(vatOverride))
-      ? round2(Math.max(0, Number(vatOverride)))
-      : round2(subtotal * (rate / 100))
+    vatAmount = typedVat ?? round2(subtotal * (rate / 100))
   }
 
   const totalAmount = round2(subtotal + vatAmount)
@@ -108,6 +108,16 @@ export function computeExpenseTotals({
     whtAmount,
     netPayable,
   }
+}
+
+/** Apply a hand-adjusted VAT to computeDocTotals output; same rule as expense_vat_override (096). */
+export function applyDocVatOverride(totals, vat, taxType, whtRate = 0) {
+  const vatAmount = round2(Number(vat) || 0)
+  const included = taxType === 'vat_included'
+  const subtotal = included ? round2(totals.total_amount - vatAmount) : totals.subtotal
+  const total = included ? totals.total_amount : round2(totals.subtotal + vatAmount)
+  const wht = round2(subtotal * (Number(whtRate) || 0) / 100)
+  return { ...totals, subtotal, vat_amount: vatAmount, total_amount: total, wht_amount: wht, net: round2(total - wht) }
 }
 
 /**
