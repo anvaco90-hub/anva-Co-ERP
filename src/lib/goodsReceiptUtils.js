@@ -93,6 +93,7 @@ export function computeGrnFinancials({
   po,
   itemsReceived = [],
   cumulativePreVat = null,
+  allReceived = null,
   poItems = [],
   paidFromTransactions = null,
   receivedDate = new Date().toISOString().slice(0, 10),
@@ -101,23 +102,47 @@ export function computeGrnFinancials({
   const vatRate = taxType === 'vat_exempt' ? 0 : Number(po?.vat_rate ?? 7)
   const whtRate = Number(po?.wht_rate || 0)
 
-  const subtotalPreVat = round2(
-    (itemsReceived || []).reduce(
-      (sum, it) => sum + (Number(it.qty_received) || 0) * (Number(it.unit_cost) || 0),
-      0
+  // VAT-included: owe the PO price itself, so a unit cost rounded to 2dp cannot move the debt by satang.
+  // A cost that no longer matches the PO price (edited receipt) is grossed up instead. Same rule as migration 092.
+  const isVatIncluded = taxType === 'vat_included' && vatRate > 0
+  const splitGross = (rows) => {
+    const gross = round2(
+      (rows || []).reduce((sum, it) => {
+        const cost = Number(it.unit_cost) || 0
+        const price = Number((poItems || []).find((p) => p.id === it.po_item_id)?.unit_price) || 0
+        const fromPo = price > 0 && round2((price * 100) / (100 + vatRate)) === round2(cost)
+        return sum + (Number(it.qty_received) || 0) * (fromPo ? price : (cost * (100 + vatRate)) / 100)
+      }, 0)
     )
-  )
+    const vat = round2((gross * vatRate) / (100 + vatRate))
+    return { gross, vat, preVat: round2(gross - vat) }
+  }
+  const batch = isVatIncluded ? splitGross(itemsReceived) : null
 
-  const vatAmount = vatRate > 0 && subtotalPreVat > 0 ? round2(subtotalPreVat * (vatRate / 100)) : 0
+  const subtotalPreVat = batch
+    ? batch.preVat
+    : round2(
+        (itemsReceived || []).reduce(
+          (sum, it) => sum + (Number(it.qty_received) || 0) * (Number(it.unit_cost) || 0),
+          0
+        )
+      )
+
+  const vatAmount = batch
+    ? batch.vat
+    : vatRate > 0 && subtotalPreVat > 0 ? round2(subtotalPreVat * (vatRate / 100)) : 0
   const totalWithVat = round2(subtotalPreVat + vatAmount)
 
   // Cumulative AP liability across all GRNs received on this PO
-  const effectiveCumulativePreVat =
-    cumulativePreVat !== null && cumulativePreVat !== undefined
+  const cumulative = isVatIncluded && allReceived?.length ? splitGross(allReceived) : null
+  const effectiveCumulativePreVat = cumulative
+    ? cumulative.preVat
+    : cumulativePreVat !== null && cumulativePreVat !== undefined
       ? round2(cumulativePreVat)
       : subtotalPreVat
-  const cumulativeVat =
-    vatRate > 0 && effectiveCumulativePreVat > 0
+  const cumulativeVat = cumulative
+    ? cumulative.vat
+    : vatRate > 0 && effectiveCumulativePreVat > 0
       ? round2(effectiveCumulativePreVat * (vatRate / 100))
       : 0
   const cumulativeWht =

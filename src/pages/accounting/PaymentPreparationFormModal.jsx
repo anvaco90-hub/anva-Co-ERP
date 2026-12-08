@@ -47,7 +47,7 @@ const createEmptyRow = () => ({
   id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
   expense_id: null,
   description: '',
-  account_code: '2110-01',
+  account_code: '',
   quantity: 1,
   unit: '',
   unit_price: '',
@@ -295,7 +295,7 @@ export default function PaymentPreparationFormModal({
         seq: idx + 1,
         expense_id: r.expense_id || null,
         description: String(r.description || '').trim() || 'ชำระหนี้ / จ่ายเงินทุน',
-        account_code: r.account_code || '2110-01',
+        account_code: r.account_code || (r.expense_id ? '2110-01' : null),
         vendor_name: vendorName.trim() || 'ผู้รับเงินทั่วไป',
         bank_name: bankName,
         bank_account_no: bankAccountNo.trim() || null,
@@ -361,6 +361,11 @@ export default function PaymentPreparationFormModal({
     const linePayloads = buildActiveItemPayloads()
     if (linePayloads.length === 0 || summary.netPayable <= 0) {
       setFormError('กรุณากรอกรายละเอียดและจำนวนเงินอย่างน้อย 1 รายการ (มากกว่า 0)')
+      return
+    }
+    // no default: a direct payment booked to 2110-01 debits AP with no payable behind it
+    if (linePayloads.some((it) => !it.expense_id && !it.account_code)) {
+      setFormError('กรุณาเลือกผังบัญชีให้ครบทุกรายการ')
       return
     }
     if (recordPaymentNow && !payAccount) {

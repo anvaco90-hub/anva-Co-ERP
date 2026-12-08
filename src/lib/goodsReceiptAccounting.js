@@ -147,12 +147,14 @@ export async function ensureGrnAccountingAndAp(
 
   const grnIds = (allGrns || []).map((g) => g.id)
   let cumulativePreVat = null
+  let allReceived = null
   if (grnIds.length > 0) {
     const { data: allGris } = await client
       .from('goods_receipt_items')
-      .select('qty_received, unit_cost')
+      .select('po_item_id, qty_received, unit_cost')
       .in('grn_id', grnIds)
     if (allGris && allGris.length > 0) {
+      allReceived = allGris
       cumulativePreVat = round2(
         allGris.reduce((s, r) => s + (Number(r.qty_received) || 0) * (Number(r.unit_cost) || 0), 0)
       )
@@ -169,11 +171,17 @@ export async function ensureGrnAccountingAndAp(
       ? round2(txRows.reduce((s, p) => s + Number(p.amount_paid ?? p.amount ?? 0), 0))
       : null
 
+  const { data: priceRows } = await client
+    .from('purchase_order_items')
+    .select('id, quantity, unit_price')
+    .eq('po_id', po.id)
+
   const financials = computeGrnFinancials({
     po,
     itemsReceived: thisGrnItems,
     cumulativePreVat,
-    poItems,
+    allReceived,
+    poItems: priceRows?.length ? priceRows : poItems,
     paidFromTransactions: paidFromTx,
     receivedDate: docDate,
   })
