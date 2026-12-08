@@ -282,6 +282,8 @@ export default function PRForm() {
       }
       if (a.data.customer_name) setCustomerName(a.data.customer_name)
       if (a.data.suggested_vendor) setSuggestedVendor(a.data.suggested_vendor)
+      setSalesQuotationId(a.data.quotation_id || '')
+      setSalesQuotationNo(a.data.sales_quotation_no || '')
       const saved = splitPrNotes(a.data.notes)
       setNotes(saved.notes)
       setVatIncluded(saved.vatIncluded)
