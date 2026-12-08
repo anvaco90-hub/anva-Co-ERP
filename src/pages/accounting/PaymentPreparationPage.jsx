@@ -1,4 +1,5 @@
 import { escHtml } from '../../lib/printElement'
+import { toast } from '../../lib/toast'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { supabase } from '../../lib/supabase'
 import { fetchUnifiedVendors, buildEntityLookupMap } from '../../lib/contactsSync'
@@ -62,10 +63,14 @@ export default function PaymentPreparationPage() {
           .select('*, payment_preparation_items(*)')
           .order('pay_date', { ascending: false })
           .order('created_at', { ascending: false }),
+        // only what pay_expense accepts: RPC doc, own AP journal, no PO, still owing
         supabase
-          .from('expenses')
-          .select('*, projects(project_code, project_name)')
-          .in('status', ['รอชำระเงิน', 'รอดำเนินการ', 'รอคืนเงินสำรองจ่าย'])
+          .from('expenses_with_payment')
+          .select('*')
+          .eq('is_legacy', false)
+          .is('po_id', null)
+          .not('journal_entry_id', 'is', null)
+          .gt('remaining_amount', 0)
           .order('due_date', { ascending: true }),
         fetchUnifiedVendors().catch(() => []),
       ])
@@ -77,6 +82,8 @@ export default function PaymentPreparationPage() {
         setTableMissing(false)
         setPayDocs(payRes.data || [])
       }
+
+      if (expRes.error) toast(`โหลดบิลค้างจ่ายไม่สำเร็จ: ${expRes.error.message}`)
 
       const vMap = buildEntityLookupMap(venList || [])
       const enrichedExp = (expRes.data || []).map((e) => {

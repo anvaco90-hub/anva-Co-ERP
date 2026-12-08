@@ -51,7 +51,7 @@ function FileList({ title, keys }) {
 }
 
 /** Reason prompt shared by "cancel EXP" and "cancel one payment" (CancelDocDialog is wired to sales docs only). */
-function ReasonDialog({ title, onClose, onConfirm }) {
+export function ReasonDialog({ title, onClose, onConfirm }) {
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')

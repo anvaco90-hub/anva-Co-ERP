@@ -1,5 +1,4 @@
 import { toast } from '../../lib/toast'
-import { confirmDanger } from '../../lib/confirmDialog'
 import { escHtml } from '../../lib/printElement'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom'
@@ -16,6 +15,8 @@ import {
 } from '../../lib/accountingDateFilter'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import PayExpenseModal from '../../components/expenses/PayExpenseModal'
+import { ReasonDialog } from '../expenses/ExpenseDetailPage'
+import { cancelExpense } from '../../lib/expensesApi'
 import Pagination from '../../components/Pagination'
 import SearchableSelect from '../../components/SearchableSelect'
 import {
@@ -49,6 +50,8 @@ import {
 } from 'lucide-react'
 import {
   EXPENSE_STATUS_OPTIONS,
+  expenseStatusOptionsFor,
+  isRpcDoc,
   computeExpensesAccountingSummary,
   buildExpensesAccountingCsvRows,
 } from '../../lib/expenseFormUtils'
@@ -141,6 +144,7 @@ export default function ExpensesPage() {
   const [selectedIds, setSelectedIds] = useState([])
   const [bulkStatus, setBulkStatus] = useState('จ่ายเงินแล้ว')
   const [bulkBusy, setBulkBusy] = useState(false)
+  const [cancelTargets, setCancelTargets] = useState(null)
   const [showImportModal, setShowImportModal] = useState(false)
   const [importCsvText, setImportCsvText] = useState('วันที่(YYYY-MM-DD),รายละเอียด,หมวดหมู่บัญชี,ยอดก่อนVAT,VAT(0หรือ7)\n2026-12-03,ค่าวัสดุสิ้นเปลืองหน้างาน,5110-01,2500,7')
   const [importing, setImporting] = useState(false)
@@ -604,8 +608,49 @@ export default function ExpensesPage() {
   }, [filteredExpenses, currentPage, pageSize])
 
   // Inline Status Change (Dropdown ในตาราง)
+  const openPay = async (row) => {
+    const { data: pays, error: payErr } = await supabase
+      .from('payment_transactions')
+      .select('wht_amount')
+      .eq('document_type', 'EXP')
+      .eq('document_id', row.id)
+      .or('status.is.null,status.neq.cancelled')
+    if (payErr) return toast(payErr.message)
+    if (!requireWrite(profile?.role, 'accounting')) return
+    setPayTarget({ row, whtPaid: (pays || []).reduce((t, x) => t + (Number(x.wht_amount) || 0), 0) })
+  }
+
+  // one reason for all; a doc the RPC refuses (e.g. still has payments) is reported and the rest go through
+  const handleConfirmCancel = async (reason) => {
+    const failed = []
+    for (const row of cancelTargets) {
+      try {
+        if (isRpcDoc(row)) {
+          await cancelExpense(row.id, reason)
+        } else {
+          const { error: upErr } = await supabase
+            .from('expenses')
+            .update({ status: 'ยกเลิก', accounting_status: 'ยกเลิก', updated_at: new Date().toISOString() })
+            .eq('id', row.id)
+          if (upErr) throw upErr
+        }
+      } catch (err) {
+        failed.push(`${row.expense_no}: ${err.message}`)
+      }
+    }
+    setCancelTargets(null)
+    setSelectedIds([])
+    if (failed.length) toast(`ยกเลิกไม่สำเร็จ ${failed.length} รายการ — ${failed.join(' | ')}`)
+    await loadData()
+  }
+
   const handleInlineStatusChange = async (row, newStatus) => {
     if (!requireWrite(profile?.role, newStatus === 'ยกเลิก' ? 'expenses' : 'accounting')) return
+    if (isRpcDoc(row)) {
+      if (newStatus === 'ยกเลิก') setCancelTargets([row])
+      else if (newStatus === 'จ่ายเงินแล้ว') await openPay(row)
+      return
+    }
     const accStatus = newStatus === 'จ่ายเงินแล้ว' ? 'อนุมัติแล้ว' : newStatus === 'ยกเลิก' ? 'ยกเลิก' : 'รอดำเนินการ'
     const { error: upErr } = await supabase
       .from('expenses')
@@ -636,13 +681,19 @@ export default function ExpensesPage() {
   const handleBulkStatusUpdate = async () => {
     if (!requireWrite(profile?.role, 'accounting')) return
     if (selectedIds.length === 0) return
+    if (bulkStatus === 'ยกเลิก') return handleBulkCancel()
+    const ids = expenses.filter((r) => selectedIds.includes(r.id) && !isRpcDoc(r)).map((r) => r.id)
+    const skipped = selectedIds.length - ids.length
+    if (skipped) toast(`ข้าม ${skipped} รายการที่ลงบัญชีผ่านระบบ ให้จ่ายเงินหรือยกเลิกทีละใบ`)
+    if (ids.length === 0) return
     setBulkBusy(true)
     try {
-      const accStatus = bulkStatus === 'จ่ายเงินแล้ว' ? 'อนุมัติแล้ว' : bulkStatus === 'ยกเลิก' ? 'ยกเลิก' : 'รอดำเนินการ'
-      await supabase
+      const accStatus = bulkStatus === 'จ่ายเงินแล้ว' ? 'อนุมัติแล้ว' : 'รอดำเนินการ'
+      const { error: upErr } = await supabase
         .from('expenses')
         .update({ status: bulkStatus, accounting_status: accStatus, updated_at: new Date().toISOString() })
-        .in('id', selectedIds)
+        .in('id', ids)
+      if (upErr) return toast(upErr.message)
       setSelectedIds([])
       await loadData()
     } finally {
@@ -652,19 +703,8 @@ export default function ExpensesPage() {
 
   const handleBulkCancel = async () => {
     if (!requireWrite(profile?.role, 'expenses')) return
-    if (selectedIds.length === 0) return
-    if (!await confirmDanger(`ยืนยันยกเลิกรายการที่เลือกจำนวน ${selectedIds.length} รายการ?`)) return
-    setBulkBusy(true)
-    try {
-      await supabase
-        .from('expenses')
-        .update({ status: 'ยกเลิก', accounting_status: 'ยกเลิก', updated_at: new Date().toISOString() })
-        .in('id', selectedIds)
-      setSelectedIds([])
-      await loadData()
-    } finally {
-      setBulkBusy(false)
-    }
+    const targets = expenses.filter((r) => selectedIds.includes(r.id) && r.status !== 'ยกเลิก')
+    if (targets.length) setCancelTargets(targets)
   }
 
   // Import Bills & Receipts (CSV)
@@ -1391,7 +1431,7 @@ export default function ExpensesPage() {
                         </button>
                         {openStatusRowId === row.id && (
                           <div className="absolute left-0 mt-1.5 min-w-[220px] w-max rounded-xl border border-slate-200 bg-white shadow-xl z-40 py-1 divide-y divide-slate-100 text-left">
-                            {EXPENSE_STATUS_OPTIONS.map((opt) => {
+                            {expenseStatusOptionsFor(row, payStatusById[row.id]).map((opt) => {
                               const optMeta = EXPENSE_BUSINESS_STATUS_META[opt.value] || EXPENSE_BUSINESS_STATUS_META['รอดำเนินการ']
                               const OptIcon = optMeta.Icon
                               const isSelected = currentStatus === opt.value
@@ -1446,17 +1486,9 @@ export default function ExpensesPage() {
                         {row.is_legacy === false && !row.po_id && row.status !== 'ยกเลิก' && payStatusById[row.id] !== 'ชำระเงินแล้ว' && (
                           <button
                             type="button"
-                            onClick={async (e) => {
+                            onClick={(e) => {
                               e.stopPropagation()
-                              const { data: pays, error: payErr } = await supabase
-                                .from('payment_transactions')
-                                .select('wht_amount')
-                                .eq('document_type', 'EXP')
-                                .eq('document_id', row.id)
-                                .or('status.is.null,status.neq.cancelled')
-                              if (payErr) return toast(payErr.message)
-                              if (!requireWrite(profile?.role, 'accounting')) return
-                              setPayTarget({ row, whtPaid: (pays || []).reduce((t, x) => t + (Number(x.wht_amount) || 0), 0) })
+                              openPay(row)
                             }}
                             className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-emerald-50 hover:text-emerald-600 hover:border-emerald-200 transition cursor-pointer"
                             title="บันทึกการจ่ายเงิน (จ่ายได้หลายงวด)"
@@ -1565,6 +1597,14 @@ export default function ExpensesPage() {
           </div>
         )}
       </div>
+
+      {cancelTargets && (
+        <ReasonDialog
+          title={cancelTargets.length === 1 ? `ยกเลิกเอกสาร ${cancelTargets[0].expense_no}` : `ยกเลิกค่าใช้จ่าย ${cancelTargets.length} รายการ`}
+          onClose={() => setCancelTargets(null)}
+          onConfirm={handleConfirmCancel}
+        />
+      )}
 
       {payTarget && (
         <PayExpenseModal

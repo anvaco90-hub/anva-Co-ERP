@@ -12,12 +12,15 @@ import {
   calcDueDateFromCredit,
   calcExpenseLineTotal,
   computeExpenseTotals,
+  detectWhtFormType,
 } from '../../lib/expenseFormUtils'
+import { createExpense, payExpense, cancelExpense } from '../../lib/expensesApi'
+import { fetchPaymentAccounts } from '../../lib/accountRoles'
+import { toast } from '../../lib/toast'
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
 import {
   FileText,
-  Pencil,
   History,
   ChevronDown,
   Share2,
@@ -26,8 +29,6 @@ import {
   MoreHorizontal,
   Plus,
   Trash2,
-  Check,
-  Copy,
   Ban,
   AlertCircle,
   Image as ImageIcon,
@@ -37,12 +38,6 @@ import {
 
 const CREDIT_OPTIONS = [0, 7, 15, 30, 45, 60, 90]
 const WHT_RATE_OPTIONS = [1, 2, 3, 5]
-
-const generateExpDocNo = (dateStr) => {
-  const ym = String(dateStr || '').replace(/-/g, '').slice(0, 6) || new Date().toISOString().slice(0, 7).replace('-', '')
-  const rand = Math.floor(1000 + Math.random() * 9000)
-  return `EXP${ym}${rand}`
-}
 
 const createEmptyAssetRow = (defaultCategory) => ({
   id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -66,8 +61,6 @@ export default function AssetPurchaseExpenseModal({
   const defaultCat = categories[0]?.name || DEFAULT_ASSET_CATEGORIES[0].name
 
   // Header
-  const [expenseNo, setExpenseNo] = useState(() => generateExpDocNo(today))
-  const [editingDocNo, setEditingDocNo] = useState(false)
   const [expenseDate, setExpenseDate] = useState(today)
   const [creditDays, setCreditDays] = useState(0)
   const [dueDate, setDueDate] = useState(today)
@@ -105,7 +98,10 @@ export default function AssetPurchaseExpenseModal({
   // Bottom Tabs: Payment & Tax Invoice
   const [bottomTab, setBottomTab] = useState('payment') // 'payment' | 'tax_invoice'
   const [recordPaymentNow, setRecordPaymentNow] = useState(false)
-  const [paymentChannel, setPaymentChannel] = useState('โอนเงินผ่านธนาคาร')
+  const [paymentKind, setPaymentKind] = useState('bank') // company_payment_accounts.kind
+  const [payAccounts, setPayAccounts] = useState([])
+  const [payAccountId, setPayAccountId] = useState('')
+  const [whtFormPick, setWhtFormPick] = useState('')
   const [paymentDate, setPaymentDate] = useState(today)
   const [taxInvoiceNo, setTaxInvoiceNo] = useState('')
   const [taxInvoiceDate, setTaxInvoiceDate] = useState(today)
@@ -118,8 +114,6 @@ export default function AssetPurchaseExpenseModal({
   const [showMoreMenu, setShowMoreMenu] = useState(false)
 
   const resetForm = (nextDate = today) => {
-    setExpenseNo(generateExpDocNo(nextDate))
-    setEditingDocNo(false)
     setExpenseDate(nextDate)
     setCreditDays(0)
     setDueDate(nextDate)
@@ -143,7 +137,8 @@ export default function AssetPurchaseExpenseModal({
     setFinanceAttachments([])
     setBottomTab('payment')
     setRecordPaymentNow(false)
-    setPaymentChannel('โอนเงินผ่านธนาคาร')
+    setPaymentKind('bank')
+    setWhtFormPick('')
     setPaymentDate(nextDate)
     setTaxInvoiceNo('')
     setTaxInvoiceDate(nextDate)
@@ -159,6 +154,13 @@ export default function AssetPurchaseExpenseModal({
   useEffect(() => {
     setDueDate(calcDueDateFromCredit(expenseDate, creditDays))
   }, [expenseDate, creditDays])
+
+  const payOptions = payAccounts.filter((a) => a.kind === paymentKind)
+  const payAccount = payOptions.find((a) => a.id === payAccountId) || payOptions[0]
+  const whtForm = whtFormPick || (detectWhtFormType(vendorName) === 'ภ.ง.ด.53' ? 'WHT_53' : 'WHT_3')
+  useEffect(() => {
+    if (isOpen && recordPaymentNow && payAccounts.length === 0) fetchPaymentAccounts().then(setPayAccounts).catch(() => setPayAccounts([]))
+  }, [isOpen, recordPaymentNow, payAccounts.length])
 
   const totals = useMemo(
     () =>
@@ -262,15 +264,22 @@ export default function AssetPurchaseExpenseModal({
     const activeRows = items.filter(
       (r) => String(r.description || '').trim() || Number(r.unit_price || 0) > 0
     )
-    if (activeRows.length === 0 || totals.grandTotal <= 0) {
+    if (activeRows.length === 0 || totals.totalAmount <= 0) {
       setFormError('กรุณากรอกรายละเอียดสินทรัพย์และราคาต่อหน่วยอย่างน้อย 1 รายการ')
+      return
+    }
+    if (recordPaymentNow && !payAccount) {
+      setFormError('กรุณาเลือกบัญชีจ่ายเงินก่อนบันทึกจ่ายทันที')
+      return
+    }
+    if (recordPaymentNow && paymentDate < expenseDate) {
+      setFormError('วันที่จ่ายเงินต้องไม่ก่อนวันที่เอกสาร')
       return
     }
 
     setSaving(true)
     setShowSaveMenu(false)
     try {
-      const finalExpNo = expenseNo.trim() || generateExpDocNo(expenseDate)
       const firstCatObj =
         categories.find((c) => c.name === activeRows[0]?.category_name) ||
         categories[0] ||
@@ -286,40 +295,40 @@ export default function AssetPurchaseExpenseModal({
         activeRows.map((r) => r.description).filter(Boolean).join(', ') ||
         'ซื้อสินทรัพย์ถาวร'
 
-      const expensePayload = {
-        expense_no: finalExpNo,
-        expense_date: expenseDate,
-        due_date: dueDate || expenseDate,
-        credit_days: Number(creditDays) || 0,
-        project_id: projectId || null,
-        vendor_id: legacyVendorId || null,
-        contact_id: resolvedVendorObj?.contact_id || resolvedVendorObj?.id || null,
-        vendor_name: vendorName.trim() || null,
-        description: expDesc,
-        account_code: firstCatObj.asset_account_code || '1520-01',
-        expense_category: firstCatObj.name,
-        reference_no: refDocNo.trim() || null,
-        price_type: priceType,
-        subtotal: totals.subtotal,
-        discount_total: totals.discountTotal,
-        vat_amount: totals.vatAmount,
-        total_amount: totals.grandTotal,
-        wht_rate: whtEnabled ? Number(whtRate) : 0,
-        wht_amount: totals.whtAmount,
-        net_payable: totals.netPayable,
-        is_asset: true,
-        // status-driven doc; see expenses_with_payment in 058
-        is_legacy: true,
-        status: recordPaymentNow ? 'จ่ายเงินแล้ว' : 'รอชำระเงิน',
-        accounting_status: recordPaymentNow ? 'อนุมัติแล้ว' : 'รอดำเนินการ',
-        tax_invoice_no: taxInvoiceNo.trim() || null,
-        tax_invoice_date: taxInvoiceDate || null,
-        notes: [notes.trim(), internalNotes.trim() ? `[Internal: ${internalNotes.trim()}]` : ''].filter(Boolean).join(' ') || null,
-        attachments: [...generalAttachments, ...financeAttachments],
-      }
+      const catOf = (row) =>
+        categories.find((c) => c.name === row.category_name) || categories[0] || DEFAULT_ASSET_CATEGORIES[0]
 
-      const { data: expRow } = await insertWithFallback('expenses', expensePayload)
-
+      // create_expense posts the AP journal atomically, pay_expense books the payment
+      const saved = await createExpense(
+        {
+          expense_date: expenseDate,
+          due_date: dueDate || expenseDate,
+          vendor_id: legacyVendorId || null,
+          contact_id: resolvedVendorObj?.contact_id || null,
+          project_id: projectId || null,
+          reference_no: refDocNo.trim() || null,
+          tax_type: !vatEnabled ? 'vat_exempt' : priceType === 'include_vat' ? 'vat_included' : 'vat_excluded',
+          vat_rate: 7,
+          wht_rate: totals.whtAmount > 0 ? totals.whtRate : 0,
+          wht_form: totals.whtAmount > 0 ? whtForm : null,
+          vendor_tax_invoice_no: vatEnabled ? taxInvoiceNo.trim() || null : null,
+          tax_invoice_date: vatEnabled && taxInvoiceNo.trim() ? taxInvoiceDate || null : null,
+          expense_category: firstCatObj.name,
+          description: expDesc,
+          internal_note: [notes.trim(), internalNotes.trim()].filter(Boolean).join(' | ') || null,
+          attachment_keys: generalAttachments.map((a) => a.url),
+          evidence_keys: financeAttachments.map((a) => a.url),
+        },
+        activeRows.map((row) => ({
+          item_name: String(row.description || '').trim() || expDesc,
+          quantity: Number(row.quantity) > 0 ? Number(row.quantity) : 1,
+          unit: row.unit || null,
+          unit_price: Math.max(0, Number(row.unit_price) || 0),
+          discount_percent: Math.min(100, Math.max(0, Number(row.discount_pct) || 0)),
+          account_code: catOf(row).asset_account_code || '1520-01',
+        }))
+      )
+      const finalExpNo = saved.expense_no
       // Automatically register each line item into company_assets
       const assetPayloads = activeRows.map((row, idx) => {
         const catObj =
@@ -351,7 +360,7 @@ export default function AssetPurchaseExpenseModal({
           depreciation_rate: Math.round((100 / yearsNum) * 100) / 100,
           brought_forward_depreciation: 0,
           source_type: 'expense_purchase',
-          source_expense_id: expRow?.id || null,
+          source_expense_id: saved.id,
           asset_account_code: catObj.asset_account_code || '1520-01',
           depreciation_account_code: catObj.depreciation_account_code || '5240-01',
           accum_depr_account_code: catObj.accum_depr_account_code || '1590-01',
@@ -361,7 +370,33 @@ export default function AssetPurchaseExpenseModal({
       })
 
       if (assetPayloads.length > 0) {
-        await insertWithFallback('company_assets', assetPayloads)
+        try {
+          await insertWithFallback('company_assets', assetPayloads)
+        } catch (assetErr) {
+          // nothing is paid yet, so the EXP and its journal can still be voided
+          await cancelExpense(saved.id, 'ขึ้นทะเบียนสินทรัพย์ไม่สำเร็จ').catch((e) => {
+            throw new Error(`${assetErr.message} (ยกเลิก ${finalExpNo} ไม่สำเร็จ กรุณายกเลิกเอง: ${e.message})`)
+          })
+          throw assetErr
+        }
+      }
+      // after the register succeeds, so a voided EXP is never offered as an asset purchase
+      const { error: flagErr } = await supabase.from('expenses').update({ is_asset: true }).eq('id', saved.id)
+      if (flagErr) console.warn('is_asset flag not saved:', flagErr)
+
+      if (recordPaymentNow) {
+        try {
+          await payExpense({
+            expenseId: saved.id,
+            amount: saved.total_amount,
+            payDate: paymentDate || expenseDate,
+            method: payAccount.kind === 'cash' ? 'cash' : 'transfer',
+            paymentAccountId: payAccount.id,
+          })
+        } catch (payErr) {
+          // doc exists already: do not undo, a second save would create a duplicate
+          toast(`สร้างเอกสาร ${finalExpNo} แล้ว แต่บันทึกการจ่ายเงินไม่สำเร็จ: ${payErr.message} (จ่ายต่อได้ที่หน้ารายการค่าใช้จ่าย)`)
+        }
       }
 
       if (onSuccess) await onSuccess()
@@ -393,39 +428,7 @@ export default function AssetPurchaseExpenseModal({
                 <span>สร้างค่าใช้จ่าย (ซื้อสินทรัพย์มาใหม่)</span>
               </div>
               <div className="flex items-center gap-2 relative">
-                {editingDocNo ? (
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      type="text"
-                      value={expenseNo}
-                      onChange={(e) => setExpenseNo(e.target.value.toUpperCase())}
-                      onBlur={() => setEditingDocNo(false)}
-                      onKeyDown={(e) => e.key === 'Enter' && setEditingDocNo(false)}
-                      autoFocus
-                      className="rounded-md border border-[#00AEEF] px-2 py-0.5 text-lg font-bold text-[#0077A8] font-mono outline-none w-44"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setEditingDocNo(false)}
-                      className="p-1 rounded bg-emerald-50 text-emerald-700 cursor-pointer"
-                    >
-                      <Check className="h-4 w-4" />
-                    </button>
-                  </div>
-                ) : (
-                  <span className="text-xl font-bold text-[#0077A8] tracking-tight font-mono">
-                    {expenseNo}
-                  </span>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => setEditingDocNo((v) => !v)}
-                  className="p-1 rounded text-slate-500 hover:text-slate-800 hover:bg-slate-100 cursor-pointer"
-                  title="แก้ไขเลขที่เอกสาร"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </button>
+                <span className="text-xl font-bold text-[#0077A8] tracking-tight">ออกเลขอัตโนมัติเมื่อบันทึก</span>
 
                 <button
                   type="button"
@@ -492,7 +495,7 @@ export default function AssetPurchaseExpenseModal({
               <div className="flex items-center gap-4 text-[11px] text-slate-600 relative pt-0.5">
                 <button
                   type="button"
-                  onClick={() => showToast(`คัดลอกข้อมูลเอกสาร ${expenseNo} แล้ว`)}
+                  onClick={() => showToast('คัดลอกข้อมูลเอกสารแล้ว')}
                   className="flex flex-col items-center gap-0.5 hover:text-[#00AEEF] cursor-pointer"
                 >
                   <Share2 className="h-4 w-4" />
@@ -525,18 +528,6 @@ export default function AssetPurchaseExpenseModal({
                   </button>
                   {showMoreMenu && (
                     <div className="absolute right-0 top-10 z-30 w-40 rounded-lg border border-slate-200 bg-white shadow-xl py-1 text-slate-700">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setExpenseNo(generateExpDocNo(expenseDate))
-                          setShowMoreMenu(false)
-                          showToast('ทำสำเนาเลขที่เอกสารใหม่แล้ว')
-                        }}
-                        className="w-full flex items-center gap-2 px-3 py-2 hover:bg-slate-50 cursor-pointer"
-                      >
-                        <Copy className="h-3.5 w-3.5 text-slate-500" />
-                        <span>ทำสำเนา</span>
-                      </button>
                       <button
                         type="button"
                         onClick={() => {
@@ -640,7 +631,7 @@ export default function AssetPurchaseExpenseModal({
               <div>
                 <div className="text-[11px] font-semibold text-slate-600">จำนวนเงินรวมทั้งสิ้น</div>
                 <div className="text-3xl font-light tabular-nums text-[#00AEEF] tracking-tight mt-0.5">
-                  {baht(totals.grandTotal)}
+                  {baht(totals.totalAmount)}
                 </div>
               </div>
 
@@ -879,11 +870,11 @@ export default function AssetPurchaseExpenseModal({
               <div className="rounded-lg border border-slate-200 bg-slate-50/50 p-4 space-y-2">
                 <div className="flex justify-between text-[#0077A8]">
                   <span>รวมเป็นเงิน</span>
-                  <span className="tabular-nums font-medium text-slate-800">{baht(totals.subtotal + totals.discountTotal)}</span>
+                  <span className="tabular-nums font-medium text-slate-800">{baht(totals.subtotal + totals.totalDiscount)}</span>
                 </div>
                 <div className="flex justify-between text-[#0077A8]">
                   <span>ส่วนลดรวม</span>
-                  <span className="tabular-nums font-medium text-slate-800">{baht(totals.discountTotal)}</span>
+                  <span className="tabular-nums font-medium text-slate-800">{baht(totals.totalDiscount)}</span>
                 </div>
                 <div className="flex justify-between text-[#0077A8]">
                   <span>ราคาหลังหักส่วนลด</span>
@@ -903,7 +894,7 @@ export default function AssetPurchaseExpenseModal({
                 </div>
                 <div className="flex justify-between items-baseline border-t border-slate-200 pt-2 font-bold text-[#0077A8]">
                   <span>จำนวนเงินรวมทั้งสิ้น</span>
-                  <span className="tabular-nums text-base text-slate-900">{baht(totals.grandTotal)}</span>
+                  <span className="tabular-nums text-base text-slate-900">{baht(totals.totalAmount)}</span>
                 </div>
               </div>
 
@@ -928,6 +919,15 @@ export default function AssetPurchaseExpenseModal({
                       {WHT_RATE_OPTIONS.map((r) => (
                         <option key={r} value={r}>{r}%</option>
                       ))}
+                    </select>
+                    <select
+                      aria-label="แบบ ภ.ง.ด."
+                      value={whtForm}
+                      onChange={(e) => setWhtFormPick(e.target.value)}
+                      className="rounded border border-slate-300 px-2 py-1 text-xs font-semibold bg-white"
+                    >
+                      <option value="WHT_3">ภ.ง.ด.3</option>
+                      <option value="WHT_53">ภ.ง.ด.53</option>
                     </select>
                     <span className="font-mono font-bold text-rose-600 tabular-nums">
                       -{baht(totals.whtAmount)}
@@ -1031,13 +1031,23 @@ export default function AssetPurchaseExpenseModal({
                 {recordPaymentNow && (
                   <div className="flex flex-wrap items-center gap-2">
                     <select
-                      value={paymentChannel}
-                      onChange={(e) => setPaymentChannel(e.target.value)}
+                      value={paymentKind}
+                      onChange={(e) => setPaymentKind(e.target.value)}
                       className="rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
                     >
-                      <option value="โอนเงินผ่านธนาคาร">โอนเงินผ่านธนาคาร</option>
-                      <option value="เงินสด">เงินสด</option>
-                      <option value="เช็คสั่งจ่าย">เช็คสั่งจ่าย</option>
+                      <option value="bank">โอนเงินผ่านธนาคาร</option>
+                      <option value="cash">เงินสด</option>
+                    </select>
+                    <select
+                      aria-label="บัญชีจ่ายเงิน"
+                      value={payAccount?.id || ''}
+                      onChange={(e) => setPayAccountId(e.target.value)}
+                      className="rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
+                    >
+                      {payOptions.length === 0 && <option value="">— ไม่มีบัญชี{paymentKind === 'cash' ? 'เงินสด' : 'ธนาคาร'} —</option>}
+                      {payOptions.map((a) => (
+                        <option key={a.id} value={a.id}>{a.display_name}{a.account_no ? ` (${a.account_no})` : ''}</option>
+                      ))}
                     </select>
                     <input
                       type="date"

@@ -14,12 +14,15 @@ export default function ApprovePreparationModal({ doc, onClose, onApproved }) {
     setBusy(true)
     setError('')
     const nextApproved = [...new Set([...(doc.approved_by_list || []), approver])]
-    const { error: err } = await supabase
+    const { data, error: err } = await supabase
       .from('payment_preparations')
       .update({ status: 'อนุมัติแล้ว', approved_by_list: nextApproved, updated_at: new Date().toISOString() })
       .eq('id', doc.id)
-    if (err) {
-      setError(`อนุมัติไม่สำเร็จ: ${err.message}`)
+      // a stale tab must not pull a paid or cancelled doc back to approved
+      .eq('status', 'รอดำเนินการ')
+      .select('id')
+    if (err || !data?.length) {
+      setError(`อนุมัติไม่สำเร็จ: ${err?.message || 'สถานะเอกสารเปลี่ยนไปแล้ว กรุณาโหลดหน้าใหม่'}`)
       setBusy(false)
       return
     }

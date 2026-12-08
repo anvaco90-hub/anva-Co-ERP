@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -5,6 +6,7 @@ import {
   detectWhtFormType,
   calcExpenseLineTotal,
   computeExpenseTotals,
+  expenseStatusOptionsFor,
   computeExpensesAccountingSummary,
   buildExpensesAccountingCsvRows,
 } from '../src/lib/expenseFormUtils.js'
@@ -118,4 +120,22 @@ test('computeExpensesAccountingSummary aggregates VAT, WHT, cost types, sources,
   const csv = buildExpensesAccountingCsvRows(rows)
   assert.equal(csv.length, 3)
   assert.equal(csv[0]['ภาษีซื้อVAT'], 700)
+})
+
+test('status menu of an RPC doc only offers what the RPCs can do', () => {
+  const values = (row, payStatus) => expenseStatusOptionsFor(row, payStatus).map((o) => o.value)
+  const rpc = { is_legacy: false, journal_entry_id: 'j1', status: 'รอดำเนินการ' }
+  assert.equal(values({ is_legacy: true, status: 'รอชำระเงิน' }).length, 5)
+  assert.equal(values({ is_legacy: false, status: 'รอดำเนินการ' }).length, 5) // no journal, no PO
+  assert.deepEqual(values(rpc, 'รอชำระเงิน'), ['จ่ายเงินแล้ว', 'ยกเลิก'])
+  assert.deepEqual(values(rpc, 'ชำระเงินแล้ว'), ['ยกเลิก'])
+  assert.deepEqual(values({ is_legacy: false, po_id: 'p1', status: 'รอดำเนินการ' }), ['ยกเลิก'])
+  assert.deepEqual(values({ ...rpc, status: 'ยกเลิก' }), [])
+})
+
+test('asset purchase posts through the expense RPCs, never a direct insert', () => {
+  const src = readFileSync(new URL('../src/pages/accounting/AssetPurchaseExpenseModal.jsx', import.meta.url), 'utf8')
+  assert.match(src, /await createExpense\(/)
+  assert.match(src, /await payExpense\(/)
+  assert.doesNotMatch(src, /is_legacy: true|insertWithFallback\('expenses'/)
 })

@@ -1,4 +1,5 @@
 import { round2 } from './tax.js'
+import { previewPaymentWht } from './expensesApi.js'
 export const PAY_STATUS_OPTIONS = [
   { value: 'รอดำเนินการ', label: 'รอดำเนินการ (รออนุมัติ)' },
   { value: 'อนุมัติแล้ว', label: 'อนุมัติแล้ว (รอโอน)' },
@@ -10,6 +11,46 @@ export function generatePayDocNo(dateStr = new Date().toISOString().slice(0, 10)
   const ym = String(dateStr || '').replace(/-/g, '').slice(0, 6) || new Date().toISOString().slice(0, 7).replace('-', '')
   const rand = Math.floor(1000 + Math.random() * 9000)
   return `PAY${ym}${rand}`
+}
+
+/** Form row for an `expenses_with_payment` row; `whtPaid` = WHT on its non-cancelled payments. */
+export function expensePayRow(exp, whtPaid = 0) {
+  return {
+    id: `exp_${exp.id}`,
+    expense_id: exp.id,
+    description: `${exp.expense_no || 'EXP'}: ${exp.description || ''}`.trim(),
+    account_code: '2110-01',
+    quantity: 1,
+    unit: 'รายการ',
+    unit_price: String(Number(exp.remaining_amount || 0)),
+    expense: { ...exp, wht_paid: whtPaid },
+  }
+}
+
+// An EXP row carries the EXP's own WHT, because pay_expense books that and ignores the form's rate
+export function buildPayLine(row, { enableWht = false, whtRate = 0 } = {}) {
+  const quantity = Math.max(0, Number(row.quantity) || 0)
+  const unitPrice = Math.max(0, Number(row.unit_price) || 0)
+  const gross = round2(quantity * unitPrice)
+  const exp = row.expense
+  const rate = exp ? Number(exp.wht_rate) || 0 : enableWht ? Number(whtRate) || 0 : 0
+  const wht = exp
+    ? previewPaymentWht({
+        payAmount: gross,
+        totalAmount: Number(exp.total_amount) || 0,
+        whtTotal: Number(exp.wht_amount) || 0,
+        whtPaidSoFar: Number(exp.wht_paid) || 0,
+        paidSoFar: Number(exp.paid_amount) || 0,
+      })
+    : round2((gross * rate) / 100)
+  return {
+    quantity,
+    unit_price: unitPrice,
+    gross_amount: gross,
+    wht_rate: rate,
+    wht_amount: wht,
+    net_amount: Math.max(0, round2(gross - wht)),
+  }
 }
 
 export function computePayBatchTotals(items = []) {

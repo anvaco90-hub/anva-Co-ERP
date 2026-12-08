@@ -260,3 +260,13 @@ export function buildExpensesAccountingCsvRows(rows = []) {
     }
   })
 }
+
+// these own a journal or a PO: status changes only through the RPCs
+export const isRpcDoc = (row) => row.is_legacy === false && Boolean(row.journal_entry_id || row.po_id)
+
+export function expenseStatusOptionsFor(row, payStatus) {
+  if (!isRpcDoc(row)) return EXPENSE_STATUS_OPTIONS
+  if (row.status === 'ยกเลิก') return []
+  const canPay = !row.po_id && payStatus !== 'ชำระเงินแล้ว'
+  return EXPENSE_STATUS_OPTIONS.filter((o) => o.value === 'ยกเลิก' || (canPay && o.value === 'จ่ายเงินแล้ว'))
+}

@@ -11,6 +11,9 @@ import CurrencyInput from '../../components/CurrencyInput'
 import {
   generatePayDocNo,
   computePayFormSummary,
+  computePayBatchTotals,
+  expensePayRow,
+  buildPayLine,
 } from '../../lib/paymentPrepUtils'
 import {
   FileText,
@@ -230,21 +233,23 @@ export default function PaymentPreparationFormModal({
     setItems((prev) => (prev.length > 1 ? prev.filter((r) => r.id !== rowId) : prev))
   }
 
-  const handleImportExpenses = () => {
-    const picked = unpaidExpenses.filter((e) => selectedExpIds.includes(e.id))
+  const handleImportExpenses = async () => {
+    const picked = unpaidExpenses.filter(
+      (e) => selectedExpIds.includes(e.id) && !items.some((r) => r.expense_id === e.id)
+    )
     if (picked.length === 0) {
       setShowExpPicker(false)
       return
     }
-    const importedRows = picked.map((e) => ({
-      id: `exp_${e.id}`,
-      expense_id: e.id,
-      description: `${e.expense_no || 'EXP'}: ${e.description || ''}`.trim(),
-      account_code: e.account_code || '2110-01',
-      quantity: 1,
-      unit: 'รายการ',
-      unit_price: String(Number(e.total_amount || 0)),
-    }))
+    const { data: pays, error: payErr } = await supabase
+      .from('payment_transactions')
+      .select('document_id, wht_amount')
+      .eq('document_type', 'EXP')
+      .in('document_id', picked.map((e) => e.id))
+      .or('status.is.null,status.neq.cancelled')
+    if (payErr) return setFormError(payErr.message)
+    const whtPaid = (id) => (pays || []).filter((p) => p.document_id === id).reduce((s, p) => s + (Number(p.wht_amount) || 0), 0)
+    const importedRows = picked.map((e) => expensePayRow(e, whtPaid(e.id)))
     setItems((prev) => {
       const nonEmpty = prev.filter((r) => String(r.description || '').trim() || Number(r.unit_price || 0) > 0)
       return [...nonEmpty, ...importedRows]
@@ -287,10 +292,6 @@ export default function PaymentPreparationFormModal({
       (r) => String(r.description || '').trim() || (Number(r.quantity || 0) * Number(r.unit_price || 0)) > 0
     )
     return active.map((r, idx) => {
-      const qty = Math.max(0, Number(r.quantity) || 0)
-      const price = Math.max(0, Number(r.unit_price) || 0)
-      const lineTotal = Math.round(qty * price * 100) / 100
-      const lineWht = enableWht ? Math.round((lineTotal * (Number(whtRate) || 0)) / 100 * 100) / 100 : 0
       return {
         seq: idx + 1,
         expense_id: r.expense_id || null,
@@ -299,16 +300,18 @@ export default function PaymentPreparationFormModal({
         vendor_name: vendorName.trim() || 'ผู้รับเงินทั่วไป',
         bank_name: bankName,
         bank_account_no: bankAccountNo.trim() || null,
-        quantity: qty,
         unit: r.unit?.trim() || null,
-        unit_price: price,
-        gross_amount: lineTotal,
-        wht_rate: enableWht ? Number(whtRate) || 0 : 0,
-        wht_amount: lineWht,
-        net_amount: Math.max(0, Math.round((lineTotal - lineWht) * 100) / 100),
+        ...buildPayLine(r, { enableWht, whtRate }),
       }
     })
   }
+
+  // the RPC rejects a header that differs from the sum of its lines; a discounted doc keeps the form summary
+  const lineTotals = computePayBatchTotals(buildActiveItemPayloads())
+  const totals =
+    summary.discountAmount > 0
+      ? { totalGross: summary.afterDiscount, totalWht: summary.whtAmount, netAmount: summary.netPayable }
+      : lineTotals
 
   const buildPrintPreview = (finalPayNo, lineItems) => ({
     pay_no: finalPayNo,
@@ -322,9 +325,9 @@ export default function PaymentPreparationFormModal({
     prepared_by: preparedBy.trim() || 'ฝ่ายบัญชี / การเงิน',
     requested_by: requestedBy.trim() || '-',
     approvers: approversText.split(',').map((s) => s.trim()).filter(Boolean),
-    total_gross: summary.afterDiscount,
-    total_wht: summary.whtAmount,
-    net_amount: summary.netPayable,
+    total_gross: totals.totalGross,
+    total_wht: totals.totalWht,
+    net_amount: totals.netAmount,
     payment_preparation_items: lineItems,
   })
 
@@ -359,8 +362,21 @@ export default function PaymentPreparationFormModal({
   const handleSave = async (mode = 'close') => {
     setFormError('')
     const linePayloads = buildActiveItemPayloads()
-    if (linePayloads.length === 0 || summary.netPayable <= 0) {
+    if (linePayloads.length === 0 || totals.netAmount <= 0) {
       setFormError('กรุณากรอกรายละเอียดและจำนวนเงินอย่างน้อย 1 รายการ (มากกว่า 0)')
+      return
+    }
+    const badExp = items.find((r) => {
+      if (!r.expense) return false
+      const { gross_amount: gross } = buildPayLine(r)
+      return gross <= 0 || gross > Number(r.expense.remaining_amount) + 0.005
+    })
+    if (badExp) {
+      setFormError(`${badExp.expense.expense_no}: ยอดจ่ายต้องมากกว่า 0 และไม่เกินยอดคงค้าง ${baht(badExp.expense.remaining_amount)}`)
+      return
+    }
+    if (summary.discountAmount > 0 && linePayloads.some((it) => it.expense_id)) {
+      setFormError('ใบที่ดึงบิลค้างจ่ายใส่ส่วนลดท้ายบิลไม่ได้')
       return
     }
     // no default: a direct payment booked to 2110-01 debits AP with no payable behind it
@@ -405,9 +421,9 @@ export default function PaymentPreparationFormModal({
         discount_percent: summary.discountPercent,
         discount_amount: summary.discountAmount,
         wht_rate: summary.whtRate,
-        total_gross: summary.afterDiscount,
-        total_wht: summary.whtAmount,
-        net_amount: summary.netPayable,
+        total_gross: totals.totalGross,
+        total_wht: totals.totalWht,
+        net_amount: totals.netAmount,
         status: 'รอดำเนินการ',
         attachments,
         notes: notes.trim() || null,
@@ -463,7 +479,7 @@ export default function PaymentPreparationFormModal({
   }
 
   const handleShare = async () => {
-    const text = `ใบเตรียมจ่าย ${payNo} | ผู้จำหน่าย: ${vendorName || '-'} | ยอดสุทธิ: ${baht(summary.netPayable)} บาท`
+    const text = `ใบเตรียมจ่าย ${payNo} | ผู้จำหน่าย: ${vendorName || '-'} | ยอดสุทธิ: ${baht(totals.netAmount)} บาท`
     try {
       await navigator.clipboard.writeText(text)
       showToast('คัดลอกข้อมูลสรุปเอกสารไปยังคลิปบอร์ดแล้ว')
@@ -748,7 +764,7 @@ export default function PaymentPreparationFormModal({
               <div>
                 <div className="text-[11px] font-semibold text-slate-600">จำนวนเงินรวมทั้งสิ้น</div>
                 <div className="text-3xl font-light tabular-nums text-[#00AEEF] tracking-tight mt-0.5">
-                  {baht(summary.netPayable)}
+                  {baht(totals.netAmount)}
                 </div>
               </div>
 
@@ -878,6 +894,7 @@ export default function PaymentPreparationFormModal({
                             min="0"
                             step="0.01"
                             value={row.quantity}
+                            disabled={Boolean(row.expense_id)}
                             onChange={(e) => handleRowChange(row.id, 'quantity', e.target.value)}
                             className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-right font-mono tabular-nums focus:border-[#00AEEF] outline-none"
                           />
@@ -984,7 +1001,7 @@ export default function PaymentPreparationFormModal({
                           <span className="font-mono font-semibold text-slate-800">{exp.expense_no}</span>
                           <span className="text-slate-600">{exp.resolved_vendor} — {exp.description}</span>
                         </div>
-                        <span className="font-mono font-bold tabular-nums">{baht(exp.total_amount)}</span>
+                        <span className="font-mono font-bold tabular-nums">{baht(exp.remaining_amount)}</span>
                       </label>
                     )
                   })}
@@ -1127,21 +1144,23 @@ export default function PaymentPreparationFormModal({
                     <span>หักภาษี ณ ที่จ่าย</span>
                   </label>
 
-                  {enableWht && (
+                  {(enableWht || totals.totalWht > 0) && (
                     <div className="flex items-center gap-2">
-                      <select
-                        value={whtRate}
-                        onChange={(e) => setWhtRate(Number(e.target.value))}
-                        className="rounded border border-slate-300 px-2 py-1 text-xs font-semibold bg-white"
-                      >
-                        {WHT_RATE_OPTIONS.map((r) => (
-                          <option key={r} value={r}>
-                            {r}%
-                          </option>
-                        ))}
-                      </select>
+                      {enableWht && (
+                        <select
+                          value={whtRate}
+                          onChange={(e) => setWhtRate(Number(e.target.value))}
+                          className="rounded border border-slate-300 px-2 py-1 text-xs font-semibold bg-white"
+                        >
+                          {WHT_RATE_OPTIONS.map((r) => (
+                            <option key={r} value={r}>
+                              {r}%
+                            </option>
+                          ))}
+                        </select>
+                      )}
                       <span className="font-mono font-bold text-rose-600 tabular-nums">
-                        -{baht(summary.whtAmount)}
+                        -{baht(totals.totalWht)}
                       </span>
                     </div>
                   )}
@@ -1236,7 +1255,7 @@ export default function PaymentPreparationFormModal({
                     <option key={a.id} value={a.id}>{a.display_name}{a.account_no ? ` (${a.account_no})` : ''}</option>
                   ))}
                 </select>
-                {summary.whtAmount > 0 && (
+                {buildActiveItemPayloads().some((it) => !it.expense_id && it.wht_amount > 0) && (
                   <select
                     value={whtForm}
                     onChange={(e) => setWhtForm(e.target.value)}
