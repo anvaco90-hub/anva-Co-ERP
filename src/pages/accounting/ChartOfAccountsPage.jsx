@@ -590,7 +590,6 @@ export function AccountFormModal({ account, onClose, onSuccess }) {
         account_name_en: accountNameEn.trim() || null,
         account_category: accountCategory,
         is_active: isActive,
-        updated_at: new Date().toISOString(),
       }
 
       if (isEdit) {
