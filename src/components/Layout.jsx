@@ -522,29 +522,29 @@ export default function Layout() {
           const isBackDisabled = !canGoBack && !fromQtId && location.pathname === '/'
 
           return (
-            <div className="sticky top-2 z-40 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 px-3.5 py-2 shadow-xs backdrop-blur-md">
-              <div className="flex items-center gap-2.5 min-w-0">
-                {/* กลุ่มปุ่มกลับไป-กลับมา (Segmented Back / Forward) */}
-                <div className="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 overflow-hidden divide-x divide-slate-200 dark:divide-slate-700 shrink-0">
+            <div className="sticky top-0 z-40 -mx-4 md:-mx-6 lg:-mx-8 -mt-4 md:-mt-6 lg:-mt-8 px-4 md:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs backdrop-blur-md">
+              <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                {/* ปุ่มย้อนกลับ / ถัดไป แบบมีกรอบและระยะห่างชัดเจน */}
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
                     onClick={handleSmartBack}
                     disabled={isBackDisabled}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700/70 disabled:opacity-35 disabled:cursor-not-allowed transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-[#1E88E5] hover:bg-sky-50/70 dark:hover:bg-slate-700/70 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-slate-300 disabled:hover:bg-white transition cursor-pointer"
                     title="ย้อนกลับไปหน้าก่อนหน้า"
                   >
-                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <ArrowLeft className="h-3.5 w-3.5 text-[#1E88E5]" />
                     <span className="hidden sm:inline">ย้อนกลับ</span>
                   </button>
                   <button
                     type="button"
                     onClick={handleSmartForward}
                     disabled={!canGoForward}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700/70 disabled:opacity-35 disabled:cursor-not-allowed transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-[#1E88E5] hover:bg-sky-50/70 dark:hover:bg-slate-700/70 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-slate-300 disabled:hover:bg-white transition cursor-pointer"
                     title="ไปข้างหน้า"
                   >
                     <span className="hidden sm:inline">ถัดไป</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
+                    <ArrowRight className="h-3.5 w-3.5 text-[#1E88E5]" />
                   </button>
                 </div>
 
@@ -553,43 +553,48 @@ export default function Layout() {
                   <button
                     type="button"
                     onClick={() => navigate('/')}
-                    className="inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 p-1.5 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition cursor-pointer shrink-0"
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-[#1E88E5] hover:bg-sky-50/70 dark:hover:bg-slate-700 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:text-[#1E88E5] dark:text-slate-300 shadow-2xs transition cursor-pointer shrink-0"
                     title="หน้าหลักแดชบอร์ด"
                   >
                     <Home className="h-3.5 w-3.5" />
                   </button>
                 )}
 
-                {/* เส้นทางตำแหน่งปัจจุบัน (Clean Breadcrumb) */}
+                <div className="hidden sm:block h-5 w-px bg-slate-200 dark:bg-slate-700 mx-0.5" />
+
+                {/* เส้นทางตำแหน่งปัจจุบัน (Clean Breadcrumb พร้อมไอคอนโมดูลและกรอบชัดเจน) */}
                 {location.pathname !== '/' ? (
-                  <div className="flex items-center gap-1.5 text-xs min-w-0 truncate">
+                  <div className="flex items-center gap-1.5 text-xs min-w-0">
                     {fromQtId && (
                       <>
                         <Link
                           to={`/quotations/${fromQtId}`}
-                          className="font-semibold text-amber-700 dark:text-amber-400 hover:underline truncate shrink-0"
+                          className="inline-flex items-center gap-1 rounded-lg bg-amber-50 border border-amber-300 px-2 py-1 font-semibold text-amber-800 hover:bg-amber-100 truncate shrink-0"
                           title="กลับไปใบเสนอราคาต้นทาง"
                         >
-                          {fromQtNo || 'ใบเสนอราคา'}
+                          <FileText className="h-3.5 w-3.5 shrink-0" />
+                          <span>{fromQtNo || 'ใบเสนอราคา'}</span>
                         </Link>
                         <ChevronRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
                       </>
                     )}
                     <Link
                       to={locInfo.modulePath || '/'}
-                      className="inline-flex items-center rounded-md bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 px-2 py-0.5 font-semibold text-[#1E88E5] dark:text-sky-300 hover:bg-sky-100 transition shrink-0"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/60 border border-sky-300 dark:border-sky-800 px-2.5 py-1 font-bold text-[#1E88E5] dark:text-sky-300 hover:bg-sky-100 transition shrink-0 shadow-2xs"
                       title={`โมดูล: ${locInfo.module}`}
                     >
-                      {locInfo.module}
+                      {getSectionIcon(locInfo.modulePath || '/')}
+                      <span>{locInfo.module}</span>
                     </Link>
                     <ChevronRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                    <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                    <span className="inline-flex items-center rounded-lg bg-slate-100/90 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2.5 py-1 font-bold text-slate-900 dark:text-slate-100 truncate">
                       {locInfo.feature}
                     </span>
                   </div>
                 ) : (
-                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                    หน้าหลักแดชบอร์ด
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-sky-50 border border-sky-200 px-2.5 py-1 text-xs font-bold text-[#1E88E5]">
+                    <LayoutDashboard className="h-3.5 w-3.5" />
+                    <span>หน้าหลักแดชบอร์ด</span>
                   </span>
                 )}
               </div>
