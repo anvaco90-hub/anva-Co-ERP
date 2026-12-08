@@ -170,7 +170,7 @@ export async function fetchPoPaymentContext(
     }
   }
 
-  const [poRes, itemsRes, grnRes, txRes, jvRes, advCoaRes] = await Promise.all([
+  const [poRes, itemsRes, grnRes, txRes, advCoaRes] = await Promise.all([
     client
       .from('purchase_orders')
       .select('*, vendors(id, vendor_name, tax_id)')
@@ -183,24 +183,25 @@ export async function fetchPoPaymentContext(
     client
       .from('goods_receipts')
       .select('id')
-      .eq('po_id', poId)
-      .limit(1),
+      .eq('po_id', poId),
     client
       .from('payment_transactions')
       .select('*')
       .eq('document_id', poId),
-    client
-      .from('journal_entries')
-      .select('id, accounting_status, journal_entry_lines(account_id, debit, credit)')
-      .eq('reference_id', poId)
-      .eq('reference_type', 'PAY')
-      .neq('accounting_status', 'ยกเลิก'),
     client
       .from('chart_of_accounts')
       .select('id, account_code')
       .eq('account_code', resolvePoRoleCodes(roleCodes).advance_deposit)
       .maybeSingle(),
   ])
+
+  // receipts clear the advance too (101), so their journals count or a later payment clears it twice
+  const jvRes = await client
+    .from('journal_entries')
+    .select('id, accounting_status, journal_entry_lines(account_id, debit, credit)')
+    .in('reference_id', [poId, ...(grnRes.data || []).map((g) => g.id)])
+    .in('reference_type', ['PAY', 'RI'])
+    .neq('accounting_status', 'ยกเลิก')
 
   const po = poRes.data || null
   const poItems = itemsRes.data || []

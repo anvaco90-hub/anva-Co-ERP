@@ -1,5 +1,6 @@
 import { supabase as defaultSupabase, fetchAll } from './supabase.js'
 import { deriveExpenseRow } from './expenseFormUtils.js'
+import { toast } from './toast.js'
 
 const unwrap = ({ data, error }) => {
   if (error) throw new Error(error.message || String(error))
@@ -146,12 +147,14 @@ export function previewPaymentWht({ payAmount, totalAmount, whtTotal, whtPaidSoF
 /** Expense rows with their real paid state (see deriveExpenseRow). Rows need is_legacy and po_id. */
 export async function withPayState(rows, { vendors = [] } = {}, client = defaultSupabase) {
   const [view, tx] = await Promise.all([
-    // view from 058; missing before that migration, then every row is legacy and status alone is enough
     fetchAll(() => client.from('expenses_with_payment').select('id, pay_status, paid_amount')),
     fetchAll(() => client
       .from('payment_transactions')
       .select('document_type, document_id, payment_stage, payment_method, company_bank_account, amount_paid, status, slip_keys')),
   ])
+  // keep the page usable, but never show unpaid-looking rows without saying why
+  const readError = view.error || tx.error
+  if (readError) toast(`อ่านสถานะการจ่ายเงินไม่สำเร็จ สถานะที่แสดงอาจไม่ถูกต้อง: ${readError.message}`, 'error')
   const payStatusById = Object.fromEntries((view.data || []).map((r) => [r.id, r.pay_status]))
   const paidById = Object.fromEntries((view.data || []).map((r) => [r.id, Number(r.paid_amount) || 0]))
   const txByDoc = {}

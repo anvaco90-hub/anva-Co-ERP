@@ -1,8 +1,10 @@
+import { toast } from '../../lib/toast'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { X, Eye, FileText } from 'lucide-react'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { withPayState } from '../../lib/expensesApi'
+import { PO_PAYMENT_SELECT, poPaymentModalProps } from '../../lib/purchasing'
 import { isCancelledStatus } from '../../lib/projectFinancials'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
@@ -63,6 +65,30 @@ export default function AccountingDashboard() {
   useEffect(() => {
     loadData()
   }, [])
+
+  // a PO payable is paid as its PO, so the PO and accounts_payable are both reduced; the rest are opening balances
+  const openApPayment = async (item) => {
+    let data = {
+      docType: 'AP',
+      docId: item.id,
+      docNo: item.invoice_no || item.ap_no,
+      contactName: item.vendor_name,
+      totalAmount: item.total_debt,
+      alreadyPaid: item.paid_amount || 0,
+    }
+    if (item.po_id) {
+      const { data: po, error } = await supabase
+        .from('purchase_orders')
+        .select(PO_PAYMENT_SELECT)
+        .eq('id', item.po_id)
+        .maybeSingle()
+      if (error || !po) return toast(error?.message || 'ไม่พบใบสั่งซื้อ (PO)', 'error')
+      if (po.status === 'cancelled') return toast(`ใบสั่งซื้อ ${po.po_no} ถูกยกเลิกแล้ว`, 'error')
+      data = poPaymentModalProps(po)
+    }
+    if (!requireWrite(profile?.role, 'accounting')) return
+    setPaymentModalData({ ...data })
+  }
 
   // Filtered expenses based on dual-status filter
   const filteredExpenses = expensesList.filter((item) => {
@@ -429,18 +455,9 @@ export default function AccountingDashboard() {
                       <td className="px-3 py-2.5 text-center whitespace-nowrap">
                         {Number(item.remaining_amount) > 0 && (
                           <button
-                              onClick = {(e) => {
-                          e.stopPropagation()
-                            if (!requireWrite(profile?.role, 'accounting')) return
-                            setPaymentModalData({
-                          docId: item.po_id || item.id,
-                        docNo: item.po_no || item.invoice_no || 'AP-DUE',
-                        contactName: item.vendor_name,
-                        totalAmount: item.total_debt,
-                        alreadyPaid: item.paid_amount || 0,
-                        projectId: null,
-                        projectName: '',
-                            })
+                              onClick={(e) => {
+                            e.stopPropagation()
+                            openApPayment(item)
                           }}
                         className="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-xs font-semibold hover:bg-emerald-700 shadow-2xs whitespace-nowrap cursor-pointer"
                         >
@@ -554,14 +571,7 @@ export default function AccountingDashboard() {
             loadData()
           }}
           type="disburse"
-          docType="EXP"
-          docId={paymentModalData.docId}
-          docNo={paymentModalData.docNo}
-          contactName={paymentModalData.contactName}
-          totalAmount={paymentModalData.totalAmount}
-          alreadyPaid={paymentModalData.alreadyPaid}
-          projectId={paymentModalData.projectId}
-          projectName={paymentModalData.projectName}
+          {...paymentModalData}
         />
       )}
 

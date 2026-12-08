@@ -8,7 +8,7 @@ import PaymentActionModal from '../../components/PaymentActionModal'
 import PayExpenseModal from '../../components/expenses/PayExpenseModal'
 import { cancelExpense, cancelExpensePayment, fetchExpense } from '../../lib/expensesApi'
 import { openFile } from '../../lib/files'
-import { computePoPaymentSummary } from '../../lib/purchasing'
+import { PO_PAYMENT_SELECT, poPaymentModalProps } from '../../lib/purchasing'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { baht } from '../../lib/projects'
@@ -122,7 +122,7 @@ export default function ExpenseDetailPage() {
     setError('')
     const { data: row, error: err } = await supabase
       .from('purchase_orders')
-      .select('*, vendors(id, vendor_code, vendor_name, contact_person, phone, tax_id, address), projects(id, project_code, project_name), purchase_order_items(*)')
+      .select(PO_PAYMENT_SELECT)
       .eq('id', data.expense.po_id)
       .maybeSingle()
     if (err || !row) setError(err?.message || 'ไม่พบใบสั่งซื้อ (PO)')
@@ -384,35 +384,14 @@ export default function ExpenseDetailPage() {
           onPaid={() => { setPayOpen(false); load() }}
         />
       )}
-      {po && (() => {
-        const pay = computePoPaymentSummary(po, po.purchase_order_items || [])
-        return (
-          <PaymentActionModal
-            isOpen={true}
-            type="disburse"
-            docType="PO"
-            docId={po.id}
-            docNo={po.po_no}
-            vendorId={po.vendor_id}
-            vendorTaxId={po.vendors?.tax_id || ''}
-            contactName={po.vendors?.vendor_name || po.custom_vendor_name}
-            items={po.purchase_order_items || []}
-            totalAmount={pay.totalPayable}
-            alreadyPaid={pay.paidAmount}
-            depositAmount={po.deposit_amount || 0}
-            remainingAmount={pay.remainingAmount}
-            hasDeposit={po.deposit_type === 'deposit'}
-            whtRate={Number(po.wht_rate || 0)}
-            whtAmount={Number(po.wht_amount || 0)}
-            hasGoodsReceipt={['partial', 'received'].includes(po.status)}
-            paymentStatus={pay.effectivePaymentStatus}
-            requestedChannel={po.payment_channel_requested || 'transfer'}
-            projectId={po.project_id}
-            projectName={po.projects?.project_name}
-            onClose={() => { setPo(null); load() }}
-          />
-        )
-      })()}
+      {po && (
+        <PaymentActionModal
+          isOpen={true}
+          type="disburse"
+          {...poPaymentModalProps(po)}
+          onClose={() => { setPo(null); load() }}
+        />
+      )}
       {cancelDocOpen && (
         <ReasonDialog
           title={`ยกเลิกเอกสาร ${e.expense_no}`}

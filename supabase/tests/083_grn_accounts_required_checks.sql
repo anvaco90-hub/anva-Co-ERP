@@ -58,6 +58,11 @@ begin
   v_jv := public.post_goods_receipt_accounting_and_ap(v_grn);
   select count(*), sum(debit) - sum(credit) into v_lines, v_diff
   from public.journal_entry_lines where journal_entry_id = v_jv;
+  -- 101 adds two lines when the PO has an advance to clear
+  if exists (select 1 from public.journal_entry_lines l join public.accounting_account_roles a on a.account_id = l.account_id
+             where l.journal_entry_id = v_jv and a.role_key = 'advance_deposit') then
+    v_lines := v_lines - 2;
+  end if;
   if v_jv is null or v_lines <> 3 or v_diff <> 0 then
     v_fail := v_fail || format('with all accounts: expected 3 balanced lines, got %s lines, difference %s', v_lines, v_diff);
   end if;

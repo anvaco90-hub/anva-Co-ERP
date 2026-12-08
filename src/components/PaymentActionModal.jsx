@@ -4,6 +4,7 @@ import {
   Percent, DollarSign, Building2, CreditCard, X, ArrowRight
 } from 'lucide-react'
 import { localToday } from '../lib/dates'
+import { toast } from '../lib/toast'
 import { supabase } from '../lib/supabase'
 import { baht } from '../lib/projects'
 import { uploadFile } from '../lib/files'
@@ -361,6 +362,8 @@ function PaymentActionModalInner({
   // บันทึกการจ่ายชำระเงิน & ลงสมุดรายวัน
   const handleSubmit = async (e) => {
     e.preventDefault()
+    // step 5 can only settle these: anything else would post money and leave the debt open
+    if (type === 'disburse' && !['PO', 'AP'].includes(docType)) return setError(`จ่ายเงินเอกสารประเภท ${docType} จากหน้านี้ไม่ได้`)
     if (isAlreadyFullyPaid) return setError('เอกสารนี้ชำระเงินครบถ้วนแล้ว ไม่สามารถทำรายการชำระซ้ำได้')
     if (numericPay <= 0) return setError('ยอดชำระต้องมากกว่า 0 บาท')
     if (isOverpaid) {
@@ -765,6 +768,19 @@ function PaymentActionModalInner({
         } catch (apErr) {
           console.warn('AP update notice:', apErr)
         }
+      } else if (docType === 'AP') {
+        const { data: apRows, error: apErr } = await supabase
+          .from('accounts_payable')
+          .update({
+            paid_amount: Math.round((Number(alreadyPaid) + numericPay) * 100) / 100,
+            remaining_amount: remainingAfter,
+            status: remainingAfter <= 0.05 ? 'paid' : 'partial',
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', docId)
+          .select('id')
+        // JV + payment are saved: no rollback, and warn so nobody pays it again
+        if (apErr || !apRows?.length) toast(`บันทึก ${voucherNo} แล้ว แต่ตัดยอดเจ้าหนี้ไม่สำเร็จ: ${apErr?.message || 'ไม่พบรายการ'} (ห้ามจ่ายซ้ำ)`, 'error')
       } else if (docType === 'INV' || docType === 'quotation') {
         // อัปเดตยอดรับชำระใน sales_invoices ก่อน (ค้นจาก docId หรือ quotation_id)
         let invRow = null
@@ -1177,7 +1193,9 @@ function PaymentActionModalInner({
                   </div>
                   <div className="text-[11px] text-sky-900 bg-sky-100/60 p-2 rounded-lg flex items-center gap-1.5">
                     <ArrowRight className="h-3.5 w-3.5 text-sky-700 shrink-0" />
-                    <span><b>ส่งไปยังระบบบัญชี:</b> ลงบัญชีเดบิต Dr. {codes.ap_trade} (ตัดยอดเจ้าหนี้การค้า) {accountingPlan.depositToClear > 0 ? `+ ล้างมัดจำ ${baht(accountingPlan.depositToClear)} บ.` : ''}</span>
+                    <span><b>ส่งไปยังระบบบัญชี:</b> ลงบัญชีเดบิต Dr. {accountingPlan.isPreReceiptDeposit
+                      ? `${codes.advance_deposit} (เงินมัดจำจ่ายล่วงหน้า ยังไม่ได้รับของ)`
+                      : `${codes.ap_trade} (ตัดยอดเจ้าหนี้การค้า)`} {accountingPlan.depositToClear > 0 ? `+ ล้างมัดจำ ${baht(accountingPlan.depositToClear)} บ.` : ''}</span>
                   </div>
                 </div>
               )}

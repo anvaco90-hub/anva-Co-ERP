@@ -251,4 +251,5 @@ test('expense accounts come from the live chart; a missing category account fall
   assert.deepEqual(accounts.map((a) => a.code), ['1510-01', '5110-01', '5270-01'])
   assert.equal(resolveExpenseAccount('5110-01', accounts), '5110-01')
   assert.equal(resolveExpenseAccount('5230-01', accounts), '5270-01')
+  assert.equal(resolveExpenseAccount('5230-01', []), '5230-01') // chart not loaded yet
 })

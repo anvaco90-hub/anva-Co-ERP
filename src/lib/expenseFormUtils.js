@@ -398,4 +398,4 @@ export function pickExpenseAccounts(rows = []) {
 
 // a category may point at an account the chart does not have: book it as other expense
 export const resolveExpenseAccount = (code, accounts) =>
-  accounts.some((a) => a.code === code) ? code : '5270-01'
+  !accounts.length || accounts.some((a) => a.code === code) ? code : '5270-01' // empty = chart not loaded
