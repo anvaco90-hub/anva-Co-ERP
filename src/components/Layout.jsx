@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
 import { supabase } from '../lib/supabase'
 import { NAV_ITEMS, ROLE_LABELS } from '../lib/roles'
+import NotificationCountBadge from './common/NotificationCountBadge'
 import {
   getInitialExpandedSections,
   getLocationBreadcrumb,
@@ -404,9 +405,10 @@ export default function Layout() {
                 >
                   {icon}
                   {badgeCount > 0 && (
-                    <span className="absolute -top-1 -right-1 h-4 min-w-[16px] rounded-full bg-rose-500 px-1 text-[9px] font-black text-white flex items-center justify-center">
-                      {badgeCount}
-                    </span>
+                    <NotificationCountBadge
+                      count={badgeCount}
+                      className="absolute -top-1 -right-1 !min-w-[18px] !h-[18px] !px-1 !text-[9px]"
+                    />
                   )}
                 </NavLink>
               )
@@ -433,14 +435,10 @@ export default function Layout() {
                     </span>
                     <span className="truncate">{i.label}</span>
                     {i.path === '/store' && pendingStoreCount > 0 && (
-                      <span className="ml-auto rounded-full bg-rose-500 text-white px-2 py-0.5 text-[10px] font-black tabular-nums shadow-sm">
-                        {pendingStoreCount}
-                      </span>
+                      <NotificationCountBadge count={pendingStoreCount} className="ml-auto" />
                     )}
                     {i.path === '/hr' && pendingHrLeaveCount > 0 && (
-                      <span className="ml-auto rounded-full bg-purple-500 text-white px-2 py-0.5 text-[10px] font-black tabular-nums shadow-sm">
-                        {pendingHrLeaveCount}
-                      </span>
+                      <NotificationCountBadge count={pendingHrLeaveCount} className="ml-auto" />
                     )}
                   </>
                 )}
@@ -603,29 +601,23 @@ export default function Layout() {
                 {pendingHrLeaveCount > 0 && (
                   <Link
                     to="/hr?tab=approvals"
-                    className="inline-flex items-center gap-1.5 rounded-full bg-purple-600 hover:bg-purple-700 px-3 py-1 text-xs font-bold text-white shadow-sm ring-2 ring-purple-400/50 transition"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 px-2.5 py-1 text-xs font-semibold text-rose-800 dark:text-rose-200 shadow-2xs transition"
                     title="มีพนักงานยื่นคำขอลา รออนุมัติ คลิกเพื่อไปตรวจสอบ"
                   >
-                    <span className="relative flex h-2 w-2 shrink-0">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75" />
-                      <span className="relative inline-flex rounded-full h-2 w-2 bg-white" />
-                    </span>
-                    <BellRing className="h-3.5 w-3.5 shrink-0" />
-                    <span>รออนุมัติใบลา {pendingHrLeaveCount} รายการ</span>
+                    <BellRing className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+                    <span>รออนุมัติใบลา</span>
+                    <NotificationCountBadge count={pendingHrLeaveCount} />
                   </Link>
                 )}
                 {pendingIssueApprovalCount > 0 && (
                   <Link
                     to="/store/issues?tab=pending"
-                    className="inline-flex items-center gap-1.5 rounded-full bg-amber-500 hover:bg-amber-600 px-3 py-1 text-xs font-bold text-slate-950 shadow-sm ring-2 ring-amber-400/50 transition"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 px-2.5 py-1 text-xs font-semibold text-rose-800 dark:text-rose-200 shadow-2xs transition"
                     title="มีใบเบิกสินค้าจากคลังรออนุมัติ คลิกเพื่อไปตรวจสอบ"
                   >
-                    <span className="relative flex h-2 w-2 shrink-0">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-slate-950 opacity-75" />
-                      <span className="relative inline-flex rounded-full h-2 w-2 bg-slate-950" />
-                    </span>
-                    <BellRing className="h-3.5 w-3.5 shrink-0" />
-                    <span>รออนุมัติเบิกสโตร์ {pendingIssueApprovalCount} รายการ</span>
+                    <BellRing className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+                    <span>รออนุมัติเบิกสโตร์</span>
+                    <NotificationCountBadge count={pendingIssueApprovalCount} />
                   </Link>
                 )}
                 {fromQtId && (

@@ -1,4 +1,5 @@
 import { Link, NavLink } from 'react-router-dom'
+import NotificationCountBadge from './NotificationCountBadge'
 
 const ACCENT_STYLES = {
   sky: {
@@ -57,17 +58,19 @@ export default function ModuleTabsBar({
               )}
               <span className="truncate">{item.label}</span>
               {badge !== undefined && badge > 0 && (
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums leading-none shrink-0 ${
-                    item.badgeHighlight
-                      ? 'bg-rose-500 text-white'
-                      : isAct
-                        ? 'bg-white/25 text-white'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700'
-                  }`}
-                >
-                  {badge}
-                </span>
+                item.badgeHighlight ? (
+                  <NotificationCountBadge count={badge} />
+                ) : (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold font-mono tabular-nums leading-none shrink-0 border ${
+                      isAct
+                        ? 'bg-white/20 text-white border-white/30'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700'
+                    }`}
+                  >
+                    {badge}
+                  </span>
+                )
               )}
             </>
           )
