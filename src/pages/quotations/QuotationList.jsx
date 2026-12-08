@@ -418,8 +418,8 @@ export default function QuotationList() {
           }}
           className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden ${
             filterType === 'all' && filterStatus === 'all'
-              ? 'border-slate-800 dark:border-emerald-400 bg-slate-50/70 dark:bg-slate-800/50 ring-2 ring-slate-800/15 dark:ring-emerald-400/20 shadow-sm'
-              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-slate-400 dark:hover:border-slate-700 shadow-2xs'
+              ? 'border-slate-800 dark:border-slate-200 bg-slate-100/80 dark:bg-slate-800/70 ring-2 ring-slate-800/20 dark:ring-slate-200/20 shadow-sm'
+              : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900/80 hover:border-slate-400 dark:hover:border-slate-600 shadow-2xs'
           }`}
         >
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
@@ -454,8 +454,8 @@ export default function QuotationList() {
           }}
           className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden ${
             filterStatus === 'draft'
-              ? 'border-amber-600 dark:border-amber-400 bg-amber-50/60 dark:bg-amber-950/30 ring-2 ring-amber-500/20 shadow-sm'
-              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-amber-300 dark:hover:border-amber-700 shadow-2xs'
+              ? 'border-amber-600 dark:border-amber-400 bg-amber-50/80 dark:bg-amber-950/40 ring-2 ring-amber-500/25 shadow-sm'
+              : 'border-amber-300 dark:border-amber-800 bg-white dark:bg-slate-900/80 hover:border-amber-400 dark:hover:border-amber-700 shadow-2xs'
           }`}
         >
           <div className="flex items-center justify-between text-xs font-semibold text-amber-800 dark:text-amber-400">
@@ -490,8 +490,8 @@ export default function QuotationList() {
           }}
           className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden ${
             filterStatus === 'sent'
-              ? 'border-sky-600 dark:border-sky-400 bg-sky-50/60 dark:bg-sky-950/30 ring-2 ring-sky-500/20 shadow-sm'
-              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-sky-300 dark:hover:border-sky-700 shadow-2xs'
+              ? 'border-sky-600 dark:border-sky-400 bg-sky-50/80 dark:bg-sky-950/40 ring-2 ring-sky-500/25 shadow-sm'
+              : 'border-sky-300 dark:border-sky-800 bg-white dark:bg-slate-900/80 hover:border-sky-400 dark:hover:border-sky-700 shadow-2xs'
           }`}
         >
           <div className="flex items-center justify-between text-xs font-semibold text-sky-800 dark:text-sky-400">
@@ -526,8 +526,8 @@ export default function QuotationList() {
           }}
           className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden ${
             filterStatus === 'approved'
-              ? 'border-emerald-600 dark:border-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/40 ring-2 ring-emerald-500/20 shadow-sm'
-              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-emerald-300 dark:hover:border-emerald-700 shadow-2xs'
+              ? 'border-emerald-600 dark:border-emerald-400 bg-emerald-50/80 dark:bg-emerald-950/40 ring-2 ring-emerald-500/25 shadow-sm'
+              : 'border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-900/80 hover:border-emerald-400 dark:hover:border-emerald-700 shadow-2xs'
           }`}
         >
           <div className="flex items-center justify-between text-xs font-semibold text-emerald-800 dark:text-emerald-400">

@@ -125,6 +125,39 @@ describe('Sales documents under งานขายและเสนอราค
     const sales = NAV_ITEMS.find((i) => i.path === '/quotations')
     assert.equal(isNavSectionActive(sales, '/sales/billing/abc', ''), true)
   })
+
+  it('breadcrumbs accurately reflect Accounting, Expenses, and HR sub-features', () => {
+    assert.deepEqual(getLocationBreadcrumb('/accounting/assets', ''), {
+      module: 'บัญชีและรายงาน',
+      feature: 'สินทรัพย์ถาวรและค่าเสื่อมราคา',
+      modulePath: '/accounting',
+    })
+    assert.deepEqual(getLocationBreadcrumb('/accounting/job-cost-report', ''), {
+      module: 'บัญชีและรายงาน',
+      feature: 'ต้นทุนงาน (รายเดือน)',
+      modulePath: '/accounting',
+    })
+    assert.deepEqual(getLocationBreadcrumb('/accounting/withholding-tax', ''), {
+      module: 'บัญชีและรายงาน',
+      feature: 'หัก ณ ที่จ่าย (WT)',
+      modulePath: '/accounting',
+    })
+    assert.deepEqual(getLocationBreadcrumb('/expenses', ''), {
+      module: 'ค่าใช้จ่าย',
+      feature: 'แดชบอร์ดสรุปผลค่าใช้จ่าย',
+      modulePath: '/expenses',
+    })
+    assert.deepEqual(getLocationBreadcrumb('/expenses/assets', ''), {
+      module: 'ค่าใช้จ่าย',
+      feature: 'จัดการสินทรัพย์และค่าเสื่อมราคา (Assets)',
+      modulePath: '/expenses',
+    })
+    assert.deepEqual(getLocationBreadcrumb('/hr', '?tab=payroll'), {
+      module: 'บุคลากร',
+      feature: 'เงินเดือน (Payroll)',
+      modulePath: '/hr',
+    })
+  })
 })
 
 describe('Every department can view every module except HR', () => {

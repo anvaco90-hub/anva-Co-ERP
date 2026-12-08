@@ -56,7 +56,9 @@ export default function PayExpenseModal({ expense, paidSoFar = 0, whtPaidSoFar =
     : expense.expense_date && payDate < expense.expense_date
       ? `วันที่จ่ายต้องไม่ก่อนวันที่เอกสาร (${expense.expense_date})`
       : ''
-  const formError = dateError || amountError
+  const payerError =
+    method === 'employee_advance' && !advancePayer.trim() ? 'กรุณาระบุชื่อผู้สำรองจ่าย' : ''
+  const formError = dateError || amountError || payerError
   const canSubmit = !formError && (kind === null || account) && !uploading && !busy
 
   const addSlips = async (files) => {

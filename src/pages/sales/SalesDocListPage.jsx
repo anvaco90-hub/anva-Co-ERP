@@ -19,14 +19,29 @@ const SUBTITLE = {
   CN: 'ใบลดหนี้/ใบกำกับภาษี สำหรับคืนเงินลูกค้า ต้องอ้างอิงใบกำกับภาษีเดิมเสมอ',
 }
 
-// card accent per status: [active classes, value text]
+// card accent per status: [active classes, idle classes, value text]
 const CARD_TONE = {
-  danger: ['border-rose-500 dark:border-rose-400 bg-rose-50/60 dark:bg-rose-950/30 ring-2 ring-rose-500/20', 'text-rose-900 dark:text-rose-300'],
-  success: ['border-emerald-600 dark:border-emerald-400 bg-emerald-50/60 dark:bg-emerald-950/30 ring-2 ring-emerald-500/20', 'text-emerald-900 dark:text-emerald-300'],
-  warning: ['border-amber-600 dark:border-amber-400 bg-amber-50/60 dark:bg-amber-950/30 ring-2 ring-amber-500/20', 'text-amber-900 dark:text-amber-300'],
-  all: ['border-slate-800 dark:border-emerald-400 bg-slate-50/70 dark:bg-slate-800/50 ring-2 ring-slate-800/15 dark:ring-emerald-400/20', 'text-slate-900 dark:text-slate-100'],
+  danger: [
+    'border-rose-600 dark:border-rose-400 bg-rose-50/80 dark:bg-rose-950/40 ring-2 ring-rose-500/25',
+    'border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-900/80 hover:border-rose-400 dark:hover:border-rose-700 shadow-2xs',
+    'text-rose-900 dark:text-rose-300',
+  ],
+  success: [
+    'border-emerald-600 dark:border-emerald-400 bg-emerald-50/80 dark:bg-emerald-950/40 ring-2 ring-emerald-500/25',
+    'border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-900/80 hover:border-emerald-400 dark:hover:border-emerald-700 shadow-2xs',
+    'text-emerald-900 dark:text-emerald-300',
+  ],
+  warning: [
+    'border-amber-600 dark:border-amber-400 bg-amber-50/80 dark:bg-amber-950/40 ring-2 ring-amber-500/25',
+    'border-amber-300 dark:border-amber-800 bg-white dark:bg-slate-900/80 hover:border-amber-400 dark:hover:border-amber-700 shadow-2xs',
+    'text-amber-900 dark:text-amber-300',
+  ],
+  all: [
+    'border-slate-800 dark:border-slate-200 bg-slate-100/80 dark:bg-slate-800/70 ring-2 ring-slate-800/20 dark:ring-slate-200/20',
+    'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900/80 hover:border-slate-400 dark:hover:border-slate-600 shadow-2xs',
+    'text-slate-900 dark:text-slate-100',
+  ],
 }
-const cardIdle = 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-slate-400 dark:hover:border-slate-700 shadow-2xs'
 
 /** Party (snapshot, else QT) and the referenced doc number for each row. */
 async function attachDisplay(docType, rows) {
@@ -200,14 +215,14 @@ export default function SalesDocListPage({ docType }) {
       <div className={`grid grid-cols-1 sm:grid-cols-2 gap-3 ${cards.length >= 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
         {cards.map((c) => {
           const active = status === c.key
-          const [activeCls, valueCls] = CARD_TONE[c.tone] || CARD_TONE.all
+          const [activeCls, idleCls, valueCls] = CARD_TONE[c.tone] || CARD_TONE.all
           return (
             <button
               key={c.key || 'all'}
               type="button"
               aria-pressed={active}
               onClick={() => setStatus(active && c.key ? '' : c.key)}
-              className={`rounded-2xl border p-4 text-left transition-all cursor-pointer ${active ? `${activeCls} shadow-sm` : cardIdle}`}
+              className={`rounded-2xl border p-4 text-left transition-all cursor-pointer ${active ? `${activeCls} shadow-sm` : idleCls}`}
             >
               <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
                 <span className="flex items-center gap-1.5">

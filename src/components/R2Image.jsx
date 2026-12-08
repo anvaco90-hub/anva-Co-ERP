@@ -18,6 +18,17 @@ export function useFileUrl(fileKey, reloadToken = 0) {
   return state
 }
 
+// ใช้แทน <a href={key}> สำหรับไฟล์ส่วนตัว
+export function FileLink({ fileKey, children, ...rest }) {
+  const { url } = useFileUrl(fileKey)
+  if (!url) return null
+  return (
+    <a href={url} target="_blank" rel="noreferrer" {...rest}>
+      {children}
+    </a>
+  )
+}
+
 // ใช้แทน <img src={item.image_url} /> — รับ key ของ R2 (หรือ URL เก่า) ได้ทั้งคู่
 export default function R2Image({ fileKey, alt = '', className = '', ...rest }) {
   const [retry, setRetry] = useState(0)

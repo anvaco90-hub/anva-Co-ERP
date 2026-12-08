@@ -1,7 +1,7 @@
 import { toast } from '../../lib/toast'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { X } from 'lucide-react'
+import { X, Eye, FileText } from 'lucide-react'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
@@ -373,15 +373,30 @@ export default function AccountingDashboard() {
                             </td>
                             <td className="px-3 py-2.5 text-center whitespace-nowrap">
                               <div className="flex items-center justify-center gap-1.5">
-                                {/* new-style EXP: approve/pay only through its own page (create_expense / pay_expense RPCs) */}
-                                {exp.is_legacy === false && (
+                                {/* new-style EXP: open dedicated document page; legacy EXP: open detail modal */}
+                                {exp.is_legacy === false ? (
                                   <Link
                                     to={`/accounting/expenses/${exp.id}`}
                                     onClick={(e) => e.stopPropagation()}
-                                    className="px-2.5 py-1 border border-sky-300 text-sky-700 rounded-lg text-[11px] font-semibold hover:bg-sky-50 whitespace-nowrap"
+                                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-sky-200 bg-sky-50/70 text-sky-700 hover:bg-sky-100 transition"
+                                    title="เปิดเอกสาร"
+                                    aria-label="เปิดเอกสาร"
                                   >
-                                    เปิดเอกสาร
+                                    <FileText className="h-3.5 w-3.5" />
                                   </Link>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      setSelectedDetail({ type: 'expense', data: exp })
+                                    }}
+                                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-sky-50 hover:text-sky-600 hover:border-sky-200 transition cursor-pointer"
+                                    title="ดูรายละเอียดเอกสาร"
+                                    aria-label="ดูรายละเอียดเอกสาร"
+                                  >
+                                    <Eye className="h-3.5 w-3.5" />
+                                  </button>
                                 )}
                                 {/* Approve action if pending */}
                                 {exp.is_legacy !== false && exp.status === 'รอดำเนินการ' && (

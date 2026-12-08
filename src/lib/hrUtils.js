@@ -1,0 +1,405 @@
+import { round2 } from './tax.js'
+
+export const LEAVE_TYPE_LABELS = {
+  sick: 'ลาป่วย',
+  personal: 'ลากิจ',
+  annual: 'ลาพักร้อน',
+}
+
+export const LEAVE_STATUS_META = {
+  pending: { label: 'รอหัวหน้าอนุมัติ', tone: 'amber' },
+  manager_approved: { label: 'หัวหน้าอนุมัติ (รอ HR)', tone: 'sky' },
+  approved: { label: 'อนุมัติแล้ว', tone: 'emerald' },
+  rejected: { label: 'ไม่อนุมัติ', tone: 'rose' },
+}
+
+export const DEFAULT_HR_DEPARTMENTS = [
+  { dept_code: 'ENG', dept_name: 'วิศวกรรมและโครงการ' },
+  { dept_code: 'ACC', dept_name: 'บัญชีและการเงิน' },
+  { dept_code: 'PUR', dept_name: 'จัดซื้อ' },
+  { dept_code: 'STR', dept_name: 'สโตร์และคลังสินค้า' },
+  { dept_code: 'SAL', dept_name: 'ขายและการตลาด' },
+  { dept_code: 'HR', dept_name: 'ทรัพยากรบุคคล' },
+  { dept_code: 'ADM', dept_name: 'ธุรการและบริหาร' },
+]
+
+export function getActiveEmployees(employees = []) {
+  return (employees || []).filter((e) => e.status !== 'inactive')
+}
+
+export function generateEmpCodeForDepartment(deptCode, existingEmployees = []) {
+  const cleanCode = String(deptCode || 'EMP')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '') || 'EMP'
+  const prefix = `EMP-${cleanCode}-`
+  let maxNum = 0
+  for (const emp of existingEmployees || []) {
+    const code = String(emp?.emp_code || '').toUpperCase()
+    if (code.startsWith(prefix)) {
+      const n = parseInt(code.slice(prefix.length), 10)
+      if (!Number.isNaN(n) && n > maxNum) maxNum = n
+    }
+  }
+  return `${prefix}${String(maxNum + 1).padStart(3, '0')}`
+}
+
+export function filterEmployees(employees = [], query = '', department = 'ALL') {
+  const q = String(query || '').trim().toLowerCase()
+  return (employees || []).filter((e) => {
+    if (department !== 'ALL' && e.department !== department) return false
+    if (!q) return true
+    return [e.emp_code, e.full_name, e.department, e.position, e.phone]
+      .filter(Boolean)
+      .some((v) => String(v).toLowerCase().includes(q))
+  })
+}
+
+export function calculateLeaveBalances(employee, leaves = [], year) {
+  const targetYear = String(year || new Date().getFullYear())
+  const quotas = {
+    sick: Number(employee?.sick_leave_quota ?? 30),
+    personal: Number(employee?.personal_leave_quota ?? 3),
+    annual: Number(employee?.annual_leave_quota ?? 6),
+  }
+
+  const used = { sick: 0, personal: 0, annual: 0 }
+  for (const lv of leaves || []) {
+    if (employee?.id && lv.emp_id !== employee.id) continue
+    if (lv.status !== 'approved') continue
+    if (lv.start_date && !String(lv.start_date).startsWith(targetYear)) continue
+    if (used[lv.leave_type] !== undefined) {
+      used[lv.leave_type] = round2(used[lv.leave_type] + Number(lv.days || 0))
+    }
+  }
+
+  return {
+    sick: { quota: quotas.sick, used: used.sick, remaining: Math.max(0, round2(quotas.sick - used.sick)) },
+    personal: { quota: quotas.personal, used: used.personal, remaining: Math.max(0, round2(quotas.personal - used.personal)) },
+    annual: { quota: quotas.annual, used: used.annual, remaining: Math.max(0, round2(quotas.annual - used.annual)) },
+  }
+}
+
+export function validateLeaveRequestQuota({ employee, leaves = [], leaveType, days, year }) {
+  const rawNum = Number(days)
+  const reqDays = Number.isFinite(rawNum) && rawNum > 0 ? Math.round(rawNum) : 0
+  if (!employee || !leaveType) {
+    return { valid: true, requestedDays: reqDays, remaining: null, quota: null, message: '' }
+  }
+  const balances = calculateLeaveBalances(employee, leaves, year)
+  const bal = balances[leaveType]
+  if (!bal) {
+    return { valid: true, requestedDays: reqDays, remaining: null, quota: null, message: '' }
+  }
+  if (reqDays === 0) {
+    return {
+      valid: true,
+      requestedDays: 0,
+      remaining: bal.remaining,
+      quota: bal.quota,
+      used: bal.used,
+      message: '',
+    }
+  }
+  const exceeded = reqDays > bal.remaining
+  return {
+    valid: !exceeded,
+    requestedDays: reqDays,
+    remaining: bal.remaining,
+    quota: bal.quota,
+    used: bal.used,
+    message: exceeded
+      ? `จำนวนวันลาเกินสิทธิ์คงเหลือ (${LEAVE_TYPE_LABELS[leaveType] || leaveType}: ขอลา ${reqDays} วัน แต่คงเหลือ ${bal.remaining} วัน)`
+      : '',
+  }
+}
+
+export function computeAttendanceStats(attendance = [], todayIso, monthPrefix) {
+  const today = todayIso || new Date().toISOString().slice(0, 10)
+  const month = monthPrefix || today.slice(0, 7)
+  let lateToday = 0
+  let lateMonth = 0
+  let absentMonth = 0
+  let otHoursMonth = 0
+  let presentToday = 0
+
+  for (const a of attendance || []) {
+    const wd = String(a.work_date || '')
+    const isToday = wd === today
+    const isMonth = wd.startsWith(month)
+
+    if (isToday) {
+      if (a.status === 'late') lateToday += 1
+      if (a.status === 'present' || a.status === 'late') presentToday += 1
+    }
+    if (isMonth) {
+      if (a.status === 'late') lateMonth += 1
+      if (a.status === 'absent') absentMonth += 1
+      otHoursMonth = round2(otHoursMonth + Number(a.ot_hours || 0))
+    }
+  }
+
+  return { presentToday, lateToday, lateMonth, absentMonth, otHoursMonth }
+}
+
+export function computeHrExecutiveKpis({
+  employees = [],
+  attendance = [],
+  leaves = [],
+  payrollHistory = [],
+  todayIso,
+  monthPrefix,
+}) {
+  const today = todayIso || new Date().toISOString().slice(0, 10)
+  const month = monthPrefix || today.slice(0, 7)
+  const year = today.slice(0, 4)
+
+  const activeEmployees = (employees || []).filter((e) => e.status !== 'inactive')
+  const monthlySalaryExpense = round2(
+    activeEmployees.reduce((s, e) => s + Number(e.salary || 0), 0)
+  )
+
+  const onLeaveTodayRows = (leaves || []).filter(
+    (l) => l.status === 'approved' && l.start_date <= today && l.end_date >= today
+  )
+  const onLeaveToday = onLeaveTodayRows.length
+  const onLeaveTodayNames = onLeaveTodayRows.map((l) => l.emp_name).filter(Boolean)
+
+  const pendingLeaveCount = (leaves || []).filter(
+    (l) => l.status === 'pending' || l.status === 'manager_approved'
+  ).length
+
+  const paidThisMonth = round2(
+    (payrollHistory || [])
+      .filter((p) => String(p.pay_date || '').startsWith(month) && p.status !== 'cancelled')
+      .reduce((s, p) => s + Number(p.net_pay ?? p.gross_pay ?? 0), 0)
+  )
+  const paidThisYear = round2(
+    (payrollHistory || [])
+      .filter((p) => String(p.pay_date || '').startsWith(year) && p.status !== 'cancelled')
+      .reduce((s, p) => s + Number(p.net_pay ?? p.gross_pay ?? 0), 0)
+  )
+
+  const otHoursYear = round2(
+    (attendance || [])
+      .filter((a) => String(a.work_date || '').startsWith(year))
+      .reduce((s, a) => s + Number(a.ot_hours || 0), 0)
+  )
+
+  const attStats = computeAttendanceStats(attendance, today, month)
+
+  return {
+    todayIso: today,
+    monthPrefix: month,
+    yearPrefix: year,
+    totalEmployees: activeEmployees.length,
+    monthlySalaryExpense,
+    paidThisMonth,
+    paidThisYear,
+    onLeaveToday,
+    onLeaveTodayNames,
+    pendingLeaveCount,
+    otHoursYear,
+    ...attStats,
+  }
+}
+
+export function buildPayrollBankCsvRows(payrollRows = [], employees = []) {
+  const empMap = new Map((employees || []).map((e) => [e.id, e]))
+  return (payrollRows || []).map((row) => {
+    const emp = empMap.get(row.emp_id) || {}
+    return {
+      รหัสรอบจ่าย: row.run_code || '',
+      รหัสพนักงาน: emp.emp_code || '',
+      ชื่อพนักงาน: row.emp_name || emp.full_name || '',
+      ธนาคาร: emp.bank_name || '-',
+      เลขที่บัญชี: emp.bank_account_no || '-',
+      วันที่จ่าย: row.pay_date || '',
+      ยอดโอนสุทธิ: round2(row.net_pay || 0),
+    }
+  })
+}
+
+const BLOCKING_LEAVE_STATUSES = new Set(['pending', 'manager_approved', 'approved'])
+
+/**
+ * ตรวจสอบว่าช่วงวันลาทับซ้อนกับคำขอลาเดิมที่รออนุมัติหรืออนุมัติแล้วหรือไม่
+ */
+export function findOverlappingLeave({
+  empId,
+  startDate,
+  endDate,
+  leaves = [],
+  excludeLeaveId = null,
+}) {
+  if (!empId || !startDate || !endDate) {
+    return { hasOverlap: false, conflict: null, message: '' }
+  }
+  const conflict = (leaves || []).find((l) => {
+    if (!l || l.emp_id !== empId) return false
+    if (excludeLeaveId && l.id === excludeLeaveId) return false
+    if (!BLOCKING_LEAVE_STATUSES.has(l.status)) return false
+    const lStart = String(l.start_date || '')
+    const lEnd = String(l.end_date || l.start_date || '')
+    if (!lStart || !lEnd) return false
+    return lStart <= endDate && lEnd >= startDate
+  })
+
+  if (!conflict) {
+    return { hasOverlap: false, conflict: null, message: '' }
+  }
+
+  const typeLabel = LEAVE_TYPE_LABELS[conflict.leave_type] || conflict.leave_type || 'ลา'
+  const statusLabel = LEAVE_STATUS_META[conflict.status]?.label || conflict.status
+  return {
+    hasOverlap: true,
+    conflict,
+    message: `มีรายการลาที่ทับซ้อนในช่วงวันที่นี้แล้ว (${conflict.start_date} ถึง ${conflict.end_date} · ${typeLabel} · ${statusLabel})`,
+  }
+}
+
+/**
+ * ตรวจสอบว่ามีพนักงานที่ถูกจ่ายเงินเดือนในงวดวันที่ทับซ้อนกันแล้วหรือไม่
+ */
+export function findDuplicatePayrollEmployees({
+  selectedEmployees = [],
+  payrollHistory = [],
+  payPeriodStart,
+  payPeriodEnd,
+}) {
+  if (!payPeriodStart || !payPeriodEnd || !selectedEmployees.length) {
+    return { hasDuplicates: false, duplicates: [], message: '' }
+  }
+
+  const activeEntries = (payrollHistory || []).filter((p) => p && p.status !== 'cancelled')
+  const duplicates = []
+
+  for (const emp of selectedEmployees) {
+    if (!emp?.id) continue
+    const match = activeEntries.find((p) => {
+      if (p.emp_id !== emp.id) return false
+      if (p.pay_period_start && p.pay_period_end) {
+        return p.pay_period_start <= payPeriodEnd && p.pay_period_end >= payPeriodStart
+      }
+      const payMonth = String(p.pay_date || '').slice(0, 7)
+      return payMonth && (payMonth === payPeriodStart.slice(0, 7) || payMonth === payPeriodEnd.slice(0, 7))
+    })
+    if (match) {
+      duplicates.push({
+        empId: emp.id,
+        empName: emp.full_name || match.emp_name || '',
+        runCode: match.run_code || '',
+        payPeriodStart: match.pay_period_start || '',
+        payPeriodEnd: match.pay_period_end || '',
+        status: match.status || '',
+      })
+    }
+  }
+
+  if (duplicates.length === 0) {
+    return { hasDuplicates: false, duplicates: [], message: '' }
+  }
+
+  const names = duplicates.map((d) => `${d.empName} (${d.runCode})`).join(', ')
+  return {
+    hasDuplicates: true,
+    duplicates,
+    message: `พบพนักงานที่บันทึกจ่ายเงินเดือนในงวดที่ทับซ้อนแล้ว: ${names}`,
+  }
+}
+
+const RELEASED_ASSET_STATUSES = new Set(['available', 'returned', 'disposed', 'retired'])
+
+/**
+ * ค้นหาทรัพย์สินบริษัทที่พนักงานยังถือครองอยู่ (ยังไม่ส่งคืน/จำหน่าย)
+ */
+export function findEmployeeHeldAssets(employee, assets = []) {
+  if (!employee) return []
+  const fullName = String(employee.full_name || '').trim().toLowerCase()
+  const empCode = String(employee.emp_code || '').trim().toLowerCase()
+  if (!fullName && !empCode) return []
+
+  return (assets || []).filter((ast) => {
+    if (!ast) return false
+    const status = String(ast.status || 'in_use').toLowerCase()
+    if (RELEASED_ASSET_STATUSES.has(status)) return false
+    const assigned = String(ast.assigned_to || '').trim().toLowerCase()
+    if (!assigned) return false
+    return (fullName && assigned === fullName) || (empCode && assigned === empCode) || (fullName && assigned.includes(fullName))
+  })
+}
+
+/**
+ * ค้นหาพนักงานที่พ้นสภาพ (inactive) แต่ยังมีทรัพย์สินบริษัทค้างส่งคืน
+ */
+export function findInactiveEmployeesWithHeldAssets(employees = [], assets = []) {
+  return (employees || [])
+    .filter((e) => e && e.status === 'inactive')
+    .map((employee) => ({
+      employee,
+      heldAssets: findEmployeeHeldAssets(employee, assets),
+    }))
+    .filter((item) => item.heldAssets.length > 0)
+}
+
+/**
+ * ตรวจสอบสถานะการลงเวลาเข้า-ออกงานของพนักงานในวันที่กำหนด
+ */
+export function getTodayAttendanceStatus(empId, attendance = [], todayIso) {
+  const today = todayIso || new Date().toISOString().slice(0, 10)
+  if (!empId) {
+    return { record: null, hasCheckedIn: false, hasCheckedOut: false, pendingCheckout: false }
+  }
+  const record = (attendance || []).find(
+    (a) => a && a.emp_id === empId && String(a.work_date || '') === today
+  ) || null
+
+  if (!record) {
+    return { record: null, hasCheckedIn: false, hasCheckedOut: false, pendingCheckout: false }
+  }
+
+  const hasCheckedIn = Boolean(record.check_in_at) || record.status === 'present' || record.status === 'late'
+  const hasCheckedOut = Boolean(record.check_out_at)
+  return {
+    record,
+    hasCheckedIn,
+    hasCheckedOut,
+    pendingCheckout: hasCheckedIn && !hasCheckedOut,
+  }
+}
+
+/**
+ * ค้นหารายการลงเวลาที่เข้างานแล้วแต่ยังไม่ได้ Check-out
+ */
+export function findPendingCheckouts(attendance = []) {
+  return (attendance || []).filter(
+    (a) => a && a.status !== 'absent' && Boolean(a.check_in_at) && !a.check_out_at
+  )
+}
+
+/**
+ * คำนวณยอดหักขาดงานอัตโนมัติจากบันทึก attendance ที่ status = 'absent' ในงวดเงินเดือน
+ */
+export function computeAbsentDeduction({
+  employee,
+  attendance = [],
+  payPeriodStart,
+  payPeriodEnd,
+  workingDaysPerMonth = 26,
+}) {
+  if (!employee?.id) return { absentDays: 0, dailyRate: 0, deductionAmount: 0 }
+  const salary = Number(employee.salary || 0)
+  const dailyRate = workingDaysPerMonth > 0 ? round2(salary / workingDaysPerMonth) : 0
+
+  const absentDays = (attendance || []).filter(
+    (a) =>
+      a &&
+      a.emp_id === employee.id &&
+      a.status === 'absent' &&
+      (!payPeriodStart || String(a.work_date || '') >= payPeriodStart) &&
+      (!payPeriodEnd || String(a.work_date || '') <= payPeriodEnd)
+  ).length
+
+  const deductionAmount = Math.min(salary, round2(absentDays * dailyRate))
+  return { absentDays, dailyRate, deductionAmount }
+}

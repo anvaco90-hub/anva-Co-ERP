@@ -1,0 +1,73 @@
+/**
+ * เงินเดือนพนักงาน: เก็บใน payroll_entries ของ HR เท่านั้น
+ * ไม่สร้าง expenses หรือ journal_entries (ฝ่ายบัญชีแยกรายการของตัวเอง)
+ */
+import { round2 } from './tax.js'
+import { supabase } from './supabase.js'
+
+/** ยอดก่อนหักและยอดโอนสุทธิของพนักงาน 1 คน */
+export function computePayrollTotals({
+  baseSalary = 0,
+  otAmount = 0,
+  diligenceBonus = 0,
+  commission = 0,
+  ssfEmployee = 0,
+  whtAmount = 0,
+}) {
+  const grossPay = round2(baseSalary + otAmount + diligenceBonus + commission)
+  const netPay = round2(grossPay - ssfEmployee - whtAmount)
+  return { grossPay, netPay }
+}
+
+const toRow = (e) => {
+  const otHours = e.otHours || 0
+  const otRate = e.otRate || 0
+  const { grossPay, netPay } = computePayrollTotals({ ...e, otAmount: round2(otHours * otRate) })
+  return {
+    run_code: e.runCode,
+    pay_period_start: e.payPeriodStart,
+    pay_period_end: e.payPeriodEnd,
+    pay_date: e.payDate,
+    emp_id: e.empId || null,
+    emp_name: e.empName || '',
+    department: e.department || '',
+    project_id: e.projectId || null,
+    base_salary: e.baseSalary,
+    ot_hours: otHours,
+    ot_rate: otRate,
+    diligence_bonus: e.diligenceBonus || 0,
+    commission: e.commission || 0,
+    ssf_employee: e.ssfEmployee || 0,
+    ssf_employer: e.ssfEmployer || 0,
+    wht_amount: e.whtAmount || 0,
+    gross_pay: grossPay,
+    net_pay: netPay,
+    status: 'paid',
+    notes: e.notes || '',
+  }
+}
+
+/** บันทึกทั้งรอบด้วย insert เดียว: เข้าครบทุกคนหรือไม่เข้าเลย */
+export async function savePayrollRun(entries, db = supabase) {
+  const { error } = await db.from('payroll_entries').insert(entries.map(toRow))
+  if (error) throw error
+}
+
+/**
+ * โหลดประวัติ payroll_entries ทั้งหมด (หรือเฉพาะโครงการ)
+ * @param {{ projectId?: string, limit?: number }} opts
+ * @returns {Promise<Array>}
+ */
+export async function fetchPayrollHistory({ projectId, limit = 100 } = {}) {
+  let q = supabase
+    .from('payroll_entries')
+    .select('*, projects(project_code, project_name)')
+    .order('pay_date', { ascending: false })
+    .limit(limit)
+
+  if (projectId) q = q.eq('project_id', projectId)
+
+  const { data, error } = await q
+  if (error) throw new Error(`fetchPayrollHistory failed: ${error.message}`)
+  return data || []
+}

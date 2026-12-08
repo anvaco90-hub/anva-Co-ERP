@@ -9,6 +9,7 @@ export const VIEW_TTL = 600 // 10 นาที
 export const ANY_ROLE = '*' // ทุก role ที่ active (get_my_role() ไม่ null)
 const IMAGES = ['image/jpeg', 'image/png', 'image/webp']
 const DOCS_AND_IMAGES = ['application/pdf', ...IMAGES]
+const HR = ['admin', 'management']
 
 // ★ แก้สิทธิ์ตรงนี้ที่เดียว ★
 // upload = ใครอัปโหลด/ลบไฟล์ได้, view = ใครเปิดดูได้ (ANY_ROLE หรือรายชื่อ role), types = ชนิดไฟล์ที่รับ
@@ -17,6 +18,12 @@ export const KINDS = {
   'delivery-notes': { upload: ['purchasing', 'store', 'admin'], view: ANY_ROLE, types: DOCS_AND_IMAGES },
   'payment-slips': { upload: ['accounting', 'admin', 'management'], view: ANY_ROLE, types: DOCS_AND_IMAGES },
   items: { upload: ['store', 'admin'], view: ANY_ROLE, types: IMAGES },
+  // HR files hold personal data: HR writers only
+  'hr-avatars': { upload: HR, view: HR, types: IMAGES },
+  'hr-docs': { upload: HR, view: HR, types: DOCS_AND_IMAGES },
+  'leave-attachments': { upload: HR, view: HR, types: DOCS_AND_IMAGES },
+  'attendance-photos': { upload: HR, view: HR, types: IMAGES },
+  'company-assets': { upload: ['accounting', ...HR], view: ['accounting', ...HR], types: IMAGES },
 }
 
 export const EXT_BY_TYPE = {
