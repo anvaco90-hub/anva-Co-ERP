@@ -6,7 +6,6 @@ import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
 import { formatIntQty, toIntQty } from '../../lib/store'
 import { buildIssuableStockLines } from '../../lib/quotationStockCheck'
-import { ensureStockIssueAccounting } from '../../lib/storeAccounting'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import SearchableItemSelect from '../../components/SearchableItemSelect'
@@ -271,7 +270,7 @@ export default function IssueForm() {
       : (targetType === 'customer' && projectId ? projectId : null)
 
     // เรียก confirm_stock_issue (ส่งคำขอรออนุมัติก่อนตัดสต็อกและลงต้นทุน)
-    const { data: rpcIssueId, error: rpcErr } = await supabase.rpc('confirm_stock_issue', {
+    const { error: rpcErr } = await supabase.rpc('confirm_stock_issue', {
       p_project_id: effectiveProjId,
       p_items: payload,
       p_notes: formattedNotes,
@@ -282,27 +281,9 @@ export default function IssueForm() {
     })
 
     if (rpcErr) {
-      const { data: fbIssueId, error: fallbackErr } = await supabase.rpc('confirm_stock_issue', {
-        p_project_id: effectiveProjId,
-        p_items: payload,
-        p_notes: formattedNotes,
-      })
-
-      if (fallbackErr) {
-        setBusy(false)
-        setError(fallbackErr.message || rpcErr.message)
-        return
-      }
-
-      // Fallback legacy mode (if Migration 064 hasn't been applied yet)
-      await ensureStockIssueAccounting({
-        issueId: fbIssueId || null,
-        projectId: effectiveProjId,
-        issueTarget: targetType,
-        lines: payload,
-        itemsMap: byId,
-        userId: profile?.id || null,
-      }).catch((accErr) => console.warn('ensureStockIssueAccounting notice:', accErr))
+      setBusy(false)
+      setError(rpcErr.message)
+      return
     }
 
     setBusy(false)

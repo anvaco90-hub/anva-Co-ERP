@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
-import { useAuth } from '../../context/AuthContext'
 import { baht } from '../../lib/projects'
 import { fmtDateTime, formatDateTimeParts } from '../../lib/purchasing'
 import { formatIntQty, toIntQty } from '../../lib/store'
-import { ensureStockAdjustmentAccounting } from '../../lib/storeAccounting'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import SearchableItemSelect from '../../components/SearchableItemSelect'
@@ -103,7 +101,6 @@ function parseAdjustReason(rawReason = '') {
 export default function AdjustStock() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { profile } = useAuth()
   const [items, setItems] = useState([])
   const [projects, setProjects] = useState([])
   const [history, setHistory] = useState([])
@@ -309,7 +306,7 @@ export default function AdjustStock() {
 
     const fullReason = `[${actionLabel}: ${selectedReason} | แหล่งที่มา: ${targetSummary}] จำนวน ${formatIntQty(qtyApplied)} ${item?.unit || ''} (เดิมมี ${formatIntQty(currentStoreQty)} รวมเป็น ${formatIntQty(calculatedTotal)}) ${notes.trim()}`.trim()
 
-    const { data: adjId, error: rpcErr } = await supabase.rpc('adjust_stock', {
+    const { error: rpcErr } = await supabase.rpc('adjust_stock', {
       p_item_id: itemId,
       p_source_project_id: targetType === 'project' && origin ? origin : null,
       p_new_qty: toIntQty(calculatedTotal),
@@ -321,18 +318,6 @@ export default function AdjustStock() {
       setBusy(false)
       return setError(rpcErr.message)
     }
-
-    await ensureStockAdjustmentAccounting({
-      adjId,
-      itemId,
-      sourceProjectId: targetType === 'project' && origin ? origin : null,
-      prevQty: currentStoreQty,
-      newQty: toIntQty(calculatedTotal),
-      unitCost: unitCostNum,
-      curAvgCost: fallbackAvg,
-      reason: fullReason,
-      userId: profile?.id || null,
-    }).catch((accErr) => console.warn('ensureStockAdjustmentAccounting notice:', accErr))
 
     setBusy(false)
     setDone(

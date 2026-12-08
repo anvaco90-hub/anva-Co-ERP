@@ -30,6 +30,18 @@ test('QT direct issue skips approval', async () => {
   assert.equal(client.calls[0].p_require_approval, false)
 })
 
+test('QT direct issue leaves stock lots and the journal to the RPC', async () => {
+  const client = fakeClient([{ data: 'iss-1' }])
+  const tables = []
+  const from = client.from
+  client.from = (table) => {
+    tables.push(table)
+    return from()
+  }
+  await run(client)
+  assert.deepEqual(tables, [])
+})
+
 test('QT direct issue retries without the flag only when the DB lacks it (before 079)', async () => {
   const client = fakeClient([{ error: { code: 'PGRST202', message: 'not found' } }, { data: 'iss-1' }])
   await run(client)

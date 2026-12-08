@@ -4,7 +4,6 @@ import { buildPurchaseItemsFromQuotation } from './purchasingPricing.js'
 import { getCustomerApprovalDisplay } from './salesFlowUtils.js'
 import { round2 } from './tax.js'
 import { supabase as defaultSupabase } from './supabase.js'
-import { ensureStockIssueAccounting } from './storeAccounting.js'
 
 /**
  * Determine whether purchasing can open PRs / withdraw Store stock for a quotation.
@@ -449,7 +448,6 @@ export async function executeQuotationDirectStockIssue({
   quotationItems = [],
   inventoryItems = [],
   alreadyIssuedQtyByItemId = new Map(),
-  actor = null,
   client = defaultSupabase,
 }) {
   if (!quotation?.id) throw new Error('ไม่พบข้อมูลใบเสนอราคา')
@@ -487,23 +485,6 @@ export async function executeQuotationDirectStockIssue({
   if (res.error?.code === 'PGRST202') res = await client.rpc('confirm_stock_issue', issueArgs)
   if (res.error) throw new Error(res.error.message)
   const createdIssueId = res.data || null
-
-  // Ensure GL Accounting
-  const byId = {}
-  for (const it of inventoryItems || []) {
-    if (it?.id) byId[it.id] = it
-  }
-  await ensureStockIssueAccounting(
-    {
-      issueId: createdIssueId,
-      projectId: quotation.project_id || null,
-      issueTarget: 'customer',
-      lines: payload,
-      itemsMap: byId,
-      userId: actor?.id || null,
-    },
-    client
-  ).catch((accErr) => console.warn('ensureStockIssueAccounting notice:', accErr))
 
   const totalQty = payload.reduce((sum, l) => sum + l.quantity, 0)
   return {
