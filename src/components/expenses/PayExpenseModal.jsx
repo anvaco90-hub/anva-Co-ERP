@@ -15,12 +15,12 @@ const METHODS = [
 ]
 
 /** One payment (PV) of an EXP not linked to a PO. `paidSoFar` / `whtPaidSoFar` follow the expenses_with_payment rule. */
-export default function PayExpenseModal({ expense, paidSoFar = 0, whtPaidSoFar = 0, onClose, onPaid }) {
+export default function PayExpenseModal({ expense, paidSoFar = 0, whtPaidSoFar = 0, initialMethod = 'transfer', onClose, onPaid }) {
   const total = Number(expense.total_amount) || 0
   const remaining = Math.max(0, r2(total - paidSoFar))
   const [payDate, setPayDate] = useState(localToday())
   const [amount, setAmount] = useState(String(remaining))
-  const [method, setMethod] = useState('transfer')
+  const [method, setMethod] = useState(initialMethod)
   const [accounts, setAccounts] = useState([])
   const [accountId, setAccountId] = useState('')
   const [reference, setReference] = useState('')

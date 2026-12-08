@@ -1,8 +1,8 @@
-import { toast } from '../../lib/toast'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { X, Eye, FileText } from 'lucide-react'
 import { supabase, fetchAll } from '../../lib/supabase'
+import { withPayState } from '../../lib/expensesApi'
 import { isCancelledStatus } from '../../lib/projectFinancials'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
@@ -27,7 +27,6 @@ export default function AccountingDashboard() {
   const navigate = useNavigate()
   const [paymentModalData, setPaymentModalData] = useState(null)
   const [selectedDetail, setSelectedDetail] = useState(null) // { type: 'expense' | 'ap' | 'retention' | 'fleet', data }
-  const [actionLoading, setActionLoading] = useState(null)
 
   // Dual-status filter for Expenses
   const [docFilterMode, setDocFilterMode] = useState('all') // 'all' | 'business' | 'accounting'
@@ -51,7 +50,7 @@ export default function AccountingDashboard() {
       setApList(apRes.data || [])
       setRetentionList(retRes.data || [])
       setFleetList(fltRes.data || [])
-      setExpensesList(expRes.data || [])
+      setExpensesList((await withPayState(expRes.data)).rows)
       setProjects(prjRes.data || [])
       setVendors(vndRes.data || [])
     } catch (err) {
@@ -64,30 +63,6 @@ export default function AccountingDashboard() {
   useEffect(() => {
     loadData()
   }, [])
-
-  // Quick Approve Expense (triggers auto JV & Tax records in PostgreSQL)
-  const handleApproveExpense = async (exp) => {
-    if (!requireWrite(profile?.role, 'accounting')) return
-    setActionLoading(exp.id)
-    try {
-      const { error } = await supabase
-        .from('expenses')
-        .update({
-          status: 'อนุมัติแล้ว',
-          accounting_status: 'อนุมัติแล้ว',
-          approved_at: new Date().toISOString(),
-        })
-        .eq('id', exp.id)
-
-      if (error) throw error
-      await loadData()
-    } catch (err) {
-      console.error('Error approving expense:', err)
-      toast(err.message || 'ไม่สามารถอนุมัติค่าใช้จ่ายได้')
-    } finally {
-      setActionLoading(null)
-    }
-  }
 
   // Filtered expenses based on dual-status filter
   const filteredExpenses = expensesList.filter((item) => {
@@ -399,42 +374,6 @@ export default function AccountingDashboard() {
                                     <Eye className="h-3.5 w-3.5" />
                                   </button>
                                 )}
-                                {/* Approve action if pending */}
-                                {exp.is_legacy !== false && exp.status === 'รอดำเนินการ' && (
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation()
-                                      handleApproveExpense(exp)
-                                    }}
-                                    disabled={actionLoading === exp.id}
-                                    className="px-2.5 py-1 bg-sky-600 text-white rounded-lg text-[11px] font-semibold hover:bg-sky-700 disabled:opacity-50 whitespace-nowrap cursor-pointer"
-                                  >
-                                    {actionLoading === exp.id ? '...' : 'อนุมัติ'}
-                                  </button>
-                                )}
-
-                                {/* Pay action if not paid */}
-                                {exp.is_legacy !== false && exp.status !== 'จ่ายเงินแล้ว' && exp.status !== 'ยกเลิก' && (
-                                  <button
-                                      onClick = {(e) => {
-                                  e.stopPropagation()
-                                    if (!requireWrite(profile?.role, 'accounting')) return
-                                    setPaymentModalData({
-                                  docId: exp.id,
-                                docNo: exp.expense_no,
-                                contactName: vendorName,
-                                totalAmount: exp.total_amount,
-                                alreadyPaid: 0,
-                                projectId: exp.project_id,
-                                projectName: exp.projects?.project_name || '',
-                                whtDeducted: exp.wht_amount || 0,
-                                    })
-                                  }}
-                                className="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-[11px] font-semibold hover:bg-emerald-700 shadow-2xs inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
-                                >
-                                จ่ายชำระ
-                              </button>
-                              )}
                             </div>
                           </td>
                         </tr>
@@ -623,7 +562,6 @@ export default function AccountingDashboard() {
           alreadyPaid={paymentModalData.alreadyPaid}
           projectId={paymentModalData.projectId}
           projectName={paymentModalData.projectName}
-          whtDeducted={paymentModalData.whtDeducted}
         />
       )}
 

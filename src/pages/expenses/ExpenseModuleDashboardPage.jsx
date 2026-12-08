@@ -6,6 +6,9 @@ import {
   computeExpensesAccountingSummary,
   buildExpensesAccountingCsvRows,
 } from '../../lib/expenseFormUtils'
+import { withPayState } from '../../lib/expensesApi'
+import { fetchUnifiedVendors } from '../../lib/contactsSync'
+import { localToday } from '../../lib/dates'
 import ExpenseDashboardSection from '../../components/dashboard/ExpenseDashboardSection'
 import {
   RefreshCw,
@@ -34,7 +37,7 @@ export default function ExpenseModuleDashboardPage() {
   const loadDashboard = useCallback(async () => {
     setLoading(true)
     try {
-      const [expRes, apRes, taxRes, prjRes] = await Promise.all([
+      const [expRes, apRes, taxRes, prjRes, vendors] = await Promise.all([
         fetchAll(() => supabase
           .from('expenses')
           .select('*, projects(project_name)')
@@ -52,8 +55,9 @@ export default function ExpenseModuleDashboardPage() {
           .from('projects')
           .select('id, project_code, project_name, customer_name')
           .order('project_code'),
+        fetchUnifiedVendors({ includeInactive: true }).catch(() => []),
       ])
-      setExpenses(expRes.data || [])
+      setExpenses((await withPayState(expRes.data, { vendors })).rows)
       setApList(apRes.data || [])
       setTaxRecords(taxRes.data || [])
       setProjects(prjRes.data || [])
@@ -85,7 +89,7 @@ export default function ExpenseModuleDashboardPage() {
 
   const handleExportAccountingCsv = () => {
     const rows = buildExpensesAccountingCsvRows(filteredExpenses)
-    exportToCSV(`Expense_Dashboard_Accounting_${new Date().toISOString().slice(0, 10)}`, rows)
+    exportToCSV(`Expense_Dashboard_Accounting_${localToday()}`, rows)
   }
 
   return (

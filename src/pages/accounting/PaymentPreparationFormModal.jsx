@@ -1,11 +1,11 @@
 import { useState, useEffect, useMemo } from 'react'
 import { vendorFormFields, buildEntityLookupMap } from '../../lib/contactsUtils'
+import { localToday } from '../../lib/dates'
 import { supabase } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
 import { uploadFile } from '../../lib/files'
 import { fetchPaymentAccounts } from '../../lib/accountRoles'
-import { payPaymentPreparation } from '../../lib/expensesApi'
-import { EXPENSE_ACCOUNTS } from './ExpenseFormModal'
+import { payPaymentPreparation, fetchChartAccounts } from '../../lib/expensesApi'
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
 import {
@@ -19,6 +19,7 @@ import {
   payeeConflict,
   UNKNOWN_PAYEE,
 } from '../../lib/paymentPrepUtils'
+import { pickExpenseAccounts } from '../../lib/expenseFormUtils'
 import { toast } from '../../lib/toast'
 import {
   FileText,
@@ -41,12 +42,12 @@ import {
   Receipt,
 } from 'lucide-react'
 
-const ACCOUNT_OPTIONS = [
+// offered only when the chart has the code
+const DEBT_ACCOUNT_OPTIONS = [
   { code: '2110-01', name: '2110-01 เจ้าหนี้การค้า / ชำระหนี้ค้างจ่าย' },
   { code: '2160-01', name: '2160-01 ค่าใช้จ่ายค้างจ่าย / คืนเงินทดรอง' },
   { code: '2210-01', name: '2210-01 เงินกู้ยืมระยะสั้น / ชำระคืนหนี้เงินกู้' },
   { code: '3110-01', name: '3110-01 จ่ายคืนเงินทุน / เงินปันผล' },
-  ...EXPENSE_ACCOUNTS.map((a) => ({ code: a.code, name: `${a.code} ${a.name}` })),
 ]
 
 const WHT_RATE_OPTIONS = [1, 2, 3, 5, 10, 15]
@@ -69,7 +70,7 @@ export default function PaymentPreparationFormModal({
   vendors = [],
   unpaidExpenses = [],
 }) {
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localToday()
 
   // Document Identity & Dates
   const [payNo, setPayNo] = useState(() => generatePayDocNo(today))
@@ -94,6 +95,19 @@ export default function PaymentPreparationFormModal({
 
   // Line Items (Default 1 row)
   const [items, setItems] = useState(() => [createEmptyRow()])
+  const [accountOptions, setAccountOptions] = useState([])
+
+  useEffect(() => {
+    fetchChartAccounts()
+      .then((rows) => {
+        const codes = new Set(rows.map((a) => a.account_code))
+        setAccountOptions([
+          ...DEBT_ACCOUNT_OPTIONS.filter((a) => codes.has(a.code)),
+          ...pickExpenseAccounts(rows).map((a) => ({ code: a.code, name: `${a.code} ${a.name}` })),
+        ])
+      })
+      .catch((err) => toast(`โหลดผังบัญชีไม่สำเร็จ: ${err.message}`, 'error'))
+  }, [])
   const [showExpPicker, setShowExpPicker] = useState(false)
   const [selectedExpIds, setSelectedExpIds] = useState([])
 
@@ -894,7 +908,7 @@ export default function PaymentPreparationFormModal({
                             size="sm"
                             value={row.account_code}
                             onChange={(val) => handleRowChange(row.id, 'account_code', val)}
-                            options={ACCOUNT_OPTIONS.map((acc) => ({
+                            options={accountOptions.map((acc) => ({
                               value: acc.code,
                               label: acc.name,
                             }))}

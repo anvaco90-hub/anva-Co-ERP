@@ -2,6 +2,9 @@ import { escHtml } from '../../lib/printElement'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useOutletContext, useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { withPayState, fetchChartAccounts } from '../../lib/expensesApi'
+import { pickExpenseAccounts } from '../../lib/expenseFormUtils'
+import { toast } from '../../lib/toast'
 import { isCancelledStatus } from '../../lib/projectFinancials'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
@@ -16,7 +19,6 @@ import {
   addInternalCategoryDb,
   removeInternalCategoryDb,
   matchInternalCategoryKey,
-  EXPENSE_ACCOUNTS,
 } from '../../lib/internalExpenseCategories'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import Pagination from '../../components/Pagination'
@@ -81,6 +83,13 @@ export default function InternalExpensesPage() {
   const [showCategoryModal, setShowCategoryModal] = useState(false)
   const [newCategoryName, setNewCategoryName] = useState('')
   const [newCategoryAccount, setNewCategoryAccount] = useState('5270-01')
+  const [accounts, setAccounts] = useState([])
+
+  useEffect(() => {
+    fetchChartAccounts()
+      .then((rows) => setAccounts(pickExpenseAccounts(rows)))
+      .catch((err) => toast(`โหลดผังบัญชีไม่สำเร็จ: ${err.message}`, 'error'))
+  }, [])
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -101,7 +110,7 @@ export default function InternalExpensesPage() {
 
       if (expRes.error) throw expRes.error
       const vendorMap = new Map((venRes.data || []).map((v) => [v.id, v]))
-      const enriched = (expRes.data || []).map((e) => ({
+      const enriched = (await withPayState(expRes.data)).rows.map((e) => ({
         ...e,
         categoryKey: matchInternalCategoryKey(e, latestCats),
         vendorName:
@@ -658,7 +667,7 @@ export default function InternalExpensesPage() {
                 <SearchableSelect
                   value={newCategoryAccount}
                   onChange={(val) => setNewCategoryAccount(val)}
-                  options={EXPENSE_ACCOUNTS.map((acc) => ({
+                  options={accounts.map((acc) => ({
                     value: acc.code,
                     label: acc.name,
                     badge: acc.code,

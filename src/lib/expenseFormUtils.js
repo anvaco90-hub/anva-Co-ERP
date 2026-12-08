@@ -290,7 +290,7 @@ export function deriveExpenseRow(row, { payStatus, payments = [], vendors = [] }
   const slip = live.find((p) => p.payment_stage === 'advance_reimburse' && p.slip_keys?.[0])
   const out = {
     ...row,
-    vendors: vendor ? { vendor_name: vendor.vendor_name } : null,
+    vendors: vendor ? { vendor_name: vendor.vendor_name } : row.vendors || null,
     reimbursement_slip_url: slip?.slip_keys[0] || row.reimbursement_slip_url || null,
   }
   if (row.is_legacy !== false) {
@@ -298,7 +298,7 @@ export function deriveExpenseRow(row, { payStatus, payments = [], vendors = [] }
     return out
   }
 
-  if (row.status === 'รอดำเนินการ') {
+  if (row.status === 'รอดำเนินการ' || row.status === 'รอชำระเงิน') {
     if (row.reimbursement_status === 'รอคืนเงินสำรองจ่าย') out.status = 'รอคืนเงินสำรองจ่าย'
     else if (payStatus === 'ชำระเงินแล้ว') out.status = 'จ่ายเงินแล้ว'
   }
@@ -324,11 +324,29 @@ export function deriveExpenseRow(row, { payStatus, payments = [], vendors = [] }
 // these own a journal or a PO: status changes only through the RPCs
 export const isRpcDoc = (row) => row.is_legacy === false && Boolean(row.journal_entry_id || row.po_id)
 
+// all five statuses; `hint` set = greyed out, with the reason
 export function expenseStatusOptionsFor(row, payStatus) {
-  if (!isRpcDoc(row)) return EXPENSE_STATUS_OPTIONS
-  if (row.status === 'ยกเลิก') return []
-  const canPay = !row.po_id && payStatus !== 'ชำระเงินแล้ว'
-  return EXPENSE_STATUS_OPTIONS.filter((o) => o.value === 'ยกเลิก' || (canPay && o.value === 'จ่ายเงินแล้ว'))
+  if (!isRpcDoc(row) || row.status === 'ยกเลิก') return [] // old-style docs are view-only
+  const paid = payStatus === 'ชำระเงินแล้ว' || payStatus === 'ชำระบางส่วน'
+  const full = payStatus === 'ชำระเงินแล้ว'
+  const owed = row.reimbursement_status === 'รอคืนเงินสำรองจ่าย'
+  const repaid = row.reimbursement_status === 'คืนเงินแล้ว'
+  const hintFor = {
+    'รอดำเนินการ': row.po_id && paid && 'ย้อนการจ่ายผ่าน PO',
+    'รอชำระเงิน': row.po_id && paid && 'ย้อนการจ่ายผ่าน PO',
+    'รอคืนเงินสำรองจ่าย': row.po_id ? 'จ่ายเงินผ่าน PO' : full && !owed && !repaid && 'ย้อนการจ่ายก่อน',
+    'จ่ายเงินแล้ว': row.po_id && 'จ่ายเงินผ่าน PO',
+  }
+  return EXPENSE_STATUS_OPTIONS.map((o) => ({ ...o, hint: hintFor[o.value] || '' }))
+}
+
+// what picking `target` in the status menu does
+export function expenseStatusAction(row, payStatus, target) {
+  const paid = payStatus === 'ชำระเงินแล้ว' || payStatus === 'ชำระบางส่วน'
+  if (target === 'จ่ายเงินแล้ว') return row.reimbursement_status === 'รอคืนเงินสำรองจ่าย' ? 'reimburse' : 'pay'
+  if (target === 'รอคืนเงินสำรองจ่าย') return row.reimbursement_status === 'คืนเงินแล้ว' ? 'revert' : 'advance'
+  if (paid && !row.po_id) return 'revert' // cancels payments, so it needs a reason
+  return target === 'ยกเลิก' ? 'cancel' : 'label'
 }
 
 const isRealDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v)
@@ -364,3 +382,20 @@ export function parseBillCsv(text) {
     }
   })
 }
+
+// accounts create_expense accepts: active expense accounts, plus fixed assets (15xx, not accumulated depreciation)
+export function pickExpenseAccounts(rows = []) {
+  return rows
+    .filter((a) => {
+      const type = String(a.account_type || '')
+      const category = a.account_category ?? type.charAt(0).toUpperCase() + type.slice(1).toLowerCase()
+      if (!a.is_active) return false
+      if (category === 'Expense') return true
+      return category === 'Asset' && a.account_code.startsWith('15') && a.account_code !== '1590-01'
+    })
+    .map((a) => ({ code: a.account_code, name: a.account_name_th }))
+}
+
+// a category may point at an account the chart does not have: book it as other expense
+export const resolveExpenseAccount = (code, accounts) =>
+  accounts.some((a) => a.code === code) ? code : '5270-01'

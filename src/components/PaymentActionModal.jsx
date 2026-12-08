@@ -3,6 +3,7 @@ import {
   AlertTriangle, CheckCircle2, Paperclip, Upload, FileText,
   Percent, DollarSign, Building2, CreditCard, X, ArrowRight
 } from 'lucide-react'
+import { localToday } from '../lib/dates'
 import { supabase } from '../lib/supabase'
 import { baht } from '../lib/projects'
 import { uploadFile } from '../lib/files'
@@ -123,7 +124,7 @@ function PaymentActionModalInner({
   }
 
   const [payAmount, setPayAmount] = useState(() => getInitialAmount(defaultStage))
-  const [payDate, setPayDate] = useState(new Date().toISOString().slice(0, 10))
+  const [payDate, setPayDate] = useState(localToday())
 
   // ฟังก์ชันคำนวณมัดจำแบบ Real-time
   const handleDepositPercentChange = (pct) => {
@@ -165,7 +166,7 @@ function PaymentActionModalInner({
   // ฟิลด์กรณีเช็ค (Cheque)
   const [chequeNo, setChequeNo] = useState('')
   const [chequeBank, setChequeBank] = useState('1110-02')
-  const [chequeDate, setChequeDate] = useState(new Date().toISOString().slice(0, 10))
+  const [chequeDate, setChequeDate] = useState(localToday())
   const [chequePayeeName, setChequePayeeName] = useState(contactName || '')
   const [chequeAttachmentNote, setChequeAttachmentNote] = useState('')
 
@@ -376,7 +377,7 @@ function PaymentActionModalInner({
     setError('')
 
     try {
-      const todayStr = payDate || new Date().toISOString().slice(0, 10)
+      const todayStr = payDate || localToday()
       const dateCompact = todayStr.replace(/-/g, '').slice(0, 6)
       const randomSuffix = Math.floor(1000 + Math.random() * 9000)
       let voucherNo = `RC${dateCompact}${randomSuffix}`
@@ -764,14 +765,6 @@ function PaymentActionModalInner({
         } catch (apErr) {
           console.warn('AP update notice:', apErr)
         }
-      } else if (docType === 'EXP') {
-        await supabase
-          .from('expenses')
-          .update({
-            status: remainingAfter <= 0.05 ? 'จ่ายเงินแล้ว' : 'อนุมัติแล้ว',
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', docId)
       } else if (docType === 'INV' || docType === 'quotation') {
         // อัปเดตยอดรับชำระใน sales_invoices ก่อน (ค้นจาก docId หรือ quotation_id)
         let invRow = null

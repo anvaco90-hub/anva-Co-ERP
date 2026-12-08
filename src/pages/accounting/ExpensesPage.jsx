@@ -2,7 +2,7 @@ import { toast } from '../../lib/toast'
 import { escHtml } from '../../lib/printElement'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom'
-import { supabase, fetchAll } from '../../lib/supabase'
+import { supabase } from '../../lib/supabase'
 import { isCancelledStatus } from '../../lib/projectFinancials'
 import { localToday } from '../../lib/dates'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
@@ -18,7 +18,7 @@ import {
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import PayExpenseModal from '../../components/expenses/PayExpenseModal'
 import { ReasonDialog } from '../expenses/ExpenseDetailPage'
-import { cancelExpense, createExpense } from '../../lib/expensesApi'
+import { cancelExpense, createExpense, setExpenseStatus, withPayState } from '../../lib/expensesApi'
 import Pagination from '../../components/Pagination'
 import SearchableSelect from '../../components/SearchableSelect'
 import {
@@ -51,13 +51,12 @@ import {
   XCircle,
 } from 'lucide-react'
 import {
-  EXPENSE_STATUS_OPTIONS,
   expenseStatusOptionsFor,
+  expenseStatusAction,
   isRpcDoc,
   computeExpensesAccountingSummary,
   buildExpensesAccountingCsvRows,
   parseBillCsv,
-  deriveExpenseRow,
 } from '../../lib/expenseFormUtils'
 import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
@@ -114,7 +113,8 @@ export default function ExpensesPage() {
   const [expenses, setExpenses] = useState([])
   const [payStatusById, setPayStatusById] = useState({})
   const [paidById, setPaidById] = useState({})
-  const [payTarget, setPayTarget] = useState(null) // { row, whtPaid }
+  const [payTarget, setPayTarget] = useState(null) // { row, whtPaid, method }
+  const [revertTarget, setRevertTarget] = useState(null) // { row, status }
   const [projects, setProjects] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -145,8 +145,6 @@ export default function ExpensesPage() {
   // Modals & Bulk Actions
   const [selectedExpenseDetail, setSelectedExpenseDetail] = useState(null)
   const [selectedIds, setSelectedIds] = useState([])
-  const [bulkStatus, setBulkStatus] = useState('จ่ายเงินแล้ว')
-  const [bulkBusy, setBulkBusy] = useState(false)
   const [cancelTargets, setCancelTargets] = useState(null)
   const [showImportModal, setShowImportModal] = useState(false)
   const [importCsvText, setImportCsvText] = useState('')
@@ -163,7 +161,7 @@ export default function ExpensesPage() {
     setLoading(true)
     setError('')
     try {
-      const [expRes, projRes, vendors, payRes, txRes] = await Promise.all([
+      const [expRes, projRes, vendors] = await Promise.all([
         supabase
           .from('expenses')
           .select('*, projects(id, project_code, project_name)')
@@ -172,26 +170,14 @@ export default function ExpensesPage() {
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
         // includeInactive: an old document must still show its vendor
         fetchUnifiedVendors({ includeInactive: true }).catch(() => []),
-        // view from 058; missing before that migration, then every row is legacy and status alone is enough
-        supabase.from('expenses_with_payment').select('id, pay_status, paid_amount'),
-        fetchAll(() => supabase
-          .from('payment_transactions')
-          .select('document_type, document_id, payment_stage, payment_method, company_bank_account, amount_paid, status, slip_keys')),
       ])
 
       if (expRes.error) throw expRes.error
-      const payStatus = Object.fromEntries((payRes.data || []).map((r) => [r.id, r.pay_status]))
-      const txByDoc = {}
-      for (const t of txRes.data || []) (txByDoc[t.document_id] ||= []).push(t)
-      setExpenses((expRes.data || []).map((e) => deriveExpenseRow(e, {
-        payStatus: payStatus[e.id],
-        // a PO-linked EXP is paid through its PO
-        payments: txRes.error ? null : [...(txByDoc[e.id] || []), ...(e.po_id ? txByDoc[e.po_id] || [] : [])],
-        vendors,
-      })))
+      const state = await withPayState(expRes.data, { vendors })
+      setExpenses(state.rows)
       setProjects(projRes.data || [])
-      setPayStatusById(payStatus)
-      setPaidById(Object.fromEntries((payRes.data || []).map((r) => [r.id, Number(r.paid_amount) || 0])))
+      setPayStatusById(state.payStatusById)
+      setPaidById(state.paidById)
     } catch (err) {
       console.error('Failed to load expenses:', err)
       setError('ไม่สามารถโหลดข้อมูลค่าใช้จ่ายได้')
@@ -237,27 +223,20 @@ export default function ExpensesPage() {
     setReimbursing(true)
     try {
       const exp = reimburseTarget
-      const legacy = exp.is_legacy !== false // column missing before 058 = every row is legacy
-      // New EXP (pay_expense, 059) credited the advance to role employee_advance_payable for the net of its
-      // employee_advance payments; legacy EXP booked total - WHT to 2160-01.
-      let liabilityCode = '2160-01'
-      let netPay = Number(exp.total_amount) - Number(exp.wht_amount || 0)
-      if (!legacy) {
-        liabilityCode = (await getRoleCodes()).employee_advance_payable
-        if (!liabilityCode) throw new Error('ยังไม่ได้ผูกบัญชี "เงินสำรองจ่ายค้างคืนพนักงาน" (employee_advance_payable) ในหน้าตั้งค่าบัญชี')
-        const { data: advPays, error: advErr } = await supabase
-          .from('payment_transactions')
-          .select('amount_paid, status')
-          .eq('document_type', 'EXP')
-          .eq('document_id', exp.id)
-          .eq('payment_method', 'employee_advance')
-        if (advErr) throw advErr
-        netPay = (advPays || [])
-          .filter((p) => (p.status || 'active') !== 'cancelled')
-          .reduce((s, p) => s + Number(p.amount_paid || 0), 0)
-        netPay = Math.round(netPay * 100) / 100
-        if (!(netPay > 0)) throw new Error('ไม่พบรายการพนักงานสำรองจ่ายที่ยังไม่ยกเลิกของ EXP นี้')
-      }
+      // pay_expense (059) credited the advance to role employee_advance_payable for the net of its employee_advance payments
+      const liabilityCode = (await getRoleCodes()).employee_advance_payable
+      if (!liabilityCode) throw new Error('ยังไม่ได้ผูกบัญชี "เงินสำรองจ่ายค้างคืนพนักงาน" (employee_advance_payable) ในหน้าตั้งค่าบัญชี')
+      const { data: advPays, error: advErr } = await supabase
+        .from('payment_transactions')
+        .select('amount_paid, status')
+        .eq('document_type', 'EXP')
+        .eq('document_id', exp.id)
+        .eq('payment_method', 'employee_advance')
+      if (advErr) throw advErr
+      const netPay = Math.round((advPays || [])
+        .filter((p) => (p.status || 'active') !== 'cancelled')
+        .reduce((s, p) => s + Number(p.amount_paid || 0), 0) * 100) / 100
+      if (!(netPay > 0)) throw new Error('ไม่พบรายการพนักงานสำรองจ่ายที่ยังไม่ยกเลิกของ EXP นี้')
       const dateStr = reimburseDate || localToday()
       const dateCompact = dateStr.replace(/-/g, '').slice(0, 6)
       const pvNo = `PV-REIMB${dateCompact}${Math.floor(1000 + Math.random() * 9000)}`
@@ -269,7 +248,7 @@ export default function ExpensesPage() {
         uploadedSlipUrl = (await uploadFile(reimburseFile, 'delivery-notes')).r2Key
       }
 
-      // 1. สร้างสมุดรายวันตัดเงินคืนพนักงาน: Dr. เงินสำรองจ่ายค้างคืน (legacy 2160-01 / ใหม่ employee_advance_payable) / Cr. บัญชีบริษัท
+      // 1. สร้างสมุดรายวันตัดเงินคืนพนักงาน: Dr. เงินสำรองจ่ายค้างคืน (employee_advance_payable) / Cr. บัญชีบริษัท
       const { data: coaRows } = await supabase
         .from('chart_of_accounts')
         .select('id, account_code')
@@ -326,8 +305,8 @@ export default function ExpensesPage() {
       // 2. บันทึกลง payment_transactions (self-healing: drop columns this DB does not have, like PaymentActionModal)
       const ptPayload = {
         transaction_no: pvNo,
-        // new EXP: expenses_with_payment sums every EXP-typed row as paid, and pay_expense already counted this advance
-        document_type: legacy ? 'EXP' : 'AP',
+        // not 'EXP': expenses_with_payment sums every EXP-typed row as paid, and pay_expense already counted this advance
+        document_type: 'AP',
         document_id: exp.id,
         document_no: exp.expense_no,
         project_id: exp.project_id || null,
@@ -358,8 +337,7 @@ export default function ExpensesPage() {
 
       // 3. อัปเดตสถานะ expenses แบบ Self-healing
       let expUpdatePayload = {
-        // new EXP: status/accounting_status belong to the EXP's own JV and payments, leave them alone
-        ...(legacy ? { status: 'จ่ายเงินแล้ว', accounting_status: 'อนุมัติแล้ว' } : {}),
+        // status/accounting_status belong to the EXP's own JV and payments, leave them alone
         reimbursement_status: 'คืนเงินแล้ว',
         reimbursement_date: dateStr,
         updated_at: new Date().toISOString(),
@@ -617,7 +595,7 @@ export default function ExpensesPage() {
   }, [filteredExpenses, currentPage, pageSize])
 
   // Inline Status Change (Dropdown ในตาราง)
-  const openPay = async (row) => {
+  const openPay = async (row, method = 'transfer') => {
     const { data: pays, error: payErr } = await supabase
       .from('payment_transactions')
       .select('wht_amount')
@@ -626,7 +604,7 @@ export default function ExpensesPage() {
       .or('status.is.null,status.neq.cancelled')
     if (payErr) return toast(payErr.message)
     if (!requireWrite(profile?.role, 'accounting')) return
-    setPayTarget({ row, whtPaid: (pays || []).reduce((t, x) => t + (Number(x.wht_amount) || 0), 0) })
+    setPayTarget({ row, method, whtPaid: (pays || []).reduce((t, x) => t + (Number(x.wht_amount) || 0), 0) })
   }
 
   // one reason for all; a doc the RPC refuses (e.g. still has payments) is reported and the rest go through
@@ -634,15 +612,7 @@ export default function ExpensesPage() {
     const failed = []
     for (const row of cancelTargets) {
       try {
-        if (isRpcDoc(row)) {
-          await cancelExpense(row.id, reason)
-        } else {
-          const { error: upErr } = await supabase
-            .from('expenses')
-            .update({ status: 'ยกเลิก', accounting_status: 'ยกเลิก', updated_at: new Date().toISOString() })
-            .eq('id', row.id)
-          if (upErr) throw upErr
-        }
+        await cancelExpense(row.id, reason)
       } catch (err) {
         failed.push(`${row.expense_no}: ${err.message}`)
       }
@@ -654,21 +624,23 @@ export default function ExpensesPage() {
   }
 
   const handleInlineStatusChange = async (row, newStatus) => {
-    if (!requireWrite(profile?.role, newStatus === 'ยกเลิก' ? 'expenses' : 'accounting')) return
-    if (isRpcDoc(row)) {
-      if (newStatus === 'ยกเลิก') setCancelTargets([row])
-      else if (newStatus === 'จ่ายเงินแล้ว') await openPay(row)
-      return
+    const action = expenseStatusAction(row, payStatusById[row.id], newStatus)
+    if (!requireWrite(profile?.role, action === 'cancel' ? 'expenses' : 'accounting')) return
+    if (action === 'cancel') setCancelTargets([row])
+    else if (action === 'pay') await openPay(row)
+    else if (action === 'advance') await openPay(row, 'employee_advance')
+    else if (action === 'reimburse') {
+      if (!requireWrite(profile?.role, 'accounting')) return
+      setReimburseTarget(row)
     }
-    const accStatus = newStatus === 'จ่ายเงินแล้ว' ? 'อนุมัติแล้ว' : newStatus === 'ยกเลิก' ? 'ยกเลิก' : 'รอดำเนินการ'
-    const { error: upErr } = await supabase
-      .from('expenses')
-      .update({ status: newStatus, accounting_status: accStatus, updated_at: new Date().toISOString() })
-      .eq('id', row.id)
-    if (!upErr) {
-      setExpenses((prev) =>
-        prev.map((e) => (e.id === row.id ? { ...e, status: newStatus, accounting_status: accStatus } : e))
-      )
+    else if (action === 'revert') setRevertTarget({ row, status: newStatus })
+    else {
+      try {
+        await setExpenseStatus(row.id, newStatus)
+        await loadData()
+      } catch (err) {
+        toast(err.message, 'error')
+      }
     }
   }
 
@@ -687,33 +659,11 @@ export default function ExpensesPage() {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
   }
 
-  const handleBulkStatusUpdate = async () => {
-    if (!requireWrite(profile?.role, 'accounting')) return
-    if (selectedIds.length === 0) return
-    if (bulkStatus === 'ยกเลิก') return handleBulkCancel()
-    const ids = expenses.filter((r) => selectedIds.includes(r.id) && !isRpcDoc(r)).map((r) => r.id)
-    const skipped = selectedIds.length - ids.length
-    if (skipped) toast(`ข้าม ${skipped} รายการที่ลงบัญชีผ่านระบบ ให้จ่ายเงินหรือยกเลิกทีละใบ`)
-    if (ids.length === 0) return
-    setBulkBusy(true)
-    try {
-      const accStatus = bulkStatus === 'จ่ายเงินแล้ว' ? 'อนุมัติแล้ว' : 'รอดำเนินการ'
-      const { error: upErr } = await supabase
-        .from('expenses')
-        .update({ status: bulkStatus, accounting_status: accStatus, updated_at: new Date().toISOString() })
-        .in('id', ids)
-      if (upErr) return toast(upErr.message)
-      setSelectedIds([])
-      await loadData()
-    } finally {
-      setBulkBusy(false)
-    }
-  }
-
   const handleBulkCancel = async () => {
     if (!requireWrite(profile?.role, 'expenses')) return
-    const targets = expenses.filter((r) => selectedIds.includes(r.id) && r.status !== 'ยกเลิก')
+    const targets = expenses.filter((r) => selectedIds.includes(r.id) && isRpcDoc(r) && r.status !== 'ยกเลิก')
     if (targets.length) setCancelTargets(targets)
+    else toast('ไม่มีรายการที่ยกเลิกได้')
   }
 
   // Import Bills & Receipts (CSV)
@@ -1240,26 +1190,8 @@ export default function ExpensesPage() {
             เลือกอยู่ {selectedIds.length} รายการ
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={bulkStatus}
-              onChange={(e) => setBulkStatus(e.target.value)}
-              className="rounded-lg border border-sky-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700"
-            >
-              {EXPENSE_STATUS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
             <button
               type="button"
-              disabled={bulkBusy}
-              onClick={handleBulkStatusUpdate}
-              className="rounded-lg bg-sky-700 hover:bg-sky-800 text-white px-3 py-1 font-semibold cursor-pointer disabled:opacity-50"
-            >
-              เปลี่ยนสถานะทั้งหมด
-            </button>
-            <button
-              type="button"
-              disabled={bulkBusy}
               onClick={handleBulkCancel}
               className="rounded-lg border border-rose-300 bg-white hover:bg-rose-50 text-rose-700 px-3 py-1 font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
             >
@@ -1311,7 +1243,7 @@ export default function ExpensesPage() {
               </tr>
             ) : (
               paginatedExpenses.map((row) => {
-                const isReimbursable = !isCancelledStatus(row.status) && (row.status === 'รอคืนเงินสำรองจ่าย' || row.reimbursement_status === 'รอคืนเงินสำรองจ่าย')
+                const isReimbursable = row.is_legacy === false && !isCancelledStatus(row.status) && (row.status === 'รอคืนเงินสำรองจ่าย' || row.reimbursement_status === 'รอคืนเงินสำรองจ่าย')
                 const isAdvance = row.payment_source === 'advance_payment'
                 const netAmount = Number(row.total_amount) - Number(row.wht_amount || 0)
                 const attachCount =
@@ -1322,6 +1254,7 @@ export default function ExpensesPage() {
                 const currentStatus = row.status || 'รอดำเนินการ'
                 const statusMeta = EXPENSE_BUSINESS_STATUS_META[currentStatus] || EXPENSE_BUSINESS_STATUS_META['รอดำเนินการ']
                 const StatusIcon = statusMeta.Icon
+                const statusOptions = expenseStatusOptionsFor(row, payStatusById[row.id])
 
                 return (
                   <tr
@@ -1414,19 +1347,20 @@ export default function ExpensesPage() {
                       <div className="relative inline-block">
                         <button
                           type="button"
+                          disabled={!statusOptions.length}
                           onClick={(e) => {
                             e.stopPropagation()
                             setOpenStatusRowId((prev) => (prev === row.id ? null : row.id))
                           }}
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold border transition cursor-pointer ${statusMeta.pillCls}`}
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold border transition cursor-pointer disabled:cursor-default ${statusMeta.pillCls}`}
                         >
                           <StatusIcon className="h-3.5 w-3.5 shrink-0" />
                           <span>{currentStatus}</span>
-                          <ChevronDown className="h-3 w-3 opacity-70" />
+                          {statusOptions.length > 0 && <ChevronDown className="h-3 w-3 opacity-70" />}
                         </button>
                         {openStatusRowId === row.id && (
                           <div className="absolute left-0 mt-1.5 min-w-[220px] w-max rounded-xl border border-slate-200 bg-white shadow-xl z-40 py-1 divide-y divide-slate-100 text-left">
-                            {expenseStatusOptionsFor(row, payStatusById[row.id]).map((opt) => {
+                            {statusOptions.map((opt) => {
                               const optMeta = EXPENSE_BUSINESS_STATUS_META[opt.value] || EXPENSE_BUSINESS_STATUS_META['รอดำเนินการ']
                               const OptIcon = optMeta.Icon
                               const isSelected = currentStatus === opt.value
@@ -1434,11 +1368,13 @@ export default function ExpensesPage() {
                                 <button
                                   key={opt.value}
                                   type="button"
+                                  disabled={Boolean(opt.hint)}
+                                  title={opt.hint || undefined}
                                   onClick={() => {
                                     setOpenStatusRowId(null)
                                     if (!isSelected) handleInlineStatusChange(row, opt.value)
                                   }}
-                                  className={`w-full px-3.5 py-2 text-xs font-semibold whitespace-nowrap flex items-center justify-between gap-4 transition cursor-pointer ${optMeta.menuItemCls} ${
+                                  className={`w-full px-3.5 py-2 text-xs font-semibold whitespace-nowrap flex items-center justify-between gap-4 transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${optMeta.menuItemCls} ${
                                     isSelected ? 'bg-slate-50/90' : ''
                                   }`}
                                 >
@@ -1503,23 +1439,19 @@ export default function ExpensesPage() {
                             <FileText className="h-3.5 w-3.5" />
                           </Link>
                         )}
-                        <button
+                        {row.is_legacy === false && <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation()
                             // RPC docs (058) must go through update_expense so their JV is reposted
-                            if (row.is_legacy === false) {
-                              navigate(`/accounting/expenses/${row.id}?edit=1`)
-                              return
-                            }
-                            navigate(`/accounting/expenses/form/${row.id}`)
+                            navigate(`/accounting/expenses/${row.id}?edit=1`)
                           }}
                           className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-amber-50 hover:text-amber-600 hover:border-amber-200 transition cursor-pointer"
                           title="แก้ไขค่าใช้จ่าย"
                           aria-label="แก้ไขค่าใช้จ่าย"
                         >
                           <Pencil className="h-3.5 w-3.5" />
-                        </button>
+                        </button>}
                         <button
                           type="button"
                           onClick={(e) => {
@@ -1601,11 +1533,24 @@ export default function ExpensesPage() {
         />
       )}
 
+      {revertTarget && (
+        <ReasonDialog
+          title={`${revertTarget.row.expense_no} → ${revertTarget.status}: ยกเลิกการจ่าย${revertTarget.status === 'รอคืนเงินสำรองจ่าย' ? 'คืนพนักงาน' : 'ทุกรายการ'}และกลับรายการบัญชี`}
+          onClose={() => setRevertTarget(null)}
+          onConfirm={async (reason) => {
+            await setExpenseStatus(revertTarget.row.id, revertTarget.status, reason)
+            setRevertTarget(null)
+            await loadData()
+          }}
+        />
+      )}
+
       {payTarget && (
         <PayExpenseModal
           expense={payTarget.row}
           paidSoFar={paidById[payTarget.row.id] || 0}
           whtPaidSoFar={payTarget.whtPaid}
+          initialMethod={payTarget.method}
           onClose={() => setPayTarget(null)}
           onPaid={() => { setPayTarget(null); loadData() }}
         />
@@ -1685,9 +1630,7 @@ export default function ExpensesPage() {
               <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 flex justify-between items-center">
                 <span className="text-amber-900 font-medium text-xs">ยอดเงินที่ต้องโอนคืนพนักงาน:</span>
                 <span className="text-base font-black text-amber-950 font-mono">
-                  {reimburseTarget.is_legacy === false
-                    ? 'ตามยอดพนักงานสำรองจ่ายที่บันทึกไว้'
-                    : `${baht(Number(reimburseTarget.total_amount) - Number(reimburseTarget.wht_amount || 0))} บาท`}
+                  ตามยอดพนักงานสำรองจ่ายที่บันทึกไว้
                 </span>
               </div>
 
@@ -1773,7 +1716,7 @@ export default function ExpensesPage() {
               </div>
 
               <div className="p-2.5 bg-steel-100 rounded-lg text-slate-600 dark:text-slate-300 text-[11px] leading-relaxed">
-                ระบบจะลงสมุดรายวันตัดเงินทันที: <b>Dr. {reimburseTarget.is_legacy === false ? 'เงินสำรองจ่ายค้างคืนพนักงาน (ตามการตั้งค่าบัญชี)' : 'ค่าใช้จ่ายค้างจ่าย (2160-01)'}</b> / <b>Cr. บัญชีธนาคารบริษัท ({reimburseBank})</b>
+                ระบบจะลงสมุดรายวันตัดเงินทันที: <b>Dr. เงินสำรองจ่ายค้างคืนพนักงาน (ตามการตั้งค่าบัญชี)</b> / <b>Cr. บัญชีธนาคารบริษัท ({reimburseBank})</b>
               </div>
 
               <div className="flex justify-end gap-2 pt-2 border-t border-steel-200">
@@ -1804,7 +1747,7 @@ export default function ExpensesPage() {
       {/* Modal แสดงรายละเอียดค่าใช้จ่าย (Expense Detail Modal) */}
       {selectedExpenseDetail && (() => {
         const row = selectedExpenseDetail
-        const isReimbursable = !isCancelledStatus(row.status) && (row.status === 'รอคืนเงินสำรองจ่าย' || row.reimbursement_status === 'รอคืนเงินสำรองจ่าย')
+        const isReimbursable = row.is_legacy === false && !isCancelledStatus(row.status) && (row.status === 'รอคืนเงินสำรองจ่าย' || row.reimbursement_status === 'รอคืนเงินสำรองจ่าย')
         const isAdvance = row.payment_source === 'advance_payment'
         const netAmount = Number(row.total_amount || 0) - Number(row.wht_amount || 0)
         const subtotal = Number(row.subtotal_amount || 0) > 0 ? Number(row.subtotal_amount) : Number(row.total_amount || 0) - Number(row.vat_amount || 0)
@@ -1884,7 +1827,7 @@ export default function ExpensesPage() {
                   <div>
                     <span className="text-slate-500 dark:text-slate-400">หมวดบัญชี (Account Code):</span>
                     <div className="font-mono font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
-                      {row.account_code || '5210-01'} {row.expense_category ? `(${row.expense_category})` : ''}
+                      {row.account_code || '-'} {row.expense_category ? `(${row.expense_category})` : ''}
                     </div>
                   </div>
                 </div>

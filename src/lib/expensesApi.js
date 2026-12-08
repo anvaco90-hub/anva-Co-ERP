@@ -1,4 +1,5 @@
-import { supabase as defaultSupabase } from './supabase.js'
+import { supabase as defaultSupabase, fetchAll } from './supabase.js'
+import { deriveExpenseRow } from './expenseFormUtils.js'
 
 const unwrap = ({ data, error }) => {
   if (error) throw new Error(error.message || String(error))
@@ -6,6 +7,15 @@ const unwrap = ({ data, error }) => {
 }
 
 const rpc = async (client, name, args) => unwrap(await client.rpc(name, args))
+
+export const fetchChartAccounts = async (client = defaultSupabase) =>
+  unwrap(
+    await client
+      .from('chart_of_accounts')
+      .select('account_code, account_name_th, account_category, account_type, is_active')
+      .eq('is_active', true)
+      .order('account_code')
+  ) || []
 
 export const createExpense = (header, items, client = defaultSupabase) =>
   rpc(client, 'create_expense', { p_header: header, p_items: items })
@@ -15,6 +25,10 @@ export const updateExpense = (id, header, items, client = defaultSupabase) =>
 
 export const cancelExpense = (id, reason, client = defaultSupabase) =>
   rpc(client, 'cancel_expense', { p_id: id, p_reason: reason })
+
+// 099: moves the books with the status; going back from paid cancels the reimbursement and payments
+export const setExpenseStatus = (id, status, reason = null, client = defaultSupabase) =>
+  rpc(client, 'set_expense_status', { p_id: id, p_status: status, p_reason: reason })
 
 export const payExpense = (
   { expenseId, amount, payDate, method, paymentAccountId = null, reference = null, notes = null, slipKeys = [], advancePayer = null },
@@ -127,4 +141,29 @@ export function previewPaymentWht({ payAmount, totalAmount, whtTotal, whtPaidSoF
   if (!(Number(totalAmount) > 0)) return 0
   if (r2(totalAmount - paidSoFar - payAmount) <= 0.005) return left
   return Math.min(left, r2((whtTotal * payAmount) / totalAmount))
+}
+
+/** Expense rows with their real paid state (see deriveExpenseRow). Rows need is_legacy and po_id. */
+export async function withPayState(rows, { vendors = [] } = {}, client = defaultSupabase) {
+  const [view, tx] = await Promise.all([
+    // view from 058; missing before that migration, then every row is legacy and status alone is enough
+    fetchAll(() => client.from('expenses_with_payment').select('id, pay_status, paid_amount')),
+    fetchAll(() => client
+      .from('payment_transactions')
+      .select('document_type, document_id, payment_stage, payment_method, company_bank_account, amount_paid, status, slip_keys')),
+  ])
+  const payStatusById = Object.fromEntries((view.data || []).map((r) => [r.id, r.pay_status]))
+  const paidById = Object.fromEntries((view.data || []).map((r) => [r.id, Number(r.paid_amount) || 0]))
+  const txByDoc = {}
+  for (const t of tx.data || []) (txByDoc[t.document_id] ||= []).push(t)
+  return {
+    payStatusById,
+    paidById,
+    rows: (rows || []).map((e) => deriveExpenseRow(e, {
+      payStatus: payStatusById[e.id],
+      // a PO-linked EXP is paid through its PO
+      payments: tx.error ? null : [...(txByDoc[e.id] || []), ...(e.po_id ? txByDoc[e.po_id] || [] : [])],
+      vendors,
+    })),
+  }
 }

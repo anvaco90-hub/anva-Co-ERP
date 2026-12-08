@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { supabase, fetchAll } from '../lib/supabase'
+import { withPayState } from '../lib/expensesApi'
 import { baht, STATUS_LABELS, STATUS_STYLES } from '../lib/projects'
 import { isCancelledStatus } from '../lib/projectFinancials'
 import { fetchUnifiedCustomers, fetchUnifiedVendors, buildEntityLookupMap } from '../lib/contactsSync'
@@ -204,7 +205,7 @@ export default function Dashboard() {
 
         fetchAll(() => supabase
           .from('expenses')
-          .select('id, expense_no, expense_date, due_date, expense_category, account_code, description, payment_method, payment_source, company_bank_account, advance_payer_name, reimbursement_status, subtotal, vat_amount, wht_amount, total_amount, vendor_tax_invoice_no, is_asset, accounting_status, status, project_id, projects(project_name), vendor_id, contact_id, po_id')
+          .select('id, expense_no, expense_date, due_date, expense_category, account_code, description, payment_method, payment_source, company_bank_account, advance_payer_name, reimbursement_status, subtotal, vat_amount, wht_amount, total_amount, vendor_tax_invoice_no, is_asset, accounting_status, status, project_id, projects(project_name), vendor_id, contact_id, po_id, is_legacy')
           .order('expense_date', { ascending: false })),
 
         fetchAll(() => supabase
@@ -261,7 +262,7 @@ export default function Dashboard() {
       })
 
       const vendorMap = buildEntityLookupMap(unifiedVendors || [])
-      const enrichedExpenses = (expRes?.data || []).map((exp) => {
+      const enrichedExpenses = (await withPayState(expRes?.data)).rows.map((exp) => {
         const matched = vendorMap.get(exp.vendor_id) || vendorMap.get(exp.contact_id) || null
         return {
           ...exp,

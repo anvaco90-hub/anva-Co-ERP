@@ -7,11 +7,15 @@ import {
   calcExpenseLineTotal,
   computeExpenseTotals,
   applyDocVatOverride,
-  expenseStatusOptionsFor, parseBillCsv,
+  expenseStatusOptionsFor, expenseStatusAction, parseBillCsv,
   computeExpensesAccountingSummary,
   deriveExpenseRow,
   buildExpensesAccountingCsvRows,
+  pickExpenseAccounts,
+  resolveExpenseAccount,
 } from '../src/lib/expenseFormUtils.js'
+import { computeDashboardPaymentMetrics } from '../src/lib/dashboardUtils.js'
+import { isExpensePendingApproval } from '../src/lib/expenseDashboardUtils.js'
 
 test('calcDueDateFromCredit adds credit days accurately', () => {
   assert.equal(calcDueDateFromCredit('2026-12-01', 30), '2026-12-31')
@@ -125,14 +129,31 @@ test('computeExpensesAccountingSummary aggregates VAT, WHT, cost types, sources,
 })
 
 test('status menu of an RPC doc only offers what the RPCs can do', () => {
-  const values = (row, payStatus) => expenseStatusOptionsFor(row, payStatus).map((o) => o.value)
+  const values = (row, payStatus) => expenseStatusOptionsFor(row, payStatus).filter((o) => !o.hint).map((o) => o.value)
+  const all = ['รอดำเนินการ', 'รอชำระเงิน', 'รอคืนเงินสำรองจ่าย', 'จ่ายเงินแล้ว', 'ยกเลิก']
   const rpc = { is_legacy: false, journal_entry_id: 'j1', status: 'รอดำเนินการ' }
-  assert.equal(values({ is_legacy: true, status: 'รอชำระเงิน' }).length, 5)
-  assert.equal(values({ is_legacy: false, status: 'รอดำเนินการ' }).length, 5) // no journal, no PO
-  assert.deepEqual(values(rpc, 'รอชำระเงิน'), ['จ่ายเงินแล้ว', 'ยกเลิก'])
-  assert.deepEqual(values(rpc, 'ชำระเงินแล้ว'), ['ยกเลิก'])
-  assert.deepEqual(values({ is_legacy: false, po_id: 'p1', status: 'รอดำเนินการ' }), ['ยกเลิก'])
-  assert.deepEqual(values({ ...rpc, status: 'ยกเลิก' }), [])
+  assert.deepEqual(values({ is_legacy: true, status: 'รอชำระเงิน' }), []) // old-style docs are view-only
+  assert.deepEqual(values({ is_legacy: false, status: 'รอดำเนินการ' }), []) // no journal, no PO
+  assert.deepEqual(values(rpc, 'รอชำระเงิน'), all)
+  assert.deepEqual(values(rpc, 'ชำระเงินแล้ว'), all.filter((v) => v !== 'รอคืนเงินสำรองจ่าย'))
+  assert.deepEqual(values({ ...rpc, reimbursement_status: 'คืนเงินแล้ว' }, 'ชำระเงินแล้ว'), all)
+  const po = { is_legacy: false, po_id: 'p1', status: 'รอดำเนินการ' }
+  assert.deepEqual(values(po, 'รอชำระเงิน'), ['รอดำเนินการ', 'รอชำระเงิน', 'ยกเลิก'])
+  assert.deepEqual(values(po, 'ชำระเงินแล้ว'), ['ยกเลิก'])
+
+  const act = (row, payStatus, target) => expenseStatusAction(row, payStatus, target)
+  const owed = { ...rpc, reimbursement_status: 'รอคืนเงินสำรองจ่าย' }
+  assert.equal(act(rpc, 'รอชำระเงิน', 'จ่ายเงินแล้ว'), 'pay')
+  assert.equal(act(rpc, 'รอชำระเงิน', 'รอคืนเงินสำรองจ่าย'), 'advance')
+  assert.equal(act(owed, 'ชำระเงินแล้ว', 'จ่ายเงินแล้ว'), 'reimburse')
+  assert.equal(act({ ...rpc, reimbursement_status: 'คืนเงินแล้ว' }, 'ชำระเงินแล้ว', 'รอคืนเงินสำรองจ่าย'), 'revert')
+  assert.equal(act(rpc, 'รอชำระเงิน', 'รอชำระเงิน'), 'label')
+  assert.equal(act(rpc, 'ชำระบางส่วน', 'รอชำระเงิน'), 'revert')
+  assert.equal(act(rpc, 'รอชำระเงิน', 'ยกเลิก'), 'cancel')
+  assert.equal(act(rpc, 'ชำระเงินแล้ว', 'ยกเลิก'), 'revert')
+  assert.equal(act(po, 'ชำระเงินแล้ว', 'ยกเลิก'), 'cancel')
+  // a "waiting for payment" label must not hide that the bill was paid
+  assert.equal(deriveExpenseRow({ ...rpc, status: 'รอชำระเงิน' }, { payStatus: 'ชำระเงินแล้ว' }).status, 'จ่ายเงินแล้ว')
 })
 
 test('asset purchase posts through the expense RPCs, never a direct insert', () => {
@@ -205,4 +226,29 @@ test('deriveExpenseRow: RPC doc takes paid state, bank, vendor and slip from rea
   assert.equal(s.pendingApTotal, 540)
   assert.equal(s.scbTotal, 500)
   assert.equal(s.kbankTotal, 0)
+})
+
+test('RPC docs: approved journal is neither "paid" nor "waiting approval"; vendor kept when unmatched', () => {
+  const approved = { is_legacy: false, status: 'รอดำเนินการ', accounting_status: 'อนุมัติแล้ว', total_amount: 100 }
+  assert.equal(computeDashboardPaymentMetrics({ expenses: [approved] }).expensesPaidAmount, 0)
+  assert.equal(computeDashboardPaymentMetrics({ expenses: [{ ...approved, status: 'จ่ายเงินแล้ว' }] }).expensesPaidAmount, 100)
+  assert.equal(isExpensePendingApproval(approved), false)
+  assert.equal(isExpensePendingApproval({ ...approved, accounting_status: 'รอดำเนินการ' }), true)
+  assert.equal(deriveExpenseRow({ ...approved, vendors: { vendor_name: 'เดิม' } }).vendors.vendor_name, 'เดิม')
+})
+
+test('expense accounts come from the live chart; a missing category account falls back to 5270-01', () => {
+  const row = (account_code, account_category, extra = {}) => ({ account_code, account_name_th: account_code, account_category, is_active: true, ...extra })
+  const accounts = pickExpenseAccounts([
+    row('1110-01', 'Asset'),
+    row('1510-01', 'Asset'),
+    row('1590-01', 'Asset'),
+    row('2110-01', 'Liability'),
+    row('5110-01', null, { account_type: 'expense' }),
+    row('5270-01', 'Expense'),
+    row('5280-01', 'Expense', { is_active: false }),
+  ])
+  assert.deepEqual(accounts.map((a) => a.code), ['1510-01', '5110-01', '5270-01'])
+  assert.equal(resolveExpenseAccount('5110-01', accounts), '5110-01')
+  assert.equal(resolveExpenseAccount('5230-01', accounts), '5270-01')
 })

@@ -23,7 +23,7 @@ import { ensureLegacyVendorId, ensureVendorByName } from '../../lib/contactsSync
 import { baht } from '../../lib/projects'
 import { thaiBahtText } from '../../lib/accounting'
 import { uploadFile } from '../../lib/files'
-import { createExpense, payExpense } from '../../lib/expensesApi'
+import { createExpense, payExpense, fetchChartAccounts } from '../../lib/expensesApi'
 import { fetchPaymentAccounts } from '../../lib/accountRoles'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import SearchableSelect from '../../components/SearchableSelect'
@@ -35,23 +35,9 @@ import {
   detectWhtFormType,
   calcExpenseLineTotal,
   computeExpenseTotals,
+  pickExpenseAccounts,
+  resolveExpenseAccount,
 } from '../../lib/expenseFormUtils'
-
-export const EXPENSE_ACCOUNTS = [
-  { code: '5110-01', name: 'ต้นทุนวัสดุก่อสร้างและอุปกรณ์', category: 'Cost of Materials' },
-  { code: '5120-01', name: 'ต้นทุนค่าแรงงานก่อสร้างและหน้างาน', category: 'Direct Labor Cost' },
-  { code: '5130-01', name: 'ต้นทุนค่าจ้างผู้รับเหมาช่วง', category: 'Subcontractor Cost' },
-  { code: '5140-01', name: 'ต้นทุนค่าเช่าเครื่องจักรและยานพาหนะโครงการ', category: 'Machinery Rental' },
-  { code: '5210-01', name: 'เงินเดือนและค่าตอบแทนพนักงาน', category: 'Salaries & Benefits' },
-  { code: '5220-01', name: 'ค่าน้ำมันเชื้อเพลิงและค่าเดินทาง (Fleet Card)', category: 'Fuel & Travel' },
-  { code: '5230-01', name: 'ค่าสาธารณูปโภค ค่าโทรศัพท์ และอินเทอร์เน็ต', category: 'Utilities' },
-  { code: '5260-01', name: 'ค่าซ่อมแซมและบำรุงรักษา (Repairs & Maintenance)', category: 'Repairs & Maintenance' },
-  { code: '5270-01', name: 'ค่าวัสดุสำนักงานและค่าใช้จ่ายเบ็ดเตล็ดภายใน', category: 'Office & Misc' },
-  { code: '5240-01', name: 'ค่าเสื่อมราคาและค่าตัดจำหน่าย', category: 'Depreciation' },
-  { code: '5250-01', name: 'ค่าธรรมเนียมธนาคารและค่าที่ปรึกษา', category: 'Bank Charges & Fees' },
-  { code: '1520-01', name: 'ยานพาหนะและเครื่องจักรกลหนัก (สินทรัพย์ถาวร)', category: 'Fixed Asset' },
-  { code: '1510-01', name: 'อาคารสำนักงานและสโตร์ (สินทรัพย์ถาวร)', category: 'Fixed Asset' },
-]
 
 export const WHT_RATES = [
   { rate: 1, label: '1% - ค่าขนส่ง / ค่าเบี้ยประกันวินาศภัย' },
@@ -77,84 +63,46 @@ export default function ExpenseFormModal({
   projects = [],
   vendors = [],
   initialInternalMode = false,
-  initialExpense = null,
   asPage = false, // render inline as a page instead of a fixed overlay
 }) {
   if (!isOpen) return null
 
-  const isEdit = Boolean(initialExpense?.id)
   const today = localToday()
-  const defaultAcc = initialInternalMode ? '5230-01' : '5110-01'
+  const defaultAcc = initialInternalMode ? '5270-01' : '5110-01'
 
   const [categories, setCategories] = useState(loadInternalCategories)
-  const [selectedCategoryLabel, setSelectedCategoryLabel] = useState(initialExpense?.expense_category || '')
+  const [selectedCategoryLabel, setSelectedCategoryLabel] = useState('')
   const [showAddCat, setShowAddCat] = useState(false)
   const [newCatName, setNewCatName] = useState('')
   const [newCatAccount, setNewCatAccount] = useState('5270-01')
+
+  const [accounts, setAccounts] = useState([])
+  useEffect(() => {
+    fetchChartAccounts()
+      .then((rows) => setAccounts(pickExpenseAccounts(rows)))
+      .catch((err) => toast(`โหลดผังบัญชีไม่สำเร็จ: ${err.message}`, 'error'))
+  }, [])
 
   useEffect(() => {
     syncInternalCategoriesFromDb().then((cats) => setCategories(cats))
   }, [])
 
   // Header states
-  const [expenseNo, setExpenseNo] = useState(initialExpense?.expense_no || '') // '' = the server numbers it
-  const [expenseDate, setExpenseDate] = useState(initialExpense?.expense_date || today)
-  const [creditDays, setCreditDays] = useState(Number(initialExpense?.credit_days || 0))
-  const [dueDate, setDueDate] = useState(
-    initialExpense?.due_date || calcDueDateFromCredit(initialExpense?.expense_date || today, initialExpense?.credit_days || 0)
-  )
+  const [expenseNo, setExpenseNo] = useState('') // '' = the server numbers it
+  const [expenseDate, setExpenseDate] = useState(today)
+  const [creditDays, setCreditDays] = useState(0)
+  const [dueDate, setDueDate] = useState(() => calcDueDateFromCredit(today, 0))
   // THB only: create_expense has no currency or exchange rate
-  const currency = initialExpense?.currency || 'THB'
-  const [referenceNo, setReferenceNo] = useState(initialExpense?.reference_no || '')
-  const [priceType, setPriceType] = useState(initialExpense?.price_type || (initialInternalMode ? 'no_vat' : 'exclude_vat'))
+  const currency = 'THB'
+  const [referenceNo, setReferenceNo] = useState('')
+  const [priceType, setPriceType] = useState(initialInternalMode ? 'no_vat' : 'exclude_vat')
 
-  const [vendorId, setVendorId] = useState(initialExpense?.vendor_id || initialExpense?.contact_id || '')
+  const [vendorId, setVendorId] = useState('')
   const [vendorNameCustom, setVendorNameCustom] = useState('')
-  const [projectId, setProjectId] = useState(initialExpense?.project_id || '')
+  const [projectId, setProjectId] = useState('')
 
   // Line items table
-  const [items, setItems] = useState(() => {
-    if (initialExpense) {
-      return [
-        {
-          id: 'init-1',
-          description: initialExpense.description || '',
-          account_code: initialExpense.account_code || defaultAcc,
-          quantity: 1,
-          unit: 'รายการ',
-          unit_price: Number(initialExpense.subtotal || 0),
-          discount_pct: 0,
-        },
-      ]
-    }
-    return [createEmptyItem(defaultAcc)]
-  })
-
-  // Load existing expense_items if editing
-  useEffect(() => {
-    if (!isEdit || !initialExpense?.id) return
-    supabase
-      .from('expense_items')
-      .select('*')
-      .eq('expense_id', initialExpense.id)
-      .order('line_no', { ascending: true })
-      .then(({ data, error: itemsErr }) => {
-        if (!itemsErr && Array.isArray(data) && data.length > 0) {
-          setItems(
-            data.map((it) => ({
-              id: it.id,
-              description: it.item_name || '',
-              account_code: it.account_code || defaultAcc,
-              quantity: Number(it.quantity || 1),
-              unit: it.unit || 'รายการ',
-              unit_price: Number(it.unit_price || 0),
-              discount_pct: Number(it.discount_percent || 0),
-            }))
-          )
-        }
-      })
-      .catch(() => {})
-  }, [isEdit, initialExpense?.id])
+  const [items, setItems] = useState(() => [createEmptyItem(defaultAcc)])
 
   // Auto-update dueDate when expenseDate or creditDays changes
   useEffect(() => {
@@ -163,39 +111,27 @@ export default function ExpenseFormModal({
 
   // Payment & Tax Invoice states
   const [activeBottomTab, setActiveBottomTab] = useState('payment') // 'payment' | 'tax_invoice'
-  const [paymentMethod, setPaymentMethod] = useState(initialExpense?.payment_method || 'โอนเงิน')
-  const [paymentSource, setPaymentSource] = useState(
-    initialExpense?.status === 'รอชำระเงิน'
-      ? 'credit_ap'
-      : initialExpense?.payment_source || 'company_bank'
-  ) // 'company_bank' | 'credit_ap' | 'advance_payment'
-  const [companyBankAccount, setCompanyBankAccount] = useState(initialExpense?.company_bank_account || '1110-02')
+  const [paymentMethod, setPaymentMethod] = useState('โอนเงิน')
+  const [paymentSource, setPaymentSource] = useState('company_bank') // 'company_bank' | 'credit_ap' | 'advance_payment'
+  const [companyBankAccount, setCompanyBankAccount] = useState('1110-02')
   const [companyBankSlipRef, setCompanyBankSlipRef] = useState('')
-  const [advancePayerType, setAdvancePayerType] = useState(initialExpense?.advance_payer_type || 'manager')
-  const [advancePayerName, setAdvancePayerName] = useState(initialExpense?.advance_payer_name || '')
+  const [advancePayerType, setAdvancePayerType] = useState('manager')
+  const [advancePayerName, setAdvancePayerName] = useState('')
 
   // 2-Box Attachments (max 10 files each)
-  const [docAttachments, setDocAttachments] = useState(
-    Array.isArray(initialExpense?.doc_attachments) ? initialExpense.doc_attachments : []
-  )
-  const [paymentAttachments, setPaymentAttachments] = useState(
-    Array.isArray(initialExpense?.payment_attachments) ? initialExpense.payment_attachments : []
-  )
+  const [docAttachments, setDocAttachments] = useState([])
+  const [paymentAttachments, setPaymentAttachments] = useState([])
   const [uploadingBox, setUploadingBox] = useState('') // '' | 'doc' | 'payment'
 
   // Tax & Asset states
-  const [vatEnabled, setVatEnabled] = useState(
-    initialExpense ? Number(initialExpense.vat_rate || 0) > 0 : !initialInternalMode
-  )
-  const [vatOverride, setVatOverride] = useState(
-    initialExpense && Number(initialExpense.vat_amount || 0) > 0 ? String(initialExpense.vat_amount) : ''
-  )
-  const [vendorTaxInvoiceNo, setVendorTaxInvoiceNo] = useState(initialExpense?.vendor_tax_invoice_no || '')
-  const [taxInvoiceDate, setTaxInvoiceDate] = useState(initialExpense?.tax_invoice_date || today)
-  const [whtEnabled, setWhtEnabled] = useState(Number(initialExpense?.wht_rate || 0) > 0)
-  const [whtRate, setWhtRate] = useState(Number(initialExpense?.wht_rate || 0) || 3)
-  const [isAsset, setIsAsset] = useState(Boolean(initialExpense?.is_asset))
-  const [notes, setNotes] = useState(initialExpense?.notes || '')
+  const [vatEnabled, setVatEnabled] = useState(!initialInternalMode)
+  const [vatOverride, setVatOverride] = useState('')
+  const [vendorTaxInvoiceNo, setVendorTaxInvoiceNo] = useState('')
+  const [taxInvoiceDate, setTaxInvoiceDate] = useState(today)
+  const [whtEnabled, setWhtEnabled] = useState(false)
+  const [whtRate, setWhtRate] = useState(3)
+  const [isAsset, setIsAsset] = useState(false)
+  const [notes, setNotes] = useState('')
   const [internalNotes, setInternalNotes] = useState('')
 
   const [saving, setSaving] = useState(false)
@@ -303,12 +239,6 @@ export default function ExpenseFormModal({
     try {
       const isAdvance = paymentSource === 'advance_payment'
       const isCreditAp = paymentSource === 'credit_ap'
-      const expStatus = isAdvance
-        ? 'รอคืนเงินสำรองจ่าย'
-        : isCreditAp
-          ? 'รอชำระเงิน'
-          : 'จ่ายเงินแล้ว'
-      const accStatus = isAdvance || isCreditAp ? 'รอดำเนินการ' : 'อนุมัติแล้ว'
       const payerName = isAdvance
         ? advancePayerType === 'manager'
           ? 'หัวหน้างานโครงการ (Project Manager)'
@@ -330,160 +260,66 @@ export default function ExpenseFormModal({
         ? '1520-01'
         : validItems[0]?.account_code || defaultAcc
 
-      // New docs: create_expense posts the AP journal atomically (account roles), pay_expense books each payment.
-      // Editing here is only for old status-driven docs (RPC docs are edited on the full form page).
-      if (!isEdit) {
-        let payAccount = null
-        if (!isAdvance && !isCreditAp) {
-          const accounts = await fetchPaymentAccounts()
-          payAccount = accounts.find((a) => a.account_code === companyBankAccount)
-          if (!payAccount) throw new Error(`บัญชีจ่ายเงิน ${companyBankAccount} ยังไม่ได้ตั้งค่าในหน้า "ตั้งค่าบัญชี"`)
-        }
-        const hasVat = vatEnabled && priceType !== 'no_vat'
-        const saved = await createExpense(
-          {
-            expense_no: expenseNo.trim() || null,
-            expense_date: expenseDate,
-            due_date: dueDate || expenseDate,
-            vendor_id: resolvedVendorId || null,
-            contact_id: selectedVendor?.contactId || typedVendor?.contactId || null,
-            project_id: projectId || null,
-            reference_no: referenceNo.trim() || null,
-            tax_type: !hasVat ? 'vat_exempt' : priceType === 'include_vat' ? 'vat_included' : 'vat_excluded',
-            vat_rate: 7,
-            vat_override: vatTyped ? totals.vatAmount : null,
-            wht_rate: totals.whtAmount > 0 ? totals.whtRate : 0,
-            wht_form: totals.whtAmount > 0 ? (whtFormCode === 'ภ.ง.ด.3' ? 'WHT_3' : 'WHT_53') : null,
-            vendor_tax_invoice_no: hasVat ? vendorTaxInvoiceNo.trim() || null : null,
-            tax_invoice_date: hasVat ? taxInvoiceDate || null : null,
-            expense_category: isAsset
-              ? 'สินทรัพย์ถาวร'
-              : selectedCategoryLabel || (initialInternalMode ? 'ค่าใช้จ่ายสำนักงานและดำเนินงาน' : 'งานก่อสร้างและดำเนินงาน'),
-            description: primaryDescription,
-            internal_note: [notes.trim(), internalNotes.trim()].filter(Boolean).join(' | ') || null,
-            attachment_keys: docAttachments.map((a) => a.url),
-            evidence_keys: paymentAttachments.map((a) => a.url),
-            expense_kind: initialInternalMode ? 'internal' : 'general',
-          },
-          validItems.map((it) => ({
-            item_name: String(it.description || '').trim() || primaryDescription,
-            quantity: Number(it.quantity) > 0 ? Number(it.quantity) : 1,
-            unit: it.unit || null,
-            unit_price: Math.max(0, Number(it.unit_price) || 0),
-            discount_percent: Math.min(100, Math.max(0, Number(it.discount_pct) || 0)),
-            account_code: isAsset ? '1520-01' : it.account_code || primaryAccountCode,
-          }))
-        )
-        if (isAsset) await supabase.from('expenses').update({ is_asset: true }).eq('id', saved.id)
-        if (!isCreditAp) {
-          try {
-            await payExpense({
-              expenseId: saved.id,
-              amount: saved.total_amount,
-              payDate: expenseDate,
-              method: isAdvance ? 'employee_advance' : payAccount.kind === 'cash' ? 'cash' : 'transfer',
-              paymentAccountId: isAdvance ? null : payAccount.id,
-              reference: companyBankSlipRef || null,
-              advancePayer: isAdvance ? payerName : null,
-            })
-          } catch (payErr) {
-            // doc exists already: close so a second save cannot create a duplicate
-            toast(`สร้างเอกสาร ${saved.expense_no} แล้ว แต่บันทึกการจ่ายเงินไม่สำเร็จ: ${payErr.message} (จ่ายต่อได้ที่หน้ารายการ)`)
-          }
-        }
-        if (onSuccess) onSuccess(saved)
-        onClose()
-        return
+      // create_expense posts the AP journal atomically (account roles), pay_expense books each payment.
+      let payAccount = null
+      if (!isAdvance && !isCreditAp) {
+        const accounts = await fetchPaymentAccounts()
+        payAccount = accounts.find((a) => a.account_code === companyBankAccount)
+        if (!payAccount) throw new Error(`บัญชีจ่ายเงิน ${companyBankAccount} ยังไม่ได้ตั้งค่าในหน้า "ตั้งค่าบัญชี"`)
       }
-
-      let payload = {
-        expense_no: expenseNo.trim(),
-        expense_date: expenseDate,
-        due_date: dueDate || expenseDate,
-        credit_days: Number(creditDays) || 0,
-        currency,
-        reference_no: referenceNo.trim() || null,
-        price_type: priceType,
-        discount_amount: totals.totalDiscount,
-        vendor_id: resolvedVendorId || null,
-        project_id: projectId || null,
-        expense_category: isAsset
-          ? 'สินทรัพย์ถาวร'
-          : selectedCategoryLabel || (initialInternalMode ? 'ค่าใช้จ่ายสำนักงานและดำเนินงาน' : 'งานก่อสร้างและดำเนินงาน'),
-        account_code: primaryAccountCode,
-        description: primaryDescription,
-        payment_method: isCreditAp ? 'เครดิต (รอชำระ)' : paymentMethod,
-        payment_source: isCreditAp ? 'credit_ap' : paymentSource,
-        company_bank_account: !isAdvance && !isCreditAp ? companyBankAccount : null,
-        advance_payer_type: isAdvance ? advancePayerType : null,
-        advance_payer_name: payerName,
-        reimbursement_status: isAdvance ? 'รอคืนเงินสำรองจ่าย' : 'none',
-        subtotal: totals.subtotal,
-        vat_rate: totals.vatRate,
-        vat_amount: totals.vatAmount,
-        wht_rate: totals.whtRate,
-        wht_amount: totals.whtAmount,
-        wht_form_type: whtFormCode,
-        total_amount: totals.totalAmount,
-        vendor_tax_invoice_no: totals.vatAmount > 0 ? vendorTaxInvoiceNo.trim() : null,
-        tax_invoice_date: totals.vatAmount > 0 ? taxInvoiceDate : null,
-        is_asset: isAsset,
-        doc_attachments: docAttachments,
-        payment_attachments: paymentAttachments,
-        notes: [notes.trim(), internalNotes.trim() ? `[Internal: ${internalNotes.trim()}]` : ''].filter(Boolean).join(' ') || null,
-        status: expStatus,
-        accounting_status: accStatus,
-      }
-
-      let expData = null
-      // modal docs are status-driven; is_legacy keeps expenses_with_payment reading pay status from status (058)
-      let activePayload = { ...payload }
-      for (let attempt = 0; attempt < 12; attempt++) {
-        const query = supabase.from('expenses').update(activePayload).eq('id', initialExpense.id).select().single()
-        const { data, error: saveError } = await query
-
-        if (!saveError && data) {
-          expData = data
-          break
-        }
-        const colMatch =
-          saveError?.message?.match(/column "(.*?)" of relation "expenses" does not exist/i) ||
-          saveError?.message?.match(/Could not find the '(.*?)' column of 'expenses'/i)
-        if (colMatch && colMatch[1]) {
-          delete activePayload[colMatch[1]]
-          continue
-        }
-        throw saveError
-      }
-
-      // Save multi-line items into expense_items (graceful fallback if migration not yet applied)
-      if (expData?.id) {
+      const hasVat = vatEnabled && priceType !== 'no_vat'
+      const saved = await createExpense(
+        {
+          expense_no: expenseNo.trim() || null,
+          expense_date: expenseDate,
+          due_date: dueDate || expenseDate,
+          vendor_id: resolvedVendorId || null,
+          contact_id: selectedVendor?.contactId || typedVendor?.contactId || null,
+          project_id: projectId || null,
+          reference_no: referenceNo.trim() || null,
+          tax_type: !hasVat ? 'vat_exempt' : priceType === 'include_vat' ? 'vat_included' : 'vat_excluded',
+          vat_rate: 7,
+          vat_override: vatTyped ? totals.vatAmount : null,
+          wht_rate: totals.whtAmount > 0 ? totals.whtRate : 0,
+          wht_form: totals.whtAmount > 0 ? (whtFormCode === 'ภ.ง.ด.3' ? 'WHT_3' : 'WHT_53') : null,
+          vendor_tax_invoice_no: hasVat ? vendorTaxInvoiceNo.trim() || null : null,
+          tax_invoice_date: hasVat ? taxInvoiceDate || null : null,
+          expense_category: isAsset
+            ? 'สินทรัพย์ถาวร'
+            : selectedCategoryLabel || (initialInternalMode ? 'ค่าใช้จ่ายสำนักงานและดำเนินงาน' : 'งานก่อสร้างและดำเนินงาน'),
+          description: primaryDescription,
+          internal_note: [notes.trim(), internalNotes.trim()].filter(Boolean).join(' | ') || null,
+          attachment_keys: docAttachments.map((a) => a.url),
+          evidence_keys: paymentAttachments.map((a) => a.url),
+          expense_kind: initialInternalMode ? 'internal' : 'general',
+        },
+        validItems.map((it) => ({
+          item_name: String(it.description || '').trim() || primaryDescription,
+          quantity: Number(it.quantity) > 0 ? Number(it.quantity) : 1,
+          unit: it.unit || null,
+          unit_price: Math.max(0, Number(it.unit_price) || 0),
+          discount_percent: Math.min(100, Math.max(0, Number(it.discount_pct) || 0)),
+          account_code: isAsset ? '1520-01' : it.account_code || primaryAccountCode,
+        }))
+      )
+      if (isAsset) await supabase.from('expenses').update({ is_asset: true }).eq('id', saved.id)
+      if (!isCreditAp) {
         try {
-          await supabase.from('expense_items').delete().eq('expense_id', expData.id)
-          const itemRows = validItems.map((it, idx) => ({
-            expense_id: expData.id,
-            // expense_items columns come from 058_expenses_documents
-            line_no: idx + 1,
-            item_name: String(it.description || '').trim() || primaryDescription,
-            account_code: isAsset ? '1520-01' : it.account_code || primaryAccountCode,
-            quantity: Number(it.quantity) > 0 ? Number(it.quantity) : 1,
-            unit: it.unit || 'รายการ',
-            unit_price: Math.max(0, Number(it.unit_price) || 0),
-            discount_percent: Math.min(100, Math.max(0, Number(it.discount_pct) || 0)),
-            line_total: calcExpenseLineTotal(it),
-          }))
-          if (itemRows.length > 0) {
-            const { error: insItemsErr } = await supabase.from('expense_items').insert(itemRows)
-            if (insItemsErr) throw insItemsErr
-          }
-        } catch (itemsErr) {
-          console.warn('expense_items save notice:', itemsErr)
-          // header is already saved; tell the user instead of losing the lines silently
-          toast(`บันทึกค่าใช้จ่ายแล้ว แต่บันทึกรายการย่อยไม่สำเร็จ: ${itemsErr?.message || itemsErr}`)
+          await payExpense({
+            expenseId: saved.id,
+            amount: saved.total_amount,
+            payDate: expenseDate,
+            method: isAdvance ? 'employee_advance' : payAccount.kind === 'cash' ? 'cash' : 'transfer',
+            paymentAccountId: isAdvance ? null : payAccount.id,
+            reference: companyBankSlipRef || null,
+            advancePayer: isAdvance ? payerName : null,
+          })
+        } catch (payErr) {
+          // doc exists already: close so a second save cannot create a duplicate
+          toast(`สร้างเอกสาร ${saved.expense_no} แล้ว แต่บันทึกการจ่ายเงินไม่สำเร็จ: ${payErr.message} (จ่ายต่อได้ที่หน้ารายการ)`)
         }
       }
-
-      if (onSuccess) onSuccess(expData)
+      if (onSuccess) onSuccess(saved)
       onClose()
     } catch (err) {
       console.error('Error saving expense:', err)
@@ -504,9 +340,7 @@ export default function ExpenseFormModal({
             </span>
             <div>
               <h3 className="font-bold text-slate-900 dark:text-white text-base">
-                {isEdit
-                  ? `แก้ไขเอกสารค่าใช้จ่าย ${expenseNo}`
-                  : initialInternalMode
+                {initialInternalMode
                     ? 'บันทึกค่าใช้จ่ายสำนักงานและดำเนินงาน'
                     : 'สร้างเอกสารค่าใช้จ่ายใหม่'}
               </h3>
@@ -554,7 +388,6 @@ export default function ExpenseFormModal({
                   type="text"
                   value={expenseNo}
                   onChange={(e) => setExpenseNo(e.target.value)}
-                  required={isEdit}
                   maxLength={40}
                   placeholder="อัตโนมัติ (พิมพ์เพื่อกำหนดเอง)"
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold text-slate-800 focus:border-[#1E88E5] outline-none"
@@ -714,7 +547,7 @@ export default function ExpenseFormModal({
                       type="button"
                       onClick={() => {
                         setSelectedCategoryLabel(cat.label)
-                        updateItem(0, 'account_code', cat.accountCode)
+                        updateItem(0, 'account_code', resolveExpenseAccount(cat.accountCode, accounts))
                         if (!items[0]?.description) updateItem(0, 'description', cat.label)
                       }}
                       className={`rounded-full px-2.5 py-1 text-[11px] font-semibold border transition cursor-pointer ${
@@ -741,7 +574,7 @@ export default function ExpenseFormModal({
                       onChange={(e) => setNewCatAccount(e.target.value)}
                       className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs"
                     >
-                      {EXPENSE_ACCOUNTS.map((acc) => (
+                      {accounts.map((acc) => (
                         <option key={acc.code} value={acc.code}>{acc.code} - {acc.name}</option>
                       ))}
                     </select>
@@ -821,7 +654,7 @@ export default function ExpenseFormModal({
                           onChange={(e) => updateItem(idx, 'account_code', e.target.value)}
                           className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs disabled:bg-amber-50"
                         >
-                          {EXPENSE_ACCOUNTS.map((acc) => (
+                          {accounts.map((acc) => (
                             <option key={acc.code} value={acc.code}>
                               {acc.code} - {acc.name}
                             </option>
@@ -1274,7 +1107,7 @@ export default function ExpenseFormModal({
               className="rounded-xl bg-[#68B92E] hover:bg-[#529622] px-5 py-2 text-xs font-bold text-white shadow-sm transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
             >
               <CheckCircle2 className="h-4 w-4" />
-              <span>{saving ? 'กำลังบันทึก...' : isEdit ? 'บันทึกการแก้ไข' : 'บันทึกเอกสารค่าใช้จ่าย'}</span>
+              <span>{saving ? 'กำลังบันทึก...' : 'บันทึกเอกสารค่าใช้จ่าย'}</span>
             </button>
           </div>
         </form>

@@ -1,6 +1,7 @@
 import { toast } from '../../lib/toast'
 import { confirmDialog, confirmDanger } from '../../lib/confirmDialog'
 import { useState, useEffect, useCallback, useMemo } from 'react'
+import { localToday } from '../../lib/dates'
 import { supabase } from '../../lib/supabase'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
@@ -90,7 +91,7 @@ const ASSET_COA_OPTIONS = [
 
 export default function AssetManagementPage() {
   const { profile } = useAuth()
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localToday()
   const yearStart = `${today.slice(0, 4)}-01-01`
 
   const [activeSubMenu, setActiveSubMenu] = useState('register') // 'register' | 'depreciation' | 'categories'

@@ -20,6 +20,7 @@ export function isExpensePendingApproval(exp) {
   if (!exp || isCancelledStatus(exp.status)) return false
   const acc = String(exp.accounting_status || '').trim().toLowerCase()
   const st = String(exp.status || '').trim().toLowerCase()
+  if (exp.is_legacy === false) return acc === 'รอดำเนินการ' // their status never tracks approval
   return acc === 'รอดำเนินการ' || acc === 'pending' || st === 'รอดำเนินการ' || st === 'pending' || st === 'draft'
 }
 

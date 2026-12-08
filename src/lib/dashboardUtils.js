@@ -39,7 +39,8 @@ export function computeDashboardPaymentMetrics({
   )
   const expensesPaidAmount = round2(
     (expenses || [])
-      .filter((exp) => exp?.status === 'จ่ายเงินแล้ว' || exp?.accounting_status === 'อนุมัติแล้ว')
+      // RPC docs: an approved journal only means the debt is booked, not that it was paid
+      .filter((exp) => exp?.status === 'จ่ายเงินแล้ว' || (exp?.is_legacy !== false && exp?.accounting_status === 'อนุมัติแล้ว'))
       .reduce((sum, exp) => sum + Number(exp?.total_amount || 0), 0)
   )
 

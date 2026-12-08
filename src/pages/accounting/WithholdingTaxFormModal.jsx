@@ -1,6 +1,7 @@
 import { confirmDanger } from '../../lib/confirmDialog'
 import { vendorFormFields } from '../../lib/contactsUtils'
 import { useState, useEffect, useMemo } from 'react'
+import { localToday } from '../../lib/dates'
 import { supabase } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
 import SearchableSelect from '../../components/SearchableSelect'
@@ -56,7 +57,7 @@ export default function WithholdingTaxFormModal({
   projects = [],
   initialData = null,
 }) {
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localToday()
 
   // Header & Document State
   const [docNo, setDocNo] = useState(() => generateWtDocNo(today))

@@ -125,7 +125,6 @@ test('profile is declared before any permission check that reads it', () => {
 // Task 6. [file, anchor, module, kind]: every occurrence of anchor is checked.
 // wrap: "check && anchor", if: "if (check) anchor", guard: check on a line right after anchor, before: right before it.
 const SITES = [
-  ['accounting/AccountingDashboard', 'const handleApproveExpense = async', 'accounting', 'guard'],
   ['accounting/AccountingDashboard', 'setPaymentModalData({', 'accounting', 'before'],
   ['accounting/AccountSettingsPage', 'const run = async', 'accounting', 'guard'],
   ['accounting/AccountSettingsPage', 'setShowCoa(true)', 'accounting', 'wrap'],
@@ -149,8 +148,7 @@ const SITES = [
   ['accounting/ExpensesPage', 'setPayTarget({ row,', 'accounting', 'before'],
   ['accounting/ExpensesPage', 'setReimburseTarget(row)', 'accounting', 'before'],
   ['accounting/ExpensesPage', 'setReimburseTarget(target)', 'accounting', 'before'],
-  ['accounting/ExpensesPage', 'const handleInlineStatusChange = async', "newStatus === 'ยกเลิก' ? 'expenses' : 'accounting'", 'guard'],
-  ['accounting/ExpensesPage', 'const handleBulkStatusUpdate = async', 'accounting', 'guard'],
+  ['accounting/ExpensesPage', 'const handleInlineStatusChange = async', "action === 'cancel' ? 'expenses' : 'accounting'", 'guard'],
   ['accounting/ExpensesPage', 'const handleBulkCancel = async', 'expenses', 'guard'],
   ['accounting/GeneralLedgerView', 'const handleApproveEntry = async', 'accounting', 'guard'],
   ['accounting/InternalExpensesPage', 'const handleAddCategory = async', 'expenses', 'guard'],
@@ -190,7 +188,7 @@ test('every expense and accounting write action checks permission', () => {
 
 test('expense form routes require expense write access', () => {
   const app = read('src/App.jsx')
-  assert.equal(app.match(/write="expenses"/g)?.length, 4)
+  assert.equal(app.match(/write="expenses"/g)?.length, 3)
 })
 
 // A component that checks a role must declare profile itself, not borrow a sibling's.
