@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { repriceAutoItems, buildPurchaseItemsFromQuotation } from '../src/lib/purchasingPricing.js'
+import { repriceAutoItems, buildPurchaseItemsFromQuotation, priceAfterPick } from '../src/lib/purchasingPricing.js'
 
 const picked = [{ price: '280.37', autoCost: 280.37 }]
 
@@ -22,4 +22,12 @@ test('prices prefilled from a quotation are marked as auto cost', () => {
     inventoryItems: [{ id: 'i1', item_name: 'สายไฟ', avg_unit_cost: 280.37 }],
   })
   assert.equal(row.autoCost, 280.37)
+})
+
+test('picking a catalog item keeps a typed price and replaces only an auto-filled one', () => {
+  assert.deepEqual(priceAfterPick({ price: '5046.73' }, 100), { price: '5046.73', autoCost: undefined })
+  assert.deepEqual(priceAfterPick({ price: '' }, 100), { price: '100', autoCost: 100 })
+  assert.deepEqual(priceAfterPick({ price: '280.37', autoCost: 280.37 }, 100), { price: '100', autoCost: 100 })
+  assert.deepEqual(priceAfterPick({ price: '301', autoCost: 280.37 }, 100), { price: '301', autoCost: undefined })
+  assert.deepEqual(priceAfterPick({ price: '' }, 0), { price: '', autoCost: undefined })
 })

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { EMPTY_ITEM, itemsTotal } from '../../lib/purchasing'
+import { priceAfterPick } from '../../lib/purchasingPricing'
 import { baht } from '../../lib/projects'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import { Trash2 } from 'lucide-react'
@@ -56,8 +57,7 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
         item_id: catalogItem.id,
         item_name: catalogItem.item_name,
         unit: catalogItem.unit || it.unit || '',
-        price: catalogItem.avg_unit_cost ? String(catalogItem.avg_unit_cost) : it.price || '',
-        autoCost: catalogItem.avg_unit_cost ? Number(catalogItem.avg_unit_cost) : it.autoCost,
+        ...priceAfterPick(it, catalogItem.avg_unit_cost),
       }
     })
     onChange(updated)

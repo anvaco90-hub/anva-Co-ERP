@@ -127,6 +127,14 @@ export function poTaxTypeFromPr(prVatIncluded, current) {
   return current === 'vat_exempt' ? current : 'vat_excluded'
 }
 
+// Picking a catalog item fills the average cost only into an empty or still auto-filled price, never over a typed one
+export function priceAfterPick({ price, autoCost }, avgCost) {
+  const auto = Boolean(autoCost) && [round2(autoCost), round2(autoCost * 1.07)].includes(Number(price))
+  if (price && !auto) return { price, autoCost: undefined }
+  if (!Number(avgCost)) return { price: price || '', autoCost }
+  return { price: String(avgCost), autoCost: Number(avgCost) }
+}
+
 /**
  * Auto-filled prices are pre-VAT costs (`autoCost`). Keep them in step with the PO tax mode;
  * a price the buyer typed has no `autoCost` or no longer matches it, and stays as is.
