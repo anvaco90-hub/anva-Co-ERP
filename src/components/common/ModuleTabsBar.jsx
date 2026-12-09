@@ -1,26 +1,31 @@
 import { Link, NavLink } from 'react-router-dom'
 import NotificationCountBadge from './NotificationCountBadge'
 
+// สีประจำโมดูล ใช้เฉพาะแท็บที่เลือก (เส้นใต้ + ตัวอักษร + ไอคอน + ตัวนับ) ตาม Design System
 const ACCENT_STYLES = {
   sky: {
-    active: 'bg-sky-600 text-white border-sky-600 ring-2 ring-sky-600/20 shadow-sm',
-    idle: 'bg-transparent text-slate-600 dark:text-slate-300 border-transparent hover:bg-white hover:text-slate-900 hover:border-slate-200 dark:hover:bg-slate-800 dark:hover:text-slate-100 dark:hover:border-slate-700',
-    idleIcon: 'text-sky-600 dark:text-sky-400',
+    active: 'border-sky-600 text-sky-700 dark:border-sky-400 dark:text-sky-300',
+    icon: 'text-sky-600 dark:text-sky-400',
+    count: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800',
   },
   emerald: {
-    active: 'bg-emerald-600 text-white border-emerald-700 ring-2 ring-emerald-500/20 shadow-sm',
-    idle: 'bg-transparent text-slate-600 dark:text-slate-300 border-transparent hover:bg-white hover:text-slate-900 hover:border-slate-200 dark:hover:bg-slate-800 dark:hover:text-slate-100 dark:hover:border-slate-700',
-    idleIcon: 'text-emerald-600',
+    active: 'border-emerald-600 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300',
+    icon: 'text-emerald-600 dark:text-emerald-400',
+    count: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
   },
   amber: {
-    active: 'bg-amber-500 text-slate-950 border-amber-600 ring-2 ring-amber-500/25 font-bold shadow-sm',
-    idle: 'bg-transparent text-slate-600 dark:text-slate-300 border-transparent hover:bg-white hover:text-slate-900 hover:border-slate-200 dark:hover:bg-slate-800 dark:hover:text-slate-100 dark:hover:border-slate-700',
-    idleIcon: 'text-amber-600',
+    active: 'border-amber-500 text-amber-700 dark:border-amber-400 dark:text-amber-300',
+    icon: 'text-amber-600 dark:text-amber-400',
+    count: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
   },
 }
 
+const IDLE =
+  'border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:border-slate-600'
+
 /**
- * ModuleTabsBar - แถบแท็บแบบ Segmented Grid สมมาตร แบ่งกรอบ สี และไอคอนชัดเจน
+ * ModuleTabsBar - แถบแท็บแบบเส้นใต้ (Underline Tabs) พื้นทึบ ติดใต้แถบนำทางเมื่อเลื่อน
+ * attached: วางเป็นลูกตัวแรกของหน้า (ต่อจากแถบนำทาง) จะขยายเต็มความกว้างและต่อเป็นชิ้นเดียวกับ header
  * รองรับทั้งโหมด Router (to) และโหมด State (activeKey + onSelect)
  */
 export default function ModuleTabsBar({
@@ -29,19 +34,26 @@ export default function ModuleTabsBar({
   onSelect,
   accent = 'sky',
   sticky = true,
+  attached = false,
 }) {
   const palette = ACCENT_STYLES[accent] || ACCENT_STYLES.sky
 
-  const baseItemCls =
-    'flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-medium transition cursor-pointer min-w-0 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-1'
+  const itemCls = (isAct) =>
+    `relative -mb-px flex h-11 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3.5 text-[13px] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-400 ${
+      isAct ? `${palette.active} font-semibold` : `${IDLE} font-medium`
+    }`
+
+  // -mt-4 หักล้าง space-y-4 ของ main เพื่อให้ติดกับแถบนำทางพอดี; -mx/px ให้พื้นทึบเต็มขอบ main
+  const frame = attached
+    ? '-mx-4 md:-mx-6 lg:-mx-8 -mt-4 px-4 md:px-6 lg:px-8 border-b'
+    : 'rounded-xl border px-2'
 
   return (
     <div
-      className={`${
-        sticky ? 'sticky top-[54px] z-30 backdrop-blur-md ' : ''
-      }rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100/80 dark:bg-slate-900/95 p-1.5 shadow-2xs`}
+      style={sticky ? { top: 'var(--erp-nav-h, 0px)' } : undefined}
+      className={`${sticky ? 'sticky z-30 ' : ''}${frame} border-slate-200 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:border-slate-800 dark:bg-slate-900`}
     >
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-flow-col lg:auto-cols-fr gap-1.5">
+      <nav aria-label="เมนูย่อยของโมดูล" className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
         {items.map((item) => {
           const Icon = item.icon
           const key = item.key || item.to || item.label
@@ -49,23 +61,15 @@ export default function ModuleTabsBar({
 
           const renderContent = (isAct) => (
             <>
-              {Icon && (
-                <Icon
-                  className={`h-3.5 w-3.5 shrink-0 ${
-                    isAct ? '' : palette.idleIcon
-                  }`}
-                />
-              )}
-              <span className="truncate">{item.label}</span>
+              {Icon && <Icon aria-hidden="true" className={`h-4 w-4 shrink-0 ${isAct ? palette.icon : 'text-slate-400 dark:text-slate-500'}`} />}
+              <span>{item.label}</span>
               {badge !== undefined && badge > 0 && (
                 item.badgeHighlight ? (
                   <NotificationCountBadge count={badge} />
                 ) : (
                   <span
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold font-mono tabular-nums leading-none shrink-0 border ${
-                      isAct
-                        ? 'bg-white/20 text-white border-white/30'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700'
+                    className={`rounded-full border px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none tabular-nums ${
+                      isAct ? palette.count : 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
                     }`}
                   >
                     {badge}
@@ -82,9 +86,8 @@ export default function ModuleTabsBar({
                 key={key}
                 type="button"
                 onClick={() => onSelect(key)}
-                title={item.label}
                 aria-current={isAct ? 'page' : undefined}
-                className={`${baseItemCls} ${isAct ? `${palette.active} font-semibold` : palette.idle}`}
+                className={itemCls(isAct)}
               >
                 {renderContent(isAct)}
               </button>
@@ -93,33 +96,19 @@ export default function ModuleTabsBar({
 
           if (typeof item.isActive === 'boolean') {
             return (
-              <Link
-                key={key}
-                to={item.to}
-                title={item.label}
-                aria-current={item.isActive ? 'page' : undefined}
-                className={`${baseItemCls} ${item.isActive ? `${palette.active} font-semibold` : palette.idle}`}
-              >
+              <Link key={key} to={item.to} aria-current={item.isActive ? 'page' : undefined} className={itemCls(item.isActive)}>
                 {renderContent(item.isActive)}
               </Link>
             )
           }
 
           return (
-            <NavLink
-              key={key}
-              to={item.to}
-              end={Boolean(item.end)}
-              title={item.label}
-              className={({ isActive }) =>
-                `${baseItemCls} ${isActive ? `${palette.active} font-semibold` : palette.idle}`
-              }
-            >
+            <NavLink key={key} to={item.to} end={Boolean(item.end)} className={({ isActive }) => itemCls(isActive)}>
               {({ isActive }) => renderContent(isActive)}
             </NavLink>
           )
         })}
-      </div>
+      </nav>
     </div>
   )
 }

@@ -27,7 +27,7 @@ export default function ExpenseLayout() {
 
   return (
     <div className="space-y-4 pb-12 text-slate-900 dark:text-slate-100">
-      <ModuleTabsBar accent="sky" items={expenseNavItems} />
+      <ModuleTabsBar attached accent="sky" items={expenseNavItems} />
 
       <Outlet context={{ dateFilter, setDateFilter }} />
     </div>

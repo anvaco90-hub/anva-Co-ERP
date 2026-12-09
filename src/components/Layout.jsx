@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate, useNavigationType, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
@@ -219,6 +219,21 @@ export default function Layout() {
     const locInfo = getLocationBreadcrumb(location.pathname, location.search)
     navigate(locInfo.modulePath || '/')
   }
+
+  // วัดความสูงจริงของแถบนำทาง (เปลี่ยนได้เมื่อจอแคบ/ตกบรรทัด) ให้แถบแท็บ sticky ต่อพอดี ไม่มีช่องให้เนื้อหาโผล่
+  const navObserver = useRef(null)
+  const navBarRef = useCallback((el) => {
+    navObserver.current?.disconnect()
+    const root = document.documentElement
+    if (!el) {
+      root.style.setProperty('--erp-nav-h', '0px')
+      return
+    }
+    const update = () => root.style.setProperty('--erp-nav-h', `${el.offsetHeight}px`)
+    update()
+    navObserver.current = new ResizeObserver(update)
+    navObserver.current.observe(el)
+  }, [])
 
   const handleSmartForward = () => {
     if (canGoForward) {
@@ -511,7 +526,7 @@ export default function Layout() {
           const isBackDisabled = !canGoBack && !fromQtId && location.pathname === '/'
 
           return (
-            <div className="sticky top-0 z-40 -mx-4 md:-mx-6 lg:-mx-8 -mt-4 md:-mt-6 lg:-mt-8 px-4 md:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs backdrop-blur-md">
+            <div ref={navBarRef} className="sticky top-0 z-40 -mx-4 md:-mx-6 lg:-mx-8 -mt-4 md:-mt-6 lg:-mt-8 px-4 md:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs backdrop-blur-md">
               <div className="flex items-center gap-2 min-w-0 flex-wrap">
                 {/* ปุ่มย้อนกลับ / ถัดไป แบบมีกรอบและระยะห่างชัดเจน */}
                 {/* กลุ่มปุ่ม ย้อนกลับ | ถัดไป | หน้าหลัก รวมเป็นแถบเดียว (Segmented) ลดกรอบซ้อน */}
