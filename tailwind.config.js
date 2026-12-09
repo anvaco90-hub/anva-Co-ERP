@@ -1,4 +1,8 @@
 /** สีหลักของระบบ: ANVA & Co Solar Engineering ERP Design System */
+const GRAY_SCALE = Object.fromEntries(
+  [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950].map((n) => [n, `rgb(var(--slate-${n}) / <alpha-value>)`])
+)
+
 export default {
   darkMode: 'class',
   content: ['./index.html', './src/**/*.{js,jsx}'],
@@ -30,19 +34,9 @@ export default {
           danger: 'var(--danger)',
           info: 'var(--info)',
         },
-        steel: {
-          50: '#F8FAFC',
-          100: '#F1F5F9',
-          200: '#E2E8F0',
-          300: '#CBD5E1',
-          400: '#94A3B8',
-          500: '#64748B',
-          600: '#475569',
-          700: '#334155',
-          800: '#1E293B',
-          900: '#0F172A',
-          950: '#020617',
-        },
+        // slate/steel อ่านจาก CSS variable (src/index.css): กลางวันค่าเดิม, กลางคืนเป็นชุดถนอมสายตา
+        slate: GRAY_SCALE,
+        steel: GRAY_SCALE,
         hivis: { DEFAULT: '#16A34A', dark: '#22C55E' },
         brand: {
           50: '#E3F5EA',

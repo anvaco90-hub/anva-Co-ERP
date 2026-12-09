@@ -107,28 +107,28 @@ export default function AccountingDashboard() {
   const getBusinessStatusBadge = (status) => {
     switch (status) {
       case 'รอดำเนินการ':
-        return <span className="bg-amber-100 text-amber-800 text-[10px] px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap">รอดำเนินการ</span>
+        return <span className="bg-amber-100 text-amber-800 dark:bg-amber-500/15 text-[10px] px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap">รอดำเนินการ</span>
       case 'อนุมัติแล้ว':
-        return <span className="bg-sky-100 text-sky-800 text-[10px] px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap">อนุมัติแล้ว</span>
+        return <span className="bg-sky-100 text-sky-800 dark:bg-sky-500/15 text-[10px] px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap">อนุมัติแล้ว</span>
       case 'จ่ายเงินแล้ว':
-        return <span className="bg-emerald-100 text-emerald-800 text-[10px] px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap">จ่ายเงินแล้ว</span>
+        return <span className="bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 text-[10px] px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap">จ่ายเงินแล้ว</span>
       case 'ยกเลิก':
-        return <span className="bg-rose-100 text-rose-800 text-[10px] px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap">ยกเลิก</span>
+        return <span className="bg-rose-100 text-rose-800 dark:bg-rose-500/15 text-[10px] px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap">ยกเลิก</span>
       default:
-        return <span className="bg-steel-100 text-steel-700 text-[10px] px-2.5 py-0.5 rounded-full font-medium whitespace-nowrap">{status || 'ฉบับร่าง'}</span>
+        return <span className="bg-steel-100 text-steel-700 dark:bg-slate-800 dark:text-slate-300 text-[10px] px-2.5 py-0.5 rounded-full font-medium whitespace-nowrap">{status || 'ฉบับร่าง'}</span>
     }
   }
 
   const getAccountingStatusBadge = (accStatus) => {
     switch (accStatus) {
       case 'อนุมัติแล้ว':
-        return <span className="inline-block whitespace-nowrap bg-emerald-50 text-emerald-700 border border-emerald-300 text-[10px] px-2.5 py-0.5 rounded-full font-bold">บัญชี: บันทึก GL แล้ว</span>
+        return <span className="inline-block whitespace-nowrap bg-emerald-50 text-emerald-700 border border-emerald-300 dark:bg-emerald-500/10 dark:border-emerald-500/30 text-[10px] px-2.5 py-0.5 rounded-full font-bold">บัญชี: บันทึก GL แล้ว</span>
       case 'รอดำเนินการ':
-        return <span className="inline-block whitespace-nowrap bg-amber-50 text-amber-700 border border-amber-300 text-[10px] px-2.5 py-0.5 rounded-full font-bold">บัญชี: รอดำเนินการ</span>
+        return <span className="inline-block whitespace-nowrap bg-amber-50 text-amber-700 border border-amber-300 dark:bg-amber-500/10 dark:border-amber-500/30 text-[10px] px-2.5 py-0.5 rounded-full font-bold">บัญชี: รอดำเนินการ</span>
       case 'ยกเลิก':
-        return <span className="inline-block whitespace-nowrap bg-rose-50 text-rose-700 border border-rose-300 text-[10px] px-2.5 py-0.5 rounded-full font-bold">บัญชี: ยกเลิก</span>
+        return <span className="inline-block whitespace-nowrap bg-rose-50 text-rose-700 border border-rose-300 dark:bg-rose-500/10 dark:border-rose-500/30 text-[10px] px-2.5 py-0.5 rounded-full font-bold">บัญชี: ยกเลิก</span>
       default:
-        return <span className="inline-block whitespace-nowrap bg-steel-50 text-steel-600 border border-steel-200 text-[10px] px-2.5 py-0.5 rounded-full font-medium">บัญชี: รอดำเนินการ</span>
+        return <span className="inline-block whitespace-nowrap bg-steel-50 text-steel-600 border border-steel-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 text-[10px] px-2.5 py-0.5 rounded-full font-medium">บัญชี: รอดำเนินการ</span>
     }
   }
 
@@ -236,8 +236,8 @@ export default function AccountingDashboard() {
               <button
                 onClick={() => setDocFilterMode('all')}
                 className={`px-3 py-1 text-xs rounded-lg border font-semibold transition whitespace-nowrap cursor-pointer ${docFilterMode === 'all'
-                    ? 'bg-slate-800 text-white border-slate-900'
-                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                    ? 'bg-slate-800 text-white border-slate-900 dark:bg-slate-200 dark:text-slate-900 dark:border-slate-200'
+                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700'
                   }`}
               >
                 ทั้งหมด ({expensesList.length})
@@ -246,7 +246,7 @@ export default function AccountingDashboard() {
                 onClick={() => setDocFilterMode('business')}
                 className={`px-3 py-1 text-xs rounded-lg border font-semibold transition whitespace-nowrap cursor-pointer ${docFilterMode === 'business'
                     ? 'bg-sky-700 text-white border-sky-800'
-                    : 'bg-white text-slate-700 border-slate-300 hover:border-sky-400 hover:text-sky-700'
+                    : 'bg-white text-slate-700 border-slate-300 hover:border-sky-400 hover:text-sky-700 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:border-sky-500/50'
                   }`}
               >
                 เอกสารธุรกิจ (Business)
@@ -255,7 +255,7 @@ export default function AccountingDashboard() {
                 onClick={() => setDocFilterMode('accounting')}
                 className={`px-3 py-1 text-xs rounded-lg border font-semibold transition whitespace-nowrap cursor-pointer ${docFilterMode === 'accounting'
                     ? 'bg-emerald-700 text-white border-emerald-800'
-                    : 'bg-white text-slate-700 border-slate-300 hover:border-emerald-400 hover:text-emerald-700'
+                    : 'bg-white text-slate-700 border-slate-300 hover:border-emerald-400 hover:text-emerald-700 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:border-emerald-500/50'
                   }`}
               >
                 เอกสารบัญชี (Accounting GL)
@@ -267,9 +267,9 @@ export default function AccountingDashboard() {
           </div>
 
           {/* Expenses Table */}
-          <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+          <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden dark:border-slate-800 dark:bg-slate-900 dark:shadow-none">
             <div className="overflow-x-auto">
-              <table className="table-auto w-full text-left text-xs text-steel-600">
+              <table className="table-auto w-full text-left text-xs text-steel-600 dark:text-slate-300">
                 <thead className="erp-thead">
                   <tr>
                     <th className="px-3 py-2.5 whitespace-nowrap">เลขที่ / วันที่</th>
@@ -282,7 +282,7 @@ export default function AccountingDashboard() {
                     <th className="px-3 py-2.5 text-center whitespace-nowrap">จัดการ</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {filteredExpenses.length === 0 ? (
                     <tr>
                       <td colSpan="8" className="erp-empty">
@@ -299,7 +299,7 @@ export default function AccountingDashboard() {
                           <tr
                             key={exp.id}
                             onClick={() => setSelectedDetail({ type: 'expense', data: exp })}
-                            className="hover:bg-sky-50/50 transition-colors cursor-pointer"
+                            className="hover:bg-sky-50/50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
                             title="คลิกเพื่อดูรายละเอียดค่าใช้จ่าย"
                           >
                             <td className="px-3 py-2.5 whitespace-nowrap">
@@ -312,7 +312,7 @@ export default function AccountingDashboard() {
                               </div>
                               <div className="mt-0.5">
                                 {exp.projects?.project_code ? (
-                                  <span className="inline-block whitespace-nowrap text-[10px] font-medium text-sky-700 bg-sky-50 border border-sky-200 px-1.5 py-0.5 rounded">
+                                  <span className="inline-block whitespace-nowrap text-[10px] font-medium text-sky-700 bg-sky-50 border border-sky-200 dark:bg-sky-500/10 dark:border-sky-500/25 px-1.5 py-0.5 rounded">
                                     {exp.projects.project_code}
                                   </span>
                                 ) : (
@@ -322,11 +322,11 @@ export default function AccountingDashboard() {
                             </td>
                             <td className="px-3 py-2.5 min-w-[180px] max-w-[260px]">
                               <div className="flex items-center gap-1.5">
-                                <span className="font-mono font-bold text-[10px] text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 whitespace-nowrap">
+                                <span className="font-mono font-bold text-[10px] text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 dark:bg-amber-500/10 dark:border-amber-500/25 whitespace-nowrap">
                                   {exp.account_code || '5110-01'}
                                 </span>
                                 {exp.is_asset && (
-                                  <span className="text-[9px] bg-purple-100 text-purple-800 px-1.5 py-0.5 rounded font-bold whitespace-nowrap">
+                                  <span className="text-[9px] bg-purple-100 text-purple-800 dark:bg-purple-500/15 px-1.5 py-0.5 rounded font-bold whitespace-nowrap">
                                     สินทรัพย์ถาวร
                                   </span>
                                 )}
@@ -353,7 +353,7 @@ export default function AccountingDashboard() {
                                   <span className="font-bold text-amber-700 text-[10px] font-sans tabular-nums">
                                     หัก {exp.wht_rate}% ({baht(exp.wht_amount)} บ.)
                                   </span>
-                                  <span className="inline-block text-[9px] bg-amber-100 text-amber-800 px-1 rounded font-bold">
+                                  <span className="inline-block text-[9px] bg-amber-100 text-amber-800 dark:bg-amber-500/15 px-1 rounded font-bold">
                                     {whtForm}
                                   </span>
                                 </div>
@@ -375,7 +375,7 @@ export default function AccountingDashboard() {
                                   <Link
                                     to={`/accounting/expenses/${exp.id}`}
                                     onClick={(e) => e.stopPropagation()}
-                                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-sky-200 bg-sky-50/70 text-sky-700 hover:bg-sky-100 transition"
+                                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-sky-200 bg-sky-50/70 text-sky-700 hover:bg-sky-100 dark:border-sky-500/30 dark:bg-sky-500/10 dark:hover:bg-sky-500/20 transition"
                                     title="เปิดเอกสาร"
                                     aria-label="เปิดเอกสาร"
                                   >
@@ -388,7 +388,7 @@ export default function AccountingDashboard() {
                                       e.stopPropagation()
                                       setSelectedDetail({ type: 'expense', data: exp })
                                     }}
-                                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-sky-50 hover:text-sky-600 hover:border-sky-200 transition cursor-pointer"
+                                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-sky-50 hover:text-sky-600 hover:border-sky-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-sky-300 transition cursor-pointer"
                                     title="ดูรายละเอียดเอกสาร"
                                     aria-label="ดูรายละเอียดเอกสาร"
                                   >

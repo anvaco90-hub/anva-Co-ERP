@@ -157,7 +157,7 @@ export default function PRDetail() {
   const activePos = pos.filter((p) => p.status !== 'cancelled')
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0B0F19] pb-20 pt-2 font-sans space-y-5">
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 pb-20 pt-2 font-sans space-y-5">
       <div className="max-w-6xl mx-auto px-4 space-y-5">
 
         {/* 0. แถบนำทางด้านบน & สลับมุมมอง */}

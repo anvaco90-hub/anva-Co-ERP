@@ -45,16 +45,16 @@ import {
 export { getLocationBreadcrumb }
 
 // มาตรฐาน Sidebar ชุดเดียว: ความสูง/สี/สถานะ Active-Hover-Focus ใช้ร่วมกันทุกเมนู ทุกโมดูล
-const NAV_FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-400/70'
-const NAV_ACTIVE = 'bg-emerald-500/15 text-emerald-300'
-const NAV_IDLE = 'text-slate-300 hover:bg-white/[0.05] hover:text-white'
+const NAV_FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--sb-accent-line)]'
+const NAV_ACTIVE = 'bg-[var(--sb-accent-bg)] text-[var(--sb-accent-text)]'
+const NAV_IDLE = 'text-slate-300 hover:bg-white/[0.05] hover:text-[var(--sb-strong)]'
 const NAV_TOP = `group flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-xs font-semibold transition-colors duration-150 cursor-pointer ${NAV_FOCUS}`
 const NAV_CHILD = `group -ml-px flex h-8 items-center gap-2 rounded-r-lg border-l-2 pl-3 pr-2.5 text-xs transition-colors duration-150 ${NAV_FOCUS}`
 const NAV_RAIL = `relative flex h-10 w-10 items-center justify-center rounded-xl transition-colors duration-150 cursor-pointer ${NAV_FOCUS}`
-const NAV_RAIL_ACTIVE = `${NAV_ACTIVE} ring-1 ring-inset ring-emerald-400/40`
-const NAV_RAIL_IDLE = 'text-slate-400 hover:bg-white/[0.06] hover:text-white'
+const NAV_RAIL_ACTIVE = `${NAV_ACTIVE} ring-1 ring-inset ring-[color:var(--sb-accent-ring)]`
+const NAV_RAIL_IDLE = 'text-slate-400 hover:bg-white/[0.06] hover:text-[var(--sb-strong)]'
 const navIconCls = (active) =>
-  active ? 'text-emerald-400' : 'text-slate-400 group-hover:text-slate-200'
+  active ? 'text-[var(--sb-accent-icon)]' : 'text-slate-400 group-hover:text-slate-200'
 
 export default function Layout() {
   const { profile, signOut } = useAuth()
@@ -242,9 +242,9 @@ export default function Layout() {
   }
 
   return (
-    <div className="min-h-screen md:flex bg-[#F8FAFC] dark:bg-[#0B0F19] text-slate-900 dark:text-slate-100 transition-colors duration-200">
+    <div className="min-h-screen md:flex bg-[#F8FAFC] dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
       {/* Mobile Top Header */}
-      <header className="flex items-center justify-between bg-[#0B111E] px-4 py-3 text-white md:hidden shadow-md border-b border-slate-800">
+      <header className="flex items-center justify-between bg-[var(--sb-bg)] px-4 py-3 text-[var(--sb-strong)] md:hidden shadow-md border-b border-slate-800">
         <div className="flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-400 via-emerald-500 to-teal-700 text-white font-black text-sm shadow-md">
             A
@@ -255,13 +255,13 @@ export default function Layout() {
           <button
             type="button"
             onClick={toggleTheme}
-            className="rounded-lg bg-white/10 p-2 text-white hover:bg-white/20 transition cursor-pointer"
+            className="rounded-lg bg-white/10 p-2 text-[var(--sb-strong)] hover:bg-white/20 transition cursor-pointer"
             title={isDark ? 'เปลี่ยนเป็นธีมกลางวัน (Light Mode)' : 'เปลี่ยนเป็นธีมกลางคืน (Dark Mode)'}
           >
             {isDark ? <Sun className="h-4 w-4 text-emerald-400" /> : <Moon className="h-4 w-4 text-slate-300" />}
           </button>
           <button
-            className="rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20 transition cursor-pointer"
+            className="rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold text-[var(--sb-strong)] hover:bg-white/20 transition cursor-pointer"
             onClick={() => setOpen(!open)}
             aria-expanded={open}
           >
@@ -281,9 +281,9 @@ export default function Layout() {
       <aside
         onMouseEnter={() => setSidebarHovered(true)}
         onMouseLeave={() => setSidebarHovered(false)}
-        className={`${open ? 'flex flex-col' : 'hidden'} w-full bg-[#0B111E] ${
+        className={`${open ? 'flex flex-col' : 'hidden'} w-full bg-[var(--sb-bg)] ${
           isSidebarExpanded ? 'p-4' : 'p-2.5 items-center'
-        } text-white md:flex md:flex-col md:fixed md:left-0 md:top-0 md:h-screen md:overflow-hidden shadow-2xl z-50 border-r border-slate-800/80 transition-all duration-200 ${
+        } text-[var(--sb-strong)] md:flex md:flex-col md:fixed md:left-0 md:top-0 md:h-screen md:overflow-hidden shadow-2xl z-50 border-r border-slate-800/80 transition-all duration-200 ${
           isSidebarExpanded ? 'md:w-64' : 'md:w-[72px]'
         }`}
       >
@@ -295,7 +295,7 @@ export default function Layout() {
             </div>
             {isSidebarExpanded && (
               <div className="min-w-0">
-                <div className="text-base font-black tracking-tight text-white flex items-center gap-1.5">
+                <div className="text-base font-black tracking-tight text-[var(--sb-strong)] flex items-center gap-1.5">
                   <span>anva-Co</span>
                   <span className="text-[9px] font-black bg-gradient-to-r from-emerald-400/20 to-emerald-500/30 text-emerald-300 border border-emerald-400/30 px-1.5 py-0.2 rounded tracking-widest">
                     PRO
@@ -314,8 +314,8 @@ export default function Layout() {
               title={sidebarPinned ? 'พับเมนูอัตโนมัติ (เปิดเมื่อวางเมาส์)' : 'ปักหมุดเปิดเมนูค้างไว้'}
               className={`rounded-lg p-1.5 transition cursor-pointer shrink-0 ${
                 sidebarPinned
-                  ? 'bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30'
-                  : 'text-slate-400 hover:bg-white/10 hover:text-white'
+                  ? 'bg-[var(--sb-accent-bg)] text-[var(--sb-accent-text)] hover:bg-white/[0.08]'
+                  : 'text-slate-400 hover:bg-white/10 hover:text-[var(--sb-strong)]'
               }`}
             >
               {sidebarPinned ? <PanelLeftClose className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
@@ -364,7 +364,7 @@ export default function Layout() {
                     onClick={() => toggleSection(i.path)}
                     aria-expanded={isExpanded}
                     title={i.label}
-                    className={`${NAV_TOP} ${isSectionActive ? 'text-white hover:bg-white/[0.05]' : NAV_IDLE}`}
+                    className={`${NAV_TOP} ${isSectionActive ? 'text-[var(--sb-strong)] hover:bg-white/[0.05]' : NAV_IDLE}`}
                   >
                     <span className={navIconCls(isSectionActive)}>{icon}</span>
                     <span className="truncate flex-1 text-left">{i.label}</span>
@@ -389,7 +389,7 @@ export default function Layout() {
                             aria-current={active ? 'page' : undefined}
                             className={`${NAV_CHILD} ${
                               active
-                                ? `${NAV_ACTIVE} border-emerald-400 font-semibold`
+                                ? `${NAV_ACTIVE} border-[var(--sb-accent-line)] font-semibold`
                                 : 'border-transparent font-medium text-slate-400 hover:bg-white/[0.05] hover:text-slate-100'
                             }`}
                           >
@@ -481,8 +481,8 @@ export default function Layout() {
                   {profile.full_name?.charAt(0) || 'U'}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="font-semibold text-xs text-white truncate">{profile.full_name}</div>
-                  <div className="text-[10px] text-emerald-400/90 font-medium truncate">{ROLE_LABELS[profile.role]}</div>
+                  <div className="font-semibold text-xs text-[var(--sb-strong)] truncate">{profile.full_name}</div>
+                  <div className="text-[10px] text-[var(--sb-accent-icon)] font-medium truncate">{ROLE_LABELS[profile.role]}</div>
                 </div>
               </div>
               <button
