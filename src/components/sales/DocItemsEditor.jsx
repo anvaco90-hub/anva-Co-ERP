@@ -162,7 +162,7 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
           <button
             type="button"
             onClick={() => onChange([...items, emptyItem()])}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-dashed border-emerald-500 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 dark:border-emerald-400 dark:text-emerald-300 dark:hover:bg-emerald-950/30 cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-emerald-500 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 dark:border-emerald-400 dark:text-emerald-300 dark:hover:bg-emerald-950/30 cursor-pointer shrink-0"
           >
             <Plus className="h-3.5 w-3.5" /> เพิ่มรายการ
           </button>

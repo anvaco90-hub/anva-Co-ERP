@@ -29,7 +29,7 @@ export default function PRDocumentModal({ pr, items, onClose }) {
           <div className="flex items-center gap-3">
             <button
               onClick={handlePrint}
-              className="inline-flex items-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-md hover:bg-sky-700 transition"
+              className="inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white shadow-md hover:bg-[var(--primary-hover)] transition"
             >
               <span>️</span>
               <span>พิมพ์ใบขอซื้อ / บันทึกเป็น PDF</span>

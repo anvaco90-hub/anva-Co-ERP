@@ -28,7 +28,7 @@ export default function BOQPrintModal({ boq, items, onClose }) {
           <div className="flex items-center gap-3">
             <button
               onClick={handlePrint}
-              className="inline-flex items-center gap-2 rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-md hover:bg-sky-800 transition cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white shadow-md hover:bg-[var(--primary-hover)] transition cursor-pointer"
             >
               <span>️</span>
               <span>พิมพ์เอกสาร / บันทึก PDF</span>

@@ -114,7 +114,7 @@ export default function POShareModal({ po, onClose }) {
               <button
                 type="button"
                 onClick={() => copyToClipboard(poUrl, 'link')}
-                className="inline-flex items-center gap-1 rounded-xl bg-steel-900 hover:bg-steel-800 px-3.5 py-2 text-xs font-bold text-white transition shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 text-xs font-semibold text-white transition shrink-0 cursor-pointer"
               >
                 {copiedLink ? <Check className="h-4 w-4 text-hivis" /> : <Copy className="h-4 w-4" />}
                 <span>{copiedLink ? 'คัดลอกแล้ว' : 'คัดลอก'}</span>
@@ -138,7 +138,7 @@ export default function POShareModal({ po, onClose }) {
               <button
                 type="button"
                 onClick={() => copyToClipboard(summaryMessage, 'text')}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-steel-300 bg-white hover:bg-steel-50 px-3 py-2 text-xs font-bold text-steel-800 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-steel-300 bg-white hover:bg-steel-50 px-3 py-2 text-xs font-semibold text-steel-800 transition cursor-pointer"
               >
                 {copiedText ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4 text-steel-600" />}
                 <span>{copiedText ? 'คัดลอกข้อความสำเร็จ' : 'คัดลอกข้อความสรุป'}</span>
@@ -159,7 +159,7 @@ export default function POShareModal({ po, onClose }) {
                 <button
                   type="button"
                   onClick={handleNativeShare}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-sky-700 hover:bg-sky-800 px-3.5 py-2 text-xs font-bold text-white transition shadow-xs cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 text-xs font-semibold text-white transition shadow-xs cursor-pointer"
                 >
                   <Share2 className="h-4 w-4" />
                   <span>แชร์ไปยังแอปอื่น...</span>
@@ -174,7 +174,7 @@ export default function POShareModal({ po, onClose }) {
         <div className="border-t border-steel-200 bg-steel-50 px-6 py-3 flex justify-end">
           <button
             onClick={onClose}
-            className="rounded-xl border border-steel-300 bg-white px-4 py-1.5 text-xs font-semibold text-steel-700 hover:bg-steel-100 transition cursor-pointer"
+            className="rounded-lg border border-steel-300 bg-white px-4 py-1.5 text-xs font-semibold text-steel-700 hover:bg-steel-100 transition cursor-pointer"
           >
             ปิดหน้าต่าง
           </button>

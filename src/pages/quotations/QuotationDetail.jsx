@@ -646,7 +646,7 @@ export default function QuotationDetail() {
             <button
               type="button"
               onClick={() => setShowPrintModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 h-9 px-3.5 text-xs font-medium shadow-2xs transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 h-9 px-3.5 text-xs font-medium shadow-2xs transition cursor-pointer"
               title="พิมพ์เอกสารใบเสนอราคามาตรฐาน หรือบันทึก PDF"
             >
               <Printer className="h-3.5 w-3.5" />
@@ -670,7 +670,7 @@ export default function QuotationDetail() {
             <button
               type="button"
               onClick={() => setShowCancelDialog(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 h-9 px-3 text-xs font-medium shadow-2xs transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 h-9 px-3 text-xs font-medium shadow-2xs transition cursor-pointer"
             >
               <span>ยกเลิกใบเสนอราคา</span>
             </button>
@@ -689,7 +689,7 @@ export default function QuotationDetail() {
               <button
                 type="button"
                 onClick={() => setShowMoreMenu((prev) => !prev)}
-                className={`inline-flex items-center justify-center rounded-xl border h-9 w-9 text-xs transition cursor-pointer shadow-2xs ${showMoreMenu
+                className={`inline-flex items-center justify-center rounded-lg border h-9 w-9 text-xs transition cursor-pointer shadow-2xs ${showMoreMenu
                   ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
                   : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300'
                   }`}
@@ -877,7 +877,7 @@ export default function QuotationDetail() {
                   type="button"
                   disabled={updatingStatus}
                   onClick={() => handleStatusChange('sent')}
-                  className="inline-flex items-center gap-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white px-2.5 py-1 text-[11px] font-bold shadow-2xs transition cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-2.5 py-1 text-[11px] font-semibold shadow-2xs transition cursor-pointer disabled:opacity-50"
                 >
                   <Send className="h-3 w-3" />
                   <span>ส่งลูกค้า</span>
@@ -890,7 +890,7 @@ export default function QuotationDetail() {
               <button
                 type="button"
                 onClick={() => setShowPrintModal(true)}
-                className="text-sky-700 dark:text-sky-400 hover:underline text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                className="text-sky-700 dark:text-sky-400 hover:underline text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
               >
                 <Printer className="h-3 w-3" />
                 <span>พิมพ์ PDF</span>
@@ -944,7 +944,7 @@ export default function QuotationDetail() {
                 <button
                   type="button"
                   onClick={() => setShowCustomerPoDoc(true)}
-                  className="text-emerald-700 dark:text-emerald-400 hover:underline text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                  className="text-emerald-700 dark:text-emerald-400 hover:underline text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
                 >
                   <Eye className="h-3 w-3" />
                   <span>{approval.isDirectQt ? 'ดูหลักฐานการอนุมัติ' : 'ดูเอกสาร PO ลูกค้า'}</span>
@@ -953,7 +953,7 @@ export default function QuotationDetail() {
                 <button
                   type="button"
                   onClick={openPoModal}
-                  className="text-amber-800 dark:text-amber-300 hover:underline text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                  className="text-amber-800 dark:text-amber-300 hover:underline text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
                 >
                   <Plus className="h-3 w-3" />
                   <span>+ บันทึกการเซ็นอนุมัติ</span>
@@ -1090,7 +1090,7 @@ export default function QuotationDetail() {
                         type="button"
                         onClick={handleDirectStockIssue}
                         disabled={issuingDirectly}
-                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 text-[11px] font-bold shadow-2xs transition cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-2.5 py-1 text-[11px] font-semibold shadow-2xs transition cursor-pointer disabled:opacity-50"
                         title="เบิกของที่มีในสโตร์ส่งลูกค้าทันที"
                       >
                         <ArrowUpFromLine className="h-3 w-3" />
@@ -1118,7 +1118,7 @@ export default function QuotationDetail() {
                           <button
                             type="button"
                             onClick={() => openQuickReceiveModal(nextPo)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white px-2.5 py-1 text-[11px] font-bold shadow-2xs transition cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-2.5 py-1 text-[11px] font-semibold shadow-2xs transition cursor-pointer"
                             title="รับของตาม PO เข้าสโตร์ และเบิกส่งมอบลูกค้าในคลิกเดียว (ไม่ต้องสลับหน้า)"
                           >
                             <PackageCheck className="h-3 w-3" />
@@ -1150,7 +1150,7 @@ export default function QuotationDetail() {
                     <button
                       type="button"
                       onClick={() => openQuickReceiveModal(unreceivedPOs[0])}
-                      className="inline-flex items-center gap-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white px-2.5 py-1 text-[11px] font-bold shadow-2xs transition cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-2.5 py-1 text-[11px] font-semibold shadow-2xs transition cursor-pointer"
                       title="รับของตาม PO เข้าสโตร์และส่งมอบลูกค้าทันที"
                     >
                       <PackageCheck className="h-3 w-3" />
@@ -1396,8 +1396,8 @@ export default function QuotationDetail() {
                         type="button"
                         disabled={updatingVat || Boolean(flow.latestInvoice)}
                         onClick={() => handleTaxTypeChange(mode.value)}
-                        className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${qtTaxType === mode.value
-                          ? 'bg-sky-700 text-white shadow-2xs'
+                        className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${qtTaxType === mode.value
+                          ? 'bg-[var(--primary)] text-white shadow-2xs'
                           : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700'
                           }`}
                       >
@@ -1475,7 +1475,7 @@ export default function QuotationDetail() {
             <button
               type="button"
               onClick={() => setShowBackorderModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-slate-700/60 px-2.5 py-1 text-[11px] font-bold text-sky-800 dark:text-sky-300 shadow-2xs transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-slate-700/60 px-2.5 py-1 text-[11px] font-semibold text-sky-800 dark:text-sky-300 shadow-2xs transition cursor-pointer"
             >
               <Truck className="h-3.5 w-3.5 text-sky-600" />
               <span>ดูใบส่งมอบ &amp; รายการค้างส่ง</span>
@@ -1764,7 +1764,7 @@ export default function QuotationDetail() {
                   <button
                     type="button"
                     onClick={() => openFile(quotation.attachment_url)}
-                    className="w-full flex items-center gap-2 p-3 rounded-xl border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 text-xs font-semibold text-sky-700 dark:text-sky-300 transition cursor-pointer text-left shadow-2xs"
+                    className="w-full flex items-center gap-2 p-3 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 text-xs font-semibold text-sky-700 dark:text-sky-300 transition cursor-pointer text-left shadow-2xs"
                   >
                     <Paperclip className="h-4 w-4 shrink-0 text-sky-600" />
                     <span className="truncate">เปิด / ดาวน์โหลดไฟล์แนบ</span>
@@ -1921,14 +1921,14 @@ export default function QuotationDetail() {
                     type="button"
                     onClick={() => setReceivingPoModal(null)}
                     disabled={receivingPoBusy}
-                    className="rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2 font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+                    className="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
                   >
                     ยกเลิก
                   </button>
                   <button
                     type="submit"
                     disabled={receivingPoBusy}
-                    className="rounded-xl bg-sky-700 hover:bg-sky-800 text-white px-5 py-2 font-bold shadow-sm transition cursor-pointer disabled:opacity-50"
+                    className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-5 py-2 font-semibold shadow-sm transition cursor-pointer disabled:opacity-50"
                   >
                     {receivingPoBusy
                       ? 'กำลังดำเนินการ...'

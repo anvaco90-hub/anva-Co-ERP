@@ -293,7 +293,7 @@ export default function WithholdingTaxPage() {
           <button
             type="button"
             onClick={handleOnlineFilingExport}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-3.5 py-2 text-xs font-semibold shadow-2xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-3.5 py-2 text-xs font-semibold shadow-2xs transition cursor-pointer"
           >
             <Send className="h-4 w-4 text-[#1E88E5]" />
             <span>ยื่นแบบภาษีออนไลน์</span>
@@ -301,7 +301,7 @@ export default function WithholdingTaxPage() {
           <button
             type="button"
             onClick={() => setShowCreateModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             <span>สร้างใหม่</span>
@@ -365,7 +365,7 @@ export default function WithholdingTaxPage() {
                 onClick={() => { setFormFilter(f.id); setCurrentPage(1) }}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold border transition cursor-pointer ${
                   formFilter === f.id
-                    ? 'bg-purple-700 text-white border-purple-700'
+                    ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
                     : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                 }`}
               >
@@ -398,7 +398,7 @@ export default function WithholdingTaxPage() {
                 const first = records.find((r) => r.id === selectedIds[0])
                 if (first) handlePrint50Tawi(first)
               }}
-              className="rounded-lg bg-[#1E88E5] text-white px-3 py-1 font-semibold inline-flex items-center gap-1 cursor-pointer"
+              className="rounded-lg bg-[var(--primary)] text-white px-3 py-1 font-semibold inline-flex items-center gap-1 cursor-pointer"
             >
               <Printer className="h-3.5 w-3.5" />
               <span>พิมพ์ 50 ทวิ</span>

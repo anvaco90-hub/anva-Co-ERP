@@ -302,7 +302,7 @@ export default function SearchableSelect({
             <button
               type="button"
               onClick={handleClear}
-              className="rounded p-1 text-steel-400 hover:bg-steel-100 dark:hover:bg-slate-800 hover:text-steel-700 dark:hover:text-slate-200 transition cursor-pointer"
+              className="rounded-lg p-1 text-steel-400 hover:bg-steel-100 dark:hover:bg-slate-800 hover:text-steel-700 dark:hover:text-slate-200 transition cursor-pointer"
               title="ล้างค่า"
             >
               <X className="h-3.5 w-3.5" />
@@ -317,7 +317,7 @@ export default function SearchableSelect({
                 if (!isOpen) setTimeout(() => inputRef.current?.focus(), 50)
               }
             }}
-            className="rounded p-1 text-steel-400 hover:text-steel-700 dark:hover:text-slate-200 transition cursor-pointer"
+            className="rounded-lg p-1 text-steel-400 hover:text-steel-700 dark:hover:text-slate-200 transition cursor-pointer"
           >
             <ChevronDown className={`h-4 w-4 transition-transform duration-150 ${isOpen ? 'rotate-180 text-emerald-600 dark:text-emerald-400' : ''}`} />
           </button>
@@ -363,7 +363,7 @@ export default function SearchableSelect({
                       setIsOpen(false)
                       setQuery('')
                     }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-800 hover:bg-sky-100 dark:hover:bg-sky-900/60 font-bold text-xs cursor-pointer shadow-xs transition"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-800 hover:bg-sky-100 dark:hover:bg-sky-900/60 font-semibold text-xs cursor-pointer shadow-xs transition"
                   >
                     <span>{emptyActionLabel}</span>
                   </button>
@@ -385,7 +385,7 @@ export default function SearchableSelect({
                   onMouseEnter={() => setHighlightedIndex(idx)}
                   className={`w-full text-left px-3 py-2 rounded-lg text-xs sm:text-sm transition flex items-center justify-between gap-2 cursor-pointer border-b border-slate-100 dark:border-slate-800/70 last:border-b-0 ${
                     isSelected
-                      ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 font-bold border border-emerald-200 dark:border-emerald-800'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 font-semibold border border-emerald-200 dark:border-emerald-800'
                       : isHighlighted
                       ? 'bg-steel-100 dark:bg-slate-800 text-steel-900 dark:text-slate-100'
                       : 'hover:bg-steel-50 dark:hover:bg-slate-800/60 text-steel-800 dark:text-slate-200'
@@ -427,7 +427,7 @@ export default function SearchableSelect({
                 onClick={() => handleSelectCustom(query)}
                 onMouseEnter={() => setHighlightedIndex(filteredOptions.length)}
                 className={`w-full text-left px-3 py-2 rounded-lg text-xs sm:text-sm transition flex items-center gap-2 cursor-pointer border border-dashed border-sky-300 ${
-                  highlightedIndex === filteredOptions.length ? 'bg-sky-100/70 text-sky-950 font-bold' : 'bg-sky-50/50 text-sky-900 hover:bg-sky-100/50'
+                  highlightedIndex === filteredOptions.length ? 'bg-sky-100/70 text-sky-950 font-semibold' : 'bg-sky-50/50 text-sky-900 hover:bg-sky-100/50'
                 }`}
               >
                 <Plus className="h-4 w-4 text-sky-600 shrink-0" />

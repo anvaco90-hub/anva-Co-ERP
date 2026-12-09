@@ -506,9 +506,9 @@ export default function IssueList() {
             <button
               type="button"
               onClick={() => setActiveTab('all')}
-              className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer flex items-center gap-2 border shadow-2xs ${
+              className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 border shadow-2xs ${
                 activeTab === 'all'
-                  ? 'bg-slate-900 text-white border-slate-900 dark:bg-slate-100 dark:text-slate-950 dark:border-white ring-2 ring-slate-800/20 shadow-sm'
+                  ? 'bg-[var(--primary)] text-white border-[var(--primary)] dark:bg-slate-100 dark:text-slate-950 dark:border-white ring-2 ring-slate-800/20 shadow-sm'
                   : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800'
               }`}
             >
@@ -527,9 +527,9 @@ export default function IssueList() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('pending')}
-                  className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer flex items-center gap-2 border shadow-2xs ${
+                  className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 border shadow-2xs ${
                     activeTab === 'pending'
-                      ? 'bg-sky-600 text-white border-sky-700 ring-2 ring-sky-400/30 shadow-sm font-black'
+                      ? 'bg-[var(--primary)] text-white border-[var(--primary)] ring-2 ring-sky-400/30 shadow-sm font-semibold'
                       : 'bg-sky-50/70 dark:bg-sky-950/30 text-sky-900 dark:text-sky-300 border-sky-300 dark:border-sky-800 hover:border-sky-500 hover:bg-sky-100/80'
                   }`}
                 >
@@ -548,9 +548,9 @@ export default function IssueList() {
             <button
               type="button"
               onClick={() => setActiveTab('issue')}
-              className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer flex items-center gap-2 border shadow-2xs ${
+              className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 border shadow-2xs ${
                 activeTab === 'issue'
-                  ? 'bg-amber-500 text-slate-950 border-amber-600 ring-2 ring-amber-400/30 shadow-sm font-black'
+                  ? 'bg-amber-500 text-slate-950 border-amber-600 ring-2 ring-amber-400/30 shadow-sm font-semibold'
                   : 'bg-amber-50/70 dark:bg-amber-950/30 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-800 hover:border-amber-500 hover:bg-amber-100/80 dark:hover:bg-amber-950/60'
               }`}
             >
@@ -567,9 +567,9 @@ export default function IssueList() {
             <button
               type="button"
               onClick={() => setActiveTab('return')}
-              className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer flex items-center gap-2 border shadow-2xs ${
+              className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 border shadow-2xs ${
                 activeTab === 'return'
-                  ? 'bg-emerald-600 text-white border-emerald-700 ring-2 ring-emerald-400/30 shadow-sm font-black'
+                  ? 'bg-[var(--primary)] text-white border-[var(--primary)] ring-2 ring-emerald-400/30 shadow-sm font-semibold'
                   : 'bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 hover:border-emerald-500 hover:bg-emerald-100/80 dark:hover:bg-emerald-950/60'
               }`}
             >
@@ -586,9 +586,9 @@ export default function IssueList() {
             <button
               type="button"
               onClick={() => setActiveTab('adjust')}
-              className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer flex items-center gap-2 border shadow-2xs ${
+              className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 border shadow-2xs ${
                 activeTab === 'adjust'
-                  ? 'bg-rose-600 text-white border-rose-700 ring-2 ring-rose-400/30 shadow-sm font-black'
+                  ? 'bg-rose-600 text-white border-rose-700 ring-2 ring-rose-400/30 shadow-sm font-semibold'
                   : 'bg-rose-50/70 dark:bg-rose-950/30 text-rose-900 dark:text-rose-300 border-rose-300 dark:border-rose-800 hover:border-rose-500 hover:bg-rose-100/80 dark:hover:bg-rose-950/60'
               }`}
             >
@@ -635,7 +635,7 @@ export default function IssueList() {
               <button
                 type="button"
                 onClick={() => setViewMode('table')}
-                className={`px-2.5 py-1 text-xs font-bold rounded-lg transition flex items-center gap-1 cursor-pointer ${
+                className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition flex items-center gap-1 cursor-pointer ${
                   viewMode === 'table'
                     ? 'bg-white dark:bg-slate-900 text-steel-900 dark:text-amber-400 shadow-2xs'
                     : 'text-steel-600 dark:text-slate-400 hover:text-steel-900 dark:hover:text-slate-200'
@@ -648,7 +648,7 @@ export default function IssueList() {
               <button
                 type="button"
                 onClick={() => setViewMode('cards')}
-                className={`px-2.5 py-1 text-xs font-bold rounded-lg transition flex items-center gap-1 cursor-pointer ${
+                className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition flex items-center gap-1 cursor-pointer ${
                   viewMode === 'cards'
                     ? 'bg-white dark:bg-slate-900 text-steel-900 dark:text-amber-400 shadow-2xs'
                     : 'text-steel-600 dark:text-slate-400 hover:text-steel-900 dark:hover:text-slate-200'
@@ -702,9 +702,9 @@ export default function IssueList() {
                         setStartDate('')
                         setEndDate('')
                       }}
-                      className={`px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer border ${
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer border ${
                         active
-                          ? 'bg-sky-600 text-white border-sky-600 shadow-2xs font-bold'
+                          ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-2xs font-semibold'
                           : 'border-steel-200 dark:border-slate-700 bg-steel-50 dark:bg-slate-800 text-steel-700 dark:text-slate-300 hover:bg-steel-100 dark:hover:bg-slate-700'
                       }`}
                     >
@@ -768,7 +768,7 @@ export default function IssueList() {
                 setStartDate('')
                 setEndDate('')
               }}
-              className="text-amber-700 dark:text-amber-400 hover:underline flex items-center gap-1 font-bold cursor-pointer"
+              className="text-amber-700 dark:text-amber-400 hover:underline flex items-center gap-1 font-semibold cursor-pointer"
             >
               <X className="h-3 w-3" />
               <span>ล้างตัวกรองทั้งหมด</span>
@@ -845,7 +845,7 @@ export default function IssueList() {
                           <button
                             type="button"
                             onClick={() => setSelectedRecord(r)}
-                            className="font-mono font-bold text-sky-700 dark:text-amber-400 hover:underline cursor-pointer text-xs flex items-center gap-1"
+                            className="font-mono font-semibold text-sky-700 dark:text-amber-400 hover:underline cursor-pointer text-xs flex items-center gap-1"
                             title="คลิกเพื่อเปิดป๊อปอัปดูรายละเอียดเต็มรูปแบบ"
                           >
                             <FileText className="h-3 w-3 text-sky-500" />
@@ -953,7 +953,7 @@ export default function IssueList() {
                               <button
                                 type="button"
                                 onClick={() => toggleExpandRow(r.id)}
-                                className="text-[11px] font-bold text-amber-700 dark:text-amber-400 hover:underline flex items-center gap-1 cursor-pointer pt-0.5"
+                                className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 hover:underline flex items-center gap-1 cursor-pointer pt-0.5"
                                 title="คลิกดูรายละเอียดพัสดุทั้งหมด"
                               >
                                 <span>(+อีก {remaining} รายการ / รวม {r.items.length} รายการ)</span>
@@ -1007,7 +1007,7 @@ export default function IssueList() {
                                 type="button"
                                 disabled={approvingId === r.rawId}
                                 onClick={() => handleApproveIssue(r)}
-                                className="inline-flex items-center justify-center h-7 w-7 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer shadow-2xs disabled:opacity-50"
+                                className="inline-flex items-center justify-center h-7 w-7 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white transition cursor-pointer shadow-2xs disabled:opacity-50"
                                 title="อนุมัติใบเบิก (ตัดสต็อกและลงต้นทุน)"
                               >
                                 <Check className="h-3.5 w-3.5" />
@@ -1070,7 +1070,7 @@ export default function IssueList() {
                               <button
                                 type="button"
                                 onClick={() => setSelectedRecord(r)}
-                                className="inline-flex items-center gap-1.5 rounded-xl border border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 px-3 py-1.5 text-xs font-bold transition cursor-pointer shadow-2xs"
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 px-3 py-1.5 text-xs font-semibold transition cursor-pointer shadow-2xs"
                                 title="เปิดดูแบบป๊อปอัปสไตล์ทะเบียนคู่ค้า"
                               >
                                 <Eye className="h-3.5 w-3.5" />
@@ -1324,7 +1324,7 @@ export default function IssueList() {
                   <button
                     type="button"
                     onClick={() => setSelectedRecord(r)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-slate-700 hover:border-sky-300 text-steel-800 dark:text-slate-200 hover:text-sky-600 font-bold text-xs transition cursor-pointer shadow-2xs"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-slate-700 hover:border-sky-300 text-steel-800 dark:text-slate-200 hover:text-sky-600 font-semibold text-xs transition cursor-pointer shadow-2xs"
                   >
                     <Eye className="h-3.5 w-3.5 text-sky-500" />
                     <span>ดูรายละเอียดเอกสาร ({r.items.length} รายการ)</span>

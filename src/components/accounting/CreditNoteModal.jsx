@@ -372,7 +372,7 @@ export default function CreditNoteModal({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-bold text-white">ออกใบลดหนี้ / ใบกำกับภาษี (Credit Note)</h3>
-                <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-500/30 text-rose-300 border border-rose-400/30">
+                <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-500/30 text-rose-300 border border-rose-400/30">
                   ลดหนี้ &amp; ภ.พ.30
                 </span>
               </div>
@@ -395,7 +395,7 @@ export default function CreditNoteModal({
             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-medium flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
               <span>โหลดการตั้งค่าบัญชีไม่สำเร็จ ไม่สามารถออกใบลดหนี้ได้</span>
-              <button type="button" onClick={loadRoles} className="ml-auto underline font-bold">ลองใหม่</button>
+              <button type="button" onClick={loadRoles} className="ml-auto underline font-semibold">ลองใหม่</button>
             </div>
           )}
           {errorMsg && (
@@ -478,7 +478,7 @@ export default function CreditNoteModal({
                   setMode('goods')
                   setReturnScope('all')
                 }}
-                className={`p-3 rounded-xl border flex items-center gap-3 transition cursor-pointer text-left ${
+                className={`p-3 rounded-lg border flex items-center gap-3 transition cursor-pointer text-left ${
                   mode === 'goods'
                     ? 'border-sky-500 bg-sky-50 dark:bg-sky-950/40 text-sky-900 dark:text-sky-300 ring-2 ring-sky-500/20'
                     : 'border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-steel-50 text-steel-700 dark:text-slate-300'
@@ -499,7 +499,7 @@ export default function CreditNoteModal({
                   setMode('services')
                   setReturnScope('all')
                 }}
-                className={`p-3 rounded-xl border flex items-center gap-3 transition cursor-pointer text-left ${
+                className={`p-3 rounded-lg border flex items-center gap-3 transition cursor-pointer text-left ${
                   mode === 'services'
                     ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 ring-2 ring-amber-500/20'
                     : 'border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-steel-50 text-steel-700 dark:text-slate-300'
@@ -670,9 +670,9 @@ export default function CreditNoteModal({
                     <button
                       type="button"
                       onClick={() => setPartialType('percentage')}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                         partialType === 'percentage'
-                          ? 'bg-amber-600 text-white shadow'
+                          ? 'bg-[var(--primary)] text-white shadow'
                           : 'bg-white dark:bg-slate-800 border border-steel-300 text-steel-700 dark:text-slate-300'
                       }`}
                     >
@@ -682,9 +682,9 @@ export default function CreditNoteModal({
                     <button
                       type="button"
                       onClick={() => setPartialType('amount')}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                         partialType === 'amount'
-                          ? 'bg-amber-600 text-white shadow'
+                          ? 'bg-[var(--primary)] text-white shadow'
                           : 'bg-white dark:bg-slate-800 border border-steel-300 text-steel-700 dark:text-slate-300'
                       }`}
                     >
@@ -712,7 +712,7 @@ export default function CreditNoteModal({
                               key={pct}
                               type="button"
                               onClick={() => setPartialValue(pct)}
-                              className="px-2.5 py-1 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 font-bold hover:bg-amber-200 transition cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 font-semibold hover:bg-amber-200 transition cursor-pointer"
                             >
                               {pct}%
                             </button>
@@ -818,7 +818,7 @@ export default function CreditNoteModal({
                   onClick={() => setRefundMethod('ar')}
                   className={`p-2.5 rounded-lg border text-center transition cursor-pointer ${
                     refundMethod === 'ar'
-                      ? 'border-sky-500 bg-sky-50 dark:bg-sky-950/40 text-sky-900 dark:text-sky-300 font-bold'
+                      ? 'border-sky-500 bg-sky-50 dark:bg-sky-950/40 text-sky-900 dark:text-sky-300 font-semibold'
                       : 'border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-steel-600'
                   }`}
                 >
@@ -831,7 +831,7 @@ export default function CreditNoteModal({
                   onClick={() => setRefundMethod('bank')}
                   className={`p-2.5 rounded-lg border text-center transition cursor-pointer ${
                     refundMethod === 'bank'
-                      ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-300 font-bold'
+                      ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-300 font-semibold'
                       : 'border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-steel-600'
                   }`}
                 >
@@ -844,7 +844,7 @@ export default function CreditNoteModal({
                   onClick={() => setRefundMethod('cash')}
                   className={`p-2.5 rounded-lg border text-center transition cursor-pointer ${
                     refundMethod === 'cash'
-                      ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 font-bold'
+                      ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 font-semibold'
                       : 'border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-steel-600'
                   }`}
                 >
@@ -932,14 +932,14 @@ export default function CreditNoteModal({
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="px-4 py-2 text-xs font-bold text-steel-700 dark:text-slate-300 bg-white dark:bg-slate-800 border border-steel-300 dark:border-slate-700 rounded-lg hover:bg-steel-50 transition cursor-pointer"
+              className="px-4 py-2 text-xs font-semibold text-steel-700 dark:text-slate-300 bg-white dark:bg-slate-800 border border-steel-300 dark:border-slate-700 rounded-lg hover:bg-steel-50 transition cursor-pointer"
             >
               ยกเลิก
             </button>
             <button
               type="submit"
               disabled={submitting || !roleCodes || amounts.totalAmount <= 0 || Boolean(existingCreditNote)}
-              className="flex items-center gap-2 px-5 py-2 text-xs font-bold text-white bg-rose-700 hover:bg-rose-800 rounded-lg shadow-md transition disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-2 px-5 py-2 text-xs font-semibold text-white bg-rose-700 hover:bg-rose-800 rounded-lg shadow-md transition disabled:opacity-50 cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>

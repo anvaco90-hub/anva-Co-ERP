@@ -846,7 +846,7 @@ export default function EmployeeDetailModal({
                 <button
                   type="button"
                   onClick={() => onRequestDelete(employee)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 px-3.5 py-2 font-semibold text-rose-600 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 px-3.5 py-2 font-semibold text-rose-600 cursor-pointer"
                 >
                   <Trash2 className="h-4 w-4" />
                   <span>ลบพนักงาน</span>
@@ -857,7 +857,7 @@ export default function EmployeeDetailModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-xl border border-slate-200 px-4 py-2 font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                className="rounded-lg border border-slate-200 px-4 py-2 font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
               >
                 ปิด
               </button>
@@ -865,7 +865,7 @@ export default function EmployeeDetailModal({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 font-semibold text-white cursor-pointer disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 font-semibold text-white cursor-pointer disabled:opacity-60"
                 >
                   <Save className="h-4 w-4" />
                   <span>{saving ? 'กำลังบันทึก...' : 'บันทึกข้อมูลพนักงาน'}</span>

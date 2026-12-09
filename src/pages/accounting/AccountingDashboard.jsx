@@ -159,7 +159,7 @@ export default function AccountingDashboard() {
         <div className="flex items-center gap-2">
           <button
             onClick={() => navigate('/accounting/expenses/new')}
-            className="px-4 py-2 bg-sky-700 hover:bg-sky-800 text-white rounded-xl text-xs font-bold shadow flex items-center gap-1.5 transition"
+            className="px-4 py-2 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white rounded-lg text-xs font-semibold shadow flex items-center gap-1.5 transition"
           >
             <span></span> บันทึกค่าใช้จ่ายใหม่ (New EXP)
           </button>
@@ -205,8 +205,8 @@ export default function AccountingDashboard() {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`px-3.5 py-2 text-xs font-semibold rounded-xl border transition whitespace-nowrap cursor-pointer ${active
-                  ? 'bg-sky-700 text-white border-sky-800 shadow-2xs'
+              className={`px-3.5 py-2 text-xs font-semibold rounded-lg border transition whitespace-nowrap cursor-pointer ${active
+                  ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-2xs'
                   : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:border-sky-400 hover:text-sky-700 hover:bg-sky-50/40'
                 }`}
             >
@@ -228,7 +228,7 @@ export default function AccountingDashboard() {
               <button
                 onClick={() => setDocFilterMode('all')}
                 className={`px-3 py-1 text-xs rounded-lg border font-semibold transition whitespace-nowrap cursor-pointer ${docFilterMode === 'all'
-                    ? 'bg-slate-800 text-white border-slate-900 dark:bg-slate-200 dark:text-slate-900 dark:border-slate-200'
+                    ? 'bg-[var(--primary)] text-white border-[var(--primary)] dark:bg-slate-200 dark:text-slate-900 dark:border-slate-200'
                     : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700'
                   }`}
               >
@@ -237,7 +237,7 @@ export default function AccountingDashboard() {
               <button
                 onClick={() => setDocFilterMode('business')}
                 className={`px-3 py-1 text-xs rounded-lg border font-semibold transition whitespace-nowrap cursor-pointer ${docFilterMode === 'business'
-                    ? 'bg-sky-700 text-white border-sky-800'
+                    ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
                     : 'bg-white text-slate-700 border-slate-300 hover:border-sky-400 hover:text-sky-700 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:border-sky-500/50'
                   }`}
               >
@@ -246,7 +246,7 @@ export default function AccountingDashboard() {
               <button
                 onClick={() => setDocFilterMode('accounting')}
                 className={`px-3 py-1 text-xs rounded-lg border font-semibold transition whitespace-nowrap cursor-pointer ${docFilterMode === 'accounting'
-                    ? 'bg-emerald-700 text-white border-emerald-800'
+                    ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
                     : 'bg-white text-slate-700 border-slate-300 hover:border-emerald-400 hover:text-emerald-700 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:border-emerald-500/50'
                   }`}
               >
@@ -395,7 +395,7 @@ export default function AccountingDashboard() {
                                       handleApproveExpense(exp)
                                     }}
                                     disabled={actionLoading === exp.id}
-                                    className="px-2.5 py-1 bg-sky-600 text-white rounded-lg text-[11px] font-semibold hover:bg-sky-700 disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                                    className="px-2.5 py-1 bg-[var(--primary)] text-white rounded-lg text-[11px] font-semibold hover:bg-[var(--primary-hover)] disabled:opacity-50 whitespace-nowrap cursor-pointer"
                                   >
                                     {actionLoading === exp.id ? '...' : 'อนุมัติ'}
                                   </button>
@@ -417,7 +417,7 @@ export default function AccountingDashboard() {
                                 whtDeducted: exp.wht_amount || 0,
                                     })
                                   }}
-                                className="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-[11px] font-semibold hover:bg-emerald-700 shadow-2xs inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                                className="px-2.5 py-1 bg-[var(--primary)] text-white rounded-lg text-[11px] font-semibold hover:bg-[var(--primary-hover)] shadow-2xs inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
                                 >
                                 จ่ายชำระ
                               </button>
@@ -489,7 +489,7 @@ export default function AccountingDashboard() {
                         projectName: '',
                             })
                           }}
-                        className="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-xs font-semibold hover:bg-emerald-700 shadow-2xs whitespace-nowrap cursor-pointer"
+                        className="px-2.5 py-1 bg-[var(--primary)] text-white rounded-lg text-xs font-semibold hover:bg-[var(--primary-hover)] shadow-2xs whitespace-nowrap cursor-pointer"
                         >
                         จ่ายชำระ
                       </button>

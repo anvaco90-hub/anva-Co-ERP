@@ -217,7 +217,7 @@ export default function ExpenseDashboardSection({
               <button
                 type="button"
                 onClick={() => setQuickMenuOpen((v) => !v)}
-                className="bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold px-3 py-2 rounded-xl transition inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold px-3 py-2 rounded-lg transition inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <span>สร้างอื่นๆ</span>
                 <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
@@ -359,7 +359,7 @@ export default function ExpenseDashboardSection({
           <div className="mt-3 pt-2.5 border-t border-slate-200/70 dark:border-slate-700/60 flex items-center justify-between gap-2 text-[11px]">
             {data.momChangePct !== null ? (
               <span
-                className={`inline-flex items-center gap-1 font-semibold px-2 py-0.5 rounded-full tabular-nums ${
+                className={`inline-flex items-center gap-1 font-semibold px-2 py-0.5 rounded-md tabular-nums ${
                   data.momChangePct > 0
                     ? 'text-rose-700 bg-rose-50 dark:bg-rose-950/60 dark:text-rose-300'
                     : 'text-emerald-700 bg-emerald-50 dark:bg-emerald-950/60 dark:text-emerald-300'
@@ -379,7 +379,7 @@ export default function ExpenseDashboardSection({
         <button
           type="button"
           onClick={() => jumpToTodo('due')}
-          className="text-left rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 p-4 hover:bg-white dark:hover:bg-slate-800/70 hover:border-amber-300 hover:shadow-sm transition flex flex-col justify-between cursor-pointer group"
+          className="text-left rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 p-4 hover:bg-white dark:hover:bg-slate-800/70 hover:border-amber-300 hover:shadow-sm transition flex flex-col justify-between cursor-pointer group"
         >
           <div className="w-full">
             <div className="flex items-start justify-between gap-2">
@@ -572,9 +572,9 @@ export default function ExpenseDashboardSection({
               <button
                 type="button"
                 onClick={() => setDonutTab('category')}
-                className={`px-2.5 py-1 rounded-md cursor-pointer transition ${
+                className={`px-2.5 py-1 rounded-lg cursor-pointer transition ${
                   donutTab === 'category'
-                    ? 'bg-[#1E88E5] text-white'
+                    ? 'bg-[var(--primary)] text-white'
                     : 'text-slate-600 dark:text-slate-300'
                 }`}
               >
@@ -583,9 +583,9 @@ export default function ExpenseDashboardSection({
               <button
                 type="button"
                 onClick={() => setDonutTab('project')}
-                className={`px-2.5 py-1 rounded-md cursor-pointer transition ${
+                className={`px-2.5 py-1 rounded-lg cursor-pointer transition ${
                   donutTab === 'project'
-                    ? 'bg-[#1E88E5] text-white'
+                    ? 'bg-[var(--primary)] text-white'
                     : 'text-slate-600 dark:text-slate-300'
                 }`}
               >
@@ -653,7 +653,7 @@ export default function ExpenseDashboardSection({
                       onClick={() => setTodoLimit(opt.id)}
                       className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
                         todoLimit === opt.id
-                          ? 'bg-[#1E88E5] text-white shadow-2xs'
+                          ? 'bg-[var(--primary)] text-white shadow-2xs'
                           : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
                       }`}
                     >
@@ -678,12 +678,12 @@ export default function ExpenseDashboardSection({
               onClick={() => setTodoTab('due')}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
                 todoTab === 'due'
-                  ? 'bg-[#1E88E5] text-white shadow-2xs'
+                  ? 'bg-[var(--primary)] text-white shadow-2xs'
                   : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100'
               }`}
             >
               <span>ครบกำหนด / ค้างชำระ</span>
-              <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${todoTab === 'due' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-700'}`}>
+              <span className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md border text-[10px] font-semibold tabular-nums leading-none ${todoTab === 'due' ? 'bg-white/20 text-white border-white/30' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
                 {dueTodos.length}
               </span>
             </button>
@@ -693,12 +693,12 @@ export default function ExpenseDashboardSection({
               onClick={() => setTodoTab('approval')}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
                 todoTab === 'approval'
-                  ? 'bg-[#1E88E5] text-white shadow-2xs'
+                  ? 'bg-[var(--primary)] text-white shadow-2xs'
                   : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100'
               }`}
             >
               <span>รออนุมัติ / คืนเงินสำรองจ่าย</span>
-              <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${todoTab === 'approval' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-700'}`}>
+              <span className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md border text-[10px] font-semibold tabular-nums leading-none ${todoTab === 'approval' ? 'bg-white/20 text-white border-white/30' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
                 {approvalTodos.length}
               </span>
             </button>
@@ -708,12 +708,12 @@ export default function ExpenseDashboardSection({
               onClick={() => setTodoTab('missing_tax')}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
                 todoTab === 'missing_tax'
-                  ? 'bg-[#1E88E5] text-white shadow-2xs'
+                  ? 'bg-[var(--primary)] text-white shadow-2xs'
                   : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100'
               }`}
             >
               <span>ยังไม่ระบุใบกำกับภาษี</span>
-              <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${todoTab === 'missing_tax' ? 'bg-white/20 text-white' : 'bg-rose-100 text-rose-700'}`}>
+              <span className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md border text-[10px] font-semibold tabular-nums leading-none ${todoTab === 'missing_tax' ? 'bg-white/20 text-white border-white/30' : 'bg-rose-50 text-rose-700 border-rose-200'}`}>
                 {missingTaxTodos.length}
               </span>
             </button>

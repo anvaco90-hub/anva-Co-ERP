@@ -170,7 +170,7 @@ export default function SalesDocDetailPage({ docType }) {
       {/* header */}
       <div className={`${card} flex flex-wrap items-start justify-between gap-3`}>
         <div className="flex items-start gap-3">
-          <button type="button" onClick={() => navigate(meta.base)} aria-label="กลับไปหน้ารายการ" className="rounded-xl border border-slate-300 dark:border-slate-700 p-2 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+          <button type="button" onClick={() => navigate(meta.base)} aria-label="กลับไปหน้ารายการ" className="rounded-lg border border-slate-300 dark:border-slate-700 p-2 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
             <ArrowLeft className="h-4 w-4" />
           </button>
           <div>
@@ -374,7 +374,7 @@ export default function SalesDocDetailPage({ docType }) {
               <button
                 type="button"
                 onClick={() => setBackfillOpen(true)}
-                className="inline-flex items-center gap-1 rounded-xl border border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950/60 px-3 py-1 text-[11px] font-bold text-sky-800 dark:text-sky-200 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950/60 px-3 py-1 text-[11px] font-semibold text-sky-800 dark:text-sky-200 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>ระบุรายการสินค้า / ดึงจาก QT</span>
@@ -394,7 +394,7 @@ export default function SalesDocDetailPage({ docType }) {
               <button
                 type="button"
                 onClick={() => setBackfillOpen(true)}
-                className="inline-flex items-center gap-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 text-[11px] font-bold transition cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer shrink-0"
               >
                 <Plus className="h-3 w-3" />
                 <span>เพิ่มรายการสินค้าลงเอกสารนี้</span>
@@ -495,7 +495,7 @@ export default function SalesDocDetailPage({ docType }) {
                       key={k}
                       type="button"
                       onClick={() => setPreviewFileKey(k)}
-                      className="group relative rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden hover:border-sky-500 hover:ring-2 hover:ring-sky-500/20 transition cursor-pointer"
+                      className="group relative rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden hover:border-sky-500 hover:ring-2 hover:ring-sky-500/20 transition cursor-pointer"
                       title="คลิกเพื่อดูรูปภาพขนาดใหญ่"
                     >
                       <R2Image fileKey={k} alt="สลิปการโอน" className="h-40 w-32 object-cover" />
@@ -520,7 +520,7 @@ export default function SalesDocDetailPage({ docType }) {
                     key={`${key}-${idx}`}
                     type="button"
                     onClick={() => setPreviewFileKey(key)}
-                    className="group relative rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden hover:border-sky-500 hover:ring-2 hover:ring-sky-500/20 transition cursor-pointer"
+                    className="group relative rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden hover:border-sky-500 hover:ring-2 hover:ring-sky-500/20 transition cursor-pointer"
                     title="คลิกเพื่อดูรูปภาพขนาดใหญ่"
                   >
                     <R2Image fileKey={key} alt="เอกสารแนบใบเสนอราคา" className="h-28 w-28 object-cover" />

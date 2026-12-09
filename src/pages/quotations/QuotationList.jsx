@@ -395,7 +395,7 @@ export default function QuotationList() {
           <button
             type="button"
             onClick={() => setCreateModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-amber-500 dark:hover:bg-amber-400 px-3.5 py-1.5 text-xs font-semibold text-white dark:text-slate-950 shadow-xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)]   px-3.5 py-1.5 text-xs font-semibold text-white dark:text-slate-950 shadow-xs transition cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>สร้างใบเสนอราคา</span>
@@ -562,9 +562,9 @@ export default function QuotationList() {
             <button
               type="button"
               onClick={() => setFilterType('all')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 border ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 border ${
                 filterType === 'all'
-                  ? 'border-slate-900 bg-slate-900 text-white dark:border-emerald-600 dark:bg-emerald-600 shadow-xs font-bold'
+                  ? 'border-[var(--primary)] bg-[var(--primary)] text-white dark:border-emerald-600  shadow-xs font-semibold'
                   : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:border-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/60 shadow-2xs'
               }`}
             >
@@ -584,9 +584,9 @@ export default function QuotationList() {
             <button
               type="button"
               onClick={() => setFilterType('project')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 border ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 border ${
                 filterType === 'project'
-                  ? 'border-amber-600 bg-amber-600 text-white dark:border-amber-500 dark:bg-amber-500 dark:text-slate-950 shadow-xs font-bold'
+                  ? 'border-[var(--primary)] bg-[var(--primary)] text-white dark:border-amber-500  dark:text-slate-950 shadow-xs font-semibold'
                   : 'border-amber-300 dark:border-amber-700/80 bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:border-amber-400 hover:bg-amber-50/50 hover:text-amber-800 dark:hover:bg-amber-950/30 shadow-2xs'
               }`}
             >
@@ -611,9 +611,9 @@ export default function QuotationList() {
             <button
               type="button"
               onClick={() => setFilterType('product')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 border ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 border ${
                 filterType === 'product'
-                  ? 'border-sky-600 bg-sky-600 text-white dark:border-sky-500 dark:bg-sky-500 shadow-xs font-bold'
+                  ? 'border-[var(--primary)] bg-[var(--primary)] text-white dark:border-sky-500  shadow-xs font-semibold'
                   : 'border-sky-300 dark:border-sky-700/80 bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:border-sky-400 hover:bg-sky-50/50 hover:text-sky-800 dark:hover:bg-sky-950/30 shadow-2xs'
               }`}
             >
@@ -910,7 +910,7 @@ export default function QuotationList() {
                               type="button"
                               onClick={() => setActionMenuId(isMenuOpen ? null : q.id)}
                               className={`p-1.5 rounded-lg border transition cursor-pointer ${isMenuOpen
-                                ? 'bg-slate-900 dark:bg-slate-700 text-white border-slate-900 dark:border-slate-600 shadow-xs'
+                                ? 'bg-[var(--primary)] dark:bg-slate-700 text-white border-[var(--primary)] dark:border-slate-600 shadow-xs'
                                 : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
                                 }`}
                               title="ตัวเลือกเพิ่มเติม"

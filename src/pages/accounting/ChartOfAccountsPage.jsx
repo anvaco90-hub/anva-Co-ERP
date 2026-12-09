@@ -106,14 +106,14 @@ export default function ChartOfAccountsPage() {
           <button
             type="button"
             onClick={() => setShowOpeningModal(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-amber-500 text-slate-950 rounded-lg text-xs font-bold hover:bg-amber-600 shadow transition cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-amber-500 text-slate-950 rounded-lg text-xs font-semibold hover:bg-amber-600 shadow transition cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             <span>ตั้งยอดยกมาต้นงวด</span>
           </button>
           <button
             onClick={() => setModalAccount({})}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-sky-700 text-white rounded-lg text-xs font-bold hover:bg-sky-800 shadow transition cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-[var(--primary)] text-white rounded-lg text-xs font-semibold hover:bg-[var(--primary-hover)] shadow transition cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             เพิ่มผังบัญชีใหม่ (New Account)
@@ -280,7 +280,7 @@ export default function ChartOfAccountsPage() {
                                       e.stopPropagation()
                                       setModalAccount(acc)
                                     }}
-                                    className="inline-flex items-center gap-1 text-sky-700 hover:text-sky-900 font-semibold text-[11px] px-2 py-1 rounded hover:bg-sky-50 transition cursor-pointer"
+                                    className="inline-flex items-center gap-1 text-sky-700 hover:text-sky-900 font-semibold text-[11px] px-2 py-1 rounded-lg hover:bg-sky-50 transition cursor-pointer"
                                   >
                                     <Edit2 className="h-3.5 w-3.5" />
                                     <span>แก้ไข</span>
@@ -334,7 +334,7 @@ export default function ChartOfAccountsPage() {
                   setSelectedAccount(null)
                   setModalAccount(acc)
                 }}
-                className="rounded-lg bg-sky-700 px-4 py-1.5 text-xs font-semibold text-white hover:bg-sky-800 cursor-pointer"
+                className="rounded-lg bg-[var(--primary)] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[var(--primary-hover)] cursor-pointer"
               >
                 แก้ไขบัญชี
               </button>
@@ -535,13 +535,13 @@ function CoaOpeningBalanceModal({ accounts, onClose, onSuccess }) {
         </div>
 
         <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-          <button type="button" onClick={onClose} className="px-3.5 py-1.5 rounded-xl border border-slate-200 text-slate-600 cursor-pointer">
+          <button type="button" onClick={onClose} className="px-3.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 cursor-pointer">
             ยกเลิก
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold cursor-pointer disabled:opacity-50"
+            className="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold cursor-pointer disabled:opacity-50"
           >
             {saving ? 'กำลังบันทึก...' : 'บันทึกยอดยกมาลงบัญชี'}
           </button>
@@ -704,7 +704,7 @@ export function AccountFormModal({ account, onClose, onSuccess }) {
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2 bg-sky-700 text-white rounded-lg hover:bg-sky-800 font-bold shadow flex items-center gap-1.5 disabled:opacity-50"
+              className="px-5 py-2 bg-[var(--primary)] text-white rounded-lg hover:bg-[var(--primary-hover)] font-semibold shadow flex items-center gap-1.5 disabled:opacity-50"
             >
               {saving ? 'กำลังบันทึก...' : ' บันทึกผังบัญชี'}
             </button>

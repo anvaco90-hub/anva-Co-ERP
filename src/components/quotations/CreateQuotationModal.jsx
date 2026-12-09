@@ -160,7 +160,7 @@ export default function CreateQuotationModal({ isOpen, onClose }) {
               <button
                 type="button"
                 onClick={handleCreateProduct}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white py-2.5 px-4 text-xs font-bold shadow-xs transition cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white py-2.5 px-4 text-xs font-semibold shadow-xs transition cursor-pointer"
               >
                 <Plus className="h-4 w-4" />
                 <span>สร้างใบเสนอราคาขายสินค้า</span>
@@ -206,7 +206,7 @@ export default function CreateQuotationModal({ isOpen, onClose }) {
                   <button
                     type="button"
                     onClick={handleGoToSelectedBoq}
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 py-2.5 px-4 text-xs font-black shadow-xs transition cursor-pointer"
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 py-2.5 px-4 text-xs font-semibold shadow-xs transition cursor-pointer"
                   >
                     <span>เปิด BOQ เพื่อแปลงเป็น QT</span>
                     <ArrowRight className="h-4 w-4" />
@@ -215,7 +215,7 @@ export default function CreateQuotationModal({ isOpen, onClose }) {
                   <button
                     type="button"
                     onClick={handleCreateProjectQuotation}
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 py-2.5 px-4 text-xs font-black shadow-xs transition cursor-pointer"
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 py-2.5 px-4 text-xs font-semibold shadow-xs transition cursor-pointer"
                   >
                     <Plus className="h-4 w-4" />
                     <span>สร้างใบเสนอราคางานโครงการ</span>

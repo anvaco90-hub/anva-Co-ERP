@@ -446,9 +446,9 @@ export default function TaxReportsPage() {
           <button
             type="button"
             onClick={() => setActiveTab('output_vat')}
-            className={`px-3.5 py-2 text-xs font-semibold rounded-xl border whitespace-nowrap transition cursor-pointer ${
+            className={`px-3.5 py-2 text-xs font-semibold rounded-lg border whitespace-nowrap transition cursor-pointer ${
               activeTab === 'output_vat'
-                ? 'bg-sky-700 text-white border-sky-800 shadow-2xs'
+                ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-2xs'
                 : 'bg-white text-slate-700 hover:border-sky-400 hover:text-sky-700 hover:bg-sky-50/40 border-slate-300'
             }`}
           >
@@ -457,9 +457,9 @@ export default function TaxReportsPage() {
           <button
             type="button"
             onClick={() => setActiveTab('input_vat')}
-            className={`px-3.5 py-2 text-xs font-semibold rounded-xl border whitespace-nowrap transition cursor-pointer ${
+            className={`px-3.5 py-2 text-xs font-semibold rounded-lg border whitespace-nowrap transition cursor-pointer ${
               activeTab === 'input_vat'
-                ? 'bg-sky-700 text-white border-sky-800 shadow-2xs'
+                ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-2xs'
                 : 'bg-white text-slate-700 hover:border-sky-400 hover:text-sky-700 hover:bg-sky-50/40 border-slate-300'
             }`}
           >
@@ -468,9 +468,9 @@ export default function TaxReportsPage() {
           <button
             type="button"
             onClick={() => setActiveTab('wht')}
-            className={`px-3.5 py-2 text-xs font-semibold rounded-xl border whitespace-nowrap transition cursor-pointer ${
+            className={`px-3.5 py-2 text-xs font-semibold rounded-lg border whitespace-nowrap transition cursor-pointer ${
               activeTab === 'wht'
-                ? 'bg-sky-700 text-white border-sky-800 shadow-2xs'
+                ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-2xs'
                 : 'bg-white text-slate-700 hover:border-sky-400 hover:text-sky-700 hover:bg-sky-50/40 border-slate-300'
             }`}
           >
@@ -479,7 +479,7 @@ export default function TaxReportsPage() {
           <button
             type="button"
             onClick={() => setActiveTab('credit_notes')}
-            className={`px-3.5 py-2 text-xs font-semibold rounded-xl border whitespace-nowrap transition cursor-pointer ${
+            className={`px-3.5 py-2 text-xs font-semibold rounded-lg border whitespace-nowrap transition cursor-pointer ${
               activeTab === 'credit_notes'
                 ? 'bg-rose-700 text-white border-rose-800 shadow-2xs'
                 : 'bg-white text-slate-700 hover:border-rose-400 hover:text-rose-700 hover:bg-rose-50/40 border-slate-300'
@@ -495,7 +495,7 @@ export default function TaxReportsPage() {
             <button
               type="button"
               onClick={handleExportOutputVAT}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-700 text-white rounded-xl text-xs font-semibold hover:bg-emerald-800 transition shadow-2xs whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[var(--primary)] text-white rounded-lg text-xs font-semibold hover:bg-[var(--primary-hover)] transition shadow-2xs whitespace-nowrap cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" />
               <span>Export ภ.พ.30 ภาษีขาย</span>
@@ -505,7 +505,7 @@ export default function TaxReportsPage() {
             <button
               type="button"
               onClick={handleExportInputVAT}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-700 text-white rounded-xl text-xs font-semibold hover:bg-emerald-800 transition shadow-2xs whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[var(--primary)] text-white rounded-lg text-xs font-semibold hover:bg-[var(--primary-hover)] transition shadow-2xs whitespace-nowrap cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" />
               <span>Export ภ.พ.30 ภาษีซื้อ</span>
@@ -515,7 +515,7 @@ export default function TaxReportsPage() {
             <button
               type="button"
               onClick={handleExportRDPrep}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-purple-700 text-white rounded-xl text-xs font-semibold hover:bg-purple-800 transition shadow-2xs whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[var(--primary)] text-white rounded-lg text-xs font-semibold hover:bg-[var(--primary-hover)] transition shadow-2xs whitespace-nowrap cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" />
               <span>ส่งออก RD Prep (TXT/CSV)</span>
@@ -525,7 +525,7 @@ export default function TaxReportsPage() {
             <button
               type="button"
               onClick={handleExportCreditNotes}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-rose-700 text-white rounded-xl text-xs font-semibold hover:bg-rose-800 transition shadow-2xs whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-rose-700 text-white rounded-lg text-xs font-semibold hover:bg-rose-800 transition shadow-2xs whitespace-nowrap cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" />
               <span>Export ใบลดหนี้ (CN)</span>
@@ -729,24 +729,24 @@ export default function TaxReportsPage() {
               <div className="flex gap-1">
                 <button
                   onClick={() => setWhtFormFilter('ALL')}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
-                    whtFormFilter === 'ALL' ? 'bg-purple-700 text-white' : 'bg-steel-100 text-steel-600 hover:bg-steel-200'
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition ${
+                    whtFormFilter === 'ALL' ? 'bg-[var(--primary)] text-white' : 'bg-steel-100 text-steel-600 hover:bg-steel-200'
                   }`}
                 >
                   ทั้งหมด (All WHT)
                 </button>
                 <button
                   onClick={() => setWhtFormFilter('WHT_3')}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
-                    whtFormFilter === 'WHT_3' ? 'bg-purple-700 text-white' : 'bg-steel-100 text-steel-600 hover:bg-steel-200'
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition ${
+                    whtFormFilter === 'WHT_3' ? 'bg-[var(--primary)] text-white' : 'bg-steel-100 text-steel-600 hover:bg-steel-200'
                   }`}
                 >
                   ภ.ง.ด. 3 (บุคคลธรรมดา)
                 </button>
                 <button
                   onClick={() => setWhtFormFilter('WHT_53')}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
-                    whtFormFilter === 'WHT_53' ? 'bg-purple-700 text-white' : 'bg-steel-100 text-steel-600 hover:bg-steel-200'
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition ${
+                    whtFormFilter === 'WHT_53' ? 'bg-[var(--primary)] text-white' : 'bg-steel-100 text-steel-600 hover:bg-steel-200'
                   }`}
                 >
                   ภ.ง.ด. 53 (นิติบุคคล)
@@ -1226,7 +1226,7 @@ function TaxRecordDetailModal({ row, onClose }) {
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-bold text-steel-700 bg-white border border-steel-300 rounded-lg hover:bg-steel-100 shadow-sm transition"
+            className="px-4 py-2 text-xs font-semibold text-steel-700 bg-white border border-steel-300 rounded-lg hover:bg-steel-100 shadow-sm transition"
           >
             ปิดหน้าต่าง
           </button>

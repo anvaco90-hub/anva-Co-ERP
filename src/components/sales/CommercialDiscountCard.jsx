@@ -76,9 +76,9 @@ export default function CommercialDiscountCard({
         <button
           type="button"
           onClick={() => onModeChange?.('none')}
-          className={`px-3.5 py-2.5 rounded-xl border text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+          className={`px-3.5 py-2.5 rounded-lg border text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
             discountMode === 'none'
-              ? 'border-slate-900 dark:border-slate-200 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 shadow-2xs'
+              ? 'border-[var(--primary)] dark:border-slate-200 bg-[var(--primary)] dark:bg-slate-100 text-white dark:text-slate-900 shadow-2xs'
               : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-slate-400 hover:bg-slate-50'
           }`}
         >
@@ -87,9 +87,9 @@ export default function CommercialDiscountCard({
         <button
           type="button"
           onClick={() => onModeChange?.('whole_bill')}
-          className={`px-3.5 py-2.5 rounded-xl border text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+          className={`px-3.5 py-2.5 rounded-lg border text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
             discountMode === 'whole_bill'
-              ? 'border-sky-800 bg-sky-700 text-white shadow-2xs'
+              ? 'border-[var(--primary)] bg-[var(--primary)] text-white shadow-2xs'
               : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-sky-400 hover:text-sky-700'
           }`}
         >
@@ -98,9 +98,9 @@ export default function CommercialDiscountCard({
         <button
           type="button"
           onClick={() => onModeChange?.('per_item')}
-          className={`px-3.5 py-2.5 rounded-xl border text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+          className={`px-3.5 py-2.5 rounded-lg border text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
             discountMode === 'per_item'
-              ? 'border-sky-800 bg-sky-700 text-white shadow-2xs'
+              ? 'border-[var(--primary)] bg-[var(--primary)] text-white shadow-2xs'
               : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-sky-400 hover:text-sky-700'
           }`}
         >
@@ -122,7 +122,7 @@ export default function CommercialDiscountCard({
                   onClick={() => onTypeChange?.('amount')}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition whitespace-nowrap inline-flex items-center gap-1 ${
                     discountType === 'amount'
-                      ? 'bg-sky-700 text-white shadow-2xs'
+                      ? 'bg-[var(--primary)] text-white shadow-2xs'
                       : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                   }`}
                 >
@@ -134,7 +134,7 @@ export default function CommercialDiscountCard({
                   onClick={() => onTypeChange?.('percent')}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition whitespace-nowrap inline-flex items-center gap-1 ${
                     discountType === 'percent'
-                      ? 'bg-sky-700 text-white shadow-2xs'
+                      ? 'bg-[var(--primary)] text-white shadow-2xs'
                       : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                   }`}
                 >

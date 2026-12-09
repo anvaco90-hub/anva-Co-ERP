@@ -281,7 +281,7 @@ export default function Vendors() {
                       <button
                         type="button"
                         onClick={() => setEditingVendor({ ...v, _originalName: v.vendor_name })}
-                        className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer flex items-center gap-1"
+                        className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer flex items-center gap-1"
                         title="แก้ไขข้อมูลผู้ขาย"
                       >
                         <Edit3 className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
@@ -292,7 +292,7 @@ export default function Vendors() {
                     <button
                       type="button"
                       onClick={() => setSelectedVendorForEnvelope(v)}
-                      className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer flex items-center gap-1"
+                      className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer flex items-center gap-1"
                       title="พิมพ์จ่าหน้าซองจดหมายถึงผู้ขายรายนี้"
                     >
                       <Mail className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -302,7 +302,7 @@ export default function Vendors() {
                     <button
                       type="button"
                       onClick={() => setExpandedVendorId(isExpanded ? null : v.id)}
-                      className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer flex items-center gap-1"
+                      className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer flex items-center gap-1"
                     >
                       <span>{isExpanded ? 'ซ่อนประวัติ' : 'ประวัติสั่งซื้อ'}</span>
                       {isExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}

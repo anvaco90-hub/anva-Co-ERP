@@ -459,7 +459,7 @@ export default function Layout() {
             <button
               type="button"
               onClick={toggleTheme}
-              className="w-full flex items-center justify-between rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] px-3 py-2 text-xs font-medium text-slate-300 transition-colors cursor-pointer"
+              className="w-full flex items-center justify-between rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] px-3 py-2 text-xs font-medium text-slate-300 transition-colors cursor-pointer"
               title="เปลี่ยนธีมหน้าจอ (กลางวัน / กลางคืน)"
             >
               <span className="flex items-center gap-2">
@@ -501,7 +501,7 @@ export default function Layout() {
               type="button"
               onClick={toggleTheme}
               title={isDark ? 'โหมดกลางวัน' : 'โหมดกลางคืน'}
-              className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/[0.04] hover:bg-white/[0.1] text-slate-300 cursor-pointer"
+              className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/[0.04] hover:bg-white/[0.1] text-slate-300 cursor-pointer"
             >
               {isDark ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-sky-400" />}
             </button>

@@ -147,7 +147,7 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
                 ) : (
                   <button
                     type="button"
-                    className="h-8 px-2.5 text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 rounded-xl transition cursor-pointer border border-rose-200 dark:border-rose-900 shadow-2xs flex items-center justify-center gap-1 font-bold text-xs disabled:opacity-25"
+                    className="h-8 px-2.5 text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 rounded-lg transition cursor-pointer border border-rose-200 dark:border-rose-900 shadow-2xs flex items-center justify-center gap-1 font-semibold text-xs disabled:opacity-25"
                     onClick={() => onChange(items.filter((_, idx) => idx !== i))}
                     disabled={items.length === 1}
                     title="ลบแถวนี้"
@@ -202,7 +202,7 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
       <div className="flex items-center justify-between pt-2">
         <button
           type="button"
-          className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 px-3.5 py-2 text-xs font-bold text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 px-3.5 py-2 text-xs font-semibold text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition cursor-pointer"
           onClick={() => onChange([...items, { ...EMPTY_ITEM }])}
         >
           + เพิ่มรายการวัสดุ

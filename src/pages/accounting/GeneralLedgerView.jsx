@@ -110,8 +110,8 @@ export default function GeneralLedgerView() {
         <div className="flex gap-2">
           <button
             onClick={() => setSubTab('journals')}
-            className={`px-3 py-1.5 text-xs font-bold rounded-lg transition ${subTab === 'journals'
-                ? 'bg-sky-700 text-white shadow-sm'
+            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${subTab === 'journals'
+                ? 'bg-[var(--primary)] text-white shadow-sm'
                 : 'bg-white text-steel-600 hover:bg-steel-100 border border-steel-200'
               }`}
           >
@@ -119,8 +119,8 @@ export default function GeneralLedgerView() {
           </button>
           <button
             onClick={() => setSubTab('coa')}
-            className={`px-3 py-1.5 text-xs font-bold rounded-lg transition ${subTab === 'coa'
-                ? 'bg-sky-700 text-white shadow-sm'
+            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${subTab === 'coa'
+                ? 'bg-[var(--primary)] text-white shadow-sm'
                 : 'bg-white text-steel-600 hover:bg-steel-100 border border-steel-200'
               }`}
           >
@@ -259,7 +259,7 @@ export default function GeneralLedgerView() {
                                     }}
                                     disabled={actionLoading === entry.id || !isBalanced}
                                     title={isBalanced ? 'ผ่านรายการสมุดรายวัน' : 'เดบิตและเครดิตไม่สมดุล'}
-                                    className="px-2.5 py-0.5 bg-emerald-600 text-white rounded-md text-[11px] font-semibold hover:bg-emerald-700 disabled:opacity-40 whitespace-nowrap cursor-pointer"
+                                    className="px-2.5 py-0.5 bg-[var(--primary)] text-white rounded-lg text-[11px] font-semibold hover:bg-[var(--primary-hover)] disabled:opacity-40 whitespace-nowrap cursor-pointer"
                                   >
                                     {actionLoading === entry.id ? '...' : 'อนุมัติ'}
                                   </button>

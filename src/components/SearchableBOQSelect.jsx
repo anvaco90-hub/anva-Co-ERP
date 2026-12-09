@@ -81,7 +81,7 @@ export default function SearchableBOQSelect({
               setQuery('')
               setIsOpen(true)
             }}
-            className="rounded-lg bg-white dark:bg-slate-800 p-1 text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 border border-amber-300 dark:border-amber-700 transition shrink-0 cursor-pointer text-xs font-bold px-2 py-1 flex items-center gap-1 shadow-2xs"
+            className="rounded-lg bg-white dark:bg-slate-800 p-1 text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 border border-amber-300 dark:border-amber-700 transition shrink-0 cursor-pointer text-xs font-semibold px-2 py-1 flex items-center gap-1 shadow-2xs"
             title="เปลี่ยนเอกสาร BOQ"
           >
             <X className="h-3.5 w-3.5" />

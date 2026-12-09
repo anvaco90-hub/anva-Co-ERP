@@ -202,14 +202,14 @@ export default function ApAgingPage() {
           <button
             type="button"
             onClick={() => setShowOpeningModal(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-amber-500 text-slate-950 rounded-lg text-xs font-bold hover:bg-amber-600 shadow transition cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-amber-500 text-slate-950 rounded-lg text-xs font-semibold hover:bg-amber-600 shadow transition cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>ยอดยกมาเจ้าหนี้</span>
           </button>
           <button
             onClick={handleExportCSV}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-700 text-white rounded-lg text-xs font-bold hover:bg-emerald-800 shadow transition cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-[var(--primary)] text-white rounded-lg text-xs font-semibold hover:bg-[var(--primary-hover)] shadow transition cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
             Export Excel
@@ -627,13 +627,13 @@ function ApOpeningBalanceModal({ vendors, onClose, onSuccess }) {
           </div>
         </div>
         <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-          <button type="button" onClick={onClose} className="px-3.5 py-1.5 rounded-xl border border-slate-200 text-slate-600 cursor-pointer">
+          <button type="button" onClick={onClose} className="px-3.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 cursor-pointer">
             ยกเลิก
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold cursor-pointer disabled:opacity-50"
+            className="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold cursor-pointer disabled:opacity-50"
           >
             {saving ? 'กำลังบันทึก...' : 'บันทึกยอดยกมา'}
           </button>
@@ -789,7 +789,7 @@ function ApDetailModal({ row, onClose }) {
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-bold text-steel-700 bg-white border border-steel-300 rounded-lg hover:bg-steel-100 shadow-sm transition"
+            className="px-4 py-2 text-xs font-semibold text-steel-700 bg-white border border-steel-300 rounded-lg hover:bg-steel-100 shadow-sm transition"
           >
             ปิดหน้าต่าง
           </button>

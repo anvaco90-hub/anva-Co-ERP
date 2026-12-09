@@ -52,7 +52,7 @@ export default function SearchableProjectSelect({
               setQuery('')
               setIsOpen(true)
             }}
-            className="rounded-lg bg-white dark:bg-slate-800 p-1 text-steel-500 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 border border-emerald-200 dark:border-emerald-800 transition shrink-0 cursor-pointer text-xs font-bold px-2 py-1 flex items-center gap-1 shadow-2xs"
+            className="rounded-lg bg-white dark:bg-slate-800 p-1 text-steel-500 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 border border-emerald-200 dark:border-emerald-800 transition shrink-0 cursor-pointer text-xs font-semibold px-2 py-1 flex items-center gap-1 shadow-2xs"
             title="เปลี่ยนโครงการ"
           >
             <X className="h-3.5 w-3.5" />

@@ -294,7 +294,7 @@ export default function InventoryReportModal({
               <button
                 type="button"
                 onClick={handlePrint}
-                className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white shadow-md hover:bg-emerald-700 transition cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white shadow-md hover:bg-[var(--primary-hover)] transition cursor-pointer"
               >
                 <span>️</span>
                 <span>พิมพ์เอกสาร / บันทึก PDF</span>
@@ -320,7 +320,7 @@ export default function InventoryReportModal({
                 <button
                   type="button"
                   onClick={() => setPeriodType('current')}
-                  className={`py-1 px-1.5 rounded font-semibold text-center transition ${periodType === 'current' ? 'bg-sky-700 text-white' : 'bg-steel-100 dark:bg-slate-700 text-steel-700 dark:text-slate-200 hover:bg-steel-200 dark:hover:bg-slate-600'
+                  className={`py-1 px-1.5 rounded-lg font-semibold text-center transition ${periodType === 'current' ? 'bg-[var(--primary)] text-white' : 'bg-steel-100 dark:bg-slate-700 text-steel-700 dark:text-slate-200 hover:bg-steel-200 dark:hover:bg-slate-600'
                     }`}
                 >
                   ณ วันนี้
@@ -328,7 +328,7 @@ export default function InventoryReportModal({
                 <button
                   type="button"
                   onClick={() => setPeriodType('monthly')}
-                  className={`py-1 px-1.5 rounded font-semibold text-center transition ${periodType === 'monthly' ? 'bg-sky-700 text-white' : 'bg-steel-100 dark:bg-slate-700 text-steel-700 dark:text-slate-200 hover:bg-steel-200 dark:hover:bg-slate-600'
+                  className={`py-1 px-1.5 rounded-lg font-semibold text-center transition ${periodType === 'monthly' ? 'bg-[var(--primary)] text-white' : 'bg-steel-100 dark:bg-slate-700 text-steel-700 dark:text-slate-200 hover:bg-steel-200 dark:hover:bg-slate-600'
                     }`}
                 >
                   รายเดือน
@@ -336,7 +336,7 @@ export default function InventoryReportModal({
                 <button
                   type="button"
                   onClick={() => setPeriodType('yearly')}
-                  className={`py-1 px-1.5 rounded font-semibold text-center transition ${periodType === 'yearly' ? 'bg-sky-700 text-white' : 'bg-steel-100 dark:bg-slate-700 text-steel-700 dark:text-slate-200 hover:bg-steel-200 dark:hover:bg-slate-600'
+                  className={`py-1 px-1.5 rounded-lg font-semibold text-center transition ${periodType === 'yearly' ? 'bg-[var(--primary)] text-white' : 'bg-steel-100 dark:bg-slate-700 text-steel-700 dark:text-slate-200 hover:bg-steel-200 dark:hover:bg-slate-600'
                     }`}
                 >
                   รายปี
@@ -344,7 +344,7 @@ export default function InventoryReportModal({
                 <button
                   type="button"
                   onClick={() => setPeriodType('custom')}
-                  className={`py-1 px-1.5 rounded font-semibold text-center transition ${periodType === 'custom' ? 'bg-sky-700 text-white' : 'bg-steel-100 dark:bg-slate-700 text-steel-700 dark:text-slate-200 hover:bg-steel-200 dark:hover:bg-slate-600'
+                  className={`py-1 px-1.5 rounded-lg font-semibold text-center transition ${periodType === 'custom' ? 'bg-[var(--primary)] text-white' : 'bg-steel-100 dark:bg-slate-700 text-steel-700 dark:text-slate-200 hover:bg-steel-200 dark:hover:bg-slate-600'
                     }`}
                 >
                   กำหนดเอง
@@ -531,7 +531,7 @@ export default function InventoryReportModal({
                   <button
                     type="button"
                     onClick={() => setPaperOrientation('landscape')}
-                    className={`px-2 py-0.5 rounded text-[10px] font-bold transition ${paperOrientation === 'landscape'
+                    className={`px-2 py-0.5 rounded-lg text-[10px] font-semibold transition ${paperOrientation === 'landscape'
                         ? 'bg-steel-900 text-hivis shadow-xs'
                         : 'bg-steel-100 text-steel-600 hover:bg-steel-200'
                       }`}
@@ -541,7 +541,7 @@ export default function InventoryReportModal({
                   <button
                     type="button"
                     onClick={() => setPaperOrientation('portrait')}
-                    className={`px-2 py-0.5 rounded text-[10px] font-bold transition ${paperOrientation === 'portrait'
+                    className={`px-2 py-0.5 rounded-lg text-[10px] font-semibold transition ${paperOrientation === 'portrait'
                         ? 'bg-steel-900 text-hivis shadow-xs'
                         : 'bg-steel-100 text-steel-600 hover:bg-steel-200'
                       }`}

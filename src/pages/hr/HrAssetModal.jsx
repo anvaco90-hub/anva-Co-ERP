@@ -199,10 +199,10 @@ export default function HrAssetModal({ asset, employees = [], onClose, onSaved }
           </div>
 
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-            <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 px-4 py-2 font-semibold text-slate-600 cursor-pointer">
+            <button type="button" onClick={onClose} className="rounded-lg border border-slate-200 px-4 py-2 font-semibold text-slate-600 cursor-pointer">
               ยกเลิก
             </button>
-            <button type="submit" disabled={saving} className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 font-semibold text-white cursor-pointer disabled:opacity-60">
+            <button type="submit" disabled={saving} className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 font-semibold text-white cursor-pointer disabled:opacity-60">
               <Save className="h-4 w-4" />
               <span>{saving ? 'กำลังบันทึก...' : 'บันทึกทรัพย์สิน'}</span>
             </button>

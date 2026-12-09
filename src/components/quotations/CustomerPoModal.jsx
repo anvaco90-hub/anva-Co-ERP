@@ -311,7 +311,7 @@ export default function CustomerPoModal({
                   <button
                     type="button"
                     onClick={() => openFile(customerPoFileUrl)}
-                    className="inline-flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400 hover:underline font-bold truncate max-w-[200px] cursor-pointer"
+                    className="inline-flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400 hover:underline font-semibold truncate max-w-[200px] cursor-pointer"
                   >
                     <FileText className="h-3.5 w-3.5" />
                     <span>ดูไฟล์ที่แนบไว้</span>
@@ -350,14 +350,14 @@ export default function CustomerPoModal({
               type="button"
               onClick={onClose}
               disabled={busy}
-              className="rounded-xl border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-xs font-semibold text-steel-700 dark:text-slate-200 hover:bg-steel-50 dark:hover:bg-slate-700 transition cursor-pointer"
+              className="rounded-lg border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-xs font-semibold text-steel-700 dark:text-slate-200 hover:bg-steel-50 dark:hover:bg-slate-700 transition cursor-pointer"
             >
               ยกเลิก
             </button>
             <button
               type="submit"
               disabled={busy || uploading}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 px-4 py-2 text-xs font-bold text-white shadow-xs transition cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 text-xs font-semibold text-white shadow-xs transition cursor-pointer disabled:opacity-50"
             >
               <Check className="h-3.5 w-3.5" />
               <span>{busy ? 'กำลังบันทึก...' : 'บันทึกการอนุมัติใบเสนอราคา'}</span>

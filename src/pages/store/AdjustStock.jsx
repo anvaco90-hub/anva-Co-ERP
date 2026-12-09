@@ -564,8 +564,8 @@ export default function AdjustStock() {
           <button
             type="button"
             onClick={() => handleTabChange('return_stock')}
-            className={`flex-1 rounded-xl py-2.5 px-3 text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer border shadow-2xs ${activeTab === 'return_stock'
-                ? 'bg-emerald-600 text-white border-emerald-700 shadow-md font-black ring-2 ring-emerald-500/20'
+            className={`flex-1 rounded-lg py-2.5 px-3 text-xs font-semibold transition flex items-center justify-center gap-2 cursor-pointer border shadow-2xs ${activeTab === 'return_stock'
+                ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-md font-semibold ring-2 ring-emerald-500/20'
                 : 'border-emerald-300/80 dark:border-emerald-800/80 bg-white dark:bg-slate-800 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-slate-700'
               }`}
           >
@@ -576,8 +576,8 @@ export default function AdjustStock() {
           <button
             type="button"
             onClick={() => handleTabChange('reduce_stock')}
-            className={`flex-1 rounded-xl py-2.5 px-3 text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer border shadow-2xs ${activeTab === 'reduce_stock'
-                ? 'bg-rose-600 text-white border-rose-700 shadow-md font-black ring-2 ring-rose-500/20'
+            className={`flex-1 rounded-lg py-2.5 px-3 text-xs font-semibold transition flex items-center justify-center gap-2 cursor-pointer border shadow-2xs ${activeTab === 'reduce_stock'
+                ? 'bg-rose-600 text-white border-rose-700 shadow-md font-semibold ring-2 ring-rose-500/20'
                 : 'border-rose-300/80 dark:border-rose-800/80 bg-white dark:bg-slate-800 text-rose-800 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-slate-700'
               }`}
           >
@@ -612,7 +612,7 @@ export default function AdjustStock() {
                     }}
                     className={`rounded-xl p-3 text-left transition border cursor-pointer ${isSelected
                         ? activeTab === 'return_stock'
-                          ? 'border-emerald-700 dark:border-emerald-500 bg-emerald-900 dark:bg-emerald-950 text-white shadow-sm ring-2 ring-emerald-300 dark:ring-emerald-500/30'
+                          ? 'border-[var(--primary)] dark:border-emerald-500 bg-[var(--primary)] dark:bg-emerald-950 text-white shadow-sm ring-2 ring-emerald-300 dark:ring-emerald-500/30'
                           : 'border-rose-700 dark:border-rose-500 bg-rose-900 dark:bg-rose-950 text-white shadow-sm ring-2 ring-rose-300 dark:ring-rose-500/30'
                         : 'border-steel-200 dark:border-slate-700/80 bg-white dark:bg-slate-800/40 hover:bg-steel-50 dark:hover:bg-slate-800 text-steel-700 dark:text-slate-300'
                       }`}
@@ -709,7 +709,7 @@ export default function AdjustStock() {
                     key={r.id}
                     type="button"
                     onClick={() => setSelectedReason(r.id)}
-                    className={`rounded-xl px-3 py-2 text-xs font-bold transition flex items-center gap-2 border cursor-pointer ${active
+                    className={`rounded-xl px-3 py-2 text-xs font-semibold transition flex items-center gap-2 border cursor-pointer ${active
                         ? activeTab === 'return_stock'
                           ? 'bg-emerald-900 dark:bg-emerald-800 text-amber-300 dark:text-amber-200 border-emerald-900 dark:border-emerald-600 shadow-sm'
                           : 'bg-rose-900 dark:bg-rose-800 text-amber-300 dark:text-amber-200 border-rose-900 dark:border-rose-600 shadow-sm'
@@ -881,8 +881,8 @@ export default function AdjustStock() {
 
               {/* ปุ่มบันทึก */}
               <button
-                className={`rounded-xl w-full sm:w-auto px-6 py-2.5 text-xs font-black shadow-sm flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50 ${activeTab === 'return_stock'
-                    ? 'bg-emerald-800 hover:bg-emerald-700 text-white'
+                className={`rounded-xl w-full sm:w-auto px-6 py-2.5 text-xs font-semibold shadow-sm flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50 ${activeTab === 'return_stock'
+                    ? 'bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white'
                     : 'bg-rose-800 hover:bg-rose-700 text-white'
                   }`}
                 onClick={save}
@@ -1005,7 +1005,7 @@ export default function AdjustStock() {
                 type="button"
                 onClick={() => setHistKind('all')}
                 className={`rounded-lg px-3 py-1 transition flex items-center gap-1.5 cursor-pointer ${histKind === 'all'
-                    ? 'bg-white dark:bg-slate-900 text-steel-900 dark:text-amber-400 font-bold shadow-xs'
+                    ? 'bg-white dark:bg-slate-900 text-steel-900 dark:text-amber-400 font-semibold shadow-xs'
                     : 'text-steel-600 dark:text-slate-400 hover:text-steel-900 dark:hover:text-slate-200'
                   }`}
               >
@@ -1016,7 +1016,7 @@ export default function AdjustStock() {
                 type="button"
                 onClick={() => setHistKind('return')}
                 className={`rounded-lg px-3 py-1 transition flex items-center gap-1.5 cursor-pointer ${histKind === 'return'
-                    ? 'bg-emerald-600 text-white font-bold shadow-xs'
+                    ? 'bg-[var(--primary)] text-white font-semibold shadow-xs'
                     : 'text-steel-600 dark:text-slate-400 hover:text-emerald-600'
                   }`}
               >
@@ -1030,7 +1030,7 @@ export default function AdjustStock() {
                 type="button"
                 onClick={() => setHistKind('damage')}
                 className={`rounded-lg px-3 py-1 transition flex items-center gap-1.5 cursor-pointer ${histKind === 'damage'
-                    ? 'bg-rose-600 text-white font-bold shadow-xs'
+                    ? 'bg-rose-600 text-white font-semibold shadow-xs'
                     : 'text-steel-600 dark:text-slate-400 hover:text-rose-600'
                   }`}
               >
@@ -1077,7 +1077,7 @@ export default function AdjustStock() {
                 <button
                   type="button"
                   onClick={() => setViewMode('table')}
-                  className={`px-2.5 py-1 text-xs font-bold rounded-md transition flex items-center gap-1 cursor-pointer ${viewMode === 'table'
+                  className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition flex items-center gap-1 cursor-pointer ${viewMode === 'table'
                       ? 'bg-white dark:bg-slate-900 text-steel-900 dark:text-amber-400 shadow-2xs'
                       : 'text-steel-600 dark:text-slate-400 hover:text-steel-900 dark:hover:text-slate-200'
                     }`}
@@ -1089,7 +1089,7 @@ export default function AdjustStock() {
                 <button
                   type="button"
                   onClick={() => setViewMode('cards')}
-                  className={`px-2.5 py-1 text-xs font-bold rounded-md transition flex items-center gap-1 cursor-pointer ${viewMode === 'cards'
+                  className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition flex items-center gap-1 cursor-pointer ${viewMode === 'cards'
                       ? 'bg-white dark:bg-slate-900 text-steel-900 dark:text-amber-400 shadow-2xs'
                       : 'text-steel-600 dark:text-slate-400 hover:text-steel-900 dark:hover:text-slate-200'
                     }`}
@@ -1147,8 +1147,8 @@ export default function AdjustStock() {
                         setStartDate('')
                         setEndDate('')
                       }}
-                      className={`px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer border ${active
-                          ? 'bg-sky-600 text-white border-sky-600 shadow-2xs font-bold'
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer border ${active
+                          ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-2xs font-semibold'
                           : 'border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-steel-700 dark:text-slate-300 hover:bg-steel-100 dark:hover:bg-slate-700'
                         }`}
                     >
@@ -1205,7 +1205,7 @@ export default function AdjustStock() {
                 <button
                   type="button"
                   onClick={clearAllFilters}
-                  className="mt-2 text-sky-600 hover:underline cursor-pointer font-bold"
+                  className="mt-2 text-sky-600 hover:underline cursor-pointer font-semibold"
                 >
                   ล้างตัวกรองเพื่อดูข้อมูลทั้งหมด
                 </button>

@@ -237,12 +237,12 @@ export default function LeaveDetailModal({
           {/* Footer Actions */}
           <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
             {leave.status === 'pending' && canApproveManager && (
-              <button type="button" onClick={() => { onAction?.(leave, 'manager_approved'); onClose?.() }} className="rounded-xl bg-sky-600 hover:bg-sky-700 px-3.5 py-2 font-semibold text-white cursor-pointer">
+              <button type="button" onClick={() => { onAction?.(leave, 'manager_approved'); onClose?.() }} className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 font-semibold text-white cursor-pointer">
                 หัวหน้าอนุมัติ
               </button>
             )}
             {(leave.status === 'pending' || leave.status === 'manager_approved') && canApproveFinal && (
-              <button type="button" onClick={() => { onAction?.(leave, 'approved'); onClose?.() }} className="rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 font-semibold text-white cursor-pointer">
+              <button type="button" onClick={() => { onAction?.(leave, 'approved'); onClose?.() }} className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 font-semibold text-white cursor-pointer">
                 อนุมัติขั้นสุดท้าย
               </button>
             )}
@@ -257,12 +257,12 @@ export default function LeaveDetailModal({
                     onClose?.()
                   }
                 }}
-                className="rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 px-3.5 py-2 font-semibold cursor-pointer"
+                className="rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 px-3.5 py-2 font-semibold cursor-pointer"
               >
                 ปฏิเสธ
               </button>
             )}
-            <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 px-4 py-2 font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">
+            <button type="button" onClick={onClose} className="rounded-lg border border-slate-200 px-4 py-2 font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">
               ปิด
             </button>
           </div>

@@ -202,7 +202,7 @@ export default function JobCostReportPage() {
             type="button"
             onClick={loadData}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 text-[#1E88E5] ${loading ? 'animate-spin' : ''}`} />
             <span>รีเฟรช</span>
@@ -210,7 +210,7 @@ export default function JobCostReportPage() {
           <button
             type="button"
             onClick={handleExport}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 text-xs font-semibold text-white shadow-2xs cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 text-xs font-semibold text-white shadow-2xs cursor-pointer"
           >
             <Download className="h-4 w-4" />
             <span>ส่งออก Excel</span>
@@ -286,7 +286,7 @@ export default function JobCostReportPage() {
           type="button"
           onClick={() => setViewTab('projects')}
           className={`rounded-lg px-4 py-1.5 font-semibold cursor-pointer ${
-            viewTab === 'projects' ? 'bg-[#1E88E5] text-white' : 'text-slate-600 hover:bg-slate-50'
+            viewTab === 'projects' ? 'bg-[var(--primary)] text-white' : 'text-slate-600 hover:bg-slate-50'
           }`}
         >
           สรุปต้นทุน-กำไรรายโครงการ ({projectRows.length})
@@ -295,7 +295,7 @@ export default function JobCostReportPage() {
           type="button"
           onClick={() => setViewTab('monthly')}
           className={`rounded-lg px-4 py-1.5 font-semibold cursor-pointer ${
-            viewTab === 'monthly' ? 'bg-[#1E88E5] text-white' : 'text-slate-600 hover:bg-slate-50'
+            viewTab === 'monthly' ? 'bg-[var(--primary)] text-white' : 'text-slate-600 hover:bg-slate-50'
           }`}
         >
           ตารางเปรียบเทียบรายเดือน (12 เดือน)

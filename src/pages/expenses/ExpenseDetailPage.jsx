@@ -160,7 +160,7 @@ export default function ExpenseDetailPage() {
     <div className="space-y-4 pb-12">
       <div className={`${card} flex flex-wrap items-start justify-between gap-3`}>
         <div className="flex items-start gap-3">
-          <button type="button" onClick={() => navigate(backTo)} aria-label="กลับไปหน้ารายการ" className="rounded-xl border border-slate-300 dark:border-slate-700 p-2 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+          <button type="button" onClick={() => navigate(backTo)} aria-label="กลับไปหน้ารายการ" className="rounded-lg border border-slate-300 dark:border-slate-700 p-2 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
             <ArrowLeft className="h-4 w-4" />
           </button>
           <div>

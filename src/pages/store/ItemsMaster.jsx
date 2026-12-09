@@ -704,7 +704,7 @@ export default function ItemsMaster() {
             onClick={() => {
               document.getElementById('category-management')?.scrollIntoView({ behavior: 'smooth' })
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer shadow-2xs"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer shadow-2xs"
             title="เลื่อนไปจัดการหมวดหมู่ทั้งหมด"
           >
             <Layers className="h-4 w-4 text-amber-500" />
@@ -784,7 +784,7 @@ export default function ItemsMaster() {
                   <button
                     type="button"
                     onClick={() => setShowAddCatModal(true)}
-                    className="text-[11px] font-bold text-amber-600 hover:text-amber-800 hover:underline flex items-center gap-1 cursor-pointer transition"
+                    className="text-[11px] font-semibold text-amber-600 hover:text-amber-800 hover:underline flex items-center gap-1 cursor-pointer transition"
                     title="สร้างหมวดหมู่ใหม่ทันทีโดยไม่ต้องเลื่อนหน้าจอ"
                   >
                     <Plus className="h-3 w-3" />
@@ -927,7 +927,7 @@ export default function ItemsMaster() {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="rounded-xl border border-steel-300 bg-white hover:bg-steel-50 px-3.5 py-2 text-xs font-bold text-steel-700 transition flex items-center gap-2"
+                  className="rounded-lg border border-steel-300 bg-white hover:bg-steel-50 px-3.5 py-2 text-xs font-semibold text-steel-700 transition flex items-center gap-2"
                 >
                   <UploadCloud className="h-4 w-4 text-steel-500" />
                   <span>{imagePreview ? 'เปลี่ยนรูปภาพ' : 'แนบรูปภาพพัสดุ'}</span>
@@ -954,7 +954,7 @@ export default function ItemsMaster() {
               <button
                 type="submit"
                 disabled={saving || uploading}
-                className="rounded-xl bg-steel-900 hover:bg-steel-800 text-hivis font-black px-6 py-2.5 text-xs transition shadow-sm disabled:opacity-50 flex items-center gap-2 self-end sm:self-auto"
+                className="rounded-lg bg-steel-900 hover:bg-steel-800 text-hivis font-semibold px-6 py-2.5 text-xs transition shadow-sm disabled:opacity-50 flex items-center gap-2 self-end sm:self-auto"
               >
                 <Plus className="h-4 w-4" />
                 <span>{saving ? 'กำลังบันทึก...' : 'บันทึกรายการวัสดุใหม่'}</span>
@@ -1019,9 +1019,9 @@ export default function ItemsMaster() {
           <button
             type="button"
             onClick={() => setSelectedCatFilter('all')}
-            className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition flex items-center gap-1.5 border cursor-pointer ${
+            className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition flex items-center gap-1.5 border cursor-pointer ${
               selectedCatFilter === 'all'
-                ? 'bg-slate-900 text-white border-slate-900 dark:bg-slate-100 dark:text-slate-950 dark:border-white shadow-xs'
+                ? 'bg-[var(--primary)] text-white border-[var(--primary)] dark:bg-slate-100 dark:text-slate-950 dark:border-white shadow-xs'
                 : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
             }`}
           >
@@ -1046,9 +1046,9 @@ export default function ItemsMaster() {
                 key={c.id}
                 type="button"
                 onClick={() => setSelectedCatFilter(c.id)}
-                className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition flex items-center gap-1.5 border cursor-pointer ${
+                className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition flex items-center gap-1.5 border cursor-pointer ${
                   isSelected
-                    ? 'bg-amber-500 text-slate-950 border-amber-600 font-black shadow-xs'
+                    ? 'bg-amber-500 text-slate-950 border-amber-600 font-semibold shadow-xs'
                     : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:border-amber-400 dark:hover:border-amber-600 hover:bg-amber-50/40 dark:hover:bg-amber-950/20'
                 }`}
               >
@@ -1115,9 +1115,9 @@ export default function ItemsMaster() {
               setOnlyLow(!onlyLow)
               setOnlyOut(false)
             }}
-            className={`h-10 rounded-xl px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 border cursor-pointer ${
+            className={`h-10 rounded-lg px-3 py-1.5 text-xs font-semibold transition flex items-center gap-1.5 border cursor-pointer ${
               onlyLow
-                ? 'bg-amber-500 text-slate-950 font-black border-amber-600 shadow-xs'
+                ? 'bg-amber-500 text-slate-950 font-semibold border-amber-600 shadow-xs'
                 : 'bg-white dark:bg-slate-900 text-steel-700 dark:text-slate-200 border-steel-300 dark:border-slate-700 hover:bg-steel-50 dark:hover:bg-slate-800'
             }`}
           >
@@ -1132,7 +1132,7 @@ export default function ItemsMaster() {
               setOnlyOut(!onlyOut)
               setOnlyLow(false)
             }}
-            className={`h-10 rounded-xl px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 border cursor-pointer ${
+            className={`h-10 rounded-lg px-3 py-1.5 text-xs font-semibold transition flex items-center gap-1.5 border cursor-pointer ${
               onlyOut
                 ? 'bg-rose-600 text-white border-rose-700 shadow-xs'
                 : 'bg-white dark:bg-slate-900 text-steel-700 dark:text-slate-200 border-steel-300 dark:border-slate-700 hover:bg-steel-50 dark:hover:bg-slate-800'
@@ -1149,7 +1149,7 @@ export default function ItemsMaster() {
               onClick={() => setViewMode('table')}
               className={`rounded-lg px-3 py-1 transition flex items-center gap-1.5 cursor-pointer ${
                 viewMode === 'table'
-                  ? 'bg-white dark:bg-slate-900 text-steel-900 dark:text-amber-400 font-bold shadow-xs'
+                  ? 'bg-white dark:bg-slate-900 text-steel-900 dark:text-amber-400 font-semibold shadow-xs'
                   : 'text-steel-600 dark:text-slate-400 hover:text-steel-900 dark:hover:text-slate-200'
               }`}
             >
@@ -1161,7 +1161,7 @@ export default function ItemsMaster() {
               onClick={() => setViewMode('grid')}
               className={`rounded-lg px-3 py-1 transition flex items-center gap-1.5 cursor-pointer ${
                 viewMode === 'grid'
-                  ? 'bg-white dark:bg-slate-900 text-steel-900 dark:text-amber-400 font-bold shadow-xs'
+                  ? 'bg-white dark:bg-slate-900 text-steel-900 dark:text-amber-400 font-semibold shadow-xs'
                   : 'text-steel-600 dark:text-slate-400 hover:text-steel-900 dark:hover:text-slate-200'
               }`}
             >
@@ -1175,7 +1175,7 @@ export default function ItemsMaster() {
               type="button"
               onClick={handleClearAllMockItems}
               disabled={saving}
-              className="h-10 rounded-xl border border-rose-300 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 shadow-xs whitespace-nowrap cursor-pointer"
+              className="h-10 rounded-lg border border-rose-300 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 px-3 py-1.5 text-xs font-semibold transition flex items-center gap-1.5 shadow-xs whitespace-nowrap cursor-pointer"
               title="ลบรายการจำลองทั้งหมดในสโตร์ เพื่อเตรียมป้อนข้อมูลจริง"
             >
               <Trash2 className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
@@ -1331,7 +1331,7 @@ export default function ItemsMaster() {
                             <button
                               type="button"
                               onClick={() => setActionMenuId(actionMenuId === it.id ? null : it.id)}
-                              className={`p-1.5 rounded-xl transition-all cursor-pointer border ${
+                              className={`p-1.5 rounded-lg transition-all cursor-pointer border ${
                                 actionMenuId === it.id
                                   ? 'bg-sky-50 dark:bg-sky-950/80 text-sky-700 dark:text-sky-300 border-sky-300 dark:border-sky-700 ring-2 ring-sky-400/20'
                                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border-transparent'
@@ -1352,7 +1352,7 @@ export default function ItemsMaster() {
                                     setActionMenuId(null)
                                     openEditModal(it)
                                   }}
-                                  className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-steel-700 dark:text-slate-200 hover:bg-steel-50 dark:hover:bg-slate-700 font-semibold transition cursor-pointer"
+                                  className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-steel-700 dark:text-slate-200 hover:bg-steel-50 dark:hover:bg-slate-700 font-semibold transition cursor-pointer"
                                 >
                                   <Edit2 className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
                                   <span>แก้ไขข้อมูลพัสดุ</span>
@@ -1365,7 +1365,7 @@ export default function ItemsMaster() {
                                       setActionMenuId(null)
                                       setPreviewModalImg(it.image_url)
                                     }}
-                                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-steel-700 dark:text-slate-200 hover:bg-steel-50 dark:hover:bg-slate-700 font-semibold transition cursor-pointer"
+                                    className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-steel-700 dark:text-slate-200 hover:bg-steel-50 dark:hover:bg-slate-700 font-semibold transition cursor-pointer"
                                   >
                                     <Package className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                                     <span>ดูรูปภาพใหญ่</span>
@@ -1380,7 +1380,7 @@ export default function ItemsMaster() {
                                     setActionMenuId(null)
                                     handleDeleteItem(it)
                                   }}
-                                  className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-semibold transition cursor-pointer"
+                                  className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-semibold transition cursor-pointer"
                                 >
                                   <Trash2 className="h-3.5 w-3.5 text-rose-500" />
                                   <span>ลบรายการนี้</span>
@@ -1468,7 +1468,7 @@ export default function ItemsMaster() {
                     <button
                       type="button"
                       onClick={() => openEditModal(it)}
-                      className="rounded-xl bg-steel-100 dark:bg-slate-800 hover:bg-steel-200 dark:hover:bg-slate-700 text-steel-800 dark:text-slate-200 border border-steel-200 dark:border-slate-700 py-1.5 text-xs font-bold transition flex items-center justify-center gap-1"
+                      className="rounded-lg bg-steel-100 dark:bg-slate-800 hover:bg-steel-200 dark:hover:bg-slate-700 text-steel-800 dark:text-slate-200 border border-steel-200 dark:border-slate-700 py-1.5 text-xs font-semibold transition flex items-center justify-center gap-1"
                     >
                       <Edit2 className="h-3 w-3" />
                       <span>แก้ไข</span>
@@ -1476,7 +1476,7 @@ export default function ItemsMaster() {
                     <button
                       type="button"
                       onClick={() => handleDeleteItem(it)}
-                      className="rounded-xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/40 py-1.5 text-xs font-bold transition flex items-center justify-center gap-1"
+                      className="rounded-lg bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/40 py-1.5 text-xs font-semibold transition flex items-center justify-center gap-1"
                     >
                       <Trash2 className="h-3 w-3" />
                       <span>ลบ</span>
@@ -1563,7 +1563,7 @@ export default function ItemsMaster() {
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-xl bg-steel-900 text-white hover:bg-steel-800 px-4 py-2 text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer"
+                className="rounded-lg bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] px-4 py-2 text-xs font-semibold transition shadow-xs flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus className="h-4 w-4" />
                 <span>+ เพิ่มหมวดหมู่ใหม่</span>
@@ -1689,14 +1689,14 @@ export default function ItemsMaster() {
                 <button
                   type="button"
                   onClick={cancelEditCategory}
-                  className="rounded-xl border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-xs font-bold text-steel-700 dark:text-slate-300 hover:bg-steel-50 dark:hover:bg-slate-700 transition"
+                  className="rounded-lg border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-xs font-semibold text-steel-700 dark:text-slate-300 hover:bg-steel-50 dark:hover:bg-slate-700 transition"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-xl bg-slate-900 dark:bg-amber-500 hover:bg-slate-800 dark:hover:bg-amber-400 text-white dark:text-slate-950 font-bold px-5 py-2 text-xs transition shadow-xs"
+                  className="rounded-lg bg-[var(--primary)]  hover:bg-[var(--primary-hover)]  text-white dark:text-slate-950 font-semibold px-5 py-2 text-xs transition shadow-xs"
                 >
                   บันทึกการแก้ไข
                 </button>
@@ -1853,7 +1853,7 @@ export default function ItemsMaster() {
                   <button
                     type="button"
                     onClick={() => editFileInputRef.current?.click()}
-                    className="rounded-xl border border-steel-300 bg-white hover:bg-steel-50 px-3 py-1.5 text-xs font-bold text-steel-700 transition"
+                    className="rounded-lg border border-steel-300 bg-white hover:bg-steel-50 px-3 py-1.5 text-xs font-semibold text-steel-700 transition"
                   >
                     อัปโหลดรูปใหม่
                   </button>
@@ -1865,14 +1865,14 @@ export default function ItemsMaster() {
                 <button
                   type="button"
                   onClick={() => setEditingItem(null)}
-                  className="rounded-xl border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-steel-50 dark:hover:bg-slate-700 px-4 py-2 text-xs font-bold text-steel-700 dark:text-slate-300 transition"
+                  className="rounded-lg border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-steel-50 dark:hover:bg-slate-700 px-4 py-2 text-xs font-semibold text-steel-700 dark:text-slate-300 transition"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-xl bg-slate-900 dark:bg-amber-500 hover:bg-slate-800 dark:hover:bg-amber-400 text-white dark:text-slate-950 font-bold px-5 py-2 text-xs transition shadow-sm disabled:opacity-50"
+                  className="rounded-lg bg-[var(--primary)]  hover:bg-[var(--primary-hover)]  text-white dark:text-slate-950 font-semibold px-5 py-2 text-xs transition shadow-sm disabled:opacity-50"
                 >
                   {saving ? 'กำลังบันทึก...' : 'บันทึกการแก้ไข (อัปเดตทันที)'}
                 </button>
@@ -1955,14 +1955,14 @@ export default function ItemsMaster() {
                     setQuickCatName('')
                     setQuickCatPrefix('')
                   }}
-                  className="rounded-xl border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-xs font-bold text-steel-700 dark:text-slate-300 hover:bg-steel-50 dark:hover:bg-slate-700 transition"
+                  className="rounded-lg border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-xs font-semibold text-steel-700 dark:text-slate-300 hover:bg-steel-50 dark:hover:bg-slate-700 transition"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-xl bg-slate-900 dark:bg-amber-500 hover:bg-slate-800 dark:hover:bg-amber-400 text-white dark:text-slate-950 font-bold px-5 py-2 text-xs transition shadow-xs flex items-center gap-1.5"
+                  className="rounded-lg bg-[var(--primary)]  hover:bg-[var(--primary-hover)]  text-white dark:text-slate-950 font-semibold px-5 py-2 text-xs transition shadow-xs flex items-center gap-1.5"
                 >
                   <Plus className="h-4 w-4" />
                   <span>{saving ? 'กำลังบันทึก...' : 'บันทึกและเลือกทันที'}</span>

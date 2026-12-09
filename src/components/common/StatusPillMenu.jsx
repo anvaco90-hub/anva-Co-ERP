@@ -80,7 +80,7 @@ export default function StatusPillMenu({
                       if (!selected && onSelect) onSelect(opt.value)
                     }}
                     className={`w-full flex items-center justify-between gap-3 px-3.5 py-2 text-xs whitespace-nowrap transition cursor-pointer ${
-                      selected ? 'bg-slate-50 font-bold' : 'hover:bg-slate-50 font-medium'
+                      selected ? 'bg-slate-50 font-semibold' : 'hover:bg-slate-50 font-medium'
                     }`}
                   >
                     <span className="inline-flex items-center gap-2 text-slate-700">

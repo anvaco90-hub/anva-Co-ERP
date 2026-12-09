@@ -819,9 +819,9 @@ export default function Dashboard() {
             {/* Toggle Demo Simulation Mode Button */}
             <button
               onClick={toggleDemoMode}
-              className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition shadow-sm border ${isDemoMode
-                ? 'bg-emerald-500 text-white border-emerald-400 ring-2 ring-emerald-400/30 hover:bg-emerald-400 shadow-emerald-500/20'
-                : 'bg-slate-800/80 hover:bg-slate-700 text-white border-slate-600'
+              className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition shadow-sm border ${isDemoMode
+                ? 'bg-[var(--primary)] text-white border-emerald-400 ring-2 ring-emerald-400/30 hover:bg-emerald-400 shadow-emerald-500/20'
+                : 'bg-slate-800/80 hover:bg-[var(--primary-hover)] text-white border-[var(--primary)]'
                 }`}
               title="สลับระหว่างข้อมูลจำลองสำหรับทดสอบ (Demo) และข้อมูลจริงจากระบบ (Live DB)"
             >
@@ -831,7 +831,7 @@ export default function Dashboard() {
             <button
               onClick={fetchDashboardData}
               disabled={loading}
-              className="flex items-center gap-2 rounded-xl bg-steel-700/80 hover:bg-steel-700 px-4 py-2 text-xs font-semibold text-white transition border border-steel-600 shadow-sm"
+              className="flex items-center gap-2 rounded-lg bg-steel-700/80 hover:bg-steel-700 px-4 py-2 text-xs font-semibold text-white transition border border-steel-600 shadow-sm"
               title="รีเฟรชข้อมูลล่าสุด"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -915,8 +915,8 @@ export default function Dashboard() {
               <button
                 key={preset.id}
                 onClick={() => handlePresetChange(preset.id)}
-                className={`rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${periodPreset === preset.id
-                  ? 'bg-emerald-700 dark:bg-amber-500 text-white dark:text-slate-950 shadow-xs'
+                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${periodPreset === preset.id
+                  ? 'bg-[var(--primary)]  text-white dark:text-slate-950 shadow-xs'
                   : 'bg-steel-100 dark:bg-slate-800 text-steel-700 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-slate-700'
                   }`}
               >
@@ -1678,7 +1678,7 @@ export default function Dashboard() {
             <button
               type="button"
               onClick={() => setSalesCollapsed(!salesCollapsed)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-bold text-steel-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer shadow-2xs"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-steel-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer shadow-2xs"
               title={salesCollapsed ? 'ขยายตาราง' : 'ย่อตาราง'}
             >
               {salesCollapsed ? (
@@ -1734,9 +1734,9 @@ export default function Dashboard() {
                   key={opt.id}
                   type="button"
                   onClick={() => setSalesLimit(opt.id)}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
+                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
                     salesLimit === opt.id
-                      ? 'bg-amber-600 text-white shadow-2xs'
+                      ? 'bg-[var(--primary)] text-white shadow-2xs'
                       : 'bg-steel-100 dark:bg-slate-800 text-steel-600 dark:text-slate-300 hover:bg-steel-200 dark:hover:bg-slate-700'
                   }`}
                 >
@@ -1808,7 +1808,7 @@ export default function Dashboard() {
                     <button
                       type="button"
                       onClick={() => setSalesSearch('')}
-                      className="text-xs font-bold text-amber-700 hover:underline cursor-pointer"
+                      className="text-xs font-semibold text-amber-700 hover:underline cursor-pointer"
                     >
                       ล้างคำค้นหา
                     </button>
@@ -1872,7 +1872,7 @@ export default function Dashboard() {
                     <button
                       type="button"
                       onClick={() => setSalesSearch('')}
-                      className="text-xs font-bold text-blue-700 hover:underline cursor-pointer"
+                      className="text-xs font-semibold text-blue-700 hover:underline cursor-pointer"
                     >
                       ล้างคำค้นหา
                     </button>
@@ -2004,7 +2004,7 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={() => setShowReceivablesInChart(!showReceivablesInChart)}
-                className={`flex items-center gap-1.5 font-bold transition px-2 py-0.5 rounded cursor-pointer ${showReceivablesInChart
+                className={`flex items-center gap-1.5 font-semibold transition px-2 py-0.5 rounded-lg cursor-pointer ${showReceivablesInChart
                   ? 'bg-amber-100 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700'
                   : 'text-steel-400 hover:text-steel-600 line-through'
                   }`}
@@ -2108,7 +2108,7 @@ export default function Dashboard() {
             <button
               type="button"
               onClick={() => setRecentDocCollapsed(!recentDocCollapsed)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-bold text-steel-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer shadow-2xs"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-steel-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer shadow-2xs"
               title={recentDocCollapsed ? 'ขยายรายการ' : 'ย่อรายการ'}
             >
               {recentDocCollapsed ? (
@@ -2134,14 +2134,14 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={() => setRecentDocTab('all')}
-                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${recentDocTab === 'all' ? 'bg-steel-900 text-white shadow-xs' : 'bg-steel-50 dark:bg-slate-800 text-steel-600 dark:text-slate-300 hover:bg-steel-100 dark:hover:bg-slate-700'}`}
+                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${recentDocTab === 'all' ? 'bg-[var(--primary)] text-white shadow-xs' : 'bg-steel-50 dark:bg-slate-800 text-steel-600 dark:text-slate-300 hover:bg-steel-100 dark:hover:bg-slate-700'}`}
               >
                 ทั้งหมด
               </button>
               <button
                 type="button"
                 onClick={() => setRecentDocTab('revenue')}
-                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${recentDocTab === 'revenue' ? 'bg-emerald-700 text-white shadow-xs' : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100'}`}
+                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${recentDocTab === 'revenue' ? 'bg-[var(--primary)] text-white shadow-xs' : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100'}`}
               >
                 รายได้ (INV)
               </button>
@@ -2149,7 +2149,7 @@ export default function Dashboard() {
                 type="button"
                 onClick={() => setRecentDocTab('receivables')}
                 className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${recentDocTab === 'receivables'
-                  ? 'bg-amber-600 text-white shadow-xs'
+                  ? 'bg-[var(--primary)] text-white shadow-xs'
                   : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100'
                   }`}
               >
@@ -2171,7 +2171,7 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={() => setRecentDocTab('purchasing')}
-                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${recentDocTab === 'purchasing' ? 'bg-amber-700 text-white shadow-xs' : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100'}`}
+                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${recentDocTab === 'purchasing' ? 'bg-[var(--primary)] text-white shadow-xs' : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100'}`}
               >
                 จัดซื้อ (PO)
               </button>
@@ -2214,9 +2214,9 @@ export default function Dashboard() {
                     key={opt.id}
                     type="button"
                     onClick={() => setRecentDocLimit(opt.id)}
-                    className={`rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
+                    className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
                       recentDocLimit === opt.id
-                        ? 'bg-sky-700 text-white shadow-2xs'
+                        ? 'bg-[var(--primary)] text-white shadow-2xs'
                         : 'bg-steel-100 dark:bg-slate-800 text-steel-600 dark:text-slate-300 hover:bg-steel-200 dark:hover:bg-slate-700'
                     }`}
                   >
@@ -2290,7 +2290,7 @@ export default function Dashboard() {
                 <button
                   type="button"
                   onClick={() => setRecentDocSearch('')}
-                  className="text-xs font-bold text-sky-700 hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-sky-700 hover:underline cursor-pointer"
                 >
                   ล้างคำค้นหา
                 </button>

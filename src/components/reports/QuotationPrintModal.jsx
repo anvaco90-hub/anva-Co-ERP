@@ -163,7 +163,7 @@ export default function QuotationPrintModal({
           <div className="flex items-center gap-2">
             <button
               onClick={handlePrint}
-              className="inline-flex items-center gap-2 rounded-lg bg-sky-700 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-sm hover:bg-sky-800 active:bg-sky-900 transition cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-[var(--primary-hover)] active:bg-sky-900 transition cursor-pointer"
             >
               <Printer className="h-4 w-4" />
               <span>พิมพ์เอกสาร / บันทึก PDF</span>
@@ -205,7 +205,7 @@ export default function QuotationPrintModal({
                   onClick={() => setShowQuantity(!showQuantity)}
                   className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
                     showQuantity
-                      ? 'border-sky-300 bg-sky-50 text-sky-800 font-bold shadow-2xs'
+                      ? 'border-sky-300 bg-sky-50 text-sky-800 font-semibold shadow-2xs'
                       : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-100'
                   }`}
                 >
@@ -225,7 +225,7 @@ export default function QuotationPrintModal({
                   onClick={() => setShowUnit(!showUnit)}
                   className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
                     showUnit
-                      ? 'border-sky-300 bg-sky-50 text-sky-800 font-bold shadow-2xs'
+                      ? 'border-sky-300 bg-sky-50 text-sky-800 font-semibold shadow-2xs'
                       : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-100'
                   }`}
                 >
@@ -245,7 +245,7 @@ export default function QuotationPrintModal({
                   onClick={() => setShowUnitPrice(!showUnitPrice)}
                   className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
                     showUnitPrice
-                      ? 'border-sky-300 bg-sky-50 text-sky-800 font-bold shadow-2xs'
+                      ? 'border-sky-300 bg-sky-50 text-sky-800 font-semibold shadow-2xs'
                       : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-100'
                   }`}
                 >
@@ -265,7 +265,7 @@ export default function QuotationPrintModal({
                   onClick={() => setShowLineTotal(!showLineTotal)}
                   className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
                     showLineTotal
-                      ? 'border-sky-300 bg-sky-50 text-sky-800 font-bold shadow-2xs'
+                      ? 'border-sky-300 bg-sky-50 text-sky-800 font-semibold shadow-2xs'
                       : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-100'
                   }`}
                 >
@@ -286,7 +286,7 @@ export default function QuotationPrintModal({
                     onClick={() => setShowDiscountCol(!showDiscountCol)}
                     className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
                       showDiscountCol
-                        ? 'border-sky-300 bg-sky-50 text-sky-800 font-bold shadow-2xs'
+                        ? 'border-sky-300 bg-sky-50 text-sky-800 font-semibold shadow-2xs'
                         : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-100'
                     }`}
                   >
@@ -324,9 +324,9 @@ export default function QuotationPrintModal({
                       type="button"
                       disabled={updatingVat}
                       onClick={() => handleTaxChange(opt.value)}
-                      className={`rounded-md px-2.5 py-1 text-xs font-bold transition cursor-pointer disabled:opacity-50 ${
+                      className={`rounded-md px-2.5 py-1 text-xs font-semibold transition cursor-pointer disabled:opacity-50 ${
                         summary.taxType === opt.value
-                          ? 'bg-sky-700 text-white shadow-2xs'
+                          ? 'bg-[var(--primary)] text-white shadow-2xs'
                           : 'text-slate-600 hover:bg-slate-100'
                       }`}
                       title={opt.desc}
@@ -342,9 +342,9 @@ export default function QuotationPrintModal({
                     <button
                       type="button"
                       onClick={() => setPriceDisplayMode('pre_vat')}
-                      className={`rounded-md px-2 py-0.5 text-[11px] font-bold transition cursor-pointer ${
+                      className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition cursor-pointer ${
                         priceDisplayMode === 'pre_vat'
-                          ? 'bg-slate-800 text-white shadow-2xs'
+                          ? 'bg-[var(--primary)] text-white shadow-2xs'
                           : 'text-slate-600 hover:bg-slate-100'
                       }`}
                     >
@@ -353,9 +353,9 @@ export default function QuotationPrintModal({
                     <button
                       type="button"
                       onClick={() => setPriceDisplayMode('post_vat')}
-                      className={`rounded-md px-2 py-0.5 text-[11px] font-bold transition cursor-pointer ${
+                      className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition cursor-pointer ${
                         priceDisplayMode === 'post_vat'
-                          ? 'bg-slate-800 text-white shadow-2xs'
+                          ? 'bg-[var(--primary)] text-white shadow-2xs'
                           : 'text-slate-600 hover:bg-slate-100'
                       }`}
                     >

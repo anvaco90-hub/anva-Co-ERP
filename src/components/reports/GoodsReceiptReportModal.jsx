@@ -302,14 +302,14 @@ export default function GoodsReceiptReportModal({
           <div className="flex items-center gap-2">
             <button
               onClick={handlePrint}
-              className="inline-flex items-center gap-2 rounded-xl bg-slate-900 hover:bg-slate-800 px-4 py-2 text-xs font-bold text-white shadow-sm transition cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 text-xs font-semibold text-white shadow-sm transition cursor-pointer"
             >
               <Printer className="h-4 w-4" />
               <span>สั่งพิมพ์ / บันทึก PDF</span>
             </button>
             <button
               onClick={onClose}
-              className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-white transition cursor-pointer"
+              className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-white transition cursor-pointer"
               title="ปิดหน้าต่าง"
             >
               <X className="h-5 w-5" />
@@ -337,9 +337,9 @@ export default function GoodsReceiptReportModal({
                   key={p.id}
                   type="button"
                   onClick={() => setPeriodType(p.id)}
-                  className={`px-3 py-1.5 rounded-lg font-bold transition cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg font-semibold transition cursor-pointer ${
                     periodType === p.id
-                      ? 'bg-slate-900 text-white shadow-xs'
+                      ? 'bg-[var(--primary)] text-white shadow-xs'
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700'
                   }`}
                 >
@@ -362,7 +362,7 @@ export default function GoodsReceiptReportModal({
                   <button
                     type="button"
                     onClick={() => setSelectedDate(todayStr)}
-                    className="px-2.5 py-1 rounded-md bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200 font-semibold text-[11px]"
+                    className="px-2.5 py-1 rounded-lg bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200 font-semibold text-[11px]"
                   >
                     วันนี้
                   </button>
@@ -949,13 +949,13 @@ export default function GoodsReceiptReportModal({
           <div className="flex items-center gap-2">
             <button
               onClick={onClose}
-              className="rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2 font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              className="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
             >
               ยกเลิก / ปิด
             </button>
             <button
               onClick={handlePrint}
-              className="inline-flex items-center gap-2 rounded-xl bg-slate-900 hover:bg-slate-800 px-5 py-2 font-bold text-white shadow-sm transition cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-5 py-2 font-semibold text-white shadow-sm transition cursor-pointer"
             >
               <Printer className="h-4 w-4" />
               <span>สั่งพิมพ์ / บันทึก PDF หน้านี้</span>

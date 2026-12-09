@@ -89,7 +89,7 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
         <div className="no-print flex items-center justify-between border-b bg-white px-6 py-3">
           <span className="text-sm font-bold">พิมพ์ {title} {no}</span>
           <div className="flex gap-2">
-            <button onClick={() => printElement('printable-report', `${title}-${no}`)} className="inline-flex items-center gap-2 rounded-lg bg-sky-700 px-4 py-2 text-sm font-bold text-white">
+            <button onClick={() => printElement('printable-report', `${title}-${no}`)} className="inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white">
               <Printer className="h-4 w-4" /> พิมพ์เอกสาร / บันทึก PDF
             </button>
             <button onClick={onClose} title="ปิดหน้าต่าง" className="rounded-lg border border-slate-300 bg-white p-2"><X className="h-5 w-5" /></button>

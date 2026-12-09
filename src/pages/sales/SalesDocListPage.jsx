@@ -370,7 +370,7 @@ export default function SalesDocListPage({ docType }) {
                               onClick={(e) => { e.stopPropagation(); setMenuId(open ? null : row.id) }}
                               className={`p-1.5 rounded-lg border transition cursor-pointer ${
                                 open
-                                  ? 'bg-slate-900 dark:bg-slate-700 text-white border-slate-900 dark:border-slate-600 shadow-xs'
+                                  ? 'bg-[var(--primary)] dark:bg-slate-700 text-white border-[var(--primary)] dark:border-slate-600 shadow-xs'
                                   : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
                               }`}
                               title="ตัวเลือกเพิ่มเติม"

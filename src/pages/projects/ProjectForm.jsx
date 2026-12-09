@@ -323,7 +323,7 @@ export default function ProjectForm() {
           </Link>
           <button
             type="button"
-            className="btn-primary inline-flex items-center gap-1.5 px-5 py-2 text-xs font-bold"
+            className="btn-primary inline-flex items-center gap-1.5 px-5 py-2 text-xs font-semibold"
             onClick={save}
             disabled={busy}
           >

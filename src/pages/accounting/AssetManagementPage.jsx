@@ -645,7 +645,7 @@ export default function AssetManagementPage() {
                 <button
                   type="button"
                   onClick={() => setShowAddMenu((v) => !v)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition cursor-pointer"
                 >
                   <Plus className="h-4 w-4" />
                   <span>เพิ่มสินทรัพย์</span>
@@ -690,7 +690,7 @@ export default function AssetManagementPage() {
               <button
                 type="button"
                 onClick={() => exportToCSV(`Depreciation_${periodStart}_${periodEnd}`, buildDepreciationCsvRows(depreciationRows, periodStart, periodEnd))}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 px-3.5 py-2 font-semibold text-slate-700 dark:text-slate-200 shadow-2xs cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 px-3.5 py-2 font-semibold text-slate-700 dark:text-slate-200 shadow-2xs cursor-pointer"
               >
                 <Download className="h-4 w-4 text-[#68B92E]" />
                 <span>ดาวน์โหลดเป็น Excel</span>
@@ -699,7 +699,7 @@ export default function AssetManagementPage() {
                 type="button"
                 disabled={postingDepr || isPeriodLocked}
                 onClick={handlePostDepreciationGL}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E88E5] hover:bg-[#0D47A1] px-4 py-2 font-bold text-white shadow-2xs cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 font-semibold text-white shadow-2xs cursor-pointer disabled:opacity-50"
               >
                 {isPeriodLocked ? <Lock className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
                 <span>{isPeriodLocked ? 'งวดนี้ลงบัญชีแล้ว' : postingDepr ? 'กำลังลงบัญชี...' : 'บันทึกบัญชีค่าเสื่อมราคา'}</span>
@@ -711,7 +711,7 @@ export default function AssetManagementPage() {
             <button
               type="button"
               onClick={() => openCategoryModal(null)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               <span>เพิ่มหมวดหมู่สินทรัพย์</span>
@@ -742,10 +742,10 @@ export default function AssetManagementPage() {
                 <Icon className="h-4 w-4" />
                 <span>{tab.label}</span>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                  className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md border text-[10px] font-semibold tabular-nums leading-none ${
                     isActive
-                      ? 'bg-[#E3F2FD] text-[#1E88E5]'
-                      : 'bg-slate-200/80 text-slate-600'
+                      ? 'bg-sky-50 text-sky-700 border-sky-200'
+                      : 'bg-slate-50 text-slate-600 border-slate-200'
                   }`}
                 >
                   {tab.count}
@@ -998,7 +998,7 @@ export default function AssetManagementPage() {
                 type="button"
                 onClick={() => setDeprTab('calculate')}
                 className={`rounded-lg px-3.5 py-1.5 font-semibold cursor-pointer ${
-                  deprTab === 'calculate' ? 'bg-[#1E88E5] text-white' : 'text-slate-600 hover:bg-slate-50'
+                  deprTab === 'calculate' ? 'bg-[var(--primary)] text-white' : 'text-slate-600 hover:bg-slate-50'
                 }`}
               >
                 ตารางคำนวณค่าเสื่อมราคา
@@ -1007,7 +1007,7 @@ export default function AssetManagementPage() {
                 type="button"
                 onClick={() => setDeprTab('history')}
                 className={`rounded-lg px-3.5 py-1.5 font-semibold cursor-pointer ${
-                  deprTab === 'history' ? 'bg-[#1E88E5] text-white' : 'text-slate-600 hover:bg-slate-50'
+                  deprTab === 'history' ? 'bg-[var(--primary)] text-white' : 'text-slate-600 hover:bg-slate-50'
                 }`}
               >
                 ประวัติการลงบัญชีค่าเสื่อมราคา ({postings.length})
@@ -1558,8 +1558,8 @@ export default function AssetManagementPage() {
             </div>
 
             <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end gap-2 shrink-0">
-              <button type="button" onClick={() => setShowRegisterModal(false)} className="rounded-xl border border-slate-200 bg-white px-4 py-2 font-semibold text-slate-600 cursor-pointer">ปิดหน้าต่าง</button>
-              <button type="submit" disabled={savingAsset} className="rounded-xl bg-[#68B92E] hover:bg-[#529622] px-5 py-2 font-bold text-white cursor-pointer disabled:opacity-50">
+              <button type="button" onClick={() => setShowRegisterModal(false)} className="rounded-lg border border-slate-200 bg-white px-4 py-2 font-semibold text-slate-600 cursor-pointer">ปิดหน้าต่าง</button>
+              <button type="submit" disabled={savingAsset} className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-5 py-2 font-semibold text-white cursor-pointer disabled:opacity-50">
                 {savingAsset ? 'กำลังบันทึก...' : 'บันทึกเอกสาร'}
               </button>
             </div>
@@ -1693,13 +1693,13 @@ export default function AssetManagementPage() {
               <button
                 type="button"
                 onClick={() => setShowCatModal(false)}
-                className="rounded-md border border-slate-300 bg-white hover:bg-slate-50 px-6 py-1.5 font-semibold text-slate-600 cursor-pointer"
+                className="rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-6 py-1.5 font-semibold text-slate-600 cursor-pointer"
               >
                 ยกเลิก
               </button>
               <button
                 type="submit"
-                className="rounded-md bg-[#8CC63F] hover:bg-[#76AD2E] px-6 py-1.5 font-bold text-white cursor-pointer"
+                className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-6 py-1.5 font-semibold text-white cursor-pointer"
               >
                 บันทึกและปิด
               </button>
@@ -1742,7 +1742,7 @@ export default function AssetManagementPage() {
                   <button
                     type="button"
                     onClick={() => window.print()}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 font-semibold text-slate-700 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 font-semibold text-slate-700 cursor-pointer"
                   >
                     <Printer className="h-3.5 w-3.5 text-[#1E88E5]" />
                     <span>พิมพ์รายงาน</span>
@@ -1754,7 +1754,7 @@ export default function AssetManagementPage() {
                       setReportAsset(null)
                       openEditAssetModal(target)
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E88E5] hover:bg-[#0D47A1] px-3.5 py-1.5 font-semibold text-white cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-1.5 font-semibold text-white cursor-pointer"
                   >
                     <Pencil className="h-3.5 w-3.5" />
                     <span>แก้ไขข้อมูล</span>

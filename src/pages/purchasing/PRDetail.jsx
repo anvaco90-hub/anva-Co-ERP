@@ -177,7 +177,7 @@ export default function PRDetail() {
             <button
               type="button"
               onClick={() => setViewStyle('portal')}
-              className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer ${
+              className={`px-3 py-1 rounded-lg font-semibold transition cursor-pointer ${
                 viewStyle === 'portal'
                   ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -188,7 +188,7 @@ export default function PRDetail() {
             <button
               type="button"
               onClick={() => setViewStyle('paper')}
-              className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer ${
+              className={`px-3 py-1 rounded-lg font-semibold transition cursor-pointer ${
                 viewStyle === 'paper'
                   ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -273,7 +273,7 @@ export default function PRDetail() {
               <button
                 type="button"
                 onClick={() => setShowPrPdf(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 h-9 px-3.5 text-xs font-medium shadow-2xs transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 h-9 px-3.5 text-xs font-medium shadow-2xs transition cursor-pointer"
               >
                 <Printer className="h-3.5 w-3.5" />
                 <span>พิมพ์ใบขอซื้อ (PDF)</span>
@@ -294,7 +294,7 @@ export default function PRDetail() {
                   <button
                     type="button"
                     onClick={() => setShowMoreMenu((prev) => !prev)}
-                    className={`inline-flex items-center justify-center rounded-xl border h-9 w-9 text-xs transition cursor-pointer shadow-2xs ${
+                    className={`inline-flex items-center justify-center rounded-lg border h-9 w-9 text-xs transition cursor-pointer shadow-2xs ${
                       showMoreMenu
                         ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
                         : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300'

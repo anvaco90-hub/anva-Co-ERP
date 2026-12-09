@@ -208,7 +208,7 @@ export default function PaymentPreparationPage() {
         <button
           type="button"
           onClick={() => setShowCreateModal(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition cursor-pointer"
         >
           <Plus className="h-4 w-4" />
           <span>สร้างใหม่</span>
@@ -251,7 +251,7 @@ export default function PaymentPreparationPage() {
               onClick={() => setStatusFilter(opt.value)}
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold border transition cursor-pointer ${
                 statusFilter === opt.value
-                  ? 'bg-[#1E88E5] text-white border-[#1E88E5]'
+                  ? 'bg-[var(--primary)] text-white border-[#1E88E5]'
                   : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
               }`}
             >

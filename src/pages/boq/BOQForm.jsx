@@ -621,7 +621,7 @@ export default function BOQForm() {
             </div>
             <div className="space-y-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/25 font-mono font-bold px-2.5 py-0.5 text-[10px] uppercase tracking-wider">
+                <span className="text-amber-300 font-mono font-semibold text-[10px]">
                   BOQ ESTIMATOR
                 </span>
                 <span className="text-xs text-slate-400">
@@ -640,7 +640,7 @@ export default function BOQForm() {
           <button
             type="button"
             onClick={() => navigate(-1)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3.5 py-2 text-xs font-semibold transition cursor-pointer self-start sm:self-center shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3.5 py-2 text-xs font-semibold transition cursor-pointer self-start sm:self-center shrink-0"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>ย้อนกลับ</span>
@@ -776,7 +776,7 @@ export default function BOQForm() {
             <button
               type="button"
               onClick={addCategory}
-              className="rounded-xl border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 text-sky-800 dark:text-sky-300 px-3.5 py-1.5 text-xs font-bold shadow-2xs flex items-center gap-1.5 cursor-pointer self-start sm:self-auto transition"
+              className="rounded-lg border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 text-sky-800 dark:text-sky-300 px-3.5 py-1.5 text-xs font-semibold shadow-2xs flex items-center gap-1.5 cursor-pointer self-start sm:self-auto transition"
             >
               <FolderPlus className="h-3.5 w-3.5" />
               <span>+ เพิ่มหมวดหมู่งานใหม่</span>
@@ -904,7 +904,7 @@ export default function BOQForm() {
                             <button
                               type="button"
                               onClick={() => removeItemFromCategory(cat.id, it.id)}
-                              className="h-8 px-2.5 text-rose-500 hover:text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 rounded-lg transition border border-rose-200 dark:border-rose-900 shadow-2xs flex items-center gap-1 font-bold text-xs shrink-0"
+                              className="h-8 px-2.5 text-rose-500 hover:text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 rounded-lg transition border border-rose-200 dark:border-rose-900 shadow-2xs flex items-center gap-1 font-semibold text-xs shrink-0"
                               title={
                                 cat.items.length <= 1 ? 'ล้างข้อมูลเป็นค่าว่าง' : 'ลบรายการนี้'
                               }
@@ -1005,7 +1005,7 @@ export default function BOQForm() {
                     <button
                       type="button"
                       onClick={() => addItemToCategory(cat.id)}
-                      className="rounded-xl border-2 border-dashed border-sky-300 dark:border-sky-800 hover:border-sky-400 dark:hover:border-sky-700 bg-sky-50/60 dark:bg-sky-950/30 hover:bg-sky-100 dark:hover:bg-sky-900/40 text-sky-800 dark:text-sky-300 w-full py-2.5 text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
+                      className="rounded-lg border-2 border-dashed border-sky-300 dark:border-sky-800 hover:border-sky-400 dark:hover:border-sky-700 bg-sky-50/60 dark:bg-sky-950/30 hover:bg-sky-100 dark:hover:bg-sky-900/40 text-sky-800 dark:text-sky-300 w-full py-2.5 text-xs font-semibold transition flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
                     >
                       <Plus className="h-4 w-4 text-sky-600 dark:text-sky-400" />
                       <span>
@@ -1024,7 +1024,7 @@ export default function BOQForm() {
           <button
             type="button"
             onClick={addCategory}
-            className="rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 w-full py-3.5 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:border-slate-400 transition flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+            className="rounded-lg border-2 border-dashed border-slate-300 dark:border-slate-700 w-full py-3.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:border-slate-400 transition flex items-center justify-center gap-2 cursor-pointer shadow-xs"
           >
             <FolderPlus className="h-4 w-4 text-sky-600 dark:text-sky-400" />
             <span>+ เพิ่มหมวดหมู่งานใหม่ (Add New Work Category)</span>
@@ -1053,7 +1053,7 @@ export default function BOQForm() {
                 <button
                   type="button"
                   onClick={resetLaborFromKwp}
-                  className="rounded-xl border border-sky-300 dark:border-sky-700 bg-sky-50 hover:bg-sky-100 text-sky-800 dark:text-sky-200 dark:bg-sky-950/60 px-3 py-1.5 text-xs font-bold shadow-sm flex items-center gap-1.5 cursor-pointer transition"
+                  className="rounded-lg border border-sky-300 dark:border-sky-700 bg-sky-50 hover:bg-sky-100 text-sky-800 dark:text-sky-200 dark:bg-sky-950/60 px-3 py-1.5 text-xs font-semibold shadow-sm flex items-center gap-1.5 cursor-pointer transition"
                 >
                   <Calculator className="h-3.5 w-3.5" />
                   <span>คำนวณจาก kWp ใหม่</span>
@@ -1062,7 +1062,7 @@ export default function BOQForm() {
               <button
                 type="button"
                 onClick={addLaborItem}
-                className="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-100 hover:bg-amber-200 text-amber-900 dark:text-amber-200 dark:bg-amber-900/60 dark:hover:bg-amber-900 px-3.5 py-1.5 text-xs font-bold shadow-sm flex items-center gap-1.5 cursor-pointer transition"
+                className="rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-100 hover:bg-amber-200 text-amber-900 dark:text-amber-200 dark:bg-amber-900/60 dark:hover:bg-amber-900 px-3.5 py-1.5 text-xs font-semibold shadow-sm flex items-center gap-1.5 cursor-pointer transition"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>+ เพิ่มรายการค่าแรง</span>
@@ -1098,7 +1098,7 @@ export default function BOQForm() {
                     <button
                       type="button"
                       onClick={() => removeLaborItem(l.id)}
-                      className="h-8 px-2.5 text-rose-500 hover:text-rose-700 dark:text-rose-400 bg-white dark:bg-slate-900 hover:bg-rose-50 rounded-lg transition border border-rose-200 dark:border-rose-900 shadow-2xs flex items-center gap-1 font-bold text-xs shrink-0"
+                      className="h-8 px-2.5 text-rose-500 hover:text-rose-700 dark:text-rose-400 bg-white dark:bg-slate-900 hover:bg-rose-50 rounded-lg transition border border-rose-200 dark:border-rose-900 shadow-2xs flex items-center gap-1 font-semibold text-xs shrink-0"
                       title="ลบรายการค่าแรงนี้"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -1181,7 +1181,7 @@ export default function BOQForm() {
           <button
             type="button"
             onClick={addLaborItem}
-            className="rounded-xl border border-dashed border-amber-300 dark:border-amber-700 w-full py-2.5 text-xs font-bold text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition flex items-center justify-center gap-1.5 cursor-pointer"
+            className="rounded-lg border border-dashed border-amber-300 dark:border-amber-700 w-full py-2.5 text-xs font-semibold text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             <span>+ เพิ่มรายการค่าแรง / บริการติดตั้ง</span>
@@ -1280,7 +1280,7 @@ export default function BOQForm() {
           <button
             type="button"
             onClick={() => navigate('/boq')}
-            className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-5 py-2.5 text-xs font-bold text-slate-700 dark:text-slate-300 transition cursor-pointer"
+            className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-5 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-300 transition cursor-pointer"
           >
             ยกเลิก
           </button>
@@ -1289,7 +1289,7 @@ export default function BOQForm() {
             type="button"
             disabled={busy}
             onClick={save}
-            className="rounded-xl bg-slate-900 dark:bg-amber-500 hover:bg-slate-800 dark:hover:bg-amber-400 text-amber-300 dark:text-slate-950 font-black px-6 py-2.5 text-xs transition shadow-sm disabled:opacity-50 flex items-center gap-2 cursor-pointer"
+            className="rounded-lg bg-slate-900 dark:bg-amber-500 hover:bg-slate-800 dark:hover:bg-amber-400 text-amber-300 dark:text-slate-950 font-semibold px-6 py-2.5 text-xs transition shadow-sm disabled:opacity-50 flex items-center gap-2 cursor-pointer"
           >
             <CheckCircle2 className="h-4 w-4" />
             <span>

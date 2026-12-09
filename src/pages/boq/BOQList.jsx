@@ -307,7 +307,7 @@ export default function BOQList() {
                         <button
                           type="button"
                           onClick={() => navigate(`/boq/${b.id}`)}
-                          className="inline-flex items-center justify-center rounded-xl bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-800 dark:text-sky-200 border border-sky-300 dark:border-sky-700 p-2 text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95"
+                          className="inline-flex items-center justify-center rounded-lg bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-800 dark:text-sky-200 border border-sky-300 dark:border-sky-700 p-2 text-xs font-semibold transition-all shadow-xs cursor-pointer active:scale-95"
                           title="ดูรายละเอียด BOQ"
                         >
                           <Eye className="h-4 w-4 text-sky-600 dark:text-sky-400" />

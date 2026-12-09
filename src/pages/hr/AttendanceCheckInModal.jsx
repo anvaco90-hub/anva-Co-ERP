@@ -226,7 +226,7 @@ export default function AttendanceCheckInModal({
             <button
               type="button"
               onClick={() => setMode('check_in')}
-              className={`rounded-xl border py-2 font-bold cursor-pointer transition ${
+              className={`rounded-xl border py-2 font-semibold cursor-pointer transition ${
                 mode === 'check_in'
                   ? 'border-emerald-600 bg-emerald-50 text-emerald-700 ring-2 ring-emerald-500/20'
                   : 'border-slate-200 text-slate-600 hover:bg-slate-50'
@@ -237,7 +237,7 @@ export default function AttendanceCheckInModal({
             <button
               type="button"
               onClick={() => setMode('check_out')}
-              className={`rounded-xl border py-2 font-bold cursor-pointer transition ${
+              className={`rounded-xl border py-2 font-semibold cursor-pointer transition ${
                 mode === 'check_out'
                   ? 'border-sky-600 bg-sky-50 text-sky-700 ring-2 ring-sky-500/20'
                   : 'border-slate-200 text-slate-600 hover:bg-slate-50'
@@ -271,7 +271,7 @@ export default function AttendanceCheckInModal({
                 type="button"
                 onClick={captureGps}
                 disabled={locating}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#1E88E5] hover:bg-[#1976D2] px-3 py-2 font-semibold text-white cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3 py-2 font-semibold text-white cursor-pointer shrink-0"
               >
                 <MapPin className="h-3.5 w-3.5" />
                 <span>{locating ? 'กำลังจับพิกัด...' : 'ดึงพิกัด GPS'}</span>
@@ -323,13 +323,13 @@ export default function AttendanceCheckInModal({
           </div>
 
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-            <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 px-4 py-2 font-semibold text-slate-600 cursor-pointer">
+            <button type="button" onClick={onClose} className="rounded-lg border border-slate-200 px-4 py-2 font-semibold text-slate-600 cursor-pointer">
               ยกเลิก
             </button>
             <button
               type="submit"
               disabled={saving || (mode === 'check_in' && todayStatus.hasCheckedIn)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 font-semibold text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 font-semibold text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <CheckCircle2 className="h-4 w-4" />
               <span>{saving ? 'กำลังบันทึก...' : mode === 'check_out' ? 'บันทึกเวลาออกงาน' : 'บันทึกเวลาเข้างาน'}</span>

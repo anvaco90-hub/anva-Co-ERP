@@ -236,7 +236,7 @@ export default function ProcurementWorkflowStepper({
               <button
                 type="button"
                 onClick={onPrintPdf}
-                className="text-sky-700 dark:text-sky-400 hover:underline font-bold flex items-center gap-1 cursor-pointer"
+                className="text-sky-700 dark:text-sky-400 hover:underline font-semibold flex items-center gap-1 cursor-pointer"
               >
                 <Printer className="h-3 w-3" />
                 <span>พิมพ์ใบขอซื้อ (PDF)</span>
@@ -315,7 +315,7 @@ export default function ProcurementWorkflowStepper({
                 <button
                   type="button"
                   onClick={onPrintPdf}
-                  className="text-emerald-800 dark:text-emerald-300 hover:underline font-bold flex items-center gap-1 cursor-pointer"
+                  className="text-emerald-800 dark:text-emerald-300 hover:underline font-semibold flex items-center gap-1 cursor-pointer"
                 >
                   <Printer className="h-3 w-3" />
                   <span>พิมพ์ใบสั่งซื้อ (PDF)</span>
@@ -424,7 +424,7 @@ export default function ProcurementWorkflowStepper({
                 <button
                   type="button"
                   onClick={onScrollToReceive}
-                  className="text-sky-700 dark:text-sky-300 hover:underline font-bold flex items-center gap-1 cursor-pointer"
+                  className="text-sky-700 dark:text-sky-300 hover:underline font-semibold flex items-center gap-1 cursor-pointer"
                 >
                   <PackageCheck className="h-3 w-3" />
                   <span>{flow.isPartialReceived ? 'ตรวจรับส่วนที่เหลือ' : 'ตรวจรับสินค้า (ออก RI)'}</span>
@@ -433,7 +433,7 @@ export default function ProcurementWorkflowStepper({
                 <button
                   type="button"
                   onClick={onOpenGrnTab}
-                  className="text-emerald-700 dark:text-emerald-400 hover:underline font-bold flex items-center gap-1 cursor-pointer"
+                  className="text-emerald-700 dark:text-emerald-400 hover:underline font-semibold flex items-center gap-1 cursor-pointer"
                 >
                   <History className="h-3 w-3" />
                   <span>ดูประวัติใบรับของ ({grns.length})</span>
@@ -499,7 +499,7 @@ export default function ProcurementWorkflowStepper({
                   flow.isComplete
                     ? 'text-emerald-700 dark:text-emerald-400'
                     : 'text-sky-700 dark:text-sky-400'
-                } hover:underline font-bold flex items-center gap-1 cursor-pointer`}
+                } hover:underline font-semibold flex items-center gap-1 cursor-pointer`}
               >
                 <ShieldCheck className="h-3 w-3" />
                 <span>{flow.isComplete ? 'ดูประวัติ & Audit' : 'ดูประวัติเอกสาร'}</span>

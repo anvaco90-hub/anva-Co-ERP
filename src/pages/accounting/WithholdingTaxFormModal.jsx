@@ -441,7 +441,7 @@ export default function WithholdingTaxFormModal({
                     <button
                       type="button"
                       onClick={() => setEditingDocNo(false)}
-                      className="p-1 rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+                      className="p-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 cursor-pointer"
                       title="ยืนยันเลขที่เอกสาร"
                     >
                       <Check className="h-4 w-4" />
@@ -456,7 +456,7 @@ export default function WithholdingTaxFormModal({
                 <button
                   type="button"
                   onClick={() => setEditingDocNo((v) => !v)}
-                  className="p-1 rounded text-slate-500 hover:text-slate-800 hover:bg-slate-100 cursor-pointer"
+                  className="p-1 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 cursor-pointer"
                   title="แก้ไขเลขที่เอกสาร"
                 >
                   <Pencil className="h-3.5 w-3.5" />
@@ -465,7 +465,7 @@ export default function WithholdingTaxFormModal({
                 <button
                   type="button"
                   onClick={() => setShowHistoryPopover((v) => !v)}
-                  className="p-1 rounded text-slate-500 hover:text-slate-800 hover:bg-slate-100 cursor-pointer"
+                  className="p-1 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 cursor-pointer"
                   title="ประวัติเอกสาร (Audit Log)"
                 >
                   <History className="h-4 w-4" />
@@ -488,7 +488,7 @@ export default function WithholdingTaxFormModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="rounded-md border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2 font-semibold text-slate-700 cursor-pointer transition-colors"
+                  className="rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2 font-semibold text-slate-700 cursor-pointer transition-colors"
                 >
                   ปิดหน้าต่าง
                 </button>
@@ -499,7 +499,7 @@ export default function WithholdingTaxFormModal({
                     type="button"
                     disabled={saving}
                     onClick={() => handleSave('close')}
-                    className="rounded-l-md bg-[#8CC63F] hover:bg-[#76AD2E] px-4 py-2 font-bold text-white cursor-pointer disabled:opacity-50 transition-colors"
+                    className="rounded-l-md bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 font-semibold text-white cursor-pointer disabled:opacity-50 transition-colors"
                   >
                     {saving ? 'กำลังบันทึก...' : 'บันทึกเอกสาร'}
                   </button>
@@ -507,7 +507,7 @@ export default function WithholdingTaxFormModal({
                     type="button"
                     disabled={saving}
                     onClick={() => setShowSaveMenu((v) => !v)}
-                    className="rounded-r-md bg-[#7FB834] hover:bg-[#6DA129] border-l border-white/30 px-2 py-2 text-white cursor-pointer disabled:opacity-50"
+                    className="rounded-r-md bg-[var(--primary)] hover:bg-[var(--primary-hover)] border-l border-white/30 px-2 py-2 text-white cursor-pointer disabled:opacity-50"
                     aria-label="ตัวเลือกการบันทึก"
                   >
                     <ChevronDown className="h-4 w-4" />
@@ -840,7 +840,7 @@ export default function WithholdingTaxFormModal({
                           type="button"
                           onClick={() => handleRemoveLine(row.id)}
                           disabled={items.length <= 1}
-                          className="p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-30 cursor-pointer"
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-30 cursor-pointer"
                           title="ลบแถว"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -856,7 +856,7 @@ export default function WithholdingTaxFormModal({
               <button
                 type="button"
                 onClick={handleAddLine}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#00AEEF] bg-sky-50/70 hover:bg-sky-100 px-3 py-1.5 text-xs font-semibold text-[#0077A8] cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#00AEEF] bg-sky-50/70 hover:bg-sky-100 px-3 py-1.5 text-xs font-semibold text-[#0077A8] cursor-pointer transition-colors"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>เพิ่มแถวรายการ</span>

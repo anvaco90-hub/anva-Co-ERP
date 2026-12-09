@@ -81,7 +81,7 @@ export default function ModuleTabsBar({
                   <NotificationCountBadge count={badge} />
                 ) : (
                   <span
-                    className={`rounded-full border px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none tabular-nums ${
+                    className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md border text-[10px] font-semibold tabular-nums leading-none ${
                       isAct ? palette.count : 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
                     }`}
                   >
