@@ -5,3 +5,4 @@ dist
 graphify-out/
 HANDOFF.md
 Supabase Snippet Untitled query.csv
+supabase/scripts/reset_transactional_data.sql
