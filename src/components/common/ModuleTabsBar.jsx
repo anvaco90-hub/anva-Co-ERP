@@ -4,17 +4,17 @@ import NotificationCountBadge from './NotificationCountBadge'
 const ACCENT_STYLES = {
   sky: {
     active: 'bg-[#1E88E5] text-white border-[#1E88E5] ring-2 ring-[#1E88E5]/20 shadow-sm',
-    idle: 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-[#1E88E5]/60 hover:bg-sky-50/50 dark:hover:bg-slate-800 shadow-2xs',
+    idle: 'bg-transparent text-slate-600 dark:text-slate-300 border-transparent hover:bg-white hover:text-slate-900 hover:border-slate-200 dark:hover:bg-slate-800 dark:hover:text-slate-100 dark:hover:border-slate-700',
     idleIcon: 'text-[#1E88E5]',
   },
   emerald: {
     active: 'bg-emerald-600 text-white border-emerald-700 ring-2 ring-emerald-500/20 shadow-sm',
-    idle: 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-emerald-400 hover:bg-emerald-50/40 dark:hover:bg-slate-800 shadow-2xs',
+    idle: 'bg-transparent text-slate-600 dark:text-slate-300 border-transparent hover:bg-white hover:text-slate-900 hover:border-slate-200 dark:hover:bg-slate-800 dark:hover:text-slate-100 dark:hover:border-slate-700',
     idleIcon: 'text-emerald-600',
   },
   amber: {
     active: 'bg-amber-500 text-slate-950 border-amber-600 ring-2 ring-amber-500/25 font-bold shadow-sm',
-    idle: 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-amber-400 hover:bg-amber-50/40 dark:hover:bg-slate-800 shadow-2xs',
+    idle: 'bg-transparent text-slate-600 dark:text-slate-300 border-transparent hover:bg-white hover:text-slate-900 hover:border-slate-200 dark:hover:bg-slate-800 dark:hover:text-slate-100 dark:hover:border-slate-700',
     idleIcon: 'text-amber-600',
   },
 }
@@ -33,7 +33,7 @@ export default function ModuleTabsBar({
   const palette = ACCENT_STYLES[accent] || ACCENT_STYLES.sky
 
   const baseItemCls =
-    'flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-medium transition cursor-pointer min-w-0 text-center'
+    'flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-medium transition cursor-pointer min-w-0 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-1'
 
   return (
     <div
@@ -83,6 +83,7 @@ export default function ModuleTabsBar({
                 type="button"
                 onClick={() => onSelect(key)}
                 title={item.label}
+                aria-current={isAct ? 'page' : undefined}
                 className={`${baseItemCls} ${isAct ? `${palette.active} font-semibold` : palette.idle}`}
               >
                 {renderContent(isAct)}
@@ -96,6 +97,7 @@ export default function ModuleTabsBar({
                 key={key}
                 to={item.to}
                 title={item.label}
+                aria-current={item.isActive ? 'page' : undefined}
                 className={`${baseItemCls} ${item.isActive ? `${palette.active} font-semibold` : palette.idle}`}
               >
                 {renderContent(item.isActive)}
