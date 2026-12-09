@@ -22,6 +22,7 @@ import { getRoleCodes, invalidateRoleCodes } from '../lib/accountRoles'
 import CreateTaxReceiptModal from './sales/CreateTaxReceiptModal'
 import { COMPANY_BANKS, CASH_SOURCES } from '../lib/companyAccounts'
 import Modal from './common/Modal'
+import { nextJournalNo, randomJournalNo } from '../lib/journalNo'
 export { COMPANY_BANKS, CASH_SOURCES }
 
 function PaymentActionModalInner({
@@ -382,10 +383,23 @@ function PaymentActionModalInner({
     setError('')
 
     try {
+      // alreadyPaid comes from the page that opened this modal: re-read it so a payment made meanwhile
+      // (another user / tab) is not paid again or overwritten. shortcut: no row lock, a tight race remains; upgrade = pay RPC like pay_expense
+      if (type === 'disburse' && (docType === 'PO' || docType === 'AP') && docId) {
+        const [table, col] = docType === 'PO' ? ['purchase_orders', 'deposit_paid_amount'] : ['accounts_payable', 'paid_amount']
+        const { data: fresh, error: freshErr } = await supabase.from(table).select(col).eq('id', docId).maybeSingle()
+        if (freshErr) throw new Error(`ตรวจยอดที่จ่ายแล้วไม่สำเร็จ: ${freshErr.message} — ยังไม่ได้บันทึกการจ่ายเงิน`)
+        if (fresh && Math.abs(Number(fresh[col] || 0) - Number(alreadyPaid || 0)) > 0.005) {
+          throw new Error(`ยอดที่จ่ายแล้วของเอกสารนี้เปลี่ยนไป (หน้านี้ ${baht(alreadyPaid)} ปัจจุบัน ${baht(fresh[col])}) อาจมีคนจ่ายไปแล้ว กรุณาปิดแล้วเปิดใหม่ — ยังไม่ได้บันทึกการจ่ายเงิน`)
+        }
+      }
       const todayStr = payDate || localToday()
-      const dateCompact = todayStr.replace(/-/g, '').slice(0, 6)
-      const randomSuffix = Math.floor(1000 + Math.random() * 9000)
-      let voucherNo = `RC${dateCompact}${randomSuffix}`
+      let voucherNo = randomJournalNo('RC', todayStr)
+      if (type === 'receive') {
+        // sequential like PV; the random number stays only as fallback when the RPC fails
+        const { data: rcNo } = await supabase.rpc('next_monthly_doc_no', { p_prefix: 'RC', p_date: todayStr })
+        if (rcNo) voucherNo = rcNo
+      }
       if (type !== 'receive') {
         // PV numbers are sequential per month from the DB; never fall back to a random number
         const { data: pvNo, error: pvErr } = await supabase.rpc('next_monthly_doc_no', { p_prefix: 'PV', p_date: todayStr })
@@ -394,7 +408,7 @@ function PaymentActionModalInner({
         }
         voucherNo = pvNo
       }
-      const jvNo = `${type === 'receive' ? 'RC' : 'PAY'}${dateCompact}${randomSuffix}`
+      const jvNo = await nextJournalNo(type === 'receive' ? 'RC' : 'PAY', todayStr, supabase)
 
       // 0. อัปโหลดไฟล์แนบหลักฐาน (ถ้ามี)
       let uploadedAttachmentUrl = null
@@ -627,8 +641,7 @@ function PaymentActionModalInner({
             await supabase.from('journal_entries').delete().eq('id', currentJvId)
             throw new Error(`บันทึกรายการบัญชี (JV lines) ไม่สำเร็จ: ${linesErr.message || linesErr} — ยังไม่ได้บันทึกการจ่ายเงิน`)
           }
-          // ปรับสถานะเป็นอนุมัติหลังจากบันทึกบรรทัดเดบิต/เครดิตเรียบร้อย
-          await supabase.from('journal_entries').update({ accounting_status: 'อนุมัติแล้ว' }).eq('id', currentJvId).throwOnError()
+          // ยังไม่อนุมัติที่นี่: JV ที่อนุมัติแล้วลบบรรทัดไม่ได้ (trigger) จึงอนุมัติหลังบันทึก payment_transactions สำเร็จ
         }
       }
 
@@ -707,23 +720,32 @@ function PaymentActionModalInner({
         )
       }
 
+      // 4.1 อนุมัติ JV เป็นขั้นสุดท้ายหลังรายการจ่ายบันทึกแล้ว (ถ้าพลาด JV ยังรออนุมัติ แก้ได้จากหน้าสมุดรายวัน ห้ามจ่ายซ้ำ)
+      const { error: approveErr } = await supabase.from('journal_entries').update({ accounting_status: 'อนุมัติแล้ว' }).eq('id', currentJvId)
+      if (approveErr) toast(`บันทึก ${voucherNo} แล้ว แต่อนุมัติรายการบัญชี ${jvNo} ไม่สำเร็จ: ${approveErr.message} (ห้ามจ่ายซ้ำ ให้อนุมัติ JV เอง)`, 'error')
+
       // 4.5 บันทึกภาษีหัก ณ ที่จ่าย (WHT_3 / WHT_53) ลงตาราง tax_records สำหรับออกรายงานภาษีและ RD Prep
       if (accountingPlan.whtForThisPayment > 0) {
-        await recordPoPaymentWhtTax({
-          taxType: accountingPlan.whtTaxType,
-          paymentDate: todayStr,
-          docNo,
-          voucherNo,
-          contactId,
-          vendorId: vendorId || poPayCtx.vendorId || null,
-          vendorName: poPayCtx.vendorName || contactName,
-          vendorTaxId: poPayCtx.vendorTaxId || vendorTaxId || '',
-          projectId: projectId || poPayCtx.projectId || null,
-          baseAmount: accountingPlan.whtBaseForThisPayment,
-          whtRate: accountingPlan.whtRate,
-          whtAmount: accountingPlan.whtForThisPayment,
-          journalEntryId: currentJvId || null,
-        })
+        // JV + payment are saved: no rollback, but say so, else the ภ.ง.ด. report silently misses this withholding
+        try {
+          await recordPoPaymentWhtTax({
+            taxType: accountingPlan.whtTaxType,
+            paymentDate: todayStr,
+            docNo,
+            voucherNo,
+            contactId,
+            vendorId: vendorId || poPayCtx.vendorId || null,
+            vendorName: poPayCtx.vendorName || contactName,
+            vendorTaxId: poPayCtx.vendorTaxId || vendorTaxId || '',
+            projectId: projectId || poPayCtx.projectId || null,
+            baseAmount: accountingPlan.whtBaseForThisPayment,
+            whtRate: accountingPlan.whtRate,
+            whtAmount: accountingPlan.whtForThisPayment,
+            journalEntryId: currentJvId || null,
+          })
+        } catch (whtErr) {
+          toast(`บันทึก ${voucherNo} แล้ว แต่บันทึกภาษีหัก ณ ที่จ่ายลงรายงานภาษีไม่สำเร็จ: ${whtErr?.message || whtErr} (ห้ามจ่ายซ้ำ ให้เพิ่มรายการภาษีเอง)`, 'error')
+        }
       }
 
       // 5. ตัดยอดหนี้คงค้างในเอกสารเป้าหมาย แบบ Self-Healing
@@ -738,13 +760,15 @@ function PaymentActionModalInner({
           updated_at: new Date().toISOString(),
         }
 
+        let poUpdateErr = null
         for (let attempt = 0; attempt < 5; attempt++) {
           const { error: poErr } = await supabase
             .from('purchase_orders')
             .update(poUpdatePayload)
             .eq('id', docId)
 
-          if (!poErr) break
+          if (!poErr) { poUpdateErr = null; break }
+          poUpdateErr = poErr
           const colMatch =
             poErr?.message?.match(/column "(.*?)" of relation "purchase_orders" does not exist/i) ||
             poErr?.message?.match(/Could not find the '(.*?)' column of 'purchase_orders'/i)
@@ -752,9 +776,10 @@ function PaymentActionModalInner({
             delete poUpdatePayload[colMatch[1]]
             continue
           }
-          console.warn('PO update notice (optional):', poErr?.message || poErr)
           break
         }
+        // JV + payment are saved: no rollback, and warn so nobody pays it again
+        if (poUpdateErr) toast(`บันทึก ${voucherNo} แล้ว แต่ปรับยอดจ่ายใน PO ไม่สำเร็จ: ${poUpdateErr.message || poUpdateErr} (ห้ามจ่ายซ้ำ)`, 'error')
 
         // อัปเดต accounts_payable ด้วยถ้ามี: ยอดค้างคิดจากหนี้ของแถว AP (มูลค่าที่รับแล้ว) ไม่ใช่ยอดค้างของ PO
         const apFailed = await syncPoApPayment(supabase, { poId: docId, paidTotal: nextPaidTotal })

@@ -54,6 +54,7 @@ import {
 import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
 import Modal from '../../components/common/Modal'
+import { nextJournalNo } from '../../lib/journalNo'
 
 const ASSET_STATUS_META = {
   in_use: {
@@ -524,7 +525,7 @@ export default function AssetManagementPage() {
     setPostingMsg('')
     try {
       const totalDepr = Math.round(deprTotals.periodDepr * 100) / 100
-      const jvNo = `DEP${periodEnd.replace(/-/g, '').slice(0, 6)}${Math.floor(100 + Math.random() * 900)}`
+      const jvNo = await nextJournalNo('DEP', periodEnd, supabase)
       const { data: coaRows } = await supabase
         .from('chart_of_accounts')
         .select('id, account_code')
@@ -539,7 +540,8 @@ export default function AssetManagementPage() {
           source_module: 'manual',
           reference_type: 'ADJ',
           description: `บันทึกค่าเสื่อมราคาสินทรัพย์ถาวร งวด ${periodStart} ถึง ${periodEnd}`,
-          accounting_status: 'อนุมัติแล้ว',
+          // อนุมัติเป็นขั้นสุดท้าย: JV ที่อนุมัติแล้วลบบรรทัดไม่ได้ (trigger) ทำให้ rollback ไม่ได้
+          accounting_status: 'รอดำเนินการ',
         })
         .select()
         .single()
@@ -591,6 +593,9 @@ export default function AssetManagementPage() {
         await rollbackDeprJv()
         throw postErr
       }
+
+      const { error: approveErr } = await supabase.from('journal_entries').update({ accounting_status: 'อนุมัติแล้ว' }).eq('id', jvRow.id)
+      if (approveErr) throw new Error(`บันทึกงวดค่าเสื่อม ${jvNo} แล้ว แต่อนุมัติรายการบัญชีไม่สำเร็จ: ${approveErr.message} (ห้ามบันทึกซ้ำ ให้อนุมัติ JV เอง)`)
 
       setPostingMsg(`บันทึกบัญชีค่าเสื่อมราคาเลขที่ ${jvNo} ยอด ${baht(totalDepr)} บาท ลงสมุดรายวันเรียบร้อยแล้ว`)
       await loadData()

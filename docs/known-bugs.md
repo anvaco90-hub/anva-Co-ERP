@@ -1,6 +1,6 @@
 # Known open bugs and follow-ups
 
-Last updated: 2026-12-09. Move an item to "Closed" when it is fixed. Data in the live DB is mock; check flows, not real-world follow-ups.
+Last updated: 2026-12-09 (money-path audit added). Move an item to "Closed" when it is fixed. Data in the live DB is mock; check flows, not real-world follow-ups.
 
 ## Blockers before deploy
 
@@ -38,9 +38,25 @@ Last updated: 2026-12-09. Move an item to "Closed" when it is fixed. Data in the
 | D3 | Rows in `accounts_payable` written by the old payment code may still have `remaining_amount` above `total_debt`. | Fixed in code on 2026-12-09; old rows are not repaired. The reset on 2026-12-09 probably removed them. |
 | D4 | Supabase Storage attachments were not deleted by the reset. | Delete by hand in the Storage page if wanted. |
 
+## Money-path audit 2026-12-09
+
+Read-only audit, then client-side fixes (see Closed). Open items:
+
+| # | Where | Problem | Next step |
+|---|-------|---------|-----------|
+| M1 | `PaymentActionModal.jsx` (PO/AP payment) | Paid-so-far is re-read before posting, but there is no row lock. Two users saving in the same instant can still pay twice. | New RPC like `pay_expense` (lock row, sum `payment_transactions`). Needs migration 102 and owner approval before any DB write. |
+| M2 | `generate_journal_entry_no` | Max + 1 is not atomic; a same-instant clash is rejected by the unique `entry_no` (no double posting). Random number is the fallback if the RPC fails. | Use a sequence table like `next_monthly_doc_no` if clashes show up. |
+| M3 | `pay_expense`, `pay_payment_preparation`, receipts, `confirm_stock_issue`, `_finalize_stock_issue_posting` | JVs from RPCs are left 'รอดำเนินการ' (the stock helper inserts 'อนุมัติแล้ว' inside one transaction, which is safe). Assumed to be an approval workflow. | Owner confirms the pending JVs are approved somewhere. |
+
+Intended, do not flag: input VAT is booked for an expense even without a vendor tax invoice number (owner confirmed 2026-12-09).
+
+Not audited: full body of `confirm_goods_receipt` / `create_purchase_order`, `salesBilling.js`, `salesDocumentsApi.js`, `tax.js`, `purchasingPricing.js`, project budget. Payroll is separate from accounting by design.
+
 ## Not verified in a browser with real writes
 
 Save PR from QT, link a PR to a QT by editing it, the "no PR" warning on PO save, paying a partly received PO, PO save with a new typed vendor. The browser checks on 2026-12-09 blocked all writes.
+
+Also not run since the money-path fixes (unit tests and build pass): PO/AP payment and receive-payment, depreciation posting, employee-advance reimbursement, legacy BL credit note, and the failure paths of each (insert fails, rollback works). Check that each JV ends 'อนุมัติแล้ว' and numbers look like `PAY2026120001`.
 
 ## Closed
 
@@ -53,3 +69,8 @@ Save PR from QT, link a PR to a QT by editing it, the "no PR" warning on PO save
 | Duplicate auto vendor code `VEND-xxxx` failed PO save; now retried with a new code | 2026-12-09 |
 | `src/pages/store/IssueList.jsx`: `filtered` was undeclared and the sort option did nothing | 2026-12-09 |
 | PO detail loaded the document chain twice | 2026-12-09 |
+| JV rollback blocked by the approved-lines trigger: JV is now created pending and approved last in `PaymentActionModal`, `AssetManagementPage` (depreciation), `ExpensesPage` (reimbursement), `creditNoteAccounting` (legacy BL CN) | 2026-12-09 |
+| PO paid-total update failure and WHT `tax_records` insert failure were silent; now a toast says the payment is saved (do not pay again) | 2026-12-09 |
+| PO/AP payment used a stale `alreadyPaid` prop; now re-read before posting (lock still open, see M1) | 2026-12-09 |
+| Random 4-digit JV/voucher numbers (`PAY`, `RC`, `PV-REIMB`, `DEP`) clashed often; now DB-generated (`src/lib/journalNo.js`) | 2026-12-09 |
+| Legacy BL credit note: `credit_notes` insert errors were swallowed and there was no cap; CN row is now inserted first and required, capped by BL total minus active CNs | 2026-12-09 |

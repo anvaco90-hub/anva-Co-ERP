@@ -61,6 +61,7 @@ import {
 import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
 import Modal from '../../components/common/Modal'
+import { nextJournalNo, randomJournalNo } from '../../lib/journalNo'
 import StatusBadge from '../../components/common/StatusBadge'
 
 const EXPENSE_BUSINESS_STATUS_META = {
@@ -240,9 +241,9 @@ export default function ExpensesPage() {
         .reduce((s, p) => s + Number(p.amount_paid || 0), 0) * 100) / 100
       if (!(netPay > 0)) throw new Error('ไม่พบรายการพนักงานสำรองจ่ายที่ยังไม่ยกเลิกของ EXP นี้')
       const dateStr = reimburseDate || localToday()
-      const dateCompact = dateStr.replace(/-/g, '').slice(0, 6)
-      const pvNo = `PV-REIMB${dateCompact}${Math.floor(1000 + Math.random() * 9000)}`
-      const jvNo = `PAY${dateCompact}${Math.floor(1000 + Math.random() * 9000)}`
+      const { data: reimbNo } = await supabase.rpc('next_monthly_doc_no', { p_prefix: 'PV-REIMB', p_date: dateStr })
+      const pvNo = reimbNo || randomJournalNo('PV-REIMB', dateStr)
+      const jvNo = await nextJournalNo('PAY', dateStr, supabase)
 
       // 0. อัปโหลดไฟล์สลิปหลักฐานการโอนคืน (ถ้ามี)
       let uploadedSlipUrl = null
@@ -271,7 +272,8 @@ export default function ExpensesPage() {
           reference_id: exp.id,
           project_id: exp.project_id || null,
           description: `โอนคืนเงินสำรองจ่ายค่าใช้จ่าย ${exp.expense_no} ให้แก่ ${exp.advance_payer_name || 'ผู้สำรองจ่าย'} [${pvNo}]${reimburseFile ? ` [สลิป: ${reimburseFile.name}]` : ''}`,
-          accounting_status: 'อนุมัติแล้ว',
+          // อนุมัติเป็นขั้นสุดท้าย: JV ที่อนุมัติแล้วลบบรรทัดไม่ได้ (trigger) ทำให้ rollbackJv ไม่ได้
+          accounting_status: 'รอดำเนินการ',
         })
         .select()
         .single()
@@ -336,6 +338,9 @@ export default function ExpensesPage() {
         }
         await rollbackJv(`บันทึกรายการจ่ายเงินไม่สำเร็จ: ${ptErr.message}`)
       }
+
+      const { error: approveErr } = await supabase.from('journal_entries').update({ accounting_status: 'อนุมัติแล้ว' }).eq('id', jv.id)
+      if (approveErr) throw new Error(`บันทึก ${jvNo} / ${pvNo} แล้ว แต่อนุมัติสมุดรายวันไม่สำเร็จ: ${approveErr.message} (ห้ามกดคืนเงินซ้ำ ให้อนุมัติ JV เอง)`)
 
       // 3. อัปเดตสถานะ expenses แบบ Self-healing
       let expUpdatePayload = {

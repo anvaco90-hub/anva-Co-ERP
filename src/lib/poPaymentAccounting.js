@@ -342,10 +342,8 @@ export async function recordPoPaymentWhtTax(
     .select('id')
     .maybeSingle()
 
-  if (error) {
-    console.warn('recordPoPaymentWhtTax warning:', error.message || error)
-    return null
-  }
+  // throws: the caller has already booked the JV and payment, so it must tell the user the WHT record is missing
+  if (error) throw error
   return inserted?.id || null
 }
 

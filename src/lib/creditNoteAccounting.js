@@ -452,38 +452,28 @@ export async function createCreditNote(
   if (!revenueAccId || !creditAccId) {
     throw new Error('ไม่พบผังบัญชีรายได้/ลูกหนี้สำหรับใบลดหนี้ จึงยังไม่ได้บันทึก')
   }
+  // cap: the CN amount comes from the BL total, so earlier active CNs must be subtracted here
+  {
+    const { data: activeCns, error: cnSumErr } = await client.from('credit_notes').select('total_amount, status').eq('invoice_id', invoice.id)
+    if (cnSumErr) throw cnSumErr
+    const credited = (activeCns || [])
+      .filter((c) => (c.status || 'ออกแล้ว') !== 'ยกเลิก')
+      .reduce((sum, c) => sum + Number(c.total_amount || 0), 0)
+    const creditable = round2(Number(invoice.total_amount || 0) - credited)
+    if (amounts.totalAmount > creditable) {
+      throw new Error(`ยอดใบลดหนี้ ${amounts.totalAmount.toFixed(2)} บาท เกินยอดคงเหลือที่ลดหนี้ได้ของ ${invoice.invoice_no} (${Math.max(0, creditable).toFixed(2)} บาท)`)
+    }
+  }
   let journalEntryId = null
+  let creditNoteId = null
+  let savedLegacyCn = null
+  let invoiceUpdated = false
   const newRemaining = Math.max(0, Number(invoice.remaining_amount ?? invoice.total_amount) - amounts.totalAmount)
   try {
-    journalEntryId = await insertJvWithRetry(client, jvPayload, cnNo)
-
-    await mustOk(client.from('journal_entry_lines').insert(buildLines(journalEntryId)))
-    await mustOk(client.from('journal_entries').update({ accounting_status: 'อนุมัติแล้ว' }).eq('id', journalEntryId))
-
-    // negative Output VAT record สำหรับ ภ.พ.30
-    await mustOk(client.from('tax_records').insert(buildTaxRecord(journalEntryId)))
-
-    // อัปเดตยอดค้างและสถานะของ sales_invoices
-    const cnNoteSuffix = ` [ออกใบลดหนี้ ${cnNo} จำนวน ${amounts.totalAmount.toLocaleString('th-TH', { minimumFractionDigits: 2 })} บ.]`
-    const updatedNotes = (invoice.notes ? `${invoice.notes}; ` : '') + cnNoteSuffix.trim()
-    const updatedStatus = newRemaining <= 0 ? 'ลดหนี้ครบถ้วน' : invoice.status
-    await mustOk(
-      client
-        .from('sales_invoices')
-        .update({ remaining_amount: round2(newRemaining), notes: updatedNotes, status: updatedStatus })
-        .eq('id', invoice.id)
-    )
-  } catch (err) {
-    await deleteJvTree(client, journalEntryId).catch(() => {})
-    throw new Error(`บันทึกใบลดหนี้ ${cnNo} ไม่สำเร็จ ระบบยกเลิกรายการที่บันทึกแล้ว: ${err?.message || err}`)
-  }
-
-  // Step 5: Self-healing insert into credit_notes table if present
-  let creditNoteRow = null
-  const cnMissing = typeof window !== 'undefined' && window.__anvaCreditNotesMissing
-  if (!cnMissing) {
-    try {
-      const cnPayload = {
+    // CN row first and required: a GL credit with no credit_notes row cannot be cancelled or counted against the cap
+    const { data: savedCn, error: cnErr } = await client
+      .from('credit_notes')
+      .insert([{
         cn_no: cnNo,
         invoice_id: invoice.id,
         quotation_id: invoice.quotation_id || null,
@@ -499,19 +489,51 @@ export async function createCreditNote(
         vat_rate: amounts.vatRate,
         vat_amount: amounts.vatAmount,
         total_amount: amounts.totalAmount,
-        journal_entry_id: journalEntryId,
+        journal_entry_id: null,
         created_by: userId,
-      }
+      }])
+      .select('*')
+      .single()
+    if (cnErr || !savedCn?.id) throw new Error(cnErr?.message || 'ไม่ได้รับข้อมูลใบลดหนี้กลับ')
+    creditNoteId = savedCn.id
+    savedLegacyCn = savedCn
 
-      const { data: savedCn, error: cnErr } = await client.from('credit_notes').insert([cnPayload]).select('*').single()
-      if (cnErr && (cnErr.code === 'PGRST205' || String(cnErr.message || '').includes('404') || cnErr.status === 404)) {
-        if (typeof window !== 'undefined') window.__anvaCreditNotesMissing = true
-      } else {
-        creditNoteRow = savedCn || null
-      }
-    } catch {
-      // If credit_notes table does not exist yet in Supabase, the GL journal and tax_records persist the financial truth
+    journalEntryId = await insertJvWithRetry(client, jvPayload, cnNo)
+
+    await mustOk(client.from('journal_entry_lines').insert(buildLines(journalEntryId)))
+
+    // negative Output VAT record สำหรับ ภ.พ.30
+    await mustOk(client.from('tax_records').insert(buildTaxRecord(journalEntryId)))
+    await mustOk(client.from('credit_notes').update({ journal_entry_id: journalEntryId }).eq('id', creditNoteId))
+
+    // อัปเดตยอดค้างและสถานะของ sales_invoices
+    const cnNoteSuffix = ` [ออกใบลดหนี้ ${cnNo} จำนวน ${amounts.totalAmount.toLocaleString('th-TH', { minimumFractionDigits: 2 })} บ.]`
+    const updatedNotes = (invoice.notes ? `${invoice.notes}; ` : '') + cnNoteSuffix.trim()
+    const updatedStatus = newRemaining <= 0 ? 'ลดหนี้ครบถ้วน' : invoice.status
+    await mustOk(
+      client
+        .from('sales_invoices')
+        .update({ remaining_amount: round2(newRemaining), notes: updatedNotes, status: updatedStatus })
+        .eq('id', invoice.id)
+    )
+    invoiceUpdated = true
+
+    // approve last: an approved JV cannot have its lines deleted, so any failure above rolls back cleanly
+    await mustOk(client.from('journal_entries').update({ accounting_status: 'อนุมัติแล้ว' }).eq('id', journalEntryId))
+  } catch (err) {
+    if (invoiceUpdated) {
+      try {
+        await client
+          .from('sales_invoices')
+          .update({ remaining_amount: invoice.remaining_amount ?? invoice.total_amount, notes: invoice.notes ?? null, status: invoice.status })
+          .eq('id', invoice.id)
+      } catch { /* best effort: the error below still tells the user */ }
     }
+    await deleteJvTree(client, journalEntryId).catch(() => {})
+    if (creditNoteId) {
+      try { await client.from('credit_notes').delete().eq('id', creditNoteId) } catch { /* best effort */ }
+    }
+    throw new Error(`บันทึกใบลดหนี้ ${cnNo} ไม่สำเร็จ ระบบยกเลิกรายการที่บันทึกแล้ว: ${err?.message || err}`)
   }
 
   return {
@@ -520,6 +542,6 @@ export async function createCreditNote(
     journalEntryId,
     amounts,
     newRemainingAmount: newRemaining,
-    creditNote: creditNoteRow,
+    creditNote: { ...savedLegacyCn, journal_entry_id: journalEntryId },
   }
 }
