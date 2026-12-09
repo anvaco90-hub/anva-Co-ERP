@@ -44,7 +44,7 @@ export default function DocumentChain({ steps, statusText, actions = {}, linkSuf
           </div>
         </div>
         {statusText && (
-          <div className="text-xs font-mono font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-3 py-1 rounded-full border border-slate-200 dark:border-slate-700">
+          <div className="text-xs font-mono font-semibold text-slate-700 dark:text-slate-300">
             สถานะปัจจุบัน: <span className="text-sky-600 dark:text-sky-400 font-bold">{statusText}</span>
           </div>
         )}
