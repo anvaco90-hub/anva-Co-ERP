@@ -203,7 +203,7 @@ export default function SalesDocListPage({ docType }) {
         {canWrite && (
           <Link
             to={`${meta.base}/new`}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-amber-500 dark:hover:bg-amber-400 px-3.5 py-1.5 text-xs font-semibold text-white dark:text-slate-950 shadow-xs transition"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)]   px-3.5 py-1.5 text-xs font-semibold text-white dark:text-slate-950 shadow-xs transition"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>{meta.createLabel}</span>

@@ -596,7 +596,7 @@ export default function QuotationDetail() {
       <Link
         to={prShortfallUrl}
         state={fromQtState}
-        className="inline-flex items-center gap-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 px-2.5 py-1 text-[11px] font-black shadow-2xs transition"
+        className="inline-flex items-center gap-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 px-2.5 py-1 text-[11px] font-semibold shadow-2xs transition"
       >
         <ShoppingCart className="h-3 w-3" />
         <span>เปิด PR ส่วนที่ขาด ({prCoverage.uncoveredCount})</span>
@@ -782,7 +782,7 @@ export default function QuotationDetail() {
             {/* ปุ่มแก้ไข */}
             <Link
               to={`/quotations/${quotation.id}/edit`}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 h-9 px-3 text-xs font-medium text-slate-700 dark:text-slate-200 transition shadow-2xs"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 h-9 px-3 text-xs font-medium text-slate-700 dark:text-slate-200 transition shadow-2xs"
             >
               <Edit3 className="h-3.5 w-3.5" />
               <span>แก้ไข</span>

@@ -321,7 +321,7 @@ export default function IssueForm() {
                         {canManage && (
                           <Link
                             to="/store/adjust"
-                            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 text-xs font-semibold transition shadow-2xs"
+                            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-3.5 py-2 text-xs font-semibold transition shadow-2xs"
                           >
                             <span>คืนของเข้าสโตร์</span>
                           </Link>

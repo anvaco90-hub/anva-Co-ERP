@@ -207,7 +207,7 @@ export default function ExpenseDashboardSection({
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <Link
               to="/accounting/expenses?action=create"
-              className="bg-[#68B92E] hover:bg-[#529622] text-white text-xs font-semibold px-3.5 py-2 rounded-xl shadow-2xs transition inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold px-3.5 py-2 rounded-lg shadow-2xs transition inline-flex items-center gap-1.5 whitespace-nowrap"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>สร้างค่าใช้จ่าย</span>
@@ -791,7 +791,7 @@ export default function ExpenseDashboardSection({
                         ) : (
                           <Link
                             to={item.to}
-                            className="inline-flex items-center gap-1 bg-[#68B92E] hover:bg-[#529622] text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg transition"
+                            className="inline-flex items-center gap-1 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg transition"
                           >
                             <span>จัดการ</span>
                             <ArrowRight className="h-3 w-3" />
@@ -876,7 +876,7 @@ export default function ExpenseDashboardSection({
             </div>
             <Link
               to="/accounting/assets"
-              className="w-full bg-[#E3F2FD] dark:bg-sky-950/60 hover:bg-[#1E88E5] text-[#1E88E5] dark:text-sky-300 hover:text-white font-semibold text-xs py-2.5 px-3.5 rounded-xl transition flex items-center justify-center gap-2 whitespace-nowrap"
+              className="w-full bg-[#E3F2FD] dark:bg-sky-950/60 hover:bg-[#1E88E5] text-[#1E88E5] dark:text-sky-300 hover:text-white font-semibold text-xs py-2.5 px-3.5 rounded-lg transition flex items-center justify-center gap-2 whitespace-nowrap"
             >
               <Calculator className="h-4 w-4 shrink-0" />
               <span>จัดการสินทรัพย์ &amp; ค่าเสื่อม</span>

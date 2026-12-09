@@ -877,7 +877,7 @@ export default function PurchasingHub() {
             </Link>
             <Link
               to="/purchasing/po/new"
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-emerald-700 bg-emerald-600 hover:bg-emerald-700 dark:bg-amber-500 dark:border-amber-600 dark:hover:bg-amber-400 px-3.5 py-1.5 text-xs font-semibold text-white dark:text-slate-950 shadow-2xs transition"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)]  dark:border-amber-600  px-3.5 py-1.5 text-xs font-semibold text-white dark:text-slate-950 shadow-2xs transition"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>สร้างใบสั่งซื้อ (PO)</span>
@@ -1258,7 +1258,7 @@ export default function PurchasingHub() {
                   {canCreate && (
                     <Link
                       to="/purchasing/po/new"
-                      className="mt-3 inline-flex items-center gap-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-amber-500 dark:hover:bg-amber-400 px-3.5 py-1.5 text-xs font-bold text-white dark:text-slate-950 transition"
+                      className="mt-3 inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)]   px-3.5 py-1.5 text-xs font-semibold text-white dark:text-slate-950 transition"
                     >
                       + สร้างใบสั่งซื้อใหม่
                     </Link>
@@ -1378,7 +1378,7 @@ export default function PurchasingHub() {
                             {['open', 'partial'].includes(r.status) && (
                               <Link
                                 to={`/purchasing/po/${r.id}`}
-                                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-2 py-1 text-xs font-bold text-white transition shadow-xs"
+                                className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-2 py-1 text-xs font-semibold text-white transition shadow-xs"
                                 title="ตรวจรับสินค้าเข้าสโตร์"
                               >
                                 <span>รับของ</span>
@@ -1590,7 +1590,7 @@ export default function PurchasingHub() {
                                 {['open', 'partial'].includes(r.status) ? (
                                   <Link
                                     to={`/purchasing/po/${r.id}`}
-                                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-2 py-1 text-xs font-bold text-white transition shadow-xs"
+                                    className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-2 py-1 text-xs font-semibold text-white transition shadow-xs"
                                     title="ตรวจรับสินค้าเข้าสโตร์"
                                   >
                                     <span>รับของ</span>
@@ -1665,7 +1665,7 @@ export default function PurchasingHub() {
                   {canCreate && (
                     <Link
                       to="/purchasing/pr/new"
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-amber-500 dark:hover:bg-amber-400 px-3.5 py-1.5 text-xs font-bold text-white dark:text-slate-950 shadow-xs transition"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)]   px-3.5 py-1.5 text-xs font-semibold text-white dark:text-slate-950 shadow-xs transition"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       <span>ออกใบขอซื้อ (PR)</span>
@@ -1695,7 +1695,7 @@ export default function PurchasingHub() {
                           {canCreate && (
                             <Link
                               to="/purchasing/pr/new"
-                              className="mt-3 inline-flex items-center gap-1 rounded-xl bg-slate-900 dark:bg-amber-500 px-3.5 py-1.5 text-xs font-bold text-white dark:text-slate-950 hover:bg-slate-800 dark:hover:bg-amber-400 transition"
+                              className="mt-3 inline-flex items-center gap-1 rounded-lg bg-[var(--primary)]  px-3.5 py-1.5 text-xs font-semibold text-white dark:text-slate-950 hover:bg-[var(--primary-hover)]  transition"
                             >
                               + ออกใบขอซื้อ (PR) ใหม่
                             </Link>
@@ -1824,7 +1824,7 @@ export default function PurchasingHub() {
                                 {r.status === 'pending' && canCreate ? (
                                   <Link
                                     to={`/purchasing/po/new?pr=${r.id}`}
-                                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-2 py-1 text-xs font-bold text-white transition shadow-xs"
+                                    className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-2 py-1 text-xs font-semibold text-white transition shadow-xs"
                                     title="ออกใบสั่งซื้อ (PO) จากใบขอซื้อนี้"
                                   >
                                     <span>ออก PO</span>
@@ -1842,7 +1842,7 @@ export default function PurchasingHub() {
                                     {r.status !== 'cancelled' && canCreate && (
                                       <Link
                                         to={`/purchasing/po/new?pr=${r.id}`}
-                                        className="inline-flex items-center gap-0.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 px-2 py-1 text-[11px] font-bold text-amber-800 dark:text-amber-300 transition shadow-xs"
+                                        className="inline-flex items-center gap-0.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 px-2 py-1 text-[11px] font-semibold text-amber-800 dark:text-amber-300 transition shadow-xs"
                                         title="ออกใบสั่งซื้อ (PO) เพิ่มสำหรับร้านอื่นจาก PR นี้"
                                       >
                                         <Plus className="h-3 w-3" />
@@ -2287,7 +2287,7 @@ export default function PurchasingHub() {
                                       {canReceive ? (
                                         <Link
                                           to={`/purchasing/po/${r.id}`}
-                                          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all transform active:scale-95 cursor-pointer"
+                                          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:shadow transition-all transform active:scale-95 cursor-pointer"
                                         >
                                           <PackageCheck className="w-3.5 h-3.5" />
                                           <span>ตรวจรับสินค้า</span>
@@ -2650,7 +2650,7 @@ export default function PurchasingHub() {
                                             </span>
                                             <Link
                                               to={`/purchasing/po/${p.id}`}
-                                              className="inline-flex items-center gap-1 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 whitespace-nowrap"
+                                              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 whitespace-nowrap"
                                             >
                                               <span>เปิดดู</span>
                                               <ExternalLink className="h-3 w-3" />
@@ -2679,7 +2679,7 @@ export default function PurchasingHub() {
                                     {canCreate && r && (
                                       <Link
                                         to={`/purchasing/po/new?pr=${r.id}`}
-                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-amber-500 dark:hover:bg-amber-400 text-white dark:text-slate-950 font-semibold text-xs shadow-2xs transition whitespace-nowrap"
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)]   text-white dark:text-slate-950 font-semibold text-xs shadow-2xs transition whitespace-nowrap"
                                       >
                                         <Plus className="h-3.5 w-3.5" />
                                         <span>ออกใบสั่งซื้อจาก PR นี้</span>
@@ -2815,7 +2815,7 @@ export default function PurchasingHub() {
                                     {primaryPo && (
                                       <Link
                                         to={`/purchasing/po/${primaryPo.id}`}
-                                        className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-700 text-xs font-semibold text-white transition shadow-2xs whitespace-nowrap"
+                                        className="px-2.5 py-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)]   text-xs font-semibold text-white transition shadow-2xs whitespace-nowrap"
                                         title="ดูใบสั่งซื้อ (PO)"
                                       >
                                         PO

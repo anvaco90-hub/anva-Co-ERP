@@ -416,7 +416,7 @@ export default function PODetail() {
           <div className="flex flex-wrap items-center gap-2">
             <Link
               to="/purchasing?tab=po"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition"
               title="กลับไปรายการใบสั่งซื้อ"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
@@ -535,7 +535,7 @@ export default function PODetail() {
               {(poExpense || can(profile?.role, 'expenses')) && (
                 <Link
                   to={poExpense ? `/accounting/expenses/${poExpense.id}` : `/accounting/expenses/new?po=${po.id}`}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 h-9 px-3.5 text-xs font-medium text-slate-700 dark:text-slate-200 transition shadow-2xs"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 h-9 px-3.5 text-xs font-medium text-slate-700 dark:text-slate-200 transition shadow-2xs"
                 >
                   <span>{poExpense ? `ดูค่าใช้จ่าย ${poExpense.expense_no}` : 'สร้างรายการค่าใช้จ่าย'}</span>
                 </Link>
@@ -554,7 +554,7 @@ export default function PODetail() {
               {canEdit && (
                 <Link
                   to={`/purchasing/po/${po.id}/edit`}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 h-9 px-3 text-xs font-medium text-slate-700 dark:text-slate-200 transition shadow-2xs"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 h-9 px-3 text-xs font-medium text-slate-700 dark:text-slate-200 transition shadow-2xs"
                 >
                   <Edit3 className="h-3.5 w-3.5" />
                   <span>แก้ไข</span>
@@ -726,7 +726,7 @@ export default function PODetail() {
             {originQuotationId && (
               <Link
                 to={`/quotations/${originQuotationId}`}
-                className="inline-flex items-center gap-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 text-xs font-bold transition shadow-2xs"
+                className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-3 py-1.5 text-xs font-semibold transition shadow-2xs"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>กลับใบเสนอราคา ({originQuotationNo || 'QT'}) →</span>

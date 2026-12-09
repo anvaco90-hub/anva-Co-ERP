@@ -964,7 +964,7 @@ export default function POForm() {
         <div className="flex flex-wrap items-center gap-3">
           <Link
             to="/purchasing?tab=po"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>รายการ PO</span>

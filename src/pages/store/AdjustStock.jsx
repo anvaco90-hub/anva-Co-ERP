@@ -533,7 +533,7 @@ export default function AdjustStock() {
           <div className="flex items-center gap-2 self-start sm:self-center">
             <Link
               to="/store/issue/new"
-              className="rounded-xl bg-hivis text-steel-950 hover:bg-amber-400 font-black px-4 py-2 text-xs transition shadow-xs flex items-center gap-1.5"
+              className="rounded-lg bg-hivis text-steel-950 hover:bg-amber-400 font-semibold px-4 py-2 text-xs transition shadow-xs flex items-center gap-1.5"
             >
               <span>ไปที่หน้าเบิกของ</span>
             </Link>

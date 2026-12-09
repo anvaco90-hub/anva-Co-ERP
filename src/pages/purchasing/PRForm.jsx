@@ -438,7 +438,7 @@ export default function PRForm() {
         <div className="flex flex-wrap items-center gap-3">
           <Link
             to={id ? `/purchasing/pr/${id}` : '/purchasing?tab=pr'}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>รายการ PR</span>
@@ -648,7 +648,7 @@ export default function PRForm() {
                 <Link
                   key={existingPr.id}
                   to={`/purchasing/pr/${existingPr.id}`}
-                  className="inline-flex items-center gap-1 rounded-lg bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 px-2.5 py-1 font-mono font-bold text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-slate-700"
+                  className="inline-flex items-center gap-1 rounded-lg bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 px-2.5 py-1 font-mono font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-slate-700"
                 >
                   <span>เปิดดู {existingPr.pr_no}</span>
                   <ExternalLink className="h-3 w-3" />

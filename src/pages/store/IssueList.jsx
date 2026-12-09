@@ -485,7 +485,7 @@ export default function IssueList() {
           {canIssue && (
             <Link
               to="/store/issue/new"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-3.5 py-1.5 text-xs shadow-xs transition"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold px-3.5 py-1.5 text-xs shadow-xs transition"
             >
               <ArrowUpFromLine className="h-3.5 w-3.5" />
               <span>+ เบิกของ</span>
@@ -495,7 +495,7 @@ export default function IssueList() {
           {canManage && (
             <Link
               to="/store/adjust"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3.5 py-1.5 text-xs shadow-xs transition"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-semibold px-3.5 py-1.5 text-xs shadow-xs transition"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>คืนของ</span>

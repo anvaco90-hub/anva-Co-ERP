@@ -520,7 +520,7 @@ export default function StockList() {
           <div className="flex items-center gap-2">
             <Link
               to={`/store/items?edit_id=${items?.find((x) => x.item_code === addedItemAlert.code)?.id || ''}`}
-              className="text-xs font-bold text-emerald-800 dark:text-emerald-200 hover:underline flex items-center gap-1.5 bg-white dark:bg-slate-900 px-3 py-1.5 rounded-xl border border-emerald-300 dark:border-emerald-700 shadow-2xs"
+              className="text-xs font-semibold text-emerald-800 dark:text-emerald-200 hover:underline flex items-center gap-1.5 bg-white dark:bg-slate-900 px-3 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-700 shadow-2xs"
             >
               <Edit3 className="h-3.5 w-3.5" />
               <span>ไปยังรายการนี้ในทะเบียนพัสดุ</span>
@@ -830,7 +830,7 @@ export default function StockList() {
           <div className="pt-2">
             <Link
               to="/store/items"
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-amber-500 dark:hover:bg-amber-400 px-5 py-2.5 text-xs sm:text-sm font-bold text-white dark:text-slate-950 transition shadow-sm"
+              className="inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)]   px-5 py-2.5 text-xs sm:text-sm font-semibold text-white dark:text-slate-950 transition shadow-sm"
             >
               <Package className="h-4 w-4" />
               <span>+ ไปที่หน้าจัดการวัสดุเพื่อเริ่มป้อนข้อมูลจริง</span>
@@ -1129,7 +1129,7 @@ export default function StockList() {
                             {canIssue && (
                               <Link
                                 to={`/store/issue/new?item_id=${i.id}`}
-                                className={`rounded-lg px-2.5 py-1 text-xs font-bold transition flex items-center gap-1 ${isItemOut
+                                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition flex items-center gap-1 ${isItemOut
                                     ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-600 pointer-events-none'
                                     : 'bg-slate-900 hover:bg-slate-800 dark:bg-amber-500 dark:hover:bg-amber-400 text-amber-400 dark:text-slate-950 dark:font-black'
                                   }`}
@@ -1141,7 +1141,7 @@ export default function StockList() {
 
                             <Link
                               to={`/purchasing/pr/new?item_id=${i.id}`}
-                              className="rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-xs font-bold transition flex items-center gap-1"
+                              className="rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-xs font-semibold transition flex items-center gap-1"
                             >
                               <ShoppingCart className="h-3 w-3" />
                               <span>สั่ง PR</span>

@@ -568,7 +568,7 @@ export default function ProjectDetail() {
         </p>
         <Link
           to="/projects"
-          className="inline-flex items-center gap-1.5 rounded-xl bg-steel-900 px-4 py-2 text-xs font-bold text-white hover:bg-steel-800"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--primary-hover)]"
         >
           ← กลับหน้ารายการโครงการ
         </Link>
@@ -614,7 +614,7 @@ export default function ProjectDetail() {
             {canEdit && !isSimulation && (
               <Link
                 to={`/projects/${id}/edit`}
-                className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-2xs transition"
+                className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-2xs transition"
               >
                 แก้ไขโครงการ
               </Link>

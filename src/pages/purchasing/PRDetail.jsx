@@ -168,7 +168,7 @@ export default function PRDetail() {
           <div className="flex flex-wrap items-center gap-2">
             <Link
               to="/purchasing?tab=pr"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition"
               title="กลับไปรายการใบขอซื้อ"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
@@ -249,7 +249,7 @@ export default function PRDetail() {
               {activePos.length > 0 && (
                 <Link
                   to={`/purchasing/po/${activePos[0].id}`}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 h-9 px-3.5 text-xs font-semibold transition shadow-2xs"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 h-9 px-3.5 text-xs font-semibold transition shadow-2xs"
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
                   <span>
@@ -262,10 +262,10 @@ export default function PRDetail() {
               {canEdit && pr.status !== 'cancelled' && (
                 <Link
                   to={`/purchasing/po/new?pr=${pr.id}`}
-                  className={`inline-flex items-center gap-1.5 rounded-xl h-9 px-3.5 text-xs font-semibold transition shadow-2xs ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg h-9 px-3.5 text-xs font-semibold transition shadow-2xs ${
                     activePos.length > 0
                       ? 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
-                      : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                      : 'bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white'
                   }`}
                 >
                   <ShoppingCart className="h-3.5 w-3.5" />
@@ -285,7 +285,7 @@ export default function PRDetail() {
               {canEdit && pr.status !== 'cancelled' && (
                 <Link
                   to={`/purchasing/pr/${pr.id}/edit`}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 h-9 px-3 text-xs font-medium text-slate-700 dark:text-slate-200 transition shadow-2xs"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 h-9 px-3 text-xs font-medium text-slate-700 dark:text-slate-200 transition shadow-2xs"
                 >
                   <Edit3 className="h-3.5 w-3.5" />
                   <span>แก้ไข</span>
@@ -587,7 +587,7 @@ export default function PRDetail() {
 
                       <Link
                         to={`/purchasing/po/${p.id}`}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-semibold text-xs shadow-xs transition"
                       >
                         <span>เปิดดู PO</span>
                         <ExternalLink className="h-3.5 w-3.5" />
@@ -601,7 +601,7 @@ export default function PRDetail() {
                       </span>
                       <Link
                         to={`/purchasing/po/new?pr=${pr.id}`}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-xs transition"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs shadow-xs transition"
                       >
                         <Plus className="h-3.5 w-3.5" />
                         <span>+ ออกใบสั่งซื้อ (PO อีกร้าน)</span>
@@ -622,7 +622,7 @@ export default function PRDetail() {
                   {canEdit && (
                     <Link
                       to={`/purchasing/po/new?pr=${pr.id}`}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-amber-500 hover:bg-slate-800 text-white dark:text-slate-950 font-bold text-xs shadow-sm transition"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--primary)]  hover:bg-[var(--primary-hover)] text-white dark:text-slate-950 font-semibold text-xs shadow-sm transition"
                     >
                       <Plus className="h-4 w-4" />
                       <span> ออกใบสั่งซื้อ (PO) ทันที</span>

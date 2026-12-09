@@ -333,7 +333,7 @@ export default function ArAgingPage() {
         <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
           <Link
             to="/sales/billing/new"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-sky-700 text-white rounded-xl text-xs font-semibold hover:bg-sky-800 shadow-2xs transition whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[var(--primary)] text-white rounded-lg text-xs font-semibold hover:bg-[var(--primary-hover)] shadow-2xs transition whitespace-nowrap"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>ออกใบแจ้งหนี้ใหม่ (แยกรายการ)</span>
@@ -1463,7 +1463,7 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
           <div className="flex flex-wrap items-center gap-2">
             <Link
               to={`/sales/billing/${row.id}`}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-sky-700 bg-white border border-sky-300 hover:bg-sky-50 rounded-lg shadow-2xs transition"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-sky-700 bg-white border border-sky-300 hover:bg-sky-50 rounded-lg shadow-2xs transition"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               <span>เปิดหน้าเอกสารเต็ม</span>

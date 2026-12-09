@@ -168,7 +168,7 @@ export default function ProjectList() {
         {can(profile.role, "projects") && (
           <Link
             to="/projects/new"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-amber-500 dark:hover:bg-amber-400 px-3.5 py-1.5 text-xs font-semibold text-white dark:text-slate-950 shadow-xs transition"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)]   px-3.5 py-1.5 text-xs font-semibold text-white dark:text-slate-950 shadow-xs transition"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>สร้างโครงการใหม่</span>
@@ -314,7 +314,7 @@ export default function ProjectList() {
                   </div>
                   <Link
                     to={`/projects/${p.id}`}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 dark:bg-amber-500 hover:bg-slate-800 dark:hover:bg-amber-400 px-3 py-1.5 text-xs font-bold text-white dark:text-slate-950 transition shadow-2xs"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)]  hover:bg-[var(--primary-hover)]  px-3 py-1.5 text-xs font-semibold text-white dark:text-slate-950 transition shadow-2xs"
                   >
                     <span>ดูรายละเอียด</span>
                     <ArrowRight className="h-3.5 w-3.5" />

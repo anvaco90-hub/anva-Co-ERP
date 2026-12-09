@@ -715,7 +715,7 @@ export default function ItemsMaster() {
           {canEdit && (
             <Link
               to="/store/adjust"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-3.5 py-1.5 text-xs transition shadow-xs"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold px-3.5 py-1.5 text-xs transition shadow-xs"
             >
               <span>ปรับปรุงสต็อก / รับคืน</span>
             </Link>

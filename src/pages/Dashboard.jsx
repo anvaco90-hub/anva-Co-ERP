@@ -930,7 +930,7 @@ export default function Dashboard() {
             {/* Direct Module Jump Shortcuts */}
             <Link
               to="/purchasing"
-              className="rounded-lg bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 px-2 py-1 text-xs font-bold transition flex items-center gap-1"
+              className="rounded-lg bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 px-2 py-1 text-xs font-semibold transition flex items-center gap-1"
               title="ฝ่ายจัดซื้อ (PO/PR)"
             >
               <ShoppingCart className="h-3 w-3 text-amber-700 dark:text-amber-400" />
@@ -938,7 +938,7 @@ export default function Dashboard() {
             </Link>
             <Link
               to="/store"
-              className="rounded-lg bg-teal-50 dark:bg-emerald-950/40 hover:bg-teal-100 dark:hover:bg-emerald-900/50 text-teal-900 dark:text-emerald-300 border border-teal-200 dark:border-emerald-800/60 px-2 py-1 text-xs font-bold transition flex items-center gap-1"
+              className="rounded-lg bg-teal-50 dark:bg-emerald-950/40 hover:bg-teal-100 dark:hover:bg-emerald-900/50 text-teal-900 dark:text-emerald-300 border border-teal-200 dark:border-emerald-800/60 px-2 py-1 text-xs font-semibold transition flex items-center gap-1"
               title="ฝ่ายคลังสินค้าและสโตร์"
             >
               <Boxes className="h-3 w-3 text-teal-700 dark:text-emerald-400" />
@@ -946,7 +946,7 @@ export default function Dashboard() {
             </Link>
             <Link
               to="/projects"
-              className="rounded-lg bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-900 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60 px-2 py-1 text-xs font-bold transition flex items-center gap-1"
+              className="rounded-lg bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-900 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60 px-2 py-1 text-xs font-semibold transition flex items-center gap-1"
               title="ฝ่ายบริหารโครงการ"
             >
               <Briefcase className="h-3 w-3 text-blue-700 dark:text-blue-400" />
@@ -954,7 +954,7 @@ export default function Dashboard() {
             </Link>
             <Link
               to="/accounting/journals"
-              className="rounded-lg bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-indigo-900 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60 px-2 py-1 text-xs font-bold transition flex items-center gap-1"
+              className="rounded-lg bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-indigo-900 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60 px-2 py-1 text-xs font-semibold transition flex items-center gap-1"
               title="สมุดรายวันทั่วไป (GL)"
             >
               <BookOpen className="h-3 w-3 text-indigo-700 dark:text-indigo-400" />
@@ -962,14 +962,14 @@ export default function Dashboard() {
             </Link>
             <Link
               to="/accounting/tax-reports"
-              className="rounded-lg bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/50 text-sky-900 dark:text-sky-300 border border-sky-200 dark:border-sky-800/60 px-2 py-1 text-xs font-bold transition flex items-center gap-1"
+              className="rounded-lg bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/50 text-sky-900 dark:text-sky-300 border border-sky-200 dark:border-sky-800/60 px-2 py-1 text-xs font-semibold transition flex items-center gap-1"
               title="ระบบภาษี ภ.พ.30"
             >
               <span>ภ.พ.30</span>
             </Link>
             <a
               href="#expense-dashboard"
-              className="rounded-lg bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 px-2 py-1 text-xs font-bold transition flex items-center gap-1"
+              className="rounded-lg bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 px-2 py-1 text-xs font-semibold transition flex items-center gap-1"
               title="เลื่อนไปยังแดชบอร์ดค่าใช้จ่าย"
             >
               <Receipt className="h-3 w-3" />
@@ -1084,7 +1084,7 @@ export default function Dashboard() {
             </div>
             <Link
               to="/purchasing"
-              className="mt-3 flex items-center justify-between rounded-lg bg-white px-2.5 py-1.5 text-xs font-bold text-amber-800 border border-amber-200 hover:bg-amber-100/60 transition"
+              className="mt-3 flex items-center justify-between rounded-lg bg-white px-2.5 py-1.5 text-xs font-semibold text-amber-800 border border-amber-200 hover:bg-amber-100/60 transition"
             >
               <span>ไปที่ PR/PO Hub</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -1112,7 +1112,7 @@ export default function Dashboard() {
             </div>
             <Link
               to="/store"
-              className="mt-3 flex items-center justify-between rounded-lg bg-white px-2.5 py-1.5 text-xs font-bold text-teal-800 border border-teal-200 hover:bg-teal-100/60 transition"
+              className="mt-3 flex items-center justify-between rounded-lg bg-white px-2.5 py-1.5 text-xs font-semibold text-teal-800 border border-teal-200 hover:bg-teal-100/60 transition"
             >
               <span>ไปที่คลังสินค้า & ทะเบียนพัสดุ</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -1140,7 +1140,7 @@ export default function Dashboard() {
             </div>
             <Link
               to="/projects"
-              className="mt-3 flex items-center justify-between rounded-lg bg-white px-2.5 py-1.5 text-xs font-bold text-blue-800 border border-blue-200 hover:bg-blue-100/60 transition"
+              className="mt-3 flex items-center justify-between rounded-lg bg-white px-2.5 py-1.5 text-xs font-semibold text-blue-800 border border-blue-200 hover:bg-blue-100/60 transition"
             >
               <span>ไปที่ระบบบริหารโครงการ</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -1168,7 +1168,7 @@ export default function Dashboard() {
             </div>
             <Link
               to="/accounting/journals"
-              className="mt-3 flex items-center justify-between rounded-lg bg-white px-2.5 py-1.5 text-xs font-bold text-indigo-800 border border-indigo-200 hover:bg-indigo-100/60 transition"
+              className="mt-3 flex items-center justify-between rounded-lg bg-white px-2.5 py-1.5 text-xs font-semibold text-indigo-800 border border-indigo-200 hover:bg-indigo-100/60 transition"
             >
               <span>ไปที่สมุดรายวัน & ภาษี</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -2436,31 +2436,31 @@ export default function Dashboard() {
           <div className="flex flex-wrap items-center gap-2">
             <Link
               to="/purchasing"
-              className="rounded-xl bg-steel-800 hover:bg-steel-700 px-3 py-2 text-xs font-bold text-white transition border border-steel-700"
+              className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3 py-2 text-xs font-semibold text-white transition border border-[var(--primary)]"
             >
               ฝ่ายจัดซื้อ (PO)
             </Link>
             <Link
               to="/store"
-              className="rounded-xl bg-steel-800 hover:bg-steel-700 px-3 py-2 text-xs font-bold text-white transition border border-steel-700"
+              className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3 py-2 text-xs font-semibold text-white transition border border-[var(--primary)]"
             >
               คลังสินค้า (Store)
             </Link>
             <Link
               to="/projects"
-              className="rounded-xl bg-steel-800 hover:bg-steel-700 px-3 py-2 text-xs font-bold text-white transition border border-steel-700"
+              className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3 py-2 text-xs font-semibold text-white transition border border-[var(--primary)]"
             >
               ฝ่ายโครงการ
             </Link>
             <Link
               to="/accounting/journals"
-              className="rounded-xl bg-steel-800 hover:bg-steel-700 px-3 py-2 text-xs font-bold text-white transition border border-steel-700"
+              className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3 py-2 text-xs font-semibold text-white transition border border-[var(--primary)]"
             >
               สมุดรายวันทั่วไป (GL)
             </Link>
             <Link
               to="/accounting/tax-reports"
-              className="rounded-xl bg-hivis hover:bg-amber-400 px-3.5 py-2 text-xs font-bold text-steel-900 transition shadow-sm"
+              className="rounded-lg bg-hivis hover:bg-amber-400 px-3.5 py-2 text-xs font-semibold text-steel-900 transition shadow-sm"
             >
               ระบบภาษีครบวงจร (ภ.พ.30)
             </Link>

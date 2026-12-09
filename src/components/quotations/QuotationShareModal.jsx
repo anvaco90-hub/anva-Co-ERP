@@ -156,7 +156,7 @@ ${approval.isApproved && approval.shortLabel ? `• ${approval.shortLabel}\n` : 
               href={lineShareUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#06C755] hover:bg-[#05b34c] py-2.5 px-3 text-xs font-bold text-white shadow-xs transition text-center"
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] py-2.5 px-3 text-xs font-semibold text-white shadow-xs transition text-center"
             >
               <MessageCircle className="h-4 w-4" />
               <span>แชร์เข้า LINE</span>

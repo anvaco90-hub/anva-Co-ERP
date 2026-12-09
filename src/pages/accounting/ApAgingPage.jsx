@@ -782,7 +782,7 @@ function ApDetailModal({ row, onClose }) {
             {row.po_id && (
               <Link
                 to={`/purchasing/po/${row.po_id}`}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-sky-700 bg-white border border-sky-300 rounded-lg hover:bg-sky-50 shadow-sm"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-sky-700 bg-white border border-sky-300 rounded-lg hover:bg-sky-50 shadow-sm"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span>ไปที่ใบสั่งซื้อ (PO)</span>

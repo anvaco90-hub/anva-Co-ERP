@@ -1925,7 +1925,7 @@ export default function ExpensesPage() {
                       href={row.attachment_url || row.receipt_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-sky-300 dark:border-sky-700 text-xs font-bold text-sky-800 dark:text-sky-300 hover:bg-sky-100 transition shadow-2xs"
+                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-sky-300 dark:border-sky-700 text-xs font-semibold text-sky-800 dark:text-sky-300 hover:bg-sky-100 transition shadow-2xs"
                     >
                       <FileText className="h-4 w-4 text-sky-600" />
                       <span className="truncate max-w-[200px]">{row.attachment_name || 'ไฟล์หลักฐานค่าใช้จ่าย'}</span>

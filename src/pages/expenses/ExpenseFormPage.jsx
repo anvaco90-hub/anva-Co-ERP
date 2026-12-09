@@ -607,7 +607,7 @@ export default function ExpenseFormPage() {
       </Section>
 
       <div className="flex flex-wrap justify-end gap-2">
-        <Link to={backTo} className="rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
+        <Link to={backTo} className="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
           ยกเลิก
         </Link>
         <button

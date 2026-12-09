@@ -1914,7 +1914,7 @@ export default function HRDashboard() {
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <Link
                 to="/expenses/assets"
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 font-semibold text-slate-700"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 font-semibold text-slate-700"
               >
                 <ExternalLink className="h-3.5 w-3.5 text-[#1E88E5]" />
                 <span>จัดการค่าเสื่อมราคา</span>

@@ -55,7 +55,7 @@ export default function QuotationInstallmentsPanel({ quotation, canBill }) {
                   canBill && (
                     <Link
                       to={`/sales/billing/new?quotation_id=${quotation.id}&seq=${r.seq}`}
-                      className="inline-block rounded-lg bg-sky-700 hover:bg-sky-800 text-white px-2.5 py-1 font-bold"
+                      className="inline-block rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-2.5 py-1 font-semibold"
                     >
                       {`สร้างใบวางบิล (งวด ${r.seq})`}
                     </Link>
