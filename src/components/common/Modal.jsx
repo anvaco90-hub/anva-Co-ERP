@@ -24,6 +24,8 @@ export default function Modal({ onClose, size = 'md', className = '', stacked = 
     if (!panelRef.current?.contains(document.activeElement)) panelRef.current?.focus()
 
     const onKey = (e) => {
+      // confirmDialog (ConfirmHost) เปิดทับอยู่: Esc เป็นของ dialog นั้น ไม่ปิด modal ด้านล่าง
+      if (document.querySelector('[role="alertdialog"]')) return
       if (onCloseRef.current && shouldCloseOnKey(e, openStack[openStack.length - 1] === me)) onCloseRef.current()
     }
     window.addEventListener('keydown', onKey)
@@ -35,7 +37,7 @@ export default function Modal({ onClose, size = 'md', className = '', stacked = 
   }, [])
 
   // panel ที่กำหนดความสูง/การเลื่อนหรือสีพื้นเอง (เช่น หน้าพิมพ์เอกสาร) ใช้ค่าของตัวเอง
-  const scroll = /max-h-|overflow-/.test(className) ? '' : 'max-h-[92vh] overflow-y-auto'
+  const scroll = /max-h-/.test(className) ? '' : 'max-h-[92vh] overflow-y-auto'
   const surface = /(^|\s)bg-/.test(className) ? '' : 'bg-white dark:bg-slate-900'
 
   return (

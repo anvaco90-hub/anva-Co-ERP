@@ -47,6 +47,7 @@ import {
   CompactProcurementSteps,
   computeProcurementFlow,
 } from '../../components/purchasing/ProcurementWorkflowStepper'
+import Modal from '../../components/common/Modal'
 
 const STATUS_MAP = {
   draft: { label: 'ฉบับร่าง (Draft)', color: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700' },
@@ -1840,13 +1841,7 @@ export default function QuotationDetail() {
 
       {/* Quick In-Place PO Goods Receipt & Auto-Deliver Modal (เชื่อมโยงจัดซื้อ -> สโตร์ -> ขาย ในคลิกเดียว) */}
       {receivingPoModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
-          onClick={(e) => {
-            if (e.target === e.currentTarget && !receivingPoBusy) setReceivingPoModal(null)
-          }}
-        >
-          <div className="relative w-full max-w-lg overflow-hidden rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+        <Modal onClose={() => !receivingPoBusy && setReceivingPoModal(null)} size="sm" dismissOnBackdrop className="relative overflow-hidden">
               <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 p-4 bg-slate-50 dark:bg-slate-800/70 text-slate-900 dark:text-white">
                 <div className="flex items-center gap-2 min-w-0">
                     <PackageCheck className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0" />
@@ -1943,8 +1938,7 @@ export default function QuotationDetail() {
                   </button>
                 </div>
               </form>
-            </div>
-          </div>
+        </Modal>
       )}
 
           {/* Backorder & Delivery Tracking Modal */}

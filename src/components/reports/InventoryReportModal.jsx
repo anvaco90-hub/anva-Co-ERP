@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo } from 'react'
 import { baht } from '../../lib/projects'
 import { supabase } from '../../lib/supabase'
 import R2Image from '../R2Image'
+import Modal from '../common/Modal'
 
 const THAI_MONTHS = [
   'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
@@ -212,7 +213,7 @@ export default function InventoryReportModal({
   const categoryTitle = activeCategoryObj ? activeCategoryObj.name : initialCategoryName || 'ทุกหมวดหมู่วัสดุ'
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-4">
+    <Modal onClose={onClose} size="xl" className="flex max-h-[96vh] flex-col overflow-hidden text-steel-800 dark:text-slate-100">
       {/* Stylesheet พิเศษสำหรับการพิมพ์ A4 เต็มหน้ากระดาษ ต่อเนื่อง และหัวตารางซ้ำทุกหน้า */}
       <style>{`
         @media print {
@@ -274,7 +275,6 @@ export default function InventoryReportModal({
       `}</style>
 
       {/* Modal Container */}
-      <div className="flex max-h-[96vh] w-full max-w-6xl flex-col rounded-2xl bg-white dark:bg-slate-900 shadow-2xl overflow-hidden border border-steel-200 dark:border-slate-800 text-steel-800 dark:text-slate-100">
 
         {/* แถบควบคุมด้านบน (ซ่อนเมื่อพิมพ์ no-print) */}
         <div className="no-print border-b border-steel-200 dark:border-slate-800 bg-gradient-to-r from-steel-50 to-steel-100 dark:from-slate-900 dark:to-slate-800 p-4 space-y-3">
@@ -845,7 +845,6 @@ export default function InventoryReportModal({
             )}
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

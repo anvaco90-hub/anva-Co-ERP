@@ -613,10 +613,10 @@ export default function InternalExpensesPage() {
 
       {/* Add Category Modal */}
       {showCategoryModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+        <Modal onClose={() => setShowCategoryModal(false)} size="sm">
           <form
             onSubmit={handleAddCategory}
-            className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-5 space-y-4 text-xs"
+            className="p-5 space-y-4 text-xs"
           >
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2">
@@ -677,7 +677,7 @@ export default function InternalExpensesPage() {
               </button>
             </div>
           </form>
-        </div>
+        </Modal>
       )}
 
       {/* Detail Modal */}

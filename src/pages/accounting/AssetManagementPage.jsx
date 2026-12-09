@@ -1310,8 +1310,8 @@ export default function AssetManagementPage() {
       {/* MODAL: ASSET DETAIL FORM (2-Column Header + Basic/Depr + Tracking)   */}
       {/* ==================================================================== */}
       {showRegisterModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4 overflow-y-auto">
-          <form onSubmit={handleSaveAsset} className="w-full max-w-5xl rounded-xl bg-white shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[93vh] text-xs">
+        <Modal onClose={() => setShowRegisterModal(false)} size="lg">
+          <form onSubmit={handleSaveAsset} className="overflow-hidden flex flex-col max-h-[93vh] text-xs">
             {/* Top Header */}
             <div className="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-4 shrink-0">
               <div className="flex items-center gap-4">
@@ -1565,15 +1565,15 @@ export default function AssetManagementPage() {
               </button>
             </div>
           </form>
-        </div>
+        </Modal>
       )}
 
       {/* ==================================================================== */}
       {/* MODAL: ASSET CATEGORY SETUP                                          */}
       {/* ==================================================================== */}
       {showCatModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <form onSubmit={handleSaveCategory} className="w-full max-w-lg rounded-xl bg-white shadow-2xl border border-slate-200 overflow-hidden text-xs">
+        <Modal onClose={() => setShowCatModal(false)} size="sm">
+          <form onSubmit={handleSaveCategory} className="overflow-hidden text-xs">
             <div className="px-6 pt-5 pb-3 flex items-start justify-between">
               <div>
                 <h3 className="font-bold text-[#0077A8] text-base">
@@ -1706,7 +1706,7 @@ export default function AssetManagementPage() {
               </button>
             </div>
           </form>
-        </div>
+        </Modal>
       )}
 
       {/* ==================================================================== */}

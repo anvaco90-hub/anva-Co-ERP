@@ -1722,14 +1722,7 @@ export default function PODetail() {
 
         {/* Modal: ขยายดูรูปใบเสนอราคาขนาดเต็ม (Quotation Lightbox Preview) */}
         {previewQuotationModal && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-4 animate-in fade-in duration-150"
-            onClick={() => setPreviewQuotationModal(null)}
-          >
-            <div
-              className="relative max-w-4xl max-h-[90vh] bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-2xl overflow-hidden flex flex-col space-y-3"
-              onClick={(e) => e.stopPropagation()}
-            >
+          <Modal onClose={() => setPreviewQuotationModal(null)} size="lg" dismissOnBackdrop className="relative max-h-[90vh] p-4 overflow-hidden flex flex-col space-y-3">
               <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
                 <div className="flex items-center gap-2">
                   <span className="text-base"></span>
@@ -1763,8 +1756,7 @@ export default function PODetail() {
                   className="max-h-full max-w-full object-contain rounded-lg shadow-md"
                 />
               </div>
-            </div>
-          </div>
+          </Modal>
         )}
 
       </div>

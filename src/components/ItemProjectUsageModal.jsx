@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo } from 'react'
 import { getItemProjectUsageHistory } from '../lib/purchasingHistory'
 import { baht } from '../lib/projects'
 import { Calendar, Filter, Building2, ShoppingCart, ArrowDownLeft, X } from 'lucide-react'
+import Modal from './common/Modal'
 
 export default function ItemProjectUsageModal({ item, onClose }) {
   const [loading, setLoading] = useState(true)
@@ -89,14 +90,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
   if (!item) return null
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 font-sans backdrop-blur-xs"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-4xl max-h-[90vh] flex flex-col rounded-2xl bg-white dark:bg-slate-900 border border-steel-200 dark:border-slate-800 shadow-2xl transition-all overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Modal onClose={onClose} size="lg" dismissOnBackdrop className="max-h-[90vh] flex flex-col overflow-hidden">
         {/* 1. ส่วนหัว Modal */}
         <div className="flex items-start justify-between border-b border-steel-100 dark:border-slate-800 p-5 bg-steel-50/60 dark:bg-slate-800/80">
           <div>
@@ -452,7 +446,6 @@ export default function ItemProjectUsageModal({ item, onClose }) {
             ปิดหน้าต่าง
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

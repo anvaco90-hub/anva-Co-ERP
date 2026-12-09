@@ -4,6 +4,7 @@ import { getCustomerApprovalDisplay } from '../../lib/salesFlowUtils'
 import { printElement } from '../../lib/printElement'
 import R2Image, { useFileUrl } from '../R2Image'
 import { Printer, X, Edit3, ExternalLink, FileCheck, FileText } from 'lucide-react'
+import Modal from '../common/Modal'
 
 export default function CustomerPoPrintModal({ quotation, items = [], onClose, onEdit }) {
   if (!quotation) return null
@@ -33,9 +34,8 @@ export default function CustomerPoPrintModal({ quotation, items = [], onClose, o
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-4 backdrop-blur-xs">
+    <Modal onClose={onClose} size="lg" className="flex max-h-[96vh] flex-col overflow-hidden">
       {/* Modal Container */}
-      <div className="flex max-h-[96vh] w-full max-w-4xl flex-col rounded-2xl bg-white shadow-2xl overflow-hidden border border-steel-200">
         
         {/* แถบควบคุมด้านบน (ซ่อนตอนพิมพ์เด็ดขาดด้วย class no-print) */}
         <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-steel-200 bg-slate-900 px-5 py-3.5 text-white">
@@ -335,7 +335,6 @@ export default function CustomerPoPrintModal({ quotation, items = [], onClose, o
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

@@ -7,6 +7,7 @@ import { lineTotal } from '../../lib/salesDocForm'
 import { backfillBillingItems } from '../../lib/salesDocumentsApi'
 import { supabase } from '../../lib/supabase'
 import { round2 } from '../../lib/tax'
+import Modal from '../common/Modal'
 
 const EMPTY_ROW = {
   item_id: '',
@@ -238,13 +239,7 @@ export default function BackfillBillingItemsModal({
   if (!open || !doc) return null
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={`ระบุรายการสินค้าสำหรับ ${docTitleNo}`}
-      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
-    >
-      <div className="w-full max-w-5xl rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden my-auto">
+    <Modal onClose={onClose} size="lg" label={`ระบุรายการสินค้าสำหรับ ${docTitleNo}`} className="overflow-hidden">
         <div className="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 px-5 py-4 bg-slate-50 dark:bg-slate-800/60">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="rounded-xl bg-sky-100 dark:bg-sky-950/70 p-2 text-sky-700 dark:text-sky-300 shrink-0">
@@ -385,7 +380,6 @@ export default function BackfillBillingItemsModal({
             {saving ? 'กำลังบันทึกรายการ...' : 'บันทึกรายการลงเอกสาร'}
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

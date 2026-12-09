@@ -12,6 +12,7 @@ import { computePoPaymentSummary } from '../../lib/purchasing'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { baht } from '../../lib/projects'
+import Modal from '../../components/common/Modal'
 
 const LIST = '/accounting/expenses'
 const card = 'rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-2xs'
@@ -65,8 +66,7 @@ function ReasonDialog({ title, onClose, onConfirm }) {
     }
   }
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div role="dialog" aria-modal="true" aria-label={title} className="w-full max-w-md space-y-3 rounded-xl bg-white p-5 shadow-xl dark:bg-slate-900">
+    <Modal size="sm" label="title" className="space-y-3 p-5">
         <h3 className="text-base font-bold">{title}</h3>
         <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">
           เหตุผลการยกเลิก
@@ -78,8 +78,7 @@ function ReasonDialog({ title, onClose, onConfirm }) {
           <Button variant="secondary" onClick={onClose}>ปิด</Button>
           <Button variant="danger" disabled={!reason.trim() || busy} loading={busy} onClick={confirm}>ยืนยันยกเลิก</Button>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }
 

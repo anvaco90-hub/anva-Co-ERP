@@ -4,6 +4,7 @@ import { supabase, fetchAll } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
 import SearchableSelect from '../../components/SearchableSelect'
 import SourceItemsBreakdown from '../../components/accounting/SourceItemsBreakdown'
+import Modal from '../../components/common/Modal'
 
 export default function GeneralLedgerView() {
   const [subTab, setSubTab] = useState('journals') // 'journals' | 'coa'
@@ -396,14 +397,7 @@ export default function GeneralLedgerView() {
         const totalDr = lines.reduce((sum, l) => sum + Number(l.debit || 0), 0)
         const totalCr = lines.reduce((sum, l) => sum + Number(l.credit || 0), 0)
         return (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
-            onClick={() => setSelectedEntry(null)}
-          >
-            <div
-              className="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden"
-              onClick={(e) => e.stopPropagation()}
-            >
+          <Modal onClose={() => setSelectedEntry(null)} size="md" dismissOnBackdrop className="overflow-hidden">
               <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3.5">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">
@@ -479,21 +473,13 @@ export default function GeneralLedgerView() {
                   ปิดหน้าต่าง
                 </button>
               </div>
-            </div>
-          </div>
+          </Modal>
         )
       })()}
 
       {/* Chart of Accounts Detail Modal */}
       {selectedCoa && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
-          onClick={() => setSelectedCoa(null)}
-        >
-          <div
-            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
+        <Modal onClose={() => setSelectedCoa(null)} size="sm" dismissOnBackdrop className="overflow-hidden">
             <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3.5">
               <h3 className="text-sm font-bold text-slate-900">
                 ผังบัญชี: {selectedCoa.account_code}
@@ -524,8 +510,7 @@ export default function GeneralLedgerView() {
                 ปิดหน้าต่าง
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

@@ -301,14 +301,7 @@ export default function ChartOfAccountsPage() {
 
       {/* Account Detail Modal */}
       {selectedAccount && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
-          onClick={() => setSelectedAccount(null)}
-        >
-          <div
-            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
+        <Modal onClose={() => setSelectedAccount(null)} size="sm" dismissOnBackdrop className="overflow-hidden">
             <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3.5">
               <h3 className="text-sm font-bold text-slate-900">
                 รายละเอียดผังบัญชี: {selectedAccount.account_code}
@@ -353,8 +346,7 @@ export default function ChartOfAccountsPage() {
                 ปิดหน้าต่าง
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* Account Add/Edit Modal */}
@@ -461,10 +453,10 @@ function CoaOpeningBalanceModal({ accounts, onClose, onSuccess }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+    <Modal onClose={onClose} size="sm">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-5 space-y-4 text-xs"
+        className="p-5 space-y-4 text-xs"
       >
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
           <div>
@@ -555,7 +547,7 @@ function CoaOpeningBalanceModal({ accounts, onClose, onSuccess }) {
           </button>
         </div>
       </form>
-    </div>
+    </Modal>
   )
 }
 

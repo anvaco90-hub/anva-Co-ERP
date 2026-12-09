@@ -1571,8 +1571,8 @@ export default function ExpensesPage() {
 
       {/* Modal นำเข้าบิลและใบเสร็จ (CSV Quick Import) */}
       {showImportModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <form onSubmit={handleImportBills} className="w-full max-w-xl rounded-xl bg-white p-5 shadow-2xl border border-slate-200 space-y-4 text-xs">
+        <Modal onClose={() => setShowImportModal(false)} size="md">
+          <form onSubmit={handleImportBills} className="p-5 space-y-4 text-xs">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
                 <FileSpreadsheet className="h-5 w-5 text-[#1E88E5]" />
@@ -1600,7 +1600,7 @@ export default function ExpensesPage() {
               </button>
             </div>
           </form>
-        </div>
+        </Modal>
       )}
 
       {/* Modal โอนเงินคืนสำรองจ่าย (Reimbursement Modal) */}

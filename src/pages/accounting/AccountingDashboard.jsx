@@ -8,6 +8,7 @@ import { baht } from '../../lib/projects'
 import PaymentActionModal from '../../components/PaymentActionModal'
 import SourceItemsBreakdown from '../../components/accounting/SourceItemsBreakdown'
 import GeneralLedgerView from './GeneralLedgerView'
+import Modal from '../../components/common/Modal'
 
 export default function AccountingDashboard() {
   const [activeTab, setActiveTab] = useState('expenses') // 'expenses' | 'ap' | 'gl' | 'retention' | 'fleet'
@@ -622,14 +623,7 @@ export default function AccountingDashboard() {
 
       {/* Detail Modal when clicking any table row */}
       {selectedDetail && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
-          onClick={() => setSelectedDetail(null)}
-        >
-          <div
-            className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
+        <Modal onClose={() => setSelectedDetail(null)} size="sm" dismissOnBackdrop className="overflow-hidden">
             <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3.5">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">
@@ -732,8 +726,7 @@ export default function AccountingDashboard() {
                 ปิดหน้าต่าง
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

@@ -1974,11 +1974,7 @@ export default function ItemsMaster() {
 
       {/* Preview Modal รูปใหญ่ */}
       {previewModalImg && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
-          onClick={() => setPreviewModalImg(null)}
-        >
-          <div className="relative max-h-[90vh] max-w-2xl overflow-hidden rounded-2xl bg-white dark:bg-slate-900 border border-steel-200 dark:border-slate-800 p-2">
+        <Modal onClose={() => setPreviewModalImg(null)} size="md" dismissOnBackdrop className="relative max-h-[90vh] overflow-hidden p-2">
             <R2Image fileKey={previewModalImg} alt="Preview" className="max-h-[85vh] min-h-[200px] min-w-[200px] w-auto object-contain rounded-xl" />
             <button
               onClick={() => setPreviewModalImg(null)}
@@ -1986,8 +1982,7 @@ export default function ItemsMaster() {
             >
               
             </button>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

@@ -22,6 +22,7 @@ import { inferQuotationTaxType, QUOTATION_TYPES } from '../../lib/tax'
 import { getCustomerApprovalDisplay } from '../../lib/salesFlowUtils'
 import { printElement } from '../../lib/printElement'
 import R2Image from '../R2Image'
+import Modal from '../common/Modal'
 
 const VAT_OPTIONS = [
   { value: 'vat_excluded', label: 'แยก VAT +7%', desc: 'ราคาก่อนภาษี + VAT 7%' },
@@ -126,9 +127,8 @@ export default function QuotationPrintModal({
     (showLineTotal ? 1 : 0)
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-2xs p-3 sm:p-5 overflow-hidden animate-in fade-in duration-150">
+    <Modal onClose={onClose} size="lg" className="flex max-h-[96vh] flex-col bg-slate-100 overflow-hidden">
       {/* กล่องโมดัลหลัก */}
-      <div className="flex max-h-[96vh] w-full max-w-5xl flex-col rounded-2xl bg-slate-100 shadow-2xl border border-slate-200 overflow-hidden">
         {/* หัวโมดัล (Header Bar) */}
         <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-6 py-3.5">
           <div className="flex items-center gap-3">
@@ -635,7 +635,6 @@ export default function QuotationPrintModal({
             </div>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

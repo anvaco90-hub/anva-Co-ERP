@@ -14,6 +14,7 @@ import { docTitles, effectiveVatPoint, printTitle } from '../../lib/salesDocumen
 import { inferQuotationTaxType } from '../../lib/tax'
 import { supabase } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
+import Modal from '../../components/common/Modal'
 
 const accountName = (code) => [...COMPANY_BANKS, ...CASH_SOURCES].find((a) => a.code === code)?.name || code || '-'
 const taxTypeLabel = (tt) =>
@@ -603,14 +604,7 @@ export default function SalesDocDetailPage({ docType }) {
         />
       )}
       {previewFileKey && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-xs p-4"
-          onClick={() => setPreviewFileKey(null)}
-        >
-          <div
-            className="relative max-h-[92vh] max-w-4xl w-full flex flex-col rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
+        <Modal onClose={() => setPreviewFileKey(null)} size="lg" dismissOnBackdrop className="relative max-h-[92vh] flex flex-col overflow-hidden">
             <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70">
               <span className="text-xs font-bold text-slate-800 dark:text-slate-100">ดูภาพเอกสารขนาดเต็ม</span>
               <div className="flex items-center gap-2">
@@ -638,8 +632,7 @@ export default function SalesDocDetailPage({ docType }) {
             <div className="flex-1 overflow-auto p-4 flex items-center justify-center bg-slate-100 dark:bg-slate-950">
               <R2Image fileKey={previewFileKey} alt="ภาพเอกสารขนาดเต็ม" className="max-h-[78vh] w-auto rounded-lg object-contain shadow" />
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

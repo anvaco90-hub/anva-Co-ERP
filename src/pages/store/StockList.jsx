@@ -1224,13 +1224,7 @@ export default function StockList() {
 
       {/* 5. Modal รายละเอียดวัสดุ (พร้อมไอคอนแก้ไขและฟอร์มแก้ไขในตัว) */}
       {selectedDetailItem && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
-          onClick={(e) => {
-            if (e.target === e.currentTarget && !detailEditSaving) closeDetailModal()
-          }}
-        >
-          <div className="relative w-full max-w-lg overflow-hidden rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+        <Modal onClose={() => !detailEditSaving && closeDetailModal()} size="sm" dismissOnBackdrop className="relative overflow-hidden">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-slate-800 p-4 bg-[#0f172a] text-white">
               <div className="flex items-center gap-2 min-w-0">
@@ -1562,17 +1556,12 @@ export default function StockList() {
                 </>
               )}
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* Image Preview Modal */}
       {previewImg && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
-          onClick={() => setPreviewImg(null)}
-        >
-          <div className="relative max-h-[90vh] max-w-2xl overflow-hidden rounded-2xl bg-white dark:bg-slate-900 p-2 border border-slate-200 dark:border-slate-800">
+        <Modal onClose={() => setPreviewImg(null)} size="md" dismissOnBackdrop className="relative max-h-[90vh] overflow-hidden p-2">
             <R2Image
               fileKey={previewImg}
               alt="Preview"
@@ -1586,8 +1575,7 @@ export default function StockList() {
             >
               <X className="h-4 w-4" />
             </button>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* Quick Add Item Modal (Shopee-like Fast Entry) */}
