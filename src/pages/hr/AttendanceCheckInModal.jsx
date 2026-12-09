@@ -4,6 +4,7 @@ import { uploadFile } from '../../lib/files'
 import { getTodayAttendanceStatus } from '../../lib/hrUtils'
 import { MapPin, Camera, Clock, X, CheckCircle2, AlertCircle } from 'lucide-react'
 import Modal from '../../components/common/Modal'
+import SearchableSelect from '../../components/SearchableSelect'
 
 const fmtTime = (iso) => {
   if (!iso) return ''
@@ -248,15 +249,12 @@ export default function AttendanceCheckInModal({
 
           <div>
             <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">พนักงาน</label>
-            <select
+            <SearchableSelect
               value={empId}
-              onChange={(e) => setEmpId(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2"
-            >
-              {employees.map((e) => (
-                <option key={e.id} value={e.id}>{e.emp_code} · {e.full_name}</option>
-              ))}
-            </select>
+              onChange={(v) => setEmpId(v)}
+              placeholder="ค้นหารหัสหรือชื่อพนักงาน..."
+              options={employees.map((e) => ({ value: e.id, badge: e.emp_code, label: e.full_name }))}
+            />
           </div>
 
           <div>

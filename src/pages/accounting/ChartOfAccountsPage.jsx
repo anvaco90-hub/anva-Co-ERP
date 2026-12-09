@@ -220,7 +220,7 @@ export default function ChartOfAccountsPage() {
                 {!isCollapsed && (
                   <div className="overflow-x-auto">
                     <table className="table-auto w-full text-left text-xs text-steel-600">
-                      <thead className="bg-steel-50/80 text-steel-700 border-b border-steel-200 font-bold text-[11px]">
+                      <thead className="erp-thead">
                         <tr>
                           <th className="w-28 px-4 py-2.5 whitespace-nowrap">รหัสบัญชี</th>
                           <th className="px-4 py-2.5 min-w-[180px]">ชื่อบัญชีภาษาไทย</th>

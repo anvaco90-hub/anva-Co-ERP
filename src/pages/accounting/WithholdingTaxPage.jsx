@@ -413,7 +413,7 @@ export default function WithholdingTaxPage() {
       {/* Table */}
       <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
         <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50/90 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+          <thead className="erp-thead">
             <tr>
               <th className="py-3 px-3 w-9 text-center">
                 <input
@@ -438,9 +438,9 @@ export default function WithholdingTaxPage() {
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {loading ? (
-              <tr><td colSpan={8} className="py-8 text-center text-slate-400">กำลังโหลดข้อมูล...</td></tr>
+              <tr><td colSpan={8} className="erp-empty">กำลังโหลดข้อมูล...</td></tr>
             ) : paginatedRecords.length === 0 ? (
-              <tr><td colSpan={8} className="py-8 text-center text-slate-400">ไม่พบรายการหัก ณ ที่จ่ายในรอบเดือนที่เลือก</td></tr>
+              <tr><td colSpan={8} className="erp-empty">ไม่พบรายการหัก ณ ที่จ่ายในรอบเดือนที่เลือก</td></tr>
             ) : (
               paginatedRecords.map((row) => {
                 const formShort = PND_FORMS.find((f) => f.id === row.tax_type)?.short || 'ภ.ง.ด.53'

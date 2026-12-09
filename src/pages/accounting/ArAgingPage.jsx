@@ -563,7 +563,7 @@ export default function ArAgingPage() {
       <div className="rounded-xl border border-steel-200 bg-white shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="table-auto w-full text-left text-xs text-steel-600">
-            <thead className="bg-steel-50/80 text-steel-700 border-b border-steel-200 font-bold text-[11px]">
+            <thead className="erp-thead">
               <tr>
                 <th className="px-3.5 py-2.5 whitespace-nowrap">เลขที่เอกสาร</th>
                 <th className="px-3 py-2.5 whitespace-nowrap">วันที่เอกสาร</th>
@@ -582,13 +582,13 @@ export default function ArAgingPage() {
             <tbody className="divide-y divide-steel-100">
               {loading ? (
                 <tr>
-                  <td colSpan="12" className="text-center py-12 text-steel-400">
+                  <td colSpan="12" className="erp-empty">
                     กำลังโหลดข้อมูลลูกหนี้คงค้าง...
                   </td>
                 </tr>
               ) : agingRows.length === 0 ? (
                 <tr>
-                  <td colSpan="12" className="text-center py-12 text-steel-400">
+                  <td colSpan="12" className="erp-empty">
                     ไม่พบรายการลูกหนี้คงค้าง ณ วันที่เลือก
                   </td>
                 </tr>
@@ -1419,7 +1419,7 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
               </h4>
               <div className="rounded-xl border border-steel-200 dark:border-slate-700 overflow-hidden">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-steel-50 dark:bg-slate-800 text-steel-700 dark:text-slate-300 font-bold border-b border-steel-200 dark:border-slate-700">
+                  <thead className="erp-thead">
                     <tr>
                       <th className="px-3 py-2 w-10 text-center">#</th>
                       <th className="px-3 py-2">รายการ</th>

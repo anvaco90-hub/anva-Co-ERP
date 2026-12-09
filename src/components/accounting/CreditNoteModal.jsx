@@ -568,7 +568,7 @@ export default function CreditNoteModal({
 
                   <div className="overflow-x-auto border border-steel-200 dark:border-slate-700 rounded-lg">
                     <table className="w-full text-left">
-                      <thead className="bg-steel-100/70 dark:bg-slate-800 text-[10px] font-bold text-steel-600 dark:text-slate-400 uppercase">
+                      <thead className="erp-thead">
                         <tr>
                           <th className="p-2 w-8 text-center">เลือก</th>
                           <th className="p-2">รายการสินค้า</th>

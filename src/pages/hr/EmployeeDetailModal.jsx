@@ -419,19 +419,15 @@ export default function EmployeeDetailModal({
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">หัวหน้าทีม (Manager)</label>
-                <select
+                <SearchableSelect
                   disabled={!canEdit}
                   value={form.manager_id}
-                  onChange={(e) => setForm({ ...form, manager_id: e.target.value })}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2"
-                >
-                  <option value="">-- ไม่ระบุ --</option>
-                  {employees
+                  onChange={(v) => setForm((f) => ({ ...f, manager_id: v }))}
+                  placeholder="-- ไม่ระบุ --"
+                  options={employees
                     .filter((x) => x.id !== employee?.id)
-                    .map((m) => (
-                      <option key={m.id} value={m.id}>{m.emp_code} · {m.full_name}</option>
-                    ))}
-                </select>
+                    .map((m) => ({ value: m.id, badge: m.emp_code, label: m.full_name }))}
+                />
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">ธนาคาร (รับเงินเดือน)</label>

@@ -270,7 +270,7 @@ export default function AccountingDashboard() {
           <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
             <div className="overflow-x-auto">
               <table className="table-auto w-full text-left text-xs text-steel-600">
-                <thead className="bg-slate-50 font-semibold text-slate-600 border-b border-slate-200">
+                <thead className="erp-thead">
                   <tr>
                     <th className="px-3 py-2.5 whitespace-nowrap">เลขที่ / วันที่</th>
                     <th className="px-3 py-2.5 whitespace-nowrap">คู่ค้า / โครงการ</th>
@@ -285,7 +285,7 @@ export default function AccountingDashboard() {
                 <tbody className="divide-y divide-slate-100">
                   {filteredExpenses.length === 0 ? (
                     <tr>
-                      <td colSpan="8" className="text-center py-10 text-steel-400">
+                      <td colSpan="8" className="erp-empty">
                         ไม่พบรายการค่าใช้จ่ายในมุมมองนี้
                       </td>
                     </tr>
@@ -453,7 +453,7 @@ export default function AccountingDashboard() {
           </div>
           <div className="overflow-x-auto">
             <table className="table-auto w-full text-left text-xs text-steel-600">
-              <thead className="bg-slate-50 text-xs font-semibold text-slate-600 border-b border-slate-200">
+              <thead className="erp-thead">
                 <tr>
                   <th className="px-3 py-2.5 whitespace-nowrap">กำหนดจ่าย</th>
                   <th className="px-3 py-2.5 whitespace-nowrap">ผู้จำหน่าย / คู่ค้า</th>
@@ -517,7 +517,7 @@ export default function AccountingDashboard() {
           </div>
           <div className="overflow-x-auto">
             <table className="table-auto w-full text-left text-xs text-steel-600">
-              <thead className="bg-slate-50 text-xs font-semibold text-slate-600 border-b border-slate-200">
+              <thead className="erp-thead">
                 <tr>
                   <th className="px-3 py-2.5 whitespace-nowrap">โครงการ</th>
                   <th className="px-3 py-2.5 whitespace-nowrap">ผู้ว่าจ้าง / ลูกค้า</th>
@@ -564,7 +564,7 @@ export default function AccountingDashboard() {
           </div>
           <div className="overflow-x-auto">
             <table className="table-auto w-full text-left text-xs text-steel-600">
-              <thead className="bg-slate-50 text-xs font-semibold text-slate-600 border-b border-slate-200">
+              <thead className="erp-thead">
                 <tr>
                   <th className="px-3 py-2.5 whitespace-nowrap">วันที่ทำรายการ</th>
                   <th className="px-3 py-2.5 whitespace-nowrap">ทะเบียนรถยนต์</th>

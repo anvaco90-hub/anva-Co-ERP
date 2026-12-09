@@ -308,7 +308,7 @@ export default function JournalEntriesPage() {
       <div className="rounded-xl border border-steel-200 bg-white shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="table-auto w-full text-left text-xs text-steel-600">
-            <thead className="bg-steel-50/80 text-steel-700 border-b border-steel-200 font-bold text-[11px]">
+            <thead className="erp-thead">
               <tr>
                 <th className="w-8 px-3 py-2.5 text-center"></th>
                 <th className="px-3 py-2.5 whitespace-nowrap">เลขที่ JV</th>
@@ -326,13 +326,13 @@ export default function JournalEntriesPage() {
             <tbody className="divide-y divide-steel-100">
               {loading ? (
                 <tr>
-                  <td colSpan="11" className="text-center py-12 text-steel-400">
+                  <td colSpan="11" className="erp-empty">
                     กำลังโหลดข้อมูลสมุดรายวัน...
                   </td>
                 </tr>
               ) : filteredEntries.length === 0 ? (
                 <tr>
-                  <td colSpan="11" className="text-center py-12 text-steel-400">
+                  <td colSpan="11" className="erp-empty">
                     ไม่พบรายการสมุดรายวันตามเงื่อนไขที่เลือก
                   </td>
                 </tr>
@@ -730,7 +730,7 @@ export default function JournalEntriesPage() {
               {/* Double Entry Lines Table */}
               <div className="rounded-xl border border-steel-200 dark:border-slate-800 overflow-hidden shadow-2xs">
                 <table className="w-full text-xs text-left">
-                  <thead className="bg-steel-50/90 dark:bg-slate-800 text-steel-700 dark:text-slate-200 font-bold border-b border-steel-200 dark:border-slate-700">
+                  <thead className="erp-thead">
                     <tr>
                       <th className="py-2.5 px-3 w-12 text-center">ลำดับ</th>
                       <th className="py-2.5 px-3 w-28 whitespace-nowrap">รหัสบัญชี</th>

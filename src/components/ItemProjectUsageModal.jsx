@@ -293,7 +293,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                   ) : (
                     <div className="overflow-x-auto rounded-xl border border-steel-200">
                       <table className="w-full text-left text-xs">
-                        <thead className="bg-steel-50 text-steel-600 font-semibold border-b border-steel-200">
+                        <thead className="erp-thead">
                           <tr>
                             <th className="py-2.5 px-3">โครงการ</th>
                             <th className="text-right px-3">ยอดสั่งซื้อรวม (PO)</th>
@@ -340,7 +340,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                   ) : (
                     <div className="overflow-x-auto rounded-xl border border-steel-200">
                       <table className="w-full text-left text-xs">
-                        <thead className="bg-steel-50 text-steel-600 font-semibold border-b border-steel-200">
+                        <thead className="erp-thead">
                           <tr>
                             <th className="py-2.5 px-3">วันที่สั่งซื้อ</th>
                             <th className="py-2.5 px-3">เลขที่ PO</th>
@@ -402,7 +402,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                   ) : (
                     <div className="overflow-x-auto rounded-xl border border-steel-200">
                       <table className="w-full text-left text-xs">
-                        <thead className="bg-steel-50 text-steel-600 font-semibold border-b border-steel-200">
+                        <thead className="erp-thead">
                           <tr>
                             <th className="py-2.5 px-3">วันที่เบิก</th>
                             <th className="py-2.5 px-3">เลขที่ใบเบิก (Issue)</th>

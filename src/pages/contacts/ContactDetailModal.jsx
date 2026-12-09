@@ -343,7 +343,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
                 ) : (
                   <div className="overflow-x-auto rounded-xl border border-steel-200">
                     <table className="w-full text-left text-xs divide-y divide-steel-200">
-                      <thead className="bg-steel-50 text-steel-700 font-bold">
+                      <thead className="erp-thead">
                         <tr>
                           <th className="py-2.5 px-3">เลขที่ใบเสนอราคา</th>
                           <th className="py-2.5 px-3">วันที่ออก</th>
@@ -426,7 +426,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
                 ) : (
                   <div className="overflow-x-auto rounded-xl border border-steel-200">
                     <table className="w-full text-left text-xs divide-y divide-steel-200">
-                      <thead className="bg-steel-50 text-steel-700 font-bold">
+                      <thead className="erp-thead">
                         <tr>
                           <th className="py-2.5 px-3">เลขที่ PO</th>
                           <th className="py-2.5 px-3">วันที่สั่งซื้อ</th>

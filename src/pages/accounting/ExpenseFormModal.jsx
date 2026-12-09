@@ -789,7 +789,7 @@ export default function ExpenseFormModal({
 
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
-                <thead className="bg-slate-50/70 text-[11px] font-semibold text-slate-600 border-b border-slate-200">
+                <thead className="erp-thead">
                   <tr>
                     <th className="py-2.5 px-3 w-10 text-center">#</th>
                     <th className="py-2.5 px-3 min-w-[200px]">รายละเอียด</th>

@@ -324,7 +324,7 @@ export default function ApAgingPage() {
       <div className="rounded-xl border border-steel-200 bg-white shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="table-auto w-full text-left text-xs text-steel-600">
-            <thead className="bg-steel-50/80 text-steel-700 border-b border-steel-200 font-bold text-[11px]">
+            <thead className="erp-thead">
               <tr>
                 <th className="px-3.5 py-2.5 whitespace-nowrap">เลขที่เอกสาร / PO</th>
                 <th className="px-3 py-2.5 whitespace-nowrap">วันนัดชำระ</th>
@@ -344,13 +344,13 @@ export default function ApAgingPage() {
             <tbody className="divide-y divide-steel-100">
               {loading ? (
                 <tr>
-                  <td colSpan="13" className="text-center py-12 text-steel-400">
+                  <td colSpan="13" className="erp-empty">
                     กำลังโหลดข้อมูลเจ้าหนี้คงค้าง...
                   </td>
                 </tr>
               ) : agingRows.length === 0 ? (
                 <tr>
-                  <td colSpan="13" className="text-center py-12 text-steel-400">
+                  <td colSpan="13" className="erp-empty">
                     ไม่พบรายการเจ้าหนี้คงค้าง ณ วันที่เลือก
                   </td>
                 </tr>

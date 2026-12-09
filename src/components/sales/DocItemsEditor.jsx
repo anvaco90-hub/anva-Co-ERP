@@ -38,7 +38,7 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
     <div className="space-y-2">
       <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
         <table className="w-full min-w-[760px] text-left text-xs">
-          <thead className="bg-slate-100/90 dark:bg-slate-800/90 text-[11px] font-bold text-slate-700 dark:text-slate-200">
+          <thead className="erp-thead">
             <tr>
               <th className={`${th} w-10 text-center`}>#</th>
               <th className={th}>รายการ</th>

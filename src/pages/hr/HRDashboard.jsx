@@ -1129,7 +1129,7 @@ export default function HRDashboard() {
           )}
           <div className="overflow-x-auto">
             <table className="w-full table-auto text-left text-xs text-slate-600">
-              <thead className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-700 whitespace-nowrap">
+              <thead className="erp-thead whitespace-nowrap">
                 <tr>
                   <th className="px-4 py-3 text-center w-14">รูป</th>
                   <th className="px-4 py-3">รหัส</th>
@@ -1321,7 +1321,7 @@ export default function HRDashboard() {
           <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full table-auto text-left text-xs text-slate-600">
-                <thead className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-700 whitespace-nowrap">
+                <thead className="erp-thead whitespace-nowrap">
                   <tr>
                     <th className="px-4 py-3">วันที่</th>
                     <th className="px-4 py-3">พนักงาน</th>
@@ -1476,7 +1476,7 @@ export default function HRDashboard() {
           )}
           <div className="overflow-x-auto">
             <table className="w-full table-auto text-left text-xs text-slate-600">
-              <thead className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-700 whitespace-nowrap">
+              <thead className="erp-thead whitespace-nowrap">
                 <tr>
                   <th className="px-4 py-3">พนักงาน</th>
                   <th className="px-4 py-3">ประเภท</th>
@@ -1799,7 +1799,7 @@ export default function HRDashboard() {
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full table-auto text-left text-xs">
-                      <thead className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-700 whitespace-nowrap">
+                      <thead className="erp-thead whitespace-nowrap">
                         <tr>
                           <th className="px-3 py-2.5">พนักงาน</th>
                           <th className="px-3 py-2.5 text-right">เงินเดือน</th>
@@ -1889,7 +1889,7 @@ export default function HRDashboard() {
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full table-auto text-left text-xs text-slate-600">
-                  <thead className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-700 whitespace-nowrap">
+                  <thead className="erp-thead whitespace-nowrap">
                     <tr>
                       <th className="px-4 py-3">รอบจ่าย</th>
                       <th className="px-4 py-3">วันที่จ่าย</th>
@@ -2027,7 +2027,7 @@ export default function HRDashboard() {
           )}
           <div className="overflow-x-auto">
             <table className="w-full table-auto text-left text-xs text-slate-600">
-              <thead className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-700 whitespace-nowrap">
+              <thead className="erp-thead whitespace-nowrap">
                 <tr>
                   <th className="px-4 py-3 text-center w-14">รูป</th>
                   <th className="px-4 py-3">รหัสทรัพย์สิน</th>

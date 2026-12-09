@@ -306,7 +306,7 @@ export default function JobCostReportPage() {
       {viewTab === 'projects' ? (
         <div className="overflow-x-auto rounded-2xl border border-slate-200/90 bg-white shadow-sm">
           <table className="w-full min-w-[980px] text-left text-xs border-collapse">
-            <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600 whitespace-nowrap">
+            <thead className="erp-thead whitespace-nowrap">
               <tr>
                 <th className="py-3 px-4">โครงการ</th>
                 <th className="py-3 px-3 text-right">รายได้ (INV)</th>
@@ -321,11 +321,11 @@ export default function JobCostReportPage() {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="py-10 text-center text-slate-400">กำลังประมวลผลรายงานต้นทุน...</td>
+                  <td colSpan={8} className="erp-empty">กำลังประมวลผลรายงานต้นทุน...</td>
                 </tr>
               ) : projectRows.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-10 text-center text-slate-400">ไม่มีข้อมูลต้นทุนหรือรายได้ในช่วงเวลาที่เลือก</td>
+                  <td colSpan={8} className="erp-empty">ไม่มีข้อมูลต้นทุนหรือรายได้ในช่วงเวลาที่เลือก</td>
                 </tr>
               ) : (
                 projectRows.map((r) => (
@@ -374,7 +374,7 @@ export default function JobCostReportPage() {
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-slate-200/90 bg-white shadow-sm">
           <table className="w-full min-w-[920px] text-left text-xs border-collapse">
-            <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600 whitespace-nowrap">
+            <thead className="erp-thead whitespace-nowrap">
               <tr>
                 <th className="py-3 px-4">เดือน (พ.ศ. {Number(selectedYear) + 543})</th>
                 <th className="py-3 px-3 text-right">รายได้ (INV)</th>

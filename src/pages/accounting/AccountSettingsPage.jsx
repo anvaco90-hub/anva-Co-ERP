@@ -536,7 +536,7 @@ export default function AccountSettingsPage() {
 
           <div className="overflow-x-auto">
             <table className="w-full table-auto text-xs text-left text-slate-600">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-semibold whitespace-nowrap">
+              <thead className="erp-thead whitespace-nowrap">
                 <tr>
                   <th className="px-4 py-3">ชื่อแสดง</th>
                   <th className="px-4 py-3">ประเภท</th>
@@ -550,7 +550,7 @@ export default function AccountSettingsPage() {
               <tbody className="divide-y divide-slate-100">
                 {pays.length === 0 && (
                   <tr>
-                    <td colSpan="7" className="text-center py-8 text-slate-400">ยังไม่มีบัญชีเงินสดหรือธนาคาร</td>
+                    <td colSpan="7" className="erp-empty">ยังไม่มีบัญชีเงินสดหรือธนาคาร</td>
                   </tr>
                 )}
                 {pays.map((p) => (

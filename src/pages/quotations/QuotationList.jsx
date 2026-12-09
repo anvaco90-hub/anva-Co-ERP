@@ -49,6 +49,7 @@ import {
   Receipt,
   Ban,
 } from 'lucide-react'
+import SearchableSelect from '../../components/SearchableSelect'
 
 const STATUS_CONFIG = {
   draft: {
@@ -682,18 +683,9 @@ export default function QuotationList() {
           />
 
           {/* โครงการ */}
-          <select
-            value={filterProject}
-            onChange={(e) => setFilterProject(e.target.value)}
-            className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400"
-          >
-            <option value="">ทุกโครงการ</option>
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.project_code} {p.project_name}
-              </option>
-            ))}
-          </select>
+          <div className="w-56">
+            <SearchableSelect size="sm" value={filterProject} onChange={(v) => setFilterProject(v)} placeholder="ทุกโครงการ" options={projects.map((p) => ({ value: p.id, badge: p.project_code, label: p.project_name || p.project_code, keywords: `${p.project_code} ${p.project_name || ''}` }))} />
+          </div>
 
           {/* สถานะ */}
           <select
@@ -756,7 +748,7 @@ export default function QuotationList() {
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs min-h-[380px] pb-16">
           <table className="table-auto w-full text-left text-xs divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
-            <thead className="bg-slate-100/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 font-bold uppercase tracking-wider text-[11px] border-b-2 border-slate-300 dark:border-slate-700">
+            <thead className="erp-thead">
               <tr>
                 <th className="py-3.5 px-3.5 text-center w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">เลขที่เอกสาร (QT)</th>
                 <th className="py-3.5 px-4 min-w-[230px] border-r border-slate-200/70 dark:border-slate-700/60">ชื่อลูกค้า / โครงการ</th>
@@ -769,7 +761,7 @@ export default function QuotationList() {
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-400 dark:text-slate-500">
+                  <td colSpan={6} className="erp-empty">
                     <FileText className="mx-auto h-7 w-7 text-slate-300 dark:text-slate-600 mb-2" />
                     <div className="font-medium text-slate-600 dark:text-slate-300">ไม่พบใบเสนอราคาตามเงื่อนไขที่เลือก</div>
                     <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">ลองเปลี่ยนคำค้นหา หรือกด &quot;ล้างตัวกรอง&quot;</p>

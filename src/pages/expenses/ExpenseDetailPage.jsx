@@ -259,7 +259,7 @@ export default function ExpenseDetailPage() {
         <h2 className="text-sm font-bold text-slate-900 dark:text-white">รายการ ({items.length})</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
-            <thead className="text-slate-500 border-b border-slate-200 dark:border-slate-700">
+            <thead className="erp-thead">
               <tr>
                 <th className="py-2 text-left">#</th>
                 <th className="py-2 text-left">รายการ</th>
@@ -328,7 +328,7 @@ export default function ExpenseDetailPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
-              <thead className="text-slate-500 border-b border-slate-200 dark:border-slate-700">
+              <thead className="erp-thead">
                 <tr>
                   <th className="py-2 text-left">เลข PV</th>
                   <th className="py-2 text-left">วันที่</th>

@@ -1420,7 +1420,7 @@ export default function PurchasingHub() {
                 /* มุมมองตาราง (Table View): คอลัมน์สมดุล มีเส้นตารางชัดเจน แถบสลับสี และเมนูไม่ทับซ้อน */
                 <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
                   <table className="table-auto w-full text-left text-xs divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
-                    <thead className="bg-slate-100/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 font-bold uppercase tracking-wider text-[11px] border-b-2 border-slate-300 dark:border-slate-700">
+                    <thead className="erp-thead">
                       <tr>
                         {isPoColVisible('po_no') && <th className="py-3.5 px-3.5 text-center w-36 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">เลขที่ PO / วันที่</th>}
                         {isPoColVisible('vendor') && <th className="py-3.5 px-3.5 min-w-[150px] border-r border-slate-200/70 dark:border-slate-700/60">ผู้ขาย / ร้านค้า</th>}
@@ -1675,7 +1675,7 @@ export default function PurchasingHub() {
 
               <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
                 <table className="table-auto w-full text-left text-xs divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
-                  <thead className="bg-slate-100/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 font-bold uppercase tracking-wider text-[11px] border-b-2 border-slate-300 dark:border-slate-700">
+                  <thead className="erp-thead">
                     <tr>
                       {isPrColVisible('pr_no') && <th className="py-3.5 px-3.5 text-center w-36 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">เลขที่ PR / วันที่ขอ</th>}
                       {isPrColVisible('project') && <th className="py-3.5 px-3.5 min-w-[170px] border-r border-slate-200/70 dark:border-slate-700/60">โครงการ / ลูกค้า / ผู้ขายแนะนำ</th>}
@@ -2037,7 +2037,7 @@ export default function PurchasingHub() {
                   {/* ตารางประวัติพัสดุที่เคยรับเข้า (จัดรูปแบบ Grid ชัดเจน มีแถบสลับสี และเส้นแบ่งเซลล์) */}
                   <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
                     <table className="table-auto w-full text-left text-xs min-w-[1050px] border-collapse">
-                      <thead className="bg-slate-100/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 font-bold uppercase tracking-wider text-[11px] border-b-2 border-slate-300 dark:border-slate-700">
+                      <thead className="erp-thead">
                         <tr>
                           <th className="py-3.5 px-3.5 text-center w-28 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">วันที่รับเข้า</th>
                           <th className="py-3.5 px-3.5 text-center w-36 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">เลขที่รับ (GRN)</th>
@@ -2055,7 +2055,7 @@ export default function PurchasingHub() {
                       <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                         {filteredReceivedMaterials.length === 0 ? (
                           <tr>
-                            <td colSpan={11} className="py-12 text-center text-slate-400 dark:text-slate-500">
+                            <td colSpan={11} className="erp-empty">
                               <Package className="mx-auto h-8 w-8 text-slate-300 dark:text-slate-600 mb-2" />
                               <p className="font-semibold text-xs">ไม่พบประวัติการตรวจรับพัสดุตามเงื่อนไขหรือช่วงเวลาที่เลือก</p>
                             </td>
@@ -2196,7 +2196,7 @@ export default function PurchasingHub() {
 
                   <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
                     <table className="table-auto w-full text-left text-xs divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
-                      <thead className="bg-slate-100/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 font-bold uppercase tracking-wider text-[11px] border-b-2 border-slate-300 dark:border-slate-700">
+                      <thead className="erp-thead">
                         <tr>
                           <th className="py-3 px-3 text-center w-36 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">เลขที่ PO</th>
                           <th className="py-3 px-4 min-w-[200px] border-r border-slate-200/70 dark:border-slate-700/60">ร้านค้า / ผู้ขาย</th>
@@ -2711,7 +2711,7 @@ export default function PurchasingHub() {
                   /* 2. มุมมองตารางรายงาน (Table View: จัดระเบียบตารางทางการ สลับสี ไม่มีแถบล้นเกินจอ) */
                   <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
                     <table className="table-auto w-full text-left text-xs divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
-                      <thead className="bg-slate-100/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 font-bold uppercase tracking-wider text-[11px] border-b-2 border-slate-300 dark:border-slate-700">
+                      <thead className="erp-thead">
                         <tr>
                           <th className="py-3 px-3 text-center w-36 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">PR / ต้นทาง</th>
                           <th className="py-3 px-3 border-r border-slate-200/70 dark:border-slate-700/60">โครงการ / ลูกค้า</th>
@@ -2724,7 +2724,7 @@ export default function PurchasingHub() {
                       <tbody className="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900">
                         {filteredPipelinePrs.length === 0 ? (
                           <tr>
-                            <td colSpan={6} className="py-12 text-center text-slate-400 dark:text-slate-500">
+                            <td colSpan={6} className="erp-empty">
                               ไม่พบข้อมูลวงจรเอกสารตามเงื่อนไขหรือช่วงวันที่ที่ค้นหา
                             </td>
                           </tr>

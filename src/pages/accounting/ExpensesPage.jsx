@@ -1265,11 +1265,11 @@ export default function ExpensesPage() {
           <tbody className="divide-y divide-slate-100">
             {loading ? (
               <tr>
-                <td colSpan={8} className="py-8 text-center text-steel-400">กำลังโหลดรายการค่าใช้จ่าย...</td>
+                <td colSpan={8} className="erp-empty">กำลังโหลดรายการค่าใช้จ่าย...</td>
               </tr>
             ) : filteredExpenses.length === 0 ? (
               <tr>
-                <td colSpan={8} className="py-8 text-center text-steel-400">ไม่พบรายการค่าใช้จ่ายตามเงื่อนไขที่เลือก</td>
+                <td colSpan={8} className="erp-empty">ไม่พบรายการค่าใช้จ่ายตามเงื่อนไขที่เลือก</td>
               </tr>
             ) : (
               paginatedExpenses.map((row) => {

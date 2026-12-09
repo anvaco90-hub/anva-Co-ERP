@@ -288,7 +288,7 @@ export default function SalesDocListPage({ docType }) {
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs min-h-[360px] pb-24">
           <table className="table-auto w-full text-left text-xs divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
-            <thead className="bg-slate-100/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 font-bold uppercase tracking-wider text-[11px] border-b-2 border-slate-300 dark:border-slate-700">
+            <thead className="erp-thead">
               <tr>
                 <th className="py-3.5 px-3.5 text-center w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">เลขที่ / วันที่</th>
                 <th className="py-3.5 px-4 min-w-[220px] border-r border-slate-200/70 dark:border-slate-700/60">ลูกค้า / โครงการ</th>
@@ -301,7 +301,7 @@ export default function SalesDocListPage({ docType }) {
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
               {data.rows.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-400 dark:text-slate-500">
+                  <td colSpan={6} className="erp-empty">
                     <FileText className="mx-auto h-7 w-7 text-slate-300 dark:text-slate-600 mb-2" aria-hidden="true" />
                     <div className="font-medium text-slate-600 dark:text-slate-300">ไม่พบเอกสารตามเงื่อนไขที่เลือก</div>
                     {hasFilter && <p className="text-[11px] mt-0.5">ลองเปลี่ยนคำค้นหา หรือกด &quot;ล้างตัวกรอง&quot;</p>}

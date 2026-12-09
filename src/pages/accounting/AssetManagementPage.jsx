@@ -830,7 +830,7 @@ export default function AssetManagementPage() {
           {/* Register Data Table */}
           <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50/90 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+              <thead className="erp-thead">
                 <tr>
                   <th className="py-3 px-3 w-12 text-center">รูป</th>
                   <th className="py-3 px-3 min-w-[200px]">
@@ -858,9 +858,9 @@ export default function AssetManagementPage() {
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {loading ? (
-                  <tr><td colSpan={8} className="py-8 text-center text-slate-400">กำลังโหลดข้อมูล...</td></tr>
+                  <tr><td colSpan={8} className="erp-empty">กำลังโหลดข้อมูล...</td></tr>
                 ) : paginatedAssets.length === 0 ? (
-                  <tr><td colSpan={8} className="py-8 text-center text-slate-400">ยังไม่มีทะเบียนสินทรัพย์</td></tr>
+                  <tr><td colSpan={8} className="erp-empty">ยังไม่มีทะเบียนสินทรัพย์</td></tr>
                 ) : (
                   paginatedAssets.map((a) => {
                     const nbvCalc = computePeriodDepreciation(a, a.start_use_date || a.purchase_date || today, today)
@@ -1092,7 +1092,7 @@ export default function AssetManagementPage() {
               {/* Clean Uniform White Depreciation Table */}
               <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
                 <table className="w-full text-left text-xs border-collapse bg-white">
-                  <thead className="bg-white border-b border-slate-200 text-[11px] font-semibold text-slate-600 whitespace-nowrap">
+                  <thead className="erp-thead whitespace-nowrap">
                     <tr>
                       <th className="py-3 px-4">สินทรัพย์ / รหัส</th>
                       <th className="py-3 px-2.5">หมวดหมู่</th>
@@ -1109,7 +1109,7 @@ export default function AssetManagementPage() {
                   <tbody className="divide-y divide-slate-100 bg-white">
                     {depreciationRows.length === 0 ? (
                       <tr>
-                        <td colSpan={10} className="py-10 text-center text-slate-400">
+                        <td colSpan={10} className="erp-empty">
                           ไม่มีรายการสินทรัพย์สำหรับคำนวณค่าเสื่อมราคา
                         </td>
                       </tr>
@@ -1183,7 +1183,7 @@ export default function AssetManagementPage() {
             /* History Tab */
             <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600">
+                <thead className="erp-thead">
                   <tr>
                     <th className="py-3 px-4">เลขที่บันทึกบัญชี</th>
                     <th className="py-3 px-3">ช่วงเวลางวด</th>
@@ -1195,7 +1195,7 @@ export default function AssetManagementPage() {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {postings.length === 0 ? (
-                    <tr><td colSpan={6} className="py-8 text-center text-slate-400">ยังไม่มีประวัติการบันทึกบัญชีค่าเสื่อมราคา</td></tr>
+                    <tr><td colSpan={6} className="erp-empty">ยังไม่มีประวัติการบันทึกบัญชีค่าเสื่อมราคา</td></tr>
                   ) : (
                     postings.map((p) => (
                       <tr key={p.id}>
@@ -1363,18 +1363,17 @@ export default function AssetManagementPage() {
               {registerMode === 'expense_purchase' && !editingAssetId && (
                 <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 p-3">
                   <label className="block font-semibold text-emerald-900 mb-1">ดึงข้อมูลจากเอกสารซื้อสินทรัพย์ (EXP)</label>
-                  <select
+                  <SearchableSelect
                     value={selectedExpId}
-                    onChange={(e) => handleSelectExpensePurchase(e.target.value)}
-                    className="w-full rounded-lg border border-emerald-300 bg-white px-3 py-2"
-                  >
-                    <option value="">-- เลือกเอกสาร EXP --</option>
-                    {assetExpenses.map((e) => (
-                      <option key={e.id} value={e.id}>
-                        {e.expense_no} · {e.description} ({baht(e.subtotal || e.total_amount)} บาท)
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(v) => handleSelectExpensePurchase(v)}
+                    placeholder="-- เลือกเอกสาร EXP --"
+                    options={assetExpenses.map((e) => ({
+                      value: e.id,
+                      badge: e.expense_no,
+                      label: e.description,
+                      subLabel: `${baht(e.subtotal || e.total_amount)} บาท`,
+                    }))}
+                  />
                 </div>
               )}
 
@@ -1822,7 +1821,7 @@ export default function AssetManagementPage() {
                     <span className="font-mono text-[11px]">{formatThaiDateDMY(periodStart)} - {formatThaiDateDMY(periodEnd)}</span>
                   </div>
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-600">
+                    <thead className="erp-thead">
                       <tr>
                         <th className="py-2.5 px-4">จำนวนวันคิดค่าเสื่อม</th>
                         <th className="py-2.5 px-3 text-right">ราคาซื้อ</th>

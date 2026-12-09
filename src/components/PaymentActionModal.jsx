@@ -934,7 +934,7 @@ function PaymentActionModalInner({
               {showItemsList && (
                 <div className="max-h-44 overflow-y-auto divide-y divide-sky-100 dark:divide-sky-900/40 bg-white dark:bg-slate-900">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 dark:bg-slate-800 text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase sticky top-0">
+                    <thead className="erp-thead sticky top-0">
                       <tr>
                         <th className="py-1.5 px-3">#</th>
                         <th className="py-1.5 px-2">ชื่อวัสดุ / รายการสั่งซื้อ</th>

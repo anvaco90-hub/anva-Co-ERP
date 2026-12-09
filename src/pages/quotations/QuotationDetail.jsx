@@ -1485,7 +1485,7 @@ export default function QuotationDetail() {
 
         <div className="overflow-x-auto">
             <table className="table-auto w-full text-left text-sm text-slate-600 dark:text-slate-300">
-              <thead className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/50 text-xs font-bold text-slate-700 dark:text-slate-300">
+              <thead className="erp-thead">
                 <tr>
                   <th className="px-4 py-3 text-center w-12">#</th>
                   <th className="px-4 py-3 min-w-[200px]">ชื่อสินค้า / สเปกวิศวกรรม</th>

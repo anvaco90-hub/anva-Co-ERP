@@ -41,6 +41,7 @@ import {
   Check,
   XCircle,
 } from 'lucide-react'
+import SearchableSelect from '../../components/SearchableSelect'
 
 const ISSUE_SORT_OPTIONS = [
   { value: 'date_desc', label: ' วันที่และเวลาล่าสุด (ใหม่  เก่า)' },
@@ -666,20 +667,16 @@ export default function IssueList() {
           <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
             {/* โครงการ & ช่วงเวลา */}
             <div className="flex flex-wrap items-center gap-2">
-              <div className="relative">
-                <Briefcase className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-steel-400 dark:text-slate-500" />
-                <select
-                  value={selectedProjectId}
-                  onChange={(e) => setSelectedProjectId(e.target.value)}
-                  className="rounded-lg border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 pl-8 pr-3 py-1.5 text-xs font-semibold text-steel-800 dark:text-slate-100 focus:outline-none focus:border-amber-500"
-                >
-                  <option value="all">ทุกโครงการ (หรือของกลาง)</option>
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.project_code} - {p.project_name}
-                    </option>
-                  ))}
-                </select>
+              <div className="w-64">
+                <SearchableSelect
+                  size="sm"
+                  icon={Briefcase}
+                  // ล้างค่า (X) = กลับไปดูทุกโครงการ
+                  value={selectedProjectId === 'all' ? '' : selectedProjectId}
+                  onChange={(v) => setSelectedProjectId(v || 'all')}
+                  placeholder="ทุกโครงการ (หรือของกลาง)"
+                  options={projects.map((p) => ({ value: p.id, badge: p.project_code, label: p.project_name || p.project_code, keywords: `${p.project_code} ${p.project_name || ''}` }))}
+                />
               </div>
 
               {/* ช่วงเวลา presets */}
@@ -795,7 +792,7 @@ export default function IssueList() {
         /* โหมดตารางมาตรฐานระดับสากล เหมือน ReceiptsList และ ItemsMaster */
         <div className="overflow-x-auto rounded-2xl border border-steel-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
           <table className="w-full text-xs divide-y divide-steel-200 dark:divide-slate-800">
-            <thead className="bg-steel-50/90 dark:bg-slate-800 text-steel-700 dark:text-slate-200 font-bold uppercase tracking-wider text-[11px]">
+            <thead className="erp-thead">
               <tr>
                 <th className="py-3 pl-3 pr-1 w-9 text-center"></th>
                 <th className="py-3 px-3 text-center whitespace-nowrap w-auto">เอกสาร / วันที่</th>
@@ -1099,7 +1096,7 @@ export default function IssueList() {
                             {/* ตารางพัสดุย่อยใน dropdown detail (เต็มความกว้าง 100% สัดส่วนสมดุล) */}
                             <div className="overflow-hidden rounded-xl border border-steel-200 dark:border-slate-700">
                               <table className="w-full text-xs text-left divide-y divide-steel-200 dark:divide-slate-700">
-                                <thead className="bg-steel-50/90 dark:bg-slate-700/60 text-[11px] uppercase font-bold text-steel-700 dark:text-slate-200">
+                                <thead className="erp-thead">
                                   <tr>
                                     <th className="py-2.5 px-3 w-10 text-center">#</th>
                                     <th className="py-2.5 px-3 w-32 font-mono">รหัสพัสดุ</th>

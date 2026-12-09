@@ -1206,7 +1206,7 @@ export default function ItemsMaster() {
             <tbody className="divide-y divide-steel-100 dark:divide-slate-800">
               {shownItems.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="py-12 text-center text-steel-400 dark:text-slate-500 text-xs">
+                  <td colSpan={10} className="erp-empty">
                     ไม่พบรายการวัสดุตรงตามเงื่อนไขค้นหา
                   </td>
                 </tr>

@@ -366,7 +366,7 @@ export default function IssueDetailModal({
 
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs divide-y divide-steel-200 dark:divide-slate-800">
-                <thead className="bg-steel-50/50 dark:bg-slate-800/50 text-[11px] font-bold text-steel-700 dark:text-slate-300 uppercase tracking-wider">
+                <thead className="erp-thead">
                   <tr>
                     <th className="py-2.5 pl-4 pr-2 w-10 text-center">#</th>
                     <th className="py-2.5 px-3 w-32 font-mono">รหัสพัสดุ</th>

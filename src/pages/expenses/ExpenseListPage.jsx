@@ -8,6 +8,7 @@ import R2Image from '../../components/R2Image'
 import { fetchExpenses } from '../../lib/expensesApi'
 import { supabase } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
+import SearchableSelect from '../../components/SearchableSelect'
 
 const LIST = '/accounting/expenses'
 const PAY_STATUSES = ['รอชำระเงิน', 'ชำระบางส่วน', 'ชำระเงินแล้ว', 'ยกเลิก']
@@ -132,10 +133,9 @@ export default function ExpenseListPage() {
           <option value="">ทุกสถานะ</option>
           {PAY_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <select aria-label="โครงการ" value={projectId} onChange={(e) => setProjectId(e.target.value)} className={`${inputCls} max-w-[220px]`}>
-          <option value="">ทุกโครงการ</option>
-          {projects.map((p) => <option key={p.id} value={p.id}>{p.project_code} {p.project_name || ''}</option>)}
-        </select>
+        <div className="w-56">
+          <SearchableSelect id="expense-filter-project" size="sm" value={projectId} onChange={(v) => setProjectId(v)} placeholder="ทุกโครงการ" options={projects.map((p) => ({ value: p.id, badge: p.project_code, label: p.project_name || p.project_code, keywords: `${p.project_code} ${p.project_name || ''}` }))} />
+        </div>
         <label className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
           <span>ตั้งแต่</span>
           <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={inputCls} />
@@ -163,7 +163,7 @@ export default function ExpenseListPage() {
           <SkeletonTable rows={6} cols={7} />
         ) : (
           <table className="table-auto w-full text-left text-xs divide-y divide-slate-200 dark:divide-slate-800">
-            <thead className="bg-slate-100/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 font-bold text-[11px]">
+            <thead className="erp-thead">
               <tr>
                 <th className="py-3 px-3 w-16 text-center">เอกสาร</th>
                 <th className="py-3 px-3 whitespace-nowrap">วันที่</th>
@@ -177,7 +177,7 @@ export default function ExpenseListPage() {
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
               {data.rows.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-400 dark:text-slate-500">
+                  <td colSpan={7} className="erp-empty">
                     <FileText className="mx-auto h-7 w-7 text-slate-300 dark:text-slate-600 mb-2" aria-hidden="true" />
                     <div className="font-medium text-slate-600 dark:text-slate-300">ไม่พบค่าใช้จ่ายตามเงื่อนไขที่เลือก</div>
                   </td>

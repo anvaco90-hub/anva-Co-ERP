@@ -502,7 +502,7 @@ export default function InternalExpensesPage() {
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="table-auto w-full text-left text-xs text-slate-600 dark:text-slate-300">
-            <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700 font-semibold text-[11px]">
+            <thead className="erp-thead">
               <tr>
                 <th className="py-2.5 px-3.5 whitespace-nowrap">เลขที่เอกสาร</th>
                 <th className="py-2.5 px-3 whitespace-nowrap">วันที่จ่าย</th>
@@ -517,13 +517,13 @@ export default function InternalExpensesPage() {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {loading ? (
                 <tr>
-                  <td colSpan="8" className="text-center py-12 text-slate-400">
+                  <td colSpan="8" className="erp-empty">
                     กำลังโหลดข้อมูลค่าใช้จ่ายสำนักงาน...
                   </td>
                 </tr>
               ) : paginatedExpenses.length === 0 ? (
                 <tr>
-                  <td colSpan="8" className="text-center py-12 text-slate-400">
+                  <td colSpan="8" className="erp-empty">
                     ไม่พบรายการค่าใช้จ่ายตามเงื่อนไขที่เลือก
                   </td>
                 </tr>

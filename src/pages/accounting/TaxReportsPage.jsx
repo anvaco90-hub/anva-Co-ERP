@@ -548,7 +548,7 @@ export default function TaxReportsPage() {
 
           <div className="overflow-x-auto">
             <table className="table-auto w-full text-left text-xs text-steel-600">
-              <thead className="bg-steel-50/80 text-steel-700 border-b border-steel-200 font-bold text-[11px]">
+              <thead className="erp-thead">
                 <tr>
                   <th className="w-10 px-3 py-2.5 text-center whitespace-nowrap">ลำดับ</th>
                   <th className="px-3 py-2.5 whitespace-nowrap">วัน เดือน ปี</th>
@@ -565,7 +565,7 @@ export default function TaxReportsPage() {
               <tbody className="divide-y divide-steel-100">
                 {outputVatRows.length === 0 ? (
                   <tr>
-                    <td colSpan="10" className="text-center py-10 text-steel-400">
+                    <td colSpan="10" className="erp-empty">
                       ไม่พบข้อมูลภาษีขายในงวดเดือนที่เลือก
                     </td>
                   </tr>
@@ -646,7 +646,7 @@ export default function TaxReportsPage() {
 
           <div className="overflow-x-auto">
             <table className="table-auto w-full text-left text-xs text-steel-600">
-              <thead className="bg-steel-50/80 text-steel-700 border-b border-steel-200 font-bold text-[11px]">
+              <thead className="erp-thead">
                 <tr>
                   <th className="w-10 px-3 py-2.5 text-center whitespace-nowrap">ลำดับ</th>
                   <th className="px-3 py-2.5 whitespace-nowrap">วัน เดือน ปี</th>
@@ -663,7 +663,7 @@ export default function TaxReportsPage() {
               <tbody className="divide-y divide-steel-100">
                 {inputVatRows.length === 0 ? (
                   <tr>
-                    <td colSpan="10" className="text-center py-10 text-steel-400">
+                    <td colSpan="10" className="erp-empty">
                       ไม่พบข้อมูลภาษีซื้อในงวดเดือนที่เลือก
                     </td>
                   </tr>
@@ -763,7 +763,7 @@ export default function TaxReportsPage() {
           <div className="rounded-xl border border-steel-200 bg-white shadow-sm overflow-hidden">
             <div className="overflow-x-auto">
               <table className="table-auto w-full text-left text-xs text-steel-600">
-                <thead className="bg-steel-50/80 text-steel-700 border-b border-steel-200 font-bold text-[11px]">
+                <thead className="erp-thead">
                   <tr>
                     <th className="w-10 px-3 py-2.5 text-center whitespace-nowrap">ลำดับ</th>
                     <th className="px-3 py-2.5 whitespace-nowrap">วัน เดือน ปี</th>
@@ -780,7 +780,7 @@ export default function TaxReportsPage() {
                 <tbody className="divide-y divide-steel-100">
                   {whtRows.length === 0 ? (
                     <tr>
-                      <td colSpan="10" className="text-center py-10 text-steel-400">
+                      <td colSpan="10" className="erp-empty">
                         ไม่พบข้อมูลภาษีหัก ณ ที่จ่ายในงวดเดือนและประเภทที่เลือก
                       </td>
                     </tr>
@@ -854,7 +854,7 @@ export default function TaxReportsPage() {
           </div>
           <div className="overflow-x-auto">
             <table className="table-auto w-full text-left text-xs text-steel-600">
-              <thead className="bg-steel-50/80 text-steel-700 border-b border-steel-200 font-bold text-[11px]">
+              <thead className="erp-thead">
                 <tr>
                   <th className="px-3.5 py-2.5 w-10 text-center">#</th>
                   <th className="px-3 py-2.5 whitespace-nowrap">วันที่ / เลขที่ CN</th>
@@ -871,7 +871,7 @@ export default function TaxReportsPage() {
               <tbody className="divide-y divide-steel-100">
                 {creditNotes.length === 0 ? (
                   <tr>
-                    <td colSpan="10" className="text-center py-10 text-steel-400">
+                    <td colSpan="10" className="erp-empty">
                       ไม่พบรายการใบลดหนี้ในเดือนที่เลือก
                     </td>
                   </tr>
@@ -1187,7 +1187,7 @@ function TaxRecordDetailModal({ row, onClose }) {
               </h4>
               <div className="rounded-xl border border-steel-200 dark:border-slate-700 overflow-hidden">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-steel-50 dark:bg-slate-800 text-steel-700 dark:text-slate-300 font-bold border-b border-steel-200 dark:border-slate-700">
+                  <thead className="erp-thead">
                     <tr>
                       <th className="px-3 py-2 w-10 text-center">#</th>
                       <th className="px-3 py-2">รายการ</th>

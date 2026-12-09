@@ -471,7 +471,7 @@ export default function PRDetail() {
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs divide-y divide-slate-100 dark:divide-slate-800">
-                  <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-bold uppercase text-[11px]">
+                  <thead className="erp-thead">
                     <tr>
                       <th className="py-3 px-3.5 w-12 text-center">#</th>
                       <th className="py-3 px-3.5">รายการพัสดุ / สเปกวิศวกรรม</th>

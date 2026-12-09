@@ -791,7 +791,7 @@ export default function ReceiptsList() {
 
           <div className="overflow-x-auto rounded-2xl border border-steel-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
             <table className="table-auto w-full text-left text-xs divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
-              <thead className="bg-slate-100/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 font-bold uppercase tracking-wider text-[11px] border-b-2 border-slate-300 dark:border-slate-700">
+              <thead className="erp-thead">
                 <tr>
                   <th className="py-3 px-3 text-center w-36 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">เลขที่ PO</th>
                   <th className="py-3 px-4 min-w-[200px] border-r border-slate-200/70 dark:border-slate-700/60">ร้านค้า / ผู้ขาย</th>
@@ -802,7 +802,7 @@ export default function ReceiptsList() {
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900">
                 {filteredPendingPos.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="py-12 text-center text-steel-400 dark:text-slate-500 text-xs">
+                    <td colSpan={4} className="erp-empty">
                       {search ? 'ไม่พบใบสั่งซื้อที่ตรงกับคำค้นหา' : 'ไม่มีใบสั่งซื้อที่ค้างรับของ (รับของเข้าสโตร์ครบทุกใบแล้ว )'}
                     </td>
                   </tr>
@@ -1157,7 +1157,7 @@ export default function ReceiptsList() {
           <tbody className="divide-y divide-steel-100 dark:divide-slate-800">
             {shown.length === 0 ? (
               <tr>
-                <td colSpan={12} className="py-12 text-center text-steel-400 dark:text-slate-500 text-xs">
+                <td colSpan={12} className="erp-empty">
                   ไม่พบรายการรับเข้า
                 </td>
               </tr>
@@ -1444,7 +1444,7 @@ export default function ReceiptsList() {
             {/* Items Table */}
             <div className="overflow-y-auto flex-1 border border-steel-200 dark:border-slate-800 rounded-xl">
               <table className="w-full text-left text-xs divide-y divide-steel-200 dark:divide-slate-800">
-                <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wider text-[11px] sticky top-0">
+                <thead className="erp-thead sticky top-0">
                   <tr>
                     <th className="py-2.5 px-3">รายการพัสดุ</th>
                     <th className="py-2.5 px-3 text-right">จำนวนสั่งซื้อ</th>

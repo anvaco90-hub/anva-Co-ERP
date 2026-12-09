@@ -173,7 +173,7 @@ export default function GeneralLedgerView() {
 
           <div className="overflow-x-auto">
             <table className="table-auto w-full text-left text-xs text-steel-600">
-              <thead className="bg-slate-50 font-semibold text-slate-600 border-b border-slate-200">
+              <thead className="erp-thead">
                 <tr>
                   <th className="px-3 py-2.5 whitespace-nowrap">เลขที่ JV</th>
                   <th className="px-3 py-2.5 whitespace-nowrap">วันที่</th>
@@ -189,7 +189,7 @@ export default function GeneralLedgerView() {
               <tbody className="divide-y divide-slate-100">
                 {filteredEntries.length === 0 ? (
                   <tr>
-                    <td colSpan="9" className="text-center py-8 text-steel-400">
+                    <td colSpan="9" className="erp-empty">
                       ไม่พบรายการสมุดรายวันตามเงื่อนไข
                     </td>
                   </tr>
@@ -347,7 +347,7 @@ export default function GeneralLedgerView() {
           </div>
           <div className="overflow-x-auto">
             <table className="table-auto w-full text-left text-xs text-steel-600">
-              <thead className="bg-slate-50 font-semibold text-slate-600 border-b border-slate-200">
+              <thead className="erp-thead">
                 <tr>
                   <th className="px-4 py-2.5 whitespace-nowrap">รหัสบัญชี</th>
                   <th className="px-4 py-2.5 whitespace-nowrap">ชื่อบัญชี (ภาษาไทย)</th>
@@ -422,7 +422,7 @@ export default function GeneralLedgerView() {
                 </div>
                 <div className="overflow-x-auto rounded-lg border border-slate-200">
                   <table className="table-auto w-full text-left text-xs">
-                    <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                    <thead className="erp-thead">
                       <tr>
                         <th className="px-3 py-2 whitespace-nowrap">รหัสบัญชี</th>
                         <th className="px-3 py-2">ชื่อบัญชี</th>
