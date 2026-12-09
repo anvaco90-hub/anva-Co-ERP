@@ -502,8 +502,8 @@ export default function HRDashboard() {
     if (!leaveForm.leave_type) return toast('กรุณาเลือกประเภทการลา')
     const intDays = parseInt(leaveForm.days, 10)
     if (!intDays || intDays < 1) return toast('กรุณาระบุจำนวนวันลา')
-    if (!leaveQuotaCheck.valid) return toast(leaveQuotaCheck.message)
-    if (leaveOverlapCheck.hasOverlap) return toast(leaveOverlapCheck.message)
+    if (!leaveQuotaCheck.valid) return toast(leaveQuotaCheck.message, 'error')
+    if (leaveOverlapCheck.hasOverlap) return toast(leaveOverlapCheck.message, 'error')
     setLeaveSaving(true)
     try {
       const emp = employees.find((x) => x.id === leaveForm.emp_id)
@@ -531,7 +531,7 @@ export default function HRDashboard() {
       await loadAll()
       window.dispatchEvent(new Event('hr-leaves-updated'))
     } catch (err) {
-      toast(err?.message || 'ส่งคำขอลาไม่สำเร็จ')
+      toast(err?.message || 'ส่งคำขอลาไม่สำเร็จ', 'error')
     } finally {
       setLeaveSaving(false)
     }
@@ -739,7 +739,7 @@ export default function HRDashboard() {
       })
       setDeptForm({ dept_code: '', dept_name: '' })
     } catch (err) {
-      toast(err?.message || 'บันทึกแผนกไม่สำเร็จ')
+      toast(err?.message || 'บันทึกแผนกไม่สำเร็จ', 'error')
     } finally {
       setDeptSaving(false)
     }
