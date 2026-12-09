@@ -692,20 +692,21 @@ export default function BOQForm() {
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                 ชื่องาน / รายละเอียดงานติดตั้ง *
               </label>
-              <input
-                type="text"
-                list="boq-project-titles"
-                className={fieldErrorClass(errors.title, 'input font-bold text-xs w-full')}
-                placeholder="เช่น งานติดตั้งระบบ Solar Rooftop 100 kWp หรือคลิกเลือกจากโครงการ"
+              <SearchableSelect
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={(v) => setTitle(v)}
+                onCustomChange={(v) => setTitle(v)}
+                allowCustom
+                customPlaceholder="ใช้ชื่องานนี้โดยตรง"
+                placeholder="เช่น งานติดตั้งระบบ Solar Rooftop 100 kWp หรือคลิกเลือกจากโครงการ"
+                error={errors.title}
+                options={projects.map((p) => ({
+                  value: `งานติดตั้งและประมาณราคา: ${p.project_name}`,
+                  badge: p.project_code,
+                  label: `งานติดตั้งและประมาณราคา: ${p.project_name}`,
+                  keywords: `${p.project_code} ${p.project_name}`,
+                }))}
               />
-              <datalist id="boq-project-titles">
-                {projects.map((p) => (
-                  <option key={p.id} value={`งานติดตั้งและประมาณราคา: ${p.project_name}`} />
-                ))}
-              </datalist>
-              <FieldError error={errors.title} />
             </div>
 
             {/* เชื่อมโยงโครงการ */}
@@ -760,27 +761,6 @@ export default function BOQForm() {
           </div>
         </div>
 
-        {/* Datalists สำหรับตัวเลือกหมวดหมู่งาน, รายการวัสดุในคลัง, และหน่วยนับ */}
-        <datalist id="boq-categories-list">
-          {SOLAR_BOQ_CATEGORIES.map((cat) => (
-            <option key={cat} value={cat} />
-          ))}
-        </datalist>
-
-        <datalist id="boq-catalog-items">
-          {catalog.map((c) => (
-            <option key={c.id} value={c.item_name}>
-              [{c.item_code}] ({c.unit}) ราคาเฉลี่ย {baht(c.avg_unit_cost)} บ.
-            </option>
-          ))}
-        </datalist>
-
-        <datalist id="boq-unit-list">
-          {COMMON_UNITS.map((u) => (
-            <option key={u} value={u} />
-          ))}
-        </datalist>
-
         {/* ส่วนที่ 2: รายการถอดแบบพัสดุและอุปกรณ์ (จัดกลุ่มตามหมวดหมู่งาน ตัดค่าแรงออก) */}
         <div className="space-y-5 pt-4 border-t border-slate-100 dark:border-slate-800">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -820,26 +800,22 @@ export default function BOQForm() {
                         #{catIdx + 1}
                       </span>
                       <div className="flex-1">
-                        <input
-                          list={`boq-categories-list-${cat.id}`}
-                          type="text"
+                        <SearchableSelect
                           value={cat.name}
-                          onChange={(e) => updateCategoryName(cat.id, e.target.value)}
-                          className="input text-xs font-bold w-full bg-white dark:bg-slate-900 text-sky-950 dark:text-sky-200 border-sky-300 dark:border-sky-800 focus:ring-1 focus:ring-sky-500"
+                          onChange={(v) => updateCategoryName(cat.id, v)}
+                          onCustomChange={(v) => updateCategoryName(cat.id, v)}
+                          allowCustom
+                          customPlaceholder="ใช้ชื่อหมวดหมู่งานนี้โดยตรง"
                           placeholder="เลือกหรือพิมพ์ชื่อหมวดหมู่งาน เช่น 1. งานแผงโซล่าเซลล์..."
-                        />
-                        <datalist id={`boq-categories-list-${cat.id}`}>
-                          {SOLAR_BOQ_CATEGORIES.filter((catOption) => {
+                          options={SOLAR_BOQ_CATEGORIES.filter((catOption) => {
                             // ตัดหมวดหมู่งานที่ถูกเลือกไปแล้วในหมวดอื่นออก
                             return !categories.some(
                               (otherCat) =>
                                 otherCat.id !== cat.id &&
                                 otherCat.name.trim().toLowerCase() === catOption.trim().toLowerCase()
                             )
-                          }).map((catOption) => (
-                            <option key={catOption} value={catOption} />
-                          ))}
-                        </datalist>
+                          })}
+                        />
                       </div>
                     </div>
 
@@ -960,15 +936,14 @@ export default function BOQForm() {
                                     updateItemInCategory(cat.id, it.id, 'quantity', e.target.value)
                                   }
                                 />
-                                <input
-                                  list="boq-unit-list"
-                                  type="text"
-                                  className="input text-xs w-full bg-white dark:bg-slate-900"
+                                <SearchableSelect
+                                  size="sm"
+                                  allowCustom
+                                  options={COMMON_UNITS}
                                   placeholder="หน่วย"
                                   value={it.unit}
-                                  onChange={(e) =>
-                                    updateItemInCategory(cat.id, it.id, 'unit', e.target.value)
-                                  }
+                                  onChange={(v) => updateItemInCategory(cat.id, it.id, 'unit', v)}
+                                  onCustomChange={(v) => updateItemInCategory(cat.id, it.id, 'unit', v)}
                                 />
                               </div>
                             </div>
@@ -1147,13 +1122,14 @@ export default function BOQForm() {
                           value={l.quantity}
                           onChange={(e) => updateLaborItem(l.id, 'quantity', e.target.value)}
                         />
-                        <input
-                          list="boq-unit-list"
-                          type="text"
-                          className="input text-xs w-full bg-white dark:bg-slate-900"
+                        <SearchableSelect
+                          size="sm"
+                          allowCustom
+                          options={COMMON_UNITS}
                           placeholder="หน่วย"
                           value={l.unit}
-                          onChange={(e) => updateLaborItem(l.id, 'unit', e.target.value)}
+                          onChange={(v) => updateLaborItem(l.id, 'unit', v)}
+                          onCustomChange={(v) => updateLaborItem(l.id, 'unit', v)}
                         />
                       </div>
                     </div>

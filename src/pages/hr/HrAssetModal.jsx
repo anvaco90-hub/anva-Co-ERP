@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { uploadFile } from '../../lib/files'
 import CurrencyInput from '../../components/CurrencyInput'
+import SearchableSelect from '../../components/SearchableSelect'
 import { X, Save, Camera, Briefcase } from 'lucide-react'
 
 const ASSET_CATEGORIES = [
@@ -168,16 +169,14 @@ export default function HrAssetModal({ asset, employees = [], onClose, onSaved }
             </div>
             <div>
               <label className="block font-semibold text-slate-700 mb-1">ผู้ถือครอง (พนักงาน / ทีม)</label>
-              <input
-                list="hr-emp-names"
+              <SearchableSelect
+                allowCustom
                 value={form.assigned_to}
-                onChange={(e) => setForm({ ...form, assigned_to: e.target.value })}
+                onChange={(v) => setForm((f) => ({ ...f, assigned_to: v }))}
+                onCustomChange={(v) => setForm((f) => ({ ...f, assigned_to: v }))}
                 placeholder="เลือกหรือพิมพ์ชื่อผู้ถือครอง"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2"
+                options={employees.map((e) => e.full_name)}
               />
-              <datalist id="hr-emp-names">
-                {employees.map((e) => <option key={e.id} value={e.full_name} />)}
-              </datalist>
             </div>
             <div>
               <label className="block font-semibold text-slate-700 mb-1">วันที่ซื้อ</label>

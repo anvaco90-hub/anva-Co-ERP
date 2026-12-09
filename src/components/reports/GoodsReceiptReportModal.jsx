@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import { baht } from '../../lib/projects'
 import { printElement } from '../../lib/printElement'
+import SearchableSelect from '../SearchableSelect'
 import {
   Printer,
   X,
@@ -452,19 +453,15 @@ export default function GoodsReceiptReportModal({
                   </button>
                 )}
               </div>
-              <input
-                type="text"
-                list="report-project-datalist"
+              <SearchableSelect
+                size="sm"
+                allowCustom
                 placeholder="พิมพ์ชื่อหรือรหัสโครงการ..."
                 value={filterProject}
-                onChange={(e) => setFilterProject(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs shadow-xs focus:ring-1 focus:ring-slate-900"
+                onChange={setFilterProject}
+                onCustomChange={setFilterProject}
+                options={projectSuggestions}
               />
-              <datalist id="report-project-datalist">
-                {projectSuggestions.map((p) => (
-                  <option key={p} value={p} />
-                ))}
-              </datalist>
             </div>
 
             {/* พิมพ์หรือเลือกผู้จำหน่าย */}
@@ -483,19 +480,15 @@ export default function GoodsReceiptReportModal({
                   </button>
                 )}
               </div>
-              <input
-                type="text"
-                list="report-vendor-datalist"
+              <SearchableSelect
+                size="sm"
+                allowCustom
                 placeholder="พิมพ์ชื่อผู้จำหน่าย / ร้านค้า..."
                 value={filterVendor}
-                onChange={(e) => setFilterVendor(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs shadow-xs focus:ring-1 focus:ring-slate-900"
+                onChange={setFilterVendor}
+                onCustomChange={setFilterVendor}
+                options={vendorSuggestions}
               />
-              <datalist id="report-vendor-datalist">
-                {vendorSuggestions.map((v) => (
-                  <option key={v} value={v} />
-                ))}
-              </datalist>
             </div>
 
             {/* ค้นหาคำในรายงาน */}
