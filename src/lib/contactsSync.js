@@ -364,6 +364,21 @@ export async function ensureLegacyVendorId(vendorEntry, client = defaultSupabase
 }
 
 /**
+ * Vendor typed by name on a form: reuse the one with the same name, otherwise create it.
+ * Throws when the insert fails; never falls back to some other vendor.
+ */
+export async function resolveTypedVendor(payload, vendors = [], client = defaultSupabase) {
+  const key = String(payload.vendor_name || '').trim().toLowerCase()
+  const match = vendors.find((v) => String(v.vendor_name || '').trim().toLowerCase() === key)
+  if (match) return { vendorId: await ensureLegacyVendorId(match, client) || match.id, created: null }
+  const { data, error } = await client.from('vendors').insert(payload).select().single()
+  if (error || !data) {
+    throw new Error(`เพิ่มผู้ขาย "${payload.vendor_name}" ไม่สำเร็จ: ${error?.message || 'ไม่ได้รับข้อมูลกลับ'}`)
+  }
+  return { vendorId: data.id, created: data }
+}
+
+/**
  * Guarantee a valid `customers.id` UUID for tables with a FK to `customers(id)`
  * (`sales_invoices.customer_id`, `quotations.customer_id`), even if created only in `contacts`.
  */

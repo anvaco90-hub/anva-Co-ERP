@@ -3,10 +3,13 @@ import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom'
 import { Upload, FileText, CheckCircle2, Eye, Truck, Building2, Store, Receipt, Package, ArrowLeft, ExternalLink } from 'lucide-react'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { toast } from '../../lib/toast'
+import { confirmDialog } from '../../lib/confirmDialog'
+import { needsPrWarning } from '../../lib/prQuotationLink'
 import {
   fetchUnifiedCustomers,
   fetchUnifiedVendors,
   ensureLegacyVendorId,
+  resolveTypedVendor,
   upsertUnifiedContactFromLegacy,
 } from '../../lib/contactsSync'
 import { useAuth } from '../../context/AuthContext'
@@ -18,9 +21,9 @@ import { buildPurchaseItemsFromQuotation, computeRemainingPrItems, repriceAutoIt
 import { extractPrSourceQuotation } from '../../lib/salesFlowUtils'
 import { fetchQuotationLinkedDocs } from '../../lib/salesBilling'
 import {
-  buildIssuedQtyByItemId,
   buildShortfallPrItems,
   summarizeQuotationPrCoverage,
+  computeQuotationShortfall,
 } from '../../lib/quotationStockCheck'
 import { uploadQuotationFile, openFile } from '../../lib/files'
 import ItemsEditor from './ItemsEditor'
@@ -58,6 +61,8 @@ export default function POForm() {
   const [po, setPo] = useState(null)
   const [pendingPrs, setPendingPrs] = useState([])
   const [selectedPrId, setSelectedPrId] = useState(initialPrId)
+  // ใช้แค่ตัดสินว่าจะเตือนเรื่องไม่มี PR ไหม ไม่บันทึกลงฐานข้อมูล
+  const [purchaseKind, setPurchaseKind] = useState('other')
   const [vendors, setVendors] = useState([])
   const [vendorId, setVendorId] = useState('')
   const [vendorMode, setVendorMode] = useState('select') // 'select' | 'custom'
@@ -124,6 +129,12 @@ export default function POForm() {
         .select('id, pr_no, request_date, status, project_id, projects(id, project_code, project_name)')
         .order('request_date', { ascending: false })
         .then(({ data }) => setPendingPrs(data ?? []))
+    }
+
+    // ?project= มาจากปุ่ม "+ PO" หน้าโครงการ
+    const presetProject = params.get('project')
+    if (presetProject && !id && !params.get('pr') && !params.get('quotation_id') && !params.get('duplicate_from')) {
+      setProjectId(presetProject)
     }
 
     // โหลดรายการกรณีสร้างซ้ำ (Duplicate PO)
@@ -200,54 +211,33 @@ export default function POForm() {
         }
 
         // ดึงประวัติการเบิกสโตร์ + PO/PR เดิมของใบเสนอราคานี้ เพื่อไม่ให้สั่งซื้อเกินหรือซ้ำ
-        let alreadyIssuedQtyByItemId = new Map()
-        let existingOrderedItems = []
+        let linkedDocs = {}
         if (qt?.id) {
           try {
-            const linked = await fetchQuotationLinkedDocs(qt)
-            alreadyIssuedQtyByItemId = buildIssuedQtyByItemId(linked.issues || [])
-            const activePos = (linked.pos || []).filter(
-              (p) => p && !['cancelled', 'ยกเลิก'].includes(String(p.status || '').trim().toLowerCase())
-            )
-            const poPrIds = new Set(activePos.map((po) => po.pr_id).filter(Boolean))
-            const activePrs = (linked.prs || []).filter(
-              (p) =>
-                p &&
-                !['cancelled', 'ยกเลิก'].includes(String(p.status || '').trim().toLowerCase()) &&
-                !poPrIds.has(p.id)
-            )
-            existingOrderedItems = [
-              ...activePos.flatMap((po) =>
-                (po.purchase_order_items || []).map((pi) => ({ ...pi, pr_no: po.po_no }))
-              ),
-              ...activePrs.flatMap((pr) =>
-                (pr.purchase_requisition_items || []).map((pi) => ({ ...pi, pr_no: pr.pr_no }))
-              ),
-            ]
+            linkedDocs = await fetchQuotationLinkedDocs(qt)
           } catch (e) {
             console.warn('POForm check linked docs notice:', e)
           }
         }
 
-        const meta = {
+        // ตรวจสอบสต็อกในคลัง + ยอดที่เบิกแล้ว เพื่อดึงเฉพาะส่วนที่ขาดจริง (เช่น ขาย 5 มี 4 -> สั่งแค่ 1)
+        const { alreadyIssuedQtyByItemId, orderedItems, shortfallItems, prCoverage } = computeQuotationShortfall({
+          quotation: qt,
+          items: qItems,
+          boqItems,
+          inventoryItems: invItems,
+          linkedDocs,
+        })
+        setQuotationPricingMeta({
           quotation: qt || {},
           quotationItems: qItems,
           boqItems,
           inventoryItems: invItems,
           alreadyIssuedQtyByItemId,
-          existingOrderedItems,
-        }
-        setQuotationPricingMeta(meta)
-        setPoPriceMode('cost_baseline')
-
-        // ตรวจสอบสต็อกในคลัง + ยอดที่เบิกแล้ว เพื่อดึงเฉพาะส่วนที่ขาดจริง (เช่น ขาย 5 มี 4 -> สั่งแค่ 1)
-        const shortfallItems = buildShortfallPrItems({
-          ...meta,
-          mode: 'cost_baseline',
+          existingOrderedItems: orderedItems,
         })
-
-        const coverage = summarizeQuotationPrCoverage(shortfallItems, existingOrderedItems)
-        const finalItems = coverage.uncoveredItems
+        setPoPriceMode('cost_baseline')
+        const finalItems = prCoverage.uncoveredItems
 
         if (finalItems.length > 0) {
           setItems(finalItems)
@@ -531,6 +521,15 @@ export default function POForm() {
       return
     }
 
+    const warnNoPr = needsPrWarning({
+      isNew: !id,
+      hasPr: effectivePrId !== 'DIRECT_PO',
+      purchaseKind,
+      hasProject: projectMode === 'select' ? projectId : customProjectName.trim(),
+      hasQuotation: salesQuotationId || salesQuotationNo,
+    })
+    if (warnNoPr && !await confirmDialog('ใบสั่งซื้อนี้ยังไม่มีใบขอซื้อ (PR) ต้องการบันทึกต่อหรือไม่?')) return
+
     setBusy(true)
 
     try {
@@ -539,33 +538,18 @@ export default function POForm() {
       let finalCustomVendorName = customVendorName.trim()
 
       if (vendorMode === 'custom') {
-        const matchedV = vendors.find(v => (v.vendor_name || '').trim().toLowerCase() === finalCustomVendorName.toLowerCase())
-        if (matchedV) {
-          finalVendorId = await ensureLegacyVendorId(matchedV) || matchedV.id
-        } else {
-          const autoCode = `VEND-${Date.now().toString().slice(-4)}`
-          const customPayload = {
-            vendor_code: autoCode,
-            vendor_name: finalCustomVendorName,
-            phone: customVendorPhone.trim() || null,
-            tax_id: customVendorTaxId.trim() || null,
-            address: customVendorAddress.trim() || null,
-          }
-          try {
-            const { data: newV, error: vInsErr } = await supabase.from('vendors').insert(customPayload).select().single()
-
-            if (!vInsErr && newV) {
-              finalVendorId = newV.id
-              setVendors(prev => [...prev, newV])
-              await upsertUnifiedContactFromLegacy({ role: 'vendor', record: newV })
-            }
-          } catch (e) {
-            console.warn('Auto insert vendor fallback:', e)
-          }
-
-          if (!finalVendorId && vendors.length > 0) {
-            finalVendorId = await ensureLegacyVendorId(vendors[0]) || vendors[0].id
-          }
+        const { vendorId: typedVendorId, created } = await resolveTypedVendor({
+          vendor_code: `VEND-${Date.now().toString().slice(-4)}`,
+          vendor_name: finalCustomVendorName,
+          phone: customVendorPhone.trim() || null,
+          tax_id: customVendorTaxId.trim() || null,
+          address: customVendorAddress.trim() || null,
+        }, vendors)
+        finalVendorId = typedVendorId
+        if (created) {
+          setVendors(prev => [...prev, created])
+          await upsertUnifiedContactFromLegacy({ role: 'vendor', record: created })
+            .catch((e) => console.warn('Vendor contact sync:', e))
         }
       } else {
         const chosenV = vendors.find(v => v.id === finalVendorId)
@@ -1091,6 +1075,22 @@ export default function POForm() {
               <span className="text-slate-500">อ้างอิงใบขอซื้อ (PR):</span>
               <span className="font-mono font-bold text-sky-700 dark:text-sky-400">{po?.pr?.pr_no || 'สั่งซื้อตรง (Direct PO)'}</span>
             </div>
+          )}
+
+          {!id && isDirectPo && (
+            <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 px-4 py-2.5 text-xs">
+              <legend className="sr-only">ประเภทการซื้อ</legend>
+              <span className="font-semibold text-slate-700 dark:text-slate-300">ประเภทการซื้อ (กรณีไม่มี PR):</span>
+              {[
+                { value: 'office', label: 'ของใช้ในออฟฟิศ' },
+                { value: 'other', label: 'อื่นๆ (โครงการ / งานขาย / เติมสต็อก)' },
+              ].map((o) => (
+                <label key={o.value} className="inline-flex items-center gap-1.5 cursor-pointer text-slate-700 dark:text-slate-300">
+                  <input type="radio" name="purchase-kind" checked={purchaseKind === o.value} onChange={() => setPurchaseKind(o.value)} />
+                  <span>{o.label}</span>
+                </label>
+              ))}
+            </fieldset>
           )}
 
           {/* โครงการ & ลูกค้า (ซ้าย) vs ร้านค้า / ผู้ขาย (ขวา) */}

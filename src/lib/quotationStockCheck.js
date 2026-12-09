@@ -1,6 +1,6 @@
 import { normalizeName } from './contactsUtils.js'
 import { isCancelledStatus } from './projectFinancials.js'
-import { buildPurchaseItemsFromQuotation } from './purchasingPricing.js'
+import { buildPurchaseItemsFromQuotation, computeRemainingPrItems } from './purchasingPricing.js'
 import { getCustomerApprovalDisplay } from './salesFlowUtils.js'
 import { round2 } from './tax.js'
 import { supabase as defaultSupabase } from './supabase.js'
@@ -10,10 +10,12 @@ import { supabase as defaultSupabase } from './supabase.js'
  * Strictly gated behind customer approval (draft/sent/rejected/expired return false).
  */
 export function canCreatePrFromQuotation(quotation) {
-  if (!quotation || isCancelledStatus(quotation.status) || quotation.status === 'expired') {
-    return false
-  }
-  return getCustomerApprovalDisplay(quotation).isApproved
+  return canRequestPurchase(quotation) && getCustomerApprovalDisplay(quotation).isApproved
+}
+
+/** PR may be opened before customer approval; only dead quotations are closed. Stock issue and billing keep canCreatePrFromQuotation. */
+export function canRequestPurchase(quotation) {
+  return Boolean(quotation) && !isCancelledStatus(quotation.status) && quotation.status !== 'expired'
 }
 
 const SERVICE_UNITS = new Set([
@@ -500,5 +502,68 @@ export async function executeQuotationDirectStockIssue({
     lineCount: payload.length,
     totalQty,
     message: `เบิกจ่ายตัดสต็อกส่งมอบลูกค้าเรียบร้อยแล้ว (${payload.length} รายการ, รวม ${totalQty} ชิ้น)`,
+  }
+}
+
+/**
+ * What is still on the way for a quotation: PO quantity not yet received (received goods are already in qty_on_hand),
+ * plus the part of each active PR that no PO has taken.
+ */
+export function listOrderedItems({ prs = [], pos = [] } = {}) {
+  const activePos = (pos || []).filter((po) => po && !isCancelledStatus(po.status))
+  const openPrs = (prs || []).filter((pr) => pr && !isCancelledStatus(pr.status))
+  const onTheWay = activePos.flatMap((po) =>
+    (po.purchase_order_items || []).map((i) => ({
+      ...i,
+      quantity: Math.max(0, round2(Number(i.quantity || 0) - Number(i.qty_received || 0))),
+      pr_no: po.po_no,
+    }))
+  )
+  const notYetOrdered = openPrs.flatMap((pr) => {
+    const taken = activePos.filter((po) => po.pr_id === pr.id).flatMap((po) => po.purchase_order_items || [])
+    return computeRemainingPrItems(pr.purchase_requisition_items || [], taken).items.map((i) => ({ ...i, pr_no: pr.pr_no }))
+  })
+  return [...onTheWay, ...notYetOrdered].filter((i) => Number(i.quantity) > 0)
+}
+
+export function computeDeliveryProgress(items = [], stockRows = []) {
+  let ordered = 0
+  let issued = 0
+  ;(items || []).forEach((it, idx) => {
+    const stock = stockRows[idx]
+    if (!stock || stock.status === 'service') return
+    const qty = Math.max(0, Number(it?.quantity || 0))
+    ordered += qty
+    issued += Math.min(qty, Number(stock.alreadyIssued || 0))
+  })
+  const totalRemaining = Math.max(0, round2(ordered - issued))
+  return {
+    totalOrdered: round2(ordered),
+    totalIssued: round2(issued),
+    totalRemaining,
+    isPartialDelivered: issued > 0 && totalRemaining > 0,
+  }
+}
+
+/** What a quotation is still short of, after stock issued to it and everything already on a PR or PO. */
+export function computeQuotationShortfall({ quotation, items = [], boqItems = [], inventoryItems = [], linkedDocs = {} }) {
+  const alreadyIssuedQtyByItemId = buildIssuedQtyByItemId(linkedDocs.issues || [])
+  const stockRows = checkQuotationStock(items, inventoryItems, alreadyIssuedQtyByItemId)
+  const shortfallItems = buildShortfallPrItems({
+    quotation: quotation || {},
+    quotationItems: items,
+    boqItems,
+    inventoryItems,
+    alreadyIssuedQtyByItemId,
+    mode: 'cost_baseline',
+  })
+  const orderedItems = listOrderedItems(linkedDocs)
+  return {
+    alreadyIssuedQtyByItemId,
+    stockRows,
+    stockSummary: summarizeQuotationStock(stockRows),
+    shortfallItems,
+    orderedItems,
+    prCoverage: summarizeQuotationPrCoverage(shortfallItems, orderedItems),
   }
 }

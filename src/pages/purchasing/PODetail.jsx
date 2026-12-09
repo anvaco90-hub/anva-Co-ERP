@@ -22,7 +22,8 @@ import ItemProjectUsageModal from '../../components/ItemProjectUsageModal'
 import PODocumentModal from '../../components/reports/PODocumentModal'
 import EnvelopePrintModal from '../../components/reports/EnvelopePrintModal'
 import POShareModal from '../../components/purchasing/POShareModal'
-import ProcurementWorkflowStepper from '../../components/purchasing/ProcurementWorkflowStepper'
+import PurchasingDocumentChain, { ApLink } from '../../components/purchasing/PurchasingDocumentChain'
+import { computeProcurementFlow } from '../../lib/purchasingFlow'
 import { PAYMENT_TYPES } from './POForm'
 import { getPoDueStatus, formatThaiDate } from '../../lib/poDueStatus'
 import {
@@ -204,27 +205,21 @@ export default function PODetail() {
         supabase.from('goods_receipts').select('id, grn_no, received_date').eq('po_id', id).order('received_date', { ascending: false }),
       ])
 
+      let poData = a.data
       if (a.error) {
         console.warn('Load purchase_orders warning:', a.error)
         // Fallback: ดึงเฉพาะข้อมูลหลักของ purchase_orders หาก foreign table ติดปัญหา
         const fbRes = await supabase.from('purchase_orders').select('*').eq('id', id).single()
         if (fbRes.error) return setError('ไม่พบใบสั่งซื้อ')
-        setPo(fbRes.data)
-      } else {
-        setPo(a.data)
+        poData = fbRes.data
       }
-      const poData = a.data || (await supabase.from('purchase_orders').select('*').eq('id', id).single()).data
 
-      if (poData?.pr_id) {
-        const { data: prRow } = await supabase
-          .from('purchase_requisitions')
-          .select('*')
-          .eq('id', poData.pr_id)
-          .single()
-        setPr(prRow || null)
-      } else {
-        setPr(null)
-      }
+      const prRow = poData?.pr_id
+        ? (await supabase.from('purchase_requisitions').select('*').eq('id', poData.pr_id).single()).data
+        : null
+      // ตั้ง po กับ pr พร้อมกัน ผังเอกสารจะได้โหลดรอบเดียว
+      setPo(poData)
+      setPr(prRow || null)
 
       const rawItems = b.data ?? []
       const computedItems = rawItems.map((it) => {
@@ -744,18 +739,40 @@ export default function PODetail() {
         {/* ============================================================== */}
         {viewStyle === 'portal' && (
           <div className="space-y-5">
-            {/* 2. ผังลำดับขั้นตอนการทำงานจัดซื้อ 4 ขั้นตอน */}
-            <ProcurementWorkflowStepper
-              mode="po"
+            {/* 2. ผังลำดับขั้นตอนการทำงาน (ใช้ร่วมกับหน้าใบเสนอราคา) */}
+            <PurchasingDocumentChain
               pr={pr}
               po={po}
-              items={items}
-              grns={grns}
-              canReceive={canReceive}
-              onPrintPdf={() => setShowPoPdf(true)}
-              onScrollToReceive={scrollToReceive}
-              onOpenGrnTab={() => jumpToTab('receiving')}
-              onOpenAuditTab={() => jumpToTab('audit')}
+              statusText={computeProcurementFlow({ mode: 'po', pr, po, items, grns }).statusBadgeText}
+              refreshKey={`${po.status}|${items.reduce((s, i) => s + Number(i.qty_received || 0), 0)}`}
+              actions={{
+                po: (
+                  <button type="button" onClick={() => setShowPoPdf(true)} className="text-emerald-800 dark:text-emerald-300 hover:underline font-bold flex items-center gap-1 cursor-pointer">
+                    <Printer className="h-3 w-3" />
+                    <span>พิมพ์ใบสั่งซื้อ (PDF)</span>
+                  </button>
+                ),
+                receive: (
+                  <>
+                    {canReceive ? (
+                      <button type="button" onClick={scrollToReceive} className="text-sky-700 dark:text-sky-300 hover:underline font-bold flex items-center gap-1 cursor-pointer">
+                        <PackageCheck className="h-3 w-3" />
+                        <span>ตรวจรับสินค้า (ออก RI)</span>
+                      </button>
+                    ) : grns.length > 0 ? (
+                      <button type="button" onClick={() => jumpToTab('receiving')} className="text-emerald-700 dark:text-emerald-400 hover:underline font-bold flex items-center gap-1 cursor-pointer">
+                        <History className="h-3 w-3" />
+                        <span>ประวัติใบรับของ ({grns.length})</span>
+                      </button>
+                    ) : null}
+                    <button type="button" onClick={() => jumpToTab('audit')} className="text-sky-700 dark:text-sky-400 hover:underline font-bold flex items-center gap-1 cursor-pointer">
+                      <ShieldCheck className="h-3 w-3" />
+                      <span>ประวัติ & Audit</span>
+                    </button>
+                    <ApLink />
+                  </>
+                ),
+              }}
             />
 
             {/* 3. Bento Grid: 4 Interactive Feature Cards */}

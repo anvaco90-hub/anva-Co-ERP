@@ -164,12 +164,7 @@ export function computeGrnFinancials({
       ? round2(Math.max(Number(paidFromTransactions) || 0, paidFromPo))
       : paidFromPo
 
-  const remainingAmount = Math.max(0, round2(apTotalDebt - paidAmount))
-  const apStatus = remainingAmount <= 0.05 && apTotalDebt > 0
-    ? 'paid'
-    : paidAmount > 0
-    ? 'partial'
-    : 'pending'
+  const { remaining_amount: remainingAmount, status: apStatus } = computeApBalance(apTotalDebt, paidAmount)
 
   const invoiceDate = String(po?.tax_invoice_date || receivedDate || new Date().toISOString().slice(0, 10)).slice(0, 10)
   const creditDays = getCreditDaysFromPo(po)
@@ -190,4 +185,11 @@ export function computeGrnFinancials({
     invoiceDate,
     dueDate,
   }
+}
+
+/** An AP row's debt is the value received so far, so its balance is debt minus paid, never the PO's balance. */
+export function computeApBalance(totalDebt, paidAmount) {
+  const remaining = Math.max(0, round2(totalDebt - paidAmount))
+  const status = remaining <= 0.05 && totalDebt > 0 ? 'paid' : paidAmount > 0 ? 'partial' : 'pending'
+  return { remaining_amount: remaining, status }
 }

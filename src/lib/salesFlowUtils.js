@@ -321,6 +321,7 @@ export function computeQuotationWorkflow({
     hasCreditNote,
     latestIssue: activeIssues[0] || null,
     receivedPoCount,
+    partialPoCount,
     totalBilled,
     totalPaid,
     totalRemaining,

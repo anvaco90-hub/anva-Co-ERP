@@ -173,7 +173,7 @@ export async function fetchQuotationLinkedDocs(quotation, client = defaultSupaba
       if (poIds.length > 0) {
         const itemsRes = await client
           .from('purchase_order_items')
-          .select('id, po_id, item_name, unit, quantity, qty_received, unit_price')
+          .select('id, po_id, pr_item_id, item_name, unit, quantity, qty_received, unit_price')
           .in('po_id', poIds)
         if (!itemsRes.error && Array.isArray(itemsRes.data)) {
           const itemsByPo = new Map()

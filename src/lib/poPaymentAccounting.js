@@ -1,5 +1,6 @@
 import { ensureContactIdForEntity } from './contactsSync.js'
 import { inferPoTaxType, computePoTotals, round2 } from './tax.js'
+import { computeApBalance } from './goodsReceiptUtils.js'
 import { supabase as defaultSupabase } from './supabase.js'
 
 export const ADVANCE_DEPOSIT_ACCOUNT_CODE = '1170-01'
@@ -346,4 +347,22 @@ export async function recordPoPaymentWhtTax(
     return null
   }
   return inserted?.id || null
+}
+
+/** Write a PO payment onto the PO's AP rows; each balance comes from that row's debt. Returns the first error, or null. */
+export async function syncPoApPayment(client, { poId, paidTotal }) {
+  const { data: rows, error } = await client.from('accounts_payable').select('id, total_debt').eq('po_id', poId)
+  let failed = error
+  for (const ap of rows || []) {
+    const { error: upErr } = await client
+      .from('accounts_payable')
+      .update({
+        paid_amount: paidTotal,
+        ...computeApBalance(Number(ap.total_debt) || 0, paidTotal),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', ap.id)
+    failed = failed || upErr
+  }
+  return failed || null
 }

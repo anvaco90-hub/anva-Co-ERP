@@ -5,13 +5,22 @@ import { fetchUnifiedCustomers, fetchUnifiedVendors, ensureCustomerByName, ensur
 import { EMPTY_ITEM, itemsValid } from '../../lib/purchasing'
 import { baht } from '../../lib/projects'
 import { inferQuotationTaxType, round2 } from '../../lib/tax'
+import { isCancelledStatus } from '../../lib/projectFinancials'
 import { buildPurchaseItemsFromQuotation, repriceAutoItems, splitPrNotes, joinPrNotes } from '../../lib/purchasingPricing'
 import {
   buildShortfallPrItems,
   canCreatePrFromQuotation,
   summarizeQuotationPrCoverage,
+  computeQuotationShortfall,
 } from '../../lib/quotationStockCheck'
-import { buildQuotationPrQuerySpecs } from '../../lib/salesFlowUtils'
+import { fetchQuotationLinkedDocs } from '../../lib/salesBilling'
+import {
+  quotationChoices,
+  autoPickQuotation,
+  keepQuotationOnProjectChange,
+  stripQuotationNoteTag,
+} from '../../lib/prQuotationLink'
+import { toast } from '../../lib/toast'
 import ItemsEditor from './ItemsEditor'
 import { FieldError } from '../../components/FieldError'
 import SearchableSelect from '../../components/SearchableSelect'
@@ -43,6 +52,8 @@ export default function PRForm() {
   // จัดการการซิงค์ต้นทุนและลิงก์จากใบเสนอราคาขาย (Quotation -> PR Sync)
   const [salesQuotationId, setSalesQuotationId] = useState('')
   const [salesQuotationNo, setSalesQuotationNo] = useState('')
+  const [savedHasQuotation, setSavedHasQuotation] = useState(false)
+  const [quotations, setQuotations] = useState([])
   const [quotationSync, setQuotationSync] = useState(null)
   const [existingQtPrs, setExistingQtPrs] = useState([])
   const [includeAlreadyRequested, setIncludeAlreadyRequested] = useState(false)
@@ -60,14 +71,15 @@ export default function PRForm() {
       quotationItems: syncData.rawItems || [],
       boqItems: syncData.boqItems || [],
       inventoryItems: syncData.inventoryItems || [],
+      alreadyIssuedQtyByItemId: syncData.alreadyIssuedQtyByItemId,
       mode,
     }
     const rawBuilt = syncData.shortfallOnly
       ? buildShortfallPrItems(paramsObj)
       : buildPurchaseItemsFromQuotation(paramsObj)
 
-    if (syncData.shortfallOnly && !includeAllOverride && (syncData.existingPrItems || []).length > 0) {
-      return summarizeQuotationPrCoverage(rawBuilt, syncData.existingPrItems).uncoveredItems
+    if (syncData.shortfallOnly && !includeAllOverride && (syncData.orderedItems || []).length > 0) {
+      return summarizeQuotationPrCoverage(rawBuilt, syncData.orderedItems).uncoveredItems
     }
     return rawBuilt
   }
@@ -97,6 +109,18 @@ export default function PRForm() {
     supabase.from('projects').select('id, project_code, project_name').order('project_code').then(({ data }) => setProjects(data ?? []))
     fetchUnifiedCustomers().then((data) => setCustomers(data ?? []))
     fetchUnifiedVendors().then((data) => setVendors(data ?? []))
+
+    // ?project= มาจากปุ่ม "+ PR" หน้าโครงการ
+    const presetProject = !id && !params.get('quotation_id') ? params.get('project') : null
+    if (presetProject) setProjectId(presetProject)
+    fetchAll(() => supabase.from('quotations').select('id, quotation_no, customer_name, project_id, status, customer_po_no').order('quotation_no', { ascending: false })).then(({ data }) => {
+      setQuotations(data ?? [])
+      const picked = presetProject ? autoPickQuotation(data, presetProject) : null
+      if (picked) {
+        setSalesQuotationId(picked.id)
+        setSalesQuotationNo(picked.quotation_no || '')
+      }
+    })
 
     // โหลดรายการจากใบเสนอราคาขายถ้ามีการส่งต่อมา (Quotation -> PR)
     const qId = params.get('quotation_id')
@@ -161,59 +185,23 @@ export default function PRForm() {
         }
 
         const invData = invRes.data || []
-        const rawShortfallItems = shortfallOnly
-          ? buildShortfallPrItems({
-              quotation: qt || {},
-              quotationItems: qItems,
-              boqItems,
-              inventoryItems: invData,
-              mode: 'cost_baseline',
-            })
-          : qItems
-
-        let activeExistingPrs = []
-        let existingPrItems = []
+        let linkedDocs = { prs: [], pos: [], issues: [] }
         if (qt?.id) {
           try {
-            const prSpecs = buildQuotationPrQuerySpecs(qt)
-            if (prSpecs.primaryOr) {
-              let prRes = await supabase
-                .from('purchase_requisitions')
-                .select(prSpecs.primarySelect)
-                .or(prSpecs.primaryOr)
-                .order('request_date', { ascending: false })
-              if (prRes.error && prSpecs.fallbackOr) {
-                prRes = await supabase
-                  .from('purchase_requisitions')
-                  .select(prSpecs.fallbackSelect)
-                  .or(prSpecs.fallbackOr)
-                  .order('request_date', { ascending: false })
-              }
-              activeExistingPrs = (prRes.data || []).filter((p) => p && p.status !== 'cancelled')
-              const existingPrIds = activeExistingPrs.map((p) => p.id).filter(Boolean)
-              if (existingPrIds.length > 0) {
-                const piRes = await supabase
-                  .from('purchase_requisition_items')
-                  .select('*')
-                  .in('pr_id', existingPrIds)
-                if (!piRes.error && Array.isArray(piRes.data)) {
-                  const prNoById = new Map(activeExistingPrs.map((p) => [p.id, p.pr_no]))
-                  existingPrItems = piRes.data.map((pi) => ({
-                    ...pi,
-                    pr_no: prNoById.get(pi.pr_id) || '',
-                  }))
-                }
-              }
-            }
-          } catch {
-            // keep safe empty list
+            linkedDocs = await fetchQuotationLinkedDocs(qt)
+          } catch (e) {
+            console.warn('PRForm check linked docs notice:', e)
           }
         }
-        setExistingQtPrs(activeExistingPrs)
-
-        const prCoverage = shortfallOnly
-          ? summarizeQuotationPrCoverage(rawShortfallItems, existingPrItems)
-          : { uncoveredItems: rawShortfallItems, uncoveredCount: rawShortfallItems.length }
+        const { alreadyIssuedQtyByItemId, shortfallItems, orderedItems, prCoverage } = computeQuotationShortfall({
+          quotation: qt,
+          items: qItems,
+          boqItems,
+          inventoryItems: invData,
+          linkedDocs,
+        })
+        setExistingQtPrs((linkedDocs.prs || []).filter((p) => p && !isCancelledStatus(p.status)))
+        const shortfallCount = shortfallOnly ? shortfallItems.length : qItems.length
 
         const syncObj = {
           quotation: qt || {},
@@ -229,9 +217,10 @@ export default function PRForm() {
           boqItems,
           inventoryItems: invData,
           shortfallOnly,
-          shortfallCount: rawShortfallItems.length,
-          uncoveredCount: prCoverage.uncoveredCount,
-          existingPrItems,
+          shortfallCount,
+          uncoveredCount: shortfallOnly ? prCoverage.uncoveredCount : qItems.length,
+          alreadyIssuedQtyByItemId,
+          orderedItems,
         }
         setQuotationSync(syncObj)
 
@@ -283,6 +272,7 @@ export default function PRForm() {
       if (a.data.customer_name) setCustomerName(a.data.customer_name)
       if (a.data.suggested_vendor) setSuggestedVendor(a.data.suggested_vendor)
       setSalesQuotationId(a.data.quotation_id || '')
+      setSavedHasQuotation(Boolean(a.data.quotation_id || a.data.sales_quotation_no))
       setSalesQuotationNo(a.data.sales_quotation_no || '')
       const saved = splitPrNotes(a.data.notes)
       setNotes(saved.notes)
@@ -290,6 +280,29 @@ export default function PRForm() {
       setItems((b.data ?? []).map((i) => ({ id: i.id, item_name: i.item_name, quantity: String(i.quantity), unit: i.unit ?? '', price: String(i.estimated_price ?? '') })))
     })
   }, [id, params])
+
+  const quotationLocked = status === 'ordered' && savedHasQuotation
+  // PR เก่าบางใบเก็บแค่เลขที่ใบเสนอราคา: หา id จากเลขที่ เพื่อให้ช่องแสดงว่าผูกอยู่และยกเลิกการผูกได้
+  const selectedQuotationId =
+    salesQuotationId || quotations.find((q) => q.quotation_no === salesQuotationNo)?.id || ''
+
+  // ผูกอย่างเดียว ไม่ทับรายการที่พิมพ์ไว้
+  const linkQuotation = (qt) => {
+    if ((qt?.id || '') === selectedQuotationId) return
+    setSalesQuotationId(qt?.id || '')
+    setSalesQuotationNo(qt?.quotation_no || '')
+    setNotes((prev) => stripQuotationNoteTag(prev))
+    setQuotationSync(null)
+    setExistingQtPrs([])
+  }
+
+  const chooseProject = (nextProjectId) => {
+    setProjectId(nextProjectId)
+    if (quotationLocked) return
+    const current = quotations.find((q) => q.id === selectedQuotationId)
+    const keep = selectedQuotationId && keepQuotationOnProjectChange(current, nextProjectId)
+    if (!keep) linkQuotation(autoPickQuotation(quotations, nextProjectId))
+  }
 
   async function save() {
     setError('')
@@ -335,12 +348,14 @@ export default function PRForm() {
           customer_name: customerName.trim() || null,
           custom_project_name: finalCustomProjectName || null,
           suggested_vendor: suggestedVendor.trim() || null,
-          quotation_id: salesQuotationId || null,
+          quotation_id: selectedQuotationId || null,
           sales_quotation_no: salesQuotationNo || null,
           notes: savedNotes || null,
         }
+        let saveError = ''
         for (let attempt = 0; attempt < 4; attempt++) {
           const updRes = await supabase.from('purchase_requisitions').update(prPayload).eq('id', targetPrId)
+          saveError = updRes.error?.message || ''
           if (!updRes.error) break
           const msg = updRes.error.message || ''
           if (!msg.includes('does not exist') && !msg.includes('Could not find')) break
@@ -362,6 +377,13 @@ export default function PRForm() {
             suggestedVendor.trim() ? `[ร้านค้าแนะนำ: ${suggestedVendor.trim()}]` : '',
           ].filter(Boolean).join(' ')
           prPayload.notes = (savedNotes ? `${savedNotes}\n${tags}` : tags) || null
+        }
+        // PR ถูกสร้างแล้ว: แจ้งแล้วพาไปหน้า PR ต่อ ถ้าค้างที่ฟอร์ม การกดบันทึกซ้ำจะได้ PR ใบที่สอง
+        if (saveError || (selectedQuotationId && !('quotation_id' in prPayload))) {
+          toast(
+            `บันทึก PR แล้ว แต่${selectedQuotationId ? 'ผูกใบเสนอราคา' : 'บันทึกข้อมูลลูกค้า/โครงการ'}ไม่สำเร็จ: ${saveError || 'ฐานข้อมูลไม่มีคอลัมน์ quotation_id'}`,
+            'error'
+          )
         }
       }
 
@@ -391,6 +413,16 @@ export default function PRForm() {
     label: c.customer_name,
     keywords: `${c.customer_code || ''} ${c.customer_name}`,
   }))
+
+  const quotationOptions = [
+    { value: '', label: 'ไม่ผูกใบเสนอราคา' },
+    ...quotationChoices(quotations, projectMode === 'select' ? projectId : '', selectedQuotationId).map((q) => ({
+      value: q.id,
+      badge: q.quotation_no,
+      label: `${q.quotation_no} ${q.customer_name || ''}`,
+      keywords: `${q.quotation_no} ${q.customer_name || ''}`,
+    })),
+  ]
 
   const vendorOptions = vendors.map((v) => ({
     value: v.vendor_name,
@@ -493,7 +525,7 @@ export default function PRForm() {
                       setCustomProjectName(val)
                       setProjectId('')
                     } else {
-                      setProjectId(val)
+                      chooseProject(val)
                       setCustomProjectName(opt?.label || '')
                     }
                   }}
@@ -514,6 +546,24 @@ export default function PRForm() {
               {status === 'ordered' && <span className="text-[11px] text-amber-700 dark:text-amber-400 block mt-0.5">ออกใบสั่งซื้อแล้ว เปลี่ยนโครงการไม่ได้</span>}
               <span className="text-[11px] text-slate-400 dark:text-slate-500 mt-1 block">
                 {projectMode === 'select' ? 'พิมพ์รหัสหรือชื่อเพื่อกรองทันที' : 'พิมพ์ชื่อโครงการเองได้อิสระ'}
+              </span>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                ใบเสนอราคาขาย (ไม่บังคับ)
+              </label>
+              <SearchableSelect
+                options={quotationOptions}
+                value={selectedQuotationId}
+                disabled={quotationLocked}
+                onChange={(val) => linkQuotation(quotations.find((q) => q.id === val) || null)}
+                placeholder="พิมพ์เลขที่ใบเสนอราคาหรือชื่อลูกค้า..."
+              />
+              <span className="text-[11px] text-slate-400 dark:text-slate-500 mt-1 block">
+                {quotationLocked
+                  ? 'ออกใบสั่งซื้อแล้ว เปลี่ยนใบเสนอราคาไม่ได้'
+                  : 'ผูกเพื่อให้ใบเสนอราคาเห็นสถานะจัดซื้อ (จับคู่สินค้าด้วยชื่อ)'}
               </span>
             </div>
 
@@ -568,13 +618,16 @@ export default function PRForm() {
         </section>
 
         {/* แจ้งเตือนหากใบเสนอราคานี้เปิด PR ไปแล้ว ป้องกันการเปิดซ้ำ */}
-        {existingQtPrs.length > 0 && !id && (
+        {(existingQtPrs.length > 0 || (quotationSync?.shortfallOnly && quotationSync.orderedItems.length > 0)) && !id && (
           <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-4 text-xs text-amber-950 dark:text-amber-200 space-y-2 shadow-2xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-bold">
                 <AlertTriangle className="h-4 w-4 text-amber-700 dark:text-amber-400 shrink-0" />
                 <span>
-                  ใบเสนอราคา {quotationSync?.quotation_no || salesQuotationNo} มีใบขอซื้ออยู่แล้ว {existingQtPrs.length} ใบ
+                  ใบเสนอราคา {quotationSync?.quotation_no || salesQuotationNo}{' '}
+                  {existingQtPrs.length > 0
+                    ? `มีใบขอซื้ออยู่แล้ว ${existingQtPrs.length} ใบ`
+                    : `มีของสั่งซื้อค้างรับอยู่แล้ว (${[...new Set(quotationSync.orderedItems.map((i) => i.pr_no))].join(', ')})`}
                 </span>
               </div>
               {quotationSync?.shortfallOnly && !includeAlreadyRequested && (
@@ -605,8 +658,8 @@ export default function PRForm() {
             <p className="text-[11px] text-amber-800 dark:text-amber-300">
               {quotationSync?.shortfallOnly && !includeAlreadyRequested
                 ? quotationSync.uncoveredCount > 0
-                  ? `ระบบคัดกรองออกให้แล้ว เหลือเฉพาะ ${quotationSync.uncoveredCount} รายการที่ยังไม่เคยขอซื้อใน PR เดิม`
-                  : 'รายการขาดสต็อกทั้งหมดถูกขอซื้อครบแล้วใน PR ด้านบน — แนะนำให้เปิดดูหรือแก้ไข PR เดิมแทนการสร้างใหม่'
+                  ? `ระบบคัดกรองออกให้แล้ว เหลือเฉพาะ ${quotationSync.uncoveredCount} รายการที่ยังไม่เคยขอซื้อหรือสั่งซื้อ`
+                  : 'รายการขาดสต็อกทั้งหมดถูกขอซื้อหรือสั่งซื้อครบแล้ว ไม่ควรเปิด PR ใหม่'
                 : 'ตรวจสอบรายการด้านล่างก่อนบันทึกเพื่อหลีกเลี่ยงการขอซื้อซ้ำซ้อน'}
             </p>
           </div>

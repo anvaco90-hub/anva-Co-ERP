@@ -15,6 +15,7 @@ import {
   fetchPoPaymentContext,
   recordPoPaymentWhtTax,
   resolvePoRoleCodes,
+  syncPoApPayment,
 } from '../lib/poPaymentAccounting'
 import { getRoleCodes, invalidateRoleCodes } from '../lib/accountRoles'
 
@@ -754,20 +755,10 @@ function PaymentActionModalInner({
           break
         }
 
-        // อัปเดต accounts_payable ด้วยถ้ามี (ปลอดภัยด้วย try-catch)
-        try {
-          await supabase
-            .from('accounts_payable')
-            .update({
-              paid_amount: nextPaidTotal,
-              remaining_amount: remainingAfter,
-              status: remainingAfter <= 0.05 ? 'paid' : 'partial',
-              updated_at: new Date().toISOString(),
-            })
-            .eq('po_id', docId)
-        } catch (apErr) {
-          console.warn('AP update notice:', apErr)
-        }
+        // อัปเดต accounts_payable ด้วยถ้ามี: ยอดค้างคิดจากหนี้ของแถว AP (มูลค่าที่รับแล้ว) ไม่ใช่ยอดค้างของ PO
+        const apFailed = await syncPoApPayment(supabase, { poId: docId, paidTotal: nextPaidTotal })
+        // JV + payment are saved: no rollback, and warn so nobody pays it again
+        if (apFailed) toast(`บันทึก ${voucherNo} แล้ว แต่ตัดยอดเจ้าหนี้ไม่สำเร็จ: ${apFailed.message} (ห้ามจ่ายซ้ำ)`, 'error')
       } else if (docType === 'AP') {
         const { data: apRows, error: apErr } = await supabase
           .from('accounts_payable')

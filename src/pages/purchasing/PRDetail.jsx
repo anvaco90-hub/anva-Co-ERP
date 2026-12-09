@@ -12,7 +12,8 @@ import { thaiBahtText } from './PODetail'
 import StatusBadge from '../../components/common/StatusBadge'
 import AuditPanel from './AuditPanel'
 import PRDocumentModal from '../../components/reports/PRDocumentModal'
-import ProcurementWorkflowStepper from '../../components/purchasing/ProcurementWorkflowStepper'
+import PurchasingDocumentChain, { ApLink } from '../../components/purchasing/PurchasingDocumentChain'
+import { computeProcurementFlow } from '../../lib/purchasingFlow'
 import { extractPrSourceQuotation } from '../../lib/salesFlowUtils'
 import {
   ArrowLeft,
@@ -34,6 +35,7 @@ import {
   ShieldCheck,
   FolderGit2,
   MoreVertical,
+  PackageCheck,
 } from 'lucide-react'
 
 export default function PRDetail() {
@@ -392,15 +394,41 @@ export default function PRDetail() {
         {/* ------------------------------------------------------------------ */}
         {viewStyle === 'portal' && (
           <div className="space-y-4">
-            {/* 2. ผังลำดับขั้นตอนการทำงาน (PR -> PO Procurement Workflow) */}
-            <ProcurementWorkflowStepper
-              mode="pr"
-              pr={pr}
-              linkedPos={pos}
-              items={items}
-              canCreate={canEdit}
-              onPrintPdf={() => setShowPrPdf(true)}
-            />
+            {/* 2. ผังลำดับขั้นตอนการทำงาน (ใช้ร่วมกับหน้าใบเสนอราคา) */}
+            {(() => {
+              const flow = computeProcurementFlow({ mode: 'pr', pr, linkedPos: pos })
+              const nextPo = flow.activePos.find((p) => p.status !== 'received') || flow.activePos[0]
+              return (
+                <PurchasingDocumentChain
+                  pr={pr}
+                  statusText={flow.statusBadgeText}
+                  refreshKey={`${pr.status}|${pos.map((p) => `${p.id}:${p.status}`).join(',')}`}
+                  actions={{
+                    pr: (
+                      <button type="button" onClick={() => setShowPrPdf(true)} className="text-sky-700 dark:text-sky-400 hover:underline font-bold flex items-center gap-1 cursor-pointer">
+                        <Printer className="h-3 w-3" />
+                        <span>พิมพ์ใบขอซื้อ (PDF)</span>
+                      </button>
+                    ),
+                    po: canEdit && !flow.isCancelled ? (
+                      <Link to={`/purchasing/po/new?pr=${pr.id}`} className="text-amber-900 dark:text-amber-300 hover:underline font-bold flex items-center gap-1 cursor-pointer">
+                        <Plus className="h-3 w-3" />
+                        <span>{flow.activePos.length > 0 ? 'เพิ่ม PO อีกร้าน' : 'สร้างใบสั่งซื้อ (PO)'}</span>
+                      </Link>
+                    ) : null,
+                    receive: nextPo && (
+                      <>
+                        <Link to={`/purchasing/po/${nextPo.id}`} className="text-sky-700 dark:text-sky-400 hover:underline font-bold flex items-center gap-1 cursor-pointer">
+                          <PackageCheck className="h-3 w-3" />
+                          <span>{flow.allReceived ? 'ดูประวัติตรวจรับใน PO' : 'ไปตรวจรับใน PO'}</span>
+                        </Link>
+                        <ApLink />
+                      </>
+                    ),
+                  }}
+                />
+              )
+            })()}
 
             {/* 3. Metadata 4-Grid Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
