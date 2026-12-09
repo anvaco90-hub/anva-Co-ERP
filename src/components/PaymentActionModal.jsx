@@ -3,29 +3,28 @@ import {
   AlertTriangle, CheckCircle2, Paperclip, Upload, FileText,
   Percent, DollarSign, Building2, CreditCard, X, ArrowRight
 } from 'lucide-react'
+import { localToday } from '../lib/dates'
+import { toast } from '../lib/toast'
 import { supabase } from '../lib/supabase'
 import { baht } from '../lib/projects'
 import { uploadFile } from '../lib/files'
 import {
-  ADVANCE_DEPOSIT_ACCOUNT_CODE,
   computePoPaymentAccountingPlan,
   detectWhtFormType,
   ensureAdvanceDepositAccountId,
   fetchPoPaymentContext,
   recordPoPaymentWhtTax,
+  resolvePoRoleCodes,
+  syncPoApPayment,
 } from '../lib/poPaymentAccounting'
+import { getRoleCodes, invalidateRoleCodes } from '../lib/accountRoles'
 
-export const COMPANY_BANKS = [
-  { code: '1110-02', name: 'ธนาคารกสิกรไทย (KBANK)', accountNo: '045-8-12345-6', accountName: 'บจก. แอนวา แอนด์ โค (กระแสรายวัน/ออมทรัพย์)' },
-  { code: '1110-03', name: 'ธนาคารไทยพาณิชย์ (SCB)', accountNo: '123-4-56789-0', accountName: 'บจก. แอนวา แอนด์ โค (กระแสรายวัน/ออมทรัพย์)' },
-]
+import CreateTaxReceiptModal from './sales/CreateTaxReceiptModal'
+import { COMPANY_BANKS, CASH_SOURCES } from '../lib/companyAccounts'
+import Modal from './common/Modal'
+export { COMPANY_BANKS, CASH_SOURCES }
 
-export const CASH_SOURCES = [
-  { code: '1110-01', name: 'เงินสดในมือ (Cash on Hand - 1110-01)' },
-  { code: '1120-01', name: 'เงินสดย่อยสโตร์/สำนักงาน (Petty Cash - 1120-01)' },
-]
-
-export default function PaymentActionModal({
+function PaymentActionModalInner({
   isOpen,
   onClose,
   onSuccess,
@@ -57,7 +56,10 @@ export default function PaymentActionModal({
   // State สำหรับรายการสินค้าที่สั่งซื้อ (สำหรับให้ผู้จ่ายเงินเห็นว่าจ่ายค่าอะไรบ้าง)
   const [orderedItems, setOrderedItems] = useState(Array.isArray(items) && items.length > 0 ? items : [])
   const [loadingItems, setLoadingItems] = useState(false)
-  const [showItemsList, setShowItemsList] = useState(true)
+  const [showItemsList, setShowItemsList] = useState(!(Array.isArray(items) && items.length > 3))
+  const [itemsPage, setItemsPage] = useState(0)
+  const ITEMS_PER_PAGE = 5
+  useEffect(() => setItemsPage(0), [orderedItems])
 
   useEffect(() => {
     if (Array.isArray(items) && items.length > 0) {
@@ -75,6 +77,7 @@ export default function PaymentActionModal({
         .then(({ data, error }) => {
           if (!error && data && data.length > 0) {
             setOrderedItems(data)
+            setShowItemsList(data.length <= 3)
           }
         })
         .finally(() => setLoadingItems(false))
@@ -124,11 +127,11 @@ export default function PaymentActionModal({
   }
 
   const [payAmount, setPayAmount] = useState(() => getInitialAmount(defaultStage))
-  const [payDate, setPayDate] = useState(new Date().toISOString().slice(0, 10))
+  const [payDate, setPayDate] = useState(localToday())
 
   // ฟังก์ชันคำนวณมัดจำแบบ Real-time
   const handleDepositPercentChange = (pct) => {
-    setDepositPercent(pct)
+    setDepositPercent(Number(pct) > 100 ? '100' : pct)
     const p = Math.max(0, Math.min(100, Number(pct) || 0))
     const calc = Math.round((Number(totalAmount) * (p / 100)) * 100) / 100
     setPayAmount(String(Math.min(calc, outstanding)))
@@ -166,7 +169,7 @@ export default function PaymentActionModal({
   // ฟิลด์กรณีเช็ค (Cheque)
   const [chequeNo, setChequeNo] = useState('')
   const [chequeBank, setChequeBank] = useState('1110-02')
-  const [chequeDate, setChequeDate] = useState(new Date().toISOString().slice(0, 10))
+  const [chequeDate, setChequeDate] = useState(localToday())
   const [chequePayeeName, setChequePayeeName] = useState(contactName || '')
   const [chequeAttachmentNote, setChequeAttachmentNote] = useState('')
 
@@ -189,9 +192,30 @@ export default function PaymentActionModal({
     vendorTaxId: vendorTaxId || '',
     entityType: '',
   }))
+  const [roleCodes, setRoleCodes] = useState(null) // null = loading or failed; submit blocked
+  const [roleCodesFailed, setRoleCodesFailed] = useState(false)
+  const [roleCodesReload, setRoleCodesReload] = useState(0)
+  const codes = resolvePoRoleCodes(roleCodes)
 
   useEffect(() => {
-    if (!isOpen || docType !== 'PO' || type !== 'disburse' || !docId) return
+    if (!isOpen) return
+    let active = true
+    setRoleCodes(null)
+    setRoleCodesFailed(false)
+    invalidateRoleCodes() // pick up role changes made since the last open
+    getRoleCodes()
+      .then((rc) => active && setRoleCodes(rc || {}))
+      .catch((err) => {
+        console.error('getRoleCodes error:', err)
+        if (!active) return
+        setRoleCodesFailed(true)
+        setError(`โหลดผังบัญชีตามบทบาทไม่สำเร็จ: ${err?.message || err} — กดบันทึกอีกครั้งเพื่อลองโหลดใหม่`)
+      })
+    return () => { active = false }
+  }, [isOpen, roleCodesReload])
+
+  useEffect(() => {
+    if (!isOpen || !roleCodes || docType !== 'PO' || type !== 'disburse' || !docId) return
     let active = true
     fetchPoPaymentContext({
       poId: docId,
@@ -199,6 +223,7 @@ export default function PaymentActionModal({
       fallbackSubtotal: subtotalBeforeVat,
       fallbackWhtRate: whtRate,
       fallbackWhtAmount: whtAmount,
+      roleCodes,
     })
       .then((ctx) => {
         if (!active) return
@@ -212,7 +237,7 @@ export default function PaymentActionModal({
       })
       .catch((err) => console.warn('fetchPoPaymentContext notice:', err))
     return () => { active = false }
-  }, [isOpen, docType, type, docId, contactName, subtotalBeforeVat, whtRate, whtAmount, hasGoodsReceipt, vendorTaxId])
+  }, [isOpen, roleCodes, docType, type, docId, contactName, subtotalBeforeVat, whtRate, whtAmount, hasGoodsReceipt, vendorTaxId])
 
   // ดึงข้อมูลบัญชีธนาคารของคู่ค้าจาก Contacts / Vendors
   useEffect(() => {
@@ -327,6 +352,7 @@ export default function PaymentActionModal({
     entityType: poPayCtx.entityType,
     whtFormHint: whtFormOverride,
     isExplicitDeposit: paymentStage === 'deposit',
+    roleCodes: codes,
   })
 
   // หากมียอดจ่ายมาแล้วบางส่วน ให้ตรวจจากยอดคงเหลือจริง (outstanding) เสมอ เพื่อไม่ให้ค้างสถานะปิดรับเงินเมื่อยังค้างจ่าย
@@ -338,41 +364,49 @@ export default function PaymentActionModal({
   // บันทึกการจ่ายชำระเงิน & ลงสมุดรายวัน
   const handleSubmit = async (e) => {
     e.preventDefault()
+    // step 5 can only settle these: anything else would post money and leave the debt open
+    if (type === 'disburse' && !['PO', 'AP'].includes(docType)) return setError(`จ่ายเงินเอกสารประเภท ${docType} จากหน้านี้ไม่ได้`)
     if (isAlreadyFullyPaid) return setError('เอกสารนี้ชำระเงินครบถ้วนแล้ว ไม่สามารถทำรายการชำระซ้ำได้')
     if (numericPay <= 0) return setError('ยอดชำระต้องมากกว่า 0 บาท')
     if (isOverpaid) {
       return setError(`ยอดเงินที่กรอก (${baht(numericPay)} บาท) เกินกว่ายอดค้างชำระจริง (${baht(outstanding)} บาท) อยู่ ${baht(overpaidAmount)} บาท กรุณากรอกยอดชำระไม่เกิน ${baht(outstanding)} บาท`)
+    }
+    if (!roleCodes) {
+      if (roleCodesFailed) setRoleCodesReload((n) => n + 1)
+      return setError(roleCodesFailed
+        ? 'โหลดผังบัญชีตามบทบาทไม่สำเร็จ กำลังลองโหลดใหม่ — กรุณากดบันทึกอีกครั้งเมื่อโหลดเสร็จ'
+        : 'กำลังโหลดผังบัญชีตามบทบาท กรุณารอสักครู่แล้วลองอีกครั้ง')
     }
 
     setSaving(true)
     setError('')
 
     try {
+      const todayStr = payDate || localToday()
+      const dateCompact = todayStr.replace(/-/g, '').slice(0, 6)
+      const randomSuffix = Math.floor(1000 + Math.random() * 9000)
+      let voucherNo = `RC${dateCompact}${randomSuffix}`
+      if (type !== 'receive') {
+        // PV numbers are sequential per month from the DB; never fall back to a random number
+        const { data: pvNo, error: pvErr } = await supabase.rpc('next_monthly_doc_no', { p_prefix: 'PV', p_date: todayStr })
+        if (pvErr || !pvNo) {
+          throw new Error(`ออกเลขใบสำคัญจ่าย (PV) ไม่สำเร็จ: ${pvErr?.message || 'ไม่ได้รับเลขเอกสารจากระบบ'} — ยังไม่ได้บันทึกการจ่ายเงิน`)
+        }
+        voucherNo = pvNo
+      }
+      const jvNo = `${type === 'receive' ? 'RC' : 'PAY'}${dateCompact}${randomSuffix}`
+
       // 0. อัปโหลดไฟล์แนบหลักฐาน (ถ้ามี)
       let uploadedAttachmentUrl = null
       if (attachedFile) {
         setUploadingAttachment(true)
         try {
           const upRes = await uploadFile(attachedFile, 'delivery-notes')
-          if (upRes?.r2Key) {
-            uploadedAttachmentUrl = upRes.r2Key
-          } else if (upRes?.name) {
-            uploadedAttachmentUrl = upRes.name
-          }
-        } catch (upErr) {
-          console.warn('Attachment upload fallback:', upErr)
-          uploadedAttachmentUrl = attachedFile.name
+          uploadedAttachmentUrl = upRes.r2Key
         } finally {
           setUploadingAttachment(false)
         }
       }
-
-      const todayStr = payDate || new Date().toISOString().slice(0, 10)
-      const dateCompact = todayStr.replace(/-/g, '').slice(0, 6)
-      const randomSuffix = Math.floor(1000 + Math.random() * 9000)
-      const voucherPrefix = type === 'receive' ? 'RC' : 'PV'
-      const voucherNo = `${voucherPrefix}${dateCompact}${randomSuffix}`
-      const jvNo = `${type === 'receive' ? 'RC' : 'PAY'}${dateCompact}${randomSuffix}`
 
       // 1. ระบุรหัสบัญชีการเงินที่ใช้ตัดเงิน (Dr. / Cr.)
       let selectedAccountCode = '1110-02'
@@ -388,10 +422,10 @@ export default function PaymentActionModal({
       const neededCodes = [
         selectedAccountCode,
         '1130-01', // ลูกหนี้การค้า
-        '2110-01', // เจ้าหนี้การค้า
-        ADVANCE_DEPOSIT_ACCOUNT_CODE, // 1170-01 เงินมัดจำจ่ายล่วงหน้า
-        '2120-01', // ภาษีหัก ณ ที่จ่ายค้างจ่าย ภ.ง.ด.3
-        '2120-02', // ภาษีหัก ณ ที่จ่ายค้างจ่าย ภ.ง.ด.53
+        codes.ap_trade, // เจ้าหนี้การค้า (default 2110-01)
+        codes.advance_deposit, // เงินมัดจำจ่ายล่วงหน้า (default 1170-01)
+        codes.wht_payable_pnd3, // ภาษีหัก ณ ที่จ่ายค้างจ่าย ภ.ง.ด.3 (default 2120-01)
+        codes.wht_payable_pnd53, // ภาษีหัก ณ ที่จ่ายค้างจ่าย ภ.ง.ด.53 (default 2120-02)
         '5250-01', // ค่าธรรมเนียมธนาคาร
       ]
 
@@ -408,10 +442,27 @@ export default function PaymentActionModal({
       const coaMap = (coaRows || []).reduce((acc, c) => ({ ...acc, [c.account_code]: c.id }), {})
       const cashBankAccId = coaMap[selectedAccountCode]
       const arAccId = coaMap['1130-01']
-      const apAccId = coaMap['2110-01']
-      const advDepositAccId = ensuredAdvId || coaMap[ADVANCE_DEPOSIT_ACCOUNT_CODE] || null
-      const whtAccId = coaMap[accountingPlan.whtAccountCode] || coaMap['2120-02'] || coaMap['2120-01'] || null
+      const apAccId = coaMap[codes.ap_trade]
+      const advDepositAccId = ensuredAdvId || coaMap[codes.advance_deposit] || null
+      const whtAccId = coaMap[accountingPlan.whtAccountCode] || coaMap[codes.wht_payable_pnd53] || coaMap[codes.wht_payable_pnd3] || null
       const feeAccId = coaMap['5250-01']
+
+      // ตรวจว่าพบทุกบัญชีที่ต้องใช้ ก่อนสร้างหัว JV เพื่อไม่ให้เหลือ JV ที่ไม่สมดุล
+      const missingAccounts = []
+      if (!cashBankAccId) missingAccounts.push(`บัญชีเงินสด/ธนาคาร (${selectedAccountCode})`)
+      if (numericFee > 0 && !feeAccId) missingAccounts.push('ค่าธรรมเนียมธนาคาร (5250-01)')
+      if (type === 'receive') {
+        if (!arAccId) missingAccounts.push('ลูกหนี้การค้า (1130-01)')
+      } else {
+        if (accountingPlan.isPreReceiptDeposit || accountingPlan.depositToClear > 0) {
+          if (!advDepositAccId) missingAccounts.push(`เงินจ่ายล่วงหน้า/มัดจำ (${codes.advance_deposit})`)
+        }
+        if (!accountingPlan.isPreReceiptDeposit && !apAccId) missingAccounts.push(`เจ้าหนี้การค้า (${codes.ap_trade})`)
+        if (accountingPlan.whtForThisPayment > 0 && !whtAccId) missingAccounts.push(`ภาษีหัก ณ ที่จ่ายค้างจ่าย (${accountingPlan.whtAccountCode})`)
+      }
+      if (missingAccounts.length > 0) {
+        throw new Error(`ไม่พบบัญชีในผังบัญชี: ${missingAccounts.join(', ')} — ยังไม่ได้บันทึกการจ่ายเงิน กรุณาตรวจสอบผังบัญชี/บทบาทบัญชี`)
+      }
 
       // 2. สร้าง Journal Entry (สมุดรายวันทั่วไป)
       // คำนวณ Stage จริงจากยอดคงเหลือหลังจ่ายเสมอ (ป้องกันจ่ายบางส่วนแล้วระบบบันทึกว่าเป็นปิดยอด)
@@ -470,6 +521,9 @@ export default function PaymentActionModal({
         }
       } catch (e) {
         console.warn('Journal entry create error:', e)
+      }
+      if (!currentJvId) {
+        throw new Error('สร้างรายการบัญชี (JV) ไม่สำเร็จ — ยังไม่ได้บันทึกการจ่ายเงิน')
       }
 
       // 3. บันทึกบรรทัดเดบิต/เครดิต (Journal Entry Lines)
@@ -567,9 +621,14 @@ export default function PaymentActionModal({
         }
 
         if (lines.length > 0) {
-          await supabase.from('journal_entry_lines').insert(lines)
+          const { error: linesErr } = await supabase.from('journal_entry_lines').insert(lines)
+          if (linesErr) {
+            // ลบหัว JV ที่ยังไม่มีบรรทัด เพื่อไม่ให้ค้าง JV ไม่สมดุล
+            await supabase.from('journal_entries').delete().eq('id', currentJvId)
+            throw new Error(`บันทึกรายการบัญชี (JV lines) ไม่สำเร็จ: ${linesErr.message || linesErr} — ยังไม่ได้บันทึกการจ่ายเงิน`)
+          }
           // ปรับสถานะเป็นอนุมัติหลังจากบันทึกบรรทัดเดบิต/เครดิตเรียบร้อย
-          await supabase.from('journal_entries').update({ accounting_status: 'อนุมัติแล้ว' }).eq('id', currentJvId)
+          await supabase.from('journal_entries').update({ accounting_status: 'อนุมัติแล้ว' }).eq('id', currentJvId).throwOnError()
         }
       }
 
@@ -615,21 +674,37 @@ export default function PaymentActionModal({
         journal_entry_id: currentJvId || null,
       }
 
+      // คอลัมน์ที่ขาดไม่ได้ ถ้า DB แจ้งว่าไม่มีคอลัมน์เหล่านี้ห้ามตัดทิ้งเงียบๆ (จะได้รายการจ่ายที่ข้อมูลไม่ครบ)
+      const CRITICAL_TX_COLS = new Set(['transaction_no', 'document_type', 'document_id', 'document_no', 'amount_paid', 'payment_date', 'journal_entry_id'])
       let activeTx = { ...txPayload }
+      let txSaved = false
+      let txLastErr = null
       for (let attempt = 0; attempt < 8; attempt++) {
         const { error: ptErr } = await supabase.from('payment_transactions').insert(activeTx)
-        if (!ptErr) break
+        if (!ptErr) { txSaved = true; break }
+        txLastErr = ptErr
         const colMatch =
           ptErr?.message?.match(/column "(.*?)" of relation "payment_transactions" does not exist/i) ||
           ptErr?.message?.match(/Could not find the '(.*?)' column of 'payment_transactions'/i) ||
           ptErr?.details?.match(/column "(.*?)"/i) ||
           ptErr?.message?.match(/column "(.*?)"/i)
-        if (colMatch && colMatch[1]) {
+        if (colMatch && colMatch[1] && !CRITICAL_TX_COLS.has(colMatch[1])) {
           delete activeTx[colMatch[1]]
           continue
         }
-        console.warn(`Payment transaction notice (optional):`, ptErr?.message || ptErr)
         break
+      }
+      if (!txSaved) {
+        // ย้อน JV ที่เพิ่งสร้าง เพื่อไม่ให้มีรายการบัญชีโดยไม่มีรายการจ่ายเงิน
+        const { error: delLinesErr } = await supabase.from('journal_entry_lines').delete().eq('journal_entry_id', currentJvId)
+        const { error: delJvErr } = await supabase.from('journal_entries').delete().eq('id', currentJvId)
+        const rbErr = delLinesErr || delJvErr
+        throw new Error(
+          `บันทึกรายการจ่ายเงินไม่สำเร็จ: ${txLastErr?.message || txLastErr}` +
+          (rbErr
+            ? ` — ย้อนรายการบัญชีไม่สำเร็จ (${rbErr.message}) JV ยังค้างในระบบ ต้องตรวจสอบและยกเลิกเอง`
+            : ' — ยกเลิกรายการบัญชีที่สร้างไว้แล้ว')
+        )
       }
 
       // 4.5 บันทึกภาษีหัก ณ ที่จ่าย (WHT_3 / WHT_53) ลงตาราง tax_records สำหรับออกรายงานภาษีและ RD Prep
@@ -681,28 +756,23 @@ export default function PaymentActionModal({
           break
         }
 
-        // อัปเดต accounts_payable ด้วยถ้ามี (ปลอดภัยด้วย try-catch)
-        try {
-          await supabase
-            .from('accounts_payable')
-            .update({
-              paid_amount: nextPaidTotal,
-              remaining_amount: remainingAfter,
-              status: remainingAfter <= 0.05 ? 'paid' : 'partial',
-              updated_at: new Date().toISOString(),
-            })
-            .eq('po_id', docId)
-        } catch (apErr) {
-          console.warn('AP update notice:', apErr)
-        }
-      } else if (docType === 'EXP') {
-        await supabase
-          .from('expenses')
+        // อัปเดต accounts_payable ด้วยถ้ามี: ยอดค้างคิดจากหนี้ของแถว AP (มูลค่าที่รับแล้ว) ไม่ใช่ยอดค้างของ PO
+        const apFailed = await syncPoApPayment(supabase, { poId: docId, paidTotal: nextPaidTotal })
+        // JV + payment are saved: no rollback, and warn so nobody pays it again
+        if (apFailed) toast(`บันทึก ${voucherNo} แล้ว แต่ตัดยอดเจ้าหนี้ไม่สำเร็จ: ${apFailed.message} (ห้ามจ่ายซ้ำ)`, 'error')
+      } else if (docType === 'AP') {
+        const { data: apRows, error: apErr } = await supabase
+          .from('accounts_payable')
           .update({
-            status: remainingAfter <= 0.05 ? 'จ่ายเงินแล้ว' : 'อนุมัติแล้ว',
+            paid_amount: Math.round((Number(alreadyPaid) + numericPay) * 100) / 100,
+            remaining_amount: remainingAfter,
+            status: remainingAfter <= 0.05 ? 'paid' : 'partial',
             updated_at: new Date().toISOString(),
           })
           .eq('id', docId)
+          .select('id')
+        // JV + payment are saved: no rollback, and warn so nobody pays it again
+        if (apErr || !apRows?.length) toast(`บันทึก ${voucherNo} แล้ว แต่ตัดยอดเจ้าหนี้ไม่สำเร็จ: ${apErr?.message || 'ไม่พบรายการ'} (ห้ามจ่ายซ้ำ)`, 'error')
       } else if (docType === 'INV' || docType === 'quotation') {
         // อัปเดตยอดรับชำระใน sales_invoices ก่อน (ค้นจาก docId หรือ quotation_id)
         let invRow = null
@@ -775,8 +845,7 @@ export default function PaymentActionModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 overflow-y-auto">
-      <div className="w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl border border-steel-200 my-8 animate-in fade-in zoom-in duration-150">
+    <Modal size="md" className="flex max-h-[92vh] flex-col overflow-hidden p-6 zoom-in">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-steel-200 pb-3">
           <div className="flex items-center gap-2.5">
@@ -816,7 +885,8 @@ export default function PaymentActionModal({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4 text-xs">
+        <form onSubmit={handleSubmit} className="mt-4 flex min-h-0 flex-1 flex-col text-xs">
+         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
           {/* กล่องสรุปยอดหนี้ */}
           <div className="grid grid-cols-3 gap-2 p-3 bg-steel-50 rounded-xl border border-steel-200 text-center">
             <div>
@@ -857,7 +927,7 @@ export default function PaymentActionModal({
               {showItemsList && (
                 <div className="max-h-44 overflow-y-auto divide-y divide-sky-100 dark:divide-sky-900/40 bg-white dark:bg-slate-900">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 dark:bg-slate-800 text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase sticky top-0">
+                    <thead className="erp-thead sticky top-0">
                       <tr>
                         <th className="py-1.5 px-3">#</th>
                         <th className="py-1.5 px-2">ชื่อวัสดุ / รายการสั่งซื้อ</th>
@@ -867,12 +937,13 @@ export default function PaymentActionModal({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {orderedItems.map((it, idx) => {
+                      {orderedItems.slice(itemsPage * ITEMS_PER_PAGE, (itemsPage + 1) * ITEMS_PER_PAGE).map((it, i) => {
+                        const idx = itemsPage * ITEMS_PER_PAGE + i
                         const qtyNum = Number(it.quantity || 1)
                         const priceNum = Number(it.unit_price ?? it.price ?? 0)
                         const totalLine = Number(it.total_amount) || (qtyNum * priceNum)
                         return (
-                          <tr key={it.id || idx} className="hover:bg-sky-50/30 dark:hover:bg-slate-800/40 transition">
+                          <tr key={it.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
                             <td className="py-2 px-3 text-slate-400 font-mono text-[11px]">{idx + 1}</td>
                             <td className="py-2 px-2 font-bold text-slate-900 dark:text-slate-100">
                               <div>{it.item_name}</div>
@@ -894,6 +965,13 @@ export default function PaymentActionModal({
                   </table>
                 </div>
               )}
+              {showItemsList && orderedItems.length > ITEMS_PER_PAGE && (
+                <div className="flex items-center justify-between border-t border-sky-100 bg-white px-3 py-1.5 text-[11px] text-slate-600">
+                  <button type="button" disabled={itemsPage === 0} onClick={() => setItemsPage((p) => p - 1)} className="font-semibold text-sky-800 disabled:opacity-30 cursor-pointer">‹ ก่อนหน้า</button>
+                  <span>หน้า {itemsPage + 1}/{Math.ceil(orderedItems.length / ITEMS_PER_PAGE)}</span>
+                  <button type="button" disabled={(itemsPage + 1) * ITEMS_PER_PAGE >= orderedItems.length} onClick={() => setItemsPage((p) => p + 1)} className="font-semibold text-sky-800 disabled:opacity-30 cursor-pointer">ถัดไป ›</button>
+                </div>
+              )}
             </div>
           )}
 
@@ -911,7 +989,7 @@ export default function PaymentActionModal({
                   รูปแบบการจ่ายเงิน (Payment Stage) *
                 </label>
                 {remainingAfter > 0.05 && numericPay > 0 && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-950">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-200/80 text-amber-950">
                     แบ่งจ่าย · จะเหลือค้าง {baht(remainingAfter)} บ.
                   </span>
                 )}
@@ -927,7 +1005,7 @@ export default function PaymentActionModal({
                   }}
                   className={`p-2 rounded-lg text-center transition border cursor-pointer ${
                     paymentStage === 'deposit'
-                      ? 'bg-amber-600 text-white border-amber-700 shadow-sm font-bold'
+                      ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-sm font-semibold'
                       : 'bg-white text-steel-700 border-amber-200 hover:bg-amber-100/50'
                   }`}
                 >
@@ -947,7 +1025,7 @@ export default function PaymentActionModal({
                   }}
                   className={`p-2 rounded-lg text-center transition border cursor-pointer ${
                     paymentStage === 'installment'
-                      ? 'bg-sky-700 text-white border-sky-800 shadow-sm font-bold'
+                      ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-sm font-semibold'
                       : 'bg-white text-steel-700 border-amber-200 hover:bg-amber-100/50'
                   }`}
                 >
@@ -962,7 +1040,7 @@ export default function PaymentActionModal({
                   onClick={() => handleSelectStage(Number(alreadyPaid) > 0 ? 'remaining' : 'full')}
                   className={`p-2 rounded-lg text-center transition border cursor-pointer ${
                     paymentStage === 'full' || paymentStage === 'remaining'
-                      ? 'bg-emerald-700 text-white border-emerald-800 shadow-sm font-bold'
+                      ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-sm font-semibold'
                       : 'bg-white text-steel-700 border-amber-200 hover:bg-amber-100/50'
                   }`}
                 >
@@ -985,9 +1063,9 @@ export default function PaymentActionModal({
                       <button
                         type="button"
                         onClick={() => setDepositInputMode('percent')}
-                        className={`px-2.5 py-1 rounded-md font-bold transition cursor-pointer ${
+                        className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
                           depositInputMode === 'percent'
-                            ? 'bg-amber-600 text-white shadow-2xs'
+                            ? 'bg-[var(--primary)] text-white shadow-2xs'
                             : 'text-amber-900 hover:bg-amber-100'
                         }`}
                       >
@@ -996,9 +1074,9 @@ export default function PaymentActionModal({
                       <button
                         type="button"
                         onClick={() => setDepositInputMode('baht')}
-                        className={`px-2.5 py-1 rounded-md font-bold transition cursor-pointer ${
+                        className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
                           depositInputMode === 'baht'
-                            ? 'bg-amber-600 text-white shadow-2xs'
+                            ? 'bg-[var(--primary)] text-white shadow-2xs'
                             : 'text-amber-900 hover:bg-amber-100'
                         }`}
                       >
@@ -1033,9 +1111,9 @@ export default function PaymentActionModal({
                               key={p}
                               type="button"
                               onClick={() => handleQuickPercent(p)}
-                              className={`px-2.5 py-1 rounded-md text-[11px] font-bold border transition cursor-pointer ${
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
                                 Number(depositPercent) === p
-                                  ? 'bg-amber-700 text-white border-amber-800 shadow-2xs'
+                                  ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-2xs'
                                   : 'bg-white text-amber-900 border-amber-200 hover:bg-amber-100'
                               }`}
                             >
@@ -1075,7 +1153,7 @@ export default function PaymentActionModal({
                   </div>
                   <div className="text-[11px] text-amber-900 bg-amber-200/50 p-2 rounded-lg flex items-center gap-1.5">
                     <ArrowRight className="h-3.5 w-3.5 text-amber-700 shrink-0" />
-                    <span><b>ส่งไปยังระบบบัญชี:</b> ลงบัญชีเดบิต Dr. 1170-01 (เงินมัดจำจ่ายล่วงหน้า) เพื่อรอเคลียร์ล้างยอดเมื่อรับของ/ได้รับใบแจ้งหนี้</span>
+                    <span><b>ส่งไปยังระบบบัญชี:</b> ลงบัญชีเดบิต Dr. {codes.advance_deposit} (เงินมัดจำจ่ายล่วงหน้า) เพื่อรอเคลียร์ล้างยอดเมื่อรับของ/ได้รับใบแจ้งหนี้</span>
                   </div>
                 </div>
               )}
@@ -1088,7 +1166,7 @@ export default function PaymentActionModal({
                       <DollarSign className="h-4 w-4 text-sky-700" />
                       <span>สรุปยอดชำระ & วงเงินทางบัญชี</span>
                     </div>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 font-bold border border-sky-300">
+                    <span className="text-[10px] px-2 py-0.5 rounded-md bg-sky-100 text-sky-800 font-bold border border-sky-300">
                       {remainingAfter <= 0.05 ? 'จ่ายเต็มจำนวน / ปิดยอด' : 'แบ่งจ่ายตามงวด'}
                     </span>
                   </div>
@@ -1106,7 +1184,9 @@ export default function PaymentActionModal({
                   </div>
                   <div className="text-[11px] text-sky-900 bg-sky-100/60 p-2 rounded-lg flex items-center gap-1.5">
                     <ArrowRight className="h-3.5 w-3.5 text-sky-700 shrink-0" />
-                    <span><b>ส่งไปยังระบบบัญชี:</b> ลงบัญชีเดบิต Dr. 2110-01 (ตัดยอดเจ้าหนี้การค้า) {accountingPlan.depositToClear > 0 ? `+ ล้างมัดจำ ${baht(accountingPlan.depositToClear)} บ.` : ''}</span>
+                    <span><b>ส่งไปยังระบบบัญชี:</b> ลงบัญชีเดบิต Dr. {accountingPlan.isPreReceiptDeposit
+                      ? `${codes.advance_deposit} (เงินมัดจำจ่ายล่วงหน้า ยังไม่ได้รับของ)`
+                      : `${codes.ap_trade} (ตัดยอดเจ้าหนี้การค้า)`} {accountingPlan.depositToClear > 0 ? `+ ล้างมัดจำ ${baht(accountingPlan.depositToClear)} บ.` : ''}</span>
                   </div>
                 </div>
               )}
@@ -1126,7 +1206,7 @@ export default function PaymentActionModal({
                   <button
                     type="button"
                     onClick={() => setIsEditingVendorBank(!isEditingVendorBank)}
-                    className="text-[10px] font-bold text-sky-700 hover:text-sky-900 underline cursor-pointer"
+                    className="text-[10px] font-semibold text-sky-700 hover:text-sky-900 underline cursor-pointer"
                   >
                     {isEditingVendorBank ? 'บันทึก/ซ่อนฟอร์ม' : 'แก้ไขข้อมูลบัญชีคู่ค้า'}
                   </button>
@@ -1220,7 +1300,7 @@ export default function PaymentActionModal({
                   onClick={() => setPaymentMethod(m.id)}
                   className={`p-2.5 rounded-lg text-left transition border cursor-pointer ${
                     paymentMethod === m.id
-                      ? 'bg-sky-700 text-white border-sky-800 shadow-sm'
+                      ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-sm'
                       : 'bg-white text-steel-700 border-steel-200 hover:bg-steel-50'
                   }`}
                 >
@@ -1308,7 +1388,7 @@ export default function PaymentActionModal({
                       <button
                         type="button"
                         onClick={() => setPayAmount(String(outstanding))}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px] transition cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-[10px] transition cursor-pointer"
                       >
                         <span>ปรับเป็นยอด {baht(outstanding)} บาท พอดี</span>
                       </button>
@@ -1371,7 +1451,7 @@ export default function PaymentActionModal({
                     <button
                       type="button"
                       onClick={() => setAttachedFile(null)}
-                      className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                      className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
                       title="ลบไฟล์แนบ"
                     >
                       <X className="h-4 w-4" />
@@ -1505,7 +1585,7 @@ export default function PaymentActionModal({
                       <button
                         type="button"
                         onClick={() => setPayAmount(String(outstanding))}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px] transition cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-[10px] transition cursor-pointer"
                       >
                         <span>ปรับเป็นยอด {baht(outstanding)} บาท พอดี</span>
                       </button>
@@ -1548,7 +1628,7 @@ export default function PaymentActionModal({
                     <button
                       type="button"
                       onClick={() => setAttachedFile(null)}
-                      className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                      className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
                       title="ลบไฟล์แนบ"
                     >
                       <X className="h-4 w-4" />
@@ -1650,7 +1730,7 @@ export default function PaymentActionModal({
                       <button
                         type="button"
                         onClick={() => setPayAmount(String(outstanding))}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px] transition cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-[10px] transition cursor-pointer"
                       >
                         <span>ปรับเป็นยอด {baht(outstanding)} บาท พอดี</span>
                       </button>
@@ -1693,7 +1773,7 @@ export default function PaymentActionModal({
                     <button
                       type="button"
                       onClick={() => setAttachedFile(null)}
-                      className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                      className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
                       title="ลบไฟล์แนบ"
                     >
                       <X className="h-4 w-4" />
@@ -1736,10 +1816,10 @@ export default function PaymentActionModal({
                   }`}
                 >
                   {accountingPlan.isPreReceiptDeposit
-                    ? `ยังไม่ได้รับของ (RI) → Dr. ${ADVANCE_DEPOSIT_ACCOUNT_CODE} เงินมัดจำจ่ายล่วงหน้า`
+                    ? `ยังไม่ได้รับของ (RI) → Dr. ${codes.advance_deposit} เงินมัดจำจ่ายล่วงหน้า`
                     : accountingPlan.depositToClear > 0
-                    ? `รับของแล้ว → Dr. 2110-01 เจ้าหนี้ + ล้างมัดจำ ${baht(accountingPlan.depositToClear)} บ.`
-                    : 'รับของแล้ว → Dr. 2110-01 ตัดยอดเจ้าหนี้การค้า'}
+                    ? `รับของแล้ว → Dr. ${codes.ap_trade} เจ้าหนี้ + ล้างมัดจำ ${baht(accountingPlan.depositToClear)} บ.`
+                    : `รับของแล้ว → Dr. ${codes.ap_trade} ตัดยอดเจ้าหนี้การค้า`}
                 </span>
               </div>
 
@@ -1818,15 +1898,16 @@ export default function PaymentActionModal({
               <button
                 type="button"
                 onClick={() => setPayAmount(String(outstanding))}
-                className="shrink-0 px-2.5 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white font-bold text-[11px] transition cursor-pointer"
+                className="shrink-0 px-2.5 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white font-semibold text-[11px] transition cursor-pointer"
               >
                 ปรับยอดพอดี
               </button>
             </div>
           )}
 
-          {/* Actions */}
-          <div className="flex items-center justify-end gap-2 border-t border-steel-200 pt-3">
+         </div>
+          {/* Actions (ตรึงไว้ล่าง popup เสมอ) */}
+          <div className="mt-3 flex shrink-0 items-center justify-end gap-2 border-t border-steel-200 pt-3">
             <button
               type="button"
               onClick={onClose}
@@ -1838,10 +1919,10 @@ export default function PaymentActionModal({
             <button
               type="submit"
               disabled={saving || isAlreadyFullyPaid || isOverpaid || numericPay <= 0}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-5 py-2 font-bold text-white shadow transition ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-5 py-2 font-semibold text-white shadow transition ${
                 isAlreadyFullyPaid || isOverpaid || numericPay <= 0
                   ? 'bg-steel-400 cursor-not-allowed opacity-60'
-                  : 'bg-sky-700 hover:bg-sky-800'
+                  : 'bg-[var(--primary)] hover:bg-[var(--primary-hover)]'
               }`}
             >
               <span>{isAlreadyFullyPaid ? '' : type === 'receive' ? '' : ''}</span>
@@ -1857,7 +1938,47 @@ export default function PaymentActionModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
+  )
+}
+
+/** Non-legacy BL receipts go through INV (CreateTaxReceiptModal); legacy and all other docs keep the old path. */
+export default function PaymentActionModal(props) {
+  const { isOpen, type, docType, docId, onClose, onSuccess } = props
+  const [billing, setBilling] = useState(null)
+  const [checked, setChecked] = useState(false)
+  const viaInv = isOpen && type === 'receive' && docType === 'INV' && Boolean(docId)
+
+  useEffect(() => {
+    if (!viaInv) return
+    let active = true
+    setChecked(false)
+    supabase
+      .from('sales_invoices')
+      .select('*')
+      .eq('id', docId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!active) return
+        setBilling(data && data.is_legacy === false ? data : null)
+        setChecked(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [viaInv, docId])
+
+  if (!viaInv) return <PaymentActionModalInner {...props} />
+  if (!checked) return null
+  if (!billing) return <PaymentActionModalInner {...props} />
+  return (
+    <CreateTaxReceiptModal
+      billing={billing}
+      onClose={onClose}
+      onCreated={() => {
+        onSuccess?.()
+        onClose?.()
+      }}
+    />
   )
 }

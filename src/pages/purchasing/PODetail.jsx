@@ -1,8 +1,11 @@
+import { toast } from '../../lib/toast'
+import { confirmDialog, confirmDanger } from '../../lib/confirmDialog'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
-import { PO_STATUS, canCreatePurchasing, canReceiveGoods } from '../../lib/purchasing'
+import { PO_STATUS } from '../../lib/purchasing'
+import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
 import { computePoTotals } from '../../lib/tax'
 import { buildReceivePayloadItems } from '../../lib/goodsReceiptUtils'
@@ -11,6 +14,7 @@ import {
   buildIssuedQtyByItemId,
   executeQuotationDirectStockIssue,
 } from '../../lib/quotationStockCheck'
+import { fetchPoExpense } from '../../lib/expensesApi'
 import { fetchQuotationLinkedDocs } from '../../lib/salesBilling'
 import StatusBadge from '../../components/common/StatusBadge'
 import AuditPanel from './AuditPanel'
@@ -18,7 +22,8 @@ import ItemProjectUsageModal from '../../components/ItemProjectUsageModal'
 import PODocumentModal from '../../components/reports/PODocumentModal'
 import EnvelopePrintModal from '../../components/reports/EnvelopePrintModal'
 import POShareModal from '../../components/purchasing/POShareModal'
-import ProcurementWorkflowStepper from '../../components/purchasing/ProcurementWorkflowStepper'
+import PurchasingDocumentChain, { ApLink } from '../../components/purchasing/PurchasingDocumentChain'
+import { computeProcurementFlow } from '../../lib/purchasingFlow'
 import { PAYMENT_TYPES } from './POForm'
 import { getPoDueStatus, formatThaiDate } from '../../lib/poDueStatus'
 import {
@@ -64,6 +69,7 @@ import {
 } from 'lucide-react'
 import { uploadQuotationFile, openFile } from '../../lib/files'
 import R2Image from '../../components/R2Image'
+import Modal from '../../components/common/Modal'
 
 // ฟังก์ชันระบุหมวดหมู่วัสดุและสีสันสไตล์ไทวัสดุ & วิศวกรรมโซลาร์เซลล์
 function getMaterialCategory(itemName = '') {
@@ -126,6 +132,11 @@ export default function PODetail() {
   const tabsSectionRef = useRef(null)
 
   const [po, setPo] = useState(null)
+  const [poExpense, setPoExpense] = useState(null)
+  useEffect(() => {
+    if (!po?.id) return
+    fetchPoExpense(po.id).then(setPoExpense).catch(() => setPoExpense(null))
+  }, [po?.id])
   const originQuotationId = searchParams.get('from_qt') || location.state?.fromQuotationId || po?.quotation_id
   const originQuotationNo = searchParams.get('from_qt_no') || location.state?.fromQuotationNo || po?.sales_quotation_no
   const [autoDeliverToQuotation, setAutoDeliverToQuotation] = useState(true)
@@ -151,7 +162,7 @@ export default function PODetail() {
     try {
       const upUrl = await uploadQuotationFile(file)
       if (upUrl) {
-        await supabase.from('purchase_orders').update({ quotation_url: upUrl }).eq('id', po.id)
+        await supabase.from('purchase_orders').update({ quotation_url: upUrl }).eq('id', po.id).throwOnError()
         setPo((prev) => ({ ...prev, quotation_url: upUrl }))
       }
     } catch (err) {
@@ -195,27 +206,21 @@ export default function PODetail() {
         supabase.from('goods_receipts').select('id, grn_no, received_date').eq('po_id', id).order('received_date', { ascending: false }),
       ])
 
+      let poData = a.data
       if (a.error) {
         console.warn('Load purchase_orders warning:', a.error)
         // Fallback: ดึงเฉพาะข้อมูลหลักของ purchase_orders หาก foreign table ติดปัญหา
         const fbRes = await supabase.from('purchase_orders').select('*').eq('id', id).single()
         if (fbRes.error) return setError('ไม่พบใบสั่งซื้อ')
-        setPo(fbRes.data)
-      } else {
-        setPo(a.data)
+        poData = fbRes.data
       }
-      const poData = a.data || (await supabase.from('purchase_orders').select('*').eq('id', id).single()).data
 
-      if (poData?.pr_id) {
-        const { data: prRow } = await supabase
-          .from('purchase_requisitions')
-          .select('*')
-          .eq('id', poData.pr_id)
-          .single()
-        setPr(prRow || null)
-      } else {
-        setPr(null)
-      }
+      const prRow = poData?.pr_id
+        ? (await supabase.from('purchase_requisitions').select('*').eq('id', poData.pr_id).single()).data
+        : null
+      // ตั้ง po กับ pr พร้อมกัน ผังเอกสารจะได้โหลดรอบเดียว
+      setPo(poData)
+      setPr(prRow || null)
 
       const rawItems = b.data ?? []
       const computedItems = rawItems.map((it) => {
@@ -253,14 +258,14 @@ export default function PODetail() {
 
   async function receive() {
     if (isFullyReceived) {
-      alert('ใบสั่งซื้อนี้ตรวจรับสินค้าครบถ้วน 100% แล้ว ไม่สามารถรับเพิ่มได้')
+      toast('ใบสั่งซื้อนี้ตรวจรับสินค้าครบถ้วน 100% แล้ว ไม่สามารถรับเพิ่มได้')
       return
     }
     const willAutoDeliver = Boolean(autoDeliverToQuotation && originQuotationId)
     const confirmMsg = willAutoDeliver
       ? `ยืนยันรับของเข้าสโตร์หลัก และเบิกจ่ายส่งมอบลูกค้าตาม ${originQuotationNo || 'ใบเสนอราคา'} ทันที?`
       : 'ยืนยันรับของเข้าสโตร์หลัก? ระบบจะอัปเดตสต็อกและลงบัญชีอัตโนมัติ'
-    if (!confirm(confirmMsg)) return
+    if (!await confirmDialog(confirmMsg)) return
 
     setBusy(true); setError(''); setDone('')
 
@@ -277,7 +282,7 @@ export default function PODetail() {
     }
 
     try {
-      await executePoGoodsReceipt({
+      const grRes = await executePoGoodsReceipt({
         po,
         poItems: items,
         receiveItems,
@@ -290,7 +295,7 @@ export default function PODetail() {
           const [qtRes, qiRes, invRes] = await Promise.all([
             supabase.from('quotations').select('*').eq('id', originQuotationId).single(),
             supabase.from('quotation_items').select('*').eq('quotation_id', originQuotationId),
-            supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost'),
+            fetchAll(() => supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost')),
           ])
           if (qtRes.data && qiRes.data) {
             const linked = await fetchQuotationLinkedDocs(qtRes.data)
@@ -311,7 +316,11 @@ export default function PODetail() {
         }
       }
 
-      setDone(`บันทึกรับของเข้าสโตร์ ลงบัญชี GL/AP เรียบร้อยแล้ว${deliverMsg}`)
+      setDone(
+        grRes?.accountingError
+          ? `รับของเข้าสโตร์แล้ว แต่ลงบัญชี GL/AP ไม่สำเร็จ: ${grRes.accountingError} — อย่ารับของซ้ำ ให้ตรวจสอบบัญชีของ GRN นี้${deliverMsg}`
+          : `บันทึกรับของเข้าสโตร์ ลงบัญชี GL/AP เรียบร้อยแล้ว${deliverMsg}`
+      )
       load()
     } catch (err) {
       console.error('PO goods receipt failed:', err)
@@ -328,7 +337,7 @@ export default function PODetail() {
 
   async function handleConfirmCancelPo() {
     if (!cancelReason || !cancelReason.trim()) {
-      alert('กรุณาระบุเหตุผลในการยกเลิกใบสั่งซื้อ')
+      toast('กรุณาระบุเหตุผลในการยกเลิกใบสั่งซื้อ')
       return
     }
     setCancelling(true)
@@ -357,7 +366,7 @@ export default function PODetail() {
           await supabase.from('purchase_requisitions').update({
             status: 'approved',
             updated_at: new Date().toISOString(),
-          }).eq('id', po.pr_id)
+          }).eq('id', po.pr_id).throwOnError()
         }
       }
 
@@ -373,7 +382,7 @@ export default function PODetail() {
   }
 
   async function removePo() {
-    if (!confirm('ลบใบสั่งซื้อนี้? (ประวัติการลบจะถูกเก็บไว้)')) return
+    if (!await confirmDanger('ลบใบสั่งซื้อนี้? (ประวัติการลบจะถูกเก็บไว้)')) return
     const { error } = await supabase.rpc('delete_purchase_order', { p_po_id: id, p_reason: null })
     if (error) return setError(error.message)
     navigate('/purchasing?tab=po')
@@ -389,8 +398,8 @@ export default function PODetail() {
   const grandTotalVal = poTotals.netPayable
 
   const isFullyReceived = po.status === 'received' || (items.length > 0 && items.every((i) => Number(i.qty_received) >= Number(i.quantity)))
-  const canEdit = canCreatePurchasing(profile.role) && po.status !== 'cancelled' && po.status !== 'received'
-  const canReceive = canReceiveGoods(profile.role) && ['open', 'partial'].includes(po.status) && !isFullyReceived
+  const canEdit = can(profile.role, 'purchasing') && po.status !== 'cancelled' && po.status !== 'received'
+  const canReceive = can(profile.role, 'purchasing') && ['open', 'partial'].includes(po.status) && !isFullyReceived
   const anyQty = items.some((i) => Number(qty[i.id]) > 0)
 
   const dueStatus = getPoDueStatus(po)
@@ -399,7 +408,7 @@ export default function PODetail() {
   const projectDisplayName = po.custom_project_name || (po.projects ? `[${po.projects.project_code}] ${po.projects.project_name}` : 'ของกลางบริษัท / คลังพัสดุ')
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0B0F19] pb-20 pt-2 font-sans space-y-5">
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 pb-20 pt-2 font-sans space-y-5">
       <div className="max-w-6xl mx-auto px-4 space-y-5">
 
         {/* 0. แถบนำทางด้านบนและปุ่มสลับมุมมอง (Breadcrumb & View Mode Switcher) */}
@@ -419,7 +428,7 @@ export default function PODetail() {
             <button
               type="button"
               onClick={() => setViewStyle('portal')}
-              className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer ${
+              className={`px-3 py-1 rounded-lg font-semibold transition cursor-pointer ${
                 viewStyle === 'portal'
                   ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -430,7 +439,7 @@ export default function PODetail() {
             <button
               type="button"
               onClick={() => setViewStyle('paper')}
-              className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer ${
+              className={`px-3 py-1 rounded-lg font-semibold transition cursor-pointer ${
                 viewStyle === 'paper'
                   ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -459,7 +468,7 @@ export default function PODetail() {
                   <StatusBadge status={po.status} />
 
                   {po.status !== 'cancelled' && isFullyReceived && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-medium rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-medium rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap">
                       <CheckCircle2 className="h-3 w-3" />
                       <span>รับของครบ 100%</span>
                     </span>
@@ -516,17 +525,26 @@ export default function PODetail() {
                 <button
                   type="button"
                   onClick={scrollToReceive}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white h-9 px-3.5 text-xs font-semibold shadow-2xs transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white h-9 px-3.5 text-xs font-semibold shadow-2xs transition cursor-pointer"
                 >
                   <PackageCheck className="h-3.5 w-3.5" />
                   <span>ตรวจรับของ (ออก RI)</span>
                 </button>
               )}
 
+              {(poExpense || can(profile?.role, 'expenses')) && (
+                <Link
+                  to={poExpense ? `/accounting/expenses/${poExpense.id}` : `/accounting/expenses/new?po=${po.id}`}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 h-9 px-3.5 text-xs font-medium text-slate-700 dark:text-slate-200 transition shadow-2xs"
+                >
+                  <span>{poExpense ? `ดูค่าใช้จ่าย ${poExpense.expense_no}` : 'สร้างรายการค่าใช้จ่าย'}</span>
+                </Link>
+              )}
+
               <button
                 type="button"
                 onClick={() => setShowPoPdf(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 h-9 px-3.5 text-xs font-medium shadow-2xs transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 h-9 px-3.5 text-xs font-medium shadow-2xs transition cursor-pointer"
                 title="พิมพ์ใบสั่งซื้อ (PO) ขนาด A4 หรือบันทึก PDF"
               >
                 <Printer className="h-3.5 w-3.5" />
@@ -548,7 +566,7 @@ export default function PODetail() {
                 <button
                   type="button"
                   onClick={() => setShowMoreActions(!showMoreActions)}
-                  className={`inline-flex items-center justify-center rounded-xl border h-9 w-9 text-xs transition cursor-pointer shadow-2xs ${
+                  className={`inline-flex items-center justify-center rounded-lg border h-9 w-9 text-xs transition cursor-pointer shadow-2xs ${
                     showMoreActions
                       ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
                       : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300'
@@ -613,7 +631,7 @@ export default function PODetail() {
                         <span>{viewStyle === 'portal' ? 'สลับเป็นแบบฟอร์ม A4' : 'สลับเป็นมุมมองระบบ'}</span>
                       </button>
 
-                      {canCreatePurchasing(profile.role) && !isFullyReceived && po.status !== 'cancelled' && (
+                      {can(profile.role, 'purchasing') && !isFullyReceived && po.status !== 'cancelled' && (
                         <>
                           <div className="my-1 border-t border-slate-100 dark:border-slate-700" />
                           <button
@@ -630,7 +648,7 @@ export default function PODetail() {
                         </>
                       )}
 
-                      {canCreatePurchasing(profile.role) && !isFullyReceived && (
+                      {can(profile.role, 'purchasing') && !isFullyReceived && (
                         <button
                           type="button"
                           onClick={() => {
@@ -722,18 +740,40 @@ export default function PODetail() {
         {/* ============================================================== */}
         {viewStyle === 'portal' && (
           <div className="space-y-5">
-            {/* 2. ผังลำดับขั้นตอนการทำงานจัดซื้อ 4 ขั้นตอน */}
-            <ProcurementWorkflowStepper
-              mode="po"
+            {/* 2. ผังลำดับขั้นตอนการทำงาน (ใช้ร่วมกับหน้าใบเสนอราคา) */}
+            <PurchasingDocumentChain
               pr={pr}
               po={po}
-              items={items}
-              grns={grns}
-              canReceive={canReceive}
-              onPrintPdf={() => setShowPoPdf(true)}
-              onScrollToReceive={scrollToReceive}
-              onOpenGrnTab={() => jumpToTab('receiving')}
-              onOpenAuditTab={() => jumpToTab('audit')}
+              statusText={computeProcurementFlow({ mode: 'po', pr, po, items, grns }).statusBadgeText}
+              refreshKey={`${po.status}|${items.reduce((s, i) => s + Number(i.qty_received || 0), 0)}`}
+              actions={{
+                po: (
+                  <button type="button" onClick={() => setShowPoPdf(true)} className="text-emerald-800 dark:text-emerald-300 hover:underline font-bold flex items-center gap-1 cursor-pointer">
+                    <Printer className="h-3 w-3" />
+                    <span>พิมพ์ใบสั่งซื้อ (PDF)</span>
+                  </button>
+                ),
+                receive: (
+                  <>
+                    {canReceive ? (
+                      <button type="button" onClick={scrollToReceive} className="text-sky-700 dark:text-sky-300 hover:underline font-bold flex items-center gap-1 cursor-pointer">
+                        <PackageCheck className="h-3 w-3" />
+                        <span>ตรวจรับสินค้า (ออก RI)</span>
+                      </button>
+                    ) : grns.length > 0 ? (
+                      <button type="button" onClick={() => jumpToTab('receiving')} className="text-emerald-700 dark:text-emerald-400 hover:underline font-bold flex items-center gap-1 cursor-pointer">
+                        <History className="h-3 w-3" />
+                        <span>ประวัติใบรับของ ({grns.length})</span>
+                      </button>
+                    ) : null}
+                    <button type="button" onClick={() => jumpToTab('audit')} className="text-sky-700 dark:text-sky-400 hover:underline font-bold flex items-center gap-1 cursor-pointer">
+                      <ShieldCheck className="h-3 w-3" />
+                      <span>ประวัติ & Audit</span>
+                    </button>
+                    <ApLink />
+                  </>
+                ),
+              }}
             />
 
             {/* 3. Bento Grid: 4 Interactive Feature Cards */}
@@ -782,7 +822,7 @@ export default function PODetail() {
                     </span>
                     <span className="font-bold text-xs text-slate-800 dark:text-slate-200">หน้างาน / โครงการ</span>
                   </div>
-                  <span className="text-[10px] font-bold text-sky-800 dark:text-sky-300 bg-sky-50 dark:bg-sky-950 px-2 py-0.5 rounded-full border border-sky-200 dark:border-sky-800">
+                  <span className="text-[10px] font-bold text-sky-800 dark:text-sky-300 bg-sky-50 dark:bg-sky-950 px-2 py-0.5 rounded-md border border-sky-200 dark:border-sky-800">
                     SITE
                   </span>
                 </div>
@@ -814,13 +854,13 @@ export default function PODetail() {
                     </span>
                     <span className="font-bold text-xs text-slate-800 dark:text-slate-200">การเงิน & ภาษี</span>
                   </div>
-                  <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
+                  <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950 px-2 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-800">
                     FINANCE
                   </span>
                 </div>
                 <div>
                   <div className="text-[11px] text-slate-400">ใบกำกับภาษีผู้ขาย:</div>
-                  <div className="font-mono font-bold text-xs text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950 px-2 py-0.5 rounded inline-block mt-0.5 border border-emerald-200 dark:border-emerald-800">
+                  <div className="font-mono font-semibold text-xs text-emerald-800 dark:text-emerald-300 mt-0.5">
                     {po.vendor_tax_invoice_no || 'ยังไม่ระบุ'}
                   </div>
                 </div>
@@ -845,7 +885,7 @@ export default function PODetail() {
                     </span>
                     <span className="font-bold text-xs text-slate-800 dark:text-slate-200">กำหนดส่ง & รับของ</span>
                   </div>
-                  <span className="text-[10px] font-bold text-purple-800 dark:text-purple-300 bg-purple-50 dark:bg-purple-950 px-2 py-0.5 rounded-full border border-purple-200 dark:border-purple-800">
+                  <span className="text-[10px] font-bold text-purple-800 dark:text-purple-300 bg-purple-50 dark:bg-purple-950 px-2 py-0.5 rounded-md border border-purple-200 dark:border-purple-800">
                     LOGISTICS
                   </span>
                 </div>
@@ -884,7 +924,7 @@ export default function PODetail() {
                         เอกสารใบเสนอราคาจากผู้ขาย (Vendor Quotation)
                       </h3>
                       {po.quotation_no && (
-                        <span className="font-mono text-xs font-bold text-sky-800 dark:text-sky-300 bg-sky-100 dark:bg-sky-950 px-2 py-0.5 rounded-md border border-sky-300 dark:border-sky-800">
+                        <span className="font-mono text-xs font-semibold text-sky-800 dark:text-sky-300">
                           {po.quotation_no}
                         </span>
                       )}
@@ -960,7 +1000,7 @@ export default function PODetail() {
                         <button
                           type="button"
                           onClick={() => openFile(po.quotation_url)}
-                          className="text-xs font-bold text-sky-700 dark:text-sky-400 hover:underline flex items-center gap-1 cursor-pointer"
+                          className="text-xs font-semibold text-sky-700 dark:text-sky-400 hover:underline flex items-center gap-1 cursor-pointer"
                         >
                           <Eye className="h-3.5 w-3.5" />
                           <span>เปิดดูเอกสาร / รูปขนาดเต็ม ↗</span>
@@ -998,7 +1038,7 @@ export default function PODetail() {
                   <button
                     type="button"
                     onClick={() => setItemsLayout('cards')}
-                    className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${itemsLayout === 'cards'
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${itemsLayout === 'cards'
                       ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                       }`}
@@ -1009,7 +1049,7 @@ export default function PODetail() {
                   <button
                     type="button"
                     onClick={() => setItemsLayout('table')}
-                    className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${itemsLayout === 'table'
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${itemsLayout === 'table'
                       ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                       }`}
@@ -1062,7 +1102,7 @@ export default function PODetail() {
                           <button
                             type="button"
                             onClick={() => setSelectedUsageItem({ item_name: i.item_name })}
-                            className="text-[11px] font-bold text-sky-700 hover:text-sky-900 hover:underline flex items-center gap-1 cursor-pointer"
+                            className="text-[11px] font-semibold text-sky-700 hover:text-sky-900 hover:underline flex items-center gap-1 cursor-pointer"
                           >
                             <span>ดูประวัติโครงการที่เคยใช้</span>
                           </button>
@@ -1131,8 +1171,8 @@ export default function PODetail() {
               {itemsLayout === 'table' && (
                 <div className="overflow-x-auto rounded-2xl border border-slate-200">
                   <table className="w-full text-xs sm:text-sm">
-                    <thead>
-                      <tr className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200 text-left">
+                    <thead className="erp-thead">
+                      <tr className="text-left">
                         <th className="py-3 px-3 text-center w-12">#</th>
                         <th className="py-3 px-3">รายการวัสดุ / พัสดุ</th>
                         <th className="py-3 px-3 text-right">จำนวนสั่ง</th>
@@ -1230,7 +1270,7 @@ export default function PODetail() {
                       </p>
                     </div>
                     <button
-                      className="btn-primary !bg-sky-700 hover:!bg-sky-800 shadow-sm font-bold text-xs !py-2.5 !px-5 cursor-pointer"
+                      className="btn-primary !bg-sky-700 hover:!bg-sky-800 shadow-sm font-semibold text-xs !py-2.5 !px-5 cursor-pointer"
                       onClick={receive}
                       disabled={busy || !anyQty}
                     >
@@ -1261,8 +1301,8 @@ export default function PODetail() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('items')}
-                  className={`px-4 py-2 font-bold rounded-xl transition cursor-pointer flex items-center gap-2 whitespace-nowrap ${activeTab === 'items'
-                    ? 'bg-slate-900 dark:bg-amber-500 text-white dark:text-slate-950 shadow-xs'
+                  className={`px-4 py-2 font-semibold rounded-lg transition cursor-pointer flex items-center gap-2 whitespace-nowrap ${activeTab === 'items'
+                    ? 'bg-[var(--primary)]  text-white dark:text-slate-950 shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
                     }`}
                 >
@@ -1273,8 +1313,8 @@ export default function PODetail() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('receiving')}
-                  className={`px-4 py-2 font-bold rounded-xl transition cursor-pointer flex items-center gap-2 whitespace-nowrap ${activeTab === 'receiving'
-                    ? 'bg-slate-900 dark:bg-amber-500 text-white dark:text-slate-950 shadow-xs'
+                  className={`px-4 py-2 font-semibold rounded-lg transition cursor-pointer flex items-center gap-2 whitespace-nowrap ${activeTab === 'receiving'
+                    ? 'bg-[var(--primary)]  text-white dark:text-slate-950 shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
                     }`}
                 >
@@ -1285,8 +1325,8 @@ export default function PODetail() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('lifecycle')}
-                  className={`px-4 py-2 font-bold rounded-xl transition cursor-pointer flex items-center gap-2 whitespace-nowrap ${activeTab === 'lifecycle'
-                    ? 'bg-slate-900 dark:bg-amber-500 text-white dark:text-slate-950 shadow-xs'
+                  className={`px-4 py-2 font-semibold rounded-lg transition cursor-pointer flex items-center gap-2 whitespace-nowrap ${activeTab === 'lifecycle'
+                    ? 'bg-[var(--primary)]  text-white dark:text-slate-950 shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
                     }`}
                 >
@@ -1297,8 +1337,8 @@ export default function PODetail() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('audit')}
-                  className={`px-4 py-2 font-bold rounded-xl transition cursor-pointer flex items-center gap-2 whitespace-nowrap ${activeTab === 'audit'
-                    ? 'bg-slate-900 dark:bg-amber-500 text-white dark:text-slate-950 shadow-xs'
+                  className={`px-4 py-2 font-semibold rounded-lg transition cursor-pointer flex items-center gap-2 whitespace-nowrap ${activeTab === 'audit'
+                    ? 'bg-[var(--primary)]  text-white dark:text-slate-950 shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
                     }`}
                 >
@@ -1383,7 +1423,7 @@ export default function PODetail() {
                           <span className="text-slate-600">วันที่รับเข้าสโตร์: <b>{g.received_date}</b></span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-lg text-xs font-bold border border-emerald-300">
+                          <span className="text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-md text-xs font-bold border border-emerald-300">
                             ลงบัญชีสมุดรายวันแล้ว
                           </span>
                           <Link to="/store?tab=receipts" className="text-sky-700 hover:underline font-semibold">
@@ -1617,8 +1657,7 @@ export default function PODetail() {
 
         {/* Modal ยืนยันยกเลิกใบสั่งซื้อ (Cancel PO Modal) */}
         {showCancelModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-            <div className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+          <Modal size="sm" className="relative p-6 space-y-4">
               <div className="flex items-center gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
                 <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-400 font-bold shrink-0">
                   <AlertTriangle className="h-5 w-5" />
@@ -1682,7 +1721,7 @@ export default function PODetail() {
                     setCancelReason('')
                   }}
                   disabled={cancelling}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                  className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                 >
                   ปิด / ย้อนกลับ
                 </button>
@@ -1690,25 +1729,17 @@ export default function PODetail() {
                   type="button"
                   onClick={handleConfirmCancelPo}
                   disabled={cancelling || !cancelReason.trim()}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                  className="px-4 py-2 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
                 >
                   <span>{cancelling ? 'กำลังดำเนินการ...' : 'ยืนยันยกเลิกใบสั่งซื้อ'}</span>
                 </button>
               </div>
-            </div>
-          </div>
+          </Modal>
         )}
 
         {/* Modal: ขยายดูรูปใบเสนอราคาขนาดเต็ม (Quotation Lightbox Preview) */}
         {previewQuotationModal && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-4 animate-in fade-in duration-150"
-            onClick={() => setPreviewQuotationModal(null)}
-          >
-            <div
-              className="relative max-w-4xl max-h-[90vh] bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-2xl overflow-hidden flex flex-col space-y-3"
-              onClick={(e) => e.stopPropagation()}
-            >
+          <Modal onClose={() => setPreviewQuotationModal(null)} size="lg" dismissOnBackdrop className="relative max-h-[90vh] p-4 overflow-hidden flex flex-col space-y-3">
               <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
                 <div className="flex items-center gap-2">
                   <span className="text-base"></span>
@@ -1720,7 +1751,7 @@ export default function PODetail() {
                   <button
                     type="button"
                     onClick={() => openFile(previewQuotationModal)}
-                    className="rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1 cursor-pointer"
+                    className="rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1 cursor-pointer"
                   >
                     <ExternalLink className="h-3 w-3" />
                     <span>เปิดภาพต้นฉบับ</span>
@@ -1742,8 +1773,7 @@ export default function PODetail() {
                   className="max-h-full max-w-full object-contain rounded-lg shadow-md"
                 />
               </div>
-            </div>
-          </div>
+          </Modal>
         )}
 
       </div>

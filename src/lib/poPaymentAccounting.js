@@ -1,8 +1,23 @@
 import { ensureContactIdForEntity } from './contactsSync.js'
 import { inferPoTaxType, computePoTotals, round2 } from './tax.js'
+import { computeApBalance } from './goodsReceiptUtils.js'
 import { supabase as defaultSupabase } from './supabase.js'
 
 export const ADVANCE_DEPOSIT_ACCOUNT_CODE = '1170-01'
+
+const DEFAULT_ROLE_CODES = {
+  ap_trade: '2110-01',
+  advance_deposit: ADVANCE_DEPOSIT_ACCOUNT_CODE,
+  wht_payable_pnd3: '2120-01',
+  wht_payable_pnd53: '2120-02',
+}
+
+/** Merge role codes (from getRoleCodes) over the legacy defaults; null/empty entries keep the default. */
+export function resolvePoRoleCodes(roleCodes = {}) {
+  const out = { ...DEFAULT_ROLE_CODES }
+  for (const k of Object.keys(out)) if (roleCodes?.[k]) out[k] = roleCodes[k]
+  return out
+}
 
 /**
  * Determine Thai Withholding Tax form type ('WHT_3' | 'WHT_53') and GL liability account code.
@@ -12,11 +27,13 @@ export function detectWhtFormType({
   entityType = '',
   whtFormHint = '',
   isExplicitDeposit = false,
+  roleCodes,
 }) {
+  const codes = resolvePoRoleCodes(roleCodes)
   if (whtFormHint === 'WHT_3' || whtFormHint === 'WHT_53') {
     return {
       taxType: whtFormHint,
-      accountCode: whtFormHint === 'WHT_3' ? '2120-01' : '2120-02',
+      accountCode: whtFormHint === 'WHT_3' ? codes.wht_payable_pnd3 : codes.wht_payable_pnd53,
       label: whtFormHint === 'WHT_3' ? 'ภ.ง.ด. 3 (บุคคลธรรมดา)' : 'ภ.ง.ด. 53 (นิติบุคคล)',
     }
   }
@@ -30,7 +47,7 @@ export function detectWhtFormType({
   const taxType = isJuristic ? 'WHT_53' : 'WHT_3'
   return {
     taxType,
-    accountCode: taxType === 'WHT_3' ? '2120-01' : '2120-02',
+    accountCode: taxType === 'WHT_3' ? codes.wht_payable_pnd3 : codes.wht_payable_pnd53,
     label: taxType === 'WHT_3' ? 'ภ.ง.ด. 3 (บุคคลธรรมดา)' : 'ภ.ง.ด. 53 (นิติบุคคล)',
   }
 }
@@ -62,7 +79,9 @@ export function computePoPaymentAccountingPlan({
   entityType = '',
   whtFormHint = '',
   isExplicitDeposit = false,
+  roleCodes,
 }) {
+  const codes = resolvePoRoleCodes(roleCodes)
   const numericPay = Math.max(0, round2(payAmount))
   const numericFee = Math.max(0, round2(bankFee))
   const numericTotal = Math.max(0, round2(totalPayable))
@@ -70,7 +89,7 @@ export function computePoPaymentAccountingPlan({
   const remainingAfter = Math.max(0, round2(numericTotal - numericAlreadyPaid - numericPay))
   const isClosingPayment = numericTotal > 0 && remainingAfter <= 0.05
 
-  const whtInfo = detectWhtFormType({ vendorName, entityType, whtFormHint })
+  const whtInfo = detectWhtFormType({ vendorName, entityType, whtFormHint, roleCodes })
 
   let whtForThisPayment = 0
   let whtBaseForThisPayment = 0
@@ -111,7 +130,7 @@ export function computePoPaymentAccountingPlan({
     remainingAfter,
     isClosingPayment,
     isPreReceiptDeposit,
-    debitTargetCode: isPreReceiptDeposit ? ADVANCE_DEPOSIT_ACCOUNT_CODE : '2110-01',
+    debitTargetCode: isPreReceiptDeposit ? codes.advance_deposit : codes.ap_trade,
     debitTargetAmount: round2(settledObligation + depositToClear),
     depositToClear,
     whtForThisPayment,
@@ -131,7 +150,7 @@ export function computePoPaymentAccountingPlan({
  * so PaymentActionModal is accurate regardless of which parent page launched it.
  */
 export async function fetchPoPaymentContext(
-  { poId, fallbackVendorName = '', fallbackSubtotal = 0, fallbackWhtRate = 0, fallbackWhtAmount = 0 },
+  { poId, fallbackVendorName = '', fallbackSubtotal = 0, fallbackWhtRate = 0, fallbackWhtAmount = 0, roleCodes },
   client = defaultSupabase
 ) {
   if (!poId) {
@@ -152,7 +171,7 @@ export async function fetchPoPaymentContext(
     }
   }
 
-  const [poRes, itemsRes, grnRes, txRes, jvRes, advCoaRes] = await Promise.all([
+  const [poRes, itemsRes, grnRes, txRes, advCoaRes] = await Promise.all([
     client
       .from('purchase_orders')
       .select('*, vendors(id, vendor_name, tax_id)')
@@ -165,24 +184,25 @@ export async function fetchPoPaymentContext(
     client
       .from('goods_receipts')
       .select('id')
-      .eq('po_id', poId)
-      .limit(1),
+      .eq('po_id', poId),
     client
       .from('payment_transactions')
       .select('*')
       .eq('document_id', poId),
     client
-      .from('journal_entries')
-      .select('id, accounting_status, journal_entry_lines(account_id, debit, credit)')
-      .eq('reference_id', poId)
-      .eq('reference_type', 'PAY')
-      .neq('accounting_status', 'ยกเลิก'),
-    client
       .from('chart_of_accounts')
       .select('id, account_code')
-      .eq('account_code', ADVANCE_DEPOSIT_ACCOUNT_CODE)
+      .eq('account_code', resolvePoRoleCodes(roleCodes).advance_deposit)
       .maybeSingle(),
   ])
+
+  // receipts clear the advance too (101), so their journals count or a later payment clears it twice
+  const jvRes = await client
+    .from('journal_entries')
+    .select('id, accounting_status, journal_entry_lines(account_id, debit, credit)')
+    .in('reference_id', [poId, ...(grnRes.data || []).map((g) => g.id)])
+    .in('reference_type', ['PAY', 'RI'])
+    .neq('accounting_status', 'ยกเลิก')
 
   const po = poRes.data || null
   const poItems = itemsRes.data || []
@@ -249,51 +269,15 @@ export async function fetchPoPaymentContext(
 }
 
 /**
- * Ensure COA account `1170-01` (Advance Payment to Vendors) exists even if migration 044 hasn't run yet.
+ * Account id mapped to the `advance_deposit` accounting role (migration 057). Never creates accounts.
  */
 export async function ensureAdvanceDepositAccountId(client = defaultSupabase) {
-  const { data: existing } = await client
-    .from('chart_of_accounts')
-    .select('id, account_code')
-    .eq('account_code', ADVANCE_DEPOSIT_ACCOUNT_CODE)
+  const { data } = await client
+    .from('accounting_account_roles')
+    .select('account_id')
+    .eq('role_key', 'advance_deposit')
     .maybeSingle()
-
-  if (existing?.id) return existing.id
-
-  // Detect account_category style ('Asset' vs 'assets') from existing 1150-01 row
-  const { data: sample } = await client
-    .from('chart_of_accounts')
-    .select('account_category')
-    .eq('account_code', '1150-01')
-    .maybeSingle()
-
-  const category = sample?.account_category || 'Asset'
-  const payloads = [
-    {
-      account_code: ADVANCE_DEPOSIT_ACCOUNT_CODE,
-      account_name_th: 'เงินมัดจำจ่ายล่วงหน้าค่าสินค้า/บริการ',
-      account_name_en: 'Advance Payment & Deposits to Vendors',
-      account_category: category,
-      is_system_default: true,
-      is_active: true,
-    },
-    {
-      account_code: ADVANCE_DEPOSIT_ACCOUNT_CODE,
-      account_name_th: 'เงินมัดจำจ่ายล่วงหน้าค่าสินค้า/บริการ',
-      account_category: category === 'Asset' ? 'assets' : 'Asset',
-    },
-  ]
-
-  for (const p of payloads) {
-    const { data: inserted, error } = await client
-      .from('chart_of_accounts')
-      .insert(p)
-      .select('id')
-      .maybeSingle()
-    if (!error && inserted?.id) return inserted.id
-  }
-
-  return null
+  return data?.account_id || null
 }
 
 /**
@@ -363,4 +347,22 @@ export async function recordPoPaymentWhtTax(
     return null
   }
   return inserted?.id || null
+}
+
+/** Write a PO payment onto the PO's AP rows; each balance comes from that row's debt. Returns the first error, or null. */
+export async function syncPoApPayment(client, { poId, paidTotal }) {
+  const { data: rows, error } = await client.from('accounts_payable').select('id, total_debt').eq('po_id', poId)
+  let failed = error
+  for (const ap of rows || []) {
+    const { error: upErr } = await client
+      .from('accounts_payable')
+      .update({
+        paid_amount: paidTotal,
+        ...computeApBalance(Number(ap.total_debt) || 0, paidTotal),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', ap.id)
+    failed = failed || upErr
+  }
+  return failed || null
 }

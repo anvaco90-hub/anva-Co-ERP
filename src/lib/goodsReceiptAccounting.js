@@ -147,12 +147,14 @@ export async function ensureGrnAccountingAndAp(
 
   const grnIds = (allGrns || []).map((g) => g.id)
   let cumulativePreVat = null
+  let allReceived = null
   if (grnIds.length > 0) {
     const { data: allGris } = await client
       .from('goods_receipt_items')
-      .select('qty_received, unit_cost')
+      .select('po_item_id, qty_received, unit_cost')
       .in('grn_id', grnIds)
     if (allGris && allGris.length > 0) {
+      allReceived = allGris
       cumulativePreVat = round2(
         allGris.reduce((s, r) => s + (Number(r.qty_received) || 0) * (Number(r.unit_cost) || 0), 0)
       )
@@ -169,14 +171,23 @@ export async function ensureGrnAccountingAndAp(
       ? round2(txRows.reduce((s, p) => s + Number(p.amount_paid ?? p.amount ?? 0), 0))
       : null
 
+  const { data: priceRows } = await client
+    .from('purchase_order_items')
+    .select('id, quantity, unit_price')
+    .eq('po_id', po.id)
+
   const financials = computeGrnFinancials({
     po,
     itemsReceived: thisGrnItems,
     cumulativePreVat,
-    poItems,
+    allReceived,
+    poItems: priceRows?.length ? priceRows : poItems,
     paidFromTransactions: paidFromTx,
     receivedDate: docDate,
   })
+
+  // A journal failure is thrown only after tax and AP are recorded: stock is already committed by then.
+  let jvError = null
 
   // Step C: Ensure GL Journal Entry + Input VAT tax record (only if DB trigger hasn't already created it)
   if (resolvedGrnId && financials.subtotalPreVat > 0) {
@@ -201,7 +212,15 @@ export async function ensureGrnAccountingAndAp(
       const inputVatAccId = coaMap['1150-01']
       const apAccId = coaMap['2110-01']
 
-      if (invAccId && apAccId) {
+      const missing = [
+        !invAccId && '1140-01',
+        financials.vatAmount > 0 && !inputVatAccId && '1150-01',
+        !apAccId && '2110-01',
+      ].filter(Boolean)
+
+      if (missing.length > 0) {
+        jvError = `ไม่พบรหัสบัญชี ${missing.join(', ')} ในผังบัญชี จึงไม่ได้ลงสมุดรายวัน`
+      } else {
         let entryNo = generateJvNo(docDate)
         try {
           const { data: generatedNo } = await client.rpc('generate_journal_entry_no', {
@@ -226,7 +245,9 @@ export async function ensureGrnAccountingAndAp(
           .select('id')
           .single()
 
-        if (!jvErr && jvRow?.id) {
+        if (jvErr || !jvRow?.id) {
+          jvError = `บันทึกสมุดรายวันไม่สำเร็จ: ${jvErr?.message || 'ไม่ได้เลขที่รายการ'}`
+        } else {
           jvId = jvRow.id
           const lines = [
             {
@@ -239,7 +260,7 @@ export async function ensureGrnAccountingAndAp(
             },
           ]
 
-          if (financials.vatAmount > 0 && inputVatAccId) {
+          if (financials.vatAmount > 0) {
             lines.push({
               journal_entry_id: jvId,
               account_id: inputVatAccId,
@@ -259,11 +280,20 @@ export async function ensureGrnAccountingAndAp(
             line_description: `เจ้าหนี้การค้า - ${resolvedGrnNo}`,
           })
 
-          await client.from('journal_entry_lines').insert(lines)
-          await client
-            .from('goods_receipts')
-            .update({ journal_entry_id: jvId })
-            .eq('id', resolvedGrnId)
+          const { error: lineErr } = await client.from('journal_entry_lines').insert(lines)
+          if (lineErr) {
+            // a header without lines would count as "already posted" on the next run
+            await client.from('journal_entry_lines').delete().eq('journal_entry_id', jvId)
+            const { error: delErr } = await client.from('journal_entries').delete().eq('id', jvId)
+            jvError = `บันทึกรายการสมุดรายวันไม่สำเร็จ: ${lineErr.message}`
+            if (delErr) jvError += ` (ลบสมุดรายวัน ${entryNo} ไม่สำเร็จ กรุณาลบเอง)`
+            jvId = null
+          } else {
+            await client
+              .from('goods_receipts')
+              .update({ journal_entry_id: jvId })
+              .eq('id', resolvedGrnId)
+          }
         }
       }
     }
@@ -378,6 +408,8 @@ export async function ensureGrnAccountingAndAp(
     }
   }
 
+  if (jvError) throw new Error(jvError)
+
   return { ok: true, grnId: resolvedGrnId, grnNo: resolvedGrnNo, financials }
 }
 
@@ -398,184 +430,29 @@ export async function executePoGoodsReceipt({
     throw new Error('กรุณาระบุจำนวนที่ต้องการรับของอย่างน้อย 1 รายการ')
   }
 
-  const syncItemToStore = async (it, grnItemId) => {
-    const currentItem = (poItems || []).find((x) => x.id === it.po_item_id)
-    if (!currentItem) return
+  // RPC confirm_goods_receipt เป็น transaction เดียว (เลขเอกสารจาก DB) ถ้าล้มให้แจ้ง error ห้ามเขียนตารางตรงจาก client
+  const { data: rpcGrnId, error: rpcErr } = await client.rpc('confirm_goods_receipt', {
+    p_po_id: po.id,
+    p_items: receiveItems,
+  })
+  if (rpcErr) throw rpcErr
 
-    let targetItemId = currentItem.item_id || null
-
-    if (!targetItemId && currentItem.item_name) {
-      const { data: foundItems } = await client
-        .from('inventory_items')
-        .select('id, qty_on_hand, avg_unit_cost')
-        .ilike('item_name', currentItem.item_name.trim())
-        .limit(1)
-
-      if (foundItems && foundItems.length > 0) {
-        targetItemId = foundItems[0].id
-      }
-    }
-
-    let itemRow = null
-    if (targetItemId) {
-      const { data: existing } = await client
-        .from('inventory_items')
-        .select('id, qty_on_hand, avg_unit_cost')
-        .eq('id', targetItemId)
-        .single()
-      itemRow = existing
-    } else {
-      const itemCode = `MAT-${Date.now().toString().slice(-6)}`
-      const { data: newInv, error: newInvErr } = await client
-        .from('inventory_items')
-        .insert({
-          item_code: itemCode,
-          item_name: String(currentItem.item_name || 'วัสดุใหม่').trim(),
-          unit: currentItem.unit || 'หน่วย',
-          qty_on_hand: 0,
-          avg_unit_cost: it.unit_cost,
-        })
-        .select('id, qty_on_hand, avg_unit_cost')
-        .single()
-
-      if (!newInvErr && newInv) {
-        targetItemId = newInv.id
-        itemRow = newInv
-      }
-    }
-
-    if (targetItemId) {
-      const itemPatch = { item_id: targetItemId }
-      if (!(Number(currentItem.unit_price) > 0) && it.unit_cost > 0) {
-        itemPatch.unit_price = it.unit_cost
-      }
-      await client
-        .from('purchase_order_items')
-        .update(itemPatch)
-        .eq('id', it.po_item_id)
-
-      await client.from('stock_lots').insert({
-        item_id: targetItemId,
-        source_project_id: po.project_id || null,
-        grn_item_id: grnItemId || null,
-        lot_type: 'receipt',
-        received_date: new Date().toISOString().slice(0, 10),
-        qty_received: it.qty_received,
-        qty_remaining: it.qty_received,
-        unit_cost: it.unit_cost,
-      })
-
-      const curQty = Number(itemRow?.qty_on_hand || 0)
-      const curAvg = Number(itemRow?.avg_unit_cost || 0)
-      const nextQty = curQty + it.qty_received
-      const nextAvg =
-        nextQty > 0
-          ? Math.round(((curQty * curAvg) + (it.qty_received * it.unit_cost)) / nextQty * 100) / 100
-          : it.unit_cost
-
-      await client
-        .from('inventory_items')
-        .update({
-          qty_on_hand: nextQty,
-          avg_unit_cost: nextAvg,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', targetItemId)
-    }
-  }
-
+  // RPC commit แล้ว (สต็อกเข้าแล้ว) ถ้าลงบัญชี/AP ล้ม ห้าม throw ไม่งั้นผู้ใช้กดรับซ้ำแล้วสต็อกซ้ำ
+  // ensureGrnAccountingAndAp ทำซ้ำได้ (idempotent) ให้ไปสร้างบัญชีที่ค้างต่อจากหน้า GRN
+  let accounting = null
+  let accountingError = null
   try {
-    const { data: rpcGrnId, error: rpcErr } = await client.rpc('confirm_goods_receipt', {
-      p_po_id: po.id,
-      p_items: receiveItems,
-    })
-    if (rpcErr) throw rpcErr
-
-    const accounting = await ensureGrnAccountingAndAp({
+    accounting = await ensureGrnAccountingAndAp({
       grnId: rpcGrnId || null,
       po,
       poItems,
       itemsReceived: receiveItems,
       userId: actorId || null,
     }, client)
-
-    return { ok: true, grnId: rpcGrnId || accounting?.grnId || null, grnNo: accounting?.grnNo || null }
-  } catch (rpcErr) {
-    console.warn('RPC confirm_goods_receipt failed, running direct synchronization:', rpcErr)
-    let grnNo = `RI${new Date().toISOString().slice(2, 4)}${String(new Date().getMonth() + 1).padStart(2, '0')}${String(Math.floor(Math.random() * 9000) + 1000)}`
-    try {
-      const { data: noData } = await client.rpc('next_doc_no', { p_prefix: 'RI' })
-      if (noData) grnNo = noData
-    } catch (_) {}
-
-    const { data: grnRow, error: grnErr } = await client
-      .from('goods_receipts')
-      .insert({
-        grn_no: grnNo,
-        po_id: po.id,
-        received_date: new Date().toISOString().slice(0, 10),
-        received_by: actorId || null,
-      })
-      .select('id')
-      .single()
-
-    if (grnErr) throw grnErr
-    const grnId = grnRow.id
-
-    for (const it of receiveItems) {
-      let griId = null
-      const { data: griRow, error: itErr } = await client
-        .from('goods_receipt_items')
-        .insert({
-          grn_id: grnId,
-          po_item_id: it.po_item_id,
-          qty_received: it.qty_received,
-          unit_cost: it.unit_cost,
-        })
-        .select('id')
-        .single()
-
-      if (!itErr && griRow) {
-        griId = griRow.id
-      } else {
-        const { data: fallbackGri } = await client
-          .from('goods_receipt_items')
-          .insert({
-            grn_id: grnId,
-            po_item_id: it.po_item_id,
-            qty_received: it.qty_received,
-          })
-          .select('id')
-          .single()
-        if (fallbackGri) griId = fallbackGri.id
-      }
-
-      await syncItemToStore(it, griId)
-
-      const currentItem = (poItems || []).find((x) => x.id === it.po_item_id)
-      const newReceived = (Number(currentItem?.qty_received) || 0) + it.qty_received
-      await client.from('purchase_order_items').update({ qty_received: newReceived }).eq('id', it.po_item_id)
-    }
-
-    const allReceived = (poItems || []).every((x) => {
-      const adding = receiveItems.find((r) => r.po_item_id === x.id)?.qty_received || 0
-      return (Number(x.qty_received) || 0) + adding >= Number(x.quantity)
-    })
-
-    await client.from('purchase_orders').update({
-      status: allReceived ? 'received' : 'partial',
-      updated_at: new Date().toISOString(),
-    }).eq('id', po.id)
-
-    await ensureGrnAccountingAndAp({
-      grnId,
-      grnNo,
-      po,
-      poItems,
-      itemsReceived: receiveItems,
-      userId: actorId || null,
-    }, client)
-
-    return { ok: true, grnId, grnNo }
+  } catch (e) {
+    console.error('GR accounting/AP failed after stock received:', e)
+    accountingError = e?.message || String(e)
   }
+
+  return { ok: true, grnId: rpcGrnId || accounting?.grnId || null, grnNo: accounting?.grnNo || null, accountingError }
 }

@@ -1,4 +1,5 @@
 import { supabase } from './supabase.js'
+import { isStockIssuePosted } from './quotationStockCheck.js'
 
 /**
  * ดึงประวัติการสั่งซื้อของวัสดุ (ร้านค้าเดิม, ราคาที่เคยซื้อ, วันที่, เลข PO)
@@ -91,12 +92,12 @@ export async function getItemProjectUsageHistory(itemName, itemId = null) {
         .select(`
           id, quantity,
           issue:stock_issues!inner (
-            id, issue_no, issue_date, notes,
+            id, issue_no, issue_date, notes, approval_status,
             project:projects ( id, project_code, project_name )
           )
         `)
         .eq('item_id', itemId)
-      issueItems = issues ?? []
+      issueItems = (issues ?? []).filter((row) => isStockIssuePosted(row.issue))
     }
 
     // รวมข้อมูลตามโครงการ

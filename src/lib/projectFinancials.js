@@ -1,6 +1,5 @@
+import { round2 } from './tax.js'
 import { BUDGET_CATEGORIES } from './projects.js'
-
-const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100
 
 /**
  * Check whether a document status represents a cancelled or rejected state.
@@ -151,6 +150,7 @@ export function calculateStoreMaterialNetCost(stockIssues = [], stockAdjustments
   let issuedTotal = 0
   for (const iss of stockIssues || []) {
     if (!iss || isCancelledStatus(iss.status)) continue
+    if (iss.approval_status === 'รออนุมัติ' || iss.approval_status === 'ไม่อนุมัติ') continue
     for (const line of iss.stock_issue_items || []) {
       const unitCost =
         Number(line?.unit_cost) > 0
@@ -199,7 +199,8 @@ export function computeProjectFinancialSummary({
   salesInvoices = [],
 }) {
   const activePOs = (purchaseOrders || []).filter((po) => !isCancelledStatus(po?.status))
-  const activeExpenses = (expenses || []).filter((exp) => !isCancelledStatus(exp?.status))
+  // PO-linked EXP: the PO (counted above) owns that cost, so counting the EXP too would double it
+  const activeExpenses = (expenses || []).filter((exp) => !isCancelledStatus(exp?.status) && !exp?.po_id)
   const activeInvoices = (salesInvoices || []).filter((inv) => !isCancelledStatus(inv?.status))
 
   const poTotalSpent = round2(

@@ -9,6 +9,10 @@ import {
   buildIssuableStockLines,
   summarizeItemLotSources,
   summarizeQuotationPrCoverage,
+  canRequestPurchase,
+  listOrderedItems,
+  computeDeliveryProgress,
+  computeQuotationShortfall,
 } from '../src/lib/quotationStockCheck.js'
 
 describe('Quotation Stock Check & Shortfall PR Helpers (src/lib/quotationStockCheck.js)', () => {
@@ -322,5 +326,69 @@ describe('Quotation Stock Check & Shortfall PR Helpers (src/lib/quotationStockCh
     assert.equal(rows4[0].issueQty, 0)
     assert.equal(rows4[0].shortfall, 0)
     assert.deepEqual(buildIssuableStockLines(quotationItems, invAfterRi, issued5), [])
+  })
+})
+
+describe('Quotation to PR helpers', () => {
+  it('canRequestPurchase does not wait for approval but closes dead quotations', () => {
+    for (const status of ['draft', 'sent', 'approved']) assert.equal(canRequestPurchase({ status }), true)
+    for (const status of ['rejected', 'expired', 'cancelled']) assert.equal(canRequestPurchase({ status }), false)
+    assert.equal(canRequestPurchase(null), false)
+  })
+
+  it('listOrderedItems counts direct POs and unordered PRs once', () => {
+    const rows = listOrderedItems({
+      pos: [
+        { id: 'po1', po_no: 'PO1', pr_id: 'pr1', status: 'open', purchase_order_items: [{ item_name: 'A', quantity: 1 }] },
+        { id: 'po2', po_no: 'PO2', pr_id: null, status: 'open', purchase_order_items: [{ item_name: 'B', quantity: 2 }] },
+        { id: 'po3', po_no: 'PO3', status: 'cancelled', purchase_order_items: [{ item_name: 'C', quantity: 9 }] },
+      ],
+      prs: [
+        { id: 'pr1', pr_no: 'PR1', status: 'ordered', purchase_requisition_items: [{ item_name: 'A', quantity: 1 }] },
+        { id: 'pr2', pr_no: 'PR2', status: 'pending', purchase_requisition_items: [{ item_name: 'D', quantity: 3 }] },
+      ],
+    })
+    assert.deepEqual(rows.map((r) => [r.item_name, r.pr_no]), [['A', 'PO1'], ['B', 'PO2'], ['D', 'PR2']])
+  })
+
+  it('computeDeliveryProgress skips services and caps issued at ordered', () => {
+    const p = computeDeliveryProgress(
+      [{ quantity: 5 }, { quantity: 1 }, { quantity: 2 }],
+      [{ status: 'enough', alreadyIssued: 4 }, { status: 'service' }, { status: 'enough', alreadyIssued: 9 }]
+    )
+    assert.deepEqual(p, { totalOrdered: 7, totalIssued: 6, totalRemaining: 1, isPartialDelivered: true })
+  })
+
+  it('shortfall subtracts issued stock and direct PO lines', () => {
+    const { prCoverage } = computeQuotationShortfall({
+      quotation: { id: 'q1' },
+      items: [{ item_id: 'i1', item_name: 'A', quantity: 5 }, { item_id: 'i2', item_name: 'B', quantity: 2 }],
+      inventoryItems: [{ id: 'i1', item_name: 'A', qty_on_hand: 0 }, { id: 'i2', item_name: 'B', qty_on_hand: 0 }],
+      linkedDocs: {
+        issues: [{ stock_issue_items: [{ item_id: 'i1', quantity: 4 }] }],
+        pos: [{ id: 'po1', po_no: 'PO1', pr_id: null, status: 'open', purchase_order_items: [{ item_name: 'B', quantity: 2 }] }],
+        prs: [],
+      },
+    })
+    assert.deepEqual(prCoverage.uncoveredItems.map((i) => [i.item_name, Number(i.quantity)]), [['A', 1]])
+  })
+})
+
+describe('listOrderedItems partial orders and receipts', () => {
+  const sum = (rows) => rows.map((r) => [r.item_name, Number(r.quantity), r.pr_no])
+
+  it('keeps the PR lines that its PO did not take', () => {
+    const rows = listOrderedItems({
+      prs: [{ id: 'pr1', pr_no: 'PR1', status: 'ordered', purchase_requisition_items: [{ id: 'a', item_name: 'A', quantity: 5 }, { id: 'b', item_name: 'B', quantity: 3 }] }],
+      pos: [{ id: 'po1', po_no: 'PO1', pr_id: 'pr1', status: 'open', purchase_order_items: [{ item_name: 'A', quantity: 5 }] }],
+    })
+    assert.deepEqual(sum(rows), [['A', 5, 'PO1'], ['B', 3, 'PR1']])
+  })
+
+  it('does not count received goods again: they are already stock on hand', () => {
+    const rows = listOrderedItems({
+      pos: [{ id: 'po1', po_no: 'PO1', status: 'received', purchase_order_items: [{ item_name: 'A', quantity: 4, qty_received: 4 }, { item_name: 'B', quantity: 6, qty_received: 2 }] }],
+    })
+    assert.deepEqual(sum(rows), [['B', 4, 'PO1']])
   })
 })

@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { EMPTY_ITEM, itemsTotal } from '../../lib/purchasing'
+import { priceAfterPick } from '../../lib/purchasingPricing'
 import { baht } from '../../lib/projects'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import { Trash2 } from 'lucide-react'
+import SearchableItemSelect from '../../components/SearchableItemSelect'
 
 // ตารางแก้รายการวัสดุ ใช้ร่วมกันทั้งใบขอซื้อและใบสั่งซื้อ
 // มีระบบ Auto-suggest ดึงวัสดุเก่าจากระบบ + เติมหน่วยเลขอัตโนมัติ
@@ -11,10 +13,10 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
   const [catalog, setCatalog] = useState([])
 
   useEffect(() => {
-    supabase
+    fetchAll(() => supabase
       .from('inventory_items')
       .select('id, item_code, item_name, unit, avg_unit_cost')
-      .order('item_name')
+      .order('item_name'))
       .then(({ data }) => setCatalog(data ?? []))
   }, [])
 
@@ -22,6 +24,7 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
     const updated = items.map((it, idx) => {
       if (idx !== i) return it
       const next = { ...it, [k]: v }
+      if (k === 'price') delete next.autoCost
       // บังคับจำนวนพัสดุให้เป็นจำนวนเต็ม (Integer)
       if (k === 'quantity') {
         const cleanInt = v === '' ? '' : String(Math.max(0, parseInt(v, 10) || 0))
@@ -33,7 +36,10 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
         if (found) {
           next.item_id = found.id
           if (!next.unit && found.unit) next.unit = found.unit
-          if (!next.price && found.avg_unit_cost) next.price = String(found.avg_unit_cost)
+          if (!next.price && found.avg_unit_cost) {
+            next.price = String(found.avg_unit_cost)
+            next.autoCost = Number(found.avg_unit_cost)
+          }
         } else {
           next.item_id = null
         }
@@ -51,7 +57,7 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
         item_id: catalogItem.id,
         item_name: catalogItem.item_name,
         unit: catalogItem.unit || it.unit || '',
-        price: catalogItem.avg_unit_cost ? String(catalogItem.avg_unit_cost) : it.price || '',
+        ...priceAfterPick(it, catalogItem.avg_unit_cost),
       }
     })
     onChange(updated)
@@ -59,15 +65,6 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
 
   return (
     <div className="space-y-2">
-      {/* Datalist แนะนำชื่อวัสดุที่มีอยู่ในระบบ */}
-      <datalist id="catalog-items-list">
-        {catalog.map((c) => (
-          <option key={c.id} value={c.item_name}>
-            [{c.item_code}] {c.unit ? `(${c.unit})` : ''}
-          </option>
-        ))}
-      </datalist>
-
       {items.map((it, i) => {
         const locked = Number(it.received) > 0
         const matched = catalog.find((c) => c.item_name.toLowerCase() === String(it.item_name || '').trim().toLowerCase())
@@ -87,20 +84,25 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
             <div className="grid grid-cols-2 gap-2 md:grid-cols-[1fr_6rem_6rem_9rem_auto] items-start">
               {/* ช่องชื่อวัสดุ */}
               <div className="col-span-2 md:col-span-1 relative">
-                <input
-                  list="catalog-items-list"
-                  className={fieldErrorClass(nameEmpty, `input text-xs w-full ${matched ? 'pr-24' : ''}`)}
-                  placeholder="พิมพ์หรือเลือกชื่อวัสดุในระบบ..."
-                  disabled={locked}
-                  value={it.item_name}
-                  onChange={(e) => upd(i, 'item_name', e.target.value)}
-                />
-                {matched && (
-                  <span className="absolute right-2 top-2 rounded-md bg-sky-100 dark:bg-sky-900/60 px-2 py-0.5 text-[10px] font-mono font-bold text-sky-800 dark:text-sky-300 pointer-events-none">
-                    {matched.item_code}
-                  </span>
+                {locked ? (
+                  <div className="input text-xs w-full bg-slate-50 dark:bg-slate-800">{it.item_name}</div>
+                ) : (
+                  <SearchableItemSelect
+                    items={catalog}
+                    value={matched?.id || ''}
+                    onChange={(id) => {
+                      const found = catalog.find((c) => c.id === id)
+                      if (found) handleSelectCatalogItem(i, found)
+                      else upd(i, 'item_name', '')
+                    }}
+                    allowCustom
+                    customValue={it.item_name}
+                    onCustom={(name) => upd(i, 'item_name', name)}
+                    disabledItemIds={items.filter((_, idx) => idx !== i).map((x) => x.item_id).filter(Boolean)}
+                    placeholder="พิมพ์หรือเลือกชื่อวัสดุในระบบ..."
+                    error={nameEmpty ? 'ช่องนี้ยังไม่กรอก ช่องว่างนะ (ระบุชื่อวัสดุ)' : ''}
+                  />
                 )}
-                {nameEmpty && <FieldError error="ช่องนี้ยังไม่กรอก ช่องว่างนะ (ระบุชื่อวัสดุ)" />}
               </div>
 
               {/* ช่องจำนวน */}
@@ -150,7 +152,7 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
                 ) : (
                   <button
                     type="button"
-                    className="h-8 px-2.5 text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 rounded-xl transition cursor-pointer border border-rose-200 dark:border-rose-900 shadow-2xs flex items-center justify-center gap-1 font-bold text-xs disabled:opacity-25"
+                    className="h-8 px-2.5 text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 rounded-lg transition cursor-pointer border border-rose-200 dark:border-rose-900 shadow-2xs flex items-center justify-center gap-1 font-semibold text-xs disabled:opacity-25"
                     onClick={() => onChange(items.filter((_, idx) => idx !== i))}
                     disabled={items.length === 1}
                     title="ลบแถวนี้"
@@ -172,7 +174,7 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
                   </>
                 )}
                 {Number(it.sellingPriceRef || 0) > 0 && (
-                  <span className="rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-700 dark:text-slate-300">
+                  <span className="font-mono text-[10px] font-semibold text-slate-700 dark:text-slate-300">
                     ราคาขายใน QT (ก่อน VAT): ฿{baht(it.sellingPriceRef)}
                   </span>
                 )}
@@ -205,7 +207,7 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
       <div className="flex items-center justify-between pt-2">
         <button
           type="button"
-          className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 px-3.5 py-2 text-xs font-bold text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 px-3.5 py-2 text-xs font-semibold text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition cursor-pointer"
           onClick={() => onChange([...items, { ...EMPTY_ITEM }])}
         >
           + เพิ่มรายการวัสดุ

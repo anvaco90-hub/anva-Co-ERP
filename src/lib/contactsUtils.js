@@ -225,3 +225,14 @@ export function buildEntityLookupMap(entities = []) {
   }
   return map
 }
+
+// แปลงผู้ขาย/คู่ค้าเป็นค่าฟิลด์ผู้ขายที่ฟอร์มบัญชีใช้ร่วมกัน (ชื่อ ที่อยู่ รหัสไปรษณีย์ เลขผู้เสียภาษี สาขา)
+export function vendorFormFields(v) {
+  return {
+    name: v?.name || v?.vendor_name || '',
+    address: v?.address || '',
+    postalCode: v?.postal_code || '',
+    taxId: (v?.tax_id || '').replace(/\D/g, '').slice(0, 13),
+    branchNo: v?.branch_no || '00000',
+  }
+}

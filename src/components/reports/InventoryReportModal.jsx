@@ -1,7 +1,9 @@
 import { useEffect, useState, useMemo } from 'react'
 import { baht } from '../../lib/projects'
 import { supabase } from '../../lib/supabase'
+import { isStockIssuePosted } from '../../lib/quotationStockCheck'
 import R2Image from '../R2Image'
+import Modal from '../common/Modal'
 
 const THAI_MONTHS = [
   'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
@@ -99,7 +101,7 @@ export default function InventoryReportModal({
             .lte('received_date', dateRange.end),
           supabase
             .from('stock_issues')
-            .select('id, issue_date, stock_issue_items(item_id, quantity)')
+            .select('id, issue_date, approval_status, stock_issue_items(item_id, quantity)')
             .gte('issue_date', dateRange.start)
             .lte('issue_date', dateRange.end),
           supabase
@@ -119,7 +121,7 @@ export default function InventoryReportModal({
           })
 
           // 2. เบิกจ่าย
-          ; (issuesRes.data || []).forEach((iss) => {
+          ; (issuesRes.data || []).filter(isStockIssuePosted).forEach((iss) => {
             ; (iss.stock_issue_items || []).forEach((item) => {
               if (!item.item_id) return
               if (!moveMap[item.item_id]) moveMap[item.item_id] = { inQty: 0, outQty: 0, adjQty: 0 }
@@ -212,7 +214,7 @@ export default function InventoryReportModal({
   const categoryTitle = activeCategoryObj ? activeCategoryObj.name : initialCategoryName || 'ทุกหมวดหมู่วัสดุ'
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-4">
+    <Modal onClose={onClose} size="xl" className="flex max-h-[96vh] flex-col overflow-hidden text-steel-800 dark:text-slate-100">
       {/* Stylesheet พิเศษสำหรับการพิมพ์ A4 เต็มหน้ากระดาษ ต่อเนื่อง และหัวตารางซ้ำทุกหน้า */}
       <style>{`
         @media print {
@@ -274,7 +276,6 @@ export default function InventoryReportModal({
       `}</style>
 
       {/* Modal Container */}
-      <div className="flex max-h-[96vh] w-full max-w-6xl flex-col rounded-2xl bg-white dark:bg-slate-900 shadow-2xl overflow-hidden border border-steel-200 dark:border-slate-800 text-steel-800 dark:text-slate-100">
 
         {/* แถบควบคุมด้านบน (ซ่อนเมื่อพิมพ์ no-print) */}
         <div className="no-print border-b border-steel-200 dark:border-slate-800 bg-gradient-to-r from-steel-50 to-steel-100 dark:from-slate-900 dark:to-slate-800 p-4 space-y-3">
@@ -294,7 +295,7 @@ export default function InventoryReportModal({
               <button
                 type="button"
                 onClick={handlePrint}
-                className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white shadow-md hover:bg-emerald-700 transition cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white shadow-md hover:bg-[var(--primary-hover)] transition cursor-pointer"
               >
                 <span>️</span>
                 <span>พิมพ์เอกสาร / บันทึก PDF</span>
@@ -320,7 +321,7 @@ export default function InventoryReportModal({
                 <button
                   type="button"
                   onClick={() => setPeriodType('current')}
-                  className={`py-1 px-1.5 rounded font-semibold text-center transition ${periodType === 'current' ? 'bg-sky-700 text-white' : 'bg-steel-100 dark:bg-slate-700 text-steel-700 dark:text-slate-200 hover:bg-steel-200 dark:hover:bg-slate-600'
+                  className={`py-1 px-1.5 rounded-lg font-semibold text-center transition ${periodType === 'current' ? 'bg-[var(--primary)] text-white' : 'bg-steel-100 dark:bg-slate-700 text-steel-700 dark:text-slate-200 hover:bg-steel-200 dark:hover:bg-slate-600'
                     }`}
                 >
                   ณ วันนี้
@@ -328,7 +329,7 @@ export default function InventoryReportModal({
                 <button
                   type="button"
                   onClick={() => setPeriodType('monthly')}
-                  className={`py-1 px-1.5 rounded font-semibold text-center transition ${periodType === 'monthly' ? 'bg-sky-700 text-white' : 'bg-steel-100 dark:bg-slate-700 text-steel-700 dark:text-slate-200 hover:bg-steel-200 dark:hover:bg-slate-600'
+                  className={`py-1 px-1.5 rounded-lg font-semibold text-center transition ${periodType === 'monthly' ? 'bg-[var(--primary)] text-white' : 'bg-steel-100 dark:bg-slate-700 text-steel-700 dark:text-slate-200 hover:bg-steel-200 dark:hover:bg-slate-600'
                     }`}
                 >
                   รายเดือน
@@ -336,7 +337,7 @@ export default function InventoryReportModal({
                 <button
                   type="button"
                   onClick={() => setPeriodType('yearly')}
-                  className={`py-1 px-1.5 rounded font-semibold text-center transition ${periodType === 'yearly' ? 'bg-sky-700 text-white' : 'bg-steel-100 dark:bg-slate-700 text-steel-700 dark:text-slate-200 hover:bg-steel-200 dark:hover:bg-slate-600'
+                  className={`py-1 px-1.5 rounded-lg font-semibold text-center transition ${periodType === 'yearly' ? 'bg-[var(--primary)] text-white' : 'bg-steel-100 dark:bg-slate-700 text-steel-700 dark:text-slate-200 hover:bg-steel-200 dark:hover:bg-slate-600'
                     }`}
                 >
                   รายปี
@@ -344,7 +345,7 @@ export default function InventoryReportModal({
                 <button
                   type="button"
                   onClick={() => setPeriodType('custom')}
-                  className={`py-1 px-1.5 rounded font-semibold text-center transition ${periodType === 'custom' ? 'bg-sky-700 text-white' : 'bg-steel-100 dark:bg-slate-700 text-steel-700 dark:text-slate-200 hover:bg-steel-200 dark:hover:bg-slate-600'
+                  className={`py-1 px-1.5 rounded-lg font-semibold text-center transition ${periodType === 'custom' ? 'bg-[var(--primary)] text-white' : 'bg-steel-100 dark:bg-slate-700 text-steel-700 dark:text-slate-200 hover:bg-steel-200 dark:hover:bg-slate-600'
                     }`}
                 >
                   กำหนดเอง
@@ -531,7 +532,7 @@ export default function InventoryReportModal({
                   <button
                     type="button"
                     onClick={() => setPaperOrientation('landscape')}
-                    className={`px-2 py-0.5 rounded text-[10px] font-bold transition ${paperOrientation === 'landscape'
+                    className={`px-2 py-0.5 rounded-lg text-[10px] font-semibold transition ${paperOrientation === 'landscape'
                         ? 'bg-steel-900 text-hivis shadow-xs'
                         : 'bg-steel-100 text-steel-600 hover:bg-steel-200'
                       }`}
@@ -541,7 +542,7 @@ export default function InventoryReportModal({
                   <button
                     type="button"
                     onClick={() => setPaperOrientation('portrait')}
-                    className={`px-2 py-0.5 rounded text-[10px] font-bold transition ${paperOrientation === 'portrait'
+                    className={`px-2 py-0.5 rounded-lg text-[10px] font-semibold transition ${paperOrientation === 'portrait'
                         ? 'bg-steel-900 text-hivis shadow-xs'
                         : 'bg-steel-100 text-steel-600 hover:bg-steel-200'
                       }`}
@@ -845,7 +846,6 @@ export default function InventoryReportModal({
             )}
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

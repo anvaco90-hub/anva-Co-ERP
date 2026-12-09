@@ -1,20 +1,21 @@
 import { normalizeName } from './contactsUtils.js'
 import { isCancelledStatus } from './projectFinancials.js'
-import { buildPurchaseItemsFromQuotation } from './purchasingPricing.js'
+import { buildPurchaseItemsFromQuotation, computeRemainingPrItems } from './purchasingPricing.js'
 import { getCustomerApprovalDisplay } from './salesFlowUtils.js'
 import { round2 } from './tax.js'
 import { supabase as defaultSupabase } from './supabase.js'
-import { ensureStockIssueAccounting } from './storeAccounting.js'
 
 /**
  * Determine whether purchasing can open PRs / withdraw Store stock for a quotation.
  * Strictly gated behind customer approval (draft/sent/rejected/expired return false).
  */
 export function canCreatePrFromQuotation(quotation) {
-  if (!quotation || isCancelledStatus(quotation.status) || quotation.status === 'expired') {
-    return false
-  }
-  return getCustomerApprovalDisplay(quotation).isApproved
+  return canRequestPurchase(quotation) && getCustomerApprovalDisplay(quotation).isApproved
+}
+
+/** PR may be opened before customer approval; only dead quotations are closed. Stock issue and billing keep canCreatePrFromQuotation. */
+export function canRequestPurchase(quotation) {
+  return Boolean(quotation) && !isCancelledStatus(quotation.status) && quotation.status !== 'expired'
 }
 
 const SERVICE_UNITS = new Set([
@@ -66,10 +67,12 @@ export function isServiceOrLaborItem(item) {
 /**
  * รวมจำนวนสินค้าที่เคยเบิกออกจากสโตร์ส่งมอบลูกค้าไปแล้ว (อ้างอิงตาม item_id)
  * ใช้หักลบเพื่อไม่ให้เบิกซ้ำหรือสั่งซื้อเกินยอดขาย
+ * นับใบที่รออนุมัติด้วย (ขอเบิกไปแล้ว) แต่ไม่นับใบที่ไม่อนุมัติ
  */
 export function buildIssuedQtyByItemId(issues = []) {
   const map = new Map()
   for (const iss of issues || []) {
+    if (iss?.approval_status === 'ไม่อนุมัติ') continue
     for (const it of iss?.stock_issue_items || []) {
       if (!it?.item_id) continue
       const cur = map.get(it.item_id) || 0
@@ -77,6 +80,11 @@ export function buildIssuedQtyByItemId(issues = []) {
     }
   }
   return map
+}
+
+/** ตัดสต็อกแล้วจริงเฉพาะใบที่อนุมัติ (079: ค่าเริ่มต้น 'อนุมัติแล้ว') ใช้กับต้นทุนและรายงาน */
+export function isStockIssuePosted(issue) {
+  return issue?.approval_status !== 'รออนุมัติ' && issue?.approval_status !== 'ไม่อนุมัติ'
 }
 
 /**
@@ -449,7 +457,6 @@ export async function executeQuotationDirectStockIssue({
   quotationItems = [],
   inventoryItems = [],
   alreadyIssuedQtyByItemId = new Map(),
-  actor = null,
   client = defaultSupabase,
 }) {
   if (!quotation?.id) throw new Error('ไม่พบข้อมูลใบเสนอราคา')
@@ -474,42 +481,19 @@ export async function executeQuotationDirectStockIssue({
   const targetSummary = `งานขายส่งมอบลูกค้า (${cust})${quotation.quotation_no ? ` [QT: ${quotation.quotation_no}]` : ''}`
   const formattedNotes = `[ปลายทาง: ${targetSummary} | เหตุผล: ขายสินค้า / ส่งมอบให้ลูกค้า] เบิกจ่ายสินค้าส่งมอบลูกค้าตามใบเสนอราคา ${quotation.quotation_no || ''}`.trim()
 
-  const { data: rpcIssueId, error: rpcErr } = await client.rpc('confirm_stock_issue', {
+  const issueArgs = {
     p_project_id: quotation.project_id || null,
     p_items: payload,
     p_notes: formattedNotes,
     p_issue_target: 'customer',
     p_issue_reason: 'ขายสินค้า / ส่งมอบให้ลูกค้า',
     p_target_location: cust || null,
-  })
-
-  let createdIssueId = rpcIssueId || null
-  if (rpcErr) {
-    const { data: fbIssueId, error: fbErr } = await client.rpc('confirm_stock_issue', {
-      p_project_id: quotation.project_id || null,
-      p_items: payload,
-      p_notes: formattedNotes,
-    })
-    if (fbErr) throw new Error(fbErr.message || rpcErr.message)
-    createdIssueId = fbIssueId || null
   }
-
-  // Ensure GL Accounting
-  const byId = {}
-  for (const it of inventoryItems || []) {
-    if (it?.id) byId[it.id] = it
-  }
-  await ensureStockIssueAccounting(
-    {
-      issueId: createdIssueId,
-      projectId: quotation.project_id || null,
-      issueTarget: 'customer',
-      lines: payload,
-      itemsMap: byId,
-      userId: actor?.id || null,
-    },
-    client
-  ).catch((accErr) => console.warn('ensureStockIssueAccounting notice:', accErr))
+  let res = await client.rpc('confirm_stock_issue', { ...issueArgs, p_require_approval: false })
+  // PGRST202 = DB ที่ยังไม่รัน 079 (ไม่มี p_require_approval); error อื่นห้าม retry เพราะจะได้ใบ "รออนุมัติ"
+  if (res.error?.code === 'PGRST202') res = await client.rpc('confirm_stock_issue', issueArgs)
+  if (res.error) throw new Error(res.error.message)
+  const createdIssueId = res.data || null
 
   const totalQty = payload.reduce((sum, l) => sum + l.quantity, 0)
   return {
@@ -518,5 +502,68 @@ export async function executeQuotationDirectStockIssue({
     lineCount: payload.length,
     totalQty,
     message: `เบิกจ่ายตัดสต็อกส่งมอบลูกค้าเรียบร้อยแล้ว (${payload.length} รายการ, รวม ${totalQty} ชิ้น)`,
+  }
+}
+
+/**
+ * What is still on the way for a quotation: PO quantity not yet received (received goods are already in qty_on_hand),
+ * plus the part of each active PR that no PO has taken.
+ */
+export function listOrderedItems({ prs = [], pos = [] } = {}) {
+  const activePos = (pos || []).filter((po) => po && !isCancelledStatus(po.status))
+  const openPrs = (prs || []).filter((pr) => pr && !isCancelledStatus(pr.status))
+  const onTheWay = activePos.flatMap((po) =>
+    (po.purchase_order_items || []).map((i) => ({
+      ...i,
+      quantity: Math.max(0, round2(Number(i.quantity || 0) - Number(i.qty_received || 0))),
+      pr_no: po.po_no,
+    }))
+  )
+  const notYetOrdered = openPrs.flatMap((pr) => {
+    const taken = activePos.filter((po) => po.pr_id === pr.id).flatMap((po) => po.purchase_order_items || [])
+    return computeRemainingPrItems(pr.purchase_requisition_items || [], taken).items.map((i) => ({ ...i, pr_no: pr.pr_no }))
+  })
+  return [...onTheWay, ...notYetOrdered].filter((i) => Number(i.quantity) > 0)
+}
+
+export function computeDeliveryProgress(items = [], stockRows = []) {
+  let ordered = 0
+  let issued = 0
+  ;(items || []).forEach((it, idx) => {
+    const stock = stockRows[idx]
+    if (!stock || stock.status === 'service') return
+    const qty = Math.max(0, Number(it?.quantity || 0))
+    ordered += qty
+    issued += Math.min(qty, Number(stock.alreadyIssued || 0))
+  })
+  const totalRemaining = Math.max(0, round2(ordered - issued))
+  return {
+    totalOrdered: round2(ordered),
+    totalIssued: round2(issued),
+    totalRemaining,
+    isPartialDelivered: issued > 0 && totalRemaining > 0,
+  }
+}
+
+/** What a quotation is still short of, after stock issued to it and everything already on a PR or PO. */
+export function computeQuotationShortfall({ quotation, items = [], boqItems = [], inventoryItems = [], linkedDocs = {} }) {
+  const alreadyIssuedQtyByItemId = buildIssuedQtyByItemId(linkedDocs.issues || [])
+  const stockRows = checkQuotationStock(items, inventoryItems, alreadyIssuedQtyByItemId)
+  const shortfallItems = buildShortfallPrItems({
+    quotation: quotation || {},
+    quotationItems: items,
+    boqItems,
+    inventoryItems,
+    alreadyIssuedQtyByItemId,
+    mode: 'cost_baseline',
+  })
+  const orderedItems = listOrderedItems(linkedDocs)
+  return {
+    alreadyIssuedQtyByItemId,
+    stockRows,
+    stockSummary: summarizeQuotationStock(stockRows),
+    shortfallItems,
+    orderedItems,
+    prCoverage: summarizeQuotationPrCoverage(shortfallItems, orderedItems),
   }
 }

@@ -1,6 +1,11 @@
+import { escHtml } from '../../lib/printElement'
 import { useState, useEffect, useCallback, useMemo } from 'react'
-import { useOutletContext } from 'react-router-dom'
+import { useOutletContext, useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { withPayState, fetchChartAccounts } from '../../lib/expensesApi'
+import { pickExpenseAccounts } from '../../lib/expenseFormUtils'
+import { toast } from '../../lib/toast'
+import { isCancelledStatus } from '../../lib/projectFinancials'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
 import {
@@ -16,7 +21,6 @@ import {
   matchInternalCategoryKey,
 } from '../../lib/internalExpenseCategories'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
-import ExpenseFormModal, { EXPENSE_ACCOUNTS } from './ExpenseFormModal'
 import Pagination from '../../components/Pagination'
 import SearchableSelect from '../../components/SearchableSelect'
 import {
@@ -34,6 +38,9 @@ import {
   Clock,
   Tag,
 } from 'lucide-react'
+import { useAuth } from '../../context/AuthContext'
+import { requireWrite } from '../../lib/permissions'
+import Modal from '../../components/common/Modal'
 
 function getCategoryBadgeCls(key) {
   switch (key) {
@@ -53,6 +60,7 @@ function getCategoryBadgeCls(key) {
 }
 
 export default function InternalExpensesPage() {
+  const { profile } = useAuth()
   const outletCtx = useOutletContext() || {}
   const [localDateFilter, setLocalDateFilter] = useState(createDefaultAccountingDateFilter)
   const dateFilter = outletCtx.dateFilter || localDateFilter
@@ -69,13 +77,20 @@ export default function InternalExpensesPage() {
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(15)
 
-  const [showCreateModal, setShowCreateModal] = useState(false)
+  const navigate = useNavigate()
   const [selectedDetail, setSelectedDetail] = useState(null)
 
   // Add custom category modal
   const [showCategoryModal, setShowCategoryModal] = useState(false)
   const [newCategoryName, setNewCategoryName] = useState('')
   const [newCategoryAccount, setNewCategoryAccount] = useState('5270-01')
+  const [accounts, setAccounts] = useState([])
+
+  useEffect(() => {
+    fetchChartAccounts()
+      .then((rows) => setAccounts(pickExpenseAccounts(rows)))
+      .catch((err) => toast(`โหลดผังบัญชีไม่สำเร็จ: ${err.message}`, 'error'))
+  }, [])
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -96,7 +111,7 @@ export default function InternalExpensesPage() {
 
       if (expRes.error) throw expRes.error
       const vendorMap = new Map((venRes.data || []).map((v) => [v.id, v]))
-      const enriched = (expRes.data || []).map((e) => ({
+      const enriched = (await withPayState(expRes.data)).rows.map((e) => ({
         ...e,
         categoryKey: matchInternalCategoryKey(e, latestCats),
         vendorName:
@@ -159,7 +174,7 @@ export default function InternalExpensesPage() {
     let utilities = 0
     let repairAndTravel = 0
     let officeAndOther = 0
-    dateScopedExpenses.forEach((e) => {
+    dateScopedExpenses.filter((e) => !isCancelledStatus(e.status)).forEach((e) => {
       const amt = Number(e.total_amount || 0)
       total += amt
       if (e.categoryKey === 'utilities') utilities += amt
@@ -171,6 +186,7 @@ export default function InternalExpensesPage() {
 
   const handleAddCategory = async (e) => {
     e.preventDefault()
+    if (!requireWrite(profile?.role, 'expenses')) return
     if (!newCategoryName.trim()) return
     const updated = await addInternalCategoryDb({
       label: newCategoryName.trim(),
@@ -183,27 +199,23 @@ export default function InternalExpensesPage() {
   }
 
   const handleDeleteCustomCategory = async (catObj) => {
+    if (!requireWrite(profile?.role, 'expenses')) return
     const updated = await removeInternalCategoryDb(catObj)
     setCategories(updated)
     if (categoryFilter === catObj?.key) setCategoryFilter('all')
   }
-
-  const escHtml = (val) =>
-    String(val ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
 
   const handlePrintReport = () => {
     const win = window.open('', '_blank', 'width=1024,height=760')
     if (!win) return
     const periodLabel = formatAccountingDateFilterLabel(dateFilter)
     const catLabel = categoryFilter === 'all' ? 'ทั้งหมด' : getCategoryLabel(categoryFilter)
-    const sumSub = filteredExpenses.reduce((s, e) => s + Number(e.subtotal || 0), 0)
-    const sumVat = filteredExpenses.reduce((s, e) => s + Number(e.vat_amount || 0), 0)
-    const sumTotal = filteredExpenses.reduce((s, e) => s + Number(e.total_amount || 0), 0)
+    const reportRows = filteredExpenses.filter((e) => !isCancelledStatus(e.status))
+    const sumSub = reportRows.reduce((s, e) => s + Number(e.subtotal || 0), 0)
+    const sumVat = reportRows.reduce((s, e) => s + Number(e.vat_amount || 0), 0)
+    const sumTotal = reportRows.reduce((s, e) => s + Number(e.total_amount || 0), 0)
 
-    const rowsHtml = filteredExpenses
+    const rowsHtml = reportRows
       .map(
         (r, i) => `
         <tr>
@@ -235,7 +247,7 @@ export default function InternalExpensesPage() {
   @media print { body { padding: 0; } }
 </style></head><body>
   <h1>บริษัท อันวาแอนด์โค จำกัด (ANVA &amp; CO.)</h1>
-  <div class="meta"><strong>รายงานค่าใช้จ่ายสำนักงานและดำเนินงาน (OPEX)</strong> · หมวด: ${escHtml(catLabel)} · ช่วงเวลา: ${escHtml(periodLabel)} · จำนวน ${filteredExpenses.length} รายการ</div>
+  <div class="meta"><strong>รายงานค่าใช้จ่ายสำนักงานและดำเนินงาน (OPEX)</strong> · หมวด: ${escHtml(catLabel)} · ช่วงเวลา: ${escHtml(periodLabel)} · จำนวน ${reportRows.length} รายการ</div>
   <table>
     <thead>
       <tr>
@@ -253,7 +265,7 @@ export default function InternalExpensesPage() {
     <tbody>${rowsHtml || '<tr><td colspan="9" style="text-align:center;">ไม่มีรายการ</td></tr>'}</tbody>
     <tfoot>
       <tr>
-        <td colspan="6" style="text-align:right;">รวมทั้งสิ้น (${filteredExpenses.length} รายการ)</td>
+        <td colspan="6" style="text-align:right;">รวมทั้งสิ้น (${reportRows.length} รายการ)</td>
         <td style="text-align:right;">${baht(sumSub)}</td>
         <td style="text-align:right;">${baht(sumVat)}</td>
         <td style="text-align:right;">${baht(sumTotal)} บาท</td>
@@ -358,15 +370,15 @@ export default function InternalExpensesPage() {
           <button
             type="button"
             onClick={handlePrintReport}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 shadow-2xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 shadow-2xs transition cursor-pointer"
           >
             <Printer className="h-4 w-4" />
             <span>พิมพ์รายงาน (PDF)</span>
           </button>
           <button
             type="button"
-            onClick={() => setShowCreateModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 px-4 py-2 text-xs font-semibold text-slate-950 shadow-2xs transition cursor-pointer"
+            onClick={() => navigate('/accounting/expenses/new?kind=internal')}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 px-4 py-2 text-xs font-semibold text-slate-950 shadow-2xs transition cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             <span>บันทึกค่าใช้จ่ายสำนักงาน</span>
@@ -439,7 +451,7 @@ export default function InternalExpensesPage() {
               onClick={() => setCategoryFilter('all')}
               className={`rounded-full px-3 py-1 text-xs font-medium border transition cursor-pointer whitespace-nowrap ${
                 categoryFilter === 'all'
-                  ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900 dark:border-slate-100 font-semibold'
+                  ? 'bg-[var(--primary)] dark:bg-slate-100 text-white dark:text-slate-900 border-[var(--primary)] dark:border-slate-100 font-semibold'
                   : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:border-slate-400 hover:bg-slate-50'
               }`}
             >
@@ -455,7 +467,7 @@ export default function InternalExpensesPage() {
                     onClick={() => setCategoryFilter(c.key)}
                     className={`rounded-full px-3 py-1 text-xs font-medium border transition cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap ${
                       active
-                        ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900 dark:border-slate-100 font-semibold'
+                        ? 'bg-[var(--primary)] dark:bg-slate-100 text-white dark:text-slate-900 border-[var(--primary)] dark:border-slate-100 font-semibold'
                         : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:border-slate-400 hover:bg-slate-50'
                     }`}
                   >
@@ -506,7 +518,7 @@ export default function InternalExpensesPage() {
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="table-auto w-full text-left text-xs text-slate-600 dark:text-slate-300">
-            <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700 font-semibold text-[11px]">
+            <thead className="erp-thead">
               <tr>
                 <th className="py-2.5 px-3.5 whitespace-nowrap">เลขที่เอกสาร</th>
                 <th className="py-2.5 px-3 whitespace-nowrap">วันที่จ่าย</th>
@@ -521,13 +533,13 @@ export default function InternalExpensesPage() {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {loading ? (
                 <tr>
-                  <td colSpan="8" className="text-center py-12 text-slate-400">
+                  <td colSpan="8" className="erp-empty">
                     กำลังโหลดข้อมูลค่าใช้จ่ายสำนักงาน...
                   </td>
                 </tr>
               ) : paginatedExpenses.length === 0 ? (
                 <tr>
-                  <td colSpan="8" className="text-center py-12 text-slate-400">
+                  <td colSpan="8" className="erp-empty">
                     ไม่พบรายการค่าใช้จ่ายตามเงื่อนไขที่เลือก
                   </td>
                 </tr>
@@ -617,10 +629,10 @@ export default function InternalExpensesPage() {
 
       {/* Add Category Modal */}
       {showCategoryModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+        <Modal onClose={() => setShowCategoryModal(false)} size="sm">
           <form
             onSubmit={handleAddCategory}
-            className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-5 space-y-4 text-xs"
+            className="p-5 space-y-4 text-xs"
           >
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2">
@@ -656,7 +668,7 @@ export default function InternalExpensesPage() {
                 <SearchableSelect
                   value={newCategoryAccount}
                   onChange={(val) => setNewCategoryAccount(val)}
-                  options={EXPENSE_ACCOUNTS.map((acc) => ({
+                  options={accounts.map((acc) => ({
                     value: acc.code,
                     label: acc.name,
                     badge: acc.code,
@@ -669,37 +681,24 @@ export default function InternalExpensesPage() {
               <button
                 type="button"
                 onClick={() => setShowCategoryModal(false)}
-                className="px-3.5 py-1.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                className="px-3.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
               >
                 ยกเลิก
               </button>
               <button
                 type="submit"
-                className="px-4 py-1.5 rounded-xl bg-slate-900 text-white font-semibold hover:bg-slate-800 cursor-pointer"
+                className="px-4 py-1.5 rounded-lg bg-[var(--primary)] text-white font-semibold hover:bg-[var(--primary-hover)] cursor-pointer"
               >
                 บันทึกหมวดหมู่
               </button>
             </div>
           </form>
-        </div>
-      )}
-
-      {/* Create Expense Modal */}
-      {showCreateModal && (
-        <ExpenseFormModal
-          isOpen={true}
-          initialInternalMode={true}
-          onClose={() => setShowCreateModal(false)}
-          onSuccess={() => loadData()}
-          projects={[]}
-          vendors={vendors}
-        />
+        </Modal>
       )}
 
       {/* Detail Modal */}
       {selectedDetail && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden text-xs">
+        <Modal onClose={() => setSelectedDetail(null)} size="sm" className="overflow-hidden text-xs">
             <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
@@ -753,7 +752,7 @@ export default function InternalExpensesPage() {
               <button
                 type="button"
                 onClick={() => handlePrintVoucher(selectedDetail)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold px-3.5 py-2 text-xs transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold px-3.5 py-2 text-xs transition cursor-pointer"
               >
                 <Printer className="h-3.5 w-3.5" />
                 <span>พิมพ์ใบสำคัญจ่าย (PDF)</span>
@@ -761,13 +760,12 @@ export default function InternalExpensesPage() {
               <button
                 type="button"
                 onClick={() => setSelectedDetail(null)}
-                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 cursor-pointer"
+                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 cursor-pointer"
               >
                 ปิด
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

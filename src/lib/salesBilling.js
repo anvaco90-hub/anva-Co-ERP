@@ -1,144 +1,62 @@
 import { supabase as defaultSupabase } from './supabase.js'
-import {
-  fetchUnifiedCustomers,
-  ensureLegacyCustomerId,
-  ensureContactIdForEntity,
-} from './contactsSync.js'
-import { normalizeName, normalizeTaxId } from './contactsUtils.js'
 import { isCancelledStatus } from './projectFinancials.js'
 import {
   buildQuotationPoQuerySpecs,
   buildQuotationPrQuerySpecs,
   buildQuotationIssueQuerySpecs,
-  buildSalesInvoicePayload,
 } from './salesFlowUtils.js'
-
-function generateInvoiceNo(issueDate) {
-  const ym = String(issueDate || new Date().toISOString().split('T')[0])
-    .replace(/-/g, '')
-    .slice(0, 6)
-  const rand = Math.floor(1000 + Math.random() * 9000)
-  return `INV${ym}${rand}`
-}
+import { createBillingForInstallment, fetchDocChain } from './salesDocumentsApi.js'
+import { installmentStatus, quotationBillingTotal, resolveInstallments } from './salesDocuments.js'
 
 /**
- * Find an existing active `sales_invoices` row for a quotation, or create a new one
- * (which automatically triggers PostgreSQL GL Journal + OUTPUT_VAT creation on `status = 'รอเก็บเงิน'`).
+ * Whole-QT billing kept for existing callers: delegates to the single full installment BL.
+ * The BL insert fires the DB trigger that posts the journal.
  */
 export async function ensureSalesInvoiceForQuotation(
-  {
-    quotation,
-    issueDate = new Date().toISOString().split('T')[0],
-    dueDays = 30,
-    customerPoNo = '',
-  },
+  { quotation, issueDate = new Date().toISOString().split('T')[0], dueDays = 30, customerPoNo = '' },
   client = defaultSupabase
 ) {
   if (!quotation?.id) {
     throw new Error('ไม่พบรหัสอ้างอิงใบเสนอราคาสำหรับออกใบแจ้งหนี้')
   }
+  const [installment] = resolveInstallments({ plan: 'single', total: quotationBillingTotal(quotation) })
+  const { billing, created } = await createBillingForInstallment(
+    { quotation, installment, issueDate, dueDays, customerPoNo },
+    client
+  )
+  return { invoice: billing, created }
+}
 
-  // 1. Reuse existing non-cancelled AR invoice if one already exists
-  const { data: existingList } = await client
-    .from('sales_invoices')
-    .select('*')
-    .eq('quotation_id', quotation.id)
-    .order('created_at', { ascending: false })
+/** Installments of a QT with status and active BL, plus the receipts/BLs they derive from. */
+export async function loadQuotationInstallments(quotation, client = defaultSupabase) {
+  const [{ data: dbRows, error }, chain] = await Promise.all([
+    client.from('quotation_installments').select('*').eq('quotation_id', quotation.id).order('seq'),
+    fetchDocChain('QT', quotation.id, client),
+  ])
+  if (error) throw error
+  const installments = resolveInstallments({
+    plan: quotation.payment_plan || 'single',
+    rows: dbRows || [],
+    total: quotationBillingTotal(quotation),
+  }).map((inst) => ({
+    ...inst,
+    id: (dbRows || []).find((r) => r.seq === inst.seq)?.id || null,
+    status: installmentStatus(inst, chain.billings, chain.receipts),
+    billing: chain.billings.find(
+      (b) =>
+        !isCancelledStatus(b.status) &&
+        (b.installment_seq === inst.seq || (inst.seq === 1 && (b.installment_seq == null || b.is_legacy)))
+    ),
+  }))
+  return { installments, ...chain }
+}
 
-  const activeExisting = (existingList || []).find((inv) => !isCancelledStatus(inv.status))
-  if (activeExisting) {
-    return { invoice: activeExisting, created: false }
-  }
-
-  // 2. Match unified customer and ensure valid FKs for both `customer_id` and `contact_id`
-  const unifiedCustomers = await fetchUnifiedCustomers({}, client).catch(() => [])
-  const normCustName = normalizeName(quotation.customer_name)
-  const normTax = normalizeTaxId(quotation.customer_tax_id)
-
-  const matchedCustomer =
-    unifiedCustomers.find((c) => normTax.length >= 10 && normalizeTaxId(c.tax_id) === normTax) ||
-    unifiedCustomers.find((c) => normCustName && normalizeName(c.customer_name || c.name) === normCustName) ||
-    (quotation.customer_id
-      ? unifiedCustomers.find(
-          (c) => c.id === quotation.customer_id || c.legacyCustomerId === quotation.customer_id
-        )
-      : null)
-
-  let customerId = quotation.customer_id || null
-  let contactId = matchedCustomer?.contactId || null
-
-  if (matchedCustomer) {
-    if (!customerId) {
-      customerId = await ensureLegacyCustomerId(matchedCustomer, client).catch(() => null)
-    }
-    if (!contactId) {
-      contactId = await ensureContactIdForEntity(matchedCustomer, 'customer', client).catch(
-        () => null
-      )
-    }
-  } else if (quotation.customer_name) {
-    const synthetic = {
-      customer_name: quotation.customer_name,
-      tax_id: quotation.customer_tax_id || null,
-      address: quotation.customer_address || null,
-      postal_code: quotation.customer_postal_code || null,
-    }
-    customerId = await ensureLegacyCustomerId(synthetic, client).catch(() => null)
-    contactId = await ensureContactIdForEntity(synthetic, 'customer', client).catch(() => null)
-  }
-
-  // 3. Build payload & insert with self-healing retry loop
-  let activePayload = buildSalesInvoicePayload({
-    quotation,
-    customerId,
-    contactId,
-    invoiceNo: generateInvoiceNo(issueDate),
-    issueDate,
-    dueDays,
-    customerPoNo,
-  })
-
-  for (let attempt = 0; attempt < 6; attempt++) {
-    const { data: inserted, error: insErr } = await client
-      .from('sales_invoices')
-      .insert([activePayload])
-      .select('*')
-      .single()
-
-    if (!insErr && inserted) {
-      return { invoice: inserted, created: true }
-    }
-
-    const msg = insErr?.message || ''
-    if (msg.includes('duplicate key') || msg.includes('invoice_no')) {
-      activePayload.invoice_no = generateInvoiceNo(issueDate)
-      continue
-    }
-    if (msg.includes('customer_id') && msg.includes('foreign key')) {
-      delete activePayload.customer_id
-      continue
-    }
-    if (msg.includes('contact_id') && msg.includes('foreign key')) {
-      delete activePayload.contact_id
-      continue
-    }
-    if (msg.includes('project_id') && msg.includes('foreign key')) {
-      delete activePayload.project_id
-      continue
-    }
-
-    const colMatch =
-      msg.match(/column "(.*?)" of relation "sales_invoices" does not exist/i) ||
-      msg.match(/Could not find the '(.*?)' column of 'sales_invoices'/i)
-    if (colMatch && colMatch[1]) {
-      delete activePayload[colMatch[1]]
-      continue
-    }
-
-    throw insErr
-  }
-
-  throw new Error('ไม่สามารถสร้างใบแจ้งหนี้ลูกหนี้ (sales_invoices) ได้')
+/** Create the BL for the first installment that has none yet. */
+export async function createNextInstallmentBilling(quotation, opts = {}, client = defaultSupabase) {
+  const { installments } = await loadQuotationInstallments(quotation, client)
+  const next = installments.find((i) => i.status === 'ยังไม่วางบิล')
+  if (!next) throw new Error('ทุกงวดออกใบวางบิลครบแล้ว')
+  return createBillingForInstallment({ quotation, installment: next, ...opts }, client)
 }
 
 /**
@@ -146,7 +64,7 @@ export async function ensureSalesInvoiceForQuotation(
  */
 export async function fetchQuotationLinkedDocs(quotation, client = defaultSupabase) {
   if (!quotation?.id) {
-    return { prs: [], pos: [], invoices: [], issues: [] }
+    return { prs: [], pos: [], invoices: [], issues: [], taxReceipts: [] }
   }
 
   const prSpecs = buildQuotationPrQuerySpecs(quotation)
@@ -255,7 +173,7 @@ export async function fetchQuotationLinkedDocs(quotation, client = defaultSupaba
       if (poIds.length > 0) {
         const itemsRes = await client
           .from('purchase_order_items')
-          .select('id, po_id, item_name, unit, quantity, qty_received, unit_price')
+          .select('id, po_id, pr_item_id, item_name, unit, quantity, qty_received, unit_price')
           .in('po_id', poIds)
         if (!itemsRes.error && Array.isArray(itemsRes.data)) {
           const itemsByPo = new Map()
@@ -302,8 +220,20 @@ export async function fetchQuotationLinkedDocs(quotation, client = defaultSupaba
     }
   }
 
+  const invoices = invRes.error ? [] : invRes.data || []
+  let taxReceipts = []
+  if (invoices.length > 0) {
+    const rcRes = await client
+      .from('tax_receipts')
+      .select('*')
+      .in('billing_id', invoices.map((b) => b.id))
+      .order('created_at', { ascending: false })
+    taxReceipts = rcRes.error ? [] : rcRes.data || []
+  }
+
   return {
-    invoices: invRes.error ? [] : invRes.data || [],
+    invoices,
+    taxReceipts,
     pos: posList,
     prs: enrichedPrs,
     issues: enrichedIssues,

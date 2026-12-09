@@ -45,6 +45,10 @@ export function isNavChildActive(subPath, pathname = '/', search = '') {
     return true
   }
 
+  if (subPath === '/expenses') {
+    return pathname === '/expenses' || pathname === '/expenses/'
+  }
+
   return matchesBasePath(subPath, pathname)
 }
 
@@ -64,7 +68,35 @@ export function getInitialExpandedSections(navItems = [], pathname = '/', search
   return expanded
 }
 
+const LEGACY_SALES_PATHS = {
+  '/accounting/billing': '/sales/billing',
+  '/accounting/tax-invoices': '/sales/receipts',
+  '/accounting/credit-notes': '/sales/credit-notes',
+}
+
+/** Old /accounting BL/INV/CN URL -> new /sales URL (keeps the doc id), else null. */
+export function legacySalesDocRedirect(pathname = '') {
+  for (const [from, to] of Object.entries(LEGACY_SALES_PATHS)) {
+    if (pathname === from || pathname.startsWith(`${from}/`)) return to + pathname.slice(from.length)
+  }
+  return null
+}
+
+const SALES_DOC_CRUMBS = {
+  '/sales/billing': ['ใบวางบิล (BL)', 'สร้างใบวางบิล', 'รายละเอียดใบวางบิล'],
+  '/sales/receipts': ['ใบกำกับภาษี/ใบเสร็จ (INV)', 'สร้างใบเสร็จ/ใบกำกับภาษี', 'รายละเอียดใบกำกับภาษี/ใบเสร็จ'],
+  '/sales/credit-notes': ['ใบลดหนี้ (CN)', 'สร้างใบลดหนี้', 'รายละเอียดใบลดหนี้'],
+}
+
 export function getLocationBreadcrumb(pathname = '/', search = '') {
+  for (const [base, [list, create, detail]] of Object.entries(SALES_DOC_CRUMBS)) {
+    if (pathname === base || pathname.startsWith(`${base}/`)) {
+      const rest = pathname.slice(base.length)
+      const feature = rest === '' || rest === '/' ? list : rest.startsWith('/new') ? create : detail
+      return { module: 'งานขายและเสนอราคา', feature, modulePath: '/quotations' }
+    }
+  }
+
   const params = new URLSearchParams(search)
   const tab = params.get('tab')
   const role = params.get('role')
@@ -123,8 +155,23 @@ export function getLocationBreadcrumb(pathname = '/', search = '') {
     return { module: 'บริหารโครงการ', feature: 'รายการโครงการทั้งหมด', modulePath: '/projects' }
   }
 
+  if (pathname.startsWith('/accounting/expenses/new')) {
+    return { module: 'ค่าใช้จ่าย', feature: 'สร้างเอกสารค่าใช้จ่ายใหม่ (EXP)', modulePath: '/accounting/expenses' }
+  }
+  if (pathname.startsWith('/accounting/expenses/form')) {
+    return { module: 'ค่าใช้จ่าย', feature: 'บันทึกค่าใช้จ่าย (EXP)', modulePath: '/accounting/expenses' }
+  }
+  if (pathname.startsWith('/accounting/expenses/list')) {
+    return { module: 'ค่าใช้จ่าย', feature: 'รายการค่าใช้จ่าย (EXP)', modulePath: '/accounting/expenses' }
+  }
+  if (pathname.startsWith('/accounting/expenses/') && pathname !== '/accounting/expenses/') {
+    return { module: 'ค่าใช้จ่าย', feature: 'รายละเอียดเอกสารค่าใช้จ่าย (EXP)', modulePath: '/accounting/expenses' }
+  }
   if (pathname.startsWith('/accounting/expenses')) {
-    return { module: 'บัญชีและรายงาน', feature: 'ค่าใช้จ่ายและเงินสำรองจ่าย', modulePath: '/accounting' }
+    return { module: 'ค่าใช้จ่าย', feature: 'ค่าใช้จ่ายและเงินสำรองจ่าย', modulePath: '/accounting/expenses' }
+  }
+  if (pathname.startsWith('/accounting/internal-expenses')) {
+    return { module: 'ค่าใช้จ่าย', feature: 'ค่าใช้จ่ายสำนักงานและดำเนินงาน (OPEX)', modulePath: '/expenses' }
   }
   if (pathname.startsWith('/accounting/ap')) {
     return { module: 'บัญชีและรายงาน', feature: 'รายงานเจ้าหนี้ (AP Aging)', modulePath: '/accounting' }
@@ -135,17 +182,48 @@ export function getLocationBreadcrumb(pathname = '/', search = '') {
   if (pathname.startsWith('/accounting/gl') || pathname.startsWith('/accounting/journal')) {
     return { module: 'บัญชีและรายงาน', feature: 'สมุดรายวันทั่วไป (GL)', modulePath: '/accounting' }
   }
+  if (pathname.startsWith('/accounting/job-cost-report')) {
+    return { module: 'บัญชีและรายงาน', feature: 'ต้นทุนงาน (รายเดือน)', modulePath: '/accounting' }
+  }
+  if (pathname.startsWith('/accounting/withholding-tax')) {
+    return { module: 'บัญชีและรายงาน', feature: 'หัก ณ ที่จ่าย (WT)', modulePath: '/accounting' }
+  }
+  if (pathname.startsWith('/accounting/payment-prep')) {
+    return { module: 'บัญชีและรายงาน', feature: 'เตรียมจ่ายเงิน (PAY)', modulePath: '/accounting' }
+  }
+  if (pathname.startsWith('/accounting/assets')) {
+    return { module: 'บัญชีและรายงาน', feature: 'สินทรัพย์ถาวรและค่าเสื่อมราคา', modulePath: '/accounting' }
+  }
   if (pathname.startsWith('/accounting/tax-reports')) {
     return { module: 'บัญชีและรายงาน', feature: 'ระบบภาษีครบวงจร (ภ.พ.30/WHT)', modulePath: '/accounting' }
   }
   if (pathname.startsWith('/accounting/chart-of-accounts')) {
     return { module: 'บัญชีและรายงาน', feature: 'ผังบัญชี (Chart of Accounts)', modulePath: '/accounting' }
   }
+  if (pathname.startsWith('/accounting/account-settings')) {
+    return { module: 'บัญชีและรายงาน', feature: 'ตั้งค่าบัญชี', modulePath: '/accounting' }
+  }
+  if (pathname.startsWith('/accounting/dashboard')) {
+    return { module: 'บัญชีและรายงาน', feature: 'ศูนย์รวมบัญชี (Fleet / ประกันผลงาน)', modulePath: '/accounting' }
+  }
   if (pathname.startsWith('/accounting/reports')) {
     return { module: 'บัญชีและรายงาน', feature: 'งบการเงิน & รายงาน', modulePath: '/accounting' }
   }
   if (pathname.startsWith('/accounting')) {
     return { module: 'บัญชีและรายงาน', feature: 'ภาพรวมระบบบัญชี', modulePath: '/accounting' }
+  }
+
+  if (pathname.startsWith('/expenses/withholding-tax')) {
+    return { module: 'ค่าใช้จ่าย', feature: 'หัก ณ ที่จ่าย (WT)', modulePath: '/expenses' }
+  }
+  if (pathname.startsWith('/expenses/payment-prep')) {
+    return { module: 'ค่าใช้จ่าย', feature: 'เตรียมจ่ายเงิน (PAY)', modulePath: '/expenses' }
+  }
+  if (pathname.startsWith('/expenses/assets')) {
+    return { module: 'ค่าใช้จ่าย', feature: 'จัดการสินทรัพย์และค่าเสื่อมราคา (Assets)', modulePath: '/expenses' }
+  }
+  if (pathname.startsWith('/expenses')) {
+    return { module: 'ค่าใช้จ่าย', feature: 'แดชบอร์ดสรุปผลค่าใช้จ่าย', modulePath: '/expenses' }
   }
 
   if (pathname.startsWith('/quotations/new')) {
@@ -178,7 +256,20 @@ export function getLocationBreadcrumb(pathname = '/', search = '') {
   }
 
   if (pathname.startsWith('/hr')) {
-    return { module: 'บุคลากร', feature: 'ระบบบริหารบุคลากร', modulePath: '/hr' }
+    const hrTabLabels = {
+      employees: 'ข้อมูลพนักงาน',
+      attendance: 'ลงเวลา GPS & OT',
+      leaves: 'ระบบลา',
+      approvals: 'ศูนย์อนุมัติ (ลา & OT)',
+      payroll: 'เงินเดือน (Payroll)',
+      assets: 'ทรัพย์สินบริษัท',
+      accounts: 'บัญชีผู้ใช้',
+    }
+    return {
+      module: 'บุคลากร',
+      feature: hrTabLabels[tab] || 'ระบบบริหารบุคลากร',
+      modulePath: '/hr',
+    }
   }
 
   if (pathname === '/') {

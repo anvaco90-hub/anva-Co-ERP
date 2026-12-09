@@ -1,15 +1,19 @@
+import { toast } from '../../lib/toast'
+import { confirmDanger } from '../../lib/confirmDialog'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
-import { PR_STATUS, canCreatePurchasing, formatDateTimeParts } from '../../lib/purchasing'
+import { PR_STATUS, formatDateTimeParts } from '../../lib/purchasing'
+import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
 import { formatThaiDate } from '../../lib/poDueStatus'
 import { thaiBahtText } from './PODetail'
 import StatusBadge from '../../components/common/StatusBadge'
 import AuditPanel from './AuditPanel'
 import PRDocumentModal from '../../components/reports/PRDocumentModal'
-import ProcurementWorkflowStepper from '../../components/purchasing/ProcurementWorkflowStepper'
+import PurchasingDocumentChain, { ApLink } from '../../components/purchasing/PurchasingDocumentChain'
+import { computeProcurementFlow } from '../../lib/purchasingFlow'
 import { extractPrSourceQuotation } from '../../lib/salesFlowUtils'
 import {
   ArrowLeft,
@@ -31,6 +35,7 @@ import {
   ShieldCheck,
   FolderGit2,
   MoreVertical,
+  PackageCheck,
 } from 'lucide-react'
 
 export default function PRDetail() {
@@ -39,7 +44,7 @@ export default function PRDetail() {
   const [searchParams] = useSearchParams()
   const location = useLocation()
   const { profile } = useAuth()
-  const canEdit = canCreatePurchasing(profile?.role)
+  const canEdit = can(profile?.role, 'purchasing')
 
   const [pr, setPr] = useState(null)
   const originQuotationId = searchParams.get('from_qt') || location.state?.fromQuotationId || pr?.quotation_id
@@ -104,7 +109,7 @@ export default function PRDetail() {
   }, [id])
 
   async function remove() {
-    if (!confirm('ยืนยันลบใบขอซื้อนี้? (ข้อมูลจะถูกจัดเก็บเข้าบันทึกประวัติ)')) return
+    if (!await confirmDanger('ยืนยันลบใบขอซื้อนี้? (ข้อมูลจะถูกจัดเก็บเข้าบันทึกประวัติ)')) return
     setDeleting(true)
     try {
       const { error: rpcErr } = await supabase.rpc('delete_purchase_requisition', {
@@ -117,7 +122,7 @@ export default function PRDetail() {
       }
       navigate('/purchasing?tab=pr')
     } catch (err) {
-      alert('ไม่สามารถลบใบขอซื้อได้: ' + (err.message || err))
+      toast('ไม่สามารถลบใบขอซื้อได้: ' + (err.message || err))
     } finally {
       setDeleting(false)
     }
@@ -155,7 +160,7 @@ export default function PRDetail() {
   const activePos = pos.filter((p) => p.status !== 'cancelled')
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0B0F19] pb-20 pt-2 font-sans space-y-5">
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 pb-20 pt-2 font-sans space-y-5">
       <div className="max-w-6xl mx-auto px-4 space-y-5">
 
         {/* 0. แถบนำทางด้านบน & สลับมุมมอง */}
@@ -175,7 +180,7 @@ export default function PRDetail() {
             <button
               type="button"
               onClick={() => setViewStyle('portal')}
-              className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer ${
+              className={`px-3 py-1 rounded-lg font-semibold transition cursor-pointer ${
                 viewStyle === 'portal'
                   ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -186,7 +191,7 @@ export default function PRDetail() {
             <button
               type="button"
               onClick={() => setViewStyle('paper')}
-              className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer ${
+              className={`px-3 py-1 rounded-lg font-semibold transition cursor-pointer ${
                 viewStyle === 'paper'
                   ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -271,7 +276,7 @@ export default function PRDetail() {
               <button
                 type="button"
                 onClick={() => setShowPrPdf(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 h-9 px-3.5 text-xs font-medium shadow-2xs transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 h-9 px-3.5 text-xs font-medium shadow-2xs transition cursor-pointer"
               >
                 <Printer className="h-3.5 w-3.5" />
                 <span>พิมพ์ใบขอซื้อ (PDF)</span>
@@ -292,7 +297,7 @@ export default function PRDetail() {
                   <button
                     type="button"
                     onClick={() => setShowMoreMenu((prev) => !prev)}
-                    className={`inline-flex items-center justify-center rounded-xl border h-9 w-9 text-xs transition cursor-pointer shadow-2xs ${
+                    className={`inline-flex items-center justify-center rounded-lg border h-9 w-9 text-xs transition cursor-pointer shadow-2xs ${
                       showMoreMenu
                         ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
                         : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300'
@@ -389,15 +394,41 @@ export default function PRDetail() {
         {/* ------------------------------------------------------------------ */}
         {viewStyle === 'portal' && (
           <div className="space-y-4">
-            {/* 2. ผังลำดับขั้นตอนการทำงาน (PR -> PO Procurement Workflow) */}
-            <ProcurementWorkflowStepper
-              mode="pr"
-              pr={pr}
-              linkedPos={pos}
-              items={items}
-              canCreate={canEdit}
-              onPrintPdf={() => setShowPrPdf(true)}
-            />
+            {/* 2. ผังลำดับขั้นตอนการทำงาน (ใช้ร่วมกับหน้าใบเสนอราคา) */}
+            {(() => {
+              const flow = computeProcurementFlow({ mode: 'pr', pr, linkedPos: pos })
+              const nextPo = flow.activePos.find((p) => p.status !== 'received') || flow.activePos[0]
+              return (
+                <PurchasingDocumentChain
+                  pr={pr}
+                  statusText={flow.statusBadgeText}
+                  refreshKey={`${pr.status}|${pos.map((p) => `${p.id}:${p.status}`).join(',')}`}
+                  actions={{
+                    pr: (
+                      <button type="button" onClick={() => setShowPrPdf(true)} className="text-sky-700 dark:text-sky-400 hover:underline font-bold flex items-center gap-1 cursor-pointer">
+                        <Printer className="h-3 w-3" />
+                        <span>พิมพ์ใบขอซื้อ (PDF)</span>
+                      </button>
+                    ),
+                    po: canEdit && !flow.isCancelled ? (
+                      <Link to={`/purchasing/po/new?pr=${pr.id}`} className="text-amber-900 dark:text-amber-300 hover:underline font-bold flex items-center gap-1 cursor-pointer">
+                        <Plus className="h-3 w-3" />
+                        <span>{flow.activePos.length > 0 ? 'เพิ่ม PO อีกร้าน' : 'สร้างใบสั่งซื้อ (PO)'}</span>
+                      </Link>
+                    ) : null,
+                    receive: nextPo && (
+                      <>
+                        <Link to={`/purchasing/po/${nextPo.id}`} className="text-sky-700 dark:text-sky-400 hover:underline font-bold flex items-center gap-1 cursor-pointer">
+                          <PackageCheck className="h-3 w-3" />
+                          <span>{flow.allReceived ? 'ดูประวัติตรวจรับใน PO' : 'ไปตรวจรับใน PO'}</span>
+                        </Link>
+                        <ApLink />
+                      </>
+                    ),
+                  }}
+                />
+              )
+            })()}
 
             {/* 3. Metadata 4-Grid Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -469,7 +500,7 @@ export default function PRDetail() {
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs divide-y divide-slate-100 dark:divide-slate-800">
-                  <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-bold uppercase text-[11px]">
+                  <thead className="erp-thead">
                     <tr>
                       <th className="py-3 px-3.5 w-12 text-center">#</th>
                       <th className="py-3 px-3.5">รายการพัสดุ / สเปกวิศวกรรม</th>
@@ -483,7 +514,7 @@ export default function PRDetail() {
                     {items.map((it, idx) => {
                       const lineTotal = Number(it.quantity || 0) * Number(it.estimated_price || 0)
                       return (
-                        <tr key={it.id || idx} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                        <tr key={it.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
                           <td className="py-3 px-3.5 text-center font-mono text-slate-400">
                             {idx + 1}
                           </td>

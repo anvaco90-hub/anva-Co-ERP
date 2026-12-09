@@ -1,3 +1,5 @@
+import { toast } from '../../lib/toast'
+import { confirmDanger } from '../../lib/confirmDialog'
 import { useEffect, useState, useMemo, Fragment, useRef } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
@@ -35,6 +37,7 @@ import {
   MoreVertical,
   Copy,
 } from 'lucide-react'
+import Modal from '../../components/common/Modal'
 
 const STATUS_MAP = {
   draft: { label: 'ฉบับร่าง (Draft)', color: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700' },
@@ -208,14 +211,14 @@ export default function BOQDetail() {
     if (!boq || items.length === 0) return
 
     if (existingQuotation) {
-      alert(`เอกสาร BOQ นี้ได้เคยถูกแปลงเป็นใบเสนอราคาเลขที่ "${existingQuotation.quotation_no}" แล้ว\nระบบจะนำท่านไปยังใบเสนอราคาดังกล่าว`)
+      toast(`เอกสาร BOQ นี้ได้เคยถูกแปลงเป็นใบเสนอราคาเลขที่ "${existingQuotation.quotation_no}" แล้ว\nระบบจะนำท่านไปยังใบเสนอราคาดังกล่าว`)
       navigate(`/quotations/${existingQuotation.id}`)
       return
     }
 
     const alreadyQ = await findLinkedQuotation(boq)
     if (alreadyQ) {
-      alert(`เอกสาร BOQ นี้มีใบเสนอราคาเลขที่ "${alreadyQ.quotation_no}" ในระบบอยู่แล้ว\nระบบจะนำท่านไปยังใบเสนอราคาเดิม`)
+      toast(`เอกสาร BOQ นี้มีใบเสนอราคาเลขที่ "${alreadyQ.quotation_no}" ในระบบอยู่แล้ว\nระบบจะนำท่านไปยังใบเสนอราคาเดิม`)
       setExistingQuotation(alreadyQ)
       navigate(`/quotations/${alreadyQ.id}`)
       return
@@ -285,7 +288,7 @@ export default function BOQDetail() {
       setShowConvertModal(false)
       navigate(`/quotations/${qData.id}`)
     } catch (err) {
-      alert('แปลงเป็นใบเสนอราคาไม่สำเร็จ: ' + err.message)
+      toast('แปลงเป็นใบเสนอราคาไม่สำเร็จ: ' + err.message)
     } finally {
       setConverting(false)
     }
@@ -293,14 +296,14 @@ export default function BOQDetail() {
 
   // ลบ BOQ
   const handleDelete = async () => {
-    if (!window.confirm(`ยืนยันการลบ BOQ ${boq?.boq_no} หรือไม่?`)) return
+    if (!await confirmDanger(`ยืนยันการลบ BOQ ${boq?.boq_no} หรือไม่?`)) return
     try {
       const { error } = await supabase.from('boqs').delete().eq('id', boq.id)
       if (error) throw error
-      alert('ลบเอกสาร BOQ เรียบร้อยแล้ว')
+      toast('ลบเอกสาร BOQ เรียบร้อยแล้ว')
       navigate('/boq')
     } catch (err) {
-      alert('ลบไม่สำเร็จ: ' + err.message)
+      toast('ลบไม่สำเร็จ: ' + err.message)
     }
   }
 
@@ -421,7 +424,7 @@ export default function BOQDetail() {
             <div className="min-w-0 space-y-1.5">
               {/* แถบป้ายกำกับด้านบน (Badge Row) - แยกบรรทัดอย่างเป็นระเบียบ ไม่โดนปุ่มขวาเบียด */}
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[10px] font-mono uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/25 font-bold whitespace-nowrap">
+                <span className="text-[10px] font-mono text-sky-300 font-semibold whitespace-nowrap">
                   BOQ DOCUMENT
                 </span>
                 <span className={`inline-flex items-center px-2.5 py-0.5 text-xs font-bold rounded-full border shadow-2xs whitespace-nowrap ${st.color}`}>
@@ -466,7 +469,7 @@ export default function BOQDetail() {
                 type="button"
                 disabled={converting}
                 onClick={handleConvertToQuotation}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 h-9 px-3.5 text-xs font-black shadow-xs transition cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 h-9 px-3.5 text-xs font-semibold shadow-xs transition cursor-pointer disabled:opacity-50"
                 title="แปลงรายการใน BOQ นี้เป็นใบเสนอราคาสำหรับลูกค้า (ทำได้ครั้งเดียว)"
               >
                 <FileCheck2 className="h-3.5 w-3.5" />
@@ -478,7 +481,7 @@ export default function BOQDetail() {
             <button
               type="button"
               onClick={() => setShowPrintModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/30 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 h-9 px-3.5 text-xs font-bold shadow-xs transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-400/30 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 h-9 px-3.5 text-xs font-semibold shadow-xs transition cursor-pointer"
               title="พิมพ์เอกสารถอดแบบและประมาณราคา (BOQ)"
             >
               <Printer className="h-3.5 w-3.5" />
@@ -499,7 +502,7 @@ export default function BOQDetail() {
               <button
                 type="button"
                 onClick={() => setShowMoreMenu((prev) => !prev)}
-                className={`inline-flex items-center justify-center rounded-xl border h-9 w-9 text-xs transition cursor-pointer shadow-xs ${
+                className={`inline-flex items-center justify-center rounded-lg border h-9 w-9 text-xs transition cursor-pointer shadow-xs ${
                   showMoreMenu
                     ? 'border-sky-400 bg-sky-500/20 text-sky-300'
                     : 'border-slate-700 bg-slate-800/90 hover:bg-slate-700 text-slate-300'
@@ -517,7 +520,7 @@ export default function BOQDetail() {
                       setShowMoreMenu(false)
                       handleDelete()
                     }}
-                    className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-rose-400 hover:bg-rose-500/15 transition cursor-pointer font-bold"
+                    className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-rose-400 hover:bg-rose-500/15 transition cursor-pointer font-semibold"
                   >
                     <Trash2 className="h-3.5 w-3.5 text-rose-400" />
                     <span>ลบเอกสาร BOQ</span>
@@ -641,7 +644,7 @@ export default function BOQDetail() {
                     setSelectedCategory('all')
                     setCatSearchQuery('')
                   }}
-                  className={`rounded-lg px-3 py-1.5 font-bold transition cursor-pointer ${
+                  className={`rounded-lg px-3 py-1.5 font-semibold transition cursor-pointer ${
                     categoryMode === 'work'
                       ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -656,7 +659,7 @@ export default function BOQDetail() {
                     setSelectedCategory('all')
                     setCatSearchQuery('')
                   }}
-                  className={`rounded-lg px-3 py-1.5 font-bold transition cursor-pointer ${
+                  className={`rounded-lg px-3 py-1.5 font-semibold transition cursor-pointer ${
                     categoryMode === 'material'
                       ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -717,9 +720,9 @@ export default function BOQDetail() {
             <button
               type="button"
               onClick={() => setSelectedCategory('all')}
-              className={`rounded-xl px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+              className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
                 selectedCategory === 'all'
-                  ? 'bg-slate-900 dark:bg-amber-500 text-white dark:text-slate-950 font-bold shadow-xs'
+                  ? 'bg-[var(--primary)]  text-white dark:text-slate-950 font-semibold shadow-xs'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
               }`}
             >
@@ -744,9 +747,9 @@ export default function BOQDetail() {
                   key={cat}
                   type="button"
                   onClick={() => setSelectedCategory(cat)}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                  className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
                     isSelected
-                      ? 'bg-slate-900 dark:bg-amber-500 text-white dark:text-slate-950 font-bold shadow-xs'
+                      ? 'bg-[var(--primary)]  text-white dark:text-slate-950 font-semibold shadow-xs'
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
                   }`}
                 >
@@ -804,7 +807,7 @@ export default function BOQDetail() {
                   setSelectedCategory('all')
                   setSearchQuery('')
                 }}
-                className="text-xs text-rose-600 dark:text-rose-400 hover:underline font-bold px-2 py-1 cursor-pointer"
+                className="text-xs text-rose-600 dark:text-rose-400 hover:underline font-semibold px-2 py-1 cursor-pointer"
               >
                 ล้างตัวกรองทั้งหมด
               </button>
@@ -817,7 +820,7 @@ export default function BOQDetail() {
               <button
                 type="button"
                 onClick={toggleCollapseAll}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer shadow-2xs"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer shadow-2xs"
               >
                 {isAllCollapsed ? (
                   <>
@@ -852,7 +855,7 @@ export default function BOQDetail() {
                 setSearchQuery('')
                 setSelectedCategory('all')
               }}
-              className="text-xs font-bold text-sky-700 dark:text-sky-400 hover:underline cursor-pointer"
+              className="text-xs font-semibold text-sky-700 dark:text-sky-400 hover:underline cursor-pointer"
             >
               ล้างตัวกรองเพื่อแสดงรายการทั้งหมด
             </button>
@@ -905,7 +908,7 @@ export default function BOQDetail() {
               {!isCollapsed && (
                 <div className="overflow-x-auto">
                   <table className="table-auto w-full text-xs divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
-                    <thead className="bg-slate-100/60 dark:bg-slate-800/50 text-slate-700 dark:text-slate-200 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200 dark:border-slate-700">
+                    <thead className="erp-thead">
                       <tr>
                         <th className="py-2.5 px-3 text-center w-12 border-r border-slate-200/60 dark:border-slate-700/60 whitespace-nowrap">#</th>
                         <th className="py-2.5 px-4 min-w-[240px] text-left border-r border-slate-200/60 dark:border-slate-700/60">รายการพัสดุและบริการ</th>
@@ -1049,7 +1052,7 @@ export default function BOQDetail() {
                 type="button"
                 disabled={converting}
                 onClick={handleConvertToQuotation}
-                className="rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-amber-500 dark:hover:bg-amber-400 text-white dark:text-slate-950 px-4 py-2 text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)]   text-white dark:text-slate-950 px-4 py-2 text-xs font-semibold shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <FileCheck2 className="h-4 w-4" />
                 <span>{converting ? 'กำลังแปลง...' : 'แปลงเป็นใบเสนอราคา'}</span>
@@ -1058,7 +1061,7 @@ export default function BOQDetail() {
             <button
               type="button"
               onClick={() => setShowPrintModal(true)}
-              className="rounded-xl bg-sky-700 hover:bg-sky-800 text-white px-3.5 py-2 text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+              className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-3.5 py-2 text-xs font-semibold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
             >
               <Printer className="h-4 w-4" />
               <span>พิมพ์ BOQ</span>
@@ -1069,8 +1072,7 @@ export default function BOQDetail() {
 
       {/* Modal แปลง BOQ เป็นใบเสนอราคา (เลือกประเภทภาษี + ตรวจข้อมูลลูกค้า) */}
       {showConvertModal && conversionPreview && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 shadow-2xl space-y-4 text-xs">
+        <Modal onClose={() => setShowConvertModal(false)} size="sm" className="p-6 space-y-4 text-xs">
             <div className="flex items-start justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div>
                 <h3 className="text-base font-black text-slate-900 dark:text-white">
@@ -1190,8 +1192,7 @@ export default function BOQDetail() {
                 {converting ? 'กำลังสร้างใบเสนอราคา...' : 'ยืนยันสร้างใบเสนอราคา'}
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* 5. Print Modal */}

@@ -1,5 +1,6 @@
 import { Fragment } from 'react'
 import { baht } from '../../lib/projects'
+import Modal from '../common/Modal'
 
 export default function BOQPrintModal({ boq, items, onClose }) {
   if (!boq) return null
@@ -17,8 +18,7 @@ export default function BOQPrintModal({ boq, items, onClose }) {
   }, {})
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="flex max-h-[95vh] w-full max-w-4xl flex-col rounded-xl bg-white shadow-2xl overflow-hidden font-sans">
+    <Modal size="lg" className="flex max-h-[95vh] flex-col overflow-hidden font-sans">
         {/* แถบควบคุมบน ไม่แสดงตอนพิมพ์ */}
         <div className="no-print flex items-center justify-between border-b border-steel-200 bg-steel-100 px-6 py-3">
           <div className="flex items-center gap-2">
@@ -28,7 +28,7 @@ export default function BOQPrintModal({ boq, items, onClose }) {
           <div className="flex items-center gap-3">
             <button
               onClick={handlePrint}
-              className="inline-flex items-center gap-2 rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-md hover:bg-sky-800 transition cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white shadow-md hover:bg-[var(--primary-hover)] transition cursor-pointer"
             >
               <span>️</span>
               <span>พิมพ์เอกสาร / บันทึก PDF</span>
@@ -170,8 +170,7 @@ export default function BOQPrintModal({ boq, items, onClose }) {
             </div>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }
 

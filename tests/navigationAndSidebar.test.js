@@ -1,11 +1,13 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import { NAV_ITEMS } from '../src/lib/roles.js'
 import {
   getInitialExpandedSections,
   getLocationBreadcrumb,
   isNavChildActive,
   isNavSectionActive,
+  legacySalesDocRedirect,
 } from '../src/lib/navigation.js'
 
 describe('Sidebar Navigation Items (src/lib/roles.js)', () => {
@@ -14,7 +16,7 @@ describe('Sidebar Navigation Items (src/lib/roles.js)', () => {
     assert.ok(salesSection, 'Expected งานขายและเสนอราคา section')
     const childPaths = (salesSection.children || []).map((c) => c.path)
 
-    assert.deepEqual(childPaths, ['/quotations', '/boq', '/contacts?role=customer'])
+    assert.deepEqual(childPaths, ['/quotations', '/sales/billing', '/sales/receipts', '/sales/credit-notes', '/boq', '/contacts?role=customer'])
     assert.equal(childPaths.some((p) => p.includes('tab=pipeline')), false)
     assert.equal(childPaths.some((p) => p.includes('tab=signed')), false)
   })
@@ -94,5 +96,87 @@ describe('Sidebar Section Highlighting & Breadcrumbs (src/lib/navigation.js)', (
 
     const boqCrumb = getLocationBreadcrumb('/boq', '')
     assert.equal(boqCrumb.modulePath, '/quotations')
+  })
+})
+
+describe('Sales documents under งานขายและเสนอราคา', () => {
+  it('BL/INV/CN menu items live in the sales section, not under accounting', () => {
+    const acc = NAV_ITEMS.find((i) => i.path === '/accounting')
+    const accPaths = acc.children.map((c) => c.path)
+    for (const old of ['/accounting/billing', '/accounting/tax-invoices', '/accounting/credit-notes']) {
+      assert.equal(accPaths.includes(old), false)
+    }
+  })
+
+  it('maps old accounting URLs to the new sales URLs', () => {
+    assert.equal(legacySalesDocRedirect('/accounting/tax-invoices/abc'), '/sales/receipts/abc')
+    assert.equal(legacySalesDocRedirect('/accounting/billing'), '/sales/billing')
+    assert.equal(legacySalesDocRedirect('/accounting/credit-notes/x1'), '/sales/credit-notes/x1')
+    assert.equal(legacySalesDocRedirect('/accounting/journals'), null)
+  })
+
+  it('breadcrumbs for the new sales pages', () => {
+    assert.deepEqual(getLocationBreadcrumb('/sales/billing/new'), { module: 'งานขายและเสนอราคา', feature: 'สร้างใบวางบิล', modulePath: '/quotations' })
+    assert.deepEqual(getLocationBreadcrumb('/sales/receipts'), { module: 'งานขายและเสนอราคา', feature: 'ใบกำกับภาษี/ใบเสร็จ (INV)', modulePath: '/quotations' })
+    assert.deepEqual(getLocationBreadcrumb('/sales/credit-notes/abc'), { module: 'งานขายและเสนอราคา', feature: 'รายละเอียดใบลดหนี้', modulePath: '/quotations' })
+  })
+
+  it('sales section is active on /sales pages', () => {
+    const sales = NAV_ITEMS.find((i) => i.path === '/quotations')
+    assert.equal(isNavSectionActive(sales, '/sales/billing/abc', ''), true)
+  })
+
+  it('breadcrumbs accurately reflect Accounting, Expenses, and HR sub-features', () => {
+    assert.deepEqual(getLocationBreadcrumb('/accounting/assets', ''), {
+      module: 'บัญชีและรายงาน',
+      feature: 'สินทรัพย์ถาวรและค่าเสื่อมราคา',
+      modulePath: '/accounting',
+    })
+    assert.deepEqual(getLocationBreadcrumb('/accounting/job-cost-report', ''), {
+      module: 'บัญชีและรายงาน',
+      feature: 'ต้นทุนงาน (รายเดือน)',
+      modulePath: '/accounting',
+    })
+    assert.deepEqual(getLocationBreadcrumb('/accounting/withholding-tax', ''), {
+      module: 'บัญชีและรายงาน',
+      feature: 'หัก ณ ที่จ่าย (WT)',
+      modulePath: '/accounting',
+    })
+    assert.deepEqual(getLocationBreadcrumb('/expenses', ''), {
+      module: 'ค่าใช้จ่าย',
+      feature: 'แดชบอร์ดสรุปผลค่าใช้จ่าย',
+      modulePath: '/expenses',
+    })
+    assert.deepEqual(getLocationBreadcrumb('/expenses/assets', ''), {
+      module: 'ค่าใช้จ่าย',
+      feature: 'จัดการสินทรัพย์และค่าเสื่อมราคา (Assets)',
+      modulePath: '/expenses',
+    })
+    assert.deepEqual(getLocationBreadcrumb('/hr', '?tab=payroll'), {
+      module: 'บุคลากร',
+      feature: 'เงินเดือน (Payroll)',
+      modulePath: '/hr',
+    })
+  })
+})
+
+describe('Every department can view every module except HR', () => {
+  const everyone = ['accounting', 'admin', 'management', 'purchasing', 'store']
+  it('opens all menu items to all roles', () => {
+    const items = NAV_ITEMS.filter((i) => i.path !== '/hr').flatMap((i) => [i, ...(i.children || [])])
+    for (const item of items) assert.deepEqual([...item.roles].sort(), everyone, item.path)
+  })
+  it('keeps HR for admin and manager only', () => {
+    assert.deepEqual([...NAV_ITEMS.find((i) => i.path === '/hr').roles].sort(), ['admin', 'management'])
+  })
+  it('routes and accounting tabs have no narrower role list of their own', () => {
+    for (const file of ['src/App.jsx', 'src/pages/accounting/AccountingLayout.jsx']) {
+      const src = fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')
+      assert.doesNotMatch(src, /\[\s*'(admin|accounting|management|purchasing|store)'\s*,/, file)
+    }
+  })
+  it('PO page shows the expense link to store only when a document exists', () => {
+    const src = fs.readFileSync(new URL('../src/pages/purchasing/PODetail.jsx', import.meta.url), 'utf8')
+    assert.match(src, /\(poExpense \|\| can\(profile\??\.role, 'expenses'\)\) && \(/)
   })
 })

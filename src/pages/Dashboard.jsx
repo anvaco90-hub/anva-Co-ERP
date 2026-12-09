@@ -1,10 +1,14 @@
 import { useEffect, useState, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { supabase } from '../lib/supabase'
+import { supabase, fetchAll } from '../lib/supabase'
+import { withPayState } from '../lib/expensesApi'
 import { baht, STATUS_LABELS, STATUS_STYLES } from '../lib/projects'
+import { isCancelledStatus } from '../lib/projectFinancials'
+import { fetchUnifiedCustomers, fetchUnifiedVendors, buildEntityLookupMap } from '../lib/contactsSync'
 import { ROLE_LABELS } from '../lib/roles'
 import LowStockAlert from '../components/LowStockAlert'
+import ExpenseDashboardSection from '../components/dashboard/ExpenseDashboardSection'
 import {
   computeDashboardPaymentMetrics,
   getDashboardAgingReferenceDate,
@@ -63,6 +67,8 @@ const THAI_MONTHS = [
   'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
 ]
 
+const isCostExpense = (exp) => !exp.po_id && exp.status !== 'ยกเลิก'
+
 export default function Dashboard() {
   const { profile } = useAuth()
 
@@ -83,6 +89,7 @@ export default function Dashboard() {
   const [inventoryItems, setInventoryItems] = useState([])
   const [purchaseOrders, setPurchaseOrders] = useState([])
   const [goodsReceipts, setGoodsReceipts] = useState([])
+  const [taxRecords, setTaxRecords] = useState([])
 
   // Simulation / Demo Mode State
   const [isDemoMode, setIsDemoMode] = useState(true)
@@ -106,8 +113,9 @@ export default function Dashboard() {
 
   const [recentDocTab, setRecentDocTab] = useState('all') // 'all' | 'revenue' | 'receivables' | 'expenses' | 'purchasing'
   const [recentDocSearch, setRecentDocSearch] = useState('')
-  const [recentDocLimit, setRecentDocLimit] = useState('6') // '6' | '12' | '24' | 'all'
+  const [recentDocLimit, setRecentDocLimit] = useState('5') // '5' | '10' | '20' | 'all'
   const [recentDocCollapsed, setRecentDocCollapsed] = useState(false)
+  const [apLimit, setApLimit] = useState('5') // '5' | '10' | '20' | 'all'
 
   const [showReceivablesInChart, setShowReceivablesInChart] = useState(true)
 
@@ -124,6 +132,7 @@ export default function Dashboard() {
     setInventoryItems(SIMULATED_INVENTORY_ITEMS)
     setPurchaseOrders(SIMULATED_PURCHASE_ORDERS)
     setGoodsReceipts(SIMULATED_GOODS_RECEIPTS)
+    setTaxRecords([])
   }
 
   // Helper to switch back to Live Database Data
@@ -141,6 +150,7 @@ export default function Dashboard() {
     setInventoryItems(d.inventoryItems || [])
     setPurchaseOrders(d.purchaseOrders || [])
     setGoodsReceipts(d.goodsReceipts || [])
+    setTaxRecords(d.taxRecords || [])
   }
 
   const toggleDemoMode = () => {
@@ -169,35 +179,39 @@ export default function Dashboard() {
         prjRes,
         invItemsRes,
         poRes,
+        taxRes,
+        grRes,
+        unifiedCusts,
+        unifiedVendors,
       ] = await Promise.all([
-        supabase
+        fetchAll(() => supabase
           .from('sales_invoices')
-          .select('id, invoice_no, issue_date, due_date, subtotal, vat_rate, vat_amount, total_amount, paid_amount, remaining_amount, is_opening_balance, status, notes, customer_id, project_id, projects(project_code, project_name)')
-          .order('issue_date', { ascending: false }),
+          .select('id, invoice_no, issue_date, due_date, subtotal, vat_rate, vat_amount, total_amount, paid_amount, remaining_amount, is_opening_balance, status, notes, customer_id, contact_id, project_id, projects(project_code, project_name)')
+          .order('issue_date', { ascending: false })),
 
         supabase
           .from('quotations')
           .select('id, quotation_no, issue_date, quotation_date, customer_name, total_amount, grand_total, status, project_id')
           .order('issue_date', { ascending: false }),
 
-        supabase
+        fetchAll(() => supabase
           .from('quotation_items')
-          .select('id, quotation_id, item_id, item_name, description, quantity, unit, unit_price, total_amount, quotations(issue_date, quotation_date, status, customer_name)'),
+          .select('id, quotation_id, item_id, item_name, description, quantity, unit, unit_price, total_amount, quotations(issue_date, quotation_date, status, customer_name)')),
 
-        supabase
+        fetchAll(() => supabase
           .from('accounts_payable')
           .select('id, ap_no, vendor_id, vendor_name, invoice_no, invoice_date, due_date, credit_days, total_debt, paid_amount, remaining_amount, status, payment_method, alert_level, po_id, purchase_orders(po_no, project_id, projects(project_name))')
-          .order('due_date', { ascending: true }),
+          .order('due_date', { ascending: true })),
 
-        supabase
+        fetchAll(() => supabase
           .from('expenses')
-          .select('id, expense_no, expense_date, due_date, expense_category, account_code, description, payment_method, payment_source, company_bank_account, advance_payer_name, reimbursement_status, subtotal, vat_amount, wht_amount, total_amount, is_asset, accounting_status, status, project_id, projects(project_name), vendor_id')
-          .order('expense_date', { ascending: false }),
+          .select('id, expense_no, expense_date, due_date, expense_category, account_code, description, payment_method, payment_source, company_bank_account, advance_payer_name, reimbursement_status, subtotal, vat_amount, wht_amount, total_amount, vendor_tax_invoice_no, is_asset, accounting_status, status, project_id, projects(project_name), vendor_id, contact_id, po_id, is_legacy')
+          .order('expense_date', { ascending: false })),
 
-        supabase
+        fetchAll(() => supabase
           .from('payment_transactions')
           .select('*')
-          .order('payment_date', { ascending: false }),
+          .order('payment_date', { ascending: false })),
 
         supabase
           .from('projects')
@@ -219,19 +233,57 @@ export default function Dashboard() {
             }
             return res;
           }),
+
+        supabase
+          .from('tax_records')
+          .select('id, tax_type, tax_month, tax_year, document_date, document_no, project_id, base_amount, vat_amount, status')
+          .order('document_date', { ascending: false })
+          .then((res) => (res.error ? { data: [] } : res)),
+
+        supabase
+          .from('goods_receipts')
+          .select('id, grn_no, po_id, received_date')
+          .order('received_date', { ascending: false })
+          .then((res) => (res.error ? { data: [] } : res)),
+
+        fetchUnifiedCustomers().catch(() => []),
+        fetchUnifiedVendors().catch(() => []),
       ])
 
+      const custMap = buildEntityLookupMap(unifiedCusts || [])
+      const enrichedInvoices = (invRes?.data || []).map((inv) => {
+        const matched = custMap.get(inv.customer_id) || custMap.get(inv.contact_id) || null
+        return {
+          ...inv,
+          customers: matched
+            ? { ...matched, company_name: matched.name, customer_name: matched.name }
+            : inv.customers || null,
+        }
+      })
+
+      const vendorMap = buildEntityLookupMap(unifiedVendors || [])
+      const enrichedExpenses = (await withPayState(expRes?.data)).rows.map((exp) => {
+        const matched = vendorMap.get(exp.vendor_id) || vendorMap.get(exp.contact_id) || null
+        return {
+          ...exp,
+          vendors: matched
+            ? { ...matched, vendor_name: matched.name }
+            : exp.vendors || null,
+        }
+      })
+
       const realData = {
-        invoices: invRes?.data || [],
+        invoices: enrichedInvoices,
         quotations: qtRes?.data || [],
         quotationItems: qtItemsRes?.data || [],
         apList: apRes?.data || [],
-        expenses: expRes?.data || [],
+        expenses: enrichedExpenses,
         paymentTx: payRes?.data || [],
         projects: prjRes?.data || [],
         inventoryItems: invItemsRes?.data || [],
         purchaseOrders: poRes?.data || [],
-        goodsReceipts: [],
+        goodsReceipts: grRes?.data || [],
+        taxRecords: taxRes?.data || [],
       }
       setLiveDbData(realData)
 
@@ -313,17 +365,19 @@ export default function Dashboard() {
     return true
   }
 
-  // Filtered Datasets based on active Period Filter
+  // Filtered Datasets based on active Period Filter (ตัดรายการที่ถูกยกเลิกออกให้ตรงกับทุกโมดูล)
   const filteredInvoices = useMemo(() => {
-    return invoices.filter((inv) => isDateInFilter(inv.issue_date))
+    return invoices.filter((inv) => !isCancelledStatus(inv.status) && isDateInFilter(inv.issue_date))
   }, [invoices, filterYear, filterMonth, customStartDate, customEndDate])
 
   const filteredExpenses = useMemo(() => {
-    return expenses.filter((exp) => isDateInFilter(exp.expense_date))
+    return expenses.filter((exp) => !isCancelledStatus(exp.status) && isDateInFilter(exp.expense_date))
   }, [expenses, filterYear, filterMonth, customStartDate, customEndDate])
+  // totals skip cancelled EXP and PO-linked EXP (the PO/AP already carries that cost)
+  const costExpenses = useMemo(() => filteredExpenses.filter(isCostExpense), [filteredExpenses])
 
   const filteredApList = useMemo(() => {
-    return apList.filter((ap) => isDateInFilter(ap.invoice_date || ap.due_date))
+    return apList.filter((ap) => !isCancelledStatus(ap.status) && isDateInFilter(ap.invoice_date || ap.due_date))
   }, [apList, filterYear, filterMonth, customStartDate, customEndDate])
 
   const filteredQuotationItems = useMemo(() => {
@@ -339,8 +393,12 @@ export default function Dashboard() {
   }, [paymentTx, filterYear, filterMonth, customStartDate, customEndDate])
 
   const filteredPurchaseOrders = useMemo(() => {
-    return purchaseOrders.filter((po) => isDateInFilter(po.order_date))
+    return purchaseOrders.filter((po) => !isCancelledStatus(po.status) && isDateInFilter(po.order_date))
   }, [purchaseOrders, filterYear, filterMonth, customStartDate, customEndDate])
+
+  const filteredTaxRecords = useMemo(() => {
+    return taxRecords.filter((t) => isDateInFilter(t.document_date))
+  }, [taxRecords, filterYear, filterMonth, customStartDate, customEndDate])
 
   // ----------------------------------------------------------------------------
   // 5. Calculations for the 6 Core Features & Cross-Department Metrics
@@ -503,10 +561,10 @@ export default function Dashboard() {
     () =>
       computeDashboardPaymentMetrics({
         apList: filteredApList,
-        expenses: filteredExpenses,
+        expenses: costExpenses,
         paymentTx: filteredPaymentTx,
       }),
-    [filteredApList, filteredExpenses, filteredPaymentTx]
+    [filteredApList, costExpenses, filteredPaymentTx]
   )
 
   const apPaidAmount = paymentMetrics.apPaidAmount
@@ -522,8 +580,8 @@ export default function Dashboard() {
   const totalRevenueDoc = totalSalesAmount
 
   const totalExpenseDoc = useMemo(() => {
-    return filteredExpenses.reduce((sum, exp) => sum + Number(exp.subtotal || exp.total_amount || 0), 0)
-  }, [filteredExpenses])
+    return costExpenses.reduce((sum, exp) => sum + Number(exp.subtotal || exp.total_amount || 0), 0)
+  }, [costExpenses])
 
   const netCashMargin = totalRevenueDoc - totalExpenseDoc
   const netMarginPct = totalRevenueDoc > 0 ? ((netCashMargin / totalRevenueDoc) * 100).toFixed(1) : '0.0'
@@ -557,7 +615,7 @@ export default function Dashboard() {
 
     if (!isDemoMode) {
       invoices.forEach((inv) => {
-        if (!inv.issue_date) return
+        if (isCancelledStatus(inv.status) || !inv.issue_date) return
         const d = new Date(inv.issue_date)
         if (d.getFullYear() === targetYear) {
           const m = d.getMonth()
@@ -567,7 +625,7 @@ export default function Dashboard() {
       })
 
       expenses.forEach((exp) => {
-        if (!exp.expense_date) return
+        if (isCancelledStatus(exp.status) || !exp.expense_date || !isCostExpense(exp)) return
         const d = new Date(exp.expense_date)
         if (d.getFullYear() === targetYear) {
           const m = d.getMonth()
@@ -762,9 +820,9 @@ export default function Dashboard() {
             {/* Toggle Demo Simulation Mode Button */}
             <button
               onClick={toggleDemoMode}
-              className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition shadow-sm border ${isDemoMode
-                ? 'bg-emerald-500 text-white border-emerald-400 ring-2 ring-emerald-400/30 hover:bg-emerald-400 shadow-emerald-500/20'
-                : 'bg-slate-800/80 hover:bg-slate-700 text-white border-slate-600'
+              className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition shadow-sm border ${isDemoMode
+                ? 'bg-[var(--primary)] text-white border-emerald-400 ring-2 ring-emerald-400/30 hover:bg-emerald-400 shadow-emerald-500/20'
+                : 'bg-slate-800/80 hover:bg-[var(--primary-hover)] text-white border-[var(--primary)]'
                 }`}
               title="สลับระหว่างข้อมูลจำลองสำหรับทดสอบ (Demo) และข้อมูลจริงจากระบบ (Live DB)"
             >
@@ -774,7 +832,7 @@ export default function Dashboard() {
             <button
               onClick={fetchDashboardData}
               disabled={loading}
-              className="flex items-center gap-2 rounded-xl bg-steel-700/80 hover:bg-steel-700 px-4 py-2 text-xs font-semibold text-white transition border border-steel-600 shadow-sm"
+              className="flex items-center gap-2 rounded-lg bg-steel-700/80 hover:bg-steel-700 px-4 py-2 text-xs font-semibold text-white transition border border-steel-600 shadow-sm"
               title="รีเฟรชข้อมูลล่าสุด"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -858,8 +916,8 @@ export default function Dashboard() {
               <button
                 key={preset.id}
                 onClick={() => handlePresetChange(preset.id)}
-                className={`rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${periodPreset === preset.id
-                  ? 'bg-emerald-700 dark:bg-amber-500 text-white dark:text-slate-950 shadow-xs'
+                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${periodPreset === preset.id
+                  ? 'bg-[var(--primary)]  text-white dark:text-slate-950 shadow-xs'
                   : 'bg-steel-100 dark:bg-slate-800 text-steel-700 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-slate-700'
                   }`}
               >
@@ -909,6 +967,14 @@ export default function Dashboard() {
             >
               <span>ภ.พ.30</span>
             </Link>
+            <a
+              href="#expense-dashboard"
+              className="rounded-lg bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 px-2 py-1 text-xs font-bold transition flex items-center gap-1"
+              title="เลื่อนไปยังแดชบอร์ดค่าใช้จ่าย"
+            >
+              <Receipt className="h-3 w-3" />
+              <span>ค่าใช้จ่าย</span>
+            </a>
           </div>
         </div>
 
@@ -983,15 +1049,17 @@ export default function Dashboard() {
       {/* ------------------------------------------------------------------------ */}
       <div className="rounded-2xl border border-steel-200/90 bg-white p-5 shadow-sm">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-steel-100 pb-3">
-          <div className="flex items-center gap-2">
-            <Layers className="h-5 w-5 text-indigo-600" />
-            <h2 className="text-sm font-bold text-steel-900">
-              ศูนย์ข้อมูลเชื่อมโยงระหว่างฝ่าย (Cross-Department Operations Hub)
-            </h2>
+          <div className="flex items-start gap-2.5">
+            <Layers className="h-5 w-5 text-indigo-600 mt-0.5 shrink-0" />
+            <div>
+              <h2 className="text-sm font-bold text-steel-900">
+                ศูนย์ข้อมูลเชื่อมโยงระหว่างฝ่าย
+              </h2>
+              <p className="text-xs text-steel-500 mt-0.5">
+                ดึงข้อมูลแบบเรียลไทม์จาก จัดซื้อ, สโตร์, โครงการ, บัญชี และการเงิน
+              </p>
+            </div>
           </div>
-          <span className="text-xs text-steel-500">
-            ดึงข้อมูลแบบเรียลไทม์จาก จัดซื้อ, สโตร์, โครงการ, บัญชี และการเงิน
-          </span>
         </div>
 
         <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
@@ -1003,7 +1071,7 @@ export default function Dashboard() {
                   <ShoppingCart className="h-4 w-4 text-amber-600" />
                   <span>ฝ่ายจัดซื้อ (Purchasing)</span>
                 </span>
-                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
                   {purchasingStats.count} ใบสั่งซื้อ
                 </span>
               </div>
@@ -1031,7 +1099,7 @@ export default function Dashboard() {
                   <Boxes className="h-4 w-4 text-teal-600" />
                   <span>ฝ่ายคลังสินค้า (Store)</span>
                 </span>
-                <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-teal-800">
+                <span className="rounded-md bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-teal-800">
                   {storeStats.itemCount} รายการ
                 </span>
               </div>
@@ -1059,7 +1127,7 @@ export default function Dashboard() {
                   <Briefcase className="h-4 w-4 text-blue-600" />
                   <span>ฝ่ายโครงการ (Projects)</span>
                 </span>
-                <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">
+                <span className="rounded-md bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">
                   {projectStats.activeCount} กำลังดำเนินงาน
                 </span>
               </div>
@@ -1087,7 +1155,7 @@ export default function Dashboard() {
                   <BookOpen className="h-4 w-4 text-indigo-600" />
                   <span>ฝ่ายบัญชี (Accounting)</span>
                 </span>
-                <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-800">
+                <span className="rounded-md bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-800">
                   GL / ภ.พ.30
                 </span>
               </div>
@@ -1130,7 +1198,7 @@ export default function Dashboard() {
                   </div>
                 </div>
               </div>
-              <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800 border border-amber-200">
+              <span className="rounded-md bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-800 border border-amber-200">
                 {salesByProduct.length} รายการสินค้า
               </span>
             </div>
@@ -1188,7 +1256,7 @@ export default function Dashboard() {
                   </div>
                 </div>
               </div>
-              <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800 border border-emerald-200">
+              <span className="rounded-md bg-emerald-100 px-3 py-0.5 text-xs font-bold text-emerald-800 border border-emerald-200">
                 จัดเก็บได้ {collectionRate}%
               </span>
             </div>
@@ -1255,7 +1323,7 @@ export default function Dashboard() {
                   </div>
                 </div>
               </div>
-              <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900 border border-amber-200">
+              <span className="rounded-md bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900 border border-amber-200">
                 ลูกหนี้ค้าง {arInvoicesCount} บิล
               </span>
             </div>
@@ -1331,7 +1399,7 @@ export default function Dashboard() {
                   </div>
                 </div>
               </div>
-              <span className="rounded-full bg-rose-100 px-2.5 py-1 text-xs font-bold text-rose-900 border border-rose-200">
+              <span className="rounded-md bg-rose-100 px-2.5 py-0.5 text-xs font-bold text-rose-900 border border-rose-200">
                 เจ้าหนี้ค้าง {apCount} บิล
               </span>
             </div>
@@ -1412,7 +1480,7 @@ export default function Dashboard() {
                   </div>
                 </div>
               </div>
-              <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-800 border border-indigo-200">
+              <span className="rounded-md bg-indigo-50 px-2.5 py-0.5 text-xs font-bold text-indigo-800 border border-indigo-200">
                 จ่ายแล้ว {filteredExpenses.length + filteredApList.filter(a => Number(a.paid_amount || 0) > 0).length} รายการ
               </span>
             </div>
@@ -1574,7 +1642,7 @@ export default function Dashboard() {
             </div>
             <div className="min-w-0">
               <h2 className="text-base sm:text-lg font-bold text-steel-900 dark:text-slate-100 truncate">
-                1. ยอดขายตามสินค้าและบริการ (Sales by Product / Service)
+                1. ยอดขายตามสินค้าและบริการ
               </h2>
               <p className="text-xs text-steel-500 dark:text-slate-400">
                 วิเคราะห์สัดส่วนรายได้และปริมาณการขายแยกตามประเภทสินค้า วัสดุอุปกรณ์ และงานบริการ
@@ -1611,7 +1679,7 @@ export default function Dashboard() {
             <button
               type="button"
               onClick={() => setSalesCollapsed(!salesCollapsed)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-bold text-steel-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer shadow-2xs"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-steel-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer shadow-2xs"
               title={salesCollapsed ? 'ขยายตาราง' : 'ย่อตาราง'}
             >
               {salesCollapsed ? (
@@ -1667,9 +1735,9 @@ export default function Dashboard() {
                   key={opt.id}
                   type="button"
                   onClick={() => setSalesLimit(opt.id)}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
+                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
                     salesLimit === opt.id
-                      ? 'bg-amber-600 text-white shadow-2xs'
+                      ? 'bg-[var(--primary)] text-white shadow-2xs'
                       : 'bg-steel-100 dark:bg-slate-800 text-steel-600 dark:text-slate-300 hover:bg-steel-200 dark:hover:bg-slate-700'
                   }`}
                 >
@@ -1686,8 +1754,8 @@ export default function Dashboard() {
             {productViewTab === 'products' ? (
               displayedSalesByProduct.length > 0 ? (
                 <table className="w-full text-left text-xs min-w-[720px]">
-                  <thead>
-                    <tr className="border-b border-steel-100 dark:border-slate-800 bg-steel-50/70 dark:bg-slate-800/60 text-steel-600 dark:text-slate-300 font-bold uppercase tracking-wider">
+                  <thead className="erp-thead">
+                    <tr>
                       <th className="py-3 px-3 w-14 text-center">อันดับ</th>
                       <th className="py-3 px-3.5">รายการสินค้า / บริการ</th>
                       <th className="py-3 px-3 text-right">จำนวน</th>
@@ -1698,7 +1766,7 @@ export default function Dashboard() {
                   </thead>
                   <tbody className="divide-y divide-steel-50 dark:divide-slate-800 bg-white dark:bg-slate-900">
                     {displayedSalesByProduct.map((p) => (
-                      <tr key={p.name} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                      <tr key={p.name} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
                         <td className="py-3 px-3 text-center">
                           <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-black ${p.rank === 1 ? 'bg-amber-100 text-amber-800 ring-1 ring-amber-300' :
                             p.rank === 2 ? 'bg-slate-200 text-steel-800' :
@@ -1741,7 +1809,7 @@ export default function Dashboard() {
                     <button
                       type="button"
                       onClick={() => setSalesSearch('')}
-                      className="text-xs font-bold text-amber-700 hover:underline cursor-pointer"
+                      className="text-xs font-semibold text-amber-700 hover:underline cursor-pointer"
                     >
                       ล้างคำค้นหา
                     </button>
@@ -1752,8 +1820,8 @@ export default function Dashboard() {
               /* By Project */
               displayedSalesByProject.length > 0 ? (
                 <table className="w-full text-left text-xs min-w-[720px]">
-                  <thead>
-                    <tr className="border-b border-steel-100 dark:border-slate-800 bg-steel-50/70 dark:bg-slate-800/60 text-steel-600 dark:text-slate-300 font-bold uppercase tracking-wider">
+                  <thead className="erp-thead">
+                    <tr>
                       <th className="py-3 px-3 w-14 text-center">อันดับ</th>
                       <th className="py-3 px-3.5">ชื่อโครงการ / สัญญา</th>
                       <th className="py-3 px-3 text-center">รหัส</th>
@@ -1764,7 +1832,7 @@ export default function Dashboard() {
                   </thead>
                   <tbody className="divide-y divide-steel-50 dark:divide-slate-800 bg-white dark:bg-slate-900">
                     {displayedSalesByProject.map((p) => (
-                      <tr key={p.name} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                      <tr key={p.name} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
                         <td className="py-3 px-3 text-center">
                           <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-black ${p.rank === 1 ? 'bg-amber-100 text-amber-800 ring-1 ring-amber-300' : 'bg-steel-100 dark:bg-slate-800 text-steel-600 dark:text-slate-300'
                             }`}>
@@ -1805,7 +1873,7 @@ export default function Dashboard() {
                     <button
                       type="button"
                       onClick={() => setSalesSearch('')}
-                      className="text-xs font-bold text-blue-700 hover:underline cursor-pointer"
+                      className="text-xs font-semibold text-blue-700 hover:underline cursor-pointer"
                     >
                       ล้างคำค้นหา
                     </button>
@@ -1849,7 +1917,7 @@ export default function Dashboard() {
                 <ArrowDownRight className="h-4 w-4 shrink-0" />
                 <span>รายได้ตามเอกสาร (Revenue)</span>
               </div>
-              <span className="rounded-full bg-emerald-100 dark:bg-emerald-900/60 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:text-emerald-300 shrink-0">
+              <span className="rounded-md bg-emerald-100 dark:bg-emerald-900/60 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:text-emerald-300 shrink-0">
                 {filteredInvoices.length} INV
               </span>
             </div>
@@ -1869,7 +1937,7 @@ export default function Dashboard() {
                 <Clock className="h-4 w-4 text-amber-700 dark:text-amber-400 shrink-0" />
                 <span>ยอดค้างรับ (Uncollected AR)</span>
               </div>
-              <span className="rounded-full bg-amber-100 dark:bg-amber-900/60 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-300 shrink-0">
+              <span className="rounded-md bg-amber-100 dark:bg-amber-900/60 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-300 shrink-0">
                 {arInvoicesCount} บิลรอเก็บ
               </span>
             </div>
@@ -1895,7 +1963,7 @@ export default function Dashboard() {
                 <ArrowUpRight className="h-4 w-4 shrink-0" />
                 <span>ค่าใช้จ่ายตามเอกสาร (Expenses)</span>
               </div>
-              <span className="rounded-full bg-rose-100 dark:bg-rose-900/60 px-2 py-0.5 text-[10px] font-bold text-rose-800 dark:text-rose-300 shrink-0">
+              <span className="rounded-md bg-rose-100 dark:bg-rose-900/60 px-2 py-0.5 text-[10px] font-bold text-rose-800 dark:text-rose-300 shrink-0">
                 {filteredExpenses.length} EXP
               </span>
             </div>
@@ -1913,7 +1981,7 @@ export default function Dashboard() {
                 <TrendingUp className="h-4 w-4 shrink-0" />
                 <span>ผลต่างสุทธิ (Net Margin)</span>
               </div>
-              <span className="rounded-full bg-indigo-100 dark:bg-indigo-900/60 px-2 py-0.5 text-[10px] font-bold text-indigo-800 dark:text-indigo-300 shrink-0">
+              <span className="rounded-md bg-indigo-100 dark:bg-indigo-900/60 px-2 py-0.5 text-[10px] font-bold text-indigo-800 dark:text-indigo-300 shrink-0">
                 {netMarginPct}%
               </span>
             </div>
@@ -1937,7 +2005,7 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={() => setShowReceivablesInChart(!showReceivablesInChart)}
-                className={`flex items-center gap-1.5 font-bold transition px-2 py-0.5 rounded cursor-pointer ${showReceivablesInChart
+                className={`flex items-center gap-1.5 font-semibold transition px-2 py-0.5 rounded-lg cursor-pointer ${showReceivablesInChart
                   ? 'bg-amber-100 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700'
                   : 'text-steel-400 hover:text-steel-600 line-through'
                   }`}
@@ -2001,6 +2069,19 @@ export default function Dashboard() {
       </div>
 
       {/* ------------------------------------------------------------------------ */}
+      {/* 6.5 Expense Dashboard (แดชบอร์ดสรุปผลค่าใช้จ่าย, แนวโน้ม, แจ้งเตือน และทรัพย์สิน) */}
+      {/* ------------------------------------------------------------------------ */}
+      <ExpenseDashboardSection
+        expenses={filteredExpenses}
+        allExpenses={expenses}
+        apList={filteredApList}
+        taxRecords={filteredTaxRecords}
+        projects={projects}
+        referenceDate={getDashboardAgingReferenceDate(isDemoMode)}
+        trendYear={filterYear !== 'all' ? Number(filterYear) : (isDemoMode ? 2026 : new Date().getFullYear())}
+      />
+
+      {/* ------------------------------------------------------------------------ */}
       {/* 7. เอกสารล่าสุดในระบบ (Cross-Department Recent Documents Trace - อยู่เดี่ยวเต็มความกว้าง) */}
       {/* ------------------------------------------------------------------------ */}
       <div id="recent-documents" className="rounded-2xl border border-steel-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-4">
@@ -2011,7 +2092,7 @@ export default function Dashboard() {
             </div>
             <div>
               <h3 className="font-bold text-steel-900 dark:text-slate-100 text-base">
-                7. เอกสารล่าสุดในระบบ (Cross-Department Recent Documents)
+                7. เอกสารล่าสุดในระบบ
               </h3>
               <p className="text-xs text-steel-500 dark:text-slate-400">
                 ติดตามการเคลื่อนไหวของเอกสารข้ามฝ่าย (ใบแจ้งหนี้, ใบสำคัญจ่าย, ใบสั่งซื้อ, เจ้าหนี้การค้า)
@@ -2020,7 +2101,7 @@ export default function Dashboard() {
           </div>
 
           <div className="flex items-center gap-2.5 self-start sm:self-center shrink-0">
-            <span className="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-steel-700 dark:text-slate-300 border border-steel-200 dark:border-slate-700">
+            <span className="text-xs font-semibold px-3 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-steel-700 dark:text-slate-300 border border-steel-200 dark:border-slate-700">
               {recentDocuments.length} รายการ
             </span>
 
@@ -2028,7 +2109,7 @@ export default function Dashboard() {
             <button
               type="button"
               onClick={() => setRecentDocCollapsed(!recentDocCollapsed)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-bold text-steel-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer shadow-2xs"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-steel-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer shadow-2xs"
               title={recentDocCollapsed ? 'ขยายรายการ' : 'ย่อรายการ'}
             >
               {recentDocCollapsed ? (
@@ -2054,14 +2135,14 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={() => setRecentDocTab('all')}
-                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${recentDocTab === 'all' ? 'bg-steel-900 text-white shadow-xs' : 'bg-steel-50 dark:bg-slate-800 text-steel-600 dark:text-slate-300 hover:bg-steel-100 dark:hover:bg-slate-700'}`}
+                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${recentDocTab === 'all' ? 'bg-[var(--primary)] text-white shadow-xs' : 'bg-steel-50 dark:bg-slate-800 text-steel-600 dark:text-slate-300 hover:bg-steel-100 dark:hover:bg-slate-700'}`}
               >
                 ทั้งหมด
               </button>
               <button
                 type="button"
                 onClick={() => setRecentDocTab('revenue')}
-                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${recentDocTab === 'revenue' ? 'bg-emerald-700 text-white shadow-xs' : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100'}`}
+                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${recentDocTab === 'revenue' ? 'bg-[var(--primary)] text-white shadow-xs' : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100'}`}
               >
                 รายได้ (INV)
               </button>
@@ -2069,7 +2150,7 @@ export default function Dashboard() {
                 type="button"
                 onClick={() => setRecentDocTab('receivables')}
                 className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${recentDocTab === 'receivables'
-                  ? 'bg-amber-600 text-white shadow-xs'
+                  ? 'bg-[var(--primary)] text-white shadow-xs'
                   : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100'
                   }`}
               >
@@ -2091,7 +2172,7 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={() => setRecentDocTab('purchasing')}
-                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${recentDocTab === 'purchasing' ? 'bg-amber-700 text-white shadow-xs' : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100'}`}
+                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${recentDocTab === 'purchasing' ? 'bg-[var(--primary)] text-white shadow-xs' : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100'}`}
               >
                 จัดซื้อ (PO)
               </button>
@@ -2121,28 +2202,30 @@ export default function Dashboard() {
               </div>
 
               {/* Row Limit Selector (เลือกจำนวนบรรทัดที่ต้องการแสดง) */}
-              <div className="flex items-center gap-1.5 text-xs shrink-0">
-                <span className="text-steel-500 dark:text-slate-400 font-semibold text-[11px]">แสดง:</span>
-                {[
-                  { id: '6', label: '6 รายการ' },
-                  { id: '12', label: '12 รายการ' },
-                  { id: '24', label: '24 รายการ' },
-                  { id: 'all', label: 'ทั้งหมด' },
-                ].map((opt) => (
+              {recentDocuments.length > 5 && (
+                <div className="flex items-center gap-1.5 text-xs shrink-0">
+                  <span className="text-steel-500 dark:text-slate-400 font-semibold text-[11px]">แสดง:</span>
+                  {[
+                    { id: '5', label: '5 รายการ' },
+                    { id: '10', label: '10 รายการ' },
+                    { id: '20', label: '20 รายการ' },
+                    { id: 'all', label: 'ทั้งหมด' },
+                  ].map((opt) => (
                   <button
                     key={opt.id}
                     type="button"
                     onClick={() => setRecentDocLimit(opt.id)}
-                    className={`rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
+                    className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
                       recentDocLimit === opt.id
-                        ? 'bg-sky-700 text-white shadow-2xs'
+                        ? 'bg-[var(--primary)] text-white shadow-2xs'
                         : 'bg-steel-100 dark:bg-slate-800 text-steel-600 dark:text-slate-300 hover:bg-steel-200 dark:hover:bg-slate-700'
                     }`}
                   >
                     {opt.label}
                   </button>
                 ))}
-              </div>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -2187,7 +2270,7 @@ export default function Dashboard() {
                         {doc.statusText}
                       </span>
                       {doc.type === 'INV' && doc.remainingAmount > 0 && (
-                        <span className="rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-300 font-mono text-[11px] font-bold px-2 py-0.5">
+                        <span className="text-amber-900 dark:text-amber-300 font-mono text-[11px] font-semibold">
                           ค้างรับ {baht(doc.remainingAmount)} บ.
                         </span>
                       )}
@@ -2208,7 +2291,7 @@ export default function Dashboard() {
                 <button
                   type="button"
                   onClick={() => setRecentDocSearch('')}
-                  className="text-xs font-bold text-sky-700 hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-sky-700 hover:underline cursor-pointer"
                 >
                   ล้างคำค้นหา
                 </button>
@@ -2221,7 +2304,7 @@ export default function Dashboard() {
       {/* ------------------------------------------------------------------------ */}
       {/* 7. Section 3: AR & AP Aging Breakdown (วิเคราะห์อายุลูกหนี้ & หนี้เจ้าหนี้) */}
       {/* ------------------------------------------------------------------------ */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className={`grid grid-cols-1 gap-6 ${apLimit === '5' ? 'lg:grid-cols-2' : ''}`}>
         {/* Left: AR Aging Detail Card */}
         <div className="rounded-2xl border border-steel-200/90 bg-white p-6 shadow-sm">
           <div className="flex items-center justify-between border-b border-steel-100 pb-3">
@@ -2230,7 +2313,7 @@ export default function Dashboard() {
                 <Clock className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="font-bold text-steel-900 text-sm">การกระจายอายุลูกหนี้ค้างรับ (AR Aging)</h3>
+                <h3 className="font-bold text-steel-900 text-sm">การกระจายอายุลูกหนี้ค้างรับ</h3>
                 <p className="text-[11px] text-steel-500">ยอดค้างรับทั้งหมด {baht(totalArRemaining)} บาท</p>
               </div>
             </div>
@@ -2269,24 +2352,50 @@ export default function Dashboard() {
 
         {/* Right: AP Urgency & Vendor Creditors Detail */}
         <div className="rounded-2xl border border-steel-200/90 bg-white p-6 shadow-sm">
-          <div className="flex items-center justify-between border-b border-steel-100 pb-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-steel-100 pb-3">
             <div className="flex items-center gap-2.5">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-100 text-rose-800">
                 <AlertCircle className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="font-bold text-steel-900 text-sm">การกระจายสถานะหนี้เจ้าหนี้การค้า (AP Due)</h3>
+                <h3 className="font-bold text-steel-900 text-sm">การกระจายสถานะหนี้เจ้าหนี้การค้า</h3>
                 <p className="text-[11px] text-steel-500">ยอดค้างจ่ายทั้งหมด {baht(totalApRemaining)} บาท</p>
               </div>
             </div>
-            <Link to="/accounting/ap-aging" className="text-xs font-bold text-rose-700 hover:underline flex items-center gap-1">
-              <span>รายงานฉบับเต็ม</span>
-              <ArrowRight className="h-3 w-3" />
-            </Link>
+            <div className="flex items-center gap-3 flex-wrap">
+              {filteredApList.length > 5 && (
+                <div className="flex items-center gap-1 text-xs">
+                  <span className="text-steel-500 font-semibold text-[11px]">แสดง:</span>
+                  {[
+                    { id: '5', label: '5 รายการ' },
+                    { id: '10', label: '10 รายการ' },
+                    { id: '20', label: '20 รายการ' },
+                    { id: 'all', label: 'ทั้งหมด' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setApLimit(opt.id)}
+                      className={`rounded-md px-2 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                        apLimit === opt.id
+                          ? 'bg-rose-600 text-white shadow-xs'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <Link to="/accounting/ap-aging" className="text-xs font-bold text-rose-700 hover:underline flex items-center gap-1 shrink-0">
+                <span>รายงานฉบับเต็ม</span>
+                <ArrowRight className="h-3 w-3" />
+              </Link>
+            </div>
           </div>
 
           <div className="mt-4 space-y-3">
-            {filteredApList.slice(0, 5).map((ap) => (
+            {(apLimit === 'all' ? filteredApList : filteredApList.slice(0, Number(apLimit))).map((ap) => (
               <div key={ap.id} className="flex items-center justify-between rounded-xl border border-steel-100 p-3 hover:bg-slate-50 transition">
                 <div className="min-w-0 pr-3">
                   <div className="flex items-center gap-2 flex-wrap">

@@ -4,6 +4,10 @@ import {
   calculateCreditNoteAmounts,
   generateCreditNoteNo,
   CN_ACCOUNT_CODES,
+  validateCreditNoteRefundMethod,
+  creditNoteRevenueAccountCode,
+  createCreditNote,
+  computeCreditNoteRefundSplit,
 } from '../src/lib/creditNoteAccounting.js'
 
 describe('Credit Note Engine (src/lib/creditNoteAccounting.js)', () => {
@@ -177,5 +181,257 @@ describe('Credit Note Engine (src/lib/creditNoteAccounting.js)', () => {
       const creditSum = tc.total
       assert.equal(debitSum, creditSum, `Debit ${debitSum} must equal Credit ${creditSum}`)
     }
+  })
+})
+
+describe('Credit Note from tax receipt (INV)', () => {
+  const inv = {
+    id: 'rc-1', receipt_no: 'IV2026120001', billing_id: 'bl-1', quotation_id: 'qt-1',
+    subtotal: 100000, vat_rate: 7, vat_amount: 7000, total_amount: 107000, status: 'ออกแล้ว',
+  }
+
+  // Minimal thenable query builder: every chain call returns itself, awaiting yields `result`.
+  const fakeClient = (result) => {
+    const q = { select: () => q, eq: () => q, neq: () => q, then: (res) => res(result) }
+    return { from: () => q, rpc: () => { throw new Error('rpc must not be called') } }
+  }
+
+  it('allows only cash or bank refunds', () => {
+    assert.equal(validateCreditNoteRefundMethod('ar'), false)
+    assert.equal(validateCreditNoteRefundMethod(undefined), false)
+    assert.equal(validateCreditNoteRefundMethod('cash'), true)
+    assert.equal(validateCreditNoteRefundMethod('bank'), true)
+  })
+
+  it('picks the revenue account from the quotation type; legacy keeps 4110-01', () => {
+    assert.equal(creditNoteRevenueAccountCode({ quotationType: 'product' }), '4120-01')
+    assert.equal(creditNoteRevenueAccountCode({ quotationType: 'solar' }), '4110-02')
+    assert.equal(creditNoteRevenueAccountCode({}), '4110-02')
+    assert.equal(creditNoteRevenueAccountCode({ quotationType: 'product', isLegacy: true }), CN_ACCOUNT_CODES.REVENUE)
+  })
+
+  it('rejects refund method ar for an INV-sourced CN', async () => {
+    await assert.rejects(
+      createCreditNote({ taxReceipt: inv, refundMethod: 'ar', refundAccountCode: '1130-01' }, fakeClient({ data: [] })),
+      /เงินสดหรือโอนธนาคาร/
+    )
+  })
+
+  it('rejects a CN above the INV remaining creditable amount', async () => {
+    await assert.rejects(
+      createCreditNote(
+        { taxReceipt: inv, refundMethod: 'bank', refundAccountCode: '1110-02', mode: 'services', returnScope: 'all' },
+        fakeClient({ data: [{ total_amount: 7000 }], error: null })
+      ),
+      /เกินยอดคงเหลือ/
+    )
+  })
+})
+
+describe('Credit Note from INV: WHT reversal and posting guards', () => {
+  const inv = {
+    id: 'rc-2', receipt_no: 'IV2026120002', billing_id: 'bl-2', quotation_id: 'qt-2',
+    subtotal: 100000, vat_rate: 7, vat_amount: 7000, total_amount: 107000,
+    wht_amount: 3000, net_received: 104000, status: 'ออกแล้ว',
+  }
+  const coa = (codes) => ({ data: codes.map((c) => ({ id: `id-${c}`, account_code: c })) })
+  // Table-keyed thenable fake: every chain call returns the builder, awaiting yields results[table].
+  const fakeClient = (results) => ({
+    from: (table) => {
+      const q = {}
+      for (const m of ['select', 'eq', 'neq', 'in', 'insert', 'update', 'delete', 'single', 'maybeSingle']) q[m] = () => q
+      q.then = (res) => res(results[table] ?? { data: null, error: null })
+      return q
+    },
+    rpc: async () => ({ data: 'CN2026120001', error: null }),
+  })
+  const base = { taxReceipt: inv, refundMethod: 'bank', refundAccountCode: '1110-02', mode: 'services', returnScope: 'all' }
+  const tables = (coaCodes, extra = {}) => ({
+    credit_notes: { data: [], error: null },
+    quotations: { data: { type: 'solar' } },
+    sales_invoices: { data: { is_legacy: false } },
+    chart_of_accounts: coa(coaCodes),
+    ...extra,
+  })
+
+  it('splits the refund between WHT reversal and cash/bank pro rata', () => {
+    assert.deepEqual(computeCreditNoteRefundSplit({ cnTotal: 107000, invTotal: 107000, invWht: 3000 }), { whtReversal: 3000, cashRefund: 104000 })
+    assert.deepEqual(computeCreditNoteRefundSplit({ cnTotal: 53500, invTotal: 107000, invWht: 3000 }), { whtReversal: 1500, cashRefund: 52000 })
+    assert.deepEqual(computeCreditNoteRefundSplit({ cnTotal: 1000, invTotal: 107000, invWht: 0 }), { whtReversal: 0, cashRefund: 1000 })
+    assert.deepEqual(computeCreditNoteRefundSplit({ cnTotal: 1000, invTotal: 107000 }), { whtReversal: 0, cashRefund: 1000 })
+  })
+
+  it('requires 1160-01 when the CN reverses WHT', async () => {
+    await assert.rejects(createCreditNote(base, fakeClient(tables(['4110-02', '1110-02', '2130-03']))), /1160-01/)
+  })
+
+  it('requires 2130-03 when the CN has VAT', async () => {
+    await assert.rejects(createCreditNote(base, fakeClient(tables(['4110-02', '1110-02', '1160-01']))), /2130-03/)
+  })
+
+})
+
+describe('Credit Note from INV: atomic posting with compensation', () => {
+  const inv = {
+    id: 'rc-3', receipt_no: 'IV2026120003', billing_id: 'bl-3', quotation_id: 'qt-3',
+    subtotal: 100000, vat_rate: 7, vat_amount: 7000, total_amount: 107000,
+    wht_amount: 0, net_received: 107000, status: 'ออกแล้ว',
+  }
+  const base = { taxReceipt: inv, refundMethod: 'bank', refundAccountCode: '1110-02', mode: 'services', returnScope: 'all' }
+  // Recording fake: result keyed `table:op` (op = insert | update | delete | select), falling back to `table`.
+  const recordingClient = (results) => {
+    const log = []
+    return {
+      log,
+      rpc: async () => ({ data: 'CN2026120009', error: null }),
+      from: (table) => {
+        const rec = { table, op: 'select', args: [] }
+        const q = {}
+        for (const m of ['select', 'eq', 'neq', 'in', 'single', 'maybeSingle', 'order']) q[m] = (...a) => (rec.args.push([m, ...a]), q)
+        for (const m of ['insert', 'update', 'delete']) {
+          q[m] = (v) => {
+            rec.op = m
+            rec.value = v
+            log.push(rec)
+            return q
+          }
+        }
+        q.then = (res) => res(results[`${table}:${rec.op}`] ?? results[table] ?? { data: null, error: null })
+        return q
+      },
+    }
+  }
+  const ok = (extra = {}) => ({
+    'credit_notes:select': { data: [], error: null },
+    'credit_notes:insert': { data: { id: 'cn-1' }, error: null },
+    quotations: { data: { type: 'solar' } },
+    sales_invoices: { data: { is_legacy: false } },
+    chart_of_accounts: { data: ['4110-02', '1110-02', '1160-01', '2130-03'].map((c) => ({ id: `id-${c}`, account_code: c })) },
+    'journal_entries:insert': { data: { id: 'jv-9' }, error: null },
+    ...extra,
+  })
+  const ops = (log) => log.map((r) => `${r.op}:${r.table}`)
+
+  it('writes the CN row first and approves the JV last', async () => {
+    const c = recordingClient(ok())
+    const r = await createCreditNote(base, c)
+    assert.equal(r.journalEntryId, 'jv-9')
+    assert.deepEqual(ops(c.log), [
+      'insert:credit_notes',
+      'insert:journal_entries',
+      'insert:journal_entry_lines',
+      'insert:tax_records',
+      'update:credit_notes',
+      'update:journal_entries',
+    ])
+    assert.deepEqual(c.log.at(-2).value, { journal_entry_id: 'jv-9' })
+    assert.deepEqual(c.log.at(-1).value, { accounting_status: 'อนุมัติแล้ว' })
+  })
+
+  it('writes nothing else when the CN row insert fails', async () => {
+    const c = recordingClient(ok({ 'credit_notes:insert': { data: null, error: { message: 'dup' } } }))
+    await assert.rejects(createCreditNote(base, c), /dup/)
+    assert.deepEqual(ops(c.log), ['insert:credit_notes'])
+  })
+
+  it('deletes everything it wrote when the tax record insert fails, never approving the JV', async () => {
+    const c = recordingClient(ok({ 'tax_records:insert': { data: null, error: { message: 'boom' } } }))
+    await assert.rejects(createCreditNote(base, c), /boom/)
+    const written = ops(c.log)
+    assert.ok(!c.log.some((r) => r.table === 'journal_entries' && r.op === 'update'), 'JV must not be approved')
+    for (const d of ['delete:tax_records', 'delete:journal_entry_lines', 'delete:journal_entries', 'delete:credit_notes']) {
+      assert.ok(written.includes(d), `missing ${d}`)
+    }
+    const cnDelete = c.log.find((r) => r.table === 'credit_notes' && r.op === 'delete')
+    assert.deepEqual(cnDelete.args.find((a) => a[0] === 'eq'), ['eq', 'id', 'cn-1'])
+  })
+
+  it('deletes everything it wrote when approving the JV fails', async () => {
+    const c = recordingClient(ok({ 'journal_entries:update': { data: null, error: { message: 'approve failed' } } }))
+    await assert.rejects(createCreditNote(base, c), /approve failed/)
+    assert.ok(ops(c.log).includes('delete:credit_notes'))
+    assert.ok(ops(c.log).includes('delete:journal_entries'))
+  })
+})
+
+describe('Credit Note from a cash INV (no BL, no QT)', () => {
+  const inv = {
+    id: 'rc-cash', receipt_no: 'IV2026120010', billing_id: null, quotation_id: null, sale_type: 'product',
+    subtotal: 1000, vat_rate: 7, vat_amount: 70, total_amount: 1070,
+    wht_amount: 0, net_received: 1070, status: 'ออกแล้ว',
+  }
+  it('reverses revenue on the INV sale_type account and never reads or writes sales_invoices / quotations', async () => {
+    const touched = []
+    const log = []
+    const results = {
+      'credit_notes:select': { data: [], error: null },
+      'credit_notes:insert': { data: { id: 'cn-c' }, error: null },
+      chart_of_accounts: { data: ['4120-01', '1110-02', '2130-03'].map((c) => ({ id: `id-${c}`, account_code: c })) },
+      'journal_entries:insert': { data: { id: 'jv-c' }, error: null },
+    }
+    const c = {
+      rpc: async () => ({ data: 'CN2026120010', error: null }),
+      from: (table) => {
+        touched.push(table)
+        const rec = { table, op: 'select' }
+        const q = {}
+        for (const m of ['select', 'eq', 'neq', 'in', 'single', 'maybeSingle', 'order']) q[m] = () => q
+        for (const m of ['insert', 'update', 'delete']) q[m] = (v) => ((rec.op = m), (rec.value = v), log.push(rec), q)
+        q.then = (res) => res(results[`${table}:${rec.op}`] ?? results[table] ?? { data: null, error: null })
+        return q
+      },
+    }
+    await createCreditNote({ taxReceipt: inv, refundMethod: 'bank', refundAccountCode: '1110-02', mode: 'services', returnScope: 'all' }, c)
+    const lines = log.find((r) => r.table === 'journal_entry_lines' && r.op === 'insert').value
+    assert.ok(lines.some((l) => l.account_id === 'id-4120-01' && Number(l.debit) === 1000))
+    assert.ok(!touched.includes('sales_invoices'))
+    assert.ok(!touched.includes('quotations'))
+  })
+})
+
+describe('Credit Note account roles (roleCodes)', () => {
+  const inv = {
+    id: 'rc-r', receipt_no: 'IV2026120011', billing_id: null, quotation_id: null, sale_type: 'product',
+    subtotal: 1000, vat_rate: 7, vat_amount: 70, total_amount: 1070,
+    wht_amount: 107, net_received: 963, status: 'ออกแล้ว',
+  }
+  const run = async (codes, roleCodes) => {
+    const log = []
+    const c = {
+      rpc: async () => ({ data: 'CN2026120011', error: null }),
+      from: (table) => {
+        const rec = { table, op: 'select' }
+        const q = {}
+        for (const m of ['select', 'eq', 'neq', 'in', 'single', 'maybeSingle', 'order']) q[m] = () => q
+        for (const m of ['insert', 'update', 'delete']) q[m] = (v) => ((rec.op = m), (rec.value = v), log.push(rec), q)
+        const results = {
+          'credit_notes:select': { data: [], error: null },
+          'credit_notes:insert': { data: { id: 'cn-r' }, error: null },
+          chart_of_accounts: { data: codes.map((x) => ({ id: `id-${x}`, account_code: x })) },
+          'journal_entries:insert': { data: { id: 'jv-r' }, error: null },
+        }
+        q.then = (res) => res(results[`${table}:${rec.op}`] ?? results[table] ?? { data: null, error: null })
+        return q
+      },
+    }
+    await createCreditNote({ taxReceipt: inv, refundMethod: 'bank', refundAccountCode: '1110-02', mode: 'services', returnScope: 'all', roleCodes }, c)
+    return log.find((r) => r.table === 'journal_entry_lines' && r.op === 'insert').value.map((l) => l.account_id)
+  }
+
+  it('no roleCodes -> old codes', async () => {
+    const ids = await run(['4120-01', '1110-02', '2130-03', '1160-01'])
+    assert.deepEqual(ids.sort(), ['id-1110-02', 'id-1160-01', 'id-2130-03', 'id-4120-01'])
+  })
+  it('roleCodes override revenue_product / output_vat / wht_receivable', async () => {
+    const ids = await run(['4120-09', '1110-02', '2130-09', '1160-09'], {
+      revenue_product: '4120-09', output_vat: '2130-09', wht_receivable: '1160-09',
+    })
+    assert.deepEqual(ids.sort(), ['id-1110-02', 'id-1160-09', 'id-2130-09', 'id-4120-09'])
+  })
+  it('revenue code helpers: defaults and overrides, legacy -> revenue_legacy', () => {
+    assert.equal(creditNoteRevenueAccountCode({ isLegacy: true }), '4110-01')
+    assert.equal(creditNoteRevenueAccountCode({ isLegacy: true }, { revenue_legacy: '4110-09' }), '4110-09')
+    assert.equal(creditNoteRevenueAccountCode({ quotationType: 'solar' }, { revenue_project: '4110-08' }), '4110-08')
+    assert.equal(creditNoteRevenueAccountCode({ quotationType: 'product' }, { revenue_product: '4120-08' }), '4120-08')
   })
 })

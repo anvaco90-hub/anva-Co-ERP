@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Mail, Printer, X } from 'lucide-react'
+import Modal from '../common/Modal'
 
 export default function EnvelopePrintModal({ po, quotation, contact, onClose }) {
   const doc = quotation || po || contact
@@ -63,8 +64,7 @@ export default function EnvelopePrintModal({ po, quotation, contact, onClose }) 
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="flex max-h-[96vh] w-full max-w-4xl flex-col rounded-2xl bg-white shadow-2xl overflow-hidden border border-steel-200">
+    <Modal size="lg" className="flex max-h-[96vh] flex-col overflow-hidden">
         
         {/* แถบควบคุมด้านบน (ไม่แสดงเวลาสั่งพิมพ์) */}
         <div className="no-print flex flex-wrap items-center justify-between border-b border-steel-200 bg-steel-900 px-6 py-3.5 text-white gap-3">
@@ -86,7 +86,7 @@ export default function EnvelopePrintModal({ po, quotation, contact, onClose }) 
               <button
                 type="button"
                 onClick={() => setEnvelopeSize('c5')}
-                className={`rounded px-2.5 py-1 font-semibold transition ${envelopeSize === 'c5' ? 'bg-hivis text-ink font-bold' : 'text-steel-300 hover:text-white'}`}
+                className={`rounded px-2.5 py-1 font-semibold transition ${envelopeSize === 'c5' ? 'bg-hivis text-ink font-semibold' : 'text-steel-300 hover:text-white'}`}
                 title="ซองจดหมาย C5 (162 x 229 มม.) พับครึ่ง A4"
               >
                 ซอง C5 (มาตรฐาน)
@@ -94,7 +94,7 @@ export default function EnvelopePrintModal({ po, quotation, contact, onClose }) 
               <button
                 type="button"
                 onClick={() => setEnvelopeSize('dl')}
-                className={`rounded px-2.5 py-1 font-semibold transition ${envelopeSize === 'dl' ? 'bg-hivis text-ink font-bold' : 'text-steel-300 hover:text-white'}`}
+                className={`rounded px-2.5 py-1 font-semibold transition ${envelopeSize === 'dl' ? 'bg-hivis text-ink font-semibold' : 'text-steel-300 hover:text-white'}`}
                 title="ซองจดหมายยาว DL (110 x 220 มม.) พับ 3 ทบ"
               >
                 ซองยาว DL
@@ -102,7 +102,7 @@ export default function EnvelopePrintModal({ po, quotation, contact, onClose }) 
               <button
                 type="button"
                 onClick={() => setEnvelopeSize('label')}
-                className={`rounded px-2.5 py-1 font-semibold transition ${envelopeSize === 'label' ? 'bg-hivis text-ink font-bold' : 'text-steel-300 hover:text-white'}`}
+                className={`rounded px-2.5 py-1 font-semibold transition ${envelopeSize === 'label' ? 'bg-hivis text-ink font-semibold' : 'text-steel-300 hover:text-white'}`}
                 title="ป้ายจ่าหน้ากล่องพัสดุ / สติกเกอร์ A4"
               >
                 ป้ายพัสดุ A4
@@ -111,7 +111,7 @@ export default function EnvelopePrintModal({ po, quotation, contact, onClose }) 
 
             <button
               onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-bold text-white shadow-md transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 text-xs font-semibold text-white shadow-md transition cursor-pointer"
             >
               <Printer className="h-3.5 w-3.5" />
               <span>สั่งพิมพ์จ่าซอง</span>
@@ -119,7 +119,7 @@ export default function EnvelopePrintModal({ po, quotation, contact, onClose }) 
 
             <button
               onClick={onClose}
-              className="rounded-xl border border-steel-700 bg-steel-800 hover:bg-steel-700 px-3 py-2 text-xs font-semibold text-steel-300 hover:text-white transition cursor-pointer"
+              className="rounded-lg border border-steel-700 bg-steel-800 hover:bg-steel-700 px-3 py-2 text-xs font-semibold text-steel-300 hover:text-white transition cursor-pointer"
             >
               ปิด
             </button>
@@ -253,8 +253,7 @@ export default function EnvelopePrintModal({ po, quotation, contact, onClose }) 
           </div>
         </div>
 
-      </div>
-    </div>
+    </Modal>
   )
 }
 

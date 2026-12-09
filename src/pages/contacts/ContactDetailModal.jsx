@@ -9,6 +9,7 @@ import { baht } from '../../lib/projects'
 import { formatThaiDate } from '../../lib/poDueStatus'
 import { getCustomerApprovalDisplay } from '../../lib/salesFlowUtils'
 import EnvelopePrintModal from '../../components/reports/EnvelopePrintModal'
+import Modal from '../../components/common/Modal'
 
 export default function ContactDetailModal({ contact, onClose, onEdit }) {
   if (!contact) return null
@@ -71,8 +72,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
 
   return (
     <>
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-        <div className="flex max-h-[95vh] w-full max-w-4xl flex-col rounded-2xl bg-white shadow-2xl border border-steel-200 overflow-hidden">
+      <Modal onClose={onClose} size="lg" className="flex max-h-[95vh] flex-col overflow-hidden">
           
           {/* Header */}
           <div className="flex flex-wrap items-center justify-between border-b border-steel-200 bg-steel-900 px-6 py-4 text-white gap-3">
@@ -86,17 +86,17 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
                     {businessName}
                   </h3>
                   {contact.contact_code && (
-                    <span className="rounded bg-white/20 px-2 py-0.5 font-mono text-xs font-bold text-hivis">
+                    <span className="font-mono text-xs font-semibold text-hivis">
                       {contact.contact_code}
                     </span>
                   )}
                   {contact.is_customer && (
-                    <span className="rounded-full bg-sky-500/30 text-sky-200 border border-sky-400/40 px-2 py-0.5 text-[10px] font-bold">
+                    <span className="rounded-md bg-sky-500/30 text-sky-200 border border-sky-400/40 px-2 py-0.5 text-[10px] font-semibold">
                       ลูกค้า
                     </span>
                   )}
                   {contact.is_vendor && (
-                    <span className="rounded-full bg-emerald-500/30 text-emerald-200 border border-emerald-400/40 px-2 py-0.5 text-[10px] font-bold">
+                    <span className="rounded-md bg-emerald-500/30 text-emerald-200 border border-emerald-400/40 px-2 py-0.5 text-[10px] font-semibold">
                        ผู้จำหน่าย
                     </span>
                   )}
@@ -113,7 +113,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
               <button
                 type="button"
                 onClick={() => setShowEnvelopeModal(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-steel-700 bg-steel-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-steel-700 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--primary)] bg-[var(--primary)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--primary-hover)] transition cursor-pointer"
                 title="พิมพ์หน้าจ่าซองจดหมายถึงคู่ค้ารายนี้"
               >
                 <Printer className="h-3.5 w-3.5 text-hivis" />
@@ -125,7 +125,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
                   onClose()
                   onEdit(contact)
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-sky-500 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--primary-hover)] transition cursor-pointer"
               >
                 <Edit3 className="h-3.5 w-3.5" />
                 <span>แก้ไข</span>
@@ -183,7 +183,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
               }`}
             >
               <span>ประวัติใบเสนอราคา (Quotations)</span>
-              <span className="rounded-full bg-sky-100 text-sky-800 px-1.5 py-0.2 text-[10px]">{quotations.length}</span>
+              <span className="rounded-md bg-sky-100 text-sky-800 px-1.5 py-0.2 text-[10px]">{quotations.length}</span>
             </button>
             <button
               type="button"
@@ -195,7 +195,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
               }`}
             >
               <span>ประวัติใบสั่งซื้อ (Purchase Orders)</span>
-              <span className="rounded-full bg-emerald-100 text-emerald-800 px-1.5 py-0.2 text-[10px]">{pos.length}</span>
+              <span className="rounded-md bg-emerald-100 text-emerald-800 px-1.5 py-0.2 text-[10px]">{pos.length}</span>
             </button>
           </div>
 
@@ -343,7 +343,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
                 ) : (
                   <div className="overflow-x-auto rounded-xl border border-steel-200">
                     <table className="w-full text-left text-xs divide-y divide-steel-200">
-                      <thead className="bg-steel-50 text-steel-700 font-bold">
+                      <thead className="erp-thead">
                         <tr>
                           <th className="py-2.5 px-3">เลขที่ใบเสนอราคา</th>
                           <th className="py-2.5 px-3">วันที่ออก</th>
@@ -357,7 +357,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
                         {quotations.map((q) => {
                           const approval = getCustomerApprovalDisplay(q)
                           return (
-                          <tr key={q.id} className="hover:bg-steel-50/70">
+                          <tr key={q.id} className="hover:bg-slate-50">
                             <td className="py-2.5 px-3 font-bold text-sky-700 font-mono">
                               <Link to={`/quotations/${q.id}`} className="hover:underline">
                                 {q.quotation_no}
@@ -426,7 +426,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
                 ) : (
                   <div className="overflow-x-auto rounded-xl border border-steel-200">
                     <table className="w-full text-left text-xs divide-y divide-steel-200">
-                      <thead className="bg-steel-50 text-steel-700 font-bold">
+                      <thead className="erp-thead">
                         <tr>
                           <th className="py-2.5 px-3">เลขที่ PO</th>
                           <th className="py-2.5 px-3">วันที่สั่งซื้อ</th>
@@ -438,7 +438,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
                       </thead>
                       <tbody className="divide-y divide-steel-100 bg-white">
                         {pos.map((p) => (
-                          <tr key={p.id} className="hover:bg-steel-50/70">
+                          <tr key={p.id} className="hover:bg-slate-50">
                             <td className="py-2.5 px-3 font-bold text-emerald-700 font-mono">
                               <Link to={`/purchasing/po/${p.id}`} className="hover:underline">
                                 {p.po_no}
@@ -489,13 +489,12 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-steel-300 bg-white px-4 py-1.5 text-xs font-semibold text-steel-700 hover:bg-steel-100 transition cursor-pointer"
+              className="rounded-lg border border-steel-300 bg-white px-4 py-1.5 text-xs font-semibold text-steel-700 hover:bg-steel-100 transition cursor-pointer"
             >
               ปิดหน้าต่าง
             </button>
           </div>
-        </div>
-      </div>
+      </Modal>
 
       {/* พิมพ์หน้าจ่าซองจดหมายถึงคู่ค้ารายนี้ */}
       {showEnvelopeModal && (

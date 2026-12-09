@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import { baht } from '../../lib/projects'
 import { printElement } from '../../lib/printElement'
+import SearchableSelect from '../SearchableSelect'
 import {
   Printer,
   X,
@@ -9,6 +10,7 @@ import {
   Building2,
   FileText,
 } from 'lucide-react'
+import Modal from '../common/Modal'
 
 const THAI_MONTHS = [
   'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
@@ -281,8 +283,7 @@ export default function GoodsReceiptReportModal({
   })
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-4 overflow-y-auto">
-      <div className="modal-container relative flex max-h-[96vh] w-full max-w-6xl flex-col rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-800">
+    <Modal onClose={onClose} size="xl" className="modal-container relative flex max-h-[96vh] flex-col">
         {/* แถบหัว Modal (ซ่อนเวลาพิมพ์) */}
         <div className="no-print flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-5 py-3.5 rounded-t-2xl">
           <div className="flex items-center gap-2.5">
@@ -301,14 +302,14 @@ export default function GoodsReceiptReportModal({
           <div className="flex items-center gap-2">
             <button
               onClick={handlePrint}
-              className="inline-flex items-center gap-2 rounded-xl bg-slate-900 hover:bg-slate-800 px-4 py-2 text-xs font-bold text-white shadow-sm transition cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 text-xs font-semibold text-white shadow-sm transition cursor-pointer"
             >
               <Printer className="h-4 w-4" />
               <span>สั่งพิมพ์ / บันทึก PDF</span>
             </button>
             <button
               onClick={onClose}
-              className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-white transition cursor-pointer"
+              className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-white transition cursor-pointer"
               title="ปิดหน้าต่าง"
             >
               <X className="h-5 w-5" />
@@ -336,9 +337,9 @@ export default function GoodsReceiptReportModal({
                   key={p.id}
                   type="button"
                   onClick={() => setPeriodType(p.id)}
-                  className={`px-3 py-1.5 rounded-lg font-bold transition cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg font-semibold transition cursor-pointer ${
                     periodType === p.id
-                      ? 'bg-slate-900 text-white shadow-xs'
+                      ? 'bg-[var(--primary)] text-white shadow-xs'
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700'
                   }`}
                 >
@@ -361,7 +362,7 @@ export default function GoodsReceiptReportModal({
                   <button
                     type="button"
                     onClick={() => setSelectedDate(todayStr)}
-                    className="px-2.5 py-1 rounded-md bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200 font-semibold text-[11px]"
+                    className="px-2.5 py-1 rounded-lg bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200 font-semibold text-[11px]"
                   >
                     วันนี้
                   </button>
@@ -452,19 +453,15 @@ export default function GoodsReceiptReportModal({
                   </button>
                 )}
               </div>
-              <input
-                type="text"
-                list="report-project-datalist"
+              <SearchableSelect
+                size="sm"
+                allowCustom
                 placeholder="พิมพ์ชื่อหรือรหัสโครงการ..."
                 value={filterProject}
-                onChange={(e) => setFilterProject(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs shadow-xs focus:ring-1 focus:ring-slate-900"
+                onChange={setFilterProject}
+                onCustomChange={setFilterProject}
+                options={projectSuggestions}
               />
-              <datalist id="report-project-datalist">
-                {projectSuggestions.map((p) => (
-                  <option key={p} value={p} />
-                ))}
-              </datalist>
             </div>
 
             {/* พิมพ์หรือเลือกผู้จำหน่าย */}
@@ -483,19 +480,15 @@ export default function GoodsReceiptReportModal({
                   </button>
                 )}
               </div>
-              <input
-                type="text"
-                list="report-vendor-datalist"
+              <SearchableSelect
+                size="sm"
+                allowCustom
                 placeholder="พิมพ์ชื่อผู้จำหน่าย / ร้านค้า..."
                 value={filterVendor}
-                onChange={(e) => setFilterVendor(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs shadow-xs focus:ring-1 focus:ring-slate-900"
+                onChange={setFilterVendor}
+                onCustomChange={setFilterVendor}
+                options={vendorSuggestions}
               />
-              <datalist id="report-vendor-datalist">
-                {vendorSuggestions.map((v) => (
-                  <option key={v} value={v} />
-                ))}
-              </datalist>
             </div>
 
             {/* ค้นหาคำในรายงาน */}
@@ -956,20 +949,19 @@ export default function GoodsReceiptReportModal({
           <div className="flex items-center gap-2">
             <button
               onClick={onClose}
-              className="rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2 font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              className="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
             >
               ยกเลิก / ปิด
             </button>
             <button
               onClick={handlePrint}
-              className="inline-flex items-center gap-2 rounded-xl bg-slate-900 hover:bg-slate-800 px-5 py-2 font-bold text-white shadow-sm transition cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-5 py-2 font-semibold text-white shadow-sm transition cursor-pointer"
             >
               <Printer className="h-4 w-4" />
               <span>สั่งพิมพ์ / บันทึก PDF หน้านี้</span>
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

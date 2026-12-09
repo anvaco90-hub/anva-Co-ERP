@@ -80,7 +80,7 @@ const VALID_ISSUE_COLUMNS = new Set([
   'issue_date',
   'project_id',
   'notes',
-  'created_at',
+  'approval_status', 'created_at',
   'issue_target',
   'issue_reason',
   'target_location',

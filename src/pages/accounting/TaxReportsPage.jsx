@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { formatBaht, formatThaiDate, exportToCSV, exportRDPrepWHT } from '../../lib/accounting'
 import SearchableSelect from '../../components/SearchableSelect'
@@ -9,19 +9,19 @@ import {
   Building2, Percent, CheckCircle2, Search, ArrowUpDown, Eye, X, ExternalLink
 } from 'lucide-react'
 
-export const COMPANY_PROFILE = {
-  name: 'บริษัท แอนวา แอนด์ โค จำกัด (ANVA & CO., LTD.)',
-  taxId: '0105566012345',
-  branch: 'สำนักงานใหญ่ (สาขา 00000)',
-  address: 'เลขที่ 123/45 ถนนพัฒนาการ แขวงสวนหลวง เขตสวนหลวง กรุงเทพมหานคร 10250',
-  tel: '02-123-4567',
-}
+import { COMPANY_PROFILE } from '../../lib/companyProfile'
+import { isCancelledStatus } from '../../lib/projectFinancials'
+import Modal from '../../components/common/Modal'
 
 export default function TaxReportsPage() {
+  const [searchParams] = useSearchParams()
+  const initialTab = searchParams.get('tab')
   const currentYear = new Date().getFullYear()
   const currentMonth = new Date().getMonth() + 1
 
-  const [activeTab, setActiveTab] = useState('output_vat') // 'output_vat' | 'input_vat' | 'wht' | 'credit_notes'
+  const [activeTab, setActiveTab] = useState(
+    ['output_vat', 'input_vat', 'wht', 'credit_notes'].includes(initialTab) ? initialTab : 'output_vat'
+  ) // 'output_vat' | 'input_vat' | 'wht' | 'credit_notes'
   const [selectedMonth, setSelectedMonth] = useState(currentMonth)
   const [selectedYear, setSelectedYear] = useState(currentYear)
   const [whtFormFilter, setWhtFormFilter] = useState('ALL') // 'ALL' | 'WHT_3' | 'WHT_53'
@@ -81,7 +81,7 @@ export default function TaxReportsPage() {
         .lte('issue_date', endIso)
         .order('issue_date', { ascending: false })
         .order('created_at', { ascending: false })
-        .then((res) => (res.error ? [] : res.data || []))
+        .then((res) => (res.error ? [] : (res.data || []).filter((c) => !isCancelledStatus(c.status))))
         .catch(() => [])
 
       const cnQtIds = [...new Set((cnRes || []).map((c) => c.quotation_id).filter(Boolean))]
@@ -154,7 +154,8 @@ export default function TaxReportsPage() {
       }
       const projectMap = Object.fromEntries((projectsRes.data || []).map((p) => [p.id, p]))
 
-      const mapped = (taxList || []).map((r) => ({
+      // cancel voids by status: a cancelled record/CN must never reach ภ.พ.30
+      const mapped = (taxList || []).filter((r) => !isCancelledStatus(r.status)).map((r) => ({
         ...r,
         contacts: contactMap[r.contact_id] ? {
           ...contactMap[r.contact_id],
@@ -387,7 +388,7 @@ export default function TaxReportsPage() {
             <span className="text-[11px] text-sky-700 font-medium block">ภาษีขายเดือนนี้ (Output VAT)</span>
             <span className="text-lg font-bold text-sky-900 font-sans tabular-nums">{formatBaht(totalOutputVat)}</span>
           </div>
-          <span className="text-xs bg-sky-200/70 text-sky-800 px-2.5 py-0.5 rounded-full font-semibold">
+          <span className="text-xs bg-sky-200/70 text-sky-800 px-2.5 py-0.5 rounded-md font-semibold">
             {outputVatRows.length} ใบกำกับ
           </span>
         </div>
@@ -397,7 +398,7 @@ export default function TaxReportsPage() {
             <span className="text-[11px] text-emerald-700 font-medium block">ภาษีซื้อเดือนนี้ (Input VAT)</span>
             <span className="text-lg font-bold text-emerald-900 font-sans tabular-nums">{formatBaht(totalInputVat)}</span>
           </div>
-          <span className="text-xs bg-emerald-200/70 text-emerald-800 px-2.5 py-0.5 rounded-full font-semibold">
+          <span className="text-xs bg-emerald-200/70 text-emerald-800 px-2.5 py-0.5 rounded-md font-semibold">
             {inputVatRows.length} ใบกำกับ
           </span>
         </div>
@@ -445,9 +446,9 @@ export default function TaxReportsPage() {
           <button
             type="button"
             onClick={() => setActiveTab('output_vat')}
-            className={`px-3.5 py-2 text-xs font-semibold rounded-xl border whitespace-nowrap transition cursor-pointer ${
+            className={`px-3.5 py-2 text-xs font-semibold rounded-lg border whitespace-nowrap transition cursor-pointer ${
               activeTab === 'output_vat'
-                ? 'bg-sky-700 text-white border-sky-800 shadow-2xs'
+                ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-2xs'
                 : 'bg-white text-slate-700 hover:border-sky-400 hover:text-sky-700 hover:bg-sky-50/40 border-slate-300'
             }`}
           >
@@ -456,9 +457,9 @@ export default function TaxReportsPage() {
           <button
             type="button"
             onClick={() => setActiveTab('input_vat')}
-            className={`px-3.5 py-2 text-xs font-semibold rounded-xl border whitespace-nowrap transition cursor-pointer ${
+            className={`px-3.5 py-2 text-xs font-semibold rounded-lg border whitespace-nowrap transition cursor-pointer ${
               activeTab === 'input_vat'
-                ? 'bg-sky-700 text-white border-sky-800 shadow-2xs'
+                ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-2xs'
                 : 'bg-white text-slate-700 hover:border-sky-400 hover:text-sky-700 hover:bg-sky-50/40 border-slate-300'
             }`}
           >
@@ -467,9 +468,9 @@ export default function TaxReportsPage() {
           <button
             type="button"
             onClick={() => setActiveTab('wht')}
-            className={`px-3.5 py-2 text-xs font-semibold rounded-xl border whitespace-nowrap transition cursor-pointer ${
+            className={`px-3.5 py-2 text-xs font-semibold rounded-lg border whitespace-nowrap transition cursor-pointer ${
               activeTab === 'wht'
-                ? 'bg-sky-700 text-white border-sky-800 shadow-2xs'
+                ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-2xs'
                 : 'bg-white text-slate-700 hover:border-sky-400 hover:text-sky-700 hover:bg-sky-50/40 border-slate-300'
             }`}
           >
@@ -478,7 +479,7 @@ export default function TaxReportsPage() {
           <button
             type="button"
             onClick={() => setActiveTab('credit_notes')}
-            className={`px-3.5 py-2 text-xs font-semibold rounded-xl border whitespace-nowrap transition cursor-pointer ${
+            className={`px-3.5 py-2 text-xs font-semibold rounded-lg border whitespace-nowrap transition cursor-pointer ${
               activeTab === 'credit_notes'
                 ? 'bg-rose-700 text-white border-rose-800 shadow-2xs'
                 : 'bg-white text-slate-700 hover:border-rose-400 hover:text-rose-700 hover:bg-rose-50/40 border-slate-300'
@@ -494,7 +495,7 @@ export default function TaxReportsPage() {
             <button
               type="button"
               onClick={handleExportOutputVAT}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-700 text-white rounded-xl text-xs font-semibold hover:bg-emerald-800 transition shadow-2xs whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[var(--primary)] text-white rounded-lg text-xs font-semibold hover:bg-[var(--primary-hover)] transition shadow-2xs whitespace-nowrap cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" />
               <span>Export ภ.พ.30 ภาษีขาย</span>
@@ -504,7 +505,7 @@ export default function TaxReportsPage() {
             <button
               type="button"
               onClick={handleExportInputVAT}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-700 text-white rounded-xl text-xs font-semibold hover:bg-emerald-800 transition shadow-2xs whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[var(--primary)] text-white rounded-lg text-xs font-semibold hover:bg-[var(--primary-hover)] transition shadow-2xs whitespace-nowrap cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" />
               <span>Export ภ.พ.30 ภาษีซื้อ</span>
@@ -514,7 +515,7 @@ export default function TaxReportsPage() {
             <button
               type="button"
               onClick={handleExportRDPrep}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-purple-700 text-white rounded-xl text-xs font-semibold hover:bg-purple-800 transition shadow-2xs whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[var(--primary)] text-white rounded-lg text-xs font-semibold hover:bg-[var(--primary-hover)] transition shadow-2xs whitespace-nowrap cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" />
               <span>ส่งออก RD Prep (TXT/CSV)</span>
@@ -524,7 +525,7 @@ export default function TaxReportsPage() {
             <button
               type="button"
               onClick={handleExportCreditNotes}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-rose-700 text-white rounded-xl text-xs font-semibold hover:bg-rose-800 transition shadow-2xs whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-rose-700 text-white rounded-lg text-xs font-semibold hover:bg-rose-800 transition shadow-2xs whitespace-nowrap cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" />
               <span>Export ใบลดหนี้ (CN)</span>
@@ -547,7 +548,7 @@ export default function TaxReportsPage() {
 
           <div className="overflow-x-auto">
             <table className="table-auto w-full text-left text-xs text-steel-600">
-              <thead className="bg-steel-50/80 text-steel-700 border-b border-steel-200 font-bold text-[11px]">
+              <thead className="erp-thead">
                 <tr>
                   <th className="w-10 px-3 py-2.5 text-center whitespace-nowrap">ลำดับ</th>
                   <th className="px-3 py-2.5 whitespace-nowrap">วัน เดือน ปี</th>
@@ -564,7 +565,7 @@ export default function TaxReportsPage() {
               <tbody className="divide-y divide-steel-100">
                 {outputVatRows.length === 0 ? (
                   <tr>
-                    <td colSpan="10" className="text-center py-10 text-steel-400">
+                    <td colSpan="10" className="erp-empty">
                       ไม่พบข้อมูลภาษีขายในงวดเดือนที่เลือก
                     </td>
                   </tr>
@@ -645,7 +646,7 @@ export default function TaxReportsPage() {
 
           <div className="overflow-x-auto">
             <table className="table-auto w-full text-left text-xs text-steel-600">
-              <thead className="bg-steel-50/80 text-steel-700 border-b border-steel-200 font-bold text-[11px]">
+              <thead className="erp-thead">
                 <tr>
                   <th className="w-10 px-3 py-2.5 text-center whitespace-nowrap">ลำดับ</th>
                   <th className="px-3 py-2.5 whitespace-nowrap">วัน เดือน ปี</th>
@@ -662,7 +663,7 @@ export default function TaxReportsPage() {
               <tbody className="divide-y divide-steel-100">
                 {inputVatRows.length === 0 ? (
                   <tr>
-                    <td colSpan="10" className="text-center py-10 text-steel-400">
+                    <td colSpan="10" className="erp-empty">
                       ไม่พบข้อมูลภาษีซื้อในงวดเดือนที่เลือก
                     </td>
                   </tr>
@@ -728,24 +729,24 @@ export default function TaxReportsPage() {
               <div className="flex gap-1">
                 <button
                   onClick={() => setWhtFormFilter('ALL')}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
-                    whtFormFilter === 'ALL' ? 'bg-purple-700 text-white' : 'bg-steel-100 text-steel-600 hover:bg-steel-200'
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition ${
+                    whtFormFilter === 'ALL' ? 'bg-[var(--primary)] text-white' : 'bg-steel-100 text-steel-600 hover:bg-steel-200'
                   }`}
                 >
                   ทั้งหมด (All WHT)
                 </button>
                 <button
                   onClick={() => setWhtFormFilter('WHT_3')}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
-                    whtFormFilter === 'WHT_3' ? 'bg-purple-700 text-white' : 'bg-steel-100 text-steel-600 hover:bg-steel-200'
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition ${
+                    whtFormFilter === 'WHT_3' ? 'bg-[var(--primary)] text-white' : 'bg-steel-100 text-steel-600 hover:bg-steel-200'
                   }`}
                 >
                   ภ.ง.ด. 3 (บุคคลธรรมดา)
                 </button>
                 <button
                   onClick={() => setWhtFormFilter('WHT_53')}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
-                    whtFormFilter === 'WHT_53' ? 'bg-purple-700 text-white' : 'bg-steel-100 text-steel-600 hover:bg-steel-200'
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition ${
+                    whtFormFilter === 'WHT_53' ? 'bg-[var(--primary)] text-white' : 'bg-steel-100 text-steel-600 hover:bg-steel-200'
                   }`}
                 >
                   ภ.ง.ด. 53 (นิติบุคคล)
@@ -762,7 +763,7 @@ export default function TaxReportsPage() {
           <div className="rounded-xl border border-steel-200 bg-white shadow-sm overflow-hidden">
             <div className="overflow-x-auto">
               <table className="table-auto w-full text-left text-xs text-steel-600">
-                <thead className="bg-steel-50/80 text-steel-700 border-b border-steel-200 font-bold text-[11px]">
+                <thead className="erp-thead">
                   <tr>
                     <th className="w-10 px-3 py-2.5 text-center whitespace-nowrap">ลำดับ</th>
                     <th className="px-3 py-2.5 whitespace-nowrap">วัน เดือน ปี</th>
@@ -779,7 +780,7 @@ export default function TaxReportsPage() {
                 <tbody className="divide-y divide-steel-100">
                   {whtRows.length === 0 ? (
                     <tr>
-                      <td colSpan="10" className="text-center py-10 text-steel-400">
+                      <td colSpan="10" className="erp-empty">
                         ไม่พบข้อมูลภาษีหัก ณ ที่จ่ายในงวดเดือนและประเภทที่เลือก
                       </td>
                     </tr>
@@ -853,7 +854,7 @@ export default function TaxReportsPage() {
           </div>
           <div className="overflow-x-auto">
             <table className="table-auto w-full text-left text-xs text-steel-600">
-              <thead className="bg-steel-50/80 text-steel-700 border-b border-steel-200 font-bold text-[11px]">
+              <thead className="erp-thead">
                 <tr>
                   <th className="px-3.5 py-2.5 w-10 text-center">#</th>
                   <th className="px-3 py-2.5 whitespace-nowrap">วันที่ / เลขที่ CN</th>
@@ -870,7 +871,7 @@ export default function TaxReportsPage() {
               <tbody className="divide-y divide-steel-100">
                 {creditNotes.length === 0 ? (
                   <tr>
-                    <td colSpan="10" className="text-center py-10 text-steel-400">
+                    <td colSpan="10" className="erp-empty">
                       ไม่พบรายการใบลดหนี้ในเดือนที่เลือก
                     </td>
                   </tr>
@@ -927,7 +928,7 @@ export default function TaxReportsPage() {
                         )}
                       </td>
                       <td className="px-3 py-2.5">
-                        <span className="inline-block rounded-full bg-slate-100 text-slate-700 px-2 py-0.5 text-[10px] font-medium mb-0.5">
+                        <span className="inline-block rounded-md bg-slate-100 text-slate-700 px-2 py-0.5 text-[10px] font-medium mb-0.5">
                           {cn.refund_method === 'cash'
                             ? 'คืนเงินสด'
                             : cn.refund_method === 'bank'
@@ -1039,8 +1040,7 @@ function TaxRecordDetailModal({ row, onClose }) {
   const totalAmount = isWht ? (baseAmount - taxAmount) : (baseAmount + taxAmount)
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-steel-200 dark:border-slate-800 w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <Modal onClose={onClose} size="md" className="overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="px-6 py-4 bg-gradient-to-r from-slate-900 to-steel-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -1187,7 +1187,7 @@ function TaxRecordDetailModal({ row, onClose }) {
               </h4>
               <div className="rounded-xl border border-steel-200 dark:border-slate-700 overflow-hidden">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-steel-50 dark:bg-slate-800 text-steel-700 dark:text-slate-300 font-bold border-b border-steel-200 dark:border-slate-700">
+                  <thead className="erp-thead">
                     <tr>
                       <th className="px-3 py-2 w-10 text-center">#</th>
                       <th className="px-3 py-2">รายการ</th>
@@ -1226,13 +1226,12 @@ function TaxRecordDetailModal({ row, onClose }) {
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-bold text-steel-700 bg-white border border-steel-300 rounded-lg hover:bg-steel-100 shadow-sm transition"
+            className="px-4 py-2 text-xs font-semibold text-steel-700 bg-white border border-steel-300 rounded-lg hover:bg-steel-100 shadow-sm transition"
           >
             ปิดหน้าต่าง
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }
 

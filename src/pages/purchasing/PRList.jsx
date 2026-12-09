@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
-import { PR_STATUS, canCreatePurchasing } from '../../lib/purchasing'
+import { PR_STATUS } from '../../lib/purchasing'
+import { can } from '../../lib/permissions'
 import Badge from './Badge'
 
 export default function PRList() {
@@ -19,7 +20,7 @@ export default function PRList() {
 
   return (
     <div>
-      {canCreatePurchasing(profile.role) && <Link to="/purchasing/pr/new" className="btn-primary"> สร้างใบขอซื้อ</Link>}
+      {can(profile.role, 'purchasing') && <Link to="/purchasing/pr/new" className="btn-primary"> สร้างใบขอซื้อ</Link>}
       {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
       {!rows ? <p className="mt-4 text-steel-500">กำลังโหลด...</p> : rows.length === 0 ? (
         <p className="mt-4 rounded-lg bg-white p-5 text-steel-500">ยังไม่มีใบขอซื้อ</p>

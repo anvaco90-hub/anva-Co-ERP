@@ -1,5 +1,4 @@
-const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100
-
+import { round2 } from './tax.js'
 /**
  * Determine whether Supabase returned any real operational records across ERP modules.
  * Prevents Dashboard from forcing fake simulation data just because `sales_invoices` is empty.
@@ -40,7 +39,8 @@ export function computeDashboardPaymentMetrics({
   )
   const expensesPaidAmount = round2(
     (expenses || [])
-      .filter((exp) => exp?.status === 'จ่ายเงินแล้ว' || exp?.accounting_status === 'อนุมัติแล้ว')
+      // RPC docs: an approved journal only means the debt is booked, not that it was paid
+      .filter((exp) => exp?.status === 'จ่ายเงินแล้ว' || (exp?.is_legacy !== false && exp?.accounting_status === 'อนุมัติแล้ว'))
       .reduce((sum, exp) => sum + Number(exp?.total_amount || 0), 0)
   )
 

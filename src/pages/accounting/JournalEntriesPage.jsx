@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, Fragment } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { formatBaht, formatThaiDate, thaiBahtText, getThaiDigitScale } from '../../lib/accounting'
 import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
@@ -13,8 +13,12 @@ import {
   Search, Filter, RefreshCw, FileText, Check, Trash2, Calendar, Building2,
   Eye, X, Printer, ExternalLink, Calculator, Tag, MessageSquare, Layers, Scale, Receipt
 } from 'lucide-react'
+import { useAuth } from '../../context/AuthContext'
+import { requireWrite } from '../../lib/permissions'
+import Modal from '../../components/common/Modal'
 
 export default function JournalEntriesPage() {
+  const { profile } = useAuth()
   const outletCtx = useOutletContext() || {}
   const [localDateFilter, setLocalDateFilter] = useState(createDefaultAccountingDateFilter)
   const dateFilter = outletCtx.dateFilter || localDateFilter
@@ -40,7 +44,7 @@ export default function JournalEntriesPage() {
     setLoading(true)
     try {
       const [jvRes, coaRes, prjRes, cntRes] = await Promise.all([
-        supabase
+        fetchAll(() => supabase
           .from('journal_entries')
           .select(`
             *,
@@ -52,7 +56,7 @@ export default function JournalEntriesPage() {
           `)
           .order('entry_date', { ascending: false })
           .order('created_at', { ascending: false })
-          .order('entry_no', { ascending: false }),
+          .order('entry_no', { ascending: false })),
         supabase.from('chart_of_accounts').select('*').eq('is_active', true).order('account_code'),
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
         supabase.from('contacts').select('id, company_name, contact_type').order('company_name'),
@@ -85,6 +89,7 @@ export default function JournalEntriesPage() {
 
   // Action: Approve Entry (Lock and Post to GL)
   const handleApproveEntry = async (entry) => {
+    if (!requireWrite(profile?.role, 'accounting')) return
     setActionLoading(entry.id)
     setToastMsg({ text: '', type: '' })
     try {
@@ -149,7 +154,9 @@ export default function JournalEntriesPage() {
   // Calculations for summary stats
   const totalApproved = dateScopedEntries.filter((e) => e.accounting_status === 'อนุมัติแล้ว').length
   const totalPending = dateScopedEntries.filter((e) => e.accounting_status === 'รอดำเนินการ').length
+  // cancelled JVs keep their lines for history but must not count toward the debit total
   const grandDebit = filteredEntries.reduce((sum, e) => {
+    if (e.accounting_status === 'ยกเลิก') return sum
     const lines = e.journal_entry_lines || []
     return sum + lines.reduce((s, l) => s + Number(l.debit || 0), 0)
   }, 0)
@@ -173,8 +180,8 @@ export default function JournalEntriesPage() {
         </div>
         <div className="flex items-center gap-2">
           <button
-            onClick={() => setShowManualModal(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-sky-700 text-white rounded-lg text-xs font-bold hover:bg-sky-800 shadow transition"
+            onClick={() => requireWrite(profile?.role, 'accounting') && setShowManualModal(true)}
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-[var(--primary)] text-white rounded-lg text-xs font-semibold hover:bg-[var(--primary-hover)] shadow transition"
           >
             <Plus className="h-4 w-4" />
             สร้างสมุดรายวันทั่วไป (Manual JV)
@@ -233,9 +240,9 @@ export default function JournalEntriesPage() {
           <div className="flex items-center gap-1.5 text-xs font-semibold">
             <button
               onClick={() => setStatusFilter('ALL')}
-              className={`px-3 py-1.5 rounded-xl border transition shadow-2xs ${
+              className={`px-3 py-1.5 rounded-lg border transition shadow-2xs ${
                 statusFilter === 'ALL'
-                  ? 'border-sky-800 bg-sky-700 text-white shadow-sm font-bold ring-2 ring-sky-500/20'
+                  ? 'border-[var(--primary)] bg-[var(--primary)] text-white shadow-sm font-semibold ring-2 ring-sky-500/20'
                   : 'border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-steel-700 dark:text-slate-300 hover:border-sky-400 hover:text-sky-800'
               }`}
             >
@@ -243,9 +250,9 @@ export default function JournalEntriesPage() {
             </button>
             <button
               onClick={() => setStatusFilter('รอดำเนินการ')}
-              className={`px-3 py-1.5 rounded-xl border transition shadow-2xs ${
+              className={`px-3 py-1.5 rounded-lg border transition shadow-2xs ${
                 statusFilter === 'รอดำเนินการ'
-                  ? 'border-amber-600 bg-amber-500 text-white shadow-sm font-bold ring-2 ring-amber-500/20'
+                  ? 'border-[var(--primary)] bg-[var(--primary)] text-white shadow-sm font-semibold ring-2 ring-amber-500/20'
                   : 'border-amber-300/80 dark:border-amber-800/80 bg-amber-50/70 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100'
               }`}
             >
@@ -253,9 +260,9 @@ export default function JournalEntriesPage() {
             </button>
             <button
               onClick={() => setStatusFilter('อนุมัติแล้ว')}
-              className={`px-3 py-1.5 rounded-xl border transition shadow-2xs ${
+              className={`px-3 py-1.5 rounded-lg border transition shadow-2xs ${
                 statusFilter === 'อนุมัติแล้ว'
-                  ? 'border-emerald-700 bg-emerald-600 text-white shadow-sm font-bold ring-2 ring-emerald-500/20'
+                  ? 'border-[var(--primary)] bg-[var(--primary)] text-white shadow-sm font-semibold ring-2 ring-emerald-500/20'
                   : 'border-emerald-300/80 dark:border-emerald-800/80 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100'
               }`}
             >
@@ -305,7 +312,7 @@ export default function JournalEntriesPage() {
       <div className="rounded-xl border border-steel-200 bg-white shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="table-auto w-full text-left text-xs text-steel-600">
-            <thead className="bg-steel-50/80 text-steel-700 border-b border-steel-200 font-bold text-[11px]">
+            <thead className="erp-thead">
               <tr>
                 <th className="w-8 px-3 py-2.5 text-center"></th>
                 <th className="px-3 py-2.5 whitespace-nowrap">เลขที่ JV</th>
@@ -314,7 +321,7 @@ export default function JournalEntriesPage() {
                 <th className="px-3 py-2.5 whitespace-nowrap">เอกสารอ้างอิง</th>
                 <th className="px-3 py-2.5 whitespace-nowrap">โครงการ (Cost Center)</th>
                 <th className="px-3 py-2.5 min-w-[180px]">คำอธิบายรายการ</th>
-                <th className="px-3 py-2.5 text-right whitespace-nowrap">เดบิต (Dr.)</th>
+                <th className="px-3 py-2.5 text-right whitespace-nowrap" title="ผลรวมเดบิตทุกบรรทัดของ JV (เท่ากับผลรวมเครดิตเมื่อสมดุล) ไม่ใช่ยอดของเอกสารต้นทาง เช่น JV ที่มีหลายบรรทัดเดบิตจะสูงกว่ายอด INV">เดบิต (Dr.)</th>
                 <th className="px-3 py-2.5 text-right whitespace-nowrap">เครดิต (Cr.)</th>
                 <th className="px-3 py-2.5 text-center whitespace-nowrap">สถานะบัญชี</th>
                 <th className="px-3 py-2.5 text-center whitespace-nowrap">จัดการ</th>
@@ -323,13 +330,13 @@ export default function JournalEntriesPage() {
             <tbody className="divide-y divide-steel-100">
               {loading ? (
                 <tr>
-                  <td colSpan="11" className="text-center py-12 text-steel-400">
+                  <td colSpan="11" className="erp-empty">
                     กำลังโหลดข้อมูลสมุดรายวัน...
                   </td>
                 </tr>
               ) : filteredEntries.length === 0 ? (
                 <tr>
-                  <td colSpan="11" className="text-center py-12 text-steel-400">
+                  <td colSpan="11" className="erp-empty">
                     ไม่พบรายการสมุดรายวันตามเงื่อนไขที่เลือก
                   </td>
                 </tr>
@@ -341,6 +348,7 @@ export default function JournalEntriesPage() {
                   const isBalanced = Math.abs(totalDr - totalCr) < 0.01 && totalDr > 0
                   const isExpanded = expandedId === entry.id
                   const isApproved = entry.accounting_status === 'อนุมัติแล้ว'
+                  const isCancelled = entry.accounting_status === 'ยกเลิก'
 
                   // Extract reference doc from description or reference_id if available
                   const refDocDisplay = entry.reference_type === 'MANUAL'
@@ -373,7 +381,7 @@ export default function JournalEntriesPage() {
                           {formatThaiDate(entry.entry_date)}
                         </td>
                         <td className="px-3 py-2.5 text-center whitespace-nowrap">
-                          <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-steel-100 text-steel-700">
+                          <span className="font-mono text-[10px] font-semibold text-steel-700">
                             {entry.reference_type}
                           </span>
                         </td>
@@ -406,11 +414,15 @@ export default function JournalEntriesPage() {
                         </td>
                         <td className="px-3 py-2.5 text-center whitespace-nowrap">
                           {isApproved ? (
-                            <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 text-[10px] px-2.5 py-0.5 rounded-full font-bold">
+                            <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 text-[10px] px-2.5 py-0.5 rounded-md font-bold">
                               <Lock className="h-3 w-3" /> อนุมัติแล้ว
                             </span>
+                          ) : isCancelled ? (
+                            <span className="inline-flex items-center gap-1 bg-rose-100 text-rose-800 text-[10px] px-2.5 py-0.5 rounded-md font-bold">
+                              ยกเลิก
+                            </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-800 text-[10px] px-2.5 py-0.5 rounded-full font-bold">
+                            <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-800 text-[10px] px-2.5 py-0.5 rounded-md font-bold">
                               <AlertCircle className="h-3 w-3" /> รอดำเนินการ
                             </span>
                           )}
@@ -439,7 +451,7 @@ export default function JournalEntriesPage() {
                             >
                               {isExpanded ? 'ย่อ' : 'ผัง'}
                             </button>
-                            {!isApproved && (
+                            {!isApproved && !isCancelled && (
                               <button
                                 type="button"
                                 onClick={(e) => {
@@ -448,7 +460,7 @@ export default function JournalEntriesPage() {
                                 }}
                                 disabled={actionLoading === entry.id || !isBalanced}
                                 title={isBalanced ? 'อนุมัติลงบัญชีและล็อกรายการ' : 'ยอดเดบิตและเครดิตไม่สมดุล'}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600 text-white rounded text-[11px] font-bold hover:bg-emerald-700 disabled:opacity-40 transition shadow-xs cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--primary)] text-white rounded-lg text-[11px] font-semibold hover:bg-[var(--primary-hover)] disabled:opacity-40 transition shadow-xs cursor-pointer"
                               >
                                 <Check className="h-3 w-3" />
                                 {actionLoading === entry.id ? 'กำลังบันทึก...' : 'อนุมัติ'}
@@ -481,8 +493,8 @@ export default function JournalEntriesPage() {
                               </div>
 
                               <table className="table-auto w-full text-left text-xs">
-                                <thead>
-                                  <tr className="text-steel-600 border-b border-steel-200 text-[11px] font-bold">
+                                <thead className="erp-thead">
+                                  <tr>
                                     <th className="py-2 px-2 whitespace-nowrap">รหัสบัญชี</th>
                                     <th className="py-2 px-2 min-w-[160px]">ชื่อบัญชี (Account Name)</th>
                                     <th className="py-2 px-2 whitespace-nowrap">คู่ค้า / ลูกค้า</th>
@@ -493,7 +505,7 @@ export default function JournalEntriesPage() {
                                 </thead>
                                 <tbody className="divide-y divide-steel-100">
                                   {lines.map((l) => (
-                                    <tr key={l.id} className="hover:bg-steel-50/60 transition">
+                                    <tr key={l.id} className="hover:bg-slate-50 transition">
                                       <td className="py-2 px-2 font-mono font-bold text-sky-800 whitespace-nowrap">
                                         {l.chart_of_accounts?.account_code}
                                       </td>
@@ -565,10 +577,10 @@ export default function JournalEntriesPage() {
         const totalCr = lines.reduce((sum, l) => sum + Number(l.credit || 0), 0)
         const isBalanced = Math.abs(totalDr - totalCr) < 0.01 && totalDr > 0
         const isApproved = entry.accounting_status === 'อนุมัติแล้ว'
+        const isCancelled = entry.accounting_status === 'ยกเลิก'
 
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-            <div className="w-full max-w-3xl rounded-2xl bg-white dark:bg-slate-900 border border-steel-200 dark:border-slate-800 shadow-2xl overflow-hidden p-6 space-y-5 animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
+          <Modal onClose={() => setSelectedEntryDetail(null)} size="md" className="overflow-hidden p-6 space-y-5 max-h-[90vh] overflow-y-auto">
               {/* Header */}
               <div className="flex items-start justify-between border-b border-steel-100 dark:border-slate-800 pb-4">
                 <div className="flex items-center gap-3">
@@ -580,10 +592,10 @@ export default function JournalEntriesPage() {
                       <h3 className="font-bold text-base text-steel-900 dark:text-slate-100">
                         ใบสำคัญรายวันทั่วไป (Journal Voucher)
                       </h3>
-                      <span className="font-mono text-xs font-bold bg-sky-50 dark:bg-sky-950 border border-sky-300 dark:border-sky-700 text-sky-800 dark:text-sky-300 px-2.5 py-0.5 rounded-lg">
+                      <span className="font-mono text-xs font-semibold text-sky-800 dark:text-sky-300">
                         {entry.entry_no}
                       </span>
-                      <span className="font-mono text-xs font-bold bg-steel-100 dark:bg-slate-800 text-steel-700 dark:text-slate-300 px-2 py-0.5 rounded-lg">
+                      <span className="font-mono text-xs font-semibold text-steel-700 dark:text-slate-300">
                         {entry.reference_type}
                       </span>
                     </div>
@@ -628,7 +640,7 @@ export default function JournalEntriesPage() {
                   </span>
                   <div className="flex items-center justify-between pt-1">
                     <span className="text-slate-500">ประเภทสมุดรายวัน:</span>
-                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200 bg-steel-200/60 dark:bg-slate-700 px-2 py-0.5 rounded text-[11px]">
+                    <span className="font-mono font-semibold text-slate-800 dark:text-slate-200 text-[11px]">
                       {entry.reference_type || 'MANUAL'}
                     </span>
                   </div>
@@ -636,11 +648,15 @@ export default function JournalEntriesPage() {
                     <span className="text-slate-500">สถานะการลงบัญชี:</span>
                     <div>
                       {isApproved ? (
-                        <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 text-[11px] px-2.5 py-0.5 rounded-full font-bold border border-emerald-300">
+                        <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 text-[11px] px-2.5 py-0.5 rounded-md font-bold border border-emerald-300">
                           <Lock className="h-3 w-3" /> อนุมัติแล้ว
                         </span>
+                      ) : isCancelled ? (
+                        <span className="inline-flex items-center gap-1 bg-rose-100 text-rose-800 text-[11px] px-2.5 py-0.5 rounded-md font-bold border border-rose-300">
+                          ยกเลิก
+                        </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-800 text-[11px] px-2.5 py-0.5 rounded-full font-bold border border-amber-300">
+                        <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-800 text-[11px] px-2.5 py-0.5 rounded-md font-bold border border-amber-300">
                           <AlertCircle className="h-3 w-3" /> รอดำเนินการ
                         </span>
                       )}
@@ -718,7 +734,7 @@ export default function JournalEntriesPage() {
               {/* Double Entry Lines Table */}
               <div className="rounded-xl border border-steel-200 dark:border-slate-800 overflow-hidden shadow-2xs">
                 <table className="w-full text-xs text-left">
-                  <thead className="bg-steel-50/90 dark:bg-slate-800 text-steel-700 dark:text-slate-200 font-bold border-b border-steel-200 dark:border-slate-700">
+                  <thead className="erp-thead">
                     <tr>
                       <th className="py-2.5 px-3 w-12 text-center">ลำดับ</th>
                       <th className="py-2.5 px-3 w-28 whitespace-nowrap">รหัสบัญชี</th>
@@ -730,7 +746,7 @@ export default function JournalEntriesPage() {
                   </thead>
                   <tbody className="divide-y divide-steel-100 dark:divide-slate-800">
                     {lines.map((l, idx) => (
-                      <tr key={l.id || idx} className="hover:bg-steel-50/50 dark:hover:bg-slate-800/50">
+                      <tr key={l.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
                         <td className="py-2.5 px-3 text-center text-steel-400 font-mono">{idx + 1}</td>
                         <td className="py-2.5 px-3 font-mono font-bold text-sky-800 dark:text-sky-400 whitespace-nowrap">
                           {l.chart_of_accounts?.account_code || l.account_code || '-'}
@@ -782,7 +798,7 @@ export default function JournalEntriesPage() {
                   รหัสอ้างอิง: <span className="font-mono font-bold text-slate-600 dark:text-slate-300">{entry.id?.slice(0, 8)}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  {!isApproved && (
+                  {!isApproved && !isCancelled && (
                     <button
                       type="button"
                       onClick={() => {
@@ -791,7 +807,7 @@ export default function JournalEntriesPage() {
                         handleApproveEntry(target)
                       }}
                       disabled={actionLoading === entry.id || !isBalanced}
-                      className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 text-xs transition flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
+                      className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-semibold px-4 py-2 text-xs transition flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
                     >
                       <Check className="h-3.5 w-3.5" />
                       <span>อนุมัติลงบัญชี</span>
@@ -800,14 +816,13 @@ export default function JournalEntriesPage() {
                   <button
                     type="button"
                     onClick={() => setSelectedEntryDetail(null)}
-                    className="rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-950 font-bold px-4 py-2 text-xs transition cursor-pointer shadow-2xs"
+                    className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-950 font-semibold px-4 py-2 text-xs transition cursor-pointer shadow-2xs"
                   >
                     ปิดหน้าต่าง
                   </button>
                 </div>
               </div>
-            </div>
-          </div>
+          </Modal>
         )
       })()}
 
@@ -1019,8 +1034,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto animate-in fade-in">
-      <div className="w-full max-w-5xl rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-steel-200 dark:border-slate-800 my-6 flex flex-col max-h-[92vh] overflow-hidden">
+    <Modal onClose={onClose} size="lg" className="my-6 flex flex-col max-h-[92vh] overflow-hidden">
         {/* Header Bar */}
         <div className="px-6 py-4 bg-gradient-to-r from-slate-900 via-sky-950 to-slate-900 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
@@ -1032,7 +1046,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                 <h3 className="text-base font-bold text-white">
                   สร้างใบสำคัญรายวันทั่วไป (General Journal Voucher)
                 </h3>
-                <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-sky-500/30 text-sky-300 border border-sky-400/30">
+                <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sky-500/30 text-sky-300 border border-sky-400/30">
                   {referenceType}
                 </span>
               </div>
@@ -1254,7 +1268,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
               <button
                 type="button"
                 onClick={() => setShowExtendedMemo(!showExtendedMemo)}
-                className="text-[11px] font-bold text-sky-700 dark:text-sky-400 hover:underline flex items-center gap-1 cursor-pointer"
+                className="text-[11px] font-semibold text-sky-700 dark:text-sky-400 hover:underline flex items-center gap-1 cursor-pointer"
               >
                 <Plus className="w-3 h-3" />
                 <span>{showExtendedMemo ? 'ซ่อนหมายเหตุเพิ่มเติม' : '+ เขียนหมายเหตุเพิ่มเติม / บันทึกภายใน'}</span>
@@ -1292,7 +1306,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                 <span className="font-bold text-steel-900 dark:text-white text-xs">
                   รายการคู่บัญชีแยกประเภท (Double-Entry Ledger Lines)
                 </span>
-                <span className="text-[10px] bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 px-2 py-0.5 rounded font-mono font-bold">
+                <span className="text-[10px] text-sky-800 dark:text-sky-300 font-mono font-semibold">
                   {lines.length} แถว
                 </span>
               </div>
@@ -1300,9 +1314,9 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                 <button
                   type="button"
                   onClick={() => setShowUnitsMode(!showUnitsMode)}
-                  className={`flex items-center gap-1 px-2.5 py-1 text-xs rounded-lg font-bold border transition cursor-pointer ${
+                  className={`flex items-center gap-1 px-2.5 py-1 text-xs rounded-lg font-semibold border transition cursor-pointer ${
                     showUnitsMode
-                      ? 'bg-amber-500 text-white border-amber-600 shadow-2xs'
+                      ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-2xs'
                       : 'bg-white dark:bg-slate-800 text-steel-700 dark:text-slate-300 border-steel-300 dark:border-slate-600 hover:bg-steel-50'
                   }`}
                 >
@@ -1312,7 +1326,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                 <button
                   type="button"
                   onClick={handleAddLine}
-                  className="flex items-center gap-1 px-3 py-1 text-xs rounded-lg font-bold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-300 dark:border-sky-800 hover:bg-sky-100 transition cursor-pointer"
+                  className="flex items-center gap-1 px-3 py-1 text-xs rounded-lg font-semibold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-300 dark:border-sky-800 hover:bg-sky-100 transition cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>เพิ่มคู่บัญชี</span>
@@ -1543,14 +1557,14 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                         <button
                           type="button"
                           onClick={() => handleApplyCalc(idx, 'debit')}
-                          className="text-[10px] px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 font-bold hover:bg-sky-200 transition"
+                          className="text-[10px] px-1.5 py-0.5 rounded-lg bg-sky-100 text-sky-800 font-semibold hover:bg-sky-200 transition"
                         >
                           ใส่ Dr.
                         </button>
                         <button
                           type="button"
                           onClick={() => handleApplyCalc(idx, 'credit')}
-                          className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold hover:bg-emerald-200 transition"
+                          className="text-[10px] px-1.5 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 font-semibold hover:bg-emerald-200 transition"
                         >
                           ใส่ Cr.
                         </button>
@@ -1591,14 +1605,14 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 border border-steel-300 dark:border-slate-700 text-steel-700 dark:text-slate-300 rounded-lg hover:bg-steel-50 dark:hover:bg-slate-800 font-bold transition cursor-pointer"
+                className="px-4 py-2 border border-steel-300 dark:border-slate-700 text-steel-700 dark:text-slate-300 rounded-lg hover:bg-steel-50 dark:hover:bg-slate-800 font-semibold transition cursor-pointer"
               >
                 ยกเลิก
               </button>
               <button
                 type="submit"
                 disabled={saving || !isBalanced}
-                className="px-5 py-2 bg-sky-700 hover:bg-sky-800 text-white rounded-lg font-bold shadow-md flex items-center gap-1.5 disabled:opacity-50 transition cursor-pointer"
+                className="px-5 py-2 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white rounded-lg font-semibold shadow-md flex items-center gap-1.5 disabled:opacity-50 transition cursor-pointer"
               >
                 <Check className="w-4 h-4" />
                 <span>{saving ? 'กำลังบันทึก...' : 'บันทึกสมุดรายวันทั่วไป'}</span>
@@ -1606,8 +1620,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
             </div>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }
 

@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect, useMemo } from 'react'
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react'
+import { createPortal } from 'react-dom'
 import { Search, X, ChevronDown, Check, Plus } from 'lucide-react'
 
 /**
@@ -7,6 +8,7 @@ import { Search, X, ChevronDown, Check, Plus } from 'lucide-react'
  * และรองรับการพิมพ์ค่าใหม่เอง (allowCustom)
  */
 export default function SearchableSelect({
+  id = undefined,
   options = [], // [{ value, label, subLabel, badge, keywords }] or ['string', ...]
   value = '',
   onChange,
@@ -26,35 +28,60 @@ export default function SearchableSelect({
   const [isOpen, setIsOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [highlightedIndex, setHighlightedIndex] = useState(0)
-  const [dropUp, setDropUp] = useState(false)
-  const [alignRight, setAlignRight] = useState(false)
+  const [menuStyle, setMenuStyle] = useState(null)
   const containerRef = useRef(null)
+  const menuRef = useRef(null)
   const inputRef = useRef(null)
+  const optionRefs = useRef([])
 
-  // ตรวจจับตำแหน่งเพื่อเปิด Dropdown ขึ้นด้านบน (Dropup) และชิดขวาอัตโนมัติเมื่ออยู่ใกล้ขอบขวาของหน้าจอ
+  const updatePosition = useCallback(() => {
+    if (!containerRef.current) return
+    const rect = containerRef.current.getBoundingClientRect()
+    const vw = window.innerWidth
+    const vh = window.innerHeight
+    const pad = 12
+    const gap = 6
+
+    const width = Math.min(
+      Math.max(rect.width, vw >= 768 ? 340 : rect.width),
+      vw - pad * 2
+    )
+    const left = Math.max(pad, Math.min(rect.left, vw - width - pad))
+
+    const spaceBelow = Math.max(0, vh - rect.bottom - pad - gap)
+    const spaceAbove = Math.max(0, rect.top - pad - gap)
+
+    const shouldDropUp =
+      placement === 'top'
+        ? true
+        : placement === 'bottom'
+          ? false
+          : spaceBelow < 200 && spaceAbove > spaceBelow
+
+    const availableSpace = shouldDropUp ? spaceAbove : spaceBelow
+    const maxHeight = Math.max(140, Math.min(288, availableSpace))
+
+    setMenuStyle(
+      shouldDropUp
+        ? { left, width, bottom: vh - rect.top + gap, maxHeight }
+        : { left, width, top: rect.bottom + gap, maxHeight }
+    )
+  }, [placement])
+
+  // อัปเดตตำแหน่ง Portal Dropdown เมื่อเปิด, เลื่อนหน้าจอ (ทุก scroll container), หรือปรับขนาดหน้าจอ
   useEffect(() => {
-    if (isOpen && containerRef.current) {
-      const rect = containerRef.current.getBoundingClientRect()
-      const estWidth = Math.max(rect.width, window.innerWidth >= 768 ? 400 : rect.width)
-      setAlignRight(rect.left + estWidth > window.innerWidth - 16)
-
-      if (placement === 'top') {
-        setDropUp(true)
-        return
-      }
-      if (placement === 'bottom') {
-        setDropUp(false)
-        return
-      }
-      const spaceBelow = window.innerHeight - rect.bottom
-      const spaceAbove = rect.top
-      if (spaceBelow < 320 && spaceAbove > 180) {
-        setDropUp(true)
-      } else {
-        setDropUp(false)
-      }
+    if (!isOpen) {
+      setMenuStyle(null)
+      return undefined
     }
-  }, [isOpen, placement])
+    updatePosition()
+    window.addEventListener('scroll', updatePosition, true)
+    window.addEventListener('resize', updatePosition)
+    return () => {
+      window.removeEventListener('scroll', updatePosition, true)
+      window.removeEventListener('resize', updatePosition)
+    }
+  }, [isOpen, updatePosition])
 
   // Normalize options to support both [{value, label}] and simple ['string'] arrays
   const normalizedOptions = useMemo(() => {
@@ -72,17 +99,17 @@ export default function SearchableSelect({
     return normalizedOptions.find((opt) => String(opt.value ?? '') === String(value ?? ''))
   }, [normalizedOptions, value])
 
-  // ปิด dropdown เมื่อคลิกข้างนอก
+  // ปิด dropdown เมื่อคลิกข้างนอก (รองรับ Portal menu)
   useEffect(() => {
-    function handleClickOutside(e) {
-      if (containerRef.current && !containerRef.current.contains(e.target)) {
-        setIsOpen(false)
-        setQuery('')
-      }
+    if (!isOpen) return undefined
+    const handleOutside = (e) => {
+      if (containerRef.current?.contains(e.target) || menuRef.current?.contains(e.target)) return
+      setIsOpen(false)
+      setQuery('')
     }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
+    document.addEventListener('mousedown', handleOutside)
+    return () => document.removeEventListener('mousedown', handleOutside)
+  }, [isOpen])
 
   // กรองรายการตาม query
   const filteredOptions = useMemo(() => {
@@ -101,6 +128,12 @@ export default function SearchableSelect({
   useEffect(() => {
     setHighlightedIndex(0)
   }, [filteredOptions])
+
+  // เลื่อนรายการที่ไฮไลต์ให้มองเห็นเมื่อใช้ลูกศร ↑ ↓
+  useEffect(() => {
+    if (!isOpen) return
+    optionRefs.current[highlightedIndex]?.scrollIntoView({ block: 'nearest' })
+  }, [highlightedIndex, isOpen])
 
   const handleSelect = (opt) => {
     onChange(opt.value, opt)
@@ -175,7 +208,7 @@ export default function SearchableSelect({
           disabled
             ? 'bg-steel-100 dark:bg-slate-800 cursor-not-allowed border-steel-200 dark:border-slate-700'
             : isOpen
-            ? 'border-sky-600 dark:border-sky-500 ring-2 ring-sky-100 dark:ring-sky-950'
+            ? 'border-emerald-500 dark:border-emerald-500 ring-2 ring-emerald-500/15'
             : error
             ? 'border-rose-400 bg-rose-50/20 dark:bg-rose-950/20'
             : 'border-steel-300 dark:border-slate-700 hover:border-steel-400 dark:hover:border-slate-600'
@@ -190,6 +223,7 @@ export default function SearchableSelect({
         <div className="flex-1 min-w-0 flex items-center">
           {isOpen ? (
             <input
+              id={id}
               ref={inputRef}
               type="text"
               disabled={disabled}
@@ -212,21 +246,24 @@ export default function SearchableSelect({
               autoFocus
             />
           ) : (
-            <div
+            <button
+              id={id}
+              type="button"
+              disabled={disabled}
               onClick={() => {
                 if (!disabled) {
                   setIsOpen(true)
                   setTimeout(() => inputRef.current?.focus(), 50)
                 }
               }}
-              className={`w-full cursor-pointer flex items-center justify-between min-w-0 ${
+              className={`w-full text-left cursor-pointer flex items-center justify-between min-w-0 disabled:cursor-not-allowed ${
                 size === 'sm' ? 'px-2 py-1.5' : 'px-3 py-2'
               }`}
             >
               {selectedOption ? (
-                <div className="flex items-center gap-1.5 min-w-0 pr-1">
+                <span className="flex items-center gap-1.5 min-w-0 pr-1">
                   {selectedOption.badge && (
-                    <span className="font-mono text-[10px] font-bold text-sky-800 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/70 border border-sky-200 dark:border-sky-800 px-1.5 py-0.2 rounded shrink-0">
+                    <span className="font-mono text-[10px] font-semibold text-sky-800 dark:text-sky-300 shrink-0">
                       {selectedOption.badge}
                     </span>
                   )}
@@ -240,22 +277,22 @@ export default function SearchableSelect({
                       · {selectedOption.subLabel}
                     </span>
                   )}
-                </div>
+                </span>
               ) : value && allowCustom ? (
-                <div className="flex items-center gap-1.5 min-w-0 pr-1">
-                  <span className="font-mono text-[10px] font-bold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/70 border border-amber-200 dark:border-amber-800 px-1.5 py-0.2 rounded shrink-0">
+                <span className="flex items-center gap-1.5 min-w-0 pr-1">
+                  <span className="font-mono text-[10px] font-semibold text-amber-800 dark:text-amber-300 shrink-0">
                     พิมพ์เอง
                   </span>
                   <span className={`font-semibold text-steel-900 dark:text-slate-100 truncate ${size === 'sm' ? 'text-xs' : 'text-xs sm:text-sm'}`}>
                     {value}
                   </span>
-                </div>
+                </span>
               ) : (
                 <span className={`text-steel-400 dark:text-slate-400 truncate ${size === 'sm' ? 'text-xs' : 'text-xs sm:text-sm'}`}>
                   {placeholder}
                 </span>
               )}
-            </div>
+            </button>
           )}
         </div>
 
@@ -265,7 +302,7 @@ export default function SearchableSelect({
             <button
               type="button"
               onClick={handleClear}
-              className="rounded p-1 text-steel-400 hover:bg-steel-100 dark:hover:bg-slate-800 hover:text-steel-700 dark:hover:text-slate-200 transition cursor-pointer"
+              className="rounded-lg p-1 text-steel-400 hover:bg-steel-100 dark:hover:bg-slate-800 hover:text-steel-700 dark:hover:text-slate-200 transition cursor-pointer"
               title="ล้างค่า"
             >
               <X className="h-3.5 w-3.5" />
@@ -280,19 +317,25 @@ export default function SearchableSelect({
                 if (!isOpen) setTimeout(() => inputRef.current?.focus(), 50)
               }
             }}
-            className="rounded p-1 text-steel-400 hover:text-steel-700 dark:hover:text-slate-200 transition cursor-pointer"
+            className="rounded-lg p-1 text-steel-400 hover:text-steel-700 dark:hover:text-slate-200 transition cursor-pointer"
           >
-            <ChevronDown className={`h-4 w-4 transition-transform duration-150 ${isOpen ? 'rotate-180 text-sky-600 dark:text-sky-400' : ''}`} />
+            <ChevronDown className={`h-4 w-4 transition-transform duration-150 ${isOpen ? 'rotate-180 text-emerald-600 dark:text-emerald-400' : ''}`} />
           </button>
         </div>
       </div>
 
-      {/* Dropdown ผลการค้นหา - ปรับให้ทึบแสง 100% กว้างชัดเจน และรองรับเปิดขึ้นด้านบน (Dropup) ไม่ให้ล้นขอบจอ */}
-      {isOpen && (
+      {/* Dropdown ผลการค้นหา - แสดงผ่าน Portal แบบ fixed เพื่อรองรับทุกตำแหน่งและไม่ถูกตัดขอบเมื่อเลื่อนหรืออยู่ในกรอบ overflow */}
+      {isOpen && menuStyle && createPortal(
         <div
-          className={`absolute ${alignRight ? 'right-0' : 'left-0'} z-[100] w-full min-w-[260px] md:min-w-[400px] max-w-[calc(100vw-2rem)] max-h-72 overflow-y-auto rounded-xl border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl animate-in fade-in zoom-in-95 duration-100 ${
-            dropUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
-          }`}
+          ref={menuRef}
+          style={{
+            position: 'fixed',
+            left: `${menuStyle.left}px`,
+            width: `${menuStyle.width}px`,
+            maxHeight: `${menuStyle.maxHeight}px`,
+            ...(menuStyle.top !== undefined ? { top: `${menuStyle.top}px` } : { bottom: `${menuStyle.bottom}px` }),
+          }}
+          className="z-[9999] overflow-y-auto overscroll-contain rounded-xl border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl animate-in fade-in zoom-in-95 duration-100"
         >
           <div className="sticky top-0 z-20 flex items-center justify-between border-b border-steel-200 dark:border-slate-700 bg-steel-100 dark:bg-slate-800 px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-steel-700 dark:text-slate-300 opacity-100 shadow-xs">
             <span>
@@ -320,7 +363,7 @@ export default function SearchableSelect({
                       setIsOpen(false)
                       setQuery('')
                     }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-800 hover:bg-sky-100 dark:hover:bg-sky-900/60 font-bold text-xs cursor-pointer shadow-xs transition"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-800 hover:bg-sky-100 dark:hover:bg-sky-900/60 font-semibold text-xs cursor-pointer shadow-xs transition"
                   >
                     <span>{emptyActionLabel}</span>
                   </button>
@@ -331,24 +374,31 @@ export default function SearchableSelect({
             {filteredOptions.map((opt, idx) => {
               const isSelected = String(opt.value) === String(value)
               const isHighlighted = idx === highlightedIndex
+              const OptIcon = opt.icon
 
               return (
                 <button
                   key={opt.value ?? idx}
+                  ref={(el) => { optionRefs.current[idx] = el }}
                   type="button"
                   onClick={() => handleSelect(opt)}
                   onMouseEnter={() => setHighlightedIndex(idx)}
-                  className={`w-full text-left px-3 py-2 rounded-lg text-xs sm:text-sm transition flex items-center justify-between gap-2 cursor-pointer ${
+                  className={`w-full text-left px-3 py-2 rounded-lg text-xs sm:text-sm transition flex items-center justify-between gap-2 cursor-pointer border-b border-slate-100 dark:border-slate-800/70 last:border-b-0 ${
                     isSelected
-                      ? 'bg-sky-50 dark:bg-sky-950/80 text-sky-900 dark:text-sky-200 font-bold border border-sky-200 dark:border-sky-800'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 font-semibold border border-emerald-200 dark:border-emerald-800'
                       : isHighlighted
                       ? 'bg-steel-100 dark:bg-slate-800 text-steel-900 dark:text-slate-100'
                       : 'hover:bg-steel-50 dark:hover:bg-slate-800/60 text-steel-800 dark:text-slate-200'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    {OptIcon && (
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-100 dark:bg-slate-800 text-sky-600 dark:text-sky-400">
+                        <OptIcon className="h-3.5 w-3.5" />
+                      </span>
+                    )}
                     {opt.badge && (
-                      <span className="font-mono text-[11px] font-bold text-sky-800 dark:text-sky-300 bg-sky-100 dark:bg-sky-950 border border-sky-300 dark:border-sky-800 px-2 py-0.5 rounded shrink-0">
+                      <span className="font-mono text-[11px] font-semibold text-sky-800 dark:text-sky-300 shrink-0">
                         {opt.badge}
                       </span>
                     )}
@@ -363,7 +413,7 @@ export default function SearchableSelect({
                   </div>
 
                   {isSelected && (
-                    <Check className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0 ml-2" />
+                    <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 ml-2" />
                   )}
                 </button>
               )
@@ -372,11 +422,12 @@ export default function SearchableSelect({
             {/* ตัวเลือกสร้างใหม่กรณี allowCustom */}
             {allowCustom && query.trim() && !isExactMatch && (
               <button
+                ref={(el) => { optionRefs.current[filteredOptions.length] = el }}
                 type="button"
                 onClick={() => handleSelectCustom(query)}
                 onMouseEnter={() => setHighlightedIndex(filteredOptions.length)}
                 className={`w-full text-left px-3 py-2 rounded-lg text-xs sm:text-sm transition flex items-center gap-2 cursor-pointer border border-dashed border-sky-300 ${
-                  highlightedIndex === filteredOptions.length ? 'bg-sky-100/70 text-sky-950 font-bold' : 'bg-sky-50/50 text-sky-900 hover:bg-sky-100/50'
+                  highlightedIndex === filteredOptions.length ? 'bg-sky-100/70 text-sky-950 font-semibold' : 'bg-sky-50/50 text-sky-900 hover:bg-sky-100/50'
                 }`}
               >
                 <Plus className="h-4 w-4 text-sky-600 shrink-0" />
@@ -391,7 +442,8 @@ export default function SearchableSelect({
               </button>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {error && <p className="mt-1 text-xs text-rose-600 font-medium">{error}</p>}

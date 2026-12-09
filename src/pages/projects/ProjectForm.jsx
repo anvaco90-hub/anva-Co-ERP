@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
+import { ensureCustomerByName } from "../../lib/contactsSync";
 import CustomerSelectField from "../../components/CustomerSelectField";
 import { STATUS_LABELS } from "../../lib/projects";
 import { FieldError, fieldErrorClass } from "../../components/FieldError";
@@ -85,6 +86,8 @@ export default function ProjectForm() {
     }
 
     setBusy(true);
+    // ชื่อลูกค้าที่พิมพ์เองและยังไม่มีในระบบ -> สร้างเป็นลูกค้าใหม่
+    await ensureCustomerByName(form.client_name).catch(() => null);
     const payload = {
       ...form,
       project_code: form.project_code.trim(),
@@ -320,7 +323,7 @@ export default function ProjectForm() {
           </Link>
           <button
             type="button"
-            className="btn-primary inline-flex items-center gap-1.5 px-5 py-2 text-xs font-bold"
+            className="btn-primary inline-flex items-center gap-1.5 px-5 py-2 text-xs font-semibold"
             onClick={save}
             disabled={busy}
           >

@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom'
 import { Upload, FileText, CheckCircle2, Eye, Truck, Building2, Store, Receipt, Package, ArrowLeft, ExternalLink } from 'lucide-react'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
+import { toast } from '../../lib/toast'
+import { confirmDialog } from '../../lib/confirmDialog'
+import { needsPrWarning } from '../../lib/prQuotationLink'
 import {
   fetchUnifiedCustomers,
   fetchUnifiedVendors,
   ensureLegacyVendorId,
+  resolveTypedVendor,
   upsertUnifiedContactFromLegacy,
 } from '../../lib/contactsSync'
 import { useAuth } from '../../context/AuthContext'
@@ -13,13 +17,13 @@ import { EMPTY_ITEM, itemsValid } from '../../lib/purchasing'
 import { getItemVendorHistory } from '../../lib/purchasingHistory'
 import { baht } from '../../lib/projects'
 import { calculateTaxBreakdown, inferPoTaxType, inferQuotationTaxType } from '../../lib/tax'
-import { buildPurchaseItemsFromQuotation, computeRemainingPrItems } from '../../lib/purchasingPricing'
+import { buildPurchaseItemsFromQuotation, computeRemainingPrItems, repriceAutoItems, splitPrNotes, poTaxTypeFromPr } from '../../lib/purchasingPricing'
 import { extractPrSourceQuotation } from '../../lib/salesFlowUtils'
 import { fetchQuotationLinkedDocs } from '../../lib/salesBilling'
 import {
-  buildIssuedQtyByItemId,
   buildShortfallPrItems,
   summarizeQuotationPrCoverage,
+  computeQuotationShortfall,
 } from '../../lib/quotationStockCheck'
 import { uploadQuotationFile, openFile } from '../../lib/files'
 import ItemsEditor from './ItemsEditor'
@@ -57,6 +61,8 @@ export default function POForm() {
   const [po, setPo] = useState(null)
   const [pendingPrs, setPendingPrs] = useState([])
   const [selectedPrId, setSelectedPrId] = useState(initialPrId)
+  // ใช้แค่ตัดสินว่าจะเตือนเรื่องไม่มี PR ไหม ไม่บันทึกลงฐานข้อมูล
+  const [purchaseKind, setPurchaseKind] = useState('other')
   const [vendors, setVendors] = useState([])
   const [vendorId, setVendorId] = useState('')
   const [vendorMode, setVendorMode] = useState('select') // 'select' | 'custom'
@@ -108,6 +114,11 @@ export default function POForm() {
   const [projectId, setProjectId] = useState('')
 
   // โหลดรายชื่อผู้ขายและโครงการ
+  // auto-filled prices are pre-VAT costs: add VAT while the PO price includes it
+  useEffect(() => {
+    setItems((prev) => repriceAutoItems(prev, taxType === 'vat_included'))
+  }, [taxType, items])
+
   useEffect(() => {
     fetchUnifiedVendors().then((data) => setVendors(data ?? []))
     supabase.from('projects').select('id, project_code, project_name').order('project_code').then(({ data }) => setProjects(data ?? []))
@@ -118,6 +129,12 @@ export default function POForm() {
         .select('id, pr_no, request_date, status, project_id, projects(id, project_code, project_name)')
         .order('request_date', { ascending: false })
         .then(({ data }) => setPendingPrs(data ?? []))
+    }
+
+    // ?project= มาจากปุ่ม "+ PO" หน้าโครงการ
+    const presetProject = params.get('project')
+    if (presetProject && !id && !params.get('pr') && !params.get('quotation_id') && !params.get('duplicate_from')) {
+      setProjectId(presetProject)
     }
 
     // โหลดรายการกรณีสร้างซ้ำ (Duplicate PO)
@@ -162,7 +179,7 @@ export default function POForm() {
       Promise.all([
         supabase.from('quotations').select('*, projects(id, project_code, project_name)').eq('id', qId).single(),
         supabase.from('quotation_items').select('*').eq('quotation_id', qId),
-        supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost'),
+        fetchAll(() => supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost')),
       ]).then(async ([qRes, itemsRes, invRes]) => {
         const qt = qRes.data
         const qItems = itemsRes.data || []
@@ -194,54 +211,33 @@ export default function POForm() {
         }
 
         // ดึงประวัติการเบิกสโตร์ + PO/PR เดิมของใบเสนอราคานี้ เพื่อไม่ให้สั่งซื้อเกินหรือซ้ำ
-        let alreadyIssuedQtyByItemId = new Map()
-        let existingOrderedItems = []
+        let linkedDocs = {}
         if (qt?.id) {
           try {
-            const linked = await fetchQuotationLinkedDocs(qt)
-            alreadyIssuedQtyByItemId = buildIssuedQtyByItemId(linked.issues || [])
-            const activePos = (linked.pos || []).filter(
-              (p) => p && !['cancelled', 'ยกเลิก'].includes(String(p.status || '').trim().toLowerCase())
-            )
-            const poPrIds = new Set(activePos.map((po) => po.pr_id).filter(Boolean))
-            const activePrs = (linked.prs || []).filter(
-              (p) =>
-                p &&
-                !['cancelled', 'ยกเลิก'].includes(String(p.status || '').trim().toLowerCase()) &&
-                !poPrIds.has(p.id)
-            )
-            existingOrderedItems = [
-              ...activePos.flatMap((po) =>
-                (po.purchase_order_items || []).map((pi) => ({ ...pi, pr_no: po.po_no }))
-              ),
-              ...activePrs.flatMap((pr) =>
-                (pr.purchase_requisition_items || []).map((pi) => ({ ...pi, pr_no: pr.pr_no }))
-              ),
-            ]
+            linkedDocs = await fetchQuotationLinkedDocs(qt)
           } catch (e) {
             console.warn('POForm check linked docs notice:', e)
           }
         }
 
-        const meta = {
+        // ตรวจสอบสต็อกในคลัง + ยอดที่เบิกแล้ว เพื่อดึงเฉพาะส่วนที่ขาดจริง (เช่น ขาย 5 มี 4 -> สั่งแค่ 1)
+        const { alreadyIssuedQtyByItemId, orderedItems, shortfallItems, prCoverage } = computeQuotationShortfall({
+          quotation: qt,
+          items: qItems,
+          boqItems,
+          inventoryItems: invItems,
+          linkedDocs,
+        })
+        setQuotationPricingMeta({
           quotation: qt || {},
           quotationItems: qItems,
           boqItems,
           inventoryItems: invItems,
           alreadyIssuedQtyByItemId,
-          existingOrderedItems,
-        }
-        setQuotationPricingMeta(meta)
-        setPoPriceMode('cost_baseline')
-
-        // ตรวจสอบสต็อกในคลัง + ยอดที่เบิกแล้ว เพื่อดึงเฉพาะส่วนที่ขาดจริง (เช่น ขาย 5 มี 4 -> สั่งแค่ 1)
-        const shortfallItems = buildShortfallPrItems({
-          ...meta,
-          mode: 'cost_baseline',
+          existingOrderedItems: orderedItems,
         })
-
-        const coverage = summarizeQuotationPrCoverage(shortfallItems, existingOrderedItems)
-        const finalItems = coverage.uncoveredItems
+        setPoPriceMode('cost_baseline')
+        const finalItems = prCoverage.uncoveredItems
 
         if (finalItems.length > 0) {
           setItems(finalItems)
@@ -346,8 +342,10 @@ export default function POForm() {
       setSalesQuotationNo(sourceQt.quotationNo)
     }
     // หาก PR ต้นทางระบุว่ากรอกราคาต่อหน่วยแบบรวม VAT 7% แล้ว ให้ตั้ง PO เป็น vat_included เพื่อไม่บวกซ้ำ
-    if (a.data.notes && a.data.notes.includes('[ราคารวม VAT 7% แล้ว]')) {
-      setTaxType('vat_included')
+    // a duplicated PO keeps its own tax type unless the PR is tagged
+    const prVatIncluded = splitPrNotes(a.data.notes).vatIncluded
+    if (prVatIncluded || !params.get('duplicate_from')) {
+      setTaxType((current) => poTaxTypeFromPr(prVatIncluded, current))
     }
     if (a.data.suggested_vendor) {
       setCustomVendorName(a.data.suggested_vendor)
@@ -381,13 +379,13 @@ export default function POForm() {
         existingPos.length > 0 && remaining.items.length > 0
           ? remaining.items
           : prItemsList.map((i) => ({
-              item_id: i.item_id || null,
-              pr_item_id: i.id,
-              item_name: i.item_name,
-              quantity: String(i.quantity),
-              unit: i.unit ?? '',
-              price: String(i.estimated_price || ''),
-            }))
+            item_id: i.item_id || null,
+            pr_item_id: i.id,
+            item_name: i.item_name,
+            quantity: String(i.quantity),
+            unit: i.unit ?? '',
+            price: String(i.estimated_price || ''),
+          }))
 
       setItems(itemsToPrefill.map((i) => ({ ...i, received: 0 })))
     }
@@ -464,7 +462,8 @@ export default function POForm() {
     ? Math.max(0, Math.round((netAmount - calcDepositAmount) * 100) / 100)
     : netAmount
 
-  const handlePercentChange = (val) => {
+  const handlePercentChange = (input) => {
+    const val = Number(input) > 100 ? '100' : input
     setDepositPercent(val)
     const p = parseFloat(val)
     if (!isNaN(p) && netAmount > 0) {
@@ -475,7 +474,8 @@ export default function POForm() {
     }
   }
 
-  const handleAmountChange = (val) => {
+  const handleAmountChange = (input) => {
+    const val = netAmount > 0 && Number(input) > netAmount ? String(netAmount) : input
     setDepositAmount(val)
     const a = parseFloat(val)
     if (!isNaN(a) && netAmount > 0) {
@@ -495,7 +495,7 @@ export default function POForm() {
     if (!id && (!effectivePrId || effectivePrId === 'DIRECT_PO')) {
       effectivePrId = 'DIRECT_PO'
     }
-    
+
     if (vendorMode === 'custom') {
       if (!customVendorName.trim()) {
         newErrors.vendorId = 'ช่องนี้ยังไม่กรอก ช่องว่างนะ (กรุณากรอกชื่อร้านค้า/ผู้ขาย)'
@@ -521,6 +521,15 @@ export default function POForm() {
       return
     }
 
+    const warnNoPr = needsPrWarning({
+      isNew: !id,
+      hasPr: effectivePrId !== 'DIRECT_PO',
+      purchaseKind,
+      hasProject: projectMode === 'select' ? projectId : customProjectName.trim(),
+      hasQuotation: salesQuotationId || salesQuotationNo,
+    })
+    if (warnNoPr && !await confirmDialog('ใบสั่งซื้อนี้ยังไม่มีใบขอซื้อ (PR) ต้องการบันทึกต่อหรือไม่?')) return
+
     setBusy(true)
 
     try {
@@ -529,33 +538,18 @@ export default function POForm() {
       let finalCustomVendorName = customVendorName.trim()
 
       if (vendorMode === 'custom') {
-        const matchedV = vendors.find(v => (v.vendor_name || '').trim().toLowerCase() === finalCustomVendorName.toLowerCase())
-        if (matchedV) {
-          finalVendorId = await ensureLegacyVendorId(matchedV) || matchedV.id
-        } else {
-          const autoCode = `VEND-${Date.now().toString().slice(-4)}`
-          const customPayload = {
-            vendor_code: autoCode,
-            vendor_name: finalCustomVendorName,
-            phone: customVendorPhone.trim() || null,
-            tax_id: customVendorTaxId.trim() || null,
-            address: customVendorAddress.trim() || null,
-          }
-          try {
-            const { data: newV, error: vInsErr } = await supabase.from('vendors').insert(customPayload).select().single()
-
-            if (!vInsErr && newV) {
-              finalVendorId = newV.id
-              setVendors(prev => [...prev, newV])
-              await upsertUnifiedContactFromLegacy({ role: 'vendor', record: newV })
-            }
-          } catch (e) {
-            console.warn('Auto insert vendor fallback:', e)
-          }
-
-          if (!finalVendorId && vendors.length > 0) {
-            finalVendorId = await ensureLegacyVendorId(vendors[0]) || vendors[0].id
-          }
+        const { vendorId: typedVendorId, created } = await resolveTypedVendor({
+          vendor_code: `VEND-${Date.now().toString().slice(-4)}`,
+          vendor_name: finalCustomVendorName,
+          phone: customVendorPhone.trim() || null,
+          tax_id: customVendorTaxId.trim() || null,
+          address: customVendorAddress.trim() || null,
+        }, vendors)
+        finalVendorId = typedVendorId
+        if (created) {
+          setVendors(prev => [...prev, created])
+          await upsertUnifiedContactFromLegacy({ role: 'vendor', record: created })
+            .catch((e) => console.warn('Vendor contact sync:', e))
         }
       } else {
         const chosenV = vendors.find(v => v.id === finalVendorId)
@@ -604,6 +598,14 @@ export default function POForm() {
         setUploadingQuotation(false)
       }
 
+      // balances only: posted JVs / payments stay untouched, the shortfall is paid later with its own JV
+      const paidSoFar = Number(po?.deposit_paid_amount || 0)
+      const rawRemaining = Math.round((netAmount - paidSoFar) * 100) / 100
+      const hadPayment = Boolean(id) && paidSoFar > 0 && ['ชำระครบแล้ว', 'จ่ายมัดจำแล้ว'].includes(po?.payment_status)
+      const poPayStatusAfterEdit = hadPayment
+        ? (rawRemaining > 0.05 ? 'จ่ายมัดจำแล้ว' : 'ชำระครบแล้ว')
+        : sendToAccounting ? 'รอชำระเงิน' : (po?.payment_status || 'รอชำระเงิน')
+
       const extraFields = {
         buyer_name: buyerName,
         payment_type: paymentType,
@@ -612,7 +614,9 @@ export default function POForm() {
         deposit_amount: calcDepositAmount,
         remaining_amount: Math.max(0, Math.round((netAmount - Number(po?.deposit_paid_amount || 0)) * 100) / 100),
         payment_channel_requested: paymentChannelRequested,
-        payment_status: sendToAccounting ? 'รอชำระเงิน' : (po?.payment_status || 'รอชำระเงิน'),
+        // keep the existing status on edit (forcing 'รอชำระเงิน' reopened paid POs), but a paid PO whose new total
+        // exceeds what was paid goes back to partial so the difference is payable through the normal payment flow
+        payment_status: poPayStatusAfterEdit,
         quotation_id: salesQuotationId || null,
         sales_quotation_no: salesQuotationNo || null,
         quotation_no: quotationNo || null,
@@ -685,16 +689,19 @@ export default function POForm() {
           if (updErr) throw updErr
           updateSuccess = true
         } catch (rpcErr) {
-          console.warn('RPC update_purchase_order error, falling back to direct table update:', rpcErr)
+          // fall back only when the RPC is missing; a business error (e.g. qty below received) must reach the user, not hit the FK on delete
+          const rpcMissing = rpcErr?.code === 'PGRST202' || /Could not find the function/i.test(rpcErr?.message || '')
+          if (!rpcMissing) throw rpcErr
+          console.warn('RPC update_purchase_order missing, falling back to direct table update:', rpcErr)
           // Fallback อัปเดตรายการตรง
           await supabase.from('purchase_orders').update({
             vendor_id: finalVendorId,
             project_id: finalProjectId || pr?.project_id || null,
             total_amount: subtotal,
             grand_total: grandTotal,
-          }).eq('id', id)
+          }).eq('id', id).throwOnError()
 
-          await supabase.from('purchase_order_items').delete().eq('po_id', id)
+          await supabase.from('purchase_order_items').delete().eq('po_id', id).throwOnError()
           const baseItems = p_items.map((it) => ({
             po_id: id,
             item_id: it.item_id || null,
@@ -718,6 +725,40 @@ export default function POForm() {
           }
         }
         await applyExtraFields(id)
+        if (hadPayment) {
+          // The goods-receipt flow keeps ONE AP row per PO (earliest by created_at, see post_goods_receipt_accounting_and_ap)
+          // and its debt is the value received so far. Touch only that row, scaled by the received share of the new total.
+          // RLS: accounting roles only, others are skipped.
+          const receivedValue = items.reduce((s, it) => s + Math.min(Number(it.received) || 0, Number(it.quantity) || 0) * (Number(it.price ?? it.unit_price) || 0), 0)
+          const receivedShare = subtotal > 0 ? Math.min(1, receivedValue / subtotal) : 0
+          const apDebt = Math.round(netAmount * receivedShare * 100) / 100
+          if (apDebt > 0) {
+            const { data: apRow, error: apFindErr } = await supabase
+              .from('accounts_payable')
+              .select('id')
+              .eq('po_id', id)
+              .order('created_at', { ascending: true })
+              .limit(1)
+              .maybeSingle()
+            if (apFindErr) console.warn('AP sync skipped:', apFindErr.message)
+            else if (apRow) {
+              const apRemaining = Math.max(0, Math.round((apDebt - paidSoFar) * 100) / 100)
+              const { error: apErr } = await supabase
+                .from('accounts_payable')
+                .update({
+                  total_debt: apDebt,
+                  paid_amount: paidSoFar,
+                  remaining_amount: apRemaining,
+                  status: apRemaining <= 0.05 ? 'paid' : 'partial',
+                  updated_at: new Date().toISOString(),
+                })
+                .eq('id', apRow.id)
+              if (apErr) console.warn('AP sync skipped:', apErr.message)
+            }
+          }
+          if (rawRemaining > 0.05) toast(`ยอดใบสั่งซื้อเพิ่มขึ้น: ค้างจ่ายเพิ่ม ${rawRemaining.toLocaleString('th-TH', { minimumFractionDigits: 2 })} บาท สถานะเปลี่ยนเป็น "จ่ายมัดจำแล้ว"`, 'info')
+          else if (rawRemaining < -0.05) toast(`ยอดใบสั่งซื้อลดลง: จ่ายเกินไป ${Math.abs(rawRemaining).toLocaleString('th-TH', { minimumFractionDigits: 2 })} บาท ต้องขอคืนจากผู้ขายและบันทึกบัญชีเอง`, 'error')
+        }
         navigate(`/purchasing/po/${id}`)
       } else {
         const isDirectPo = !selectedPrId || selectedPrId === 'DIRECT_PO'
@@ -745,7 +786,7 @@ export default function POForm() {
           try {
             const { data: noData } = await supabase.rpc('next_doc_no', { p_prefix: 'PO' })
             if (noData) genPoNo = noData
-          } catch (_) {}
+          } catch (_) { }
 
           // Fallback บันทึก PO โดยตรง
           const { data: poRows, error: poErr } = await supabase
@@ -792,7 +833,7 @@ export default function POForm() {
 
             // อัปเดตสถานะ PR เป็น ordered ถ้ามี PR ผูกไว้
             if (actualPrId) {
-              await supabase.from('purchase_requisitions').update({ status: 'ordered', updated_at: new Date().toISOString() }).eq('id', actualPrId)
+              await supabase.from('purchase_requisitions').update({ status: 'ordered', updated_at: new Date().toISOString() }).eq('id', actualPrId).throwOnError()
             }
           }
         }
@@ -932,8 +973,8 @@ export default function POForm() {
             {id
               ? `แก้ไขใบสั่งซื้อ ${po?.po_no ?? ''}`
               : params.get('duplicate_from')
-              ? 'สร้างซ้ำใบสั่งซื้อ (Duplicate PO)'
-              : 'ออกใบสั่งซื้อ (Purchase Order)'}
+                ? 'สร้างซ้ำใบสั่งซื้อ (Duplicate PO)'
+                : 'ออกใบสั่งซื้อ (Purchase Order)'}
           </h2>
         </div>
       </div>
@@ -992,7 +1033,7 @@ export default function POForm() {
                     setSelectedPrId('DIRECT_PO')
                     if (errors.selectedPrId) setErrors((prev) => ({ ...prev, selectedPrId: '' }))
                   }}
-                  className="text-xs font-bold text-sky-700 dark:text-sky-400 hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-sky-700 dark:text-sky-400 hover:underline cursor-pointer"
                 >
                   สั่งซื้อตรง (ไม่ผ่าน PR)
                 </button>
@@ -1018,7 +1059,7 @@ export default function POForm() {
                   <button
                     type="button"
                     onClick={() => setSelectedPrId('')}
-                    className="text-sky-700 dark:text-sky-300 font-bold hover:underline ml-2 cursor-pointer"
+                    className="text-sky-700 dark:text-sky-300 font-semibold hover:underline ml-2 cursor-pointer"
                   >
                     เปลี่ยนกลับ
                   </button>
@@ -1036,6 +1077,22 @@ export default function POForm() {
             </div>
           )}
 
+          {!id && isDirectPo && (
+            <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 px-4 py-2.5 text-xs">
+              <legend className="sr-only">ประเภทการซื้อ</legend>
+              <span className="font-semibold text-slate-700 dark:text-slate-300">ประเภทการซื้อ (กรณีไม่มี PR):</span>
+              {[
+                { value: 'office', label: 'ของใช้ในออฟฟิศ' },
+                { value: 'other', label: 'อื่นๆ (โครงการ / งานขาย / เติมสต็อก)' },
+              ].map((o) => (
+                <label key={o.value} className="inline-flex items-center gap-1.5 cursor-pointer text-slate-700 dark:text-slate-300">
+                  <input type="radio" name="purchase-kind" checked={purchaseKind === o.value} onChange={() => setPurchaseKind(o.value)} />
+                  <span>{o.label}</span>
+                </label>
+              ))}
+            </fieldset>
+          )}
+
           {/* โครงการ & ลูกค้า (ซ้าย) vs ร้านค้า / ผู้ขาย (ขวา) */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* ซ้าย: โครงการ และ ลูกค้า */}
@@ -1049,18 +1106,16 @@ export default function POForm() {
                   <button
                     type="button"
                     onClick={() => setProjectMode('select')}
-                    className={`px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${
-                      projectMode === 'select' ? 'bg-sky-700 text-white font-bold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-                    }`}
+                    className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${projectMode === 'select' ? 'bg-[var(--primary)] text-white font-semibold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                      }`}
                   >
                     เลือกในระบบ
                   </button>
                   <button
                     type="button"
                     onClick={() => setProjectMode('custom')}
-                    className={`px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${
-                      projectMode === 'custom' ? 'bg-sky-700 text-white font-bold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-                    }`}
+                    className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${projectMode === 'custom' ? 'bg-[var(--primary)] text-white font-semibold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                      }`}
                   >
                     พิมพ์ชื่อเอง
                   </button>
@@ -1129,18 +1184,16 @@ export default function POForm() {
                   <button
                     type="button"
                     onClick={() => setVendorMode('select')}
-                    className={`px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${
-                      vendorMode === 'select' ? 'bg-sky-700 text-white font-bold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-                    }`}
+                    className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${vendorMode === 'select' ? 'bg-[var(--primary)] text-white font-semibold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                      }`}
                   >
                     เลือกร้านค้า
                   </button>
                   <button
                     type="button"
                     onClick={() => setVendorMode('custom')}
-                    className={`px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${
-                      vendorMode === 'custom' ? 'bg-sky-700 text-white font-bold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-                    }`}
+                    className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${vendorMode === 'custom' ? 'bg-[var(--primary)] text-white font-semibold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                      }`}
                   >
                     เพิ่มร้านค้าใหม่
                   </button>
@@ -1241,11 +1294,10 @@ export default function POForm() {
                             setVendorId(vs.vendorId)
                             if (errors.vendorId) setErrors((prev) => ({ ...prev, vendorId: '' }))
                           }}
-                          className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] transition border cursor-pointer ${
-                            isSelected
-                              ? 'bg-emerald-700 text-white border-emerald-800 font-bold'
+                          className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] transition border cursor-pointer ${isSelected
+                              ? 'bg-[var(--primary)] text-white border-[var(--primary)] font-semibold'
                               : 'bg-white text-emerald-900 border-emerald-300 hover:bg-emerald-100'
-                          }`}
+                            }`}
                         >
                           <span>{vs.vendorName}</span>
                           <span className="font-mono font-semibold opacity-80">({baht(vs.lastPrice)})</span>
@@ -1320,9 +1372,8 @@ export default function POForm() {
                         ).uncoveredItems
                         if (nextUncovered.length > 0) setItems(nextUncovered)
                       }}
-                      className={`rounded px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
-                        poPriceMode === 'cost_baseline' ? 'bg-emerald-700 text-white' : 'text-emerald-800 hover:bg-emerald-50'
-                      }`}
+                      className={`rounded px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${poPriceMode === 'cost_baseline' ? 'bg-[var(--primary)] text-white' : 'text-emerald-800 hover:bg-emerald-50'
+                        }`}
                     >
                       ต้นทุนซื้อจริง (BOQ/สต็อก)
                     </button>
@@ -1340,9 +1391,8 @@ export default function POForm() {
                         ).uncoveredItems
                         if (nextUncovered.length > 0) setItems(nextUncovered)
                       }}
-                      className={`rounded px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
-                        poPriceMode === 'selling_ref' ? 'bg-sky-700 text-white' : 'text-sky-700 hover:bg-sky-50'
-                      }`}
+                      className={`rounded px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${poPriceMode === 'selling_ref' ? 'bg-[var(--primary)] text-white' : 'text-sky-700 hover:bg-sky-50'
+                        }`}
                     >
                       ราคาขาย QT (ก่อน VAT)
                     </button>
@@ -1407,9 +1457,8 @@ export default function POForm() {
                     <button
                       type="button"
                       onClick={() => setHasDeposit(false)}
-                      className={`px-2.5 py-1 rounded-md font-bold transition cursor-pointer ${
-                        !hasDeposit ? 'bg-sky-700 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-                      }`}
+                      className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${!hasDeposit ? 'bg-[var(--primary)] text-white' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                        }`}
                     >
                       ชำระเต็มจำนวน
                     </button>
@@ -1422,9 +1471,8 @@ export default function POForm() {
                           setDepositAmount(String(amt))
                         }
                       }}
-                      className={`px-2.5 py-1 rounded-md font-bold transition cursor-pointer ${
-                        hasDeposit ? 'bg-amber-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-                      }`}
+                      className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${hasDeposit ? 'bg-[var(--primary)] text-white' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                        }`}
                     >
                       มีมัดจำ / แบ่งงวด
                     </button>
@@ -1458,11 +1506,10 @@ export default function POForm() {
                           key={ch.id}
                           type="button"
                           onClick={() => setPaymentChannelRequested(ch.id)}
-                          className={`py-2 rounded-lg text-xs font-semibold transition border cursor-pointer ${
-                            paymentChannelRequested === ch.id
-                              ? 'bg-sky-700 text-white border-sky-800 shadow-2xs'
+                          className={`py-2 rounded-lg text-xs font-semibold transition border cursor-pointer ${paymentChannelRequested === ch.id
+                              ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-2xs'
                               : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50'
-                          }`}
+                            }`}
                         >
                           {ch.label}
                         </button>
@@ -1552,7 +1599,7 @@ export default function POForm() {
                             d.setDate(d.getDate() + s.days)
                             setExpectedDeliveryDate(d.toISOString().split('T')[0])
                           }}
-                          className="rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:text-slate-300 transition cursor-pointer"
+                          className="rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:text-slate-300 transition cursor-pointer"
                         >
                           {s.label}
                         </button>
@@ -1657,7 +1704,7 @@ export default function POForm() {
                       <button
                         type="button"
                         onClick={() => openFile(quotationUrl)}
-                        className="inline-flex items-center gap-1 text-sky-700 dark:text-sky-400 font-bold hover:underline cursor-pointer"
+                        className="inline-flex items-center gap-1 text-sky-700 dark:text-sky-400 font-semibold hover:underline cursor-pointer"
                       >
                         <Eye className="h-3.5 w-3.5" />
                         <span>เปิดดู</span>
@@ -1668,7 +1715,7 @@ export default function POForm() {
                           setQuotationUrl('')
                           setQuotationFile(null)
                         }}
-                        className="text-rose-600 hover:text-rose-800 font-bold cursor-pointer"
+                        className="text-rose-600 hover:text-rose-800 font-semibold cursor-pointer"
                       >
                         ลบ
                       </button>
@@ -1790,6 +1837,11 @@ export default function POForm() {
           </div>
         </section>
 
+        {id && po?.payment_status === 'ชำระครบแล้ว' && (
+          <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            ใบสั่งซื้อนี้ชำระเงินครบแล้ว: ถ้าแก้ยอด ระบบจะปรับยอดคงค้างของ PO และเจ้าหนี้ (AP) ตามสัดส่วนที่รับของแล้ว แต่ไม่แก้ใบสำคัญรายวัน (JV) และรายการจ่ายเงินที่บันทึกไปแล้ว ยอดเพิ่ม = ค้างจ่ายเพิ่ม (สถานะกลับเป็นจ่ายมัดจำแล้ว) ยอดลด = จ่ายเกิน ต้องขอคืนเอง
+          </p>
+        )}
         {hasReceived && (
           <p className="text-xs text-slate-500">
             * รายการที่ตรวจรับของเข้าสโตร์แล้ว แก้ได้เฉพาะจำนวน (ห้ามต่ำกว่าที่รับแล้ว) เพื่อให้สต็อกถูกต้อง
@@ -1808,7 +1860,7 @@ export default function POForm() {
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-200 transition disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-200 transition disabled:opacity-50 cursor-pointer"
             onClick={() => save(false)}
             disabled={busy}
           >
@@ -1817,7 +1869,7 @@ export default function POForm() {
 
           <button
             type="button"
-            className="inline-flex items-center gap-2 rounded-xl bg-sky-700 px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-sky-800 transition disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[var(--primary-hover)] transition disabled:opacity-50 cursor-pointer"
             onClick={() => save(true)}
             disabled={busy}
           >

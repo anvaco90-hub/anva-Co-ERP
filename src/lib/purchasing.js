@@ -12,8 +12,33 @@ export const PO_STATUS = {
   cancelled: { label: 'ยกเลิก', cls: 'bg-rose-100 text-rose-800 border border-rose-300' },
 }
 
-export const canCreatePurchasing = (role) => ['purchasing', 'store', 'admin'].includes(role)
-export const canReceiveGoods = (role) => ['purchasing', 'store', 'admin'].includes(role)
+// what computePoPaymentSummary and PaymentActionModal need from a PO
+export const PO_PAYMENT_SELECT = '*, vendors(id, vendor_code, vendor_name, contact_person, phone, tax_id, address), projects(id, project_code, project_name), purchase_order_items(*)'
+
+export function poPaymentModalProps(po) {
+  const pay = computePoPaymentSummary(po, po.purchase_order_items || [])
+  return {
+    docType: 'PO',
+    docId: po.id,
+    docNo: po.po_no,
+    vendorId: po.vendor_id,
+    vendorTaxId: po.vendors?.tax_id || '',
+    contactName: po.vendors?.vendor_name || po.custom_vendor_name,
+    items: po.purchase_order_items || [],
+    totalAmount: pay.totalPayable,
+    alreadyPaid: pay.paidAmount,
+    depositAmount: po.deposit_amount || 0,
+    remainingAmount: pay.remainingAmount,
+    hasDeposit: po.deposit_type === 'deposit',
+    whtRate: Number(po.wht_rate || 0),
+    whtAmount: Number(po.wht_amount || 0),
+    hasGoodsReceipt: ['partial', 'received'].includes(po.status),
+    paymentStatus: pay.effectivePaymentStatus,
+    requestedChannel: po.payment_channel_requested || 'transfer',
+    projectId: po.project_id,
+    projectName: po.projects?.project_name,
+  }
+}
 
 export const EMPTY_ITEM = { item_name: '', quantity: '', unit: '', price: '' }
 export const itemsValid = (items) =>

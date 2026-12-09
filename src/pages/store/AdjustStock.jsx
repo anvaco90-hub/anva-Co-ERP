@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
-import { useAuth } from '../../context/AuthContext'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
 import { fmtDateTime, formatDateTimeParts } from '../../lib/purchasing'
 import { formatIntQty, toIntQty } from '../../lib/store'
-import { ensureStockAdjustmentAccounting } from '../../lib/storeAccounting'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import SearchableItemSelect from '../../components/SearchableItemSelect'
@@ -103,7 +101,6 @@ function parseAdjustReason(rawReason = '') {
 export default function AdjustStock() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { profile } = useAuth()
   const [items, setItems] = useState([])
   const [projects, setProjects] = useState([])
   const [history, setHistory] = useState([])
@@ -174,10 +171,10 @@ export default function AdjustStock() {
   }, [])
 
   const loadItems = useCallback(() => {
-    supabase
+    fetchAll(() => supabase
       .from('inventory_items')
       .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost')
-      .order('item_name')
+      .order('item_name'))
       .then(({ data }) => setItems(data ?? []))
   }, [])
 
@@ -309,7 +306,7 @@ export default function AdjustStock() {
 
     const fullReason = `[${actionLabel}: ${selectedReason} | แหล่งที่มา: ${targetSummary}] จำนวน ${formatIntQty(qtyApplied)} ${item?.unit || ''} (เดิมมี ${formatIntQty(currentStoreQty)} รวมเป็น ${formatIntQty(calculatedTotal)}) ${notes.trim()}`.trim()
 
-    const { data: adjId, error: rpcErr } = await supabase.rpc('adjust_stock', {
+    const { error: rpcErr } = await supabase.rpc('adjust_stock', {
       p_item_id: itemId,
       p_source_project_id: targetType === 'project' && origin ? origin : null,
       p_new_qty: toIntQty(calculatedTotal),
@@ -321,18 +318,6 @@ export default function AdjustStock() {
       setBusy(false)
       return setError(rpcErr.message)
     }
-
-    await ensureStockAdjustmentAccounting({
-      adjId,
-      itemId,
-      sourceProjectId: targetType === 'project' && origin ? origin : null,
-      prevQty: currentStoreQty,
-      newQty: toIntQty(calculatedTotal),
-      unitCost: unitCostNum,
-      curAvgCost: fallbackAvg,
-      reason: fullReason,
-      userId: profile?.id || null,
-    }).catch((accErr) => console.warn('ensureStockAdjustmentAccounting notice:', accErr))
 
     setBusy(false)
     setDone(
@@ -564,8 +549,8 @@ export default function AdjustStock() {
           <button
             type="button"
             onClick={() => handleTabChange('return_stock')}
-            className={`flex-1 rounded-xl py-2.5 px-3 text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer border shadow-2xs ${activeTab === 'return_stock'
-                ? 'bg-emerald-600 text-white border-emerald-700 shadow-md font-black ring-2 ring-emerald-500/20'
+            className={`flex-1 rounded-lg py-2.5 px-3 text-xs font-semibold transition flex items-center justify-center gap-2 cursor-pointer border shadow-2xs ${activeTab === 'return_stock'
+                ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-md font-semibold ring-2 ring-emerald-500/20'
                 : 'border-emerald-300/80 dark:border-emerald-800/80 bg-white dark:bg-slate-800 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-slate-700'
               }`}
           >
@@ -576,8 +561,8 @@ export default function AdjustStock() {
           <button
             type="button"
             onClick={() => handleTabChange('reduce_stock')}
-            className={`flex-1 rounded-xl py-2.5 px-3 text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer border shadow-2xs ${activeTab === 'reduce_stock'
-                ? 'bg-rose-600 text-white border-rose-700 shadow-md font-black ring-2 ring-rose-500/20'
+            className={`flex-1 rounded-lg py-2.5 px-3 text-xs font-semibold transition flex items-center justify-center gap-2 cursor-pointer border shadow-2xs ${activeTab === 'reduce_stock'
+                ? 'bg-rose-600 text-white border-rose-700 shadow-md font-semibold ring-2 ring-rose-500/20'
                 : 'border-rose-300/80 dark:border-rose-800/80 bg-white dark:bg-slate-800 text-rose-800 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-slate-700'
               }`}
           >
@@ -612,7 +597,7 @@ export default function AdjustStock() {
                     }}
                     className={`rounded-xl p-3 text-left transition border cursor-pointer ${isSelected
                         ? activeTab === 'return_stock'
-                          ? 'border-emerald-700 dark:border-emerald-500 bg-emerald-900 dark:bg-emerald-950 text-white shadow-sm ring-2 ring-emerald-300 dark:ring-emerald-500/30'
+                          ? 'border-[var(--primary)] dark:border-emerald-500 bg-[var(--primary)] dark:bg-emerald-950 text-white shadow-sm ring-2 ring-emerald-300 dark:ring-emerald-500/30'
                           : 'border-rose-700 dark:border-rose-500 bg-rose-900 dark:bg-rose-950 text-white shadow-sm ring-2 ring-rose-300 dark:ring-rose-500/30'
                         : 'border-steel-200 dark:border-slate-700/80 bg-white dark:bg-slate-800/40 hover:bg-steel-50 dark:hover:bg-slate-800 text-steel-700 dark:text-slate-300'
                       }`}
@@ -709,7 +694,7 @@ export default function AdjustStock() {
                     key={r.id}
                     type="button"
                     onClick={() => setSelectedReason(r.id)}
-                    className={`rounded-xl px-3 py-2 text-xs font-bold transition flex items-center gap-2 border cursor-pointer ${active
+                    className={`rounded-xl px-3 py-2 text-xs font-semibold transition flex items-center gap-2 border cursor-pointer ${active
                         ? activeTab === 'return_stock'
                           ? 'bg-emerald-900 dark:bg-emerald-800 text-amber-300 dark:text-amber-200 border-emerald-900 dark:border-emerald-600 shadow-sm'
                           : 'bg-rose-900 dark:bg-rose-800 text-amber-300 dark:text-amber-200 border-rose-900 dark:border-rose-600 shadow-sm'
@@ -881,8 +866,8 @@ export default function AdjustStock() {
 
               {/* ปุ่มบันทึก */}
               <button
-                className={`rounded-xl w-full sm:w-auto px-6 py-2.5 text-xs font-black shadow-sm flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50 ${activeTab === 'return_stock'
-                    ? 'bg-emerald-800 hover:bg-emerald-700 text-white'
+                className={`rounded-xl w-full sm:w-auto px-6 py-2.5 text-xs font-semibold shadow-sm flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50 ${activeTab === 'return_stock'
+                    ? 'bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white'
                     : 'bg-rose-800 hover:bg-rose-700 text-white'
                   }`}
                 onClick={save}
@@ -938,7 +923,7 @@ export default function AdjustStock() {
               <span className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1">
                 <TrendingUp className="h-3.5 w-3.5" /> รับคืนเข้าสต็อก
               </span>
-              <span className="rounded-full bg-emerald-100 dark:bg-emerald-900 px-1.5 py-0.2 font-mono text-[10px] font-bold text-emerald-800 dark:text-emerald-200">
+              <span className="font-mono text-[10px] font-semibold text-emerald-800 dark:text-emerald-200">
                 {metrics.returnCount} รายการ
               </span>
             </div>
@@ -954,7 +939,7 @@ export default function AdjustStock() {
               <span className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1">
                 <TrendingDown className="h-3.5 w-3.5" /> ตัดชำรุด/ลดยอด
               </span>
-              <span className="rounded-full bg-rose-100 dark:bg-rose-900 px-1.5 py-0.2 font-mono text-[10px] font-bold text-rose-800 dark:text-rose-200">
+              <span className="font-mono text-[10px] font-semibold text-rose-800 dark:text-rose-200">
                 {metrics.damageCount} รายการ
               </span>
             </div>
@@ -1005,7 +990,7 @@ export default function AdjustStock() {
                 type="button"
                 onClick={() => setHistKind('all')}
                 className={`rounded-lg px-3 py-1 transition flex items-center gap-1.5 cursor-pointer ${histKind === 'all'
-                    ? 'bg-white dark:bg-slate-900 text-steel-900 dark:text-amber-400 font-bold shadow-xs'
+                    ? 'bg-white dark:bg-slate-900 text-steel-900 dark:text-amber-400 font-semibold shadow-xs'
                     : 'text-steel-600 dark:text-slate-400 hover:text-steel-900 dark:hover:text-slate-200'
                   }`}
               >
@@ -1016,7 +1001,7 @@ export default function AdjustStock() {
                 type="button"
                 onClick={() => setHistKind('return')}
                 className={`rounded-lg px-3 py-1 transition flex items-center gap-1.5 cursor-pointer ${histKind === 'return'
-                    ? 'bg-emerald-600 text-white font-bold shadow-xs'
+                    ? 'bg-[var(--primary)] text-white font-semibold shadow-xs'
                     : 'text-steel-600 dark:text-slate-400 hover:text-emerald-600'
                   }`}
               >
@@ -1030,7 +1015,7 @@ export default function AdjustStock() {
                 type="button"
                 onClick={() => setHistKind('damage')}
                 className={`rounded-lg px-3 py-1 transition flex items-center gap-1.5 cursor-pointer ${histKind === 'damage'
-                    ? 'bg-rose-600 text-white font-bold shadow-xs'
+                    ? 'bg-rose-600 text-white font-semibold shadow-xs'
                     : 'text-steel-600 dark:text-slate-400 hover:text-rose-600'
                   }`}
               >
@@ -1077,7 +1062,7 @@ export default function AdjustStock() {
                 <button
                   type="button"
                   onClick={() => setViewMode('table')}
-                  className={`px-2.5 py-1 text-xs font-bold rounded-md transition flex items-center gap-1 cursor-pointer ${viewMode === 'table'
+                  className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition flex items-center gap-1 cursor-pointer ${viewMode === 'table'
                       ? 'bg-white dark:bg-slate-900 text-steel-900 dark:text-amber-400 shadow-2xs'
                       : 'text-steel-600 dark:text-slate-400 hover:text-steel-900 dark:hover:text-slate-200'
                     }`}
@@ -1089,7 +1074,7 @@ export default function AdjustStock() {
                 <button
                   type="button"
                   onClick={() => setViewMode('cards')}
-                  className={`px-2.5 py-1 text-xs font-bold rounded-md transition flex items-center gap-1 cursor-pointer ${viewMode === 'cards'
+                  className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition flex items-center gap-1 cursor-pointer ${viewMode === 'cards'
                       ? 'bg-white dark:bg-slate-900 text-steel-900 dark:text-amber-400 shadow-2xs'
                       : 'text-steel-600 dark:text-slate-400 hover:text-steel-900 dark:hover:text-slate-200'
                     }`}
@@ -1147,8 +1132,8 @@ export default function AdjustStock() {
                         setStartDate('')
                         setEndDate('')
                       }}
-                      className={`px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer border ${active
-                          ? 'bg-sky-600 text-white border-sky-600 shadow-2xs font-bold'
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer border ${active
+                          ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-2xs font-semibold'
                           : 'border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-steel-700 dark:text-slate-300 hover:bg-steel-100 dark:hover:bg-slate-700'
                         }`}
                     >
@@ -1205,7 +1190,7 @@ export default function AdjustStock() {
                 <button
                   type="button"
                   onClick={clearAllFilters}
-                  className="mt-2 text-sky-600 hover:underline cursor-pointer font-bold"
+                  className="mt-2 text-sky-600 hover:underline cursor-pointer font-semibold"
                 >
                   ล้างตัวกรองเพื่อดูข้อมูลทั้งหมด
                 </button>
@@ -1215,7 +1200,7 @@ export default function AdjustStock() {
             /* 1. มุมมองตาราง (Table View) พร้อมคอลัมน์ราคาต่อหน่วยและมูลค่ารวม */
             <div className="overflow-x-auto rounded-xl border border-steel-200 dark:border-slate-800">
                 <table className="table-auto w-full text-xs text-left">
-                  <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wider border-b border-slate-200 dark:border-slate-700">
+                  <thead className="erp-thead">
                     <tr>
                       <th className="py-3 px-3.5 w-[120px] whitespace-nowrap">เลขที่</th>
                       <th className="py-3 px-3 w-[140px] whitespace-nowrap">วันที่ / เวลา</th>
@@ -1251,7 +1236,7 @@ export default function AdjustStock() {
                       const proj = projectMap.get(h.source_project_id) || h.projects
 
                       return (
-                        <tr key={h.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                        <tr key={h.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
                           <td className="py-3 px-3.5 font-mono font-bold text-steel-900 dark:text-amber-400 whitespace-nowrap">
                             {h.adj_no || '-'}
                           </td>
@@ -1324,17 +1309,17 @@ export default function AdjustStock() {
                           <td className="py-3 px-3 whitespace-nowrap">
                             {proj ? (
                               <span
-                                className="inline-flex items-center gap-1 font-semibold text-indigo-900 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 px-2 py-1 rounded-lg border border-indigo-200 dark:border-indigo-900 text-xs max-w-[200px] truncate"
+                                className="inline-flex items-center gap-1 font-semibold text-indigo-900 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 px-2 py-0.5 rounded-md border border-indigo-200 dark:border-indigo-900 text-xs max-w-[200px] truncate"
                                 title={`${proj.project_code} - ${proj.project_name}`}
                               >
                                 <span className="font-mono">{proj.project_code}</span> <span className="truncate">{proj.project_name}</span>
                               </span>
                             ) : (h.reason && h.reason.includes('ออฟฟิศ')) ? (
-                              <span className="inline-flex items-center gap-1 text-amber-900 dark:text-amber-300 font-semibold bg-amber-50 dark:bg-amber-950/50 px-2 py-1 rounded-lg border border-amber-200 dark:border-amber-900 text-xs">
+                              <span className="inline-flex items-center gap-1 text-amber-900 dark:text-amber-300 font-semibold bg-amber-50 dark:bg-amber-950/50 px-2 py-0.5 rounded-md border border-amber-200 dark:border-amber-900 text-xs">
                                 ออฟฟิศส่วนกลาง
                               </span>
                             ) : (h.reason && h.reason.includes('หน้างาน')) ? (
-                              <span className="inline-flex items-center gap-1 text-cyan-900 dark:text-cyan-300 font-semibold bg-cyan-50 dark:bg-cyan-950/50 px-2 py-1 rounded-lg border border-cyan-200 dark:border-cyan-900 text-xs">
+                              <span className="inline-flex items-center gap-1 text-cyan-900 dark:text-cyan-300 font-semibold bg-cyan-50 dark:bg-cyan-950/50 px-2 py-0.5 rounded-md border border-cyan-200 dark:border-cyan-900 text-xs">
                                 ไซต์หน้างาน
                               </span>
                             ) : (

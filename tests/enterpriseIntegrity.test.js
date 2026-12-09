@@ -172,6 +172,7 @@ test('Project Financials: computeProjectFinancialSummary cross-department aggreg
   const expenses = [
     { id: 'exp-1', total_amount: 50000, status: 'approved', account_code: '5120-01' }, // Labor
     { id: 'exp-2', total_amount: 20000, status: 'approved', account_code: '5210-01' }, // Admin
+    { id: 'exp-po', total_amount: 99999, status: 'รอดำเนินการ', account_code: '5110-01', po_id: 'po-1' }, // PO owns this cost: excluded
   ]
 
   const stockIssues = [

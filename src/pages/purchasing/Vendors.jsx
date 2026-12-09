@@ -6,18 +6,20 @@ import {
   upsertUnifiedContactFromLegacy,
 } from '../../lib/contactsSync'
 import { useAuth } from '../../context/AuthContext'
-import { canCreatePurchasing, PO_STATUS } from '../../lib/purchasing'
+import { PO_STATUS } from '../../lib/purchasing'
+import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
 import Badge from './Badge'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import EnvelopePrintModal from '../../components/reports/EnvelopePrintModal'
 import { Building2, Edit3, Mail, Printer, ChevronDown, ChevronUp, Plus, X } from 'lucide-react'
+import Modal from '../../components/common/Modal'
 
 const EMPTY = { vendor_code: '', vendor_name: '', contact_person: '', phone: '', tax_id: '', address: '' }
 
 export default function Vendors() {
   const { profile } = useAuth()
-  const canEdit = canCreatePurchasing(profile.role)
+  const canEdit = can(profile.role, 'purchasing')
   const [rows, setRows] = useState([])
   const [vendorPos, setVendorPos] = useState({}) // vendorId -> list of POs
   const [form, setForm] = useState(EMPTY)
@@ -256,7 +258,7 @@ export default function Vendors() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/50 px-2 py-0.5 rounded-md border border-sky-200 dark:border-sky-800">
+                      <span className="font-mono text-xs font-semibold text-sky-700 dark:text-sky-300">
                         {v.vendor_code}
                       </span>
                       <span className="font-bold text-slate-900 dark:text-white text-base">{v.vendor_name}</span>
@@ -280,7 +282,7 @@ export default function Vendors() {
                       <button
                         type="button"
                         onClick={() => setEditingVendor({ ...v, _originalName: v.vendor_name })}
-                        className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer flex items-center gap-1"
+                        className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer flex items-center gap-1"
                         title="แก้ไขข้อมูลผู้ขาย"
                       >
                         <Edit3 className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
@@ -291,7 +293,7 @@ export default function Vendors() {
                     <button
                       type="button"
                       onClick={() => setSelectedVendorForEnvelope(v)}
-                      className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer flex items-center gap-1"
+                      className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer flex items-center gap-1"
                       title="พิมพ์จ่าหน้าซองจดหมายถึงผู้ขายรายนี้"
                     >
                       <Mail className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -301,7 +303,7 @@ export default function Vendors() {
                     <button
                       type="button"
                       onClick={() => setExpandedVendorId(isExpanded ? null : v.id)}
-                      className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer flex items-center gap-1"
+                      className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer flex items-center gap-1"
                     >
                       <span>{isExpanded ? 'ซ่อนประวัติ' : 'ประวัติสั่งซื้อ'}</span>
                       {isExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
@@ -359,8 +361,7 @@ export default function Vendors() {
 
       {/* Modal แก้ไขข้อมูลผู้ขาย */}
       {editingVendor && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 shadow-2xl space-y-4">
+        <Modal onClose={() => setEditingVendor(null)} size="sm" className="p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <h3 className="font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
                 <Edit3 className="h-4 w-4 text-amber-600 dark:text-amber-400" />
@@ -446,8 +447,7 @@ export default function Vendors() {
                 {editBusy ? 'กำลังบันทึก...' : 'บันทึกการแก้ไข'}
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* Modal พิมพ์หน้าซองจดหมายถึงผู้ขาย */}

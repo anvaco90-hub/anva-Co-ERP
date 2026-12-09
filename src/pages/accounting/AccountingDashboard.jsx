@@ -1,14 +1,23 @@
+import { toast } from '../../lib/toast'
 import { useEffect, useState } from 'react'
-import { X } from 'lucide-react'
-import { supabase } from '../../lib/supabase'
+import { Link, useNavigate } from 'react-router-dom'
+import { X, Eye, FileText } from 'lucide-react'
+import { supabase, fetchAll } from '../../lib/supabase'
+import { withPayState } from '../../lib/expensesApi'
+import { PO_PAYMENT_SELECT, poPaymentModalProps } from '../../lib/purchasing'
+import { isCancelledStatus } from '../../lib/projectFinancials'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
 import PaymentActionModal from '../../components/PaymentActionModal'
 import SourceItemsBreakdown from '../../components/accounting/SourceItemsBreakdown'
-import ExpenseFormModal from './ExpenseFormModal'
 import GeneralLedgerView from './GeneralLedgerView'
+import { useAuth } from '../../context/AuthContext'
+import { requireWrite } from '../../lib/permissions'
+import Modal from '../../components/common/Modal'
+import StatusBadge from '../../components/common/StatusBadge'
 
 export default function AccountingDashboard() {
+  const { profile } = useAuth()
   const [activeTab, setActiveTab] = useState('expenses') // 'expenses' | 'ap' | 'gl' | 'retention' | 'fleet'
   const [apList, setApList] = useState([])
   const [retentionList, setRetentionList] = useState([])
@@ -19,10 +28,9 @@ export default function AccountingDashboard() {
   const [loading, setLoading] = useState(true)
 
   // Modals & Actions
-  const [showExpenseModal, setShowExpenseModal] = useState(false)
+  const navigate = useNavigate()
   const [paymentModalData, setPaymentModalData] = useState(null)
   const [selectedDetail, setSelectedDetail] = useState(null) // { type: 'expense' | 'ap' | 'retention' | 'fleet', data }
-  const [actionLoading, setActionLoading] = useState(null)
 
   // Dual-status filter for Expenses
   const [docFilterMode, setDocFilterMode] = useState('all') // 'all' | 'business' | 'accounting'
@@ -31,14 +39,14 @@ export default function AccountingDashboard() {
     setLoading(true)
     try {
       const [apRes, retRes, fltRes, expRes, prjRes, vndRes] = await Promise.all([
-        supabase.from('accounts_payable').select('*').order('created_at', { ascending: false }),
+        fetchAll(() => supabase.from('accounts_payable').select('*').order('created_at', { ascending: false })),
         supabase.from('retention_guarantees').select('*, projects(project_code, project_name)').order('created_at', { ascending: false }),
         supabase.from('fleet_card_expenses').select('*, projects(project_code, project_name)').order('transaction_date', { ascending: false }).order('created_at', { ascending: false }),
-        supabase
+        fetchAll(() => supabase
           .from('expenses')
           .select('*, projects(project_code, project_name)')
           .order('expense_date', { ascending: false })
-          .order('created_at', { ascending: false }),
+          .order('created_at', { ascending: false })),
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
         fetchUnifiedVendors().then((data) => ({ data, error: null })).catch((error) => ({ data: [], error })),
       ])
@@ -46,7 +54,7 @@ export default function AccountingDashboard() {
       setApList(apRes.data || [])
       setRetentionList(retRes.data || [])
       setFleetList(fltRes.data || [])
-      setExpensesList(expRes.data || [])
+      setExpensesList((await withPayState(expRes.data)).rows)
       setProjects(prjRes.data || [])
       setVendors(vndRes.data || [])
     } catch (err) {
@@ -60,27 +68,28 @@ export default function AccountingDashboard() {
     loadData()
   }, [])
 
-  // Quick Approve Expense (triggers auto JV & Tax records in PostgreSQL)
-  const handleApproveExpense = async (exp) => {
-    setActionLoading(exp.id)
-    try {
-      const { error } = await supabase
-        .from('expenses')
-        .update({
-          status: 'อนุมัติแล้ว',
-          accounting_status: 'อนุมัติแล้ว',
-          approved_at: new Date().toISOString(),
-        })
-        .eq('id', exp.id)
-
-      if (error) throw error
-      await loadData()
-    } catch (err) {
-      console.error('Error approving expense:', err)
-      alert(err.message || 'ไม่สามารถอนุมัติค่าใช้จ่ายได้')
-    } finally {
-      setActionLoading(null)
+  // a PO payable is paid as its PO, so the PO and accounts_payable are both reduced; the rest are opening balances
+  const openApPayment = async (item) => {
+    let data = {
+      docType: 'AP',
+      docId: item.id,
+      docNo: item.invoice_no || item.ap_no,
+      contactName: item.vendor_name,
+      totalAmount: item.total_debt,
+      alreadyPaid: item.paid_amount || 0,
     }
+    if (item.po_id) {
+      const { data: po, error } = await supabase
+        .from('purchase_orders')
+        .select(PO_PAYMENT_SELECT)
+        .eq('id', item.po_id)
+        .maybeSingle()
+      if (error || !po) return toast(error?.message || 'ไม่พบใบสั่งซื้อ (PO)', 'error')
+      if (po.status === 'cancelled') return toast(`ใบสั่งซื้อ ${po.po_no} ถูกยกเลิกแล้ว`, 'error')
+      data = poPaymentModalProps(po)
+    }
+    if (!requireWrite(profile?.role, 'accounting')) return
+    setPaymentModalData({ ...data })
   }
 
   // Filtered expenses based on dual-status filter
@@ -97,43 +106,34 @@ export default function AccountingDashboard() {
   // Calculations for KPI Cards
   const totalApDebt = apList.reduce((sum, item) => sum + Number(item.total_debt || 0), 0)
   const totalApRemaining = apList.reduce((sum, item) => sum + Number(item.remaining_amount || 0), 0)
-  const totalExpenses = expensesList.reduce((sum, item) => sum + Number(item.total_amount || 0), 0)
+  const totalExpenses = expensesList.filter((item) => !isCancelledStatus(item.status)).reduce((sum, item) => sum + Number(item.total_amount || 0), 0)
   const totalRetention = retentionList.reduce((sum, item) => sum + Number(item.retention_amount || 0), 0)
   const totalFuel = fleetList.reduce((sum, item) => sum + Number(item.amount || 0), 0)
 
   // Status badges
   const getBusinessStatusBadge = (status) => {
     switch (status) {
-      case 'รอดำเนินการ':
-        return <span className="bg-amber-100 text-amber-800 text-[10px] px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap">รอดำเนินการ</span>
-      case 'อนุมัติแล้ว':
-        return <span className="bg-sky-100 text-sky-800 text-[10px] px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap">อนุมัติแล้ว</span>
-      case 'จ่ายเงินแล้ว':
-        return <span className="bg-emerald-100 text-emerald-800 text-[10px] px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap">จ่ายเงินแล้ว</span>
-      case 'ยกเลิก':
-        return <span className="bg-rose-100 text-rose-800 text-[10px] px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap">ยกเลิก</span>
-      default:
-        return <span className="bg-steel-100 text-steel-700 text-[10px] px-2.5 py-0.5 rounded-full font-medium whitespace-nowrap">{status || 'ฉบับร่าง'}</span>
+      case 'รอดำเนินการ': return <StatusBadge status="warning" label="รอดำเนินการ" />
+      case 'อนุมัติแล้ว': return <StatusBadge status="waiting_approval" label="อนุมัติแล้ว" />
+      case 'จ่ายเงินแล้ว': return <StatusBadge status="paid" label="จ่ายเงินแล้ว" />
+      case 'ยกเลิก': return <StatusBadge status="cancelled" />
+      default: return <StatusBadge status="draft" label={status || 'ฉบับร่าง'} />
     }
   }
 
   const getAccountingStatusBadge = (accStatus) => {
     switch (accStatus) {
-      case 'อนุมัติแล้ว':
-        return <span className="inline-block whitespace-nowrap bg-emerald-50 text-emerald-700 border border-emerald-300 text-[10px] px-2.5 py-0.5 rounded-full font-bold">บัญชี: บันทึก GL แล้ว</span>
-      case 'รอดำเนินการ':
-        return <span className="inline-block whitespace-nowrap bg-amber-50 text-amber-700 border border-amber-300 text-[10px] px-2.5 py-0.5 rounded-full font-bold">บัญชี: รอดำเนินการ</span>
-      case 'ยกเลิก':
-        return <span className="inline-block whitespace-nowrap bg-rose-50 text-rose-700 border border-rose-300 text-[10px] px-2.5 py-0.5 rounded-full font-bold">บัญชี: ยกเลิก</span>
-      default:
-        return <span className="inline-block whitespace-nowrap bg-steel-50 text-steel-600 border border-steel-200 text-[10px] px-2.5 py-0.5 rounded-full font-medium">บัญชี: รอดำเนินการ</span>
+      case 'อนุมัติแล้ว': return <StatusBadge variant="plain" status="success" label="บันทึก GL แล้ว" />
+      case 'ยกเลิก': return <StatusBadge variant="plain" status="cancelled" />
+      case 'รอดำเนินการ': return <StatusBadge variant="plain" status="warning" label="รอดำเนินการ" />
+      default: return <StatusBadge variant="plain" status="draft" label="รอดำเนินการ" />
     }
   }
 
   // Helper for AP due-date status badge
   const getDueBadge = (dueDateStr, remaining) => {
     if (Number(remaining) <= 0) {
-      return <span className="inline-block whitespace-nowrap bg-emerald-100 text-emerald-800 text-xs px-2.5 py-0.5 rounded-full font-medium">ชำระแล้ว</span>
+      return <span className="inline-block whitespace-nowrap bg-emerald-100 text-emerald-800 text-xs px-2.5 py-0.5 rounded-md font-medium">ชำระแล้ว</span>
     }
     const today = new Date()
     today.setHours(0, 0, 0, 0)
@@ -141,15 +141,15 @@ export default function AccountingDashboard() {
     const diffDays = Math.ceil((due - today) / (1000 * 60 * 60 * 24))
 
     if (diffDays < 0) {
-      return <span className="inline-block whitespace-nowrap bg-rose-100 text-rose-800 text-xs px-2.5 py-0.5 rounded-full font-bold">เกินกำหนด {Math.abs(diffDays)} วัน</span>
+      return <span className="inline-block whitespace-nowrap bg-rose-100 text-rose-800 text-xs px-2.5 py-0.5 rounded-md font-bold">เกินกำหนด {Math.abs(diffDays)} วัน</span>
     }
     if (diffDays <= 3) {
-      return <span className="inline-block whitespace-nowrap bg-rose-50 text-rose-700 border border-rose-300 text-xs px-2.5 py-0.5 rounded-full font-bold animate-pulse">ด่วน! ครบใน {diffDays} วัน</span>
+      return <span className="inline-block whitespace-nowrap bg-rose-50 text-rose-700 border border-rose-300 text-xs px-2.5 py-0.5 rounded-md font-bold animate-pulse">ด่วน! ครบใน {diffDays} วัน</span>
     }
     if (diffDays <= 7) {
-      return <span className="inline-block whitespace-nowrap bg-amber-100 text-amber-800 text-xs px-2.5 py-0.5 rounded-full font-medium">เตือน: อีก {diffDays} วัน</span>
+      return <span className="inline-block whitespace-nowrap bg-amber-100 text-amber-800 text-xs px-2.5 py-0.5 rounded-md font-medium">เตือน: อีก {diffDays} วัน</span>
     }
-    return <span className="inline-block whitespace-nowrap bg-sky-100 text-sky-800 text-xs px-2.5 py-0.5 rounded-full font-medium">ปกติ (เหลือ {diffDays} วัน)</span>
+    return <span className="inline-block whitespace-nowrap bg-sky-100 text-sky-800 text-xs px-2.5 py-0.5 rounded-md font-medium">ปกติ (เหลือ {diffDays} วัน)</span>
   }
 
   return (
@@ -164,8 +164,8 @@ export default function AccountingDashboard() {
         </div>
         <div className="flex items-center gap-2">
           <button
-            onClick={() => setShowExpenseModal(true)}
-            className="px-4 py-2 bg-sky-700 hover:bg-sky-800 text-white rounded-xl text-xs font-bold shadow flex items-center gap-1.5 transition"
+            onClick={() => navigate('/accounting/expenses/new')}
+            className="px-4 py-2 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white rounded-lg text-xs font-semibold shadow flex items-center gap-1.5 transition"
           >
             <span></span> บันทึกค่าใช้จ่ายใหม่ (New EXP)
           </button>
@@ -211,8 +211,8 @@ export default function AccountingDashboard() {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`px-3.5 py-2 text-xs font-semibold rounded-xl border transition whitespace-nowrap cursor-pointer ${active
-                  ? 'bg-sky-700 text-white border-sky-800 shadow-2xs'
+              className={`px-3.5 py-2 text-xs font-semibold rounded-lg border transition whitespace-nowrap cursor-pointer ${active
+                  ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-2xs'
                   : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:border-sky-400 hover:text-sky-700 hover:bg-sky-50/40'
                 }`}
             >
@@ -234,8 +234,8 @@ export default function AccountingDashboard() {
               <button
                 onClick={() => setDocFilterMode('all')}
                 className={`px-3 py-1 text-xs rounded-lg border font-semibold transition whitespace-nowrap cursor-pointer ${docFilterMode === 'all'
-                    ? 'bg-slate-800 text-white border-slate-900'
-                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                    ? 'bg-[var(--primary)] text-white border-[var(--primary)] dark:bg-slate-200 dark:text-slate-900 dark:border-slate-200'
+                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700'
                   }`}
               >
                 ทั้งหมด ({expensesList.length})
@@ -243,8 +243,8 @@ export default function AccountingDashboard() {
               <button
                 onClick={() => setDocFilterMode('business')}
                 className={`px-3 py-1 text-xs rounded-lg border font-semibold transition whitespace-nowrap cursor-pointer ${docFilterMode === 'business'
-                    ? 'bg-sky-700 text-white border-sky-800'
-                    : 'bg-white text-slate-700 border-slate-300 hover:border-sky-400 hover:text-sky-700'
+                    ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                    : 'bg-white text-slate-700 border-slate-300 hover:border-sky-400 hover:text-sky-700 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:border-sky-500/50'
                   }`}
               >
                 เอกสารธุรกิจ (Business)
@@ -252,8 +252,8 @@ export default function AccountingDashboard() {
               <button
                 onClick={() => setDocFilterMode('accounting')}
                 className={`px-3 py-1 text-xs rounded-lg border font-semibold transition whitespace-nowrap cursor-pointer ${docFilterMode === 'accounting'
-                    ? 'bg-emerald-700 text-white border-emerald-800'
-                    : 'bg-white text-slate-700 border-slate-300 hover:border-emerald-400 hover:text-emerald-700'
+                    ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                    : 'bg-white text-slate-700 border-slate-300 hover:border-emerald-400 hover:text-emerald-700 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:border-emerald-500/50'
                   }`}
               >
                 เอกสารบัญชี (Accounting GL)
@@ -265,10 +265,10 @@ export default function AccountingDashboard() {
           </div>
 
           {/* Expenses Table */}
-          <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+          <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden dark:border-slate-800 dark:bg-slate-900 dark:shadow-none">
             <div className="overflow-x-auto">
-              <table className="table-auto w-full text-left text-xs text-steel-600">
-                <thead className="bg-slate-50 font-semibold text-slate-600 border-b border-slate-200">
+              <table className="table-auto w-full text-left text-xs text-steel-600 dark:text-slate-300">
+                <thead className="erp-thead">
                   <tr>
                     <th className="px-3 py-2.5 whitespace-nowrap">เลขที่ / วันที่</th>
                     <th className="px-3 py-2.5 whitespace-nowrap">คู่ค้า / โครงการ</th>
@@ -280,10 +280,10 @@ export default function AccountingDashboard() {
                     <th className="px-3 py-2.5 text-center whitespace-nowrap">จัดการ</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {filteredExpenses.length === 0 ? (
                     <tr>
-                      <td colSpan="8" className="text-center py-10 text-steel-400">
+                      <td colSpan="8" className="erp-empty">
                         ไม่พบรายการค่าใช้จ่ายในมุมมองนี้
                       </td>
                     </tr>
@@ -297,7 +297,7 @@ export default function AccountingDashboard() {
                           <tr
                             key={exp.id}
                             onClick={() => setSelectedDetail({ type: 'expense', data: exp })}
-                            className="hover:bg-sky-50/50 transition-colors cursor-pointer"
+                            className="hover:bg-sky-50/50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
                             title="คลิกเพื่อดูรายละเอียดค่าใช้จ่าย"
                           >
                             <td className="px-3 py-2.5 whitespace-nowrap">
@@ -310,7 +310,7 @@ export default function AccountingDashboard() {
                               </div>
                               <div className="mt-0.5">
                                 {exp.projects?.project_code ? (
-                                  <span className="inline-block whitespace-nowrap text-[10px] font-medium text-sky-700 bg-sky-50 border border-sky-200 px-1.5 py-0.5 rounded">
+                                  <span className="inline-block whitespace-nowrap font-mono text-[11px] font-medium text-sky-700 dark:text-sky-300">
                                     {exp.projects.project_code}
                                   </span>
                                 ) : (
@@ -320,11 +320,11 @@ export default function AccountingDashboard() {
                             </td>
                             <td className="px-3 py-2.5 min-w-[180px] max-w-[260px]">
                               <div className="flex items-center gap-1.5">
-                                <span className="font-mono font-bold text-[10px] text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 whitespace-nowrap">
+                                <span className="font-mono text-[11px] font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
                                   {exp.account_code || '5110-01'}
                                 </span>
                                 {exp.is_asset && (
-                                  <span className="text-[9px] bg-purple-100 text-purple-800 px-1.5 py-0.5 rounded font-bold whitespace-nowrap">
+                                  <span className="text-[10px] font-medium text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-500/30 px-1.5 py-px rounded-md whitespace-nowrap">
                                     สินทรัพย์ถาวร
                                   </span>
                                 )}
@@ -351,7 +351,7 @@ export default function AccountingDashboard() {
                                   <span className="font-bold text-amber-700 text-[10px] font-sans tabular-nums">
                                     หัก {exp.wht_rate}% ({baht(exp.wht_amount)} บ.)
                                   </span>
-                                  <span className="inline-block text-[9px] bg-amber-100 text-amber-800 px-1 rounded font-bold">
+                                  <span className="inline-block text-[9px] bg-amber-100 text-amber-800 dark:bg-amber-500/15 px-1 rounded font-bold">
                                     {whtForm}
                                   </span>
                                 </div>
@@ -368,41 +368,31 @@ export default function AccountingDashboard() {
                             </td>
                             <td className="px-3 py-2.5 text-center whitespace-nowrap">
                               <div className="flex items-center justify-center gap-1.5">
-                                {/* Approve action if pending */}
-                                {exp.status === 'รอดำเนินการ' && (
+                                {/* new-style EXP: open dedicated document page; legacy EXP: open detail modal */}
+                                {exp.is_legacy === false ? (
+                                  <Link
+                                    to={`/accounting/expenses/${exp.id}`}
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-sky-200 bg-sky-50/70 text-sky-700 hover:bg-sky-100 dark:border-sky-500/30 dark:bg-sky-500/10 dark:hover:bg-sky-500/20 transition"
+                                    title="เปิดเอกสาร"
+                                    aria-label="เปิดเอกสาร"
+                                  >
+                                    <FileText className="h-3.5 w-3.5" />
+                                  </Link>
+                                ) : (
                                   <button
+                                    type="button"
                                     onClick={(e) => {
                                       e.stopPropagation()
-                                      handleApproveExpense(exp)
+                                      setSelectedDetail({ type: 'expense', data: exp })
                                     }}
-                                    disabled={actionLoading === exp.id}
-                                    className="px-2.5 py-1 bg-sky-600 text-white rounded-lg text-[11px] font-semibold hover:bg-sky-700 disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-sky-50 hover:text-sky-600 hover:border-sky-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-sky-300 transition cursor-pointer"
+                                    title="ดูรายละเอียดเอกสาร"
+                                    aria-label="ดูรายละเอียดเอกสาร"
                                   >
-                                    {actionLoading === exp.id ? '...' : 'อนุมัติ'}
+                                    <Eye className="h-3.5 w-3.5" />
                                   </button>
                                 )}
-
-                                {/* Pay action if not paid */}
-                                {exp.status !== 'จ่ายเงินแล้ว' && exp.status !== 'ยกเลิก' && (
-                                  <button
-                                      onClick = {(e) => {
-                                  e.stopPropagation()
-                                    setPaymentModalData({
-                                  docId: exp.id,
-                                docNo: exp.expense_no,
-                                contactName: vendorName,
-                                totalAmount: exp.total_amount,
-                                alreadyPaid: 0,
-                                projectId: exp.project_id,
-                                projectName: exp.projects?.project_name || '',
-                                whtDeducted: exp.wht_amount || 0,
-                                    })
-                                  }}
-                                className="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-[11px] font-semibold hover:bg-emerald-700 shadow-2xs inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
-                                >
-                                จ่ายชำระ
-                              </button>
-                              )}
                             </div>
                           </td>
                         </tr>
@@ -426,7 +416,7 @@ export default function AccountingDashboard() {
           </div>
           <div className="overflow-x-auto">
             <table className="table-auto w-full text-left text-xs text-steel-600">
-              <thead className="bg-slate-50 text-xs font-semibold text-slate-600 border-b border-slate-200">
+              <thead className="erp-thead">
                 <tr>
                   <th className="px-3 py-2.5 whitespace-nowrap">กำหนดจ่าย</th>
                   <th className="px-3 py-2.5 whitespace-nowrap">ผู้จำหน่าย / คู่ค้า</th>
@@ -458,19 +448,11 @@ export default function AccountingDashboard() {
                       <td className="px-3 py-2.5 text-center whitespace-nowrap">
                         {Number(item.remaining_amount) > 0 && (
                           <button
-                              onClick = {(e) => {
-                          e.stopPropagation()
-                            setPaymentModalData({
-                          docId: item.po_id || item.id,
-                        docNo: item.po_no || item.invoice_no || 'AP-DUE',
-                        contactName: item.vendor_name,
-                        totalAmount: item.total_debt,
-                        alreadyPaid: item.paid_amount || 0,
-                        projectId: null,
-                        projectName: '',
-                            })
+                              onClick={(e) => {
+                            e.stopPropagation()
+                            openApPayment(item)
                           }}
-                        className="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-xs font-semibold hover:bg-emerald-700 shadow-2xs whitespace-nowrap cursor-pointer"
+                        className="px-2.5 py-1 bg-[var(--primary)] text-white rounded-lg text-xs font-semibold hover:bg-[var(--primary-hover)] shadow-2xs whitespace-nowrap cursor-pointer"
                         >
                         จ่ายชำระ
                       </button>
@@ -490,7 +472,7 @@ export default function AccountingDashboard() {
           </div>
           <div className="overflow-x-auto">
             <table className="table-auto w-full text-left text-xs text-steel-600">
-              <thead className="bg-slate-50 text-xs font-semibold text-slate-600 border-b border-slate-200">
+              <thead className="erp-thead">
                 <tr>
                   <th className="px-3 py-2.5 whitespace-nowrap">โครงการ</th>
                   <th className="px-3 py-2.5 whitespace-nowrap">ผู้ว่าจ้าง / ลูกค้า</th>
@@ -537,7 +519,7 @@ export default function AccountingDashboard() {
           </div>
           <div className="overflow-x-auto">
             <table className="table-auto w-full text-left text-xs text-steel-600">
-              <thead className="bg-slate-50 text-xs font-semibold text-slate-600 border-b border-slate-200">
+              <thead className="erp-thead">
                 <tr>
                   <th className="px-3 py-2.5 whitespace-nowrap">วันที่ทำรายการ</th>
                   <th className="px-3 py-2.5 whitespace-nowrap">ทะเบียนรถยนต์</th>
@@ -573,17 +555,6 @@ export default function AccountingDashboard() {
         </div>
       )}
 
-      {/* New Expense Modal */}
-      <ExpenseFormModal
-        isOpen={showExpenseModal}
-        onClose={() => setShowExpenseModal(false)}
-        onSuccess={() => {
-          loadData()
-        }}
-        projects={projects}
-        vendors={vendors}
-      />
-
       {/* Payment Action Modal (Disbursement PAY) */}
       {paymentModalData && (
         <PaymentActionModal
@@ -593,28 +564,13 @@ export default function AccountingDashboard() {
             loadData()
           }}
           type="disburse"
-          docType="EXP"
-          docId={paymentModalData.docId}
-          docNo={paymentModalData.docNo}
-          contactName={paymentModalData.contactName}
-          totalAmount={paymentModalData.totalAmount}
-          alreadyPaid={paymentModalData.alreadyPaid}
-          projectId={paymentModalData.projectId}
-          projectName={paymentModalData.projectName}
-          whtDeducted={paymentModalData.whtDeducted}
+          {...paymentModalData}
         />
       )}
 
       {/* Detail Modal when clicking any table row */}
       {selectedDetail && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
-          onClick={() => setSelectedDetail(null)}
-        >
-          <div
-            className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
+        <Modal onClose={() => setSelectedDetail(null)} size="sm" dismissOnBackdrop className="overflow-hidden">
             <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3.5">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">
@@ -717,8 +673,7 @@ export default function AccountingDashboard() {
                 ปิดหน้าต่าง
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

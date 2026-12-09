@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { X, Building2, User, CreditCard, MapPin, Mail, Phone, FileText, Check, ShieldCheck, Landmark, Globe } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { syncContactToLegacyTables } from '../../lib/contactsSync'
+import Modal from '../../components/common/Modal'
 
 export default function ContactFormModal({ contact = null, initialRole = 'both', onClose, onSaved }) {
   const isEdit = Boolean(contact?.id)
@@ -182,8 +183,7 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="flex max-h-[95vh] w-full max-w-3xl flex-col rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+    <Modal onClose={onClose} size="md" className="flex max-h-[95vh] flex-col overflow-hidden">
         
         {/* Header Modal Bar */}
         <div className="flex items-center justify-between border-b border-slate-700 bg-slate-900 px-6 py-4">
@@ -196,7 +196,7 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                 <h3 className="font-bold text-base text-white">
                   {isEdit ? 'แก้ไขข้อมูลคู่ค้า / ผู้ติดต่อ' : 'เพิ่มคู่ค้า / ผู้ติดต่อใหม่'}
                 </h3>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                   {form.is_customer && form.is_vendor ? 'ลูกค้า & ผู้จำหน่าย' : form.is_customer ? 'ลูกค้า' : 'ผู้จำหน่าย'}
                 </span>
               </div>
@@ -208,7 +208,7 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition cursor-pointer"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
@@ -228,9 +228,9 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
               key={sec.id}
               type="button"
               onClick={() => setActiveSection(sec.id)}
-              className={`px-3 py-1 rounded-lg font-bold text-xs transition-all cursor-pointer border ${
+              className={`px-3 py-1 rounded-lg font-semibold text-xs transition-all cursor-pointer border ${
                 activeSection === sec.id
-                  ? 'bg-slate-900 text-white border-slate-900 dark:bg-amber-500 dark:text-slate-950 dark:border-amber-500 shadow-2xs'
+                  ? 'bg-[var(--primary)] text-white border-[var(--primary)]  dark:text-slate-950 dark:border-amber-500 shadow-2xs'
                   : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-slate-400'
               }`}
             >
@@ -269,9 +269,9 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                     <button
                       type="button"
                       onClick={() => handleChange('entity_type', 'corporate')}
-                      className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                      className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border transition cursor-pointer ${
                         form.entity_type === 'corporate'
-                          ? 'bg-sky-600 text-white border-sky-700 shadow-2xs'
+                          ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-2xs'
                           : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-100'
                       }`}
                     >
@@ -281,9 +281,9 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                     <button
                       type="button"
                       onClick={() => handleChange('entity_type', 'individual')}
-                      className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                      className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border transition cursor-pointer ${
                         form.entity_type === 'individual'
-                          ? 'bg-sky-600 text-white border-sky-700 shadow-2xs'
+                          ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-2xs'
                           : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-100'
                       }`}
                     >
@@ -429,7 +429,7 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                   <button
                     type="button"
                     onClick={handleCopyRegisteredAddress}
-                    className="text-xs text-sky-600 dark:text-sky-400 hover:underline font-bold cursor-pointer"
+                    className="text-xs text-sky-600 dark:text-sky-400 hover:underline font-semibold cursor-pointer"
                   >
                     คัดลอกจากที่อยู่จดทะเบียน
                   </button>
@@ -606,14 +606,14 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
               type="button"
               onClick={onClose}
               disabled={busy}
-              className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer"
+              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer"
             >
               ยกเลิก
             </button>
             <button
               type="submit"
               disabled={busy}
-              className="rounded-xl bg-sky-700 dark:bg-sky-600 px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-sky-800 transition cursor-pointer flex items-center gap-1.5"
+              className="rounded-lg bg-[var(--primary)]  px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[var(--primary-hover)] transition cursor-pointer flex items-center gap-1.5"
             >
               {busy ? (
                 <span>กำลังบันทึก...</span>
@@ -626,8 +626,7 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }
 

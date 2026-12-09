@@ -150,6 +150,75 @@ export function calculateDocumentPricing({
 }
 
 /**
+ * Format discount percentage cleanly (up to 2 decimal places without trailing .00).
+ */
+export function formatDiscountPercent(value) {
+  const num = round2(Math.max(0, Number(value) || 0))
+  return num.toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
+}
+
+/**
+ * Summarize commercial discount amounts and percentages for UI readouts.
+ * Always produces both applied Baht amount and equivalent percentage rate.
+ */
+export function summarizeCommercialDiscount({
+  discountMode = 'none',
+  discountType = 'amount',
+  discountValue = 0,
+  subtotal = 0,
+  discountAmount,
+} = {}) {
+  const safeSubtotal = Math.max(0, round2(subtotal))
+  const rawInput = Math.max(0, Number(discountValue) || 0)
+
+  if (discountMode === 'none') {
+    return {
+      discountAmount: 0,
+      discountPercent: 0,
+      enteredValue: 0,
+      isCappedAtSubtotal: false,
+      isOverHundredPercent: false,
+      hasPendingItems: false,
+    }
+  }
+
+  if (discountMode === 'per_item') {
+    const applied = round2(Math.max(0, discountAmount ?? 0))
+    const effectivePct = safeSubtotal > 0 && applied > 0 ? round2((applied / safeSubtotal) * 100) : 0
+    return {
+      discountAmount: applied,
+      discountPercent: effectivePct,
+      enteredValue: effectivePct,
+      isCappedAtSubtotal: false,
+      isOverHundredPercent: false,
+      hasPendingItems: safeSubtotal <= 0 && applied > 0,
+    }
+  }
+
+  const computedBaht =
+    discountType === 'percent'
+      ? round2((safeSubtotal * Math.min(100, rawInput)) / 100)
+      : Math.min(safeSubtotal, round2(rawInput))
+  const applied = discountAmount !== undefined ? round2(Math.max(0, discountAmount)) : computedBaht
+
+  let effectivePct = 0
+  if (discountType === 'percent') {
+    effectivePct = round2(Math.min(100, rawInput))
+  } else if (safeSubtotal > 0 && applied > 0) {
+    effectivePct = round2((applied / safeSubtotal) * 100)
+  }
+
+  return {
+    discountAmount: applied,
+    discountPercent: effectivePct,
+    enteredValue: round2(rawInput),
+    isCappedAtSubtotal: discountType === 'amount' && safeSubtotal > 0 && rawInput > safeSubtotal,
+    isOverHundredPercent: discountType === 'percent' && rawInput > 100,
+    hasPendingItems: safeSubtotal <= 0 && rawInput > 0,
+  }
+}
+
+/**
  * Infer a quotation's VAT mode ('vat_excluded' | 'vat_included' | 'vat_exempt').
  * Works whether or not `tax_type` exists as a column in `quotations`.
  */

@@ -1,3 +1,5 @@
+import { toast } from '../../lib/toast'
+import { confirmDialog } from '../../lib/confirmDialog'
 import { useState, useEffect, useMemo } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import {
@@ -204,7 +206,7 @@ export default function ContactsPage() {
   const handleToggleActive = async (contactToToggle) => {
     const nextState = contactToToggle.is_active === false ? true : false
     const actionText = nextState ? 'เปิดใช้งานคู่ค้ารายนี้อีกครั้ง?' : 'ระงับ/ปิดการใช้งานคู่ค้ารายนี้? (ประวัติธุรกรรมเดิมจะไม่ถูกลบ)'
-    if (!confirm(actionText)) return
+    if (!await confirmDialog(actionText, { danger: !nextState })) return
 
     try {
       const { error } = await supabase
@@ -219,7 +221,7 @@ export default function ContactsPage() {
       )
       setActionMenuId(null)
     } catch (err) {
-      alert('ไม่สามารถเปลี่ยนสถานะได้: ' + (err.message || ''))
+      toast('ไม่สามารถเปลี่ยนสถานะได้: ' + (err.message || ''))
     }
   }
 
@@ -248,7 +250,7 @@ export default function ContactsPage() {
           <button
             type="button"
             onClick={loadData}
-            className="inline-flex items-center justify-center rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition shadow-2xs cursor-pointer"
+            className="inline-flex items-center justify-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition shadow-2xs cursor-pointer"
             title="รีเฟรชข้อมูล"
           >
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin text-sky-600 dark:text-sky-400' : ''}`} />
@@ -256,7 +258,7 @@ export default function ContactsPage() {
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-amber-500 dark:hover:bg-amber-400 px-3.5 py-1.5 text-xs font-semibold text-white dark:text-slate-950 shadow-xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)]   px-3.5 py-1.5 text-xs font-semibold text-white dark:text-slate-950 shadow-xs transition cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>เพิ่มคู่ค้า / ผู้ติดต่อใหม่</span>
@@ -274,8 +276,8 @@ export default function ContactsPage() {
           }}
           className={`rounded-2xl border p-4 text-left transition-all cursor-pointer ${
             roleFilter === 'all'
-              ? 'border-slate-800 dark:border-emerald-400 bg-slate-50/80 dark:bg-slate-800/60 ring-2 ring-slate-800/15 dark:ring-emerald-400/20 shadow-sm'
-              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-slate-300 dark:hover:border-slate-700 shadow-2xs'
+              ? 'border-slate-800 dark:border-slate-200 bg-slate-100/80 dark:bg-slate-800/70 ring-2 ring-slate-800/20 dark:ring-slate-200/20 shadow-sm'
+              : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900/80 hover:border-slate-400 dark:hover:border-slate-600 shadow-2xs'
           }`}
         >
           <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
@@ -295,8 +297,8 @@ export default function ContactsPage() {
           }}
           className={`rounded-2xl border p-4 text-left transition-all cursor-pointer ${
             roleFilter === 'customer'
-              ? 'border-sky-600 dark:border-sky-400 bg-sky-50/70 dark:bg-sky-950/40 ring-2 ring-sky-500/20 shadow-sm'
-              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-sky-300 dark:hover:border-sky-700 shadow-2xs'
+              ? 'border-sky-600 dark:border-sky-400 bg-sky-50/80 dark:bg-sky-950/40 ring-2 ring-sky-500/25 shadow-sm'
+              : 'border-sky-300 dark:border-sky-800 bg-white dark:bg-slate-900/80 hover:border-sky-400 dark:hover:border-sky-700 shadow-2xs'
           }`}
         >
           <div className="text-xs font-semibold text-sky-700 dark:text-sky-400">
@@ -316,8 +318,8 @@ export default function ContactsPage() {
           }}
           className={`rounded-2xl border p-4 text-left transition-all cursor-pointer ${
             roleFilter === 'vendor'
-              ? 'border-emerald-600 dark:border-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/40 ring-2 ring-emerald-500/20 shadow-sm'
-              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-emerald-300 dark:hover:border-emerald-700 shadow-2xs'
+              ? 'border-emerald-600 dark:border-emerald-400 bg-emerald-50/80 dark:bg-emerald-950/40 ring-2 ring-emerald-500/25 shadow-sm'
+              : 'border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-900/80 hover:border-emerald-400 dark:hover:border-emerald-700 shadow-2xs'
           }`}
         >
           <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
@@ -337,8 +339,8 @@ export default function ContactsPage() {
           }}
           className={`rounded-2xl border p-4 text-left transition-all cursor-pointer ${
             roleFilter === 'both'
-              ? 'border-purple-600 dark:border-purple-400 bg-purple-50/70 dark:bg-purple-950/40 ring-2 ring-purple-500/20 shadow-sm'
-              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-purple-300 dark:hover:border-purple-700 shadow-2xs'
+              ? 'border-purple-600 dark:border-purple-400 bg-purple-50/80 dark:bg-purple-950/40 ring-2 ring-purple-500/25 shadow-sm'
+              : 'border-purple-300 dark:border-purple-800 bg-white dark:bg-slate-900/80 hover:border-purple-400 dark:hover:border-purple-700 shadow-2xs'
           }`}
         >
           <div className="text-xs font-semibold text-purple-700 dark:text-purple-400">
@@ -412,7 +414,7 @@ export default function ContactsPage() {
       <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
-            <thead className="bg-slate-100/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 font-bold uppercase tracking-wider text-[11px] border-b-2 border-slate-300 dark:border-slate-700">
+            <thead className="erp-thead">
               <tr>
                 <th className="py-3 px-3.5 text-center w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">รหัส & บทบาท & สถานะ</th>
                 <th className="py-3 px-4 border-r border-slate-200/70 dark:border-slate-700/60">ชื่อคู่ค้า / บริษัท & ข้อมูลภาษี</th>
@@ -423,20 +425,20 @@ export default function ContactsPage() {
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900">
               {loading ? (
                 <tr>
-                  <td colSpan={4} className="py-12 text-center text-slate-400 dark:text-slate-500">
+                  <td colSpan={4} className="erp-empty">
                     <RefreshCw className="mx-auto h-6 w-6 animate-spin text-sky-600 mb-2" />
                     <p className="text-xs font-semibold">กำลังโหลดข้อมูลทะเบียนคู่ค้า...</p>
                   </td>
                 </tr>
               ) : filteredContacts.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="py-12 text-center text-slate-400 dark:text-slate-500">
+                  <td colSpan={4} className="erp-empty">
                     <Building2 className="mx-auto h-8 w-8 text-slate-300 dark:text-slate-600 mb-2" />
                     <p className="text-xs font-semibold">ไม่พบข้อมูลคู่ค้าที่ค้นหา</p>
                     <button
                       type="button"
                       onClick={() => setShowAddModal(true)}
-                      className="mt-3 inline-flex items-center gap-1 rounded-xl bg-sky-700 px-3 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-sky-800 transition"
+                      className="mt-3 inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] px-3 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-[var(--primary-hover)] transition"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       <span>เพิ่มคู่ค้าใหม่</span>
@@ -578,7 +580,7 @@ export default function ContactsPage() {
                                 setActionMenuId(null)
                                 setSelectedContactForDetail(c)
                               }}
-                              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-sky-50 dark:hover:bg-sky-950/60 hover:text-sky-950 dark:hover:text-sky-200 text-slate-700 dark:text-slate-200 transition cursor-pointer font-medium whitespace-nowrap leading-normal"
+                              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg hover:bg-sky-50 dark:hover:bg-sky-950/60 hover:text-sky-950 dark:hover:text-sky-200 text-slate-700 dark:text-slate-200 transition cursor-pointer font-medium whitespace-nowrap leading-normal"
                             >
                               <Eye className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0" />
                               <span>ดูข้อมูล &amp; ประวัติธุรกรรม</span>
@@ -590,7 +592,7 @@ export default function ContactsPage() {
                                 setActionMenuId(null)
                                 setSelectedContactForEdit(c)
                               }}
-                              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-amber-50 dark:hover:bg-amber-950/60 hover:text-amber-950 dark:hover:text-amber-200 text-slate-700 dark:text-slate-200 transition cursor-pointer font-medium whitespace-nowrap leading-normal"
+                              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950/60 hover:text-amber-950 dark:hover:text-amber-200 text-slate-700 dark:text-slate-200 transition cursor-pointer font-medium whitespace-nowrap leading-normal"
                             >
                               <Edit3 className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
                               <span>แก้ไขข้อมูลคู่ค้า</span>
@@ -602,7 +604,7 @@ export default function ContactsPage() {
                                 setActionMenuId(null)
                                 setSelectedContactForEnvelope(c)
                               }}
-                              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-950/60 hover:text-emerald-950 dark:hover:text-emerald-200 text-slate-700 dark:text-slate-200 transition cursor-pointer font-medium whitespace-nowrap leading-normal"
+                              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/60 hover:text-emerald-950 dark:hover:text-emerald-200 text-slate-700 dark:text-slate-200 transition cursor-pointer font-medium whitespace-nowrap leading-normal"
                             >
                               <Printer className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                               <span>พิมพ์จ่าหน้าซองจดหมาย</span>
@@ -613,7 +615,7 @@ export default function ContactsPage() {
                             <button
                               type="button"
                               onClick={() => handleToggleActive(c)}
-                              className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl transition cursor-pointer font-medium whitespace-nowrap leading-normal ${
+                              className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg transition cursor-pointer font-medium whitespace-nowrap leading-normal ${
                                 c.is_active !== false
                                   ? 'hover:bg-rose-50 dark:hover:bg-rose-950/60 text-rose-700 dark:text-rose-400'
                                   : 'hover:bg-emerald-50 dark:hover:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400'

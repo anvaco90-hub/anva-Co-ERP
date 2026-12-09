@@ -364,6 +364,26 @@ export async function ensureLegacyVendorId(vendorEntry, client = defaultSupabase
 }
 
 /**
+ * Vendor typed by name on a form: reuse the one with the same name, otherwise create it.
+ * Throws when the insert fails; never falls back to some other vendor.
+ */
+export async function resolveTypedVendor(payload, vendors = [], client = defaultSupabase) {
+  const key = String(payload.vendor_name || '').trim().toLowerCase()
+  const match = vendors.find((v) => String(v.vendor_name || '').trim().toLowerCase() === key)
+  if (match) return { vendorId: await ensureLegacyVendorId(match, client) || match.id, created: null }
+  let row = payload
+  let failure = null
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { data, error } = await client.from('vendors').insert(row).select().single()
+    if (!error && data) return { vendorId: data.id, created: data }
+    failure = error?.message || 'ไม่ได้รับข้อมูลกลับ'
+    if (!/duplicate|unique/i.test(failure)) break
+    row = { ...row, vendor_code: `VEND-${String(Math.floor(Math.random() * 1e6)).padStart(6, '0')}` }
+  }
+  throw new Error(`เพิ่มผู้ขาย "${payload.vendor_name}" ไม่สำเร็จ: ${failure}`)
+}
+
+/**
  * Guarantee a valid `customers.id` UUID for tables with a FK to `customers(id)`
  * (`sales_invoices.customer_id`, `quotations.customer_id`), even if created only in `contacts`.
  */
@@ -427,3 +447,21 @@ export async function ensureContactIdForEntity(entry, role = 'customer', client 
   }
   return null
 }
+
+/**
+ * Typed-in name from a SearchableSelect (`allowCustom`): reuse the master record with the
+ * same name, otherwise create it (contacts + legacy customers/vendors row). Call on form SAVE,
+ * never on select, so a cancelled form leaves no junk records. Returns the entity or null.
+ */
+async function ensureEntityByName(name, role, client) {
+  const clean = String(name || '').trim()
+  if (!clean) return null
+  const list = await (role === 'vendor' ? fetchUnifiedVendors({}, client) : fetchUnifiedCustomers({}, client)).catch(() => [])
+  const key = normalizeName(clean)
+  const found = list.find((e) => normalizeName(getEntityDisplayName(e)) === key)
+  const entity = found || (role === 'vendor' ? { vendor_name: clean } : { customer_name: clean })
+  const id = await (role === 'vendor' ? ensureLegacyVendorId(entity, client) : ensureLegacyCustomerId(entity, client))
+  return id ? { ...entity, id, [role === 'vendor' ? 'legacyVendorId' : 'legacyCustomerId']: id } : null
+}
+export const ensureCustomerByName = (name, client = defaultSupabase) => ensureEntityByName(name, 'customer', client)
+export const ensureVendorByName = (name, client = defaultSupabase) => ensureEntityByName(name, 'vendor', client)

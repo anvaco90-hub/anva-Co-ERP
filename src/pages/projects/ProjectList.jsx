@@ -2,7 +2,8 @@ import { useEffect, useState, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../context/AuthContext";
-import { baht, canEditProjects } from "../../lib/projects";
+import { baht } from "../../lib/projects";
+import { can } from "../../lib/permissions";
 import StatusBadge from "./StatusBadge";
 import { resolveProjectContractInfo } from "../../lib/projectFinancials";
 import { Building2, Calendar, DollarSign, Plus, Search, ArrowRight, Layers } from "lucide-react";
@@ -154,7 +155,7 @@ export default function ProjectList() {
               โครงการและงบประมาณ (Projects &amp; Budgets)
             </h1>
             {isDemo && (
-              <span className="rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 px-2.5 py-0.5 text-[11px] font-bold">
+              <span className="rounded-md bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 px-2.5 py-0.5 text-[11px] font-bold">
                 ข้อมูลจำลอง (Demo)
               </span>
             )}
@@ -164,7 +165,7 @@ export default function ProjectList() {
           </p>
         </div>
 
-        {canEditProjects(profile.role) && (
+        {can(profile.role, "projects") && (
           <Link
             to="/projects/new"
             className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-amber-500 dark:hover:bg-amber-400 px-3.5 py-1.5 text-xs font-semibold text-white dark:text-slate-950 shadow-xs transition"

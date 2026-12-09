@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { Outlet } from 'react-router-dom'
+import ModuleTabsBar from '../../components/common/ModuleTabsBar'
 import {
   BookOpen,
   Users,
@@ -7,8 +8,8 @@ import {
   Percent,
   Receipt,
   FileText,
-  Wallet,
   ShieldCheck,
+  Settings,
 } from 'lucide-react'
 import { createDefaultAccountingDateFilter } from '../../lib/accountingDateFilter'
 
@@ -19,6 +20,11 @@ const accountingNavGroups = [
         to: '/accounting/journals',
         label: 'สมุดรายวัน',
         icon: BookOpen,
+      },
+      {
+        to: '/accounting/dashboard',
+        label: 'ศูนย์รวมบัญชี (Fleet / ประกันผลงาน)',
+        icon: ShieldCheck,
       },
     ],
   },
@@ -34,23 +40,9 @@ const accountingNavGroups = [
         label: 'เจ้าหนี้ (AP)',
         icon: Building2,
       },
-    ],
-  },
-  {
-    items: [
-      {
-        to: '/accounting/expenses',
-        label: 'ค่าใช้จ่าย & สำรองจ่าย',
-        icon: Receipt,
-      },
-      {
-        to: '/accounting/internal-expenses',
-        label: 'ค่าใช้จ่ายสำนักงาน (OPEX)',
-        icon: Wallet,
-      },
       {
         to: '/accounting/tax-reports',
-        label: 'ระบบภาษี',
+        label: 'ระบบภาษี (ภ.พ.30 / WHT)',
         icon: Percent,
       },
     ],
@@ -63,9 +55,9 @@ const accountingNavGroups = [
         icon: FileText,
       },
       {
-        to: '/accounting/dashboard',
-        label: 'Fleet & ประกันผลงาน',
-        icon: ShieldCheck,
+        to: '/accounting/account-settings',
+        label: 'ตั้งค่าบัญชี',
+        icon: Settings,
       },
     ],
   },
@@ -74,40 +66,11 @@ const accountingNavGroups = [
 export default function AccountingLayout() {
   const [dateFilter, setDateFilter] = useState(createDefaultAccountingDateFilter)
 
+  const visibleItems = accountingNavGroups.flatMap((g) => g.items)
+
   return (
     <div className="space-y-4 pb-12 text-slate-900 dark:text-slate-100">
-      {/* Compact Module Navigation Bar (Modern ERP Clean Design) */}
-      <div className="sticky top-[58px] z-30 rounded-xl border border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 px-2.5 py-2 shadow-2xs backdrop-blur-md">
-        <div className="flex items-center gap-1 overflow-x-auto">
-          {accountingNavGroups.map((group, gIdx) => (
-            <div key={gIdx} className="flex items-center gap-1 shrink-0">
-              {group.items.map((t) => {
-                const Icon = t.icon
-                return (
-                  <NavLink
-                    key={t.to}
-                    to={t.to}
-                    className={({ isActive }) => `
-                      inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap border transition cursor-pointer
-                      ${
-                        isActive
-                          ? 'bg-amber-500 text-slate-950 border-amber-600 font-semibold shadow-2xs'
-                          : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:border-amber-400 hover:bg-amber-50/40 dark:hover:bg-slate-800'
-                      }
-                    `}
-                  >
-                    <Icon className="h-3.5 w-3.5 shrink-0" />
-                    <span>{t.label}</span>
-                  </NavLink>
-                )
-              })}
-              {gIdx < accountingNavGroups.length - 1 && (
-                <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-1 shrink-0" />
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
+      <ModuleTabsBar attached accent="amber" items={visibleItems} />
 
       {/* Main Page Content */}
       <div>

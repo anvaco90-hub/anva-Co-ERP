@@ -166,7 +166,9 @@ export function computeQuotationWorkflow({
   const activePRs = (prs || []).filter((pr) => pr && !isCancelledStatus(pr.status))
   const activePOs = (pos || []).filter((po) => po && !isCancelledStatus(po.status))
   const activeInvoices = (invoices || []).filter((inv) => inv && !isCancelledStatus(inv.status))
-  const activeIssues = (issues || []).filter((iss) => iss && !isCancelledStatus(iss.status))
+  const activeIssues = (issues || []).filter(
+    (iss) => iss && !isCancelledStatus(iss.status) && iss.approval_status !== 'ไม่อนุมัติ'
+  )
 
   const receivedPoCount = activePOs.filter((po) => isPoReceivedStatus(po.status)).length
   const partialPoCount = activePOs.filter((po) => isPoPartialStatus(po.status)).length
@@ -319,6 +321,7 @@ export function computeQuotationWorkflow({
     hasCreditNote,
     latestIssue: activeIssues[0] || null,
     receivedPoCount,
+    partialPoCount,
     totalBilled,
     totalPaid,
     totalRemaining,
@@ -397,7 +400,7 @@ export function buildQuotationPrQuerySpecs(quotation) {
 export function buildQuotationIssueQuerySpecs(quotation) {
   const qNo = String(quotation?.quotation_no || '').trim()
   return {
-    select: 'id, issue_no, issue_date, project_id, notes, created_at',
+    select: 'id, issue_no, issue_date, project_id, notes, created_at, approval_status',
     orFilter: qNo ? `notes.ilike.%${qNo}%` : '',
   }
 }

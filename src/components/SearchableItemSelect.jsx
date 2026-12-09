@@ -1,5 +1,6 @@
-import { useState, useRef, useEffect } from 'react'
-import { Search, X, Package, CheckCircle2 } from 'lucide-react'
+import { useState, useRef } from 'react'
+import { useClickOutside } from '../lib/useClickOutside'
+import { Search, X, Package, CheckCircle2, Plus } from 'lucide-react'
 import { formatIntQty } from '../lib/store'
 
 export default function SearchableItemSelect({
@@ -12,22 +13,26 @@ export default function SearchableItemSelect({
   filterAvailableOnly = false,
   disabledItemIds = [],
   onCreateNew,
+  allowCustom = false, // พิมพ์ชื่อรายการใหม่ที่ยังไม่มีในระบบได้ (เหมือน BOQ / PR)
+  customValue = '', // ชื่อรายการที่พิมพ์เอง (ไม่ได้ผูกกับ id ในสโตร์)
+  onCustom,
 }) {
   const [query, setQuery] = useState('')
   const [isOpen, setIsOpen] = useState(false)
   const containerRef = useRef(null)
 
   const selectedItem = items.find((i) => i.id === value)
+  const customName = !selectedItem && allowCustom ? String(customValue || '').trim() : ''
+  const trimmedQuery = query.trim()
+  const hasExactMatch = items.some((it) => (it.item_name || '').trim().toLowerCase() === trimmedQuery.toLowerCase())
+  const showCustomOption = allowCustom && trimmedQuery && !hasExactMatch
+  const useCustom = () => {
+    onCustom?.(trimmedQuery)
+    setIsOpen(false)
+    setQuery('')
+  }
 
-  useEffect(() => {
-    function handleClickOutside(e) {
-      if (containerRef.current && !containerRef.current.contains(e.target)) {
-        setIsOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
+  useClickOutside(containerRef, () => { setIsOpen(false) }, isOpen)
 
   const availableItems = filterAvailableOnly
     ? items.filter((it) => Number(it.qty_on_hand || 0) > 0)
@@ -59,7 +64,11 @@ export default function SearchableItemSelect({
                 </span>
               </div>
               <div className="text-[11px] text-steel-700 dark:text-slate-300 font-mono mt-1">
-                คงเหลือในสโตร์: <b className="text-emerald-800 dark:text-emerald-400 font-bold">{formatIntQty(selectedItem.qty_on_hand)}</b> {selectedItem.unit || ''}
+                {selectedItem.qty_on_hand != null ? (
+                  <>คงเหลือในสโตร์: <b className="text-emerald-800 dark:text-emerald-400 font-bold">{formatIntQty(selectedItem.qty_on_hand)}</b> {selectedItem.unit || ''}</>
+                ) : (
+                  <>หน่วย: {selectedItem.unit || '-'}</>
+                )}
               </div>
             </div>
           </div>
@@ -70,8 +79,37 @@ export default function SearchableItemSelect({
               setQuery('')
               setIsOpen(true)
             }}
-            className="rounded-lg bg-white dark:bg-slate-800 p-1 text-steel-500 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 border border-emerald-200 dark:border-emerald-800 transition shrink-0 cursor-pointer text-xs font-bold px-2 py-1 flex items-center gap-1 shadow-2xs"
+            className="rounded-lg bg-white dark:bg-slate-800 p-1 text-steel-500 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 border border-emerald-200 dark:border-emerald-800 transition shrink-0 cursor-pointer text-xs font-semibold px-2 py-1 flex items-center gap-1 shadow-2xs"
             title="เปลี่ยนรายการวัสดุ"
+          >
+            <X className="h-3.5 w-3.5" />
+            <span>เปลี่ยน</span>
+          </button>
+        </div>
+      ) : customName ? (
+        // กล่องแสดงรายการที่พิมพ์เอง (ยังไม่มีในสโตร์)
+        <div className="flex items-center justify-between rounded-xl border-2 border-amber-400/80 dark:border-amber-500/70 bg-amber-50/90 dark:bg-slate-900/90 p-2.5 transition shadow-xs">
+          <div className="flex items-center gap-2.5 min-w-0 pr-2">
+            <Plus className="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-mono text-[10px] font-semibold text-amber-800 dark:text-amber-300">
+                  รายการใหม่
+                </span>
+                <span className="text-xs sm:text-sm font-bold text-steel-900 dark:text-white truncate">{customName}</span>
+              </div>
+              <div className="text-[11px] text-steel-600 dark:text-slate-400 mt-1">ยังไม่มีในสโตร์ — ใช้ชื่อนี้เป็นรายการใหม่</div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              onChange('')
+              setQuery('')
+              setIsOpen(true)
+            }}
+            className="rounded-lg bg-white dark:bg-slate-800 text-steel-500 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 border border-amber-200 dark:border-amber-800 transition shrink-0 cursor-pointer text-xs font-semibold px-2 py-1 flex items-center gap-1 shadow-2xs"
+            title="เปลี่ยนรายการ"
           >
             <X className="h-3.5 w-3.5" />
             <span>เปลี่ยน</span>
@@ -87,6 +125,17 @@ export default function SearchableItemSelect({
             placeholder={placeholder}
             value={query}
             onFocus={() => setIsOpen(true)}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' || !allowCustom || !trimmedQuery) return
+              e.preventDefault()
+              const first = filtered.find((it) => !disabledItemIds.includes(it.id))
+              if (showCustomOption && !first) useCustom()
+              else if (first) {
+                onChange(first.id)
+                setIsOpen(false)
+                setQuery('')
+              }
+            }}
             onChange={(e) => {
               setQuery(e.target.value)
               setIsOpen(true)
@@ -118,14 +167,23 @@ export default function SearchableItemSelect({
               {filtered.length === 0 ? (
                 <div className="p-4 text-center text-xs text-steel-400 dark:text-slate-400 space-y-2">
                   <p>ไม่พบรายการวัสดุที่ค้นหา {query ? `"${query}"` : ''}</p>
-                  {onCreateNew && (
+                  {showCustomOption && (
+                    <button type="button" onClick={useCustom} className="w-full text-left rounded-lg border border-dashed border-sky-300 bg-sky-50/60 px-3 py-2 hover:bg-sky-100/70 cursor-pointer flex items-center gap-2">
+                      <Plus className="h-4 w-4 text-sky-600 shrink-0" />
+                      <span className="min-w-0">
+                        <span className="block font-bold text-sky-900">ใช้ "{trimmedQuery}" เป็นรายการใหม่</span>
+                        <span className="block text-[10px] text-sky-700">กด Enter เพื่อใช้ชื่อนี้ ระบบจะเพิ่มเป็นรายการใหม่</span>
+                      </span>
+                    </button>
+                  )}
+                  {onCreateNew && !allowCustom && (
                     <button
                       type="button"
                       onClick={() => {
                         setIsOpen(false)
                         onCreateNew(query)
                       }}
-                      className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3 py-1.5 transition shadow-xs cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-semibold text-xs px-3 py-1.5 transition shadow-xs cursor-pointer"
                     >
                       <span>+ ลงทะเบียนเป็นพัสดุใหม่ในสโตร์</span>
                     </button>
@@ -166,7 +224,7 @@ export default function SearchableItemSelect({
                             </span>
                           </div>
                           <div className="text-[11px] text-steel-500 dark:text-slate-400 font-mono mt-0.5">
-                            คงเหลือ: <b>{formatIntQty(it.qty_on_hand)}</b> {it.unit || ''}
+                            {it.qty_on_hand != null ? <>คงเหลือ: <b>{formatIntQty(it.qty_on_hand)}</b> {it.unit || ''}</> : <>หน่วย: {it.unit || '-'}</>}
                           </div>
                         </div>
                         {isDisabled ? (
@@ -181,7 +239,16 @@ export default function SearchableItemSelect({
                       </button>
                     )
                   })}
-                  {onCreateNew && (
+                  {showCustomOption && (
+                    <button type="button" onClick={useCustom} className="w-full text-left border-t border-dashed border-sky-300 bg-sky-50/60 px-3 py-2 hover:bg-sky-100/70 cursor-pointer flex items-center gap-2">
+                      <Plus className="h-4 w-4 text-sky-600 shrink-0" />
+                      <span className="min-w-0">
+                        <span className="block text-xs font-bold text-sky-900">ใช้ "{trimmedQuery}" เป็นรายการใหม่</span>
+                        <span className="block text-[10px] text-sky-700">ยังไม่มีในระบบ — เพิ่มเป็นรายการใหม่</span>
+                      </span>
+                    </button>
+                  )}
+                  {onCreateNew && !allowCustom && (
                     <div className="p-2 border-t border-steel-100 dark:border-slate-800 bg-steel-50/70 dark:bg-slate-800/60 flex justify-center">
                       <button
                         type="button"
@@ -189,7 +256,7 @@ export default function SearchableItemSelect({
                           setIsOpen(false)
                           onCreateNew(query)
                         }}
-                        className="text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline flex items-center gap-1 cursor-pointer py-1"
+                        className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline flex items-center gap-1 cursor-pointer py-1"
                       >
                         <span>+ ลงทะเบียนเป็นพัสดุใหม่ในสโตร์</span>
                       </button>

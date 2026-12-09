@@ -92,6 +92,7 @@ export function buildPurchaseItemsFromQuotation({
       quantity: String(qty),
       unit: qIt?.unit || inv?.unit || 'ชุด',
       price: initialPrice,
+      autoCost: Number(initialPrice) || undefined,
       received: 0,
       sellingPriceRef: preVatSelling,
       boqCostRef: boqMatCost,
@@ -99,6 +100,54 @@ export function buildPurchaseItemsFromQuotation({
       costSource,
     }
   })
+}
+
+// A PR has no tax column: "unit prices include VAT" is stored as this tag inside its notes.
+export const PR_VAT_TAG = '[ราคารวม VAT 7% แล้ว]'
+
+export function splitPrNotes(raw) {
+  const text = raw || ''
+  if (!text.includes(PR_VAT_TAG)) return { notes: text, vatIncluded: false }
+  const notes = text
+    .split('\n')
+    .map((line) => line.replaceAll(PR_VAT_TAG, '').trim())
+    .filter(Boolean)
+    .join('\n')
+  return { notes, vatIncluded: true }
+}
+
+export function joinPrNotes(notes, vatIncluded) {
+  const clean = splitPrNotes(notes).notes.trim()
+  return vatIncluded ? [clean, PR_VAT_TAG].filter(Boolean).join('\n') : clean
+}
+
+// Picking a PR: a tagged PR forces "VAT included"; an untagged one only undoes that, and keeps an exempt PO exempt
+export function poTaxTypeFromPr(prVatIncluded, current) {
+  if (prVatIncluded) return 'vat_included'
+  return current === 'vat_exempt' ? current : 'vat_excluded'
+}
+
+// Picking a catalog item fills the average cost only into an empty or still auto-filled price, never over a typed one
+export function priceAfterPick({ price, autoCost }, avgCost) {
+  const auto = Boolean(autoCost) && [round2(autoCost), round2(autoCost * 1.07)].includes(Number(price))
+  if (price && !auto) return { price, autoCost: undefined }
+  if (!Number(avgCost)) return { price: price || '', autoCost }
+  return { price: String(avgCost), autoCost: Number(avgCost) }
+}
+
+/**
+ * Auto-filled prices are pre-VAT costs (`autoCost`). Keep them in step with the PO tax mode;
+ * a price the buyer typed has no `autoCost` or no longer matches it, and stays as is.
+ */
+export function repriceAutoItems(items, vatIncluded) {
+  const priceFor = (cost, incl) => round2(incl ? cost * 1.07 : cost)
+  let changed = false
+  const next = items.map((it) => {
+    if (!it.autoCost || Number(it.price) !== priceFor(it.autoCost, !vatIncluded)) return it
+    changed = true
+    return { ...it, price: String(priceFor(it.autoCost, vatIncluded)) }
+  })
+  return changed ? next : items
 }
 
 /**

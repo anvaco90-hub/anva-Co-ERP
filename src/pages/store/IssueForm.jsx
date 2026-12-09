@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
+import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
 import { formatIntQty, toIntQty } from '../../lib/store'
-import { buildIssuableStockLines } from '../../lib/quotationStockCheck'
-import { ensureStockIssueAccounting } from '../../lib/storeAccounting'
+import { buildIssuableStockLines, buildIssuedQtyByItemId } from '../../lib/quotationStockCheck'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import SearchableItemSelect from '../../components/SearchableItemSelect'
@@ -63,6 +63,7 @@ export default function IssueForm() {
   const navigate = useNavigate()
   const location = useLocation()
   const { profile } = useAuth()
+  const canManage = can(profile?.role, 'stock_master')
   const [projects, setProjects] = useState([])
   const [items, setItems] = useState([])
   const [lines, setLines] = useState([{ ...EMPTY_LINE }])
@@ -96,11 +97,11 @@ export default function IssueForm() {
         .select('id, project_code, project_name')
         .neq('status', 'completed')
         .order('project_code'),
-      supabase
+      fetchAll(() => supabase
         .from('inventory_items')
         .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, image_url')
         .gt('qty_on_hand', 0)
-        .order('item_name'),
+        .order('item_name')),
     ]).then(async ([pRes, iRes]) => {
       const fetchedProjects = pRes.data ?? []
       setProjects(fetchedProjects)
@@ -144,18 +145,9 @@ export default function IssueForm() {
           try {
             const { data: matchedIssues } = await supabase
               .from('stock_issues')
-              .select('id, stock_issue_items(item_id, quantity)')
+              .select('id, approval_status, stock_issue_items(item_id, quantity)')
               .ilike('notes', `%${qt.quotation_no}%`)
-            if (matchedIssues && Array.isArray(matchedIssues)) {
-              for (const iss of matchedIssues) {
-                for (const sit of iss.stock_issue_items || []) {
-                  if (sit.item_id) {
-                    const c = alreadyIssuedQtyByItemId.get(sit.item_id) || 0
-                    alreadyIssuedQtyByItemId.set(sit.item_id, c + Number(sit.quantity || 0))
-                  }
-                }
-              }
-            }
+            alreadyIssuedQtyByItemId = buildIssuedQtyByItemId(matchedIssues || [])
           } catch {
             // keep safe empty map
           }
@@ -268,40 +260,22 @@ export default function IssueForm() {
       ? projectId
       : (targetType === 'customer' && projectId ? projectId : null)
 
-    // เรียก confirm_stock_issue
-    const { data: rpcIssueId, error: rpcErr } = await supabase.rpc('confirm_stock_issue', {
+    // เรียก confirm_stock_issue (ส่งคำขอรออนุมัติก่อนตัดสต็อกและลงต้นทุน)
+    const { error: rpcErr } = await supabase.rpc('confirm_stock_issue', {
       p_project_id: effectiveProjId,
       p_items: payload,
       p_notes: formattedNotes,
       p_issue_target: targetType,
       p_issue_reason: issueReason,
       p_target_location: targetLocToSave,
+      p_require_approval: true,
     })
 
-    let createdIssueId = rpcIssueId || null
     if (rpcErr) {
-      const { data: fbIssueId, error: fallbackErr } = await supabase.rpc('confirm_stock_issue', {
-        p_project_id: effectiveProjId,
-        p_items: payload,
-        p_notes: formattedNotes,
-      })
-
-      if (fallbackErr) {
-        setBusy(false)
-        setError(fallbackErr.message || rpcErr.message)
-        return
-      }
-      createdIssueId = fbIssueId || null
+      setBusy(false)
+      setError(rpcErr.message)
+      return
     }
-
-    await ensureStockIssueAccounting({
-      issueId: createdIssueId,
-      projectId: effectiveProjId,
-      issueTarget: targetType,
-      lines: payload,
-      itemsMap: byId,
-      userId: profile?.id || null,
-    }).catch((accErr) => console.warn('ensureStockIssueAccounting notice:', accErr))
 
     setBusy(false)
     navigate('/store/issues')
@@ -318,7 +292,7 @@ export default function IssueForm() {
                 </div>
                 <div className="space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                      <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-mono font-bold px-2.5 py-0.5 text-[10px] uppercase tracking-wider">
+                      <span className="text-emerald-700 dark:text-emerald-300 font-mono font-semibold text-[10px] uppercase tracking-wider">
                         STOCK ISSUE
                       </span>
                         <span className="text-xs text-slate-500 dark:text-slate-400">
@@ -329,7 +303,7 @@ export default function IssueForm() {
                           เบิกของ (Material Requisition)
                         </h1>
                           <p className="text-xs text-slate-500 dark:text-slate-400">
-                            หยิบของไปใช้งานที่โครงการ ออฟฟิศ หรือหน้างาน ระบบจะตัดยอดคงคลังทันที
+                            ส่งคำขอเบิกวัสดุไปใช้งานที่โครงการ ออฟฟิศ หรือหน้างาน (ตัดสต็อกและบันทึกต้นทุนเมื่อได้รับอนุมัติ)
                           </p>
                         </div>
                       </div>
@@ -338,18 +312,20 @@ export default function IssueForm() {
                         <button
                           type="button"
                           onClick={() => navigate(-1)}
-                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 px-3.5 py-2 text-xs font-semibold transition cursor-pointer"
+                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 px-3.5 py-2 text-xs font-semibold transition cursor-pointer"
                         >
                           <ArrowLeft className="h-3.5 w-3.5" />
                           <span>ย้อนกลับ</span>
                         </button>
 
-                        <Link
-                          to="/store/adjust"
-                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 text-xs font-semibold transition shadow-2xs"
-                        >
-                          <span>คืนของเข้าสโตร์</span>
-                        </Link>
+                        {canManage && (
+                          <Link
+                            to="/store/adjust"
+                            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 text-xs font-semibold transition shadow-2xs"
+                          >
+                            <span>คืนของเข้าสโตร์</span>
+                          </Link>
+                        )}
                       </div>
                   </div>
                 </div>
@@ -385,7 +361,7 @@ export default function IssueForm() {
                               if (errors.customerName) setErrors((prev) => ({ ...prev, customerName: '' }))
                             }}
                             className={`rounded-xl p-3.5 text-left transition border cursor-pointer ${isSelected
-                                ? 'border-slate-900 dark:border-amber-400 bg-slate-900 dark:bg-slate-800 text-white shadow-sm ring-2 ring-slate-900/15 dark:ring-amber-400/25'
+                                ? 'border-[var(--primary)] dark:border-amber-400 bg-[var(--primary)] dark:bg-slate-800 text-white shadow-sm ring-2 ring-slate-900/15 dark:ring-amber-400/25'
                                 : 'border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-800/40 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
                               }`}
                           >
@@ -519,7 +495,7 @@ export default function IssueForm() {
                             key={r.id}
                             type="button"
                             onClick={() => setIssueReason(r.id)}
-                            className={`rounded-xl px-3 py-2 text-xs font-bold transition flex items-center gap-2 border cursor-pointer ${active
+                            className={`rounded-xl px-3 py-2 text-xs font-semibold transition flex items-center gap-2 border cursor-pointer ${active
                                 ? 'bg-slate-900 dark:bg-amber-500 text-amber-300 dark:text-slate-950 border-slate-900 dark:border-amber-500 shadow-sm'
                                 : 'bg-white dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
                               }`}
@@ -616,7 +592,7 @@ export default function IssueForm() {
                                 <div className="pt-5 flex justify-end">
                                   <button
                                     type="button"
-                                    className="h-9 px-3 text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 rounded-xl transition cursor-pointer border border-rose-200 dark:border-rose-900 shadow-2xs flex items-center justify-center gap-1 font-bold text-xs disabled:opacity-25 disabled:cursor-not-allowed"
+                                    className="h-9 px-3 text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 rounded-lg transition cursor-pointer border border-rose-200 dark:border-rose-900 shadow-2xs flex items-center justify-center gap-1 font-semibold text-xs disabled:opacity-25 disabled:cursor-not-allowed"
                                     disabled={lines.length === 1}
                                     onClick={() =>
                                       setLines(lines.filter((_, idx) => idx !== i))
@@ -677,7 +653,7 @@ export default function IssueForm() {
                       <button
                         type="button"
                         onClick={() => setLines([...lines, { ...EMPTY_LINE }])}
-                        className="rounded-xl border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 font-bold px-4 py-2 text-xs transition self-start shadow-2xs flex items-center gap-1.5 cursor-pointer"
+                        className="rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 font-semibold px-4 py-2 text-xs transition self-start shadow-2xs flex items-center gap-1.5 cursor-pointer"
                       >
                         <span>+ เพิ่มรายการวัสดุที่จะเบิก</span>
                       </button>
@@ -705,12 +681,14 @@ export default function IssueForm() {
 
                   {/* Action Buttons */}
                   <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
-                    <Link
-                      to="/store/adjust"
-                      className="text-xs text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-300 font-semibold flex items-center gap-1"
-                    >
-                      <span>หากต้องการนำของเหลือมาคืนสโตร์  คลิกไปที่ "คืนของ"</span>
-                    </Link>
+                    {canManage && (
+                      <Link
+                        to="/store/adjust"
+                        className="text-xs text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-300 font-semibold flex items-center gap-1"
+                      >
+                        <span>หากต้องการนำของเหลือมาคืนสโตร์  คลิกไปที่ "คืนของ"</span>
+                      </Link>
+                    )}
 
                     <div className="flex items-center gap-3">
                       <button
@@ -728,7 +706,7 @@ export default function IssueForm() {
                         className="btn-primary flex items-center gap-2"
                       >
                         <CheckCircle2 className="h-4 w-4" />
-                        <span>{busy ? 'กำลังบันทึก...' : 'ยืนยันการเบิกของ'}</span>
+                        <span>{busy ? 'กำลังส่งคำขอ...' : 'ส่งคำขอเบิกของ (รออนุมัติ)'}</span>
                       </button>
                     </div>
                   </div>

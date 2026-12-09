@@ -5,6 +5,7 @@ import { baht } from '../../lib/projects'
 import { Package, FileSpreadsheet, ArrowRight, X, Plus, Building2 } from 'lucide-react'
 import SearchableProjectSelect from '../SearchableProjectSelect'
 import SearchableBOQSelect from '../SearchableBOQSelect'
+import Modal from '../common/Modal'
 
 export default function CreateQuotationModal({ isOpen, onClose }) {
   const navigate = useNavigate()
@@ -78,8 +79,7 @@ export default function CreateQuotationModal({ isOpen, onClose }) {
     : boqs
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs overflow-y-auto">
-      <div className="w-full max-w-2xl rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl relative my-auto animate-in fade-in zoom-in-95 duration-150">
+    <Modal onClose={onClose} size="md" className="relative my-auto">
         <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-slate-900 px-6 py-4 text-white rounded-t-2xl">
           <div>
             <h3 className="text-base font-bold">เลือกประเภทใบเสนอราคา (Create Quotation)</h3>
@@ -142,7 +142,7 @@ export default function CreateQuotationModal({ isOpen, onClose }) {
                   <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-sky-600 text-white shadow-xs">
                     <Package className="h-5 w-5" />
                   </span>
-                  <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-900/70 text-sky-800 dark:text-sky-200 border border-sky-200 dark:border-sky-700">
+                  <span className="font-mono text-[10px] font-semibold text-sky-800 dark:text-sky-200">
                     QT-S-...
                   </span>
                 </div>
@@ -160,7 +160,7 @@ export default function CreateQuotationModal({ isOpen, onClose }) {
               <button
                 type="button"
                 onClick={handleCreateProduct}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white py-2.5 px-4 text-xs font-bold shadow-xs transition cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white py-2.5 px-4 text-xs font-semibold shadow-xs transition cursor-pointer"
               >
                 <Plus className="h-4 w-4" />
                 <span>สร้างใบเสนอราคาขายสินค้า</span>
@@ -174,7 +174,7 @@ export default function CreateQuotationModal({ isOpen, onClose }) {
                   <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500 text-slate-950 shadow-xs">
                     <FileSpreadsheet className="h-5 w-5" />
                   </span>
-                  <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/70 text-amber-900 dark:text-amber-200 border border-amber-200 dark:border-amber-700">
+                  <span className="font-mono text-[10px] font-semibold text-amber-900 dark:text-amber-200">
                     QT-P-...
                   </span>
                 </div>
@@ -206,7 +206,7 @@ export default function CreateQuotationModal({ isOpen, onClose }) {
                   <button
                     type="button"
                     onClick={handleGoToSelectedBoq}
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 py-2.5 px-4 text-xs font-black shadow-xs transition cursor-pointer"
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 py-2.5 px-4 text-xs font-semibold shadow-xs transition cursor-pointer"
                   >
                     <span>เปิด BOQ เพื่อแปลงเป็น QT</span>
                     <ArrowRight className="h-4 w-4" />
@@ -215,7 +215,7 @@ export default function CreateQuotationModal({ isOpen, onClose }) {
                   <button
                     type="button"
                     onClick={handleCreateProjectQuotation}
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 py-2.5 px-4 text-xs font-black shadow-xs transition cursor-pointer"
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 py-2.5 px-4 text-xs font-semibold shadow-xs transition cursor-pointer"
                   >
                     <Plus className="h-4 w-4" />
                     <span>สร้างใบเสนอราคางานโครงการ</span>
@@ -225,7 +225,6 @@ export default function CreateQuotationModal({ isOpen, onClose }) {
             </div>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

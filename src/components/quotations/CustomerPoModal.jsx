@@ -1,10 +1,13 @@
+import { toast } from '../../lib/toast'
 import { useState, useEffect, useMemo } from 'react'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { uploadQuotationFile, openFile } from '../../lib/files'
-import { ensureSalesInvoiceForQuotation } from '../../lib/salesBilling'
 import { isQuotationDirectApproval, resolveCustomerApprovalRef } from '../../lib/salesFlowUtils'
 import { buildIssuableStockLines, executeQuotationDirectStockIssue } from '../../lib/quotationStockCheck'
+import { useAuth } from '../../context/AuthContext'
+import { can } from '../../lib/permissions'
 import { X, Check, Upload, FileText, FileCheck2, PackageCheck } from 'lucide-react'
+import Modal from '../common/Modal'
 
 export default function CustomerPoModal({
   quotation,
@@ -13,7 +16,6 @@ export default function CustomerPoModal({
   alreadyIssuedQtyByItemId: alreadyIssuedProp = null,
   onClose,
   onSuccess,
-  defaultAutoCreateAr = true,
 }) {
   if (!quotation) return null
 
@@ -30,8 +32,10 @@ export default function CustomerPoModal({
   )
   const [customerSignerName, setCustomerSignerName] = useState(quotation.customer_signer_name || '')
   const [customerPoFileUrl, setCustomerPoFileUrl] = useState(quotation.customer_po_file_url || '')
-  const [autoCreateInvoice, setAutoCreateInvoice] = useState(defaultAutoCreateAr)
-  const [autoDeductStock, setAutoDeductStock] = useState(true)
+  // confirm_stock_issue ตรวจ role ในฐานข้อมูล (migration 071) จึงเสนอตัดสต็อกเฉพาะ role ที่เบิกได้
+  const { profile } = useAuth()
+  const userCanIssueStock = can(profile?.role, 'stock_issue')
+  const [autoDeductStock, setAutoDeductStock] = useState(userCanIssueStock)
   const [busy, setBusy] = useState(false)
   const [uploading, setUploading] = useState(false)
 
@@ -45,7 +49,7 @@ export default function CustomerPoModal({
     if (!itemsProp || !inventoryItemsProp) {
       Promise.all([
         supabase.from('quotation_items').select('*').eq('quotation_id', quotation.id),
-        supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost'),
+        fetchAll(() => supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost')),
       ]).then(([qiRes, invRes]) => {
         if (!active) return
         if (qiRes.data) setItems(qiRes.data)
@@ -91,7 +95,7 @@ export default function CustomerPoModal({
       }
       setCustomerPoFileUrl(url)
     } catch {
-      alert('อัปโหลดไฟล์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง')
+      toast('อัปโหลดไฟล์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง')
     } finally {
       setUploading(false)
     }
@@ -100,7 +104,7 @@ export default function CustomerPoModal({
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (!resolvedRefNo) {
-      alert('กรุณาระบุเลขที่ใบสั่งซื้อของลูกค้า (หรือสลับเป็นอ้างอิงเลขที่ใบเสนอราคา)')
+      toast('กรุณาระบุเลขที่ใบสั่งซื้อของลูกค้า (หรือสลับเป็นอ้างอิงเลขที่ใบเสนอราคา)')
       return
     }
 
@@ -119,25 +123,10 @@ export default function CustomerPoModal({
       if (error) throw error
 
       const updatedQt = { ...quotation, ...payload }
-      let invoiceMsg = ''
-      if (autoCreateInvoice) {
-        try {
-          const { invoice, created } = await ensureSalesInvoiceForQuotation({
-            quotation: updatedQt,
-            issueDate: customerPoDate || new Date().toISOString().split('T')[0],
-            customerPoNo: resolvedRefNo,
-          })
-          invoiceMsg = created
-            ? `\n• ออกใบแจ้งหนี้ AR เลขที่ ${invoice.invoice_no} + ตั้งลูกหนี้ / ภาษีขายอัตโนมัติแล้ว`
-            : `\n• เชื่อมต่อใบแจ้งหนี้ AR เดิมเลขที่ ${invoice.invoice_no} แล้ว`
-        } catch (invErr) {
-          console.warn('Auto create AR invoice warning:', invErr)
-          invoiceMsg = '\n• หมายเหตุ: สามารถกดออกใบแจ้งหนี้ AR เพิ่มเติมในขั้นที่ 5 ได้'
-        }
-      }
+      // BLs are created per installment from the quotation page, never on approval
 
       let stockMsg = ''
-      if (autoDeductStock && issuableLines.length > 0) {
+      if (userCanIssueStock && autoDeductStock && issuableLines.length > 0) {
         try {
           const stockRes = await executeQuotationDirectStockIssue({
             quotation: updatedQt,
@@ -154,18 +143,17 @@ export default function CustomerPoModal({
         }
       }
 
-      if (onSuccess) await onSuccess(updatedQt, `${invoiceMsg}${stockMsg}`)
+      if (onSuccess) await onSuccess(updatedQt, stockMsg)
       onClose()
     } catch (err) {
-      alert('บันทึกไม่สำเร็จ: ' + err.message)
+      toast('บันทึกไม่สำเร็จ: ' + err.message)
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-steel-200 dark:border-slate-700 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <Modal onClose={onClose} size="sm" className="overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-steel-200 dark:border-slate-800 bg-slate-900 px-5 py-4 text-white">
           <div className="flex items-center gap-2.5">
@@ -178,7 +166,7 @@ export default function CustomerPoModal({
               </span>
               <h3 className="text-sm font-bold text-white flex items-center gap-2 flex-wrap">
                 <span>บันทึกการอนุมัติ / เซ็นใบเสนอราคา</span>
-                <span className="rounded bg-emerald-200 px-2 py-0.5 text-[11px] font-black text-emerald-950 font-mono">
+                <span className="text-[11px] font-semibold text-emerald-950 font-mono">
                   {quotation.quotation_no}
                 </span>
               </h3>
@@ -315,7 +303,7 @@ export default function CustomerPoModal({
               </label>
               {customerPoFileUrl ? (
                 customerPoFileUrl.includes('example.com') ? (
-                  <span className="inline-flex items-center gap-1 text-xs text-emerald-800 font-semibold bg-emerald-100/70 px-2.5 py-1 rounded-lg">
+                  <span className="inline-flex items-center gap-1 text-xs text-emerald-800 font-semibold bg-emerald-100/70 px-2.5 py-0.5 rounded-md">
                     <FileText className="h-3.5 w-3.5 text-emerald-600" />
                     <span>ไฟล์ตัวอย่างจำลองในระบบ</span>
                   </span>
@@ -323,7 +311,7 @@ export default function CustomerPoModal({
                   <button
                     type="button"
                     onClick={() => openFile(customerPoFileUrl)}
-                    className="inline-flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400 hover:underline font-bold truncate max-w-[200px] cursor-pointer"
+                    className="inline-flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400 hover:underline font-semibold truncate max-w-[200px] cursor-pointer"
                   >
                     <FileText className="h-3.5 w-3.5" />
                     <span>ดูไฟล์ที่แนบไว้</span>
@@ -335,24 +323,8 @@ export default function CustomerPoModal({
             </div>
           </div>
 
-          {/* ตัวเลือกสร้าง AR Invoice อัตโนมัติ */}
-          <label className="flex items-start gap-2 rounded-xl border border-sky-200 dark:border-sky-900 bg-sky-50/70 dark:bg-sky-950/30 p-3 text-xs text-sky-900 dark:text-sky-200 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={autoCreateInvoice}
-              onChange={(e) => setAutoCreateInvoice(e.target.checked)}
-              className="mt-0.5 rounded border-steel-300 text-emerald-700"
-            />
-            <div>
-              <div className="font-bold">ออกใบแจ้งหนี้ลูกหนี้ (AR) &amp; ลงภาษีขาย ภ.พ.30 อัตโนมัติทันที</div>
-              <div className="text-[11px] text-sky-700 dark:text-sky-300">
-                สร้างเอกสาร INV ตั้งลูกหนี้ AR Aging, ลงสมุดรายวัน (JV) และภาษีขายตามเงื่อนไข VAT ให้อัตโนมัติ
-              </div>
-            </div>
-          </label>
-
           {/* ตัวเลือกเบิกจ่ายตัดสต็อกในสโตร์ทันที (Auto Stock-Out) */}
-          {issuableLines.length > 0 && (
+          {userCanIssueStock && issuableLines.length > 0 && (
             <label className="flex items-start gap-2 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/40 p-3 text-xs text-emerald-950 dark:text-emerald-200 cursor-pointer">
               <input
                 type="checkbox"
@@ -378,21 +350,20 @@ export default function CustomerPoModal({
               type="button"
               onClick={onClose}
               disabled={busy}
-              className="rounded-xl border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-xs font-semibold text-steel-700 dark:text-slate-200 hover:bg-steel-50 dark:hover:bg-slate-700 transition cursor-pointer"
+              className="rounded-lg border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-xs font-semibold text-steel-700 dark:text-slate-200 hover:bg-steel-50 dark:hover:bg-slate-700 transition cursor-pointer"
             >
               ยกเลิก
             </button>
             <button
               type="submit"
               disabled={busy || uploading}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 px-4 py-2 text-xs font-bold text-white shadow-xs transition cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 text-xs font-semibold text-white shadow-xs transition cursor-pointer disabled:opacity-50"
             >
               <Check className="h-3.5 w-3.5" />
               <span>{busy ? 'กำลังบันทึก...' : 'บันทึกการอนุมัติใบเสนอราคา'}</span>
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }

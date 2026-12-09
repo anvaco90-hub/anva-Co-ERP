@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import {
@@ -10,14 +10,19 @@ import {
   ensureContactIdForEntity,
 } from '../../lib/contactsSync'
 import { formatBaht, formatThaiDate, calculateAging, exportToCSV } from '../../lib/accounting'
+import { isCancelledStatus } from '../../lib/projectFinancials'
 import {
   Users, Calendar, Filter, Search, Download, Plus, RefreshCw, FileText,
   AlertCircle, CheckCircle2, ChevronRight, Check, X, Building2, Eye, Printer, ExternalLink, Receipt
 } from 'lucide-react'
 import CreditNoteModal from '../../components/accounting/CreditNoteModal'
 import SearchableSelect from '../../components/SearchableSelect'
+import { useAuth } from '../../context/AuthContext'
+import { requireWrite } from '../../lib/permissions'
+import Modal from '../../components/common/Modal'
 
 export default function ArAgingPage() {
+  const { profile } = useAuth()
   const outletCtx = useOutletContext() || {}
   const [localDateFilter, setLocalDateFilter] = useState(createDefaultAccountingDateFilter)
   const dateFilter = outletCtx.dateFilter || localDateFilter
@@ -42,7 +47,7 @@ export default function ArAgingPage() {
   const [showOpeningModal, setShowOpeningModal] = useState(false)
   const [showInvoiceModal, setShowInvoiceModal] = useState(false)
   const [showCreditNoteModal, setShowCreditNoteModal] = useState(false)
-  const [targetCnInvoice, setTargetCnInvoice] = useState(null)
+  const [targetCnReceipt, setTargetCnReceipt] = useState(null)
   const [toastMsg, setToastMsg] = useState({ text: '', type: '' })
   const [selectedArDetail, setSelectedArDetail] = useState(null)
 
@@ -50,11 +55,11 @@ export default function ArAgingPage() {
     setLoading(true)
     try {
       const [invRes, custRes, prjRes] = await Promise.all([
-        supabase
+        fetchAll(() => supabase
           .from('sales_invoices')
           .select('*, projects(id, project_code, project_name)')
           .order('issue_date', { ascending: false })
-          .order('created_at', { ascending: false }),
+          .order('created_at', { ascending: false })),
         fetchUnifiedCustomers().catch(() => []),
         supabase
           .from('projects')
@@ -65,32 +70,57 @@ export default function ArAgingPage() {
           .select('id, cn_no, invoice_id, quotation_id, total_amount, subtotal, vat_amount, issue_date, reason, mode, return_scope, refund_method')
           .then((res) => (res.error ? [] : res.data || []))
           .catch(() => []),
-      ]).then(async ([rawInvRes, unifiedCusts, rawPrjRes, cnList]) => {
+        supabase
+          .from('tax_receipts')
+          .select('*')
+          .neq('status', 'ยกเลิก')
+          .then((res) => (res.error ? [] : res.data || [])),
+      ]).then(async ([rawInvRes, unifiedCusts, rawPrjRes, cnList, invList]) => {
+        // CN is issued only from an active INV (spec 6.5); one active INV per BL
+        const activeInvByBilling = new Map((invList || []).map((r) => [r.billing_id, r]))
         const custList = unifiedCusts || []
         const custMap = buildEntityLookupMap(custList)
         const cnMap = new Map()
         ;(cnList || []).forEach((cn) => {
-          if (cn.invoice_id && !cnMap.has(cn.invoice_id)) {
+          if (cn.invoice_id && !cnMap.has(cn.invoice_id) && !isCancelledStatus(cn.status)) {
             cnMap.set(cn.invoice_id, cn)
           }
         })
 
-        // ดึงรายการสินค้าที่ขายจาก quotation_items สำหรับทุกใบแจ้งหนี้ที่อ้างอิงใบเสนอราคา
-        const qtIds = [...new Set((rawInvRes?.data || []).map((inv) => inv.quotation_id).filter(Boolean))]
+        // ดึงรายการสินค้าที่ขายจาก quotation_items และ sales_invoice_items สำหรับใบแจ้งหนี้ที่ไม่ได้ผูก QT
+        const rawInvs = rawInvRes?.data || []
+        const qtIds = [...new Set(rawInvs.map((inv) => inv.quotation_id).filter(Boolean))]
+        const noQtInvIds = [...new Set(rawInvs.filter((inv) => !inv.quotation_id).map((inv) => inv.id).filter(Boolean))]
         const itemsByQtId = new Map()
-        if (qtIds.length > 0) {
-          const { data: qtItems } = await supabase
-            .from('quotation_items')
-            .select('id, quotation_id, item_name, description, quantity, unit, unit_price, total_amount')
-            .in('quotation_id', qtIds)
-            .order('id', { ascending: true })
-          ;(qtItems || []).forEach((it) => {
-            if (!itemsByQtId.has(it.quotation_id)) itemsByQtId.set(it.quotation_id, [])
-            itemsByQtId.get(it.quotation_id).push(it)
-          })
-        }
+        const itemsByBlId = new Map()
+        const [qtItemsRes, blItemsRes] = await Promise.all([
+          qtIds.length > 0
+            ? supabase
+                .from('quotation_items')
+                .select('id, quotation_id, item_name, description, quantity, unit, unit_price, total_amount')
+                .in('quotation_id', qtIds)
+                .order('id', { ascending: true })
+            : Promise.resolve({ data: [] }),
+          noQtInvIds.length > 0
+            ? supabase
+                .from('sales_invoice_items')
+                .select('id, billing_id, item_name, description, quantity, unit, unit_price, total_amount')
+                .in('billing_id', noQtInvIds)
+                .order('seq', { ascending: true })
+                .then((r) => (r.error ? { data: [] } : r))
+                .catch(() => ({ data: [] }))
+            : Promise.resolve({ data: [] }),
+        ])
+        ;(qtItemsRes?.data || []).forEach((it) => {
+          if (!itemsByQtId.has(it.quotation_id)) itemsByQtId.set(it.quotation_id, [])
+          itemsByQtId.get(it.quotation_id).push(it)
+        })
+        ;(blItemsRes?.data || []).forEach((it) => {
+          if (!itemsByBlId.has(it.billing_id)) itemsByBlId.set(it.billing_id, [])
+          itemsByBlId.get(it.billing_id).push(it)
+        })
 
-        const enriched = (rawInvRes?.data || []).map((inv) => {
+        const enriched = rawInvs.map((inv) => {
           const matched =
             custMap.get(inv.customer_id) ||
             custMap.get(inv.contact_id) ||
@@ -107,7 +137,8 @@ export default function ArAgingPage() {
             customers: matched
               ? { ...matched, company_name: matched.name }
               : inv.customers || null,
-            items: itemsByQtId.get(inv.quotation_id) || [],
+            items: itemsByQtId.get(inv.quotation_id) || itemsByBlId.get(inv.id) || [],
+            activeInv: activeInvByBilling.get(inv.id) || null,
             hasCn,
             cnNo: matchedCn?.cn_no || (noteMatch ? noteMatch[1] : null),
             cnAmount: matchedCn ? Number(matchedCn.total_amount || 0) : 0,
@@ -205,6 +236,7 @@ export default function ArAgingPage() {
           quotation_id: inv.quotation_id || null,
           items: inv.items || [],
           is_opening_balance: inv.is_opening_balance,
+          activeInv: inv.activeInv || null,
           hasCn: Boolean(inv.hasCn),
           cnNo: inv.cnNo || null,
           cnAmount: Number(inv.cnAmount || 0),
@@ -299,29 +331,17 @@ export default function ArAgingPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-          <button
-            type="button"
-            onClick={() => setShowInvoiceModal(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-sky-700 text-white rounded-xl text-xs font-semibold hover:bg-sky-800 shadow-2xs transition whitespace-nowrap cursor-pointer"
+          <Link
+            to="/sales/billing/new"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-sky-700 text-white rounded-xl text-xs font-semibold hover:bg-sky-800 shadow-2xs transition whitespace-nowrap"
           >
             <Plus className="h-3.5 w-3.5" />
-            <span>ออกใบแจ้งหนี้ใหม่</span>
-          </button>
+            <span>ออกใบแจ้งหนี้ใหม่ (แยกรายการ)</span>
+          </Link>
           <button
             type="button"
-            onClick={() => {
-              setTargetCnInvoice(null)
-              setShowCreditNoteModal(true)
-            }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-rose-300 text-rose-700 rounded-xl text-xs font-semibold hover:bg-rose-50 hover:border-rose-400 transition whitespace-nowrap cursor-pointer"
-          >
-            <Receipt className="h-3.5 w-3.5" />
-            <span>ออกใบลดหนี้ (CN)</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowOpeningModal(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-slate-300 text-slate-700 rounded-xl text-xs font-semibold hover:bg-slate-50 hover:border-slate-400 transition whitespace-nowrap cursor-pointer"
+            onClick={() => requireWrite(profile?.role, 'accounting') && setShowOpeningModal(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-slate-300 text-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-50 hover:border-slate-400 transition whitespace-nowrap cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5 text-purple-600" />
             <span>ยอดยกมา (Opening Balance)</span>
@@ -329,7 +349,7 @@ export default function ArAgingPage() {
           <button
             type="button"
             onClick={handleExportCSV}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-emerald-300 text-emerald-700 rounded-xl text-xs font-semibold hover:bg-emerald-50 hover:border-emerald-400 transition whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-emerald-300 text-emerald-700 rounded-lg text-xs font-semibold hover:bg-emerald-50 hover:border-emerald-400 transition whitespace-nowrap cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
             <span>Export Excel</span>
@@ -468,7 +488,7 @@ export default function ArAgingPage() {
               onClick={() => setInvoiceViewMode('outstanding')}
               className={`px-3 py-1 rounded-full text-xs font-medium border transition cursor-pointer whitespace-nowrap ${
                 invoiceViewMode === 'outstanding'
-                  ? 'bg-sky-700 text-white border-sky-800 font-semibold'
+                  ? 'bg-[var(--primary)] text-white border-[var(--primary)] font-semibold'
                   : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:border-sky-400 hover:text-sky-700'
               }`}
             >
@@ -479,7 +499,7 @@ export default function ArAgingPage() {
               onClick={() => setInvoiceViewMode('paid')}
               className={`px-3 py-1 rounded-full text-xs font-medium border transition cursor-pointer whitespace-nowrap ${
                 invoiceViewMode === 'paid'
-                  ? 'bg-emerald-600 text-white border-emerald-700 font-semibold'
+                  ? 'bg-[var(--primary)] text-white border-[var(--primary)] font-semibold'
                   : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:border-emerald-400 hover:text-emerald-700'
               }`}
             >
@@ -490,7 +510,7 @@ export default function ArAgingPage() {
               onClick={() => setInvoiceViewMode('all')}
               className={`px-3 py-1 rounded-full text-xs font-medium border transition cursor-pointer whitespace-nowrap ${
                 invoiceViewMode === 'all'
-                  ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900 dark:border-slate-100 font-semibold'
+                  ? 'bg-[var(--primary)] dark:bg-slate-100 text-white dark:text-slate-900 border-[var(--primary)] dark:border-slate-100 font-semibold'
                   : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:border-slate-400 hover:bg-slate-50'
               }`}
             >
@@ -510,7 +530,7 @@ export default function ArAgingPage() {
               onClick={() => setCnFilter('all')}
               className={`px-3 py-1 rounded-full text-xs font-medium border transition cursor-pointer whitespace-nowrap ${
                 cnFilter === 'all'
-                  ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900 dark:border-slate-100 font-semibold'
+                  ? 'bg-[var(--primary)] dark:bg-slate-100 text-white dark:text-slate-900 border-[var(--primary)] dark:border-slate-100 font-semibold'
                   : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:border-slate-400 hover:bg-slate-50'
               }`}
             >
@@ -521,7 +541,7 @@ export default function ArAgingPage() {
               onClick={() => setCnFilter('no_cn')}
               className={`px-3 py-1 rounded-full text-xs font-medium border transition cursor-pointer whitespace-nowrap ${
                 cnFilter === 'no_cn'
-                  ? 'bg-emerald-600 text-white border-emerald-700 font-semibold'
+                  ? 'bg-[var(--primary)] text-white border-[var(--primary)] font-semibold'
                   : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:border-emerald-400 hover:text-emerald-700'
               }`}
             >
@@ -546,7 +566,7 @@ export default function ArAgingPage() {
       <div className="rounded-xl border border-steel-200 bg-white shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="table-auto w-full text-left text-xs text-steel-600">
-            <thead className="bg-steel-50/80 text-steel-700 border-b border-steel-200 font-bold text-[11px]">
+            <thead className="erp-thead">
               <tr>
                 <th className="px-3.5 py-2.5 whitespace-nowrap">เลขที่เอกสาร</th>
                 <th className="px-3 py-2.5 whitespace-nowrap">วันที่เอกสาร</th>
@@ -565,13 +585,13 @@ export default function ArAgingPage() {
             <tbody className="divide-y divide-steel-100">
               {loading ? (
                 <tr>
-                  <td colSpan="12" className="text-center py-12 text-steel-400">
+                  <td colSpan="12" className="erp-empty">
                     กำลังโหลดข้อมูลลูกหนี้คงค้าง...
                   </td>
                 </tr>
               ) : agingRows.length === 0 ? (
                 <tr>
-                  <td colSpan="12" className="text-center py-12 text-steel-400">
+                  <td colSpan="12" className="erp-empty">
                     ไม่พบรายการลูกหนี้คงค้าง ณ วันที่เลือก
                   </td>
                 </tr>
@@ -595,17 +615,17 @@ export default function ArAgingPage() {
                           </span>
                         )}
                         {row.hasCn && (
-                          <span className="inline-block text-[9px] bg-rose-50 text-rose-700 border border-rose-200 px-1.5 py-0.2 rounded-full font-bold">
+                          <span className="inline-block text-[9px] bg-rose-50 text-rose-700 border border-rose-200 px-1.5 py-0.2 rounded-md font-bold">
                             ออก CN แล้ว{row.cnNo ? ` (${row.cnNo})` : ''}
                           </span>
                         )}
                         {row.status === 'เก็บเงินแล้ว' && (
-                          <span className="inline-block text-[9px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.2 rounded-full font-bold">
+                          <span className="inline-block text-[9px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.2 rounded-md font-bold">
                             เก็บเงินแล้ว
                           </span>
                         )}
                         {row.status === 'ยกเลิก' && (
-                          <span className="inline-block text-[9px] bg-slate-100 text-slate-600 border border-slate-200 px-1.5 py-0.2 rounded-full font-bold">
+                          <span className="inline-block text-[9px] bg-slate-100 text-slate-600 border border-slate-200 px-1.5 py-0.2 rounded-md font-bold">
                             ยกเลิก
                           </span>
                         )}
@@ -671,15 +691,16 @@ export default function ArAgingPage() {
                         >
                           <Eye className="w-4 h-4" />
                         </button>
-                        {!row.hasCn && (
+                        {row.activeInv && (
                           <button
                             type="button"
                             onClick={() => {
-                              setTargetCnInvoice(row)
+                              if (!requireWrite(profile?.role, 'sales_docs')) return
+                              setTargetCnReceipt(row.activeInv)
                               setShowCreditNoteModal(true)
                             }}
                             className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg border border-rose-200 transition cursor-pointer"
-                            title="ออกใบลดหนี้ / ใบกำกับภาษี (ทำได้เพียง 1 ครั้ง)"
+                            title={`ออกใบลดหนี้จากใบกำกับภาษี ${row.activeInv.receipt_no}`}
                           >
                             <Receipt className="w-3.5 h-3.5" />
                             <span>ใบลดหนี้</span>
@@ -730,10 +751,11 @@ export default function ArAgingPage() {
           row={selectedArDetail}
           onClose={() => setSelectedArDetail(null)}
           onOpenCreditNote={
-            selectedArDetail.hasCn
+            !selectedArDetail.activeInv
               ? null
               : () => {
-                  setTargetCnInvoice(selectedArDetail)
+                  if (!requireWrite(profile?.role, 'sales_docs')) return
+                  setTargetCnReceipt(selectedArDetail.activeInv)
                   setShowCreditNoteModal(true)
                   setSelectedArDetail(null)
                 }
@@ -747,19 +769,18 @@ export default function ArAgingPage() {
           isOpen={showCreditNoteModal}
           onClose={() => {
             setShowCreditNoteModal(false)
-            setTargetCnInvoice(null)
+            setTargetCnReceipt(null)
           }}
           onSuccess={(res) => {
             setShowCreditNoteModal(false)
-            setTargetCnInvoice(null)
+            setTargetCnReceipt(null)
             loadData()
             setToastMsg({
               text: `ออกใบลดหนี้ ${res?.creditNoteNo || ''} และปรับปรุงบัญชี / ภาษีขาย เรียบร้อยแล้ว`,
               type: 'success',
             })
           }}
-          targetInvoice={targetCnInvoice}
-          invoicesList={invoices}
+          taxReceipt={targetCnReceipt}
         />
       )}
 
@@ -840,6 +861,7 @@ function ArOpeningBalanceModal({ isOpen, onClose, onSuccess, customers = [] }) {
         paid_amount: 0,
         vat_amount: 0,
         is_opening_balance: true,
+        is_legacy: true,
         status: 'รอเก็บเงิน',
         notes: notes.trim(),
       })
@@ -855,8 +877,7 @@ function ArOpeningBalanceModal({ isOpen, onClose, onSuccess, customers = [] }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-steel-200 animate-in fade-in zoom-in duration-150">
+    <Modal size="sm" className="p-6 zoom-in">
         <div className="flex items-center justify-between border-b border-steel-200 pb-3">
           <div className="flex items-center gap-2">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-100 text-purple-800 font-bold">
@@ -966,14 +987,13 @@ function ArOpeningBalanceModal({ isOpen, onClose, onSuccess, customers = [] }) {
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2 bg-purple-700 text-white rounded-lg hover:bg-purple-800 font-bold shadow flex items-center gap-1.5 disabled:opacity-50"
+              className="px-5 py-2 bg-[var(--primary)] text-white rounded-lg hover:bg-[var(--primary-hover)] font-semibold shadow flex items-center gap-1.5 disabled:opacity-50"
             >
               {saving ? 'กำลังบันทึก...' : ' บันทึกยอดยกมา'}
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }
 
@@ -1041,6 +1061,7 @@ function ArCreateInvoiceModal({ isOpen, onClose, onSuccess, customers = [], proj
         remaining_amount: totalAmount,
         paid_amount: 0,
         is_opening_balance: false,
+        is_legacy: true,
         status: 'รอเก็บเงิน',
         notes: notes.trim(),
       })
@@ -1056,8 +1077,7 @@ function ArCreateInvoiceModal({ isOpen, onClose, onSuccess, customers = [], proj
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-steel-200 animate-in fade-in zoom-in duration-150">
+    <Modal onClose={onClose} size="sm" className="p-6 zoom-in">
         <div className="flex items-center justify-between border-b border-steel-200 pb-3">
           <div className="flex items-center gap-2">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-100 text-sky-800 font-bold">
@@ -1219,14 +1239,13 @@ function ArCreateInvoiceModal({ isOpen, onClose, onSuccess, customers = [], proj
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2 bg-sky-700 text-white rounded-lg hover:bg-sky-800 font-bold shadow flex items-center gap-1.5 disabled:opacity-50"
+              className="px-5 py-2 bg-[var(--primary)] text-white rounded-lg hover:bg-[var(--primary-hover)] font-semibold shadow flex items-center gap-1.5 disabled:opacity-50"
             >
               {saving ? 'กำลังออกเอกสาร...' : ' ออกใบแจ้งหนี้'}
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }
 
@@ -1236,8 +1255,7 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
   const isOverdue = row.diffDays > 0
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-steel-200 dark:border-slate-800 w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <Modal onClose={onClose} size="md" className="overflow-hidden flex flex-col max-h-[90vh]">
         {/* Modal Header */}
         <div className="px-6 py-4 bg-gradient-to-r from-slate-900 to-sky-950 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -1253,7 +1271,7 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
                   {isOverdue ? `เกินกำหนด ${row.diffDays} วัน` : 'ปกติ (ยังไม่ถึงกำหนด)'}
                 </span>
                 {row.is_opening_balance && (
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/30 text-purple-300 border border-purple-400/40">
+                  <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-purple-500/30 text-purple-300 border border-purple-400/40">
                     ยอดยกมา
                   </span>
                 )}
@@ -1364,7 +1382,7 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
                   <Receipt className="w-3.5 h-3.5" />
                   <span>รายละเอียดใบลดหนี้ (Credit Note)</span>
                 </h4>
-                <span className="rounded-full bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-200 px-2.5 py-0.5 text-[11px] font-bold">
+                <span className="rounded-md bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-200 px-2.5 py-0.5 text-[11px] font-bold">
                   {row.cnNo || 'CN-RECORDED'}
                 </span>
               </div>
@@ -1406,7 +1424,7 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
               </h4>
               <div className="rounded-xl border border-steel-200 dark:border-slate-700 overflow-hidden">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-steel-50 dark:bg-slate-800 text-steel-700 dark:text-slate-300 font-bold border-b border-steel-200 dark:border-slate-700">
+                  <thead className="erp-thead">
                     <tr>
                       <th className="px-3 py-2 w-10 text-center">#</th>
                       <th className="px-3 py-2">รายการ</th>
@@ -1441,13 +1459,20 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
         </div>
 
         {/* Modal Footer */}
-        <div className="px-6 py-3 bg-steel-50 dark:bg-slate-800/80 border-t border-steel-200 dark:border-slate-700 flex items-center justify-between">
-          <div>
+        <div className="px-6 py-3 bg-steel-50 dark:bg-slate-800/80 border-t border-steel-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to={`/sales/billing/${row.id}`}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-sky-700 bg-white border border-sky-300 hover:bg-sky-50 rounded-lg shadow-2xs transition"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>เปิดหน้าเอกสารเต็ม</span>
+            </Link>
             {onOpenCreditNote && (
               <button
                 type="button"
                 onClick={onOpenCreditNote}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-rose-700 hover:bg-rose-800 rounded-lg shadow transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-rose-700 hover:bg-rose-800 rounded-lg shadow transition cursor-pointer"
               >
                 <Receipt className="w-3.5 h-3.5" />
                 <span>ออกใบลดหนี้ (Credit Note)</span>
@@ -1457,13 +1482,12 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-bold text-steel-700 bg-white border border-steel-300 rounded-lg hover:bg-steel-100 shadow-sm transition"
+            className="px-4 py-2 text-xs font-semibold text-steel-700 bg-white border border-steel-300 rounded-lg hover:bg-steel-100 shadow-sm transition"
           >
             ปิดหน้าต่าง
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }
 

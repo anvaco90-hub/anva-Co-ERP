@@ -183,3 +183,4 @@ export async function removeInternalCategoryDb(cat, client = supabase) {
   }
   return localUpdated
 }
+

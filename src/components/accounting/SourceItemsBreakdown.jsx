@@ -155,6 +155,34 @@ export default function SourceItemsBreakdown({
             return
           }
 
+          const { data: blItems } = await supabase
+            .from('sales_invoice_items')
+            .select('id, item_name, description, quantity, unit, unit_price, total_amount')
+            .eq('billing_id', resolvedInvId)
+            .order('seq', { ascending: true })
+            .then((r) => (r.error ? { data: [] } : r))
+            .catch(() => ({ data: [] }))
+
+          if (blItems && blItems.length > 0) {
+            if (!cancelled) {
+              setItems(
+                blItems.map((it) => {
+                  const qty = Number(it.quantity || 0)
+                  const price = Number(it.unit_price || 0)
+                  return {
+                    id: it.id,
+                    name: it.item_name || it.description || '-',
+                    qty,
+                    unit: it.unit || 'รายการ',
+                    unitPrice: price,
+                    total: Number(it.total_amount || qty * price),
+                  }
+                })
+              )
+            }
+            return
+          }
+
           if (inv && !cancelled) {
             setItems([
               {
@@ -243,7 +271,7 @@ export default function SourceItemsBreakdown({
       ) : (
         <div className="overflow-x-auto">
           <table className="table-auto w-full text-left text-xs">
-            <thead className="bg-slate-50/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
+            <thead className="erp-thead">
               <tr>
                 <th className="px-3 py-2 w-8 text-center">#</th>
                 <th className="px-3 py-2">รายการที่ซื้อ / เบิก / บริการ</th>
@@ -254,7 +282,7 @@ export default function SourceItemsBreakdown({
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {items.map((it, idx) => (
-                <tr key={it.id || idx} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                <tr key={it.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
                   <td className="px-3 py-2 text-center text-slate-400">{idx + 1}</td>
                   <td className="px-3 py-2 font-medium text-slate-800 dark:text-slate-200">{it.name}</td>
                   <td className="px-3 py-2 text-right font-sans tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
