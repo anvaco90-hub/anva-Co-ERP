@@ -51,3 +51,13 @@ test('a typed name reuses the vendor with the same name, otherwise creates it', 
     { vendorId: 'v-new', created: row }
   )
 })
+
+test('a duplicate vendor code is retried with a new code instead of failing the PO save', async () => {
+  const seen = []
+  const results = [{ data: null, error: { message: 'duplicate key value violates unique constraint "vendors_vendor_code_key"' } }, { data: { id: 'v-new' }, error: null }]
+  const client = { from: () => ({ insert: (payload) => { seen.push(payload.vendor_code); return { select: () => ({ single: async () => results.shift() }) } } }) }
+  const out = await resolveTypedVendor({ vendor_name: 'ร้านใหม่', vendor_code: 'VEND-1234' }, [], client)
+  assert.equal(out.vendorId, 'v-new')
+  assert.equal(seen.length, 2)
+  assert.notEqual(seen[0], seen[1])
+})

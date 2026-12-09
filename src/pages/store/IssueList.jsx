@@ -335,7 +335,7 @@ export default function IssueList() {
 
     const nowTime = today.getTime()
 
-    return unifiedRecords.filter((rec) => {
+    const filtered = unifiedRecords.filter((rec) => {
       // 1. Filter by Tab (kind / approval)
       if (activeTab === 'pending' && !(rec.kind === 'issue' && rec.approvalStatus === 'รออนุมัติ')) return false
       if (activeTab === 'issue' && rec.kind !== 'issue') return false

@@ -371,11 +371,16 @@ export async function resolveTypedVendor(payload, vendors = [], client = default
   const key = String(payload.vendor_name || '').trim().toLowerCase()
   const match = vendors.find((v) => String(v.vendor_name || '').trim().toLowerCase() === key)
   if (match) return { vendorId: await ensureLegacyVendorId(match, client) || match.id, created: null }
-  const { data, error } = await client.from('vendors').insert(payload).select().single()
-  if (error || !data) {
-    throw new Error(`เพิ่มผู้ขาย "${payload.vendor_name}" ไม่สำเร็จ: ${error?.message || 'ไม่ได้รับข้อมูลกลับ'}`)
+  let row = payload
+  let failure = null
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { data, error } = await client.from('vendors').insert(row).select().single()
+    if (!error && data) return { vendorId: data.id, created: data }
+    failure = error?.message || 'ไม่ได้รับข้อมูลกลับ'
+    if (!/duplicate|unique/i.test(failure)) break
+    row = { ...row, vendor_code: `VEND-${String(Math.floor(Math.random() * 1e6)).padStart(6, '0')}` }
   }
-  return { vendorId: data.id, created: data }
+  throw new Error(`เพิ่มผู้ขาย "${payload.vendor_name}" ไม่สำเร็จ: ${failure}`)
 }
 
 /**
