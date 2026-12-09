@@ -650,7 +650,10 @@ export default function Layout() {
           )
         })()}
 
-        <Outlet />
+        {/* key ตามโมดูล (ส่วนแรกของ path): fade เมื่อข้ามโมดูลเท่านั้น ภายในโมดูลไม่ remount state ของหน้า */}
+        <div key={location.pathname.split('/')[1] || 'home'} className="erp-page-enter">
+          <Outlet />
+        </div>
       </main>
     </div>
   )
