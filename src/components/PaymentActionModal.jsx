@@ -21,6 +21,7 @@ import { getRoleCodes, invalidateRoleCodes } from '../lib/accountRoles'
 
 import CreateTaxReceiptModal from './sales/CreateTaxReceiptModal'
 import { COMPANY_BANKS, CASH_SOURCES } from '../lib/companyAccounts'
+import Modal from './common/Modal'
 export { COMPANY_BANKS, CASH_SOURCES }
 
 function PaymentActionModalInner({
@@ -844,8 +845,7 @@ function PaymentActionModalInner({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white p-6 shadow-2xl border border-steel-200 animate-in fade-in zoom-in duration-150">
+    <Modal size="md" className="flex max-h-[92vh] flex-col overflow-hidden p-6 zoom-in">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-steel-200 pb-3">
           <div className="flex items-center gap-2.5">
@@ -927,7 +927,7 @@ function PaymentActionModalInner({
               {showItemsList && (
                 <div className="max-h-44 overflow-y-auto divide-y divide-sky-100 dark:divide-sky-900/40 bg-white dark:bg-slate-900">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 dark:bg-slate-800 text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase sticky top-0">
+                    <thead className="erp-thead sticky top-0">
                       <tr>
                         <th className="py-1.5 px-3">#</th>
                         <th className="py-1.5 px-2">ชื่อวัสดุ / รายการสั่งซื้อ</th>
@@ -943,7 +943,7 @@ function PaymentActionModalInner({
                         const priceNum = Number(it.unit_price ?? it.price ?? 0)
                         const totalLine = Number(it.total_amount) || (qtyNum * priceNum)
                         return (
-                          <tr key={it.id || idx} className="hover:bg-sky-50/30 dark:hover:bg-slate-800/40 transition">
+                          <tr key={it.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
                             <td className="py-2 px-3 text-slate-400 font-mono text-[11px]">{idx + 1}</td>
                             <td className="py-2 px-2 font-bold text-slate-900 dark:text-slate-100">
                               <div>{it.item_name}</div>
@@ -967,9 +967,9 @@ function PaymentActionModalInner({
               )}
               {showItemsList && orderedItems.length > ITEMS_PER_PAGE && (
                 <div className="flex items-center justify-between border-t border-sky-100 bg-white px-3 py-1.5 text-[11px] text-slate-600">
-                  <button type="button" disabled={itemsPage === 0} onClick={() => setItemsPage((p) => p - 1)} className="font-bold text-sky-800 disabled:opacity-30 cursor-pointer">‹ ก่อนหน้า</button>
+                  <button type="button" disabled={itemsPage === 0} onClick={() => setItemsPage((p) => p - 1)} className="font-semibold text-sky-800 disabled:opacity-30 cursor-pointer">‹ ก่อนหน้า</button>
                   <span>หน้า {itemsPage + 1}/{Math.ceil(orderedItems.length / ITEMS_PER_PAGE)}</span>
-                  <button type="button" disabled={(itemsPage + 1) * ITEMS_PER_PAGE >= orderedItems.length} onClick={() => setItemsPage((p) => p + 1)} className="font-bold text-sky-800 disabled:opacity-30 cursor-pointer">ถัดไป ›</button>
+                  <button type="button" disabled={(itemsPage + 1) * ITEMS_PER_PAGE >= orderedItems.length} onClick={() => setItemsPage((p) => p + 1)} className="font-semibold text-sky-800 disabled:opacity-30 cursor-pointer">ถัดไป ›</button>
                 </div>
               )}
             </div>
@@ -989,7 +989,7 @@ function PaymentActionModalInner({
                   รูปแบบการจ่ายเงิน (Payment Stage) *
                 </label>
                 {remainingAfter > 0.05 && numericPay > 0 && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-950">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-200/80 text-amber-950">
                     แบ่งจ่าย · จะเหลือค้าง {baht(remainingAfter)} บ.
                   </span>
                 )}
@@ -1005,7 +1005,7 @@ function PaymentActionModalInner({
                   }}
                   className={`p-2 rounded-lg text-center transition border cursor-pointer ${
                     paymentStage === 'deposit'
-                      ? 'bg-amber-600 text-white border-amber-700 shadow-sm font-bold'
+                      ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-sm font-semibold'
                       : 'bg-white text-steel-700 border-amber-200 hover:bg-amber-100/50'
                   }`}
                 >
@@ -1025,7 +1025,7 @@ function PaymentActionModalInner({
                   }}
                   className={`p-2 rounded-lg text-center transition border cursor-pointer ${
                     paymentStage === 'installment'
-                      ? 'bg-sky-700 text-white border-sky-800 shadow-sm font-bold'
+                      ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-sm font-semibold'
                       : 'bg-white text-steel-700 border-amber-200 hover:bg-amber-100/50'
                   }`}
                 >
@@ -1040,7 +1040,7 @@ function PaymentActionModalInner({
                   onClick={() => handleSelectStage(Number(alreadyPaid) > 0 ? 'remaining' : 'full')}
                   className={`p-2 rounded-lg text-center transition border cursor-pointer ${
                     paymentStage === 'full' || paymentStage === 'remaining'
-                      ? 'bg-emerald-700 text-white border-emerald-800 shadow-sm font-bold'
+                      ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-sm font-semibold'
                       : 'bg-white text-steel-700 border-amber-200 hover:bg-amber-100/50'
                   }`}
                 >
@@ -1063,9 +1063,9 @@ function PaymentActionModalInner({
                       <button
                         type="button"
                         onClick={() => setDepositInputMode('percent')}
-                        className={`px-2.5 py-1 rounded-md font-bold transition cursor-pointer ${
+                        className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
                           depositInputMode === 'percent'
-                            ? 'bg-amber-600 text-white shadow-2xs'
+                            ? 'bg-[var(--primary)] text-white shadow-2xs'
                             : 'text-amber-900 hover:bg-amber-100'
                         }`}
                       >
@@ -1074,9 +1074,9 @@ function PaymentActionModalInner({
                       <button
                         type="button"
                         onClick={() => setDepositInputMode('baht')}
-                        className={`px-2.5 py-1 rounded-md font-bold transition cursor-pointer ${
+                        className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
                           depositInputMode === 'baht'
-                            ? 'bg-amber-600 text-white shadow-2xs'
+                            ? 'bg-[var(--primary)] text-white shadow-2xs'
                             : 'text-amber-900 hover:bg-amber-100'
                         }`}
                       >
@@ -1111,9 +1111,9 @@ function PaymentActionModalInner({
                               key={p}
                               type="button"
                               onClick={() => handleQuickPercent(p)}
-                              className={`px-2.5 py-1 rounded-md text-[11px] font-bold border transition cursor-pointer ${
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
                                 Number(depositPercent) === p
-                                  ? 'bg-amber-700 text-white border-amber-800 shadow-2xs'
+                                  ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-2xs'
                                   : 'bg-white text-amber-900 border-amber-200 hover:bg-amber-100'
                               }`}
                             >
@@ -1166,7 +1166,7 @@ function PaymentActionModalInner({
                       <DollarSign className="h-4 w-4 text-sky-700" />
                       <span>สรุปยอดชำระ & วงเงินทางบัญชี</span>
                     </div>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 font-bold border border-sky-300">
+                    <span className="text-[10px] px-2 py-0.5 rounded-md bg-sky-100 text-sky-800 font-bold border border-sky-300">
                       {remainingAfter <= 0.05 ? 'จ่ายเต็มจำนวน / ปิดยอด' : 'แบ่งจ่ายตามงวด'}
                     </span>
                   </div>
@@ -1206,7 +1206,7 @@ function PaymentActionModalInner({
                   <button
                     type="button"
                     onClick={() => setIsEditingVendorBank(!isEditingVendorBank)}
-                    className="text-[10px] font-bold text-sky-700 hover:text-sky-900 underline cursor-pointer"
+                    className="text-[10px] font-semibold text-sky-700 hover:text-sky-900 underline cursor-pointer"
                   >
                     {isEditingVendorBank ? 'บันทึก/ซ่อนฟอร์ม' : 'แก้ไขข้อมูลบัญชีคู่ค้า'}
                   </button>
@@ -1300,7 +1300,7 @@ function PaymentActionModalInner({
                   onClick={() => setPaymentMethod(m.id)}
                   className={`p-2.5 rounded-lg text-left transition border cursor-pointer ${
                     paymentMethod === m.id
-                      ? 'bg-sky-700 text-white border-sky-800 shadow-sm'
+                      ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-sm'
                       : 'bg-white text-steel-700 border-steel-200 hover:bg-steel-50'
                   }`}
                 >
@@ -1388,7 +1388,7 @@ function PaymentActionModalInner({
                       <button
                         type="button"
                         onClick={() => setPayAmount(String(outstanding))}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px] transition cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-[10px] transition cursor-pointer"
                       >
                         <span>ปรับเป็นยอด {baht(outstanding)} บาท พอดี</span>
                       </button>
@@ -1451,7 +1451,7 @@ function PaymentActionModalInner({
                     <button
                       type="button"
                       onClick={() => setAttachedFile(null)}
-                      className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                      className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
                       title="ลบไฟล์แนบ"
                     >
                       <X className="h-4 w-4" />
@@ -1585,7 +1585,7 @@ function PaymentActionModalInner({
                       <button
                         type="button"
                         onClick={() => setPayAmount(String(outstanding))}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px] transition cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-[10px] transition cursor-pointer"
                       >
                         <span>ปรับเป็นยอด {baht(outstanding)} บาท พอดี</span>
                       </button>
@@ -1628,7 +1628,7 @@ function PaymentActionModalInner({
                     <button
                       type="button"
                       onClick={() => setAttachedFile(null)}
-                      className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                      className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
                       title="ลบไฟล์แนบ"
                     >
                       <X className="h-4 w-4" />
@@ -1730,7 +1730,7 @@ function PaymentActionModalInner({
                       <button
                         type="button"
                         onClick={() => setPayAmount(String(outstanding))}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px] transition cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-[10px] transition cursor-pointer"
                       >
                         <span>ปรับเป็นยอด {baht(outstanding)} บาท พอดี</span>
                       </button>
@@ -1773,7 +1773,7 @@ function PaymentActionModalInner({
                     <button
                       type="button"
                       onClick={() => setAttachedFile(null)}
-                      className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                      className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
                       title="ลบไฟล์แนบ"
                     >
                       <X className="h-4 w-4" />
@@ -1898,7 +1898,7 @@ function PaymentActionModalInner({
               <button
                 type="button"
                 onClick={() => setPayAmount(String(outstanding))}
-                className="shrink-0 px-2.5 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white font-bold text-[11px] transition cursor-pointer"
+                className="shrink-0 px-2.5 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white font-semibold text-[11px] transition cursor-pointer"
               >
                 ปรับยอดพอดี
               </button>
@@ -1919,10 +1919,10 @@ function PaymentActionModalInner({
             <button
               type="submit"
               disabled={saving || isAlreadyFullyPaid || isOverpaid || numericPay <= 0}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-5 py-2 font-bold text-white shadow transition ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-5 py-2 font-semibold text-white shadow transition ${
                 isAlreadyFullyPaid || isOverpaid || numericPay <= 0
                   ? 'bg-steel-400 cursor-not-allowed opacity-60'
-                  : 'bg-sky-700 hover:bg-sky-800'
+                  : 'bg-[var(--primary)] hover:bg-[var(--primary-hover)]'
               }`}
             >
               <span>{isAlreadyFullyPaid ? '' : type === 'receive' ? '' : ''}</span>
@@ -1938,8 +1938,7 @@ function PaymentActionModalInner({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }
 

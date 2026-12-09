@@ -202,7 +202,7 @@ export default function JobCostReportPage() {
             type="button"
             onClick={loadData}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 text-[#1E88E5] ${loading ? 'animate-spin' : ''}`} />
             <span>รีเฟรช</span>
@@ -210,7 +210,7 @@ export default function JobCostReportPage() {
           <button
             type="button"
             onClick={handleExport}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 text-xs font-semibold text-white shadow-2xs cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 text-xs font-semibold text-white shadow-2xs cursor-pointer"
           >
             <Download className="h-4 w-4" />
             <span>ส่งออก Excel</span>
@@ -286,7 +286,7 @@ export default function JobCostReportPage() {
           type="button"
           onClick={() => setViewTab('projects')}
           className={`rounded-lg px-4 py-1.5 font-semibold cursor-pointer ${
-            viewTab === 'projects' ? 'bg-[#1E88E5] text-white' : 'text-slate-600 hover:bg-slate-50'
+            viewTab === 'projects' ? 'bg-[var(--primary)] text-white' : 'text-slate-600 hover:bg-slate-50'
           }`}
         >
           สรุปต้นทุน-กำไรรายโครงการ ({projectRows.length})
@@ -295,7 +295,7 @@ export default function JobCostReportPage() {
           type="button"
           onClick={() => setViewTab('monthly')}
           className={`rounded-lg px-4 py-1.5 font-semibold cursor-pointer ${
-            viewTab === 'monthly' ? 'bg-[#1E88E5] text-white' : 'text-slate-600 hover:bg-slate-50'
+            viewTab === 'monthly' ? 'bg-[var(--primary)] text-white' : 'text-slate-600 hover:bg-slate-50'
           }`}
         >
           ตารางเปรียบเทียบรายเดือน (12 เดือน)
@@ -306,7 +306,7 @@ export default function JobCostReportPage() {
       {viewTab === 'projects' ? (
         <div className="overflow-x-auto rounded-2xl border border-slate-200/90 bg-white shadow-sm">
           <table className="w-full min-w-[980px] text-left text-xs border-collapse">
-            <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600 whitespace-nowrap">
+            <thead className="erp-thead whitespace-nowrap">
               <tr>
                 <th className="py-3 px-4">โครงการ</th>
                 <th className="py-3 px-3 text-right">รายได้ (INV)</th>
@@ -321,15 +321,15 @@ export default function JobCostReportPage() {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="py-10 text-center text-slate-400">กำลังประมวลผลรายงานต้นทุน...</td>
+                  <td colSpan={8} className="erp-empty">กำลังประมวลผลรายงานต้นทุน...</td>
                 </tr>
               ) : projectRows.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-10 text-center text-slate-400">ไม่มีข้อมูลต้นทุนหรือรายได้ในช่วงเวลาที่เลือก</td>
+                  <td colSpan={8} className="erp-empty">ไม่มีข้อมูลต้นทุนหรือรายได้ในช่วงเวลาที่เลือก</td>
                 </tr>
               ) : (
                 projectRows.map((r) => (
-                  <tr key={r.project_id} className="hover:bg-slate-50/70">
+                  <tr key={r.project_id} className="hover:bg-slate-50">
                     <td className="py-3 px-4">
                       <Link
                         to={`/projects/${r.project_id}`}
@@ -374,7 +374,7 @@ export default function JobCostReportPage() {
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-slate-200/90 bg-white shadow-sm">
           <table className="w-full min-w-[920px] text-left text-xs border-collapse">
-            <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600 whitespace-nowrap">
+            <thead className="erp-thead whitespace-nowrap">
               <tr>
                 <th className="py-3 px-4">เดือน (พ.ศ. {Number(selectedYear) + 543})</th>
                 <th className="py-3 px-3 text-right">รายได้ (INV)</th>
@@ -388,7 +388,7 @@ export default function JobCostReportPage() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {monthlyTrend.map((m) => (
-                <tr key={m.month} className="hover:bg-slate-50/70">
+                <tr key={m.month} className="hover:bg-slate-50">
                   <td className="py-2.5 px-4 font-semibold text-slate-800">{THAI_MONTHS_FULL[m.month - 1]}</td>
                   <td className="py-2.5 px-3 text-right tabular-nums font-semibold text-emerald-700">{baht(m.revenue)}</td>
                   <td className="py-2.5 px-3 text-right tabular-nums">{baht(m.poCost)}</td>

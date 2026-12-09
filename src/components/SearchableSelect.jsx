@@ -208,7 +208,7 @@ export default function SearchableSelect({
           disabled
             ? 'bg-steel-100 dark:bg-slate-800 cursor-not-allowed border-steel-200 dark:border-slate-700'
             : isOpen
-            ? 'border-sky-600 dark:border-sky-500 ring-2 ring-sky-100 dark:ring-sky-950'
+            ? 'border-emerald-500 dark:border-emerald-500 ring-2 ring-emerald-500/15'
             : error
             ? 'border-rose-400 bg-rose-50/20 dark:bg-rose-950/20'
             : 'border-steel-300 dark:border-slate-700 hover:border-steel-400 dark:hover:border-slate-600'
@@ -263,7 +263,7 @@ export default function SearchableSelect({
               {selectedOption ? (
                 <span className="flex items-center gap-1.5 min-w-0 pr-1">
                   {selectedOption.badge && (
-                    <span className="font-mono text-[10px] font-bold text-sky-800 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/70 border border-sky-200 dark:border-sky-800 px-1.5 py-0.2 rounded shrink-0">
+                    <span className="font-mono text-[10px] font-semibold text-sky-800 dark:text-sky-300 shrink-0">
                       {selectedOption.badge}
                     </span>
                   )}
@@ -280,7 +280,7 @@ export default function SearchableSelect({
                 </span>
               ) : value && allowCustom ? (
                 <span className="flex items-center gap-1.5 min-w-0 pr-1">
-                  <span className="font-mono text-[10px] font-bold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/70 border border-amber-200 dark:border-amber-800 px-1.5 py-0.2 rounded shrink-0">
+                  <span className="font-mono text-[10px] font-semibold text-amber-800 dark:text-amber-300 shrink-0">
                     พิมพ์เอง
                   </span>
                   <span className={`font-semibold text-steel-900 dark:text-slate-100 truncate ${size === 'sm' ? 'text-xs' : 'text-xs sm:text-sm'}`}>
@@ -302,7 +302,7 @@ export default function SearchableSelect({
             <button
               type="button"
               onClick={handleClear}
-              className="rounded p-1 text-steel-400 hover:bg-steel-100 dark:hover:bg-slate-800 hover:text-steel-700 dark:hover:text-slate-200 transition cursor-pointer"
+              className="rounded-lg p-1 text-steel-400 hover:bg-steel-100 dark:hover:bg-slate-800 hover:text-steel-700 dark:hover:text-slate-200 transition cursor-pointer"
               title="ล้างค่า"
             >
               <X className="h-3.5 w-3.5" />
@@ -317,9 +317,9 @@ export default function SearchableSelect({
                 if (!isOpen) setTimeout(() => inputRef.current?.focus(), 50)
               }
             }}
-            className="rounded p-1 text-steel-400 hover:text-steel-700 dark:hover:text-slate-200 transition cursor-pointer"
+            className="rounded-lg p-1 text-steel-400 hover:text-steel-700 dark:hover:text-slate-200 transition cursor-pointer"
           >
-            <ChevronDown className={`h-4 w-4 transition-transform duration-150 ${isOpen ? 'rotate-180 text-sky-600 dark:text-sky-400' : ''}`} />
+            <ChevronDown className={`h-4 w-4 transition-transform duration-150 ${isOpen ? 'rotate-180 text-emerald-600 dark:text-emerald-400' : ''}`} />
           </button>
         </div>
       </div>
@@ -363,7 +363,7 @@ export default function SearchableSelect({
                       setIsOpen(false)
                       setQuery('')
                     }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-800 hover:bg-sky-100 dark:hover:bg-sky-900/60 font-bold text-xs cursor-pointer shadow-xs transition"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-800 hover:bg-sky-100 dark:hover:bg-sky-900/60 font-semibold text-xs cursor-pointer shadow-xs transition"
                   >
                     <span>{emptyActionLabel}</span>
                   </button>
@@ -385,7 +385,7 @@ export default function SearchableSelect({
                   onMouseEnter={() => setHighlightedIndex(idx)}
                   className={`w-full text-left px-3 py-2 rounded-lg text-xs sm:text-sm transition flex items-center justify-between gap-2 cursor-pointer border-b border-slate-100 dark:border-slate-800/70 last:border-b-0 ${
                     isSelected
-                      ? 'bg-sky-50 dark:bg-sky-950/80 text-sky-900 dark:text-sky-200 font-bold border border-sky-200 dark:border-sky-800'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 font-semibold border border-emerald-200 dark:border-emerald-800'
                       : isHighlighted
                       ? 'bg-steel-100 dark:bg-slate-800 text-steel-900 dark:text-slate-100'
                       : 'hover:bg-steel-50 dark:hover:bg-slate-800/60 text-steel-800 dark:text-slate-200'
@@ -393,12 +393,12 @@ export default function SearchableSelect({
                 >
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     {OptIcon && (
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-100 dark:bg-slate-800 text-[#1E88E5]">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-100 dark:bg-slate-800 text-sky-600 dark:text-sky-400">
                         <OptIcon className="h-3.5 w-3.5" />
                       </span>
                     )}
                     {opt.badge && (
-                      <span className="font-mono text-[11px] font-bold text-sky-800 dark:text-sky-300 bg-sky-100 dark:bg-sky-950 border border-sky-300 dark:border-sky-800 px-2 py-0.5 rounded shrink-0">
+                      <span className="font-mono text-[11px] font-semibold text-sky-800 dark:text-sky-300 shrink-0">
                         {opt.badge}
                       </span>
                     )}
@@ -413,7 +413,7 @@ export default function SearchableSelect({
                   </div>
 
                   {isSelected && (
-                    <Check className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0 ml-2" />
+                    <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 ml-2" />
                   )}
                 </button>
               )
@@ -427,7 +427,7 @@ export default function SearchableSelect({
                 onClick={() => handleSelectCustom(query)}
                 onMouseEnter={() => setHighlightedIndex(filteredOptions.length)}
                 className={`w-full text-left px-3 py-2 rounded-lg text-xs sm:text-sm transition flex items-center gap-2 cursor-pointer border border-dashed border-sky-300 ${
-                  highlightedIndex === filteredOptions.length ? 'bg-sky-100/70 text-sky-950 font-bold' : 'bg-sky-50/50 text-sky-900 hover:bg-sky-100/50'
+                  highlightedIndex === filteredOptions.length ? 'bg-sky-100/70 text-sky-950 font-semibold' : 'bg-sky-50/50 text-sky-900 hover:bg-sky-100/50'
                 }`}
               >
                 <Plus className="h-4 w-4 text-sky-600 shrink-0" />

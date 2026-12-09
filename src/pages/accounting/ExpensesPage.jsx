@@ -60,6 +60,8 @@ import {
 } from '../../lib/expenseFormUtils'
 import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
+import Modal from '../../components/common/Modal'
+import StatusBadge from '../../components/common/StatusBadge'
 
 const EXPENSE_BUSINESS_STATUS_META = {
   'รอดำเนินการ': {
@@ -714,7 +716,7 @@ export default function ExpensesPage() {
           <button
             type="button"
             onClick={() => requireWrite(profile?.role, 'expenses') && setShowImportModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition cursor-pointer"
           >
             <FileSpreadsheet className="h-4 w-4 text-[#1E88E5]" />
             <span>นำเข้าบิลและใบเสร็จ</span>
@@ -722,7 +724,7 @@ export default function ExpensesPage() {
           <button
             type="button"
             onClick={handlePrintExpensesReport}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition cursor-pointer"
             title="พิมพ์รายงานค่าใช้จ่ายตามตัวกรองปัจจุบัน"
           >
             <Printer className="h-4 w-4 text-[#1E88E5]" />
@@ -735,7 +737,7 @@ export default function ExpensesPage() {
                 onClick={() => {
                   navigate('/accounting/expenses/form')
                 }}
-                className="inline-flex items-center gap-1.5 bg-[#68B92E] hover:bg-[#529622] px-4 py-2 text-xs font-semibold text-white transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 text-xs font-semibold text-white transition cursor-pointer"
                 title="คีย์ลัด Alt+N"
               >
                 <Plus className="h-4 w-4" />
@@ -744,7 +746,7 @@ export default function ExpensesPage() {
               <button
                 type="button"
                 onClick={() => setShowCreateMenu((v) => !v)}
-                className="bg-[#529622] hover:bg-[#437b1b] px-2.5 py-2 text-white border-l border-white/20 text-xs flex items-center cursor-pointer"
+                className="bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-2.5 py-2 text-white border-l border-white/20 text-xs flex items-center cursor-pointer"
                 aria-label="เลือกประเภทเอกสารที่ต้องการสร้าง"
               >
                 <ChevronDown className="h-3.5 w-3.5" />
@@ -1040,9 +1042,9 @@ export default function ExpensesPage() {
             <button
               type="button"
               onClick={() => setDocViewMode('business')}
-              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition border cursor-pointer ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition border cursor-pointer ${
                 docViewMode === 'business'
-                  ? 'bg-sky-700 text-white border-sky-800 shadow-xs'
+                  ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-xs'
                   : 'bg-white text-slate-600 dark:text-slate-300 border-steel-200 hover:bg-steel-50'
               }`}
             >
@@ -1051,9 +1053,9 @@ export default function ExpensesPage() {
             <button
               type="button"
               onClick={() => setDocViewMode('accounting')}
-              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition border cursor-pointer ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition border cursor-pointer ${
                 docViewMode === 'accounting'
-                  ? 'bg-emerald-700 text-white border-emerald-800 shadow-xs'
+                  ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-xs'
                   : 'bg-white text-slate-600 dark:text-slate-300 border-steel-200 hover:bg-steel-50'
               }`}
             >
@@ -1076,7 +1078,7 @@ export default function ExpensesPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setStatusFilter(tab.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border transition shadow-2xs cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition shadow-2xs cursor-pointer ${
                     statusFilter === tab.id ? tab.activeCls : tab.inactiveCls
                   }`}
                 >
@@ -1145,7 +1147,7 @@ export default function ExpensesPage() {
                 }}
                 className={`rounded-full px-3 py-1 text-xs font-medium border transition cursor-pointer ${
                   expenseScopeFilter === sc.key
-                    ? 'bg-slate-900 text-white border-slate-900 font-semibold'
+                    ? 'bg-[var(--primary)] text-white border-[var(--primary)] font-semibold'
                     : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                 }`}
               >
@@ -1212,8 +1214,8 @@ export default function ExpensesPage() {
       {/* Expenses Table */}
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm min-h-[260px]">
         <table className="table-auto w-full text-left text-xs text-slate-600 dark:text-slate-300">
-          <thead>
-            <tr className="border-b-2 border-slate-200 bg-slate-100/90 text-left text-slate-700 font-bold text-[11px] divide-x divide-slate-200/70">
+          <thead className="erp-thead">
+            <tr className="text-left">
               <th className="py-3 px-2.5 w-9 text-center">
                 <input
                   type="checkbox"
@@ -1235,11 +1237,11 @@ export default function ExpensesPage() {
           <tbody className="divide-y divide-slate-100">
             {loading ? (
               <tr>
-                <td colSpan={8} className="py-8 text-center text-steel-400">กำลังโหลดรายการค่าใช้จ่าย...</td>
+                <td colSpan={8} className="erp-empty">กำลังโหลดรายการค่าใช้จ่าย...</td>
               </tr>
             ) : filteredExpenses.length === 0 ? (
               <tr>
-                <td colSpan={8} className="py-8 text-center text-steel-400">ไม่พบรายการค่าใช้จ่ายตามเงื่อนไขที่เลือก</td>
+                <td colSpan={8} className="erp-empty">ไม่พบรายการค่าใช้จ่ายตามเงื่อนไขที่เลือก</td>
               </tr>
             ) : (
               paginatedExpenses.map((row) => {
@@ -1260,7 +1262,7 @@ export default function ExpensesPage() {
                   <tr
                     key={row.id}
                     onClick={() => setSelectedExpenseDetail(row)}
-                    className="hover:bg-sky-50/60 dark:hover:bg-slate-800/80 transition cursor-pointer group"
+                    className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition cursor-pointer group"
                     title="คลิกเพื่อดูรายละเอียดค่าใช้จ่ายทั้งหมด"
                   >
                     <td className="py-2.5 px-2.5 text-center" onClick={(e) => e.stopPropagation()}>
@@ -1276,7 +1278,7 @@ export default function ExpensesPage() {
                         <span className="font-mono font-bold text-sky-800">{row.expense_no}</span>
                         {(attachCount > 0 || row.reimbursement_slip_url) && (
                           <span
-                            className="inline-flex items-center gap-0.5 rounded bg-sky-50 border border-sky-200 px-1.5 py-0.5 text-[10px] font-bold text-sky-700"
+                            className="inline-flex items-center gap-0.5 text-[10px] font-medium text-sky-700 dark:text-sky-300"
                             title={`มีไฟล์แนบ ${attachCount || 1} ไฟล์`}
                           >
                             <Paperclip className="h-2.5 w-2.5" />
@@ -1304,19 +1306,19 @@ export default function ExpensesPage() {
                           <Link
                             to={`/projects/${row.project_id || row.projects.id}`}
                             onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center gap-0.5 rounded bg-sky-50 border border-sky-200 px-1.5 py-0.2 text-[10px] font-semibold text-sky-700 hover:bg-sky-100"
+                            className="inline-flex items-center gap-0.5 font-mono text-[11px] font-medium text-sky-700 dark:text-sky-300 hover:underline"
                             title={`[${row.projects.project_code}] ${row.projects.project_name || ''}`}
                           >
                             <Building2 className="h-2.5 w-2.5 shrink-0" />
                             <span>{row.projects.project_code}</span>
                           </Link>
                         ) : (
-                          <span className="rounded bg-slate-100 px-1.5 py-0.2 text-[10px] text-slate-500">
+                          <span className="text-[11px] text-slate-400">
                             ส่วนกลาง
                           </span>
                         )}
                         {row.is_asset && (
-                          <span className="text-[10px] bg-purple-100 text-purple-800 px-1.5 py-0.2 rounded font-bold">
+                          <span className="text-[10px] font-medium text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-500/30 px-1.5 py-px rounded-md">
                             สินทรัพย์
                           </span>
                         )}
@@ -1324,11 +1326,11 @@ export default function ExpensesPage() {
                     </td>
                     <td className="py-2.5 px-3 whitespace-nowrap">
                       {isAdvance ? (
-                        <span className="font-semibold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 inline-block text-[11px]">
+                        <span className="font-medium text-amber-700 dark:text-amber-300 text-[11px]">
                           สำรอง: {row.advance_payer_name || 'หัวหน้างาน'}
                         </span>
                       ) : (
-                        <span className="font-semibold text-sky-800 bg-sky-50 px-2 py-0.5 rounded-md border border-sky-200 inline-block text-[11px]">
+                        <span className="font-medium text-sky-700 dark:text-sky-300 text-[11px]">
                           {row.fundingLabel}
                         </span>
                       )}
@@ -1352,7 +1354,7 @@ export default function ExpensesPage() {
                             e.stopPropagation()
                             setOpenStatusRowId((prev) => (prev === row.id ? null : row.id))
                           }}
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold border transition cursor-pointer disabled:cursor-default ${statusMeta.pillCls}`}
+                          className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-[11px] font-semibold border transition cursor-pointer disabled:cursor-default ${statusMeta.pillCls}`}
                         >
                           <StatusIcon className="h-3.5 w-3.5 shrink-0" />
                           <span>{currentStatus}</span>
@@ -1394,20 +1396,11 @@ export default function ExpensesPage() {
                     {/* Badge 2: Accounting Status */}
                     <td className="py-2.5 px-3 text-center whitespace-nowrap">
                       {row.accounting_status === 'อนุมัติแล้ว' ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          <CheckCircle2 className="h-3 w-3" />
-                          <span>อนุมัติแล้ว</span>
-                        </span>
+                        <StatusBadge variant="plain" status="success" label="อนุมัติแล้ว" />
                       ) : row.accounting_status === 'ยกเลิก' ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                          <XCircle className="h-3 w-3" />
-                          <span>ยกเลิก</span>
-                        </span>
+                        <StatusBadge variant="plain" status="cancelled" />
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-                          <Clock className="h-3 w-3" />
-                          <span>รอดำเนินการ</span>
-                        </span>
+                        <StatusBadge variant="plain" status="warning" label="รอดำเนินการ" />
                       )}
                     </td>
 
@@ -1472,7 +1465,7 @@ export default function ExpensesPage() {
                               if (!requireWrite(profile?.role, 'accounting')) return
                               setReimburseTarget(row)
                             }}
-                            className="inline-flex items-center gap-1 rounded-md bg-amber-600 px-2.5 py-1 text-xs font-bold text-white shadow-sm hover:bg-amber-700 transition cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] px-2.5 py-1 text-xs font-semibold text-white shadow-sm hover:bg-[var(--primary-hover)] transition cursor-pointer"
                             title="กดเพื่อโอนเงินคืนสำรองจ่ายให้พนักงาน"
                           >
                             <ArrowRightLeft className="h-3 w-3" />
@@ -1558,8 +1551,8 @@ export default function ExpensesPage() {
 
       {/* Modal นำเข้าบิลและใบเสร็จ (CSV Quick Import) */}
       {showImportModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <form onSubmit={handleImportBills} className="w-full max-w-xl rounded-xl bg-white p-5 shadow-2xl border border-slate-200 space-y-4 text-xs">
+        <Modal onClose={() => setShowImportModal(false)} size="md">
+          <form onSubmit={handleImportBills} className="p-5 space-y-4 text-xs">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
                 <FileSpreadsheet className="h-5 w-5 text-[#1E88E5]" />
@@ -1589,18 +1582,17 @@ export default function ExpensesPage() {
               <button type="button" onClick={() => setShowImportModal(false)} className="rounded-lg border border-slate-200 px-3.5 py-1.5 font-semibold text-slate-600 cursor-pointer">
                 ยกเลิก
               </button>
-              <button type="submit" disabled={importing} className="rounded-lg bg-[#68B92E] hover:bg-[#529622] px-4 py-1.5 font-bold text-white cursor-pointer disabled:opacity-50">
+              <button type="submit" disabled={importing} className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-1.5 font-semibold text-white cursor-pointer disabled:opacity-50">
                 {importing ? 'กำลังนำเข้า...' : 'นำเข้ารายการ'}
               </button>
             </div>
           </form>
-        </div>
+        </Modal>
       )}
 
       {/* Modal โอนเงินคืนสำรองจ่าย (Reimbursement Modal) */}
       {reimburseTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-2xl border border-steel-200 animate-in fade-in zoom-in duration-150 text-xs space-y-4">
+        <Modal size="sm" className="p-5 zoom-in text-xs space-y-4">
             <div className="flex items-center justify-between border-b border-steel-200 pb-3">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-amber-800 font-bold">
@@ -1734,15 +1726,14 @@ export default function ExpensesPage() {
                 <button
                   type="submit"
                   disabled={reimbursing}
-                  className="px-4 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg shadow transition disabled:opacity-50 text-xs flex items-center gap-1.5 cursor-pointer"
+                  className="px-4 py-1.5 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-semibold rounded-lg shadow transition disabled:opacity-50 text-xs flex items-center gap-1.5 cursor-pointer"
                 >
                   <ArrowRightLeft className="h-3.5 w-3.5" />
                   <span>{reimbursing ? 'กำลังบันทึกการโอนคืน...' : 'ยืนยันโอนเงินคืนสำรองจ่าย'}</span>
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
       {/* Modal แสดงรายละเอียดค่าใช้จ่าย (Expense Detail Modal) */}
       {selectedExpenseDetail && (() => {
@@ -1753,8 +1744,7 @@ export default function ExpensesPage() {
         const subtotal = Number(row.subtotal_amount || 0) > 0 ? Number(row.subtotal_amount) : Number(row.total_amount || 0) - Number(row.vat_amount || 0)
 
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-            <div className="w-full max-w-2xl rounded-xl bg-white dark:bg-slate-900 border border-steel-200 dark:border-slate-800 shadow-2xl overflow-hidden p-6 space-y-5 animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
+          <Modal onClose={() => setSelectedExpenseDetail(null)} size="md" className="overflow-hidden p-6 space-y-5 max-h-[90vh] overflow-y-auto">
               {/* Header */}
               <div className="flex items-start justify-between border-b border-steel-100 dark:border-slate-800 pb-4">
                 <div className="flex items-center gap-3">
@@ -1766,11 +1756,11 @@ export default function ExpensesPage() {
                       <h3 className="font-bold text-base text-steel-900 dark:text-slate-100">
                         รายละเอียดค่าใช้จ่าย
                       </h3>
-                      <span className="font-mono text-xs font-bold bg-sky-50 dark:bg-sky-950 border border-sky-300 dark:border-sky-700 text-sky-800 dark:text-sky-300 px-2.5 py-0.5 rounded-lg">
+                      <span className="font-mono text-xs font-semibold text-sky-800 dark:text-sky-300">
                         {row.expense_no}
                       </span>
                       {row.vendor_tax_invoice_no && (
-                        <span className="font-mono text-xs font-bold bg-emerald-50 dark:bg-emerald-950 border border-emerald-300 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded-lg">
+                        <span className="font-mono text-xs font-semibold text-emerald-800 dark:text-emerald-300">
                           ใบกำกับฯ {row.vendor_tax_invoice_no}
                         </span>
                       )}
@@ -1986,7 +1976,7 @@ export default function ExpensesPage() {
                   <button
                     type="button"
                     onClick={() => handlePrintSingleExpense(row)}
-                    className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 font-semibold px-3.5 py-2 text-xs transition flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                    className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 font-semibold px-3.5 py-2 text-xs transition flex items-center gap-1.5 shadow-2xs cursor-pointer"
                   >
                     <Printer className="h-3.5 w-3.5" />
                     <span>พิมพ์ใบสำคัญจ่าย (PDF)</span>
@@ -2000,7 +1990,7 @@ export default function ExpensesPage() {
                         if (!requireWrite(profile?.role, 'accounting')) return
                         setReimburseTarget(target)
                       }}
-                      className="rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold px-3.5 py-2 text-xs transition flex items-center gap-1.5 shadow-xs cursor-pointer"
+                      className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-semibold px-3.5 py-2 text-xs transition flex items-center gap-1.5 shadow-xs cursor-pointer"
                     >
                       <ArrowRightLeft className="h-3.5 w-3.5" />
                       <span>โอนคืนเงินสำรองจ่าย</span>
@@ -2009,14 +1999,13 @@ export default function ExpensesPage() {
                   <button
                     type="button"
                     onClick={() => setSelectedExpenseDetail(null)}
-                    className="rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-950 font-bold px-4 py-2 text-xs transition cursor-pointer shadow-2xs"
+                    className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-950 font-semibold px-4 py-2 text-xs transition cursor-pointer shadow-2xs"
                   >
                     ปิดหน้าต่าง
                   </button>
                 </div>
               </div>
-            </div>
-          </div>
+          </Modal>
         )
       })()}
     </div>

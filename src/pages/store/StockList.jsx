@@ -37,6 +37,7 @@ import {
   Plus,
   Edit3,
 } from 'lucide-react'
+import Modal from '../../components/common/Modal'
 
 export default function StockList() {
   const { profile } = useAuth()
@@ -465,7 +466,7 @@ export default function StockList() {
           <button
             type="button"
             onClick={() => setShowReport(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer"
           >
             <Printer className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
             <span>พิมพ์รายงานสต็อก (PDF)</span>
@@ -485,7 +486,7 @@ export default function StockList() {
                 setQuickError('')
                 setShowQuickAddModal(true)
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-amber-500 dark:hover:bg-amber-400 px-3.5 py-1.5 text-xs font-semibold text-white dark:text-slate-950 shadow-xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)]   px-3.5 py-1.5 text-xs font-semibold text-white dark:text-slate-950 shadow-xs transition cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>+ เพิ่มพัสดุใหม่</span>
@@ -657,8 +658,8 @@ export default function StockList() {
           <button
             type="button"
             onClick={() => setCat('')}
-            className={`rounded-xl px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${cat === ''
-                ? 'bg-slate-900 dark:bg-amber-500 text-white dark:text-slate-950 font-bold shadow-xs'
+            className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${cat === ''
+                ? 'bg-[var(--primary)]  text-white dark:text-slate-950 font-semibold shadow-xs'
                 : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
               }`}
           >
@@ -680,8 +681,8 @@ export default function StockList() {
                 key={c.id}
                 type="button"
                 onClick={() => setCat(c.id)}
-                className={`rounded-xl px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${isSelected
-                    ? 'bg-slate-900 dark:bg-amber-500 text-white dark:text-slate-950 font-bold shadow-xs'
+                className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${isSelected
+                    ? 'bg-[var(--primary)]  text-white dark:text-slate-950 font-semibold shadow-xs'
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
                   }`}
               >
@@ -746,8 +747,8 @@ export default function StockList() {
               setOnlyLow(!onlyLow)
               setOnlyOut(false)
             }}
-            className={`rounded-xl px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 border cursor-pointer ${onlyLow
-                ? 'bg-amber-500 text-slate-950 font-black border-amber-600 shadow-xs'
+            className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition flex items-center gap-1.5 border cursor-pointer ${onlyLow
+                ? 'bg-amber-500 text-slate-950 font-semibold border-amber-600 shadow-xs'
                 : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
               }`}
           >
@@ -761,7 +762,7 @@ export default function StockList() {
               setOnlyOut(!onlyOut)
               setOnlyLow(false)
             }}
-            className={`rounded-xl px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 border cursor-pointer ${onlyOut
+            className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition flex items-center gap-1.5 border cursor-pointer ${onlyOut
                 ? 'bg-rose-600 text-white border-rose-700 shadow-xs'
                 : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
               }`}
@@ -780,7 +781,7 @@ export default function StockList() {
                 setOnlyOut(false)
                 setOnlyReady(false)
               }}
-              className="text-xs font-bold text-rose-600 dark:text-rose-400 hover:underline px-2 cursor-pointer"
+              className="text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline px-2 cursor-pointer"
             >
               ล้างตัวกรอง
             </button>
@@ -792,7 +793,7 @@ export default function StockList() {
               type="button"
               onClick={() => setViewMode('grid')}
               className={`rounded-lg px-2.5 py-1 transition flex items-center gap-1 cursor-pointer ${viewMode === 'grid'
-                  ? 'bg-white dark:bg-slate-700 text-slate-950 dark:text-white shadow-xs font-bold'
+                  ? 'bg-white dark:bg-slate-700 text-slate-950 dark:text-white shadow-xs font-semibold'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               title="มุมมองการ์ดวัสดุ"
@@ -804,7 +805,7 @@ export default function StockList() {
               type="button"
               onClick={() => setViewMode('table')}
               className={`rounded-lg px-2.5 py-1 transition flex items-center gap-1 cursor-pointer ${viewMode === 'table'
-                  ? 'bg-white dark:bg-slate-700 text-slate-950 dark:text-white shadow-xs font-bold'
+                  ? 'bg-white dark:bg-slate-700 text-slate-950 dark:text-white shadow-xs font-semibold'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               title="มุมมองตารางพัสดุ"
@@ -851,7 +852,7 @@ export default function StockList() {
               setOnlyLow(false)
               setOnlyOut(false)
             }}
-            className="rounded-xl bg-slate-900 dark:bg-amber-500 text-white dark:text-slate-950 px-4 py-2 text-xs font-bold hover:bg-slate-800 dark:hover:bg-amber-400 transition shadow-xs cursor-pointer"
+            className="rounded-lg bg-[var(--primary)]  text-white dark:text-slate-950 px-4 py-2 text-xs font-semibold hover:bg-[var(--primary-hover)]  transition shadow-xs cursor-pointer"
           >
             แสดงพัสดุทั้งหมด
           </button>
@@ -1002,8 +1003,8 @@ export default function StockList() {
         /* -------------------------------------------------------------------- */
         <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
             <table className="table-auto w-full text-xs sm:text-sm border-collapse">
-              <thead>
-                <tr className="border-b-2 border-slate-300 dark:border-slate-700 bg-slate-100/90 dark:bg-slate-800 text-left text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider">
+              <thead className="erp-thead">
+                <tr className="text-left">
                   <th className="py-3.5 pl-4 pr-3 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">รหัสพัสดุ</th>
                   <th className="py-3.5 px-3 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">รูปภาพ</th>
                   <th className="py-3.5 px-3.5 min-w-[200px] border-r border-slate-200/70 dark:border-slate-700/60">ชื่อวัสดุ / อุปกรณ์</th>
@@ -1234,13 +1235,7 @@ export default function StockList() {
 
       {/* 5. Modal รายละเอียดวัสดุ (พร้อมไอคอนแก้ไขและฟอร์มแก้ไขในตัว) */}
       {selectedDetailItem && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
-          onClick={(e) => {
-            if (e.target === e.currentTarget && !detailEditSaving) closeDetailModal()
-          }}
-        >
-          <div className="relative w-full max-w-lg overflow-hidden rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+        <Modal onClose={() => !detailEditSaving && closeDetailModal()} size="sm" dismissOnBackdrop className="relative overflow-hidden">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-slate-800 p-4 bg-[#0f172a] text-white">
               <div className="flex items-center gap-2 min-w-0">
@@ -1428,7 +1423,7 @@ export default function StockList() {
                       <button
                         type="button"
                         onClick={() => detailEditFileInputRef.current?.click()}
-                        className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 transition cursor-pointer"
+                        className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer"
                       >
                         อัปโหลดรูปใหม่
                       </button>
@@ -1444,14 +1439,14 @@ export default function StockList() {
                         setDetailEditError('')
                       }}
                       disabled={detailEditSaving}
-                      className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-300 transition cursor-pointer disabled:opacity-50"
+                      className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 transition cursor-pointer disabled:opacity-50"
                     >
                       ยกเลิก
                     </button>
                     <button
                       type="submit"
                       disabled={detailEditSaving}
-                      className="rounded-xl bg-slate-900 dark:bg-amber-500 hover:bg-slate-800 dark:hover:bg-amber-400 text-white dark:text-slate-950 font-bold px-5 py-2 text-xs transition shadow-sm cursor-pointer disabled:opacity-50"
+                      className="rounded-lg bg-[var(--primary)]  hover:bg-[var(--primary-hover)]  text-white dark:text-slate-950 font-semibold px-5 py-2 text-xs transition shadow-sm cursor-pointer disabled:opacity-50"
                     >
                       {detailEditSaving ? 'กำลังบันทึก...' : 'บันทึกการแก้ไข'}
                     </button>
@@ -1476,7 +1471,7 @@ export default function StockList() {
 
                     <div className="space-y-1.5 text-center sm:text-left flex-1">
                       <div className="flex items-center justify-center sm:justify-start gap-2">
-                        <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-mono font-bold text-slate-900 dark:text-amber-400 border border-slate-200 dark:border-slate-700">
+                        <span className="text-xs font-mono font-semibold text-slate-900 dark:text-amber-400">
                           {selectedDetailItem.item_code}
                         </span>
                         <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
@@ -1556,7 +1551,7 @@ export default function StockList() {
                         closeDetailModal()
                         setSelectedUsageItem(item)
                       }}
-                      className="text-sky-700 dark:text-sky-400 font-bold hover:underline flex items-center gap-1 cursor-pointer"
+                      className="text-sky-700 dark:text-sky-400 font-semibold hover:underline flex items-center gap-1 cursor-pointer"
                     >
                       <Eye className="h-3.5 w-3.5" />
                       <span>ดูประวัติการเบิกใช้ในโครงการ</span>
@@ -1566,7 +1561,7 @@ export default function StockList() {
                       <button
                         type="button"
                         onClick={startEditDetail}
-                        className="text-sky-700 dark:text-sky-400 hover:text-sky-900 dark:hover:text-sky-300 font-bold hover:underline flex items-center gap-1.5 cursor-pointer"
+                      className="text-sky-700 dark:text-sky-400 hover:text-sky-900 dark:hover:text-sky-300 font-semibold hover:underline flex items-center gap-1.5 cursor-pointer"
                       >
                         <Edit3 className="h-3.5 w-3.5" />
                         <span>แก้ไขข้อมูลพัสดุนี้</span>
@@ -1576,17 +1571,12 @@ export default function StockList() {
                 </>
               )}
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* Image Preview Modal */}
       {previewImg && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
-          onClick={() => setPreviewImg(null)}
-        >
-          <div className="relative max-h-[90vh] max-w-2xl overflow-hidden rounded-2xl bg-white dark:bg-slate-900 p-2 border border-slate-200 dark:border-slate-800">
+        <Modal onClose={() => setPreviewImg(null)} size="md" dismissOnBackdrop className="relative max-h-[90vh] overflow-hidden p-2">
             <R2Image
               fileKey={previewImg}
               alt="Preview"
@@ -1600,14 +1590,12 @@ export default function StockList() {
             >
               <X className="h-4 w-4" />
             </button>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* Quick Add Item Modal (Shopee-like Fast Entry) */}
       {showQuickAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs animate-in fade-in">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+        <Modal onClose={() => setShowQuickAddModal(false)} size="sm" className="overflow-hidden flex flex-col max-h-[90vh]">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-6 py-4 bg-slate-50/80 dark:bg-slate-800/60">
               <div className="flex items-center gap-2">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300">
@@ -1737,21 +1725,20 @@ export default function StockList() {
                   type="button"
                   onClick={() => setShowQuickAddModal(false)}
                   disabled={quickSaving}
-                  className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer transition"
+                  className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer transition"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="submit"
                   disabled={quickSaving}
-                  className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm cursor-pointer transition disabled:opacity-50"
+                  className="px-5 py-2 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold shadow-sm cursor-pointer transition disabled:opacity-50"
                 >
                   {quickSaving ? 'กำลังบันทึก...' : '+ บันทึกพัสดุใหม่'}
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* Item Usage History Modal */}

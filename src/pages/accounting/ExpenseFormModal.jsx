@@ -508,7 +508,7 @@ export default function ExpenseFormModal({
                     }}
                     className={`rounded-lg px-2.5 py-1 text-xs font-semibold border transition cursor-pointer ${
                       priceType === pt.value
-                        ? 'bg-[#1E88E5] text-white border-[#1E88E5]'
+                        ? 'bg-[var(--primary)] text-white border-[#1E88E5]'
                         : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                     }`}
                   >
@@ -552,7 +552,7 @@ export default function ExpenseFormModal({
                       }}
                       className={`rounded-full px-2.5 py-1 text-[11px] font-semibold border transition cursor-pointer ${
                         selectedCategoryLabel === cat.label
-                          ? 'bg-amber-600 text-white border-amber-700'
+                          ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
                           : 'bg-white text-slate-700 border-amber-200 hover:bg-amber-100'
                       }`}
                     >
@@ -588,7 +588,7 @@ export default function ExpenseFormModal({
                         setNewCatName('')
                         setShowAddCat(false)
                       }}
-                      className="rounded-lg bg-[#68B92E] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                      className="rounded-lg bg-[var(--primary)] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
                     >
                       เพิ่ม
                     </button>
@@ -616,7 +616,7 @@ export default function ExpenseFormModal({
 
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
-                <thead className="bg-slate-50/70 text-[11px] font-semibold text-slate-600 border-b border-slate-200">
+                <thead className="erp-thead">
                   <tr>
                     <th className="py-2.5 px-3 w-10 text-center">#</th>
                     <th className="py-2.5 px-3 min-w-[200px]">รายละเอียด</th>
@@ -799,7 +799,7 @@ export default function ExpenseFormModal({
                   </label>
 
                   {whtFormLabel && (
-                    <span className="rounded-full bg-purple-100 text-purple-800 px-2.5 py-0.5 text-[11px] font-semibold">
+                    <span className="rounded-md bg-purple-100 text-purple-800 px-2.5 py-0.5 text-[11px] font-semibold">
                       {whtFormLabel}
                     </span>
                   )}
@@ -1097,14 +1097,14 @@ export default function ExpenseFormModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
             >
               ยกเลิก
             </button>
             <button
               type="submit"
               disabled={saving || uploadingBox !== ''}
-              className="rounded-xl bg-[#68B92E] hover:bg-[#529622] px-5 py-2 text-xs font-bold text-white shadow-sm transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-5 py-2 text-xs font-semibold text-white shadow-sm transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
             >
               <CheckCircle2 className="h-4 w-4" />
               <span>{saving ? 'กำลังบันทึก...' : 'บันทึกเอกสารค่าใช้จ่าย'}</span>

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Button from '../../components/common/Button'
 import { voidPaymentPreparation } from '../../lib/expensesApi'
+import Modal from '../../components/common/Modal'
 
 /** Voids a payment preparation via void_payment_preparation (075). A paid prep also reverses its PV / JV / WHT records. */
 export default function VoidPreparationModal({ doc, onClose, onVoided }) {
@@ -24,8 +25,7 @@ export default function VoidPreparationModal({ doc, onClose, onVoided }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div role="dialog" aria-modal="true" aria-labelledby="void-prep-title" className="w-full max-w-sm space-y-3 rounded-xl bg-white p-5 shadow-xl dark:bg-slate-900">
+    <Modal size="sm" labelledBy="void-prep-title" className="space-y-3 p-5">
         <h3 id="void-prep-title" className="text-base font-bold">ยกเลิกใบเตรียมจ่าย — {doc.pay_no}</h3>
         {paid && (
           <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
@@ -46,7 +46,6 @@ export default function VoidPreparationModal({ doc, onClose, onVoided }) {
           <Button variant="secondary" onClick={onClose}>ปิด</Button>
           <Button variant="danger" loading={busy} onClick={submit}>ยืนยันยกเลิก</Button>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

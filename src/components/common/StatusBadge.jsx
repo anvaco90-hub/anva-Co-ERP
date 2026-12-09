@@ -153,6 +153,8 @@ export default function StatusBadge({
   group,
   label,
   dot = true,
+  // plain = จุดสี + ข้อความ ไม่มีพื้น/กรอบ ใช้กับสถานะรองในแถวเดียวกัน
+  variant = 'badge',
   className = '',
 }) {
   const key = String(status || group || 'draft').toLowerCase()
@@ -164,9 +166,18 @@ export default function StatusBadge({
 
   const displayLabel = label || config.label
 
+  if (variant === 'plain') {
+    return (
+      <span className={`inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap ${className}`}>
+        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${config.dotCls}`} />
+        <span className="truncate">{displayLabel}</span>
+      </span>
+    )
+  }
+
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${config.badgeCls} ${className}`}
+      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium border whitespace-nowrap ${config.badgeCls} ${className}`}
     >
       {dot && <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${config.dotCls}`} />}
       <span className="truncate">{displayLabel}</span>

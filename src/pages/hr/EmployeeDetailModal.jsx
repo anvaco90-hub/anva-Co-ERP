@@ -15,6 +15,7 @@ import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
 import { X, Save, Upload, FileText, Trash2, ExternalLink, UserCheck, Camera, User, Calendar, Building2, AlertCircle, History, ChevronDown, Search, Filter, HeartPulse, Clock, CheckCircle2, XCircle } from 'lucide-react'
 import R2Image, { FileLink } from '../../components/R2Image'
+import Modal from '../../components/common/Modal'
 
 let employeeHistoryTableUnavailable = false
 
@@ -253,8 +254,7 @@ export default function EmployeeDetailModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl">
+    <Modal onClose={onClose} size="md" className="max-h-[90vh] overflow-y-auto">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-3.5">
           <div className="flex items-center gap-2">
             <UserCheck className="h-5 w-5 text-[#1E88E5]" />
@@ -418,19 +418,15 @@ export default function EmployeeDetailModal({
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">หัวหน้าทีม (Manager)</label>
-                <select
+                <SearchableSelect
                   disabled={!canEdit}
                   value={form.manager_id}
-                  onChange={(e) => setForm({ ...form, manager_id: e.target.value })}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2"
-                >
-                  <option value="">-- ไม่ระบุ --</option>
-                  {employees
+                  onChange={(v) => setForm((f) => ({ ...f, manager_id: v }))}
+                  placeholder="-- ไม่ระบุ --"
+                  options={employees
                     .filter((x) => x.id !== employee?.id)
-                    .map((m) => (
-                      <option key={m.id} value={m.id}>{m.emp_code} · {m.full_name}</option>
-                    ))}
-                </select>
+                    .map((m) => ({ value: m.id, badge: m.emp_code, label: m.full_name }))}
+                />
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">ธนาคาร (รับเงินเดือน)</label>
@@ -746,7 +742,7 @@ export default function EmployeeDetailModal({
                             {formatThaiDate(h.effective_date || String(h.created_at || '').slice(0, 10))}
                           </span>
                           {Number(h.old_salary) !== Number(h.new_salary) && (
-                            <span className="rounded bg-emerald-50 border border-emerald-200 px-2 py-0.5 font-mono font-semibold text-emerald-800">
+                            <span className="font-mono font-semibold text-emerald-800">
                               เงินเดือน: {baht(h.old_salary)} → {baht(h.new_salary)} บ.
                             </span>
                           )}
@@ -846,7 +842,7 @@ export default function EmployeeDetailModal({
                 <button
                   type="button"
                   onClick={() => onRequestDelete(employee)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 px-3.5 py-2 font-semibold text-rose-600 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 px-3.5 py-2 font-semibold text-rose-600 cursor-pointer"
                 >
                   <Trash2 className="h-4 w-4" />
                   <span>ลบพนักงาน</span>
@@ -857,7 +853,7 @@ export default function EmployeeDetailModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-xl border border-slate-200 px-4 py-2 font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                className="rounded-lg border border-slate-200 px-4 py-2 font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
               >
                 ปิด
               </button>
@@ -865,7 +861,7 @@ export default function EmployeeDetailModal({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 font-semibold text-white cursor-pointer disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 font-semibold text-white cursor-pointer disabled:opacity-60"
                 >
                   <Save className="h-4 w-4" />
                   <span>{saving ? 'กำลังบันทึก...' : 'บันทึกข้อมูลพนักงาน'}</span>
@@ -874,7 +870,6 @@ export default function EmployeeDetailModal({
             </div>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }

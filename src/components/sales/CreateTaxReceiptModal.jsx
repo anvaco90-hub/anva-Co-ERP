@@ -5,6 +5,7 @@ import { ACCEPT_ALL, MAX_SIZE, uploadPaymentSlip } from '../../lib/files'
 import { computeReceiptAmounts, docTitles, effectiveVatPoint } from '../../lib/salesDocuments'
 import { createTaxReceipt } from '../../lib/salesDocumentsApi'
 import { baht } from '../../lib/projects'
+import Modal from '../common/Modal'
 
 const today = () => new Date().toISOString().split('T')[0]
 const inputCls = 'mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800'
@@ -59,8 +60,7 @@ export default function CreateTaxReceiptModal({ billing, onClose, onCreated }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-lg space-y-3 rounded-xl bg-white p-5 shadow-xl dark:bg-slate-900">
+    <Modal size="sm" className="space-y-3 p-5">
         <h3 className="text-base font-bold">สร้าง{title} — {billing.invoice_no}</h3>
         <div className="grid grid-cols-2 gap-3 text-xs font-medium text-slate-600 dark:text-slate-300">
           <label>วันที่ออกเอกสาร
@@ -105,8 +105,7 @@ export default function CreateTaxReceiptModal({ billing, onClose, onCreated }) {
           <Button variant="secondary" onClick={onClose}>ปิด</Button>
           <Button disabled={uploading || slipKeys.length === 0} loading={busy} onClick={submit}>สร้าง{title}</Button>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }
 

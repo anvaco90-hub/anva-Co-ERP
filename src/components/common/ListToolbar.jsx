@@ -141,7 +141,7 @@ export default function ListToolbar({
                 e.stopPropagation()
                 onToggleFilters()
               }}
-              className={`h-9 px-3 rounded-input text-xs font-semibold inline-flex items-center gap-1.5 border transition cursor-pointer ${
+              className={`h-9 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border transition cursor-pointer ${
                 filterCount > 0
                   ? 'bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)]'
                   : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text)] hover:bg-[var(--surface-2)]'
@@ -168,7 +168,7 @@ export default function ListToolbar({
                   setShowExportMenu(false)
                   setShowColumnMenu(false)
                 }}
-                className="h-9 px-3 rounded-input text-xs font-medium inline-flex items-center gap-1.5 bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:bg-[var(--surface-2)] transition cursor-pointer"
+                className="h-9 px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:bg-[var(--surface-2)] transition cursor-pointer"
               >
                 <Calendar className="h-3.5 w-3.5 text-[var(--text-muted)]" />
                 <span>{activeDateLabel}</span>
@@ -188,9 +188,9 @@ export default function ListToolbar({
                         onDatePresetChange(preset.value)
                         setShowDateMenu(false)
                       }}
-                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-input text-left transition cursor-pointer ${
+                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left transition cursor-pointer ${
                         activeDatePreset === preset.value
-                          ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-bold'
+                          ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-semibold'
                           : 'text-[var(--text)] hover:bg-[var(--surface-2)]'
                       }`}
                     >
@@ -234,9 +234,9 @@ export default function ListToolbar({
                 <button
                   type="button"
                   onClick={() => onViewModeChange('table')}
-                  className={`p-1.5 rounded-button text-xs transition cursor-pointer ${
+                  className={`p-1.5 rounded-lg text-xs transition cursor-pointer ${
                     activeViewMode === 'table'
-                      ? 'bg-[var(--surface)] text-[var(--primary)] shadow-xs font-bold'
+                      ? 'bg-[var(--surface)] text-[var(--primary)] shadow-xs font-semibold'
                       : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                   }`}
                   title="มุมมองตาราง (Table)"
@@ -248,9 +248,9 @@ export default function ListToolbar({
                 <button
                   type="button"
                   onClick={() => onViewModeChange('cards')}
-                  className={`p-1.5 rounded-button text-xs transition cursor-pointer ${
+                  className={`p-1.5 rounded-lg text-xs transition cursor-pointer ${
                     activeViewMode === 'cards'
-                      ? 'bg-[var(--surface)] text-[var(--primary)] shadow-xs font-bold'
+                      ? 'bg-[var(--surface)] text-[var(--primary)] shadow-xs font-semibold'
                       : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                   }`}
                   title="มุมมองการ์ด (Cards)"
@@ -262,9 +262,9 @@ export default function ListToolbar({
                 <button
                   type="button"
                   onClick={() => onViewModeChange('kanban')}
-                  className={`p-1.5 rounded-button text-xs transition cursor-pointer ${
+                  className={`p-1.5 rounded-lg text-xs transition cursor-pointer ${
                     activeViewMode === 'kanban'
-                      ? 'bg-[var(--surface)] text-[var(--primary)] shadow-xs font-bold'
+                      ? 'bg-[var(--surface)] text-[var(--primary)] shadow-xs font-semibold'
                       : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                   }`}
                   title="มุมมองคัมบัง (Kanban)"
@@ -304,7 +304,7 @@ export default function ListToolbar({
                       onExport('excel')
                       setShowExportMenu(false)
                     }}
-                    className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-input text-[var(--text)] hover:bg-[var(--surface-2)] transition cursor-pointer text-left"
+                    className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[var(--text)] hover:bg-[var(--surface-2)] transition cursor-pointer text-left"
                   >
                     <span></span>
                     <span>Excel (.xlsx)</span>
@@ -315,7 +315,7 @@ export default function ListToolbar({
                       onExport('csv')
                       setShowExportMenu(false)
                     }}
-                    className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-input text-[var(--text)] hover:bg-[var(--surface-2)] transition cursor-pointer text-left"
+                    className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[var(--text)] hover:bg-[var(--surface-2)] transition cursor-pointer text-left"
                   >
                     <span></span>
                     <span>CSV (.csv)</span>
@@ -326,7 +326,7 @@ export default function ListToolbar({
                       onExport('pdf')
                       setShowExportMenu(false)
                     }}
-                    className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-input text-[var(--text)] hover:bg-[var(--surface-2)] transition cursor-pointer text-left"
+                    className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[var(--text)] hover:bg-[var(--surface-2)] transition cursor-pointer text-left"
                   >
                     <span></span>
                     <span>PDF (.pdf)</span>

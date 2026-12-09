@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo } from 'react'
 import { getItemProjectUsageHistory } from '../lib/purchasingHistory'
 import { baht } from '../lib/projects'
 import { Calendar, Filter, Building2, ShoppingCart, ArrowDownLeft, X } from 'lucide-react'
+import Modal from './common/Modal'
 
 export default function ItemProjectUsageModal({ item, onClose }) {
   const [loading, setLoading] = useState(true)
@@ -89,14 +90,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
   if (!item) return null
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 font-sans backdrop-blur-xs"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-4xl max-h-[90vh] flex flex-col rounded-2xl bg-white dark:bg-slate-900 border border-steel-200 dark:border-slate-800 shadow-2xl transition-all overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Modal onClose={onClose} size="lg" dismissOnBackdrop className="max-h-[90vh] flex flex-col overflow-hidden">
         {/* 1. ส่วนหัว Modal */}
         <div className="flex items-start justify-between border-b border-steel-100 dark:border-slate-800 p-5 bg-steel-50/60 dark:bg-slate-800/80">
           <div>
@@ -117,7 +111,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
           </div>
           <button
             onClick={onClose}
-            className="rounded-xl p-1.5 text-steel-400 hover:bg-steel-200 dark:hover:bg-slate-800 hover:text-steel-700 dark:hover:text-slate-200 transition cursor-pointer"
+            className="rounded-lg p-1.5 text-steel-400 hover:bg-steel-200 dark:hover:bg-slate-800 hover:text-steel-700 dark:hover:text-slate-200 transition cursor-pointer"
             title="ปิดหน้าต่าง"
           >
             <X className="h-5 w-5" />
@@ -134,7 +128,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
             <button
               onClick={() => handlePreset('all')}
               className={`px-2.5 py-1 rounded-lg font-semibold transition ${
-                datePreset === 'all' ? 'bg-sky-700 text-white shadow-2xs' : 'bg-steel-100 dark:bg-slate-800 text-steel-700 dark:text-slate-200 hover:bg-steel-200 dark:hover:bg-slate-700'
+                datePreset === 'all' ? 'bg-[var(--primary)] text-white shadow-2xs' : 'bg-steel-100 dark:bg-slate-800 text-steel-700 dark:text-slate-200 hover:bg-steel-200 dark:hover:bg-slate-700'
               }`}
             >
               ทั้งหมด
@@ -142,7 +136,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
             <button
               onClick={() => handlePreset('30days')}
               className={`px-2.5 py-1 rounded-lg font-semibold transition ${
-                datePreset === '30days' ? 'bg-sky-700 text-white shadow-2xs' : 'bg-steel-100 dark:bg-slate-800 text-steel-700 dark:text-slate-200 hover:bg-steel-200 dark:hover:bg-slate-700'
+                datePreset === '30days' ? 'bg-[var(--primary)] text-white shadow-2xs' : 'bg-steel-100 dark:bg-slate-800 text-steel-700 dark:text-slate-200 hover:bg-steel-200 dark:hover:bg-slate-700'
               }`}
             >
               30 วันล่าสุด
@@ -150,7 +144,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
             <button
               onClick={() => handlePreset('90days')}
               className={`px-2.5 py-1 rounded-lg font-semibold transition ${
-                datePreset === '90days' ? 'bg-sky-700 text-white shadow-2xs' : 'bg-steel-100 dark:bg-slate-800 text-steel-700 dark:text-slate-200 hover:bg-steel-200 dark:hover:bg-slate-700'
+                datePreset === '90days' ? 'bg-[var(--primary)] text-white shadow-2xs' : 'bg-steel-100 dark:bg-slate-800 text-steel-700 dark:text-slate-200 hover:bg-steel-200 dark:hover:bg-slate-700'
               }`}
             >
               3 เดือนล่าสุด
@@ -158,7 +152,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
             <button
               onClick={() => handlePreset('thisYear')}
               className={`px-2.5 py-1 rounded-lg font-semibold transition ${
-                datePreset === 'thisYear' ? 'bg-sky-700 text-white shadow-2xs' : 'bg-steel-100 dark:bg-slate-800 text-steel-700 dark:text-slate-200 hover:bg-steel-200 dark:hover:bg-slate-700'
+                datePreset === 'thisYear' ? 'bg-[var(--primary)] text-white shadow-2xs' : 'bg-steel-100 dark:bg-slate-800 text-steel-700 dark:text-slate-200 hover:bg-steel-200 dark:hover:bg-slate-700'
               }`}
             >
               ปีนี้ (2569)
@@ -167,7 +161,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
 
           {/* ปฏิทินเลือกวันที่เริ่มต้น - สิ้นสุด */}
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1 bg-steel-50 dark:bg-slate-800 px-2 py-1 rounded-lg border border-steel-200 dark:border-slate-700">
+            <div className="flex items-center gap-1 bg-steel-50 dark:bg-slate-800 px-2 py-0.5 rounded-md border border-steel-200 dark:border-slate-700">
               <Calendar className="h-3.5 w-3.5 text-steel-500 dark:text-slate-400" />
               <input
                 type="date"
@@ -245,9 +239,9 @@ export default function ItemProjectUsageModal({ item, onClose }) {
         <div className="px-5 border-b border-steel-200 dark:border-slate-800 flex items-center gap-2 pt-2 bg-white dark:bg-slate-900">
           <button
             onClick={() => setActiveTab('summary')}
-            className={`pb-2.5 px-3 text-xs font-bold border-b-2 transition cursor-pointer flex items-center gap-1.5 ${
+            className={`pb-2.5 px-3 text-xs font-semibold border-b-2 transition cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'summary'
-                ? 'border-sky-700 text-sky-900 dark:border-amber-400 dark:text-amber-400 font-extrabold'
+                ? 'border-sky-700 text-sky-900 dark:border-amber-400 dark:text-amber-400 font-semibold'
                 : 'border-transparent text-steel-500 dark:text-slate-400 hover:text-steel-800 dark:hover:text-slate-200'
             }`}
           >
@@ -257,9 +251,9 @@ export default function ItemProjectUsageModal({ item, onClose }) {
 
           <button
             onClick={() => setActiveTab('po')}
-            className={`pb-2.5 px-3 text-xs font-bold border-b-2 transition cursor-pointer flex items-center gap-1.5 ${
+            className={`pb-2.5 px-3 text-xs font-semibold border-b-2 transition cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'po'
-                ? 'border-sky-700 text-sky-900 dark:border-amber-400 dark:text-amber-400 font-extrabold'
+                ? 'border-sky-700 text-sky-900 dark:border-amber-400 dark:text-amber-400 font-semibold'
                 : 'border-transparent text-steel-500 dark:text-slate-400 hover:text-steel-800 dark:hover:text-slate-200'
             }`}
           >
@@ -269,9 +263,9 @@ export default function ItemProjectUsageModal({ item, onClose }) {
 
           <button
             onClick={() => setActiveTab('issues')}
-            className={`pb-2.5 px-3 text-xs font-bold border-b-2 transition cursor-pointer flex items-center gap-1.5 ${
+            className={`pb-2.5 px-3 text-xs font-semibold border-b-2 transition cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'issues'
-                ? 'border-sky-700 text-sky-900 dark:border-amber-400 dark:text-amber-400 font-extrabold'
+                ? 'border-sky-700 text-sky-900 dark:border-amber-400 dark:text-amber-400 font-semibold'
                 : 'border-transparent text-steel-500 dark:text-slate-400 hover:text-steel-800 dark:hover:text-slate-200'
             }`}
           >
@@ -299,7 +293,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                   ) : (
                     <div className="overflow-x-auto rounded-xl border border-steel-200">
                       <table className="w-full text-left text-xs">
-                        <thead className="bg-steel-50 text-steel-600 font-semibold border-b border-steel-200">
+                        <thead className="erp-thead">
                           <tr>
                             <th className="py-2.5 px-3">โครงการ</th>
                             <th className="text-right px-3">ยอดสั่งซื้อรวม (PO)</th>
@@ -310,7 +304,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                         </thead>
                         <tbody className="divide-y divide-steel-100">
                           {data.byProject.map((p) => (
-                            <tr key={p.projectId} className="hover:bg-steel-50/60 transition">
+                            <tr key={p.projectId} className="hover:bg-slate-50 transition">
                               <td className="py-2.5 px-3">
                                 <div className="font-bold text-ink">{p.projectCode}</div>
                                 <div className="text-steel-500 text-[11px]">{p.projectName || '-'}</div>
@@ -346,7 +340,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                   ) : (
                     <div className="overflow-x-auto rounded-xl border border-steel-200">
                       <table className="w-full text-left text-xs">
-                        <thead className="bg-steel-50 text-steel-600 font-semibold border-b border-steel-200">
+                        <thead className="erp-thead">
                           <tr>
                             <th className="py-2.5 px-3">วันที่สั่งซื้อ</th>
                             <th className="py-2.5 px-3">เลขที่ PO</th>
@@ -360,7 +354,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                         </thead>
                         <tbody className="divide-y divide-steel-100">
                           {filteredPos.map((p) => (
-                            <tr key={p.id} className="hover:bg-steel-50/60 transition">
+                            <tr key={p.id} className="hover:bg-slate-50 transition">
                               <td className="py-2.5 px-3 font-mono text-steel-600">{p.date || '-'}</td>
                               <td className="py-2.5 px-3 font-mono font-bold text-sky-800">{p.poNo}</td>
                               <td className="py-2.5 px-3 text-steel-800 font-medium truncate max-w-[140px]" title={p.vendorName}>
@@ -408,7 +402,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                   ) : (
                     <div className="overflow-x-auto rounded-xl border border-steel-200">
                       <table className="w-full text-left text-xs">
-                        <thead className="bg-steel-50 text-steel-600 font-semibold border-b border-steel-200">
+                        <thead className="erp-thead">
                           <tr>
                             <th className="py-2.5 px-3">วันที่เบิก</th>
                             <th className="py-2.5 px-3">เลขที่ใบเบิก (Issue)</th>
@@ -419,7 +413,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                         </thead>
                         <tbody className="divide-y divide-steel-100">
                           {filteredIssues.map((iss) => (
-                            <tr key={iss.id} className="hover:bg-steel-50/60 transition">
+                            <tr key={iss.id} className="hover:bg-slate-50 transition">
                               <td className="py-2.5 px-3 font-mono text-steel-600">{iss.date || '-'}</td>
                               <td className="py-2.5 px-3 font-mono font-bold text-emerald-800">{iss.issueNo}</td>
                               <td className="py-2.5 px-3 text-steel-800 font-medium">
@@ -446,13 +440,12 @@ export default function ItemProjectUsageModal({ item, onClose }) {
         {/* 6. ปุ่มปิดด้านล่าง */}
         <div className="border-t border-steel-100 px-5 py-3 bg-steel-50/50 flex justify-end">
           <button
-            className="btn-primary !py-1.5 !px-4 text-xs font-bold cursor-pointer"
+            className="btn-primary !py-1.5 !px-4 text-xs font-semibold cursor-pointer"
             onClick={onClose}
           >
             ปิดหน้าต่าง
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

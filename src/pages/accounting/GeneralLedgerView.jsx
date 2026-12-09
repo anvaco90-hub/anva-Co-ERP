@@ -6,6 +6,7 @@ import SearchableSelect from '../../components/SearchableSelect'
 import SourceItemsBreakdown from '../../components/accounting/SourceItemsBreakdown'
 import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
+import Modal from '../../components/common/Modal'
 
 export default function GeneralLedgerView() {
   const { profile } = useAuth()
@@ -92,17 +93,17 @@ export default function GeneralLedgerView() {
   const getCategoryBadge = (cat) => {
     switch (cat) {
       case 'Asset':
-        return <span className="bg-sky-100 text-sky-800 text-[10px] px-2 py-0.5 rounded-full font-bold">1 สินทรัพย์ (Asset)</span>
+        return <span className="bg-sky-100 text-sky-800 text-[10px] px-2 py-0.5 rounded-md font-bold">1 สินทรัพย์ (Asset)</span>
       case 'Liability':
-        return <span className="bg-rose-100 text-rose-800 text-[10px] px-2 py-0.5 rounded-full font-bold">2 หนี้สิน (Liability)</span>
+        return <span className="bg-rose-100 text-rose-800 text-[10px] px-2 py-0.5 rounded-md font-bold">2 หนี้สิน (Liability)</span>
       case 'Equity':
-        return <span className="bg-purple-100 text-purple-800 text-[10px] px-2 py-0.5 rounded-full font-bold">3 ส่วนของเจ้าของ (Equity)</span>
+        return <span className="bg-purple-100 text-purple-800 text-[10px] px-2 py-0.5 rounded-md font-bold">3 ส่วนของเจ้าของ (Equity)</span>
       case 'Revenue':
-        return <span className="bg-emerald-100 text-emerald-800 text-[10px] px-2 py-0.5 rounded-full font-bold">4 รายได้ (Revenue)</span>
+        return <span className="bg-emerald-100 text-emerald-800 text-[10px] px-2 py-0.5 rounded-md font-bold">4 รายได้ (Revenue)</span>
       case 'Expense':
-        return <span className="bg-amber-100 text-amber-800 text-[10px] px-2 py-0.5 rounded-full font-bold">5 ค่าใช้จ่าย (Expense)</span>
+        return <span className="bg-amber-100 text-amber-800 text-[10px] px-2 py-0.5 rounded-md font-bold">5 ค่าใช้จ่าย (Expense)</span>
       default:
-        return <span className="bg-steel-100 text-steel-700 text-[10px] px-2 py-0.5 rounded-full font-medium">{cat}</span>
+        return <span className="bg-steel-100 text-steel-700 text-[10px] px-2 py-0.5 rounded-md font-medium">{cat}</span>
     }
   }
 
@@ -113,8 +114,8 @@ export default function GeneralLedgerView() {
         <div className="flex gap-2">
           <button
             onClick={() => setSubTab('journals')}
-            className={`px-3 py-1.5 text-xs font-bold rounded-lg transition ${subTab === 'journals'
-                ? 'bg-sky-700 text-white shadow-sm'
+            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${subTab === 'journals'
+                ? 'bg-[var(--primary)] text-white shadow-sm'
                 : 'bg-white text-steel-600 hover:bg-steel-100 border border-steel-200'
               }`}
           >
@@ -122,8 +123,8 @@ export default function GeneralLedgerView() {
           </button>
           <button
             onClick={() => setSubTab('coa')}
-            className={`px-3 py-1.5 text-xs font-bold rounded-lg transition ${subTab === 'coa'
-                ? 'bg-sky-700 text-white shadow-sm'
+            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${subTab === 'coa'
+                ? 'bg-[var(--primary)] text-white shadow-sm'
                 : 'bg-white text-steel-600 hover:bg-steel-100 border border-steel-200'
               }`}
           >
@@ -176,7 +177,7 @@ export default function GeneralLedgerView() {
 
           <div className="overflow-x-auto">
             <table className="table-auto w-full text-left text-xs text-steel-600">
-              <thead className="bg-slate-50 font-semibold text-slate-600 border-b border-slate-200">
+              <thead className="erp-thead">
                 <tr>
                   <th className="px-3 py-2.5 whitespace-nowrap">เลขที่ JV</th>
                   <th className="px-3 py-2.5 whitespace-nowrap">วันที่</th>
@@ -192,7 +193,7 @@ export default function GeneralLedgerView() {
               <tbody className="divide-y divide-slate-100">
                 {filteredEntries.length === 0 ? (
                   <tr>
-                    <td colSpan="9" className="text-center py-8 text-steel-400">
+                    <td colSpan="9" className="erp-empty">
                       ไม่พบรายการสมุดรายวันตามเงื่อนไข
                     </td>
                   </tr>
@@ -216,7 +217,7 @@ export default function GeneralLedgerView() {
                             </td>
                             <td className="px-3 py-2.5 font-mono whitespace-nowrap">{entry.entry_date}</td>
                             <td className="px-3 py-2.5 text-center whitespace-nowrap">
-                              <span className="inline-block whitespace-nowrap px-2 py-0.5 rounded font-mono font-bold bg-slate-100 text-slate-700 text-[10px]">
+                              <span className="whitespace-nowrap font-mono font-semibold text-slate-700 text-[10px]">
                                 {entry.reference_type}
                               </span>
                             </td>
@@ -234,11 +235,11 @@ export default function GeneralLedgerView() {
                             </td>
                             <td className="px-3 py-2.5 text-center whitespace-nowrap">
                               {entry.accounting_status === 'อนุมัติแล้ว' ? (
-                                <span className="inline-block whitespace-nowrap bg-emerald-100 text-emerald-800 text-[10px] px-2.5 py-0.5 rounded-full font-bold">
+                                <span className="inline-block whitespace-nowrap bg-emerald-100 text-emerald-800 text-[10px] px-2.5 py-0.5 rounded-md font-bold">
                                   บันทึกแล้ว
                                 </span>
                               ) : (
-                                <span className="inline-block whitespace-nowrap bg-amber-100 text-amber-800 text-[10px] px-2.5 py-0.5 rounded-full font-bold">
+                                <span className="inline-block whitespace-nowrap bg-amber-100 text-amber-800 text-[10px] px-2.5 py-0.5 rounded-md font-bold">
                                   รอดำเนินการ
                                 </span>
                               )}
@@ -262,7 +263,7 @@ export default function GeneralLedgerView() {
                                     }}
                                     disabled={actionLoading === entry.id || !isBalanced}
                                     title={isBalanced ? 'ผ่านรายการสมุดรายวัน' : 'เดบิตและเครดิตไม่สมดุล'}
-                                    className="px-2.5 py-0.5 bg-emerald-600 text-white rounded-md text-[11px] font-semibold hover:bg-emerald-700 disabled:opacity-40 whitespace-nowrap cursor-pointer"
+                                    className="px-2.5 py-0.5 bg-[var(--primary)] text-white rounded-lg text-[11px] font-semibold hover:bg-[var(--primary-hover)] disabled:opacity-40 whitespace-nowrap cursor-pointer"
                                   >
                                     {actionLoading === entry.id ? '...' : 'อนุมัติ'}
                                   </button>
@@ -283,8 +284,8 @@ export default function GeneralLedgerView() {
                                     </span>
                                   </div>
                                   <table className="w-full text-left text-xs">
-                                    <thead>
-                                      <tr className="text-steel-500 border-b border-steel-100 text-[10px]">
+                                    <thead className="erp-thead">
+                                      <tr>
                                         <th className="py-1">รหัสบัญชี</th>
                                         <th className="py-1">ชื่อบัญชี</th>
                                         <th className="py-1">คำอธิบาย</th>
@@ -294,7 +295,7 @@ export default function GeneralLedgerView() {
                                     </thead>
                                     <tbody className="divide-y divide-steel-50">
                                       {lines.map((line) => (
-                                        <tr key={line.id} className="hover:bg-steel-50/50">
+                                        <tr key={line.id} className="hover:bg-slate-50">
                                           <td className="py-1 font-mono font-bold text-sky-800">
                                             {line.chart_of_accounts?.account_code}
                                           </td>
@@ -350,7 +351,7 @@ export default function GeneralLedgerView() {
           </div>
           <div className="overflow-x-auto">
             <table className="table-auto w-full text-left text-xs text-steel-600">
-              <thead className="bg-slate-50 font-semibold text-slate-600 border-b border-slate-200">
+              <thead className="erp-thead">
                 <tr>
                   <th className="px-4 py-2.5 whitespace-nowrap">รหัสบัญชี</th>
                   <th className="px-4 py-2.5 whitespace-nowrap">ชื่อบัญชี (ภาษาไทย)</th>
@@ -400,14 +401,7 @@ export default function GeneralLedgerView() {
         const totalDr = lines.reduce((sum, l) => sum + Number(l.debit || 0), 0)
         const totalCr = lines.reduce((sum, l) => sum + Number(l.credit || 0), 0)
         return (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
-            onClick={() => setSelectedEntry(null)}
-          >
-            <div
-              className="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden"
-              onClick={(e) => e.stopPropagation()}
-            >
+          <Modal onClose={() => setSelectedEntry(null)} size="md" dismissOnBackdrop className="overflow-hidden">
               <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3.5">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">
@@ -432,7 +426,7 @@ export default function GeneralLedgerView() {
                 </div>
                 <div className="overflow-x-auto rounded-lg border border-slate-200">
                   <table className="table-auto w-full text-left text-xs">
-                    <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                    <thead className="erp-thead">
                       <tr>
                         <th className="px-3 py-2 whitespace-nowrap">รหัสบัญชี</th>
                         <th className="px-3 py-2">ชื่อบัญชี</th>
@@ -483,21 +477,13 @@ export default function GeneralLedgerView() {
                   ปิดหน้าต่าง
                 </button>
               </div>
-            </div>
-          </div>
+          </Modal>
         )
       })()}
 
       {/* Chart of Accounts Detail Modal */}
       {selectedCoa && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
-          onClick={() => setSelectedCoa(null)}
-        >
-          <div
-            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
+        <Modal onClose={() => setSelectedCoa(null)} size="sm" dismissOnBackdrop className="overflow-hidden">
             <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3.5">
               <h3 className="text-sm font-bold text-slate-900">
                 ผังบัญชี: {selectedCoa.account_code}
@@ -528,8 +514,7 @@ export default function GeneralLedgerView() {
                 ปิดหน้าต่าง
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

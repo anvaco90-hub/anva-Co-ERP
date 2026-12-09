@@ -298,7 +298,7 @@ export default function WithholdingTaxPage() {
           <button
             type="button"
             onClick={handleOnlineFilingExport}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-3.5 py-2 text-xs font-semibold shadow-2xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-3.5 py-2 text-xs font-semibold shadow-2xs transition cursor-pointer"
           >
             <Send className="h-4 w-4 text-[#1E88E5]" />
             <span>ยื่นแบบภาษีออนไลน์</span>
@@ -306,7 +306,7 @@ export default function WithholdingTaxPage() {
           <button
             type="button"
             onClick={() => requireWrite(profile?.role, 'accounting') && setShowCreateModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             <span>สร้างใหม่</span>
@@ -370,7 +370,7 @@ export default function WithholdingTaxPage() {
                 onClick={() => { setFormFilter(f.id); setCurrentPage(1) }}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold border transition cursor-pointer ${
                   formFilter === f.id
-                    ? 'bg-purple-700 text-white border-purple-700'
+                    ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
                     : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                 }`}
               >
@@ -403,7 +403,7 @@ export default function WithholdingTaxPage() {
                 const first = records.find((r) => r.id === selectedIds[0])
                 if (first) handlePrint50Tawi(first)
               }}
-              className="rounded-lg bg-[#1E88E5] text-white px-3 py-1 font-semibold inline-flex items-center gap-1 cursor-pointer"
+              className="rounded-lg bg-[var(--primary)] text-white px-3 py-1 font-semibold inline-flex items-center gap-1 cursor-pointer"
             >
               <Printer className="h-3.5 w-3.5" />
               <span>พิมพ์ 50 ทวิ</span>
@@ -418,7 +418,7 @@ export default function WithholdingTaxPage() {
       {/* Table */}
       <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
         <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50/90 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+          <thead className="erp-thead">
             <tr>
               <th className="py-3 px-3 w-9 text-center">
                 <input
@@ -443,14 +443,14 @@ export default function WithholdingTaxPage() {
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {loading ? (
-              <tr><td colSpan={8} className="py-8 text-center text-slate-400">กำลังโหลดข้อมูล...</td></tr>
+              <tr><td colSpan={8} className="erp-empty">กำลังโหลดข้อมูล...</td></tr>
             ) : paginatedRecords.length === 0 ? (
-              <tr><td colSpan={8} className="py-8 text-center text-slate-400">ไม่พบรายการหัก ณ ที่จ่ายในรอบเดือนที่เลือก</td></tr>
+              <tr><td colSpan={8} className="erp-empty">ไม่พบรายการหัก ณ ที่จ่ายในรอบเดือนที่เลือก</td></tr>
             ) : (
               paginatedRecords.map((row) => {
                 const formShort = PND_FORMS.find((f) => f.id === row.tax_type)?.short || 'ภ.ง.ด.53'
                 return (
-                  <tr key={row.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
+                  <tr key={row.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
                     <td className="py-3 px-3 text-center">
                       <input
                         type="checkbox"

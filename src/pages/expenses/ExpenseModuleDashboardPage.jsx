@@ -108,7 +108,7 @@ export default function ExpenseModuleDashboardPage() {
           type="button"
           onClick={loadDashboard}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition cursor-pointer"
         >
           <RefreshCw className={`h-3.5 w-3.5 text-[#1E88E5] ${loading ? 'animate-spin' : ''}`} />
           <span>รีเฟรชข้อมูล</span>
@@ -133,7 +133,7 @@ export default function ExpenseModuleDashboardPage() {
               onClick={() => setPeriodMode(m.id)}
               className={`rounded-lg px-3 py-1 font-semibold border transition cursor-pointer ${
                 periodMode === m.id
-                  ? 'bg-[#1E88E5] text-white border-[#1E88E5]'
+                  ? 'bg-[var(--primary)] text-white border-[#1E88E5]'
                   : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
               }`}
             >

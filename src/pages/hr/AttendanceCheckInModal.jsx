@@ -3,6 +3,8 @@ import { supabase } from '../../lib/supabase'
 import { uploadFile } from '../../lib/files'
 import { getTodayAttendanceStatus } from '../../lib/hrUtils'
 import { MapPin, Camera, Clock, X, CheckCircle2, AlertCircle } from 'lucide-react'
+import Modal from '../../components/common/Modal'
+import SearchableSelect from '../../components/SearchableSelect'
 
 const fmtTime = (iso) => {
   if (!iso) return ''
@@ -175,8 +177,7 @@ export default function AttendanceCheckInModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden">
+    <Modal onClose={onClose} size="sm" className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-3.5">
           <div className="flex items-center gap-2">
             <Clock className="h-5 w-5 text-[#1E88E5]" />
@@ -223,7 +224,7 @@ export default function AttendanceCheckInModal({
             <button
               type="button"
               onClick={() => setMode('check_in')}
-              className={`rounded-xl border py-2 font-bold cursor-pointer transition ${
+              className={`rounded-xl border py-2 font-semibold cursor-pointer transition ${
                 mode === 'check_in'
                   ? 'border-emerald-600 bg-emerald-50 text-emerald-700 ring-2 ring-emerald-500/20'
                   : 'border-slate-200 text-slate-600 hover:bg-slate-50'
@@ -234,7 +235,7 @@ export default function AttendanceCheckInModal({
             <button
               type="button"
               onClick={() => setMode('check_out')}
-              className={`rounded-xl border py-2 font-bold cursor-pointer transition ${
+              className={`rounded-xl border py-2 font-semibold cursor-pointer transition ${
                 mode === 'check_out'
                   ? 'border-sky-600 bg-sky-50 text-sky-700 ring-2 ring-sky-500/20'
                   : 'border-slate-200 text-slate-600 hover:bg-slate-50'
@@ -246,15 +247,12 @@ export default function AttendanceCheckInModal({
 
           <div>
             <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">พนักงาน</label>
-            <select
+            <SearchableSelect
               value={empId}
-              onChange={(e) => setEmpId(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2"
-            >
-              {employees.map((e) => (
-                <option key={e.id} value={e.id}>{e.emp_code} · {e.full_name}</option>
-              ))}
-            </select>
+              onChange={(v) => setEmpId(v)}
+              placeholder="ค้นหารหัสหรือชื่อพนักงาน..."
+              options={employees.map((e) => ({ value: e.id, badge: e.emp_code, label: e.full_name }))}
+            />
           </div>
 
           <div>
@@ -271,7 +269,7 @@ export default function AttendanceCheckInModal({
                 type="button"
                 onClick={captureGps}
                 disabled={locating}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#1E88E5] hover:bg-[#1976D2] px-3 py-2 font-semibold text-white cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3 py-2 font-semibold text-white cursor-pointer shrink-0"
               >
                 <MapPin className="h-3.5 w-3.5" />
                 <span>{locating ? 'กำลังจับพิกัด...' : 'ดึงพิกัด GPS'}</span>
@@ -323,20 +321,19 @@ export default function AttendanceCheckInModal({
           </div>
 
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-            <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 px-4 py-2 font-semibold text-slate-600 cursor-pointer">
+            <button type="button" onClick={onClose} className="rounded-lg border border-slate-200 px-4 py-2 font-semibold text-slate-600 cursor-pointer">
               ยกเลิก
             </button>
             <button
               type="submit"
               disabled={saving || (mode === 'check_in' && todayStatus.hasCheckedIn)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 font-semibold text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 font-semibold text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <CheckCircle2 className="h-4 w-4" />
               <span>{saving ? 'กำลังบันทึก...' : mode === 'check_out' ? 'บันทึกเวลาออกงาน' : 'บันทึกเวลาเข้างาน'}</span>
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }

@@ -36,7 +36,7 @@ export default function SearchableProjectSelect({
           <div className="flex items-center gap-2 min-w-0 pr-2">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
             <div className="min-w-0">
-              <span className="font-mono text-xs font-black text-emerald-950 dark:text-emerald-200 bg-emerald-100 dark:bg-emerald-900/80 px-1.5 py-0.5 rounded border border-emerald-300 dark:border-emerald-700 mr-1.5">
+              <span className="font-mono text-xs font-semibold text-emerald-950 dark:text-emerald-200 mr-1.5">
                 {selectedProject.project_code}
               </span>
               <span className="text-xs sm:text-sm font-bold text-steel-900 dark:text-slate-100 truncate">
@@ -52,7 +52,7 @@ export default function SearchableProjectSelect({
               setQuery('')
               setIsOpen(true)
             }}
-            className="rounded-lg bg-white dark:bg-slate-800 p-1 text-steel-500 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 border border-emerald-200 dark:border-emerald-800 transition shrink-0 cursor-pointer text-xs font-bold px-2 py-1 flex items-center gap-1 shadow-2xs"
+            className="rounded-lg bg-white dark:bg-slate-800 p-1 text-steel-500 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 border border-emerald-200 dark:border-emerald-800 transition shrink-0 cursor-pointer text-xs font-semibold px-2 py-1 flex items-center gap-1 shadow-2xs"
             title="เปลี่ยนโครงการ"
           >
             <X className="h-3.5 w-3.5" />

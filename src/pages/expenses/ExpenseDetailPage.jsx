@@ -13,6 +13,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { baht } from '../../lib/projects'
 import { requireWrite } from '../../lib/permissions'
+import Modal from '../../components/common/Modal'
 
 const LIST = '/accounting/expenses'
 const card = 'rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-2xs'
@@ -66,8 +67,7 @@ export function ReasonDialog({ title, onClose, onConfirm }) {
     }
   }
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div role="dialog" aria-modal="true" aria-label={title} className="w-full max-w-md space-y-3 rounded-xl bg-white p-5 shadow-xl dark:bg-slate-900">
+    <Modal size="sm" label="title" className="space-y-3 p-5">
         <h3 className="text-base font-bold">{title}</h3>
         <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">
           เหตุผลการยกเลิก
@@ -79,8 +79,7 @@ export function ReasonDialog({ title, onClose, onConfirm }) {
           <Button variant="secondary" onClick={onClose}>ปิด</Button>
           <Button variant="danger" disabled={!reason.trim() || busy} loading={busy} onClick={confirm}>ยืนยันยกเลิก</Button>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }
 
@@ -162,7 +161,7 @@ export default function ExpenseDetailPage() {
     <div className="space-y-4 pb-12">
       <div className={`${card} flex flex-wrap items-start justify-between gap-3`}>
         <div className="flex items-start gap-3">
-          <button type="button" onClick={() => navigate(backTo)} aria-label="กลับไปหน้ารายการ" className="rounded-xl border border-slate-300 dark:border-slate-700 p-2 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+          <button type="button" onClick={() => navigate(backTo)} aria-label="กลับไปหน้ารายการ" className="rounded-lg border border-slate-300 dark:border-slate-700 p-2 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
             <ArrowLeft className="h-4 w-4" />
           </button>
           <div>
@@ -261,7 +260,7 @@ export default function ExpenseDetailPage() {
         <h2 className="text-sm font-bold text-slate-900 dark:text-white">รายการ ({items.length})</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
-            <thead className="text-slate-500 border-b border-slate-200 dark:border-slate-700">
+            <thead className="erp-thead">
               <tr>
                 <th className="py-2 text-left">#</th>
                 <th className="py-2 text-left">รายการ</th>
@@ -330,7 +329,7 @@ export default function ExpenseDetailPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
-              <thead className="text-slate-500 border-b border-slate-200 dark:border-slate-700">
+              <thead className="erp-thead">
                 <tr>
                   <th className="py-2 text-left">เลข PV</th>
                   <th className="py-2 text-left">วันที่</th>

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Button from '../../components/common/Button'
 import { supabase } from '../../lib/supabase'
+import Modal from '../../components/common/Modal'
 
 /** Approves a payment preparation: records the approver name (replaces window.prompt, which blocks automation and has no validation UI). */
 export default function ApprovePreparationModal({ doc, onClose, onApproved }) {
@@ -30,8 +31,7 @@ export default function ApprovePreparationModal({ doc, onClose, onApproved }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div role="dialog" aria-modal="true" aria-labelledby="approve-prep-title" className="w-full max-w-sm space-y-3 rounded-xl bg-white p-5 shadow-xl dark:bg-slate-900">
+    <Modal size="sm" labelledBy="approve-prep-title" className="space-y-3 p-5">
         <h3 id="approve-prep-title" className="text-base font-bold">อนุมัติใบเตรียมจ่าย — {doc.pay_no}</h3>
         <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">ชื่อผู้อนุมัติ
           <input
@@ -47,7 +47,6 @@ export default function ApprovePreparationModal({ doc, onClose, onApproved }) {
           <Button variant="secondary" onClick={onClose}>ปิด</Button>
           <Button loading={busy} onClick={submit}>อนุมัติ</Button>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

@@ -218,7 +218,7 @@ export default function PaymentPreparationPage() {
         <button
           type="button"
           onClick={() => requireWrite(profile?.role, 'accounting') && setShowCreateModal(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition cursor-pointer"
         >
           <Plus className="h-4 w-4" />
           <span>สร้างใหม่</span>
@@ -261,7 +261,7 @@ export default function PaymentPreparationPage() {
               onClick={() => setStatusFilter(opt.value)}
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold border transition cursor-pointer ${
                 statusFilter === opt.value
-                  ? 'bg-[#1E88E5] text-white border-[#1E88E5]'
+                  ? 'bg-[var(--primary)] text-white border-[#1E88E5]'
                   : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
               }`}
             >
@@ -284,7 +284,7 @@ export default function PaymentPreparationPage() {
       {/* Table */}
       <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
         <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50/90 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+          <thead className="erp-thead">
             <tr>
               <th className="py-3 px-3 w-9 text-center">
                 <input
@@ -308,9 +308,9 @@ export default function PaymentPreparationPage() {
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {loading ? (
-              <tr><td colSpan={7} className="py-8 text-center text-slate-400">กำลังโหลดข้อมูล...</td></tr>
+              <tr><td colSpan={7} className="erp-empty">กำลังโหลดข้อมูล...</td></tr>
             ) : filteredPayDocs.length === 0 ? (
-              <tr><td colSpan={7} className="py-8 text-center text-slate-400">ยังไม่มีรายการเตรียมจ่าย</td></tr>
+              <tr><td colSpan={7} className="erp-empty">ยังไม่มีรายการเตรียมจ่าย</td></tr>
             ) : (
               filteredPayDocs.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((doc) => {
                 const attachCount = Array.isArray(doc.attachments) ? doc.attachments.length : 0
@@ -337,7 +337,7 @@ export default function PaymentPreparationPage() {
                   <td className="py-3 px-3">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-semibold text-slate-800 dark:text-slate-100">{doc.recipient_name}</span>
-                      <span className="rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2 py-0.5 text-[10px] font-semibold">
+                      <span className="rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2 py-0.5 text-[10px] font-semibold">
                         {doc.mode === 'direct_payment'
                           ? 'จ่ายตรงไม่มี VAT'
                           : doc.batch_scope === 'multi_vendor'

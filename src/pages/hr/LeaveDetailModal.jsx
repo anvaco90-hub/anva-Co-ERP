@@ -2,6 +2,7 @@ import { LEAVE_TYPE_LABELS, LEAVE_STATUS_META, calculateLeaveBalances } from '..
 import { formatThaiDate } from '../../lib/accounting'
 import { Calendar, CheckCircle2, Clock, ExternalLink, FileText, HeartPulse, User, X, XCircle } from 'lucide-react'
 import R2Image, { FileLink } from '../../components/R2Image'
+import Modal from '../../components/common/Modal'
 
 export default function LeaveDetailModal({
   leave,
@@ -37,8 +38,7 @@ export default function LeaveDetailModal({
           : 'bg-amber-100 text-amber-800 border-amber-200'
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl text-xs">
+    <Modal onClose={onClose} size="md" className="max-h-[90vh] overflow-y-auto text-xs">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-5 py-3.5">
           <div className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 border border-sky-200 text-[#1E88E5]">
@@ -238,12 +238,12 @@ export default function LeaveDetailModal({
           {/* Footer Actions */}
           <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
             {leave.status === 'pending' && canApproveManager && (
-              <button type="button" onClick={() => { onAction?.(leave, 'manager_approved'); onClose?.() }} className="rounded-xl bg-sky-600 hover:bg-sky-700 px-3.5 py-2 font-semibold text-white cursor-pointer">
+              <button type="button" onClick={() => { onAction?.(leave, 'manager_approved'); onClose?.() }} className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 font-semibold text-white cursor-pointer">
                 หัวหน้าอนุมัติ
               </button>
             )}
             {(leave.status === 'pending' || leave.status === 'manager_approved') && canApproveFinal && (
-              <button type="button" onClick={() => { onAction?.(leave, 'approved'); onClose?.() }} className="rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 font-semibold text-white cursor-pointer">
+              <button type="button" onClick={() => { onAction?.(leave, 'approved'); onClose?.() }} className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 font-semibold text-white cursor-pointer">
                 อนุมัติขั้นสุดท้าย
               </button>
             )}
@@ -258,17 +258,16 @@ export default function LeaveDetailModal({
                     onClose?.()
                   }
                 }}
-                className="rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 px-3.5 py-2 font-semibold cursor-pointer"
+                className="rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 px-3.5 py-2 font-semibold cursor-pointer"
               >
                 ปฏิเสธ
               </button>
             )}
-            <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 px-4 py-2 font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">
+            <button type="button" onClick={onClose} className="rounded-lg border border-slate-200 px-4 py-2 font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">
               ปิด
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

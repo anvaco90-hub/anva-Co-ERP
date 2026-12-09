@@ -23,6 +23,7 @@ import ItemsMaster from './pages/store/ItemsMaster'
 import ProjectList from './pages/projects/ProjectList'
 import ProjectForm from './pages/projects/ProjectForm'
 import ProjectDetail from './pages/projects/ProjectDetail'
+import SalesLayout from './pages/quotations/SalesLayout'
 import QuotationList from './pages/quotations/QuotationList'
 import QuotationForm from './pages/quotations/QuotationForm'
 import QuotationDetail from './pages/quotations/QuotationDetail'
@@ -93,16 +94,24 @@ export default function App() {
         <Route path="projects/new" element={<ProtectedRoute write="projects" fallback="/projects"><ProjectForm /></ProtectedRoute>} />
         <Route path="projects/:id" element={guard('/projects', <ProjectDetail />)} />
         <Route path="projects/:id/edit" element={<ProtectedRoute write="projects" fallback="/projects"><ProjectForm /></ProtectedRoute>} />
-        <Route path="quotations" element={guard('/quotations', <QuotationList />)} />
-        <Route path="quotations/new" element={guard('/quotations', <QuotationForm />)} />
-        <Route path="quotations/:id" element={guard('/quotations', <QuotationDetail />)} />
-        <Route path="quotations/:id/edit" element={guard('/quotations', <QuotationForm />)} />
-        
-        {/* ระบบ BOQ (Bill of Quantities) */}
-        <Route path="boq" element={guard('/boq', <BOQList />)} />
-        <Route path="boq/new" element={guard('/boq', <BOQForm />)} />
-        <Route path="boq/:id" element={guard('/boq', <BOQDetail />)} />
-        <Route path="boq/:id/edit" element={guard('/boq', <BOQForm />)} />
+        <Route element={<SalesLayout />}>
+          <Route path="quotations" element={guard('/quotations', <QuotationList />)} />
+          <Route path="quotations/new" element={guard('/quotations', <QuotationForm />)} />
+          <Route path="quotations/:id" element={guard('/quotations', <QuotationDetail />)} />
+          <Route path="quotations/:id/edit" element={guard('/quotations', <QuotationForm />)} />
+          
+          {/* ระบบ BOQ (Bill of Quantities) */}
+          <Route path="boq" element={guard('/boq', <BOQList />)} />
+          <Route path="boq/new" element={guard('/boq', <BOQForm />)} />
+          <Route path="boq/:id" element={guard('/boq', <BOQDetail />)} />
+          <Route path="boq/:id/edit" element={guard('/boq', <BOQForm />)} />
+
+          {[['billing', 'BL'], ['receipts', 'INV'], ['credit-notes', 'CN']].flatMap(([seg, t]) => [
+            <Route key={`${t}-list`} path={`sales/${seg}`} element={guard(`/sales/${seg}`, <SalesDocListPage key={t} docType={t} />)} />,
+            <Route key={`${t}-new`} path={`sales/${seg}/new`} element={guard(`/sales/${seg}`, <ProtectedRoute write="sales_docs" fallback={`/sales/${seg}`}><SalesDocFormPage key={t} docType={t} /></ProtectedRoute>)} />,
+            <Route key={`${t}-id`} path={`sales/${seg}/:id`} element={guard(`/sales/${seg}`, <SalesDocDetailPage key={t} docType={t} />)} />,
+          ])}
+        </Route>
         <Route path="purchasing" element={guard('/purchasing', <PurchasingLayout />)}>
           <Route index element={<PurchasingHub />} />
           <Route path="pr" element={<Navigate to="/purchasing?tab=pr" replace />} />
@@ -153,11 +162,6 @@ export default function App() {
           <Route path="account-settings" element={guard('/accounting/account-settings', <AccountSettingsPage />)} />
           <Route path="dashboard" element={<AccountingDashboard />} />
         </Route>
-        {[['billing', 'BL'], ['receipts', 'INV'], ['credit-notes', 'CN']].flatMap(([seg, t]) => [
-          <Route key={`${t}-list`} path={`sales/${seg}`} element={guard(`/sales/${seg}`, <SalesDocListPage key={t} docType={t} />)} />,
-          <Route key={`${t}-new`} path={`sales/${seg}/new`} element={guard(`/sales/${seg}`, <ProtectedRoute write="sales_docs" fallback={`/sales/${seg}`}><SalesDocFormPage key={t} docType={t} /></ProtectedRoute>)} />,
-          <Route key={`${t}-id`} path={`sales/${seg}/:id`} element={guard(`/sales/${seg}`, <SalesDocDetailPage key={t} docType={t} />)} />,
-        ])}
         <Route path="hr" element={guard('/hr', <HRDashboard />)} />
         <Route path="contacts" element={guard('/contacts', <ContactsPage />)} />
       </Route>

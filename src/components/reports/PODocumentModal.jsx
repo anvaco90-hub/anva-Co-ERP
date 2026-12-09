@@ -3,6 +3,7 @@ import { computePoTotals } from '../../lib/tax'
 import { PAYMENT_TYPES } from '../../pages/purchasing/POForm'
 import { printElement } from '../../lib/printElement'
 import { Printer, X } from 'lucide-react'
+import Modal from '../common/Modal'
 
 export default function PODocumentModal({ po, items, onClose }) {
   if (!po) return null
@@ -27,9 +28,8 @@ export default function PODocumentModal({ po, items, onClose }) {
   const paymentLabel = PAYMENT_TYPES.find((p) => p.value === po.payment_type)?.label || 'เครดิตเทอม 30 วัน'
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+    <Modal size="lg" className="flex max-h-[95vh] flex-col overflow-hidden">
       {/* Modal Container */}
-      <div className="flex max-h-[95vh] w-full max-w-4xl flex-col rounded-xl bg-white shadow-2xl overflow-hidden">
         {/* แถบควบคุมด้านบน (ไม่แสดงในตอนพิมพ์) */}
         <div className="no-print flex items-center justify-between border-b border-steel-200 bg-steel-100 px-6 py-3">
           <div className="flex items-center gap-2">
@@ -39,7 +39,7 @@ export default function PODocumentModal({ po, items, onClose }) {
           <div className="flex items-center gap-3">
             <button
               onClick={handlePrint}
-              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-md hover:bg-emerald-700 transition cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white shadow-md hover:bg-[var(--primary-hover)] transition cursor-pointer"
             >
               <Printer className="h-4 w-4" />
               <span>พิมพ์ใบสั่งซื้อ / บันทึกเป็น PDF</span>
@@ -209,7 +209,6 @@ export default function PODocumentModal({ po, items, onClose }) {
             </div>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

@@ -30,8 +30,8 @@ export default function QuotationInstallmentsPanel({ quotation, canBill }) {
     <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-xs">
       <div className="font-bold text-slate-900 dark:text-white mb-2">งวดการวางบิล</div>
       <table className="w-full">
-        <thead>
-          <tr className="text-left text-slate-500">
+        <thead className="erp-thead">
+          <tr className="text-left">
             <th className="py-1">งวด</th>
             <th className="py-1 text-right">ยอด</th>
             <th className="py-1">สถานะ</th>

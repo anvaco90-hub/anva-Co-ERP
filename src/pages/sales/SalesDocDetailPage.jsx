@@ -16,6 +16,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
+import Modal from '../../components/common/Modal'
 
 const accountName = (code) => [...COMPANY_BANKS, ...CASH_SOURCES].find((a) => a.code === code)?.name || code || '-'
 const taxTypeLabel = (tt) =>
@@ -173,7 +174,7 @@ export default function SalesDocDetailPage({ docType }) {
       {/* header */}
       <div className={`${card} flex flex-wrap items-start justify-between gap-3`}>
         <div className="flex items-start gap-3">
-          <button type="button" onClick={() => navigate(meta.base)} aria-label="กลับไปหน้ารายการ" className="rounded-xl border border-slate-300 dark:border-slate-700 p-2 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+          <button type="button" onClick={() => navigate(meta.base)} aria-label="กลับไปหน้ารายการ" className="rounded-lg border border-slate-300 dark:border-slate-700 p-2 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
             <ArrowLeft className="h-4 w-4" />
           </button>
           <div>
@@ -228,7 +229,7 @@ export default function SalesDocDetailPage({ docType }) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">ข้อมูลลูกค้าและโครงการที่เกี่ยวข้อง</h2>
             {displaySaleType && (
-              <span className="rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+              <span className="rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
                 {saleTypeLabel(displaySaleType)}
               </span>
             )}
@@ -236,12 +237,12 @@ export default function SalesDocDetailPage({ docType }) {
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-bold text-slate-900 dark:text-slate-100">{party.customer_name || '-'}</span>
             {party.customer_code && (
-              <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+              <span className="font-mono text-[10px] font-semibold text-slate-600 dark:text-slate-300">
                 {party.customer_code}
               </span>
             )}
             {doc.is_opening_balance && (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200">
                 ยอดยกมา (Opening Balance)
               </span>
             )}
@@ -364,20 +365,20 @@ export default function SalesDocDetailPage({ docType }) {
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs">
             {qt && (
-              <span className="rounded-full bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 px-2.5 py-0.5 text-[11px] font-semibold text-sky-800 dark:text-sky-300">
+              <span className="rounded-md bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 px-2.5 py-0.5 text-[11px] font-semibold text-sky-800 dark:text-sky-300">
                 {isMultiInstallment
                   ? `งวดที่ ${blDoc?.installment_seq || 1}: ${currentInstallment?.label || 'ตามงวดสัญญา'} · ${qt.quotation_no}`
                   : `วางบิลเต็มจำนวน · ${qt.quotation_no}`}
               </span>
             )}
-            <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-[11px] font-mono font-bold text-slate-700 dark:text-slate-300">
+            <span className="text-[11px] font-mono font-semibold text-slate-700 dark:text-slate-300">
               {(showQtItemsPrimary ? qtItems : enrichedDocItems).length} รายการ
             </span>
             {canWrite && docType === 'BL' && summaryOnly && qtItems.length === 0 && st !== 'ยกเลิก' && (
               <button
                 type="button"
                 onClick={() => setBackfillOpen(true)}
-                className="inline-flex items-center gap-1 rounded-xl border border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950/60 px-3 py-1 text-[11px] font-bold text-sky-800 dark:text-sky-200 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950/60 px-3 py-1 text-[11px] font-semibold text-sky-800 dark:text-sky-200 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>ระบุรายการสินค้า / ดึงจาก QT</span>
@@ -397,7 +398,7 @@ export default function SalesDocDetailPage({ docType }) {
               <button
                 type="button"
                 onClick={() => setBackfillOpen(true)}
-                className="inline-flex items-center gap-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 text-[11px] font-bold transition cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer shrink-0"
               >
                 <Plus className="h-3 w-3" />
                 <span>เพิ่มรายการสินค้าลงเอกสารนี้</span>
@@ -498,7 +499,7 @@ export default function SalesDocDetailPage({ docType }) {
                       key={k}
                       type="button"
                       onClick={() => setPreviewFileKey(k)}
-                      className="group relative rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden hover:border-sky-500 hover:ring-2 hover:ring-sky-500/20 transition cursor-pointer"
+                      className="group relative rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden hover:border-sky-500 hover:ring-2 hover:ring-sky-500/20 transition cursor-pointer"
                       title="คลิกเพื่อดูรูปภาพขนาดใหญ่"
                     >
                       <R2Image fileKey={k} alt="สลิปการโอน" className="h-40 w-32 object-cover" />
@@ -523,7 +524,7 @@ export default function SalesDocDetailPage({ docType }) {
                     key={`${key}-${idx}`}
                     type="button"
                     onClick={() => setPreviewFileKey(key)}
-                    className="group relative rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden hover:border-sky-500 hover:ring-2 hover:ring-sky-500/20 transition cursor-pointer"
+                    className="group relative rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden hover:border-sky-500 hover:ring-2 hover:ring-sky-500/20 transition cursor-pointer"
                     title="คลิกเพื่อดูรูปภาพขนาดใหญ่"
                   >
                     <R2Image fileKey={key} alt="เอกสารแนบใบเสนอราคา" className="h-28 w-28 object-cover" />
@@ -607,14 +608,7 @@ export default function SalesDocDetailPage({ docType }) {
         />
       )}
       {previewFileKey && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-xs p-4"
-          onClick={() => setPreviewFileKey(null)}
-        >
-          <div
-            className="relative max-h-[92vh] max-w-4xl w-full flex flex-col rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
+        <Modal onClose={() => setPreviewFileKey(null)} size="lg" dismissOnBackdrop className="relative max-h-[92vh] flex flex-col overflow-hidden">
             <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70">
               <span className="text-xs font-bold text-slate-800 dark:text-slate-100">ดูภาพเอกสารขนาดเต็ม</span>
               <div className="flex items-center gap-2">
@@ -642,8 +636,7 @@ export default function SalesDocDetailPage({ docType }) {
             <div className="flex-1 overflow-auto p-4 flex items-center justify-center bg-slate-100 dark:bg-slate-950">
               <R2Image fileKey={previewFileKey} alt="ภาพเอกสารขนาดเต็ม" className="max-h-[78vh] w-auto rounded-lg object-contain shadow" />
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

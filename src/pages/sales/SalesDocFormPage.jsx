@@ -745,7 +745,7 @@ export default function SalesDocFormPage({ docType }) {
           type="button"
           onClick={submit}
           disabled={saving || uploading}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-amber-500 dark:hover:bg-amber-400 px-4 py-2 text-xs font-semibold text-white dark:text-slate-950 shadow-xs disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)]   px-4 py-2 text-xs font-semibold text-white dark:text-slate-950 shadow-xs disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
         >
           <Save className="h-3.5 w-3.5" />
           {saving ? 'กำลังบันทึก...' : docType === 'CN' ? 'ถัดไป: กรอกรายละเอียดใบลดหนี้' : 'บันทึก'}

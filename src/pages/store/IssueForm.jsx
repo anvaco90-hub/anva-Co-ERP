@@ -292,7 +292,7 @@ export default function IssueForm() {
                 </div>
                 <div className="space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                      <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-mono font-bold px-2.5 py-0.5 text-[10px] uppercase tracking-wider">
+                      <span className="text-emerald-700 dark:text-emerald-300 font-mono font-semibold text-[10px] uppercase tracking-wider">
                         STOCK ISSUE
                       </span>
                         <span className="text-xs text-slate-500 dark:text-slate-400">
@@ -312,7 +312,7 @@ export default function IssueForm() {
                         <button
                           type="button"
                           onClick={() => navigate(-1)}
-                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 px-3.5 py-2 text-xs font-semibold transition cursor-pointer"
+                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 px-3.5 py-2 text-xs font-semibold transition cursor-pointer"
                         >
                           <ArrowLeft className="h-3.5 w-3.5" />
                           <span>ย้อนกลับ</span>
@@ -361,7 +361,7 @@ export default function IssueForm() {
                               if (errors.customerName) setErrors((prev) => ({ ...prev, customerName: '' }))
                             }}
                             className={`rounded-xl p-3.5 text-left transition border cursor-pointer ${isSelected
-                                ? 'border-slate-900 dark:border-amber-400 bg-slate-900 dark:bg-slate-800 text-white shadow-sm ring-2 ring-slate-900/15 dark:ring-amber-400/25'
+                                ? 'border-[var(--primary)] dark:border-amber-400 bg-[var(--primary)] dark:bg-slate-800 text-white shadow-sm ring-2 ring-slate-900/15 dark:ring-amber-400/25'
                                 : 'border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-800/40 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
                               }`}
                           >
@@ -495,7 +495,7 @@ export default function IssueForm() {
                             key={r.id}
                             type="button"
                             onClick={() => setIssueReason(r.id)}
-                            className={`rounded-xl px-3 py-2 text-xs font-bold transition flex items-center gap-2 border cursor-pointer ${active
+                            className={`rounded-xl px-3 py-2 text-xs font-semibold transition flex items-center gap-2 border cursor-pointer ${active
                                 ? 'bg-slate-900 dark:bg-amber-500 text-amber-300 dark:text-slate-950 border-slate-900 dark:border-amber-500 shadow-sm'
                                 : 'bg-white dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
                               }`}
@@ -592,7 +592,7 @@ export default function IssueForm() {
                                 <div className="pt-5 flex justify-end">
                                   <button
                                     type="button"
-                                    className="h-9 px-3 text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 rounded-xl transition cursor-pointer border border-rose-200 dark:border-rose-900 shadow-2xs flex items-center justify-center gap-1 font-bold text-xs disabled:opacity-25 disabled:cursor-not-allowed"
+                                    className="h-9 px-3 text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 rounded-lg transition cursor-pointer border border-rose-200 dark:border-rose-900 shadow-2xs flex items-center justify-center gap-1 font-semibold text-xs disabled:opacity-25 disabled:cursor-not-allowed"
                                     disabled={lines.length === 1}
                                     onClick={() =>
                                       setLines(lines.filter((_, idx) => idx !== i))
@@ -653,7 +653,7 @@ export default function IssueForm() {
                       <button
                         type="button"
                         onClick={() => setLines([...lines, { ...EMPTY_LINE }])}
-                        className="rounded-xl border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 font-bold px-4 py-2 text-xs transition self-start shadow-2xs flex items-center gap-1.5 cursor-pointer"
+                        className="rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 font-semibold px-4 py-2 text-xs transition self-start shadow-2xs flex items-center gap-1.5 cursor-pointer"
                       >
                         <span>+ เพิ่มรายการวัสดุที่จะเบิก</span>
                       </button>

@@ -39,14 +39,14 @@ export default class ErrorBoundary extends React.Component {
                   this.setState({ hasError: false, error: null })
                   window.location.href = '/'
                 }}
-                className="rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 px-4 py-2 text-xs font-bold transition cursor-pointer"
+                className="rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 px-4 py-2 text-xs font-semibold transition cursor-pointer"
               >
                  กลับหน้าหลัก
               </button>
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 px-4 py-2 text-xs font-black transition shadow-xs cursor-pointer"
+                className="rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 px-4 py-2 text-xs font-semibold transition shadow-xs cursor-pointer"
               >
                 โหลดหน้าเว็บใหม่
               </button>

@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { uploadFile } from '../../lib/files'
 import CurrencyInput from '../../components/CurrencyInput'
+import SearchableSelect from '../../components/SearchableSelect'
 import { X, Save, Camera, Briefcase } from 'lucide-react'
 import R2Image from '../../components/R2Image'
+import Modal from '../../components/common/Modal'
 
 const ASSET_CATEGORIES = [
   'โทรศัพท์',
@@ -90,8 +92,7 @@ export default function HrAssetModal({ asset, employees = [], onClose, onSaved }
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden text-xs">
+    <Modal onClose={onClose} size="sm" className="overflow-hidden text-xs">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
           <div className="flex items-center gap-2">
             <Briefcase className="h-5 w-5 text-[#1E88E5]" />
@@ -167,16 +168,14 @@ export default function HrAssetModal({ asset, employees = [], onClose, onSaved }
             </div>
             <div>
               <label className="block font-semibold text-slate-700 mb-1">ผู้ถือครอง (พนักงาน / ทีม)</label>
-              <input
-                list="hr-emp-names"
+              <SearchableSelect
+                allowCustom
                 value={form.assigned_to}
-                onChange={(e) => setForm({ ...form, assigned_to: e.target.value })}
+                onChange={(v) => setForm((f) => ({ ...f, assigned_to: v }))}
+                onCustomChange={(v) => setForm((f) => ({ ...f, assigned_to: v }))}
                 placeholder="เลือกหรือพิมพ์ชื่อผู้ถือครอง"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2"
+                options={employees.map((e) => e.full_name)}
               />
-              <datalist id="hr-emp-names">
-                {employees.map((e) => <option key={e.id} value={e.full_name} />)}
-              </datalist>
             </div>
             <div>
               <label className="block font-semibold text-slate-700 mb-1">วันที่ซื้อ</label>
@@ -199,16 +198,15 @@ export default function HrAssetModal({ asset, employees = [], onClose, onSaved }
           </div>
 
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-            <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 px-4 py-2 font-semibold text-slate-600 cursor-pointer">
+            <button type="button" onClick={onClose} className="rounded-lg border border-slate-200 px-4 py-2 font-semibold text-slate-600 cursor-pointer">
               ยกเลิก
             </button>
-            <button type="submit" disabled={saving} className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-4 py-2 font-semibold text-white cursor-pointer disabled:opacity-60">
+            <button type="submit" disabled={saving} className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 font-semibold text-white cursor-pointer disabled:opacity-60">
               <Save className="h-4 w-4" />
               <span>{saving ? 'กำลังบันทึก...' : 'บันทึกทรัพย์สิน'}</span>
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }

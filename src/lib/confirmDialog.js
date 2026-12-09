@@ -10,6 +10,14 @@ export function confirmDialog(message, { title = 'ยืนยัน', confirmLa
   })
 }
 
+/** Replacement for window.prompt. @returns {Promise<string|null>} entered text, or null when cancelled / no host mounted. */
+export function promptDialog(message, { title = 'ระบุข้อมูล', confirmLabel = 'ยืนยัน', cancelLabel = 'ยกเลิก', danger = false, placeholder = '' } = {}) {
+  return new Promise((resolve) => {
+    if (!listener) return resolve(null)
+    listener({ message, title, confirmLabel, cancelLabel, danger, input: { placeholder }, resolve })
+  })
+}
+
 /** Destructive actions (delete, cancel, deactivate): red confirm button. */
 export const confirmDanger = (message, opts = {}) => confirmDialog(message, { danger: true, ...opts })
 

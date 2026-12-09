@@ -7,6 +7,7 @@ import {
 import SearchableSelect from '../../components/SearchableSelect'
 import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
+import Modal from '../../components/common/Modal'
 
 export const ACCOUNT_CATEGORIES = [
   { id: 'Asset', name: '1. สินทรัพย์ (Assets)', codePrefix: '1', badgeCls: 'bg-sky-100 text-sky-800 border-sky-300' },
@@ -108,14 +109,14 @@ export default function ChartOfAccountsPage() {
           <button
             type="button"
             onClick={() => requireWrite(profile?.role, 'accounting') && setShowOpeningModal(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-amber-500 text-slate-950 rounded-lg text-xs font-bold hover:bg-amber-600 shadow transition cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-amber-500 text-slate-950 rounded-lg text-xs font-semibold hover:bg-amber-600 shadow transition cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             <span>ตั้งยอดยกมาต้นงวด</span>
           </button>
           <button
             onClick={() => requireWrite(profile?.role, 'accounting') && setModalAccount({})}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-sky-700 text-white rounded-lg text-xs font-bold hover:bg-sky-800 shadow transition cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-[var(--primary)] text-white rounded-lg text-xs font-semibold hover:bg-[var(--primary-hover)] shadow transition cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             เพิ่มผังบัญชีใหม่ (New Account)
@@ -222,7 +223,7 @@ export default function ChartOfAccountsPage() {
                 {!isCollapsed && (
                   <div className="overflow-x-auto">
                     <table className="table-auto w-full text-left text-xs text-steel-600">
-                      <thead className="bg-steel-50/80 text-steel-700 border-b border-steel-200 font-bold text-[11px]">
+                      <thead className="erp-thead">
                         <tr>
                           <th className="w-28 px-4 py-2.5 whitespace-nowrap">รหัสบัญชี</th>
                           <th className="px-4 py-2.5 min-w-[180px]">ชื่อบัญชีภาษาไทย</th>
@@ -258,7 +259,7 @@ export default function ChartOfAccountsPage() {
                                 </td>
                                 <td className="px-4 py-2.5 text-center whitespace-nowrap">
                                   {acc.is_system_default ? (
-                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-steel-100 text-steel-700 px-2.5 py-0.5 rounded-full">
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-steel-100 text-steel-700 px-2.5 py-0.5 rounded-md">
                                       <Lock className="h-3 w-3 text-steel-500" /> ค่าเริ่มต้นระบบ
                                     </span>
                                   ) : (
@@ -267,11 +268,11 @@ export default function ChartOfAccountsPage() {
                                 </td>
                                 <td className="px-4 py-2.5 text-center whitespace-nowrap">
                                   {acc.is_active ? (
-                                    <span className="bg-emerald-100 text-emerald-800 text-[10px] px-2.5 py-0.5 rounded-full font-bold">
+                                    <span className="bg-emerald-100 text-emerald-800 text-[10px] px-2.5 py-0.5 rounded-md font-bold">
                                       ใช้งานปกติ
                                     </span>
                                   ) : (
-                                    <span className="bg-steel-100 text-steel-500 text-[10px] px-2.5 py-0.5 rounded-full font-medium">
+                                    <span className="bg-steel-100 text-steel-500 text-[10px] px-2.5 py-0.5 rounded-md font-medium">
                                       ปิดการใช้งาน
                                     </span>
                                   )}
@@ -282,7 +283,7 @@ export default function ChartOfAccountsPage() {
                                       e.stopPropagation()
                                       if (requireWrite(profile?.role, 'accounting')) setModalAccount(acc)
                                     }}
-                                    className="inline-flex items-center gap-1 text-sky-700 hover:text-sky-900 font-semibold text-[11px] px-2 py-1 rounded hover:bg-sky-50 transition cursor-pointer"
+                                    className="inline-flex items-center gap-1 text-sky-700 hover:text-sky-900 font-semibold text-[11px] px-2 py-1 rounded-lg hover:bg-sky-50 transition cursor-pointer"
                                   >
                                     <Edit2 className="h-3.5 w-3.5" />
                                     <span>แก้ไข</span>
@@ -303,14 +304,7 @@ export default function ChartOfAccountsPage() {
 
       {/* Account Detail Modal */}
       {selectedAccount && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
-          onClick={() => setSelectedAccount(null)}
-        >
-          <div
-            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
+        <Modal onClose={() => setSelectedAccount(null)} size="sm" dismissOnBackdrop className="overflow-hidden">
             <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3.5">
               <h3 className="text-sm font-bold text-slate-900">
                 รายละเอียดผังบัญชี: {selectedAccount.account_code}
@@ -343,7 +337,7 @@ export default function ChartOfAccountsPage() {
                   setSelectedAccount(null)
                   if (requireWrite(profile?.role, 'accounting')) setModalAccount(acc)
                 }}
-                className="rounded-lg bg-sky-700 px-4 py-1.5 text-xs font-semibold text-white hover:bg-sky-800 cursor-pointer"
+                className="rounded-lg bg-[var(--primary)] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[var(--primary-hover)] cursor-pointer"
               >
                 แก้ไขบัญชี
               </button>
@@ -355,8 +349,7 @@ export default function ChartOfAccountsPage() {
                 ปิดหน้าต่าง
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* Account Add/Edit Modal */}
@@ -463,10 +456,10 @@ function CoaOpeningBalanceModal({ accounts, onClose, onSuccess }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+    <Modal onClose={onClose} size="sm">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-5 space-y-4 text-xs"
+        className="p-5 space-y-4 text-xs"
       >
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
           <div>
@@ -545,19 +538,19 @@ function CoaOpeningBalanceModal({ accounts, onClose, onSuccess }) {
         </div>
 
         <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-          <button type="button" onClick={onClose} className="px-3.5 py-1.5 rounded-xl border border-slate-200 text-slate-600 cursor-pointer">
+          <button type="button" onClick={onClose} className="px-3.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 cursor-pointer">
             ยกเลิก
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold cursor-pointer disabled:opacity-50"
+            className="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold cursor-pointer disabled:opacity-50"
           >
             {saving ? 'กำลังบันทึก...' : 'บันทึกยอดยกมาลงบัญชี'}
           </button>
         </div>
       </form>
-    </div>
+    </Modal>
   )
 }
 
@@ -615,8 +608,7 @@ export function AccountFormModal({ account, onClose, onSuccess }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-steel-200 animate-in fade-in zoom-in duration-150">
+    <Modal size="sm" className="p-6 zoom-in">
         <div className="flex items-center justify-between border-b border-steel-200 pb-3">
           <div className="flex items-center gap-2">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-100 text-sky-800 font-bold">
@@ -714,14 +706,13 @@ export function AccountFormModal({ account, onClose, onSuccess }) {
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2 bg-sky-700 text-white rounded-lg hover:bg-sky-800 font-bold shadow flex items-center gap-1.5 disabled:opacity-50"
+              className="px-5 py-2 bg-[var(--primary)] text-white rounded-lg hover:bg-[var(--primary-hover)] font-semibold shadow flex items-center gap-1.5 disabled:opacity-50"
             >
               {saving ? 'กำลังบันทึก...' : ' บันทึกผังบัญชี'}
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }
 

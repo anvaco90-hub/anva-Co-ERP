@@ -4,6 +4,7 @@ import { fetchPaymentAccounts } from '../../lib/accountRoles'
 import { payPaymentPreparation } from '../../lib/expensesApi'
 import { baht } from '../../lib/projects'
 import { localToday } from '../../lib/dates'
+import Modal from '../../components/common/Modal'
 
 const inputCls = 'mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800'
 const KINDS = [
@@ -54,8 +55,7 @@ export default function PayPreparationModal({ doc, onClose, onPaid }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div role="dialog" aria-modal="true" aria-labelledby="pay-prep-title" className="max-h-[92vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-xl bg-white p-5 shadow-xl dark:bg-slate-900">
+    <Modal size="sm" labelledBy="pay-prep-title" className="max-h-[92vh] space-y-3 overflow-y-auto p-5">
         <h3 id="pay-prep-title" className="text-base font-bold">โอนจ่ายใบเตรียมจ่าย — {doc.pay_no}</h3>
         <div className="grid grid-cols-2 gap-3 text-xs font-medium text-slate-600 dark:text-slate-300">
           <label>วันที่จ่าย
@@ -101,8 +101,7 @@ export default function PayPreparationModal({ doc, onClose, onPaid }) {
           <Button variant="secondary" onClick={onClose}>ปิด</Button>
           <Button disabled={!canSubmit} loading={busy} onClick={submit}>ยืนยันโอนจ่าย</Button>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }
 

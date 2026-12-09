@@ -20,21 +20,65 @@
   --warning: #D97706;
   --danger: #DC2626;
   --info: #0284C7;
+
+  /* Sidebar (เข้มเสมอทั้งสองธีม): กลางวันค่าเดิม */
+  --sb-bg: #0B111E;
+  --sb-strong: #FFFFFF;
+  --sb-accent-text: #6EE7B7;
+  --sb-accent-icon: #34D399;
+  --sb-accent-line: #34D399;
+  --sb-accent-bg: rgb(16 185 129 / 0.15);
+  --sb-accent-ring: rgb(52 211 153 / 0.4);
+
+  /* Primitive: สเกลเทาของระบบ (Tailwind slate/steel อ่านค่าจากที่นี่) */
+  --slate-50: 248 250 252;
+  --slate-100: 241 245 249;
+  --slate-200: 226 232 240;
+  --slate-300: 203 213 225;
+  --slate-400: 148 163 184;
+  --slate-500: 100 116 139;
+  --slate-600: 71 85 105;
+  --slate-700: 51 65 85;
+  --slate-800: 30 41 59;
+  --slate-900: 15 23 42;
+  --slate-950: 2 6 23;
 }
 
+/* โหมดกลางคืนถนอมสายตา: พื้นไม่ดำสนิท, ชั้นพื้นแยกชัด (bg < card < ยกขึ้น), ตัวอักษรไม่ขาวจ้า, สีเน้นลดความสด */
 html.dark, .dark {
-  --bg: #0E1512;
-  --surface: #16201B;
-  --surface-2: #1D2A24;
-  --border: #2A3A33;
-  --text: #E6EFEA;
-  --text-muted: #8FA399;
-  --primary: #22C55E;
-  --primary-hover: #4ADE80;
-  --primary-soft: #173A28;
-  --warning: #F59E0B;
-  --danger: #F87171;
-  --info: #38BDF8;
+  --bg: #111419;
+  --surface: #191D23;
+  --surface-2: #22272F;
+  --border: #343B45;
+  --text: #E2E6EA;
+  --text-muted: #949CA6;
+  --primary: #3BB273;
+  --primary-hover: #52C487;
+  --primary-soft: #1B3326;
+
+  /* Sidebar กลางคืน: เข้มกว่าพื้นเนื้อหาเล็กน้อยเพื่อแยกระดับ, ตัวอักษรไม่ขาวจ้า, เขียว pastel ชุดเดียวกับระบบ */
+  --sb-bg: #0D1014;
+  --sb-strong: #E2E6EA;
+  --sb-accent-text: #8BD6B2;
+  --sb-accent-icon: #6CCB9F;
+  --sb-accent-line: #3BB273;
+  --sb-accent-bg: rgb(59 178 115 / 0.14);
+  --sb-accent-ring: rgb(59 178 115 / 0.35);
+  --warning: #E0A84A;
+  --danger: #EB7A7A;
+  --info: #5AAFD6;
+
+  --slate-50: 236 239 242;
+  --slate-100: 226 230 234;
+  --slate-200: 211 216 222;
+  --slate-300: 186 193 201;
+  --slate-400: 148 156 166;
+  --slate-500: 107 116 128;
+  --slate-600: 76 84 96;
+  --slate-700: 52 59 69;
+  --slate-800: 34 39 47;
+  --slate-900: 25 29 35;
+  --slate-950: 17 20 25;
 }
 
 html {
@@ -61,12 +105,24 @@ html.dark body {
   outline-offset: 2px;
 }
 
+@keyframes erp-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 @layer components {
+  /* เนื้อหาค่อยๆ ปรากฏเมื่อเปลี่ยนโมดูล; opacity อย่างเดียว เพราะ transform บน wrapper ทำให้ modal (position: fixed) วางผิดที่ */
+  .erp-page-enter {
+    animation: erp-fade-in 220ms ease-out both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .erp-page-enter { animation: none; }
+  }
   .btn {
     @apply inline-flex items-center justify-center rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm;
   }
   .btn-primary {
-    @apply btn bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400 shadow-sm shadow-emerald-600/20 active:scale-[0.98];
+    @apply btn bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400 shadow-sm shadow-emerald-600/20 active:scale-[0.98];
   }
   .btn-amber {
     @apply btn bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-bold shadow-sm shadow-emerald-600/25 active:scale-[0.98];
@@ -80,6 +136,13 @@ html.dark body {
   .card-premium {
     @apply rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)] transition-all;
   }
+  /* มาตรฐานตารางหน้าจอทั้งระบบ (ไม่ใช้กับเอกสารพิมพ์): หัวตารางทึบสำหรับ sticky และแถว "ไม่มีข้อมูล" */
+  .erp-thead {
+    @apply bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-600 dark:text-slate-300;
+  }
+  .erp-empty {
+    @apply py-10 text-center text-xs text-slate-400 dark:text-slate-500;
+  }
 }
 
 /* ============================================================== */
@@ -92,9 +155,9 @@ input:not([type="checkbox"]):not([type="radio"]), select, textarea {
 html.dark input:not([type="checkbox"]):not([type="radio"]),
 html.dark select,
 html.dark textarea {
-  color: #F8FAFC !important;
-  background-color: #0F172A;
-  border-color: #334155;
+  color: rgb(var(--slate-100)) !important;
+  background-color: rgb(var(--slate-900));
+  border-color: rgb(var(--slate-700));
 }
 
 input::placeholder, textarea::placeholder {
@@ -103,7 +166,7 @@ input::placeholder, textarea::placeholder {
 
 html.dark input::placeholder,
 html.dark textarea::placeholder {
-  color: #64748B;
+  color: rgb(var(--slate-500));
 }
 
 /* ============================================================== */
@@ -132,8 +195,8 @@ table td div, table td span {
 
 /* พื้นหลัง Card และคอนเทนเนอร์ในโหมดกลางคืน */
 html.dark .bg-white:not([class*="dark:bg-"]):not(.paper-sheet):not(#printable-report):not(#printable-report *) {
-  background-color: #0F172A !important;
-  color: #F8FAFC;
+  background-color: rgb(var(--slate-900)) !important;
+  color: rgb(var(--slate-100));
 }
 
 /* รองรับทั้งคลาสปกติและคลาสที่มี opacity เช่น bg-steel-50/50, bg-slate-50/60 */
@@ -142,7 +205,7 @@ html.dark [class*="bg-steel-50"]:not([class*="dark:bg-"]):not(.paper-sheet *),
 html.dark [class*="bg-gray-50"]:not([class*="dark:bg-"]):not(.paper-sheet *),
 html.dark [class*="bg-neutral-50"]:not([class*="dark:bg-"]):not(.paper-sheet *),
 html.dark [class*="bg-zinc-50"]:not([class*="dark:bg-"]):not(.paper-sheet *) {
-  background-color: #1E293B !important;
+  background-color: rgb(var(--slate-800)) !important;
 }
 
 html.dark [class*="bg-slate-100"]:not([class*="dark:bg-"]):not(.paper-sheet *),
@@ -150,14 +213,14 @@ html.dark [class*="bg-steel-100"]:not([class*="dark:bg-"]):not(.paper-sheet *),
 html.dark [class*="bg-gray-100"]:not([class*="dark:bg-"]):not(.paper-sheet *),
 html.dark [class*="bg-neutral-100"]:not([class*="dark:bg-"]):not(.paper-sheet *),
 html.dark [class*="bg-zinc-100"]:not([class*="dark:bg-"]):not(.paper-sheet *) {
-  background-color: #1E293B !important;
-  color: #F8FAFC;
+  background-color: rgb(var(--slate-800)) !important;
+  color: rgb(var(--slate-100));
 }
 
 html.dark .border-slate-200, html.dark .border-steel-200, 
 html.dark .border-slate-100, html.dark .border-steel-100,
 html.dark .border-gray-200, html.dark .border-gray-100 {
-  border-color: #334155 !important;
+  border-color: rgb(var(--slate-700)) !important;
 }
 
 html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
@@ -166,21 +229,21 @@ html.dark .divide-steel-100 > :not([hidden]) ~ :not([hidden]),
 html.dark .divide-steel-200 > :not([hidden]) ~ :not([hidden]),
 html.dark .divide-gray-100 > :not([hidden]) ~ :not([hidden]),
 html.dark .divide-gray-200 > :not([hidden]) ~ :not([hidden]) {
-  border-color: #334155 !important;
+  border-color: rgb(var(--slate-700)) !important;
 }
 
 /* ตารางข้อมูลในโหมดกลางคืน: ให้หัวตารางและเนื้อหาตารางสว่างอ่านง่าย */
 html.dark table thead tr {
-  background-color: #1E293B !important;
-  color: #E2E8F0 !important;
+  background-color: rgb(var(--slate-800)) !important;
+  color: rgb(var(--slate-200)) !important;
 }
 html.dark table tbody tr {
-  background-color: #0F172A !important;
-  border-color: #334155 !important;
-  color: #F8FAFC !important;
+  background-color: rgb(var(--slate-900)) !important;
+  border-color: rgb(var(--slate-700)) !important;
+  color: rgb(var(--slate-100)) !important;
 }
 html.dark table tbody tr:hover {
-  background-color: #1E293B !important;
+  background-color: rgb(var(--slate-800)) !important;
 }
 
 /* ปรับสีข้อความในโหมดกลางคืนให้อ่านออกชัดเจน 100% ไม่จมหายไปกับพื้นหลัง */
@@ -195,7 +258,7 @@ html.dark .text-neutral-950,
 html.dark .text-zinc-900,
 html.dark .text-zinc-950,
 html.dark .text-ink {
-  color: #F8FAFC !important;
+  color: rgb(var(--slate-100)) !important;
 }
 
 html.dark .text-slate-800,
@@ -203,7 +266,7 @@ html.dark .text-steel-800,
 html.dark .text-gray-800,
 html.dark .text-neutral-800,
 html.dark .text-zinc-800 {
-  color: #E2E8F0 !important;
+  color: rgb(var(--slate-200)) !important;
 }
 
 html.dark .text-slate-700,
@@ -211,7 +274,7 @@ html.dark .text-steel-700,
 html.dark .text-gray-700,
 html.dark .text-neutral-700,
 html.dark .text-zinc-700 {
-  color: #CBD5E1 !important;
+  color: rgb(var(--slate-300)) !important;
 }
 
 html.dark .text-slate-600,
@@ -219,7 +282,7 @@ html.dark .text-steel-600,
 html.dark .text-gray-600,
 html.dark .text-neutral-600,
 html.dark .text-zinc-600 {
-  color: #94A3B8 !important;
+  color: rgb(var(--slate-400)) !important;
 }
 
 html.dark .text-slate-500,
@@ -227,7 +290,7 @@ html.dark .text-steel-500,
 html.dark .text-gray-500,
 html.dark .text-neutral-500,
 html.dark .text-zinc-500 {
-  color: #94A3B8 !important;
+  color: rgb(var(--slate-400)) !important;
 }
 
 html.dark .text-slate-400,
@@ -235,7 +298,7 @@ html.dark .text-steel-400,
 html.dark .text-gray-400,
 html.dark .text-neutral-400,
 html.dark .text-zinc-400 {
-  color: #94A3B8 !important;
+  color: rgb(var(--slate-400)) !important;
 }
 
 /* ปรับสีข้อความเน้นพิเศษ (Accents) ในโหมดกลางคืนให้สว่างเรืองรอง สบายตา */
@@ -247,7 +310,7 @@ html.dark .text-blue-700,
 html.dark .text-blue-800,
 html.dark .text-blue-900,
 html.dark .text-blue-950 {
-  color: #38BDF8 !important;
+  color: #7CC4E8 !important;
 }
 
 html.dark .text-emerald-700,
@@ -258,7 +321,7 @@ html.dark .text-green-700,
 html.dark .text-green-800,
 html.dark .text-green-900,
 html.dark .text-green-950 {
-  color: #34D399 !important;
+  color: #6CCB9F !important;
 }
 
 html.dark .text-amber-700,
@@ -269,7 +332,7 @@ html.dark .text-yellow-700,
 html.dark .text-yellow-800,
 html.dark .text-yellow-900,
 html.dark .text-yellow-950 {
-  color: #FBBF24 !important;
+  color: #E5B65C !important;
 }
 
 html.dark .text-rose-700,
@@ -280,7 +343,7 @@ html.dark .text-red-700,
 html.dark .text-red-800,
 html.dark .text-red-900,
 html.dark .text-red-950 {
-  color: #FB7185 !important;
+  color: #F08A9B !important;
 }
 
 html.dark .text-purple-700,
@@ -291,7 +354,7 @@ html.dark .text-indigo-700,
 html.dark .text-indigo-800,
 html.dark .text-indigo-900,
 html.dark .text-indigo-950 {
-  color: #C084FC !important;
+  color: #C4A3F0 !important;
 }
 
 /* ปรับป้ายกำกับสถานะ (Status Badges) ให้พื้นหลังโปร่งใสและข้อความสว่าง (รองรับทั้งคลาสตรงและ opacity) */

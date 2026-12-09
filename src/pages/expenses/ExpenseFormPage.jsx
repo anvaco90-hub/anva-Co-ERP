@@ -71,7 +71,7 @@ function FileSlot({ id, title, keys, onAdd, onRemove, uploading, error }) {
               <button type="button" onClick={() => openFile(k).catch(() => {})} className="truncate text-sky-700 dark:text-sky-300 hover:underline cursor-pointer">
                 ไฟล์ที่ {i + 1}
               </button>
-              <button type="button" aria-label={`ลบไฟล์ที่ ${i + 1}`} onClick={() => onRemove(k)} className="text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded p-0.5 cursor-pointer">
+              <button type="button" aria-label={`ลบไฟล์ที่ ${i + 1}`} onClick={() => onRemove(k)} className="text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg p-0.5 cursor-pointer">
                 <X className="h-3.5 w-3.5" />
               </button>
             </li>
@@ -614,7 +614,7 @@ export default function ExpenseFormPage() {
           type="button"
           onClick={submit}
           disabled={saving || uploading || Boolean(stopReason) || poMismatch}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-amber-500 dark:hover:bg-amber-400 px-4 py-2 text-xs font-semibold text-white dark:text-slate-950 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)]   px-4 py-2 text-xs font-semibold text-white dark:text-slate-950 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
         >
           <Save className="h-3.5 w-3.5" />
           {saving ? 'กำลังบันทึก...' : 'บันทึก'}

@@ -79,7 +79,7 @@ export default function SearchableItemSelect({
               setQuery('')
               setIsOpen(true)
             }}
-            className="rounded-lg bg-white dark:bg-slate-800 p-1 text-steel-500 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 border border-emerald-200 dark:border-emerald-800 transition shrink-0 cursor-pointer text-xs font-bold px-2 py-1 flex items-center gap-1 shadow-2xs"
+            className="rounded-lg bg-white dark:bg-slate-800 p-1 text-steel-500 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 border border-emerald-200 dark:border-emerald-800 transition shrink-0 cursor-pointer text-xs font-semibold px-2 py-1 flex items-center gap-1 shadow-2xs"
             title="เปลี่ยนรายการวัสดุ"
           >
             <X className="h-3.5 w-3.5" />
@@ -93,7 +93,7 @@ export default function SearchableItemSelect({
             <Plus className="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-mono text-[10px] font-bold text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/70 border border-amber-300 dark:border-amber-800 px-1.5 py-0.5 rounded">
+                <span className="font-mono text-[10px] font-semibold text-amber-800 dark:text-amber-300">
                   รายการใหม่
                 </span>
                 <span className="text-xs sm:text-sm font-bold text-steel-900 dark:text-white truncate">{customName}</span>
@@ -108,7 +108,7 @@ export default function SearchableItemSelect({
               setQuery('')
               setIsOpen(true)
             }}
-            className="rounded-lg bg-white dark:bg-slate-800 text-steel-500 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 border border-amber-200 dark:border-amber-800 transition shrink-0 cursor-pointer text-xs font-bold px-2 py-1 flex items-center gap-1 shadow-2xs"
+            className="rounded-lg bg-white dark:bg-slate-800 text-steel-500 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 border border-amber-200 dark:border-amber-800 transition shrink-0 cursor-pointer text-xs font-semibold px-2 py-1 flex items-center gap-1 shadow-2xs"
             title="เปลี่ยนรายการ"
           >
             <X className="h-3.5 w-3.5" />
@@ -183,7 +183,7 @@ export default function SearchableItemSelect({
                         setIsOpen(false)
                         onCreateNew(query)
                       }}
-                      className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3 py-1.5 transition shadow-xs cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-semibold text-xs px-3 py-1.5 transition shadow-xs cursor-pointer"
                     >
                       <span>+ ลงทะเบียนเป็นพัสดุใหม่ในสโตร์</span>
                     </button>
@@ -256,7 +256,7 @@ export default function SearchableItemSelect({
                           setIsOpen(false)
                           onCreateNew(query)
                         }}
-                        className="text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline flex items-center gap-1 cursor-pointer py-1"
+                        className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline flex items-center gap-1 cursor-pointer py-1"
                       >
                         <span>+ ลงทะเบียนเป็นพัสดุใหม่ในสโตร์</span>
                       </button>

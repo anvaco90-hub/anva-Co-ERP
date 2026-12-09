@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate, useNavigationType, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
 import { supabase } from '../lib/supabase'
 import { NAV_ITEMS, ROLE_LABELS } from '../lib/roles'
+import NotificationCountBadge from './common/NotificationCountBadge'
 import {
   getInitialExpandedSections,
   getLocationBreadcrumb,
@@ -11,7 +12,6 @@ import {
   isNavSectionActive,
 } from '../lib/navigation'
 import {
-  ChevronDown,
   ChevronRight,
   BookOpen,
   ShoppingCart,
@@ -38,18 +38,46 @@ import {
   LogOut,
   Sun,
   Moon,
+  PanelLeftClose,
+  Pin,
 } from 'lucide-react'
 
 export { getLocationBreadcrumb }
 
-// เมนูแบบย่อ (จอ md ขึ้นไป): ซ่อนข้อความจนกว่าจะ hover หรือโฟกัสด้วยคีย์บอร์ด โดยไม่ขยับตำแหน่งไอคอน
-const RAIL_TEXT =
-  'whitespace-nowrap md:opacity-0 md:group-hover:opacity-100 md:group-has-[:focus-visible]:opacity-100'
+// มาตรฐาน Sidebar ชุดเดียว: ความสูง/สี/สถานะ Active-Hover-Focus ใช้ร่วมกันทุกเมนู ทุกโมดูล
+const NAV_FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--sb-accent-line)]'
+const NAV_ACTIVE = 'bg-[var(--sb-accent-bg)] text-[var(--sb-accent-text)]'
+const NAV_IDLE = 'text-slate-300 hover:bg-white/[0.05] hover:text-[var(--sb-strong)]'
+const NAV_TOP = `group flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-xs font-semibold transition-colors duration-150 cursor-pointer ${NAV_FOCUS}`
+const NAV_CHILD = `group -ml-px flex h-8 items-center gap-2 rounded-r-lg border-l-2 pl-3 pr-2.5 text-xs transition-colors duration-150 ${NAV_FOCUS}`
+const NAV_RAIL = `relative flex h-10 w-10 items-center justify-center rounded-xl transition-colors duration-150 cursor-pointer ${NAV_FOCUS}`
+const NAV_RAIL_ACTIVE = `${NAV_ACTIVE} ring-1 ring-inset ring-[color:var(--sb-accent-ring)]`
+const NAV_RAIL_IDLE = 'text-slate-400 hover:bg-white/[0.06] hover:text-[var(--sb-strong)]'
+const navIconCls = (active) =>
+  active ? 'text-[var(--sb-accent-icon)]' : 'text-slate-400 group-hover:text-slate-200'
 
 export default function Layout() {
   const { profile, signOut } = useAuth()
   const { theme, toggleTheme, isDark } = useTheme()
   const [open, setOpen] = useState(false)
+  const [sidebarPinned, setSidebarPinned] = useState(() => {
+    try {
+      return localStorage.getItem('erp_sidebar_pinned') === 'true'
+    } catch {
+      return false
+    }
+  })
+  const [sidebarHovered, setSidebarHovered] = useState(false)
+  const isSidebarExpanded = sidebarPinned || sidebarHovered || open
+  const toggleSidebarPin = () => {
+    setSidebarPinned((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem('erp_sidebar_pinned', String(next))
+      } catch {}
+      return next
+    })
+  }
   const [pendingStoreCount, setPendingStoreCount] = useState(0)
   const location = useLocation()
   const navigate = useNavigate()
@@ -192,6 +220,21 @@ export default function Layout() {
     navigate(locInfo.modulePath || '/')
   }
 
+  // วัดความสูงจริงของแถบนำทาง (เปลี่ยนได้เมื่อจอแคบ/ตกบรรทัด) ให้แถบแท็บ sticky ต่อพอดี ไม่มีช่องให้เนื้อหาโผล่
+  const navObserver = useRef(null)
+  const navBarRef = useCallback((el) => {
+    navObserver.current?.disconnect()
+    const root = document.documentElement
+    if (!el) {
+      root.style.setProperty('--erp-nav-h', '0px')
+      return
+    }
+    const update = () => root.style.setProperty('--erp-nav-h', `${el.offsetHeight}px`)
+    update()
+    navObserver.current = new ResizeObserver(update)
+    navObserver.current.observe(el)
+  }, [])
+
   const handleSmartForward = () => {
     if (canGoForward) {
       navigate(1)
@@ -199,9 +242,9 @@ export default function Layout() {
   }
 
   return (
-    <div className="min-h-screen md:flex bg-[#F8FAFC] dark:bg-[#0B0F19] text-slate-900 dark:text-slate-100 transition-colors duration-200">
+    <div className="min-h-screen md:flex bg-[#F8FAFC] dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
       {/* Mobile Top Header */}
-      <header className="flex items-center justify-between bg-[#0B111E] px-4 py-3 text-white md:hidden shadow-md border-b border-slate-800">
+      <header className="flex items-center justify-between bg-[var(--sb-bg)] px-4 py-3 text-[var(--sb-strong)] md:hidden shadow-md border-b border-slate-800">
         <div className="flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-400 via-emerald-500 to-teal-700 text-white font-black text-sm shadow-md">
             A
@@ -212,13 +255,13 @@ export default function Layout() {
           <button
             type="button"
             onClick={toggleTheme}
-            className="rounded-lg bg-white/10 p-2 text-white hover:bg-white/20 transition cursor-pointer"
+            className="rounded-lg bg-white/10 p-2 text-[var(--sb-strong)] hover:bg-white/20 transition cursor-pointer"
             title={isDark ? 'เปลี่ยนเป็นธีมกลางวัน (Light Mode)' : 'เปลี่ยนเป็นธีมกลางคืน (Dark Mode)'}
           >
             {isDark ? <Sun className="h-4 w-4 text-emerald-400" /> : <Moon className="h-4 w-4 text-slate-300" />}
           </button>
           <button
-            className="rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20 transition cursor-pointer"
+            className="rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold text-[var(--sb-strong)] hover:bg-white/20 transition cursor-pointer"
             onClick={() => setOpen(!open)}
             aria-expanded={open}
           >
@@ -227,38 +270,67 @@ export default function Layout() {
         </div>
       </header>
 
-      {/* Luxury Enterprise Sidebar */}
-      {/* กล่องนี้จองที่ 72px ให้เนื้อหา ส่วน aside กางทับเนื้อหาได้ (z สูงกว่าแถบ breadcrumb แต่ต่ำกว่า modal) */}
-      <div className="md:w-[72px] md:shrink-0 md:sticky md:top-0 md:h-screen md:z-[45] print:hidden">
+      {/* Desktop Spacer so hovering unpinned sidebar overlays cleanly without shifting workspace */}
+      <div
+        className={`hidden md:block shrink-0 transition-all duration-200 ${
+          sidebarPinned ? 'w-64' : 'w-[72px]'
+        }`}
+      />
+
+      {/* Luxury Enterprise Sidebar (Mini-rail + Hover-to-expand + Pin toggle) */}
       <aside
-        className={`${open ? 'block' : 'hidden'} group w-full bg-[#0B111E] p-4 text-white md:flex md:flex-col md:w-[72px] md:hover:w-64 md:has-[:focus-visible]:w-64 md:transition-[width] md:duration-200 motion-reduce:transition-none md:h-screen md:overflow-y-auto md:overflow-x-hidden md:[scrollbar-width:none] md:hover:[scrollbar-width:auto] md:has-[:focus-visible]:[scrollbar-width:auto] shadow-xl border-r border-slate-800/80`}
+        onMouseEnter={() => setSidebarHovered(true)}
+        onMouseLeave={() => setSidebarHovered(false)}
+        className={`${open ? 'flex flex-col' : 'hidden'} w-full bg-[var(--sb-bg)] ${
+          isSidebarExpanded ? 'p-4' : 'p-2.5 items-center'
+        } text-[var(--sb-strong)] md:flex md:flex-col md:fixed md:left-0 md:top-0 md:h-screen md:overflow-hidden shadow-2xl z-50 border-r border-slate-800/80 transition-all duration-200 ${
+          isSidebarExpanded ? 'md:w-64' : 'md:w-[72px]'
+        }`}
       >
         {/* Brand Header */}
-        <div className="mb-6 hidden pb-4 border-b border-slate-800/80 md:block">
-          <div className="flex items-center gap-3">
+        <div className={`mb-5 hidden pb-4 border-b border-slate-800/80 md:flex items-center ${isSidebarExpanded ? 'justify-between w-full' : 'justify-center'}`}>
+          <div className="flex items-center gap-3 min-w-0">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 via-emerald-500 to-teal-700 text-white font-black text-xl shadow-lg shadow-emerald-500/25 border border-emerald-300/30">
               A
             </div>
-            <div className={RAIL_TEXT}>
-              <div className="text-base font-black tracking-tight text-white flex items-center gap-1.5">
-                <span>anva-Co</span>
-                <span className="text-[9px] font-black bg-gradient-to-r from-emerald-400/20 to-emerald-500/30 text-emerald-300 border border-emerald-400/30 px-1.5 py-0.2 rounded tracking-widest">
-                  PRO
-                </span>
+            {isSidebarExpanded && (
+              <div className="min-w-0">
+                <div className="text-base font-black tracking-tight text-[var(--sb-strong)] flex items-center gap-1.5">
+                  <span>anva-Co</span>
+                  <span className="text-[9px] font-black bg-gradient-to-r from-emerald-400/20 to-emerald-500/30 text-emerald-300 border border-emerald-400/30 px-1.5 py-0.2 rounded tracking-widest">
+                    PRO
+                  </span>
+                </div>
+                <div className="text-[10px] text-slate-400 uppercase tracking-widest font-mono truncate">
+                  Construction &amp; ERP
+                </div>
               </div>
-              <div className="text-[10px] text-slate-400 uppercase tracking-widest font-mono">
-                Construction & ERP
-              </div>
-            </div>
+            )}
           </div>
+          {isSidebarExpanded && (
+            <button
+              type="button"
+              onClick={toggleSidebarPin}
+              title={sidebarPinned ? 'พับเมนูอัตโนมัติ (เปิดเมื่อวางเมาส์)' : 'ปักหมุดเปิดเมนูค้างไว้'}
+              className={`rounded-lg p-1.5 transition cursor-pointer shrink-0 ${
+                sidebarPinned
+                  ? 'bg-[var(--sb-accent-bg)] text-[var(--sb-accent-text)] hover:bg-white/[0.08]'
+                  : 'text-slate-400 hover:bg-white/10 hover:text-[var(--sb-strong)]'
+              }`}
+            >
+              {sidebarPinned ? <PanelLeftClose className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
+            </button>
+          )}
         </div>
 
         {/* Navigation Section */}
-        <div className={`text-[10px] font-bold uppercase tracking-wider text-slate-500 px-3 mb-2 shrink-0 overflow-hidden ${RAIL_TEXT}`}>
-          เมนูระบบ (Navigation)
-        </div>
+        {isSidebarExpanded && (
+          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-3 mb-2">
+            เมนูระบบ (Navigation)
+          </div>
+        )}
 
-        <nav className="space-y-1 flex-1">
+        <nav aria-label="เมนูหลัก" className={`space-y-1 flex-1 md:min-h-0 md:overflow-y-auto py-0.5 [scrollbar-width:thin] ${isSidebarExpanded ? 'w-full' : 'w-full flex flex-col items-center'}`}>
           {items.map((i) => {
             const icon = getSectionIcon(i.path)
 
@@ -266,33 +338,46 @@ export default function Layout() {
               const isSectionActive = isNavSectionActive(i, location.pathname, location.search)
               const isExpanded = expandedSections[i.path] ?? isSectionActive
 
+              if (!isSidebarExpanded) {
+                return (
+                  <button
+                    key={i.path}
+                    type="button"
+                    onClick={() => {
+                      setSidebarHovered(true)
+                      toggleSection(i.path)
+                    }}
+                    title={i.label}
+                    aria-label={i.label}
+                    className={`${NAV_RAIL} ${isSectionActive ? NAV_RAIL_ACTIVE : NAV_RAIL_IDLE}`}
+                  >
+                    {icon}
+                  </button>
+                )
+              }
+
               return (
                 <div key={i.path} className="space-y-0.5">
+                  {/* หัวหมวด: ไม่มีพื้น Active (ไฮไลต์เฉพาะหน้าที่อยู่จริงในเมนูย่อย) แต่ตัวอักษร/ไอคอนเด่นเมื่อมีลูกถูกเลือก */}
                   <button
                     type="button"
                     onClick={() => toggleSection(i.path)}
                     aria-expanded={isExpanded}
-                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold transition-colors duration-150 cursor-pointer ${
-                      isSectionActive
-                        ? 'bg-white/[0.07] text-white'
-                        : 'text-slate-300 hover:bg-white/[0.04] hover:text-white'
-                    }`}
+                    title={i.label}
+                    className={`${NAV_TOP} ${isSectionActive ? 'text-[var(--sb-strong)] hover:bg-white/[0.05]' : NAV_IDLE}`}
                   >
-                    <span className="flex items-center gap-2.5 min-w-0">
-                      <span className={isSectionActive ? 'text-emerald-400' : 'text-slate-400'}>
-                        {icon}
-                      </span>
-                      <span className={`truncate ${RAIL_TEXT}`}>{i.label}</span>
-                    </span>
-                    {isExpanded ? (
-                      <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-slate-400 ${RAIL_TEXT}`} />
-                    ) : (
-                      <ChevronRight className={`h-3.5 w-3.5 shrink-0 text-slate-400 ${RAIL_TEXT}`} />
-                    )}
+                    <span className={navIconCls(isSectionActive)}>{icon}</span>
+                    <span className="truncate flex-1 text-left">{i.label}</span>
+                    <ChevronRight
+                      aria-hidden="true"
+                      className={`h-3.5 w-3.5 shrink-0 text-slate-500 transition-transform duration-150 ${
+                        isExpanded ? 'rotate-90' : ''
+                      }`}
+                    />
                   </button>
 
                   {isExpanded && (
-                    <div className="ml-3.5 pl-2 py-0.5 space-y-0.5 border-l border-slate-800 md:ml-0 md:pl-0 md:border-l-0 md:group-hover:ml-3.5 md:group-hover:pl-2 md:group-hover:border-l md:group-has-[:focus-visible]:ml-3.5 md:group-has-[:focus-visible]:pl-2 md:group-has-[:focus-visible]:border-l">
+                    <div className="ml-5 space-y-0.5 border-l border-slate-700/70 py-0.5">
                       {i.children.map((sub) => {
                         const active = isNavChildActive(sub.path, location.pathname, location.search)
                         return (
@@ -300,16 +385,16 @@ export default function Layout() {
                             key={sub.path}
                             to={sub.path}
                             onClick={() => setOpen(false)}
-                            className={`flex items-center gap-2 rounded-r-lg px-2.5 py-1.5 md:px-3 md:group-hover:px-2.5 md:group-has-[:focus-visible]:px-2.5 text-xs transition-colors duration-150 border-l-2 ${
+                            title={sub.label}
+                            aria-current={active ? 'page' : undefined}
+                            className={`${NAV_CHILD} ${
                               active
-                                ? 'bg-emerald-500/15 text-emerald-300 font-semibold border-emerald-400'
-                                : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.04] border-transparent font-medium'
+                                ? `${NAV_ACTIVE} border-[var(--sb-accent-line)] font-semibold`
+                                : 'border-transparent font-medium text-slate-400 hover:bg-white/[0.05] hover:text-slate-100'
                             }`}
                           >
-                            <span className={active ? 'text-emerald-400' : 'text-slate-500'}>
-                              {getChildIcon(sub.path)}
-                            </span>
-                            <span className={`truncate ${RAIL_TEXT}`}>{sub.label}</span>
+                            <span className={navIconCls(active)}>{getChildIcon(sub.path)}</span>
+                            <span className="truncate">{sub.label}</span>
                           </NavLink>
                         )
                       })}
@@ -319,38 +404,47 @@ export default function Layout() {
               )
             }
 
+            if (!isSidebarExpanded) {
+              const badgeCount =
+                i.path === '/store' ? pendingStoreCount : i.path === '/hr' ? pendingHrLeaveCount : 0
+              return (
+                <NavLink
+                  key={i.path}
+                  to={i.path}
+                  end={i.path === '/'}
+                  title={i.label}
+                  aria-label={i.label}
+                  className={({ isActive }) => `${NAV_RAIL} ${isActive ? NAV_RAIL_ACTIVE : NAV_RAIL_IDLE}`}
+                >
+                  {icon}
+                  {badgeCount > 0 && (
+                    <NotificationCountBadge
+                      count={badgeCount}
+                      className="absolute -top-1 -right-1 !min-w-[18px] !h-[18px] !px-1 !text-[9px]"
+                    />
+                  )}
+                </NavLink>
+              )
+            }
+
             return (
               <NavLink
                 key={i.path}
                 to={i.path}
                 end={i.path === '/'}
                 onClick={() => setOpen(false)}
-                className={({ isActive }) =>
-                  `flex items-center gap-2.5 rounded-r-xl px-3 py-2 text-xs font-semibold transition-colors duration-150 border-l-2 ${
-                    isActive
-                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400'
-                      : 'text-slate-300 hover:bg-white/[0.04] hover:text-white border-transparent'
-                  }`
-                }
+                title={i.label}
+                className={({ isActive }) => `${NAV_TOP} ${isActive ? NAV_ACTIVE : NAV_IDLE}`}
               >
                 {({ isActive }) => (
                   <>
-                    <span className={`relative ${isActive ? 'text-emerald-400' : 'text-slate-400'}`}>
-                      {icon}
-                      {i.path === '/store' && pendingStoreCount > 0 && (
-                        <span className="absolute -right-1 -top-1 hidden h-2 w-2 rounded-full bg-rose-500 md:block md:group-hover:hidden md:group-has-[:focus-visible]:hidden" />
-                      )}
-                    </span>
-                    <span className={`truncate ${RAIL_TEXT}`}>{i.label}</span>
+                    <span className={navIconCls(isActive)}>{icon}</span>
+                    <span className="truncate flex-1">{i.label}</span>
                     {i.path === '/store' && pendingStoreCount > 0 && (
-                      <span className={`ml-auto rounded-full bg-rose-500 text-white px-2 py-0.5 text-[10px] font-black tabular-nums shadow-sm ${RAIL_TEXT}`}>
-                        {pendingStoreCount}
-                      </span>
+                      <NotificationCountBadge count={pendingStoreCount} className="ml-auto" />
                     )}
                     {i.path === '/hr' && pendingHrLeaveCount > 0 && (
-                      <span className="ml-auto rounded-full bg-purple-500 text-white px-2 py-0.5 text-[10px] font-black tabular-nums shadow-sm">
-                        {pendingHrLeaveCount}
-                      </span>
+                      <NotificationCountBadge count={pendingHrLeaveCount} className="ml-auto" />
                     )}
                   </>
                 )}
@@ -360,48 +454,66 @@ export default function Layout() {
         </nav>
 
         {/* User Profile Card & Single Theme Switcher at Bottom */}
-        <div className="mt-auto pt-4 border-t border-slate-800/80 space-y-2">
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="w-full flex items-center justify-between rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] px-3 py-2 text-xs font-medium text-slate-300 transition-colors cursor-pointer whitespace-nowrap"
-            title="เปลี่ยนธีมหน้าจอ (กลางวัน / กลางคืน)"
-          >
-            <span className="flex items-center gap-2">
-              {isDark ? (
-                <Sun className="h-4 w-4 text-amber-400" />
-              ) : (
-                <Moon className="h-4 w-4 text-sky-400" />
-              )}
-              <span className={RAIL_TEXT}>{isDark ? 'โหมดกลางคืน (Dark)' : 'โหมดกลางวัน (Light)'}</span>
-            </span>
-            <span className={`text-[10px] font-semibold text-slate-400 ${RAIL_TEXT}`}>
-              {isDark ? 'สว่าง' : 'มืด'}
-            </span>
-          </button>
-
-          <div className="rounded-xl bg-white/[0.04] border border-white/[0.07] p-3 md:px-[3px] md:group-hover:px-3 md:group-has-[:focus-visible]:px-3">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-700 text-white font-bold text-xs uppercase">
-                {profile.full_name?.charAt(0) || 'U'}
-              </div>
-              <div className={`min-w-0 flex-1 ${RAIL_TEXT}`}>
-                <div className="font-semibold text-xs text-white truncate">{profile.full_name}</div>
-                <div className="text-[10px] text-emerald-400/90 font-medium truncate">{ROLE_LABELS[profile.role]}</div>
-              </div>
-            </div>
+        {isSidebarExpanded ? (
+          <div className="mt-auto pt-4 border-t border-slate-800/80 space-y-2 w-full">
             <button
               type="button"
-              onClick={signOut}
-              className="mt-2.5 w-full flex items-center justify-center md:justify-start md:px-2.5 gap-1.5 rounded-lg py-1.5 text-[11px] font-semibold text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors cursor-pointer"
+              onClick={toggleTheme}
+              className="w-full flex items-center justify-between rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] px-3 py-2 text-xs font-medium text-slate-300 transition-colors cursor-pointer"
+              title="เปลี่ยนธีมหน้าจอ (กลางวัน / กลางคืน)"
             >
-              <LogOut className="h-3 w-3 shrink-0" />
-              <span className={RAIL_TEXT}>ออกจากระบบ</span>
+              <span className="flex items-center gap-2">
+                {isDark ? (
+                  <Sun className="h-4 w-4 text-amber-400" />
+                ) : (
+                  <Moon className="h-4 w-4 text-sky-400" />
+                )}
+                <span>{isDark ? 'โหมดกลางคืน (Dark)' : 'โหมดกลางวัน (Light)'}</span>
+              </span>
+              <span className="text-[10px] font-semibold text-slate-400">
+                {isDark ? 'สว่าง' : 'มืด'}
+              </span>
             </button>
+
+            <div className="rounded-xl bg-white/[0.04] border border-white/[0.07] p-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-700 text-white font-bold text-xs uppercase">
+                  {profile.full_name?.charAt(0) || 'U'}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="font-semibold text-xs text-[var(--sb-strong)] truncate">{profile.full_name}</div>
+                  <div className="text-[10px] text-[var(--sb-accent-icon)] font-medium truncate">{ROLE_LABELS[profile.role]}</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={signOut}
+                className="mt-2.5 w-full flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[11px] font-semibold text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors cursor-pointer"
+              >
+                <LogOut className="h-3 w-3" />
+                <span>ออกจากระบบ</span>
+              </button>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="mt-auto pt-3 border-t border-slate-800/80 flex flex-col items-center gap-2 w-full">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              title={isDark ? 'โหมดกลางวัน' : 'โหมดกลางคืน'}
+              className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/[0.04] hover:bg-white/[0.1] text-slate-300 cursor-pointer"
+            >
+              {isDark ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-sky-400" />}
+            </button>
+            <div
+              title={`${profile.full_name} (${ROLE_LABELS[profile.role]})`}
+              className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-700 text-white font-bold text-xs uppercase"
+            >
+              {profile.full_name?.charAt(0) || 'U'}
+            </div>
+          </div>
+        )}
       </aside>
-      </div>
 
       {/* Main Workspace Area */}
       <main className="min-w-0 flex-1 p-4 md:p-6 lg:p-8 space-y-4">
@@ -414,16 +526,18 @@ export default function Layout() {
           const isBackDisabled = !canGoBack && !fromQtId && location.pathname === '/'
 
           return (
-            <div className="sticky top-2 z-40 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 px-3.5 py-2 shadow-xs backdrop-blur-md">
-              <div className="flex items-center gap-2.5 min-w-0">
-                {/* กลุ่มปุ่มกลับไป-กลับมา (Segmented Back / Forward) */}
-                <div className="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 overflow-hidden divide-x divide-slate-200 dark:divide-slate-700 shrink-0">
+            <div ref={navBarRef} className="sticky top-0 z-40 -mx-4 md:-mx-6 lg:-mx-8 -mt-4 md:-mt-6 lg:-mt-8 px-4 md:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs backdrop-blur-md">
+              <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                {/* ปุ่มย้อนกลับ / ถัดไป แบบมีกรอบและระยะห่างชัดเจน */}
+                {/* กลุ่มปุ่ม ย้อนกลับ | ถัดไป | หน้าหลัก รวมเป็นแถบเดียว (Segmented) ลดกรอบซ้อน */}
+                <div className="inline-flex items-stretch shrink-0 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-2xs divide-x divide-slate-200 dark:divide-slate-700">
                   <button
                     type="button"
                     onClick={handleSmartBack}
                     disabled={isBackDisabled}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700/70 disabled:opacity-35 disabled:cursor-not-allowed transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:bg-sky-50 focus-visible:text-sky-600 disabled:text-slate-300 dark:disabled:text-slate-600 disabled:bg-transparent disabled:cursor-not-allowed transition cursor-pointer"
                     title="ย้อนกลับไปหน้าก่อนหน้า"
+                    aria-label="ย้อนกลับ"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" />
                     <span className="hidden sm:inline">ย้อนกลับ</span>
@@ -432,56 +546,65 @@ export default function Layout() {
                     type="button"
                     onClick={handleSmartForward}
                     disabled={!canGoForward}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700/70 disabled:opacity-35 disabled:cursor-not-allowed transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:bg-sky-50 focus-visible:text-sky-600 disabled:text-slate-300 dark:disabled:text-slate-600 disabled:bg-transparent disabled:cursor-not-allowed transition cursor-pointer"
                     title="ไปข้างหน้า"
+                    aria-label="ถัดไป"
                   >
                     <span className="hidden sm:inline">ถัดไป</span>
                     <ArrowRight className="h-3.5 w-3.5" />
                   </button>
+                  {/* ปุ่มหน้าหลัก (แสดงเฉพาะเมื่อไม่ได้อยู่หน้า /) */}
+                  {location.pathname !== '/' && (
+                    <button
+                      type="button"
+                      onClick={() => navigate('/')}
+                      className="inline-flex items-center px-2.5 py-1.5 text-slate-600 dark:text-slate-300 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:bg-sky-50 focus-visible:text-sky-600 transition cursor-pointer"
+                      title="หน้าหลักแดชบอร์ด"
+                      aria-label="หน้าหลักแดชบอร์ด"
+                    >
+                      <Home className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
 
-                {/* ปุ่มหน้าหลัก (แสดงเฉพาะเมื่อไม่ได้อยู่หน้า /) */}
-                {location.pathname !== '/' && (
-                  <button
-                    type="button"
-                    onClick={() => navigate('/')}
-                    className="inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 p-1.5 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition cursor-pointer shrink-0"
-                    title="หน้าหลักแดชบอร์ด"
-                  >
-                    <Home className="h-3.5 w-3.5" />
-                  </button>
-                )}
+                <div className="hidden sm:block h-5 w-px bg-slate-200 dark:bg-slate-700 mx-0.5" />
 
-                {/* เส้นทางตำแหน่งปัจจุบัน (Clean Breadcrumb) */}
+                {/* เส้นทางตำแหน่งปัจจุบัน (Breadcrumb: โมดูล > หน้าปัจจุบัน เน้นเฉพาะหน้าที่อยู่) */}
                 {location.pathname !== '/' ? (
-                  <div className="flex items-center gap-1.5 text-xs min-w-0 truncate">
+                  <nav aria-label="ตำแหน่งปัจจุบัน" className="flex items-center gap-1 text-xs min-w-0">
                     {fromQtId && (
                       <>
                         <Link
                           to={`/quotations/${fromQtId}`}
-                          className="font-semibold text-amber-700 dark:text-amber-400 hover:underline truncate shrink-0"
+                          className="inline-flex items-center gap-1 rounded-lg bg-amber-50 border border-amber-300 px-2 py-1 font-semibold text-amber-800 hover:bg-amber-100 truncate shrink-0"
                           title="กลับไปใบเสนอราคาต้นทาง"
                         >
-                          {fromQtNo || 'ใบเสนอราคา'}
+                          <FileText className="h-3.5 w-3.5 shrink-0" />
+                          <span>{fromQtNo || 'ใบเสนอราคา'}</span>
                         </Link>
                         <ChevronRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
                       </>
                     )}
                     <Link
                       to={locInfo.modulePath || '/'}
-                      className="inline-flex items-center rounded-md bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 px-2 py-0.5 font-semibold text-[#1E88E5] dark:text-sky-300 hover:bg-sky-100 transition shrink-0"
-                      title={`โมดูล: ${locInfo.module}`}
+                      className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-semibold text-slate-500 dark:text-slate-400 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-slate-800 dark:hover:text-sky-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 transition shrink-0 [&_svg]:text-sky-600"
+                      title={`กลับไปหน้าโมดูล: ${locInfo.module}`}
                     >
-                      {locInfo.module}
+                      {getSectionIcon(locInfo.modulePath || '/')}
+                      <span>{locInfo.module}</span>
                     </Link>
-                    <ChevronRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                    <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                    <ChevronRight className="h-3.5 w-3.5 text-slate-300 dark:text-slate-600 shrink-0" aria-hidden="true" />
+                    <span
+                      aria-current="page"
+                      className="inline-flex items-center rounded-md bg-slate-100 dark:bg-slate-800 px-2.5 py-1 font-bold text-slate-900 dark:text-slate-100 truncate"
+                    >
                       {locInfo.feature}
                     </span>
-                  </div>
+                  </nav>
                 ) : (
-                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                    หน้าหลักแดชบอร์ด
+                  <span className="inline-flex items-center gap-1.5 rounded-md bg-sky-50 border border-sky-200 px-2.5 py-0.5 text-xs font-bold text-sky-600">
+                    <LayoutDashboard className="h-3.5 w-3.5" />
+                    <span>หน้าหลักแดชบอร์ด</span>
                   </span>
                 )}
               </div>
@@ -490,29 +613,23 @@ export default function Layout() {
                 {pendingHrLeaveCount > 0 && (
                   <Link
                     to="/hr?tab=approvals"
-                    className="inline-flex items-center gap-1.5 rounded-full bg-purple-600 hover:bg-purple-700 px-3 py-1 text-xs font-bold text-white shadow-sm ring-2 ring-purple-400/50 transition"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 px-2.5 py-1 text-xs font-semibold text-rose-800 dark:text-rose-200 shadow-2xs transition"
                     title="มีพนักงานยื่นคำขอลา รออนุมัติ คลิกเพื่อไปตรวจสอบ"
                   >
-                    <span className="relative flex h-2 w-2 shrink-0">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75" />
-                      <span className="relative inline-flex rounded-full h-2 w-2 bg-white" />
-                    </span>
-                    <BellRing className="h-3.5 w-3.5 shrink-0" />
-                    <span>รออนุมัติใบลา {pendingHrLeaveCount} รายการ</span>
+                    <BellRing className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+                    <span>รออนุมัติใบลา</span>
+                    <NotificationCountBadge count={pendingHrLeaveCount} />
                   </Link>
                 )}
                 {pendingIssueApprovalCount > 0 && (
                   <Link
                     to="/store/issues?tab=pending"
-                    className="inline-flex items-center gap-1.5 rounded-full bg-amber-500 hover:bg-amber-600 px-3 py-1 text-xs font-bold text-slate-950 shadow-sm ring-2 ring-amber-400/50 transition"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 px-2.5 py-1 text-xs font-semibold text-rose-800 dark:text-rose-200 shadow-2xs transition"
                     title="มีใบเบิกสินค้าจากคลังรออนุมัติ คลิกเพื่อไปตรวจสอบ"
                   >
-                    <span className="relative flex h-2 w-2 shrink-0">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-slate-950 opacity-75" />
-                      <span className="relative inline-flex rounded-full h-2 w-2 bg-slate-950" />
-                    </span>
-                    <BellRing className="h-3.5 w-3.5 shrink-0" />
-                    <span>รออนุมัติเบิกสโตร์ {pendingIssueApprovalCount} รายการ</span>
+                    <BellRing className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+                    <span>รออนุมัติเบิกสโตร์</span>
+                    <NotificationCountBadge count={pendingIssueApprovalCount} />
                   </Link>
                 )}
                 {fromQtId && (
@@ -533,7 +650,10 @@ export default function Layout() {
           )
         })()}
 
-        <Outlet />
+        {/* key ตามโมดูล (ส่วนแรกของ path): fade เมื่อข้ามโมดูลเท่านั้น ภายในโมดูลไม่ remount state ของหน้า */}
+        <div key={location.pathname.split('/')[1] || 'home'} className="erp-page-enter">
+          <Outlet />
+        </div>
       </main>
     </div>
   )

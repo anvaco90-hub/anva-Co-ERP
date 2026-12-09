@@ -820,9 +820,9 @@ export default function Dashboard() {
             {/* Toggle Demo Simulation Mode Button */}
             <button
               onClick={toggleDemoMode}
-              className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition shadow-sm border ${isDemoMode
-                ? 'bg-emerald-500 text-white border-emerald-400 ring-2 ring-emerald-400/30 hover:bg-emerald-400 shadow-emerald-500/20'
-                : 'bg-slate-800/80 hover:bg-slate-700 text-white border-slate-600'
+              className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition shadow-sm border ${isDemoMode
+                ? 'bg-[var(--primary)] text-white border-emerald-400 ring-2 ring-emerald-400/30 hover:bg-emerald-400 shadow-emerald-500/20'
+                : 'bg-slate-800/80 hover:bg-[var(--primary-hover)] text-white border-[var(--primary)]'
                 }`}
               title="สลับระหว่างข้อมูลจำลองสำหรับทดสอบ (Demo) และข้อมูลจริงจากระบบ (Live DB)"
             >
@@ -832,7 +832,7 @@ export default function Dashboard() {
             <button
               onClick={fetchDashboardData}
               disabled={loading}
-              className="flex items-center gap-2 rounded-xl bg-steel-700/80 hover:bg-steel-700 px-4 py-2 text-xs font-semibold text-white transition border border-steel-600 shadow-sm"
+              className="flex items-center gap-2 rounded-lg bg-steel-700/80 hover:bg-steel-700 px-4 py-2 text-xs font-semibold text-white transition border border-steel-600 shadow-sm"
               title="รีเฟรชข้อมูลล่าสุด"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -916,8 +916,8 @@ export default function Dashboard() {
               <button
                 key={preset.id}
                 onClick={() => handlePresetChange(preset.id)}
-                className={`rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${periodPreset === preset.id
-                  ? 'bg-emerald-700 dark:bg-amber-500 text-white dark:text-slate-950 shadow-xs'
+                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${periodPreset === preset.id
+                  ? 'bg-[var(--primary)]  text-white dark:text-slate-950 shadow-xs'
                   : 'bg-steel-100 dark:bg-slate-800 text-steel-700 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-slate-700'
                   }`}
               >
@@ -1071,7 +1071,7 @@ export default function Dashboard() {
                   <ShoppingCart className="h-4 w-4 text-amber-600" />
                   <span>ฝ่ายจัดซื้อ (Purchasing)</span>
                 </span>
-                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
                   {purchasingStats.count} ใบสั่งซื้อ
                 </span>
               </div>
@@ -1099,7 +1099,7 @@ export default function Dashboard() {
                   <Boxes className="h-4 w-4 text-teal-600" />
                   <span>ฝ่ายคลังสินค้า (Store)</span>
                 </span>
-                <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-teal-800">
+                <span className="rounded-md bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-teal-800">
                   {storeStats.itemCount} รายการ
                 </span>
               </div>
@@ -1127,7 +1127,7 @@ export default function Dashboard() {
                   <Briefcase className="h-4 w-4 text-blue-600" />
                   <span>ฝ่ายโครงการ (Projects)</span>
                 </span>
-                <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">
+                <span className="rounded-md bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">
                   {projectStats.activeCount} กำลังดำเนินงาน
                 </span>
               </div>
@@ -1155,7 +1155,7 @@ export default function Dashboard() {
                   <BookOpen className="h-4 w-4 text-indigo-600" />
                   <span>ฝ่ายบัญชี (Accounting)</span>
                 </span>
-                <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-800">
+                <span className="rounded-md bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-800">
                   GL / ภ.พ.30
                 </span>
               </div>
@@ -1198,7 +1198,7 @@ export default function Dashboard() {
                   </div>
                 </div>
               </div>
-              <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800 border border-amber-200">
+              <span className="rounded-md bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-800 border border-amber-200">
                 {salesByProduct.length} รายการสินค้า
               </span>
             </div>
@@ -1256,7 +1256,7 @@ export default function Dashboard() {
                   </div>
                 </div>
               </div>
-              <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800 border border-emerald-200">
+              <span className="rounded-md bg-emerald-100 px-3 py-0.5 text-xs font-bold text-emerald-800 border border-emerald-200">
                 จัดเก็บได้ {collectionRate}%
               </span>
             </div>
@@ -1323,7 +1323,7 @@ export default function Dashboard() {
                   </div>
                 </div>
               </div>
-              <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900 border border-amber-200">
+              <span className="rounded-md bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900 border border-amber-200">
                 ลูกหนี้ค้าง {arInvoicesCount} บิล
               </span>
             </div>
@@ -1399,7 +1399,7 @@ export default function Dashboard() {
                   </div>
                 </div>
               </div>
-              <span className="rounded-full bg-rose-100 px-2.5 py-1 text-xs font-bold text-rose-900 border border-rose-200">
+              <span className="rounded-md bg-rose-100 px-2.5 py-0.5 text-xs font-bold text-rose-900 border border-rose-200">
                 เจ้าหนี้ค้าง {apCount} บิล
               </span>
             </div>
@@ -1480,7 +1480,7 @@ export default function Dashboard() {
                   </div>
                 </div>
               </div>
-              <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-800 border border-indigo-200">
+              <span className="rounded-md bg-indigo-50 px-2.5 py-0.5 text-xs font-bold text-indigo-800 border border-indigo-200">
                 จ่ายแล้ว {filteredExpenses.length + filteredApList.filter(a => Number(a.paid_amount || 0) > 0).length} รายการ
               </span>
             </div>
@@ -1679,7 +1679,7 @@ export default function Dashboard() {
             <button
               type="button"
               onClick={() => setSalesCollapsed(!salesCollapsed)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-bold text-steel-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer shadow-2xs"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-steel-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer shadow-2xs"
               title={salesCollapsed ? 'ขยายตาราง' : 'ย่อตาราง'}
             >
               {salesCollapsed ? (
@@ -1735,9 +1735,9 @@ export default function Dashboard() {
                   key={opt.id}
                   type="button"
                   onClick={() => setSalesLimit(opt.id)}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
+                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
                     salesLimit === opt.id
-                      ? 'bg-amber-600 text-white shadow-2xs'
+                      ? 'bg-[var(--primary)] text-white shadow-2xs'
                       : 'bg-steel-100 dark:bg-slate-800 text-steel-600 dark:text-slate-300 hover:bg-steel-200 dark:hover:bg-slate-700'
                   }`}
                 >
@@ -1754,8 +1754,8 @@ export default function Dashboard() {
             {productViewTab === 'products' ? (
               displayedSalesByProduct.length > 0 ? (
                 <table className="w-full text-left text-xs min-w-[720px]">
-                  <thead>
-                    <tr className="border-b border-steel-100 dark:border-slate-800 bg-steel-50/70 dark:bg-slate-800/60 text-steel-600 dark:text-slate-300 font-bold uppercase tracking-wider">
+                  <thead className="erp-thead">
+                    <tr>
                       <th className="py-3 px-3 w-14 text-center">อันดับ</th>
                       <th className="py-3 px-3.5">รายการสินค้า / บริการ</th>
                       <th className="py-3 px-3 text-right">จำนวน</th>
@@ -1766,7 +1766,7 @@ export default function Dashboard() {
                   </thead>
                   <tbody className="divide-y divide-steel-50 dark:divide-slate-800 bg-white dark:bg-slate-900">
                     {displayedSalesByProduct.map((p) => (
-                      <tr key={p.name} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                      <tr key={p.name} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
                         <td className="py-3 px-3 text-center">
                           <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-black ${p.rank === 1 ? 'bg-amber-100 text-amber-800 ring-1 ring-amber-300' :
                             p.rank === 2 ? 'bg-slate-200 text-steel-800' :
@@ -1809,7 +1809,7 @@ export default function Dashboard() {
                     <button
                       type="button"
                       onClick={() => setSalesSearch('')}
-                      className="text-xs font-bold text-amber-700 hover:underline cursor-pointer"
+                      className="text-xs font-semibold text-amber-700 hover:underline cursor-pointer"
                     >
                       ล้างคำค้นหา
                     </button>
@@ -1820,8 +1820,8 @@ export default function Dashboard() {
               /* By Project */
               displayedSalesByProject.length > 0 ? (
                 <table className="w-full text-left text-xs min-w-[720px]">
-                  <thead>
-                    <tr className="border-b border-steel-100 dark:border-slate-800 bg-steel-50/70 dark:bg-slate-800/60 text-steel-600 dark:text-slate-300 font-bold uppercase tracking-wider">
+                  <thead className="erp-thead">
+                    <tr>
                       <th className="py-3 px-3 w-14 text-center">อันดับ</th>
                       <th className="py-3 px-3.5">ชื่อโครงการ / สัญญา</th>
                       <th className="py-3 px-3 text-center">รหัส</th>
@@ -1832,7 +1832,7 @@ export default function Dashboard() {
                   </thead>
                   <tbody className="divide-y divide-steel-50 dark:divide-slate-800 bg-white dark:bg-slate-900">
                     {displayedSalesByProject.map((p) => (
-                      <tr key={p.name} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                      <tr key={p.name} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
                         <td className="py-3 px-3 text-center">
                           <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-black ${p.rank === 1 ? 'bg-amber-100 text-amber-800 ring-1 ring-amber-300' : 'bg-steel-100 dark:bg-slate-800 text-steel-600 dark:text-slate-300'
                             }`}>
@@ -1873,7 +1873,7 @@ export default function Dashboard() {
                     <button
                       type="button"
                       onClick={() => setSalesSearch('')}
-                      className="text-xs font-bold text-blue-700 hover:underline cursor-pointer"
+                      className="text-xs font-semibold text-blue-700 hover:underline cursor-pointer"
                     >
                       ล้างคำค้นหา
                     </button>
@@ -1917,7 +1917,7 @@ export default function Dashboard() {
                 <ArrowDownRight className="h-4 w-4 shrink-0" />
                 <span>รายได้ตามเอกสาร (Revenue)</span>
               </div>
-              <span className="rounded-full bg-emerald-100 dark:bg-emerald-900/60 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:text-emerald-300 shrink-0">
+              <span className="rounded-md bg-emerald-100 dark:bg-emerald-900/60 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:text-emerald-300 shrink-0">
                 {filteredInvoices.length} INV
               </span>
             </div>
@@ -1937,7 +1937,7 @@ export default function Dashboard() {
                 <Clock className="h-4 w-4 text-amber-700 dark:text-amber-400 shrink-0" />
                 <span>ยอดค้างรับ (Uncollected AR)</span>
               </div>
-              <span className="rounded-full bg-amber-100 dark:bg-amber-900/60 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-300 shrink-0">
+              <span className="rounded-md bg-amber-100 dark:bg-amber-900/60 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-300 shrink-0">
                 {arInvoicesCount} บิลรอเก็บ
               </span>
             </div>
@@ -1963,7 +1963,7 @@ export default function Dashboard() {
                 <ArrowUpRight className="h-4 w-4 shrink-0" />
                 <span>ค่าใช้จ่ายตามเอกสาร (Expenses)</span>
               </div>
-              <span className="rounded-full bg-rose-100 dark:bg-rose-900/60 px-2 py-0.5 text-[10px] font-bold text-rose-800 dark:text-rose-300 shrink-0">
+              <span className="rounded-md bg-rose-100 dark:bg-rose-900/60 px-2 py-0.5 text-[10px] font-bold text-rose-800 dark:text-rose-300 shrink-0">
                 {filteredExpenses.length} EXP
               </span>
             </div>
@@ -1981,7 +1981,7 @@ export default function Dashboard() {
                 <TrendingUp className="h-4 w-4 shrink-0" />
                 <span>ผลต่างสุทธิ (Net Margin)</span>
               </div>
-              <span className="rounded-full bg-indigo-100 dark:bg-indigo-900/60 px-2 py-0.5 text-[10px] font-bold text-indigo-800 dark:text-indigo-300 shrink-0">
+              <span className="rounded-md bg-indigo-100 dark:bg-indigo-900/60 px-2 py-0.5 text-[10px] font-bold text-indigo-800 dark:text-indigo-300 shrink-0">
                 {netMarginPct}%
               </span>
             </div>
@@ -2005,7 +2005,7 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={() => setShowReceivablesInChart(!showReceivablesInChart)}
-                className={`flex items-center gap-1.5 font-bold transition px-2 py-0.5 rounded cursor-pointer ${showReceivablesInChart
+                className={`flex items-center gap-1.5 font-semibold transition px-2 py-0.5 rounded-lg cursor-pointer ${showReceivablesInChart
                   ? 'bg-amber-100 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700'
                   : 'text-steel-400 hover:text-steel-600 line-through'
                   }`}
@@ -2101,7 +2101,7 @@ export default function Dashboard() {
           </div>
 
           <div className="flex items-center gap-2.5 self-start sm:self-center shrink-0">
-            <span className="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-steel-700 dark:text-slate-300 border border-steel-200 dark:border-slate-700">
+            <span className="text-xs font-semibold px-3 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-steel-700 dark:text-slate-300 border border-steel-200 dark:border-slate-700">
               {recentDocuments.length} รายการ
             </span>
 
@@ -2109,7 +2109,7 @@ export default function Dashboard() {
             <button
               type="button"
               onClick={() => setRecentDocCollapsed(!recentDocCollapsed)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-bold text-steel-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer shadow-2xs"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-steel-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer shadow-2xs"
               title={recentDocCollapsed ? 'ขยายรายการ' : 'ย่อรายการ'}
             >
               {recentDocCollapsed ? (
@@ -2135,14 +2135,14 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={() => setRecentDocTab('all')}
-                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${recentDocTab === 'all' ? 'bg-steel-900 text-white shadow-xs' : 'bg-steel-50 dark:bg-slate-800 text-steel-600 dark:text-slate-300 hover:bg-steel-100 dark:hover:bg-slate-700'}`}
+                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${recentDocTab === 'all' ? 'bg-[var(--primary)] text-white shadow-xs' : 'bg-steel-50 dark:bg-slate-800 text-steel-600 dark:text-slate-300 hover:bg-steel-100 dark:hover:bg-slate-700'}`}
               >
                 ทั้งหมด
               </button>
               <button
                 type="button"
                 onClick={() => setRecentDocTab('revenue')}
-                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${recentDocTab === 'revenue' ? 'bg-emerald-700 text-white shadow-xs' : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100'}`}
+                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${recentDocTab === 'revenue' ? 'bg-[var(--primary)] text-white shadow-xs' : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100'}`}
               >
                 รายได้ (INV)
               </button>
@@ -2150,7 +2150,7 @@ export default function Dashboard() {
                 type="button"
                 onClick={() => setRecentDocTab('receivables')}
                 className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${recentDocTab === 'receivables'
-                  ? 'bg-amber-600 text-white shadow-xs'
+                  ? 'bg-[var(--primary)] text-white shadow-xs'
                   : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100'
                   }`}
               >
@@ -2172,7 +2172,7 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={() => setRecentDocTab('purchasing')}
-                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${recentDocTab === 'purchasing' ? 'bg-amber-700 text-white shadow-xs' : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100'}`}
+                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${recentDocTab === 'purchasing' ? 'bg-[var(--primary)] text-white shadow-xs' : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100'}`}
               >
                 จัดซื้อ (PO)
               </button>
@@ -2215,9 +2215,9 @@ export default function Dashboard() {
                     key={opt.id}
                     type="button"
                     onClick={() => setRecentDocLimit(opt.id)}
-                    className={`rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
+                    className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
                       recentDocLimit === opt.id
-                        ? 'bg-sky-700 text-white shadow-2xs'
+                        ? 'bg-[var(--primary)] text-white shadow-2xs'
                         : 'bg-steel-100 dark:bg-slate-800 text-steel-600 dark:text-slate-300 hover:bg-steel-200 dark:hover:bg-slate-700'
                     }`}
                   >
@@ -2270,7 +2270,7 @@ export default function Dashboard() {
                         {doc.statusText}
                       </span>
                       {doc.type === 'INV' && doc.remainingAmount > 0 && (
-                        <span className="rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-300 font-mono text-[11px] font-bold px-2 py-0.5">
+                        <span className="text-amber-900 dark:text-amber-300 font-mono text-[11px] font-semibold">
                           ค้างรับ {baht(doc.remainingAmount)} บ.
                         </span>
                       )}
@@ -2291,7 +2291,7 @@ export default function Dashboard() {
                 <button
                   type="button"
                   onClick={() => setRecentDocSearch('')}
-                  className="text-xs font-bold text-sky-700 hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-sky-700 hover:underline cursor-pointer"
                 >
                   ล้างคำค้นหา
                 </button>

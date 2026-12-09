@@ -249,7 +249,7 @@ export default function AccountSettingsPage() {
         <button
           type="button"
           onClick={() => requireWrite(profile?.role, 'accounting') && setShowCoa(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs cursor-pointer"
         >
           <BookOpen className="h-4 w-4 text-[#1E88E5]" />
           <span>เพิ่มรหัสใหม่ในผังบัญชี (COA)</span>
@@ -341,7 +341,7 @@ export default function AccountSettingsPage() {
           type="button"
           onClick={() => setMainTab('roles')}
           className={`rounded-lg px-4 py-1.5 font-semibold cursor-pointer transition ${
-            mainTab === 'roles' ? 'bg-[#1E88E5] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'
+            mainTab === 'roles' ? 'bg-[var(--primary)] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'
           }`}
         >
           1. ผูกบัญชีตามบทบาท ({ROLE_DEFS.length})
@@ -350,7 +350,7 @@ export default function AccountSettingsPage() {
           type="button"
           onClick={() => setMainTab('payments')}
           className={`rounded-lg px-4 py-1.5 font-semibold cursor-pointer transition ${
-            mainTab === 'payments' ? 'bg-[#1E88E5] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'
+            mainTab === 'payments' ? 'bg-[var(--primary)] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'
           }`}
         >
           2. บัญชีเงินสด / ธนาคาร ({pays.length})
@@ -367,7 +367,7 @@ export default function AccountSettingsPage() {
                 type="button"
                 onClick={() => setGroupFilter('ALL')}
                 className={`rounded-lg border px-3 py-1.5 font-semibold cursor-pointer transition ${
-                  groupFilter === 'ALL' ? 'bg-[#1E88E5] text-white border-[#1E88E5]' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                  groupFilter === 'ALL' ? 'bg-[var(--primary)] text-white border-[#1E88E5]' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                 }`}
               >
                 ทุกหมวด
@@ -378,7 +378,7 @@ export default function AccountSettingsPage() {
                   type="button"
                   onClick={() => setGroupFilter(g.id)}
                   className={`rounded-lg border px-3 py-1.5 font-semibold cursor-pointer transition ${
-                    groupFilter === g.id ? 'bg-[#1E88E5] text-white border-[#1E88E5]' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                    groupFilter === g.id ? 'bg-[var(--primary)] text-white border-[#1E88E5]' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                   }`}
                 >
                   {g.title.split(' (')[0]}
@@ -436,16 +436,16 @@ export default function AccountSettingsPage() {
                               <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${catCls}`}>
                                 {def.category}
                               </span>
-                              <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-mono font-semibold text-slate-600">
+                              <span className="inline-flex items-center text-[10px] font-mono font-semibold text-slate-600">
                                 แนะนำ: {def.defaultCode}
                               </span>
                               {!isConfigured && (
-                                <span className="inline-flex items-center rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 text-[10px] font-bold">
+                                <span className="inline-flex items-center rounded-md bg-amber-100 text-amber-800 px-2 py-0.5 text-[10px] font-bold">
                                   ยังไม่ได้ตั้งค่า
                                 </span>
                               )}
                               {isDirty && (
-                                <span className="inline-flex items-center rounded-full bg-sky-100 text-sky-800 px-2 py-0.5 text-[10px] font-bold">
+                                <span className="inline-flex items-center rounded-md bg-sky-100 text-sky-800 px-2 py-0.5 text-[10px] font-bold">
                                   มีการแก้ไข (รอกดบันทึก)
                                 </span>
                               )}
@@ -467,7 +467,7 @@ export default function AccountSettingsPage() {
                               type="button"
                               onClick={() => saveRole(def)}
                               disabled={busy === def.key || !draft[def.key] || draft[def.key] === roles[def.key]}
-                              className="inline-flex items-center gap-1 rounded-xl bg-[#1E88E5] hover:bg-[#1976D2] px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-40 cursor-pointer shrink-0 transition"
+                              className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-40 cursor-pointer shrink-0 transition"
                             >
                               <Save className="h-3.5 w-3.5" />
                               <span>{busy === def.key ? 'กำลังบันทึก...' : 'บันทึก'}</span>
@@ -495,7 +495,7 @@ export default function AccountSettingsPage() {
             <button
               type="button"
               onClick={() => requireWrite(profile?.role, 'accounting') && setPayForm({ ...emptyPay })}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#68B92E] hover:bg-[#529622] px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               <span>เพิ่มบัญชีเงินสด / ธนาคาร</span>
@@ -528,10 +528,10 @@ export default function AccountSettingsPage() {
                 <SearchableSelect value={payForm.account_id} onChange={(v) => setPayForm((f) => ({ ...f, account_id: v }))} options={assetOptions} />
               </div>
               <div className="md:col-span-5 flex justify-end gap-2 pt-1">
-                <button type="button" onClick={() => setPayForm(null)} className="px-3.5 py-1.5 border border-slate-200 bg-white rounded-xl font-semibold text-slate-600 cursor-pointer">
+                <button type="button" onClick={() => setPayForm(null)} className="px-3.5 py-1.5 border border-slate-200 bg-white rounded-lg font-semibold text-slate-600 cursor-pointer">
                   ยกเลิก
                 </button>
-                <button type="button" onClick={submitPay} disabled={busy === 'pay'} className="px-4 py-1.5 bg-[#68B92E] hover:bg-[#529622] text-white rounded-xl font-semibold disabled:opacity-50 cursor-pointer">
+                <button type="button" onClick={submitPay} disabled={busy === 'pay'} className="px-4 py-1.5 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white rounded-lg font-semibold disabled:opacity-50 cursor-pointer">
                   บันทึกบัญชี
                 </button>
               </div>
@@ -540,7 +540,7 @@ export default function AccountSettingsPage() {
 
           <div className="overflow-x-auto">
             <table className="w-full table-auto text-xs text-left text-slate-600">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-semibold whitespace-nowrap">
+              <thead className="erp-thead whitespace-nowrap">
                 <tr>
                   <th className="px-4 py-3">ชื่อแสดง</th>
                   <th className="px-4 py-3">ประเภท</th>
@@ -554,7 +554,7 @@ export default function AccountSettingsPage() {
               <tbody className="divide-y divide-slate-100">
                 {pays.length === 0 && (
                   <tr>
-                    <td colSpan="7" className="text-center py-8 text-slate-400">ยังไม่มีบัญชีเงินสดหรือธนาคาร</td>
+                    <td colSpan="7" className="erp-empty">ยังไม่มีบัญชีเงินสดหรือธนาคาร</td>
                   </tr>
                 )}
                 {pays.map((p) => (

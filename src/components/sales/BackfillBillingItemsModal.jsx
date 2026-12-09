@@ -7,6 +7,7 @@ import { lineTotal } from '../../lib/salesDocForm'
 import { backfillBillingItems } from '../../lib/salesDocumentsApi'
 import { supabase } from '../../lib/supabase'
 import { round2 } from '../../lib/tax'
+import Modal from '../common/Modal'
 
 const EMPTY_ROW = {
   item_id: '',
@@ -238,13 +239,7 @@ export default function BackfillBillingItemsModal({
   if (!open || !doc) return null
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={`ระบุรายการสินค้าสำหรับ ${docTitleNo}`}
-      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
-    >
-      <div className="w-full max-w-5xl rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden my-auto">
+    <Modal onClose={onClose} size="lg" label={`ระบุรายการสินค้าสำหรับ ${docTitleNo}`} className="overflow-hidden">
         <div className="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 px-5 py-4 bg-slate-50 dark:bg-slate-800/60">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="rounded-xl bg-sky-100 dark:bg-sky-950/70 p-2 text-sky-700 dark:text-sky-300 shrink-0">
@@ -263,7 +258,7 @@ export default function BackfillBillingItemsModal({
             type="button"
             onClick={onClose}
             aria-label="ปิดหน้าต่าง"
-            className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -305,7 +300,7 @@ export default function BackfillBillingItemsModal({
                   type="button"
                   disabled={saving}
                   onClick={handleLinkQuotationOnly}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white px-3.5 py-2 text-xs font-bold cursor-pointer disabled:opacity-50 shrink-0"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-3.5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50 shrink-0"
                 >
                   <Link2 className="h-3.5 w-3.5" />
                   <span>เชื่อม QT เพื่อแสดงรายการจากใบเสนอราคา (คงยอดบิลเดิม)</span>
@@ -372,7 +367,7 @@ export default function BackfillBillingItemsModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
+            className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
           >
             ยกเลิก
           </button>
@@ -380,12 +375,11 @@ export default function BackfillBillingItemsModal({
             type="button"
             disabled={saving || !sumMatches}
             onClick={handleSaveItems}
-            className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-bold shadow-2xs transition cursor-pointer disabled:opacity-50"
+            className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-4 py-2 text-xs font-semibold shadow-2xs transition cursor-pointer disabled:opacity-50"
           >
             {saving ? 'กำลังบันทึกรายการ...' : 'บันทึกรายการลงเอกสาร'}
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

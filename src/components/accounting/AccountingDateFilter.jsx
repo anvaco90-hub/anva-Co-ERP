@@ -55,7 +55,7 @@ export default function AccountingDateFilter({
                 key={m.key}
                 type="button"
                 onClick={() => update({ mode: m.key })}
-                className={`px-2.5 py-1 rounded-md text-xs font-medium transition cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
                   active
                     ? 'bg-amber-500 text-slate-950 font-semibold shadow-2xs'
                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -149,7 +149,7 @@ export default function AccountingDateFilter({
       {/* Active Filter Pill + Reset */}
       <div className="flex items-center gap-2">
         <span
-          className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium tabular-nums ${
+          className={`rounded-md px-2 py-0.5 text-[11px] font-medium tabular-nums ${
             isFiltered
               ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800'
               : 'bg-slate-200/70 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300'

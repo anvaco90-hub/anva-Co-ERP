@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Button from '../common/Button'
 import { cancelDocument, previewCancel } from '../../lib/salesDocumentsApi'
+import Modal from '../common/Modal'
 
 /** Previews the cascade (QT -> BL -> INV -> CN) a cancel would touch; blockers (action 'block') disable confirm. */
 export default function CancelDocDialog({ docType, docId, onClose, onDone }) {
@@ -29,8 +30,7 @@ export default function CancelDocDialog({ docType, docId, onClose, onDone }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-md space-y-3 rounded-xl bg-white p-5 shadow-xl dark:bg-slate-900">
+    <Modal size="sm" className="space-y-3 p-5">
         <h3 className="text-base font-bold">ยืนยันการยกเลิกเอกสาร</h3>
         {!items && !error && <p className="text-sm text-slate-500">กำลังตรวจสอบเอกสารที่เกี่ยวข้อง...</p>}
         {items && (
@@ -60,7 +60,6 @@ export default function CancelDocDialog({ docType, docId, onClose, onDone }) {
           <Button variant="secondary" onClick={onClose}>ปิด</Button>
           <Button variant="danger" disabled={!canConfirm} loading={busy} onClick={confirm}>ยืนยันยกเลิก</Button>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

@@ -160,7 +160,7 @@ export default function PRDetail() {
   const activePos = pos.filter((p) => p.status !== 'cancelled')
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0B0F19] pb-20 pt-2 font-sans space-y-5">
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 pb-20 pt-2 font-sans space-y-5">
       <div className="max-w-6xl mx-auto px-4 space-y-5">
 
         {/* 0. แถบนำทางด้านบน & สลับมุมมอง */}
@@ -180,7 +180,7 @@ export default function PRDetail() {
             <button
               type="button"
               onClick={() => setViewStyle('portal')}
-              className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer ${
+              className={`px-3 py-1 rounded-lg font-semibold transition cursor-pointer ${
                 viewStyle === 'portal'
                   ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -191,7 +191,7 @@ export default function PRDetail() {
             <button
               type="button"
               onClick={() => setViewStyle('paper')}
-              className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer ${
+              className={`px-3 py-1 rounded-lg font-semibold transition cursor-pointer ${
                 viewStyle === 'paper'
                   ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -276,7 +276,7 @@ export default function PRDetail() {
               <button
                 type="button"
                 onClick={() => setShowPrPdf(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 h-9 px-3.5 text-xs font-medium shadow-2xs transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 h-9 px-3.5 text-xs font-medium shadow-2xs transition cursor-pointer"
               >
                 <Printer className="h-3.5 w-3.5" />
                 <span>พิมพ์ใบขอซื้อ (PDF)</span>
@@ -297,7 +297,7 @@ export default function PRDetail() {
                   <button
                     type="button"
                     onClick={() => setShowMoreMenu((prev) => !prev)}
-                    className={`inline-flex items-center justify-center rounded-xl border h-9 w-9 text-xs transition cursor-pointer shadow-2xs ${
+                    className={`inline-flex items-center justify-center rounded-lg border h-9 w-9 text-xs transition cursor-pointer shadow-2xs ${
                       showMoreMenu
                         ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
                         : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300'
@@ -500,7 +500,7 @@ export default function PRDetail() {
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs divide-y divide-slate-100 dark:divide-slate-800">
-                  <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-bold uppercase text-[11px]">
+                  <thead className="erp-thead">
                     <tr>
                       <th className="py-3 px-3.5 w-12 text-center">#</th>
                       <th className="py-3 px-3.5">รายการพัสดุ / สเปกวิศวกรรม</th>
@@ -514,7 +514,7 @@ export default function PRDetail() {
                     {items.map((it, idx) => {
                       const lineTotal = Number(it.quantity || 0) * Number(it.estimated_price || 0)
                       return (
-                        <tr key={it.id || idx} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                        <tr key={it.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
                           <td className="py-3 px-3.5 text-center font-mono text-slate-400">
                             {idx + 1}
                           </td>
