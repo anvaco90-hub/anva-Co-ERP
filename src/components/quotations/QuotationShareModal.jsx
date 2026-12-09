@@ -3,6 +3,7 @@ import { baht } from '../../lib/projects'
 import { buildCustomerQuotationSummary } from '../../lib/quotationPrintUtils'
 import { getCustomerApprovalDisplay } from '../../lib/salesFlowUtils'
 import { Check, Copy, Share2, MessageCircle, ExternalLink, X } from 'lucide-react'
+import Modal from '../common/Modal'
 
 export default function QuotationShareModal({ quotation, onClose }) {
   if (!quotation) return null
@@ -60,8 +61,7 @@ ${approval.isApproved && approval.shortLabel ? `• ${approval.shortLabel}\n` : 
   const lineShareUrl = `https://line.me/R/msg/text/?${encodeURIComponent(summaryMessage)}`
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-steel-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <Modal onClose={onClose} size="sm" className="overflow-hidden">
         
         {/* Header */}
         <div className="flex items-center justify-between border-b border-steel-200 bg-steel-900 px-5 py-4 text-white">
@@ -184,8 +184,7 @@ ${approval.isApproved && approval.shortLabel ? `• ${approval.shortLabel}\n` : 
           </button>
         </div>
 
-      </div>
-    </div>
+    </Modal>
   )
 }
 

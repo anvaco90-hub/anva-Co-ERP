@@ -37,6 +37,7 @@ import {
   ExternalLink,
   MoreVertical,
 } from 'lucide-react'
+import Modal from '../../components/common/Modal'
 
 const NEW_ITEM = {
   item_name: '',
@@ -1627,8 +1628,7 @@ export default function ItemsMaster() {
 
       {/* Modal แก้ไขหมวดหมู่ (Edit Category Modal) */}
       {editingCatId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="relative w-full max-w-md overflow-hidden rounded-3xl bg-white dark:bg-slate-900 border border-steel-200 dark:border-slate-800 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+        <Modal onClose={cancelEditCategory} size="sm" className="relative overflow-hidden">
             <div className="flex items-center justify-between border-b border-steel-200 dark:border-slate-800 p-4 bg-gradient-to-r from-slate-900 to-steel-900 text-white">
               <div className="flex items-center gap-2">
                 <Edit2 className="h-4 w-4 text-hivis" />
@@ -1702,16 +1702,14 @@ export default function ItemsMaster() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* ---------------------------------------------------------------------- */}
       {/* 6. Modal แก้ไขข้อมูลวัสดุ (Edit Item Modal - ข้อ 3: CRUD ชัดเจน)         */}
       {/* ---------------------------------------------------------------------- */}
       {editingItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="relative w-full max-w-lg overflow-hidden rounded-3xl bg-white dark:bg-slate-900 border border-steel-200 dark:border-slate-800 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+        <Modal onClose={() => setEditingItem(null)} size="sm" className="relative overflow-hidden">
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-steel-200 dark:border-slate-800 p-4 bg-gradient-to-r from-slate-900 to-steel-900 text-white">
               <div className="flex items-center gap-2">
@@ -1880,14 +1878,12 @@ export default function ItemsMaster() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* 7. Modal เพิ่มหมวดหมู่ใหม่อย่างรวดเร็ว (Quick Add Category Modal - ไม่ต้องเลื่อนจอ) */}
       {showAddCatModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="relative w-full max-w-md overflow-hidden rounded-3xl bg-white dark:bg-slate-900 border border-steel-200 dark:border-slate-800 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+        <Modal size="sm" className="relative overflow-hidden">
             <div className="flex items-center justify-between border-b border-steel-200 dark:border-slate-800 p-4 bg-gradient-to-r from-slate-900 to-steel-900 text-white">
               <div className="flex items-center gap-2">
                 <Plus className="h-4 w-4 text-hivis" />
@@ -1973,8 +1969,7 @@ export default function ItemsMaster() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* Preview Modal รูปใหญ่ */}

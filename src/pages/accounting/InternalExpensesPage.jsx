@@ -35,6 +35,7 @@ import {
   Clock,
   Tag,
 } from 'lucide-react'
+import Modal from '../../components/common/Modal'
 
 function getCategoryBadgeCls(key) {
   switch (key) {
@@ -681,8 +682,7 @@ export default function InternalExpensesPage() {
 
       {/* Detail Modal */}
       {selectedDetail && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden text-xs">
+        <Modal onClose={() => setSelectedDetail(null)} size="sm" className="overflow-hidden text-xs">
             <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
@@ -749,8 +749,7 @@ export default function InternalExpensesPage() {
                 ปิด
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

@@ -5,6 +5,7 @@ import {
   ChevronDown, ChevronRight, RefreshCw, Folder, FolderOpen, Tag, X
 } from 'lucide-react'
 import SearchableSelect from '../../components/SearchableSelect'
+import Modal from '../../components/common/Modal'
 
 export const ACCOUNT_CATEGORIES = [
   { id: 'Asset', name: '1. สินทรัพย์ (Assets)', codePrefix: '1', badgeCls: 'bg-sky-100 text-sky-800 border-sky-300' },
@@ -613,8 +614,7 @@ export function AccountFormModal({ account, onClose, onSuccess }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-steel-200 animate-in fade-in zoom-in duration-150">
+    <Modal size="sm" className="p-6 zoom-in">
         <div className="flex items-center justify-between border-b border-steel-200 pb-3">
           <div className="flex items-center gap-2">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-100 text-sky-800 font-bold">
@@ -718,8 +718,7 @@ export function AccountFormModal({ account, onClose, onSuccess }) {
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }
 

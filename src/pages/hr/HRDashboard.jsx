@@ -77,6 +77,7 @@ import {
   Eye,
   Trash2,
 } from 'lucide-react'
+import Modal from '../../components/common/Modal'
 
 const SSF_RATE = 0.05
 const OT_MULT = 1.5
@@ -2198,8 +2199,7 @@ export default function HRDashboard() {
 
       {/* Leave Request Modal */}
       {showLeaveModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden text-xs">
+        <Modal size="sm" className="overflow-hidden text-xs">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
               <h3 className="text-sm font-bold text-slate-900">ยื่นคำขอลา (ส่งหัวหน้าอนุมัติ)</h3>
               <button type="button" onClick={() => setShowLeaveModal(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer"><XCircle className="h-4 w-4" /></button>
@@ -2322,14 +2322,12 @@ export default function HRDashboard() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* Department Manager Modal */}
       {showDeptModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden text-xs">
+        <Modal size="sm" className="overflow-hidden text-xs">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
               <div className="flex items-center gap-2">
                 <Building2 className="h-5 w-5 text-[#1E88E5]" />
@@ -2376,8 +2374,7 @@ export default function HRDashboard() {
                 ))}
               </div>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* Modals */}
@@ -2399,8 +2396,7 @@ export default function HRDashboard() {
       )}
 
       {confirmDeleteEmp && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden text-xs">
+        <Modal size="sm" stacked className="overflow-hidden text-xs">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
               <div className="flex items-center gap-2">
                 <Trash2 className="h-4 w-4 text-rose-600" />
@@ -2452,8 +2448,7 @@ export default function HRDashboard() {
                 </button>
               </div>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {editingAsset !== null && (
@@ -2497,8 +2492,7 @@ export default function HRDashboard() {
       )}
 
       {rejectTarget && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden text-xs">
+        <Modal size="sm" stacked className="overflow-hidden text-xs">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
               <div className="flex items-center gap-2">
                 <XCircle className="h-4 w-4 text-rose-600" />
@@ -2584,8 +2578,7 @@ export default function HRDashboard() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {selectedAttendance && (

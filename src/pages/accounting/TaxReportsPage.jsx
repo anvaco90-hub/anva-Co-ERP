@@ -11,6 +11,7 @@ import {
 
 import { COMPANY_PROFILE } from '../../lib/companyProfile'
 import { isCancelledStatus } from '../../lib/projectFinancials'
+import Modal from '../../components/common/Modal'
 
 export default function TaxReportsPage() {
   const [searchParams] = useSearchParams()
@@ -1039,8 +1040,7 @@ function TaxRecordDetailModal({ row, onClose }) {
   const totalAmount = isWht ? (baseAmount - taxAmount) : (baseAmount + taxAmount)
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-steel-200 dark:border-slate-800 w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <Modal onClose={onClose} size="md" className="overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="px-6 py-4 bg-gradient-to-r from-slate-900 to-steel-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -1231,8 +1231,7 @@ function TaxRecordDetailModal({ row, onClose }) {
             ปิดหน้าต่าง
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }
 

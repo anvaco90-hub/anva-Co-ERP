@@ -52,6 +52,7 @@ import {
   computeExpensesAccountingSummary,
   buildExpensesAccountingCsvRows,
 } from '../../lib/expenseFormUtils'
+import Modal from '../../components/common/Modal'
 
 const EXPENSE_BUSINESS_STATUS_META = {
   'รอดำเนินการ': {
@@ -1604,8 +1605,7 @@ export default function ExpensesPage() {
 
       {/* Modal โอนเงินคืนสำรองจ่าย (Reimbursement Modal) */}
       {reimburseTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-2xl border border-steel-200 animate-in fade-in zoom-in duration-150 text-xs space-y-4">
+        <Modal size="sm" className="p-5 zoom-in text-xs space-y-4">
             <div className="flex items-center justify-between border-b border-steel-200 pb-3">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-amber-800 font-bold">
@@ -1748,8 +1748,7 @@ export default function ExpensesPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
       {/* Modal แสดงรายละเอียดค่าใช้จ่าย (Expense Detail Modal) */}
       {selectedExpenseDetail && (() => {
@@ -1760,8 +1759,7 @@ export default function ExpensesPage() {
         const subtotal = Number(row.subtotal_amount || 0) > 0 ? Number(row.subtotal_amount) : Number(row.total_amount || 0) - Number(row.vat_amount || 0)
 
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-            <div className="w-full max-w-2xl rounded-xl bg-white dark:bg-slate-900 border border-steel-200 dark:border-slate-800 shadow-2xl overflow-hidden p-6 space-y-5 animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
+          <Modal onClose={() => setSelectedExpenseDetail(null)} size="md" className="overflow-hidden p-6 space-y-5 max-h-[90vh] overflow-y-auto">
               {/* Header */}
               <div className="flex items-start justify-between border-b border-steel-100 dark:border-slate-800 pb-4">
                 <div className="flex items-center gap-3">
@@ -2002,8 +2000,7 @@ export default function ExpensesPage() {
                   </button>
                 </div>
               </div>
-            </div>
-          </div>
+          </Modal>
         )
       })()}
     </div>

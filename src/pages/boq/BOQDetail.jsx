@@ -37,6 +37,7 @@ import {
   MoreVertical,
   Copy,
 } from 'lucide-react'
+import Modal from '../../components/common/Modal'
 
 const STATUS_MAP = {
   draft: { label: 'ฉบับร่าง (Draft)', color: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700' },
@@ -1071,8 +1072,7 @@ export default function BOQDetail() {
 
       {/* Modal แปลง BOQ เป็นใบเสนอราคา (เลือกประเภทภาษี + ตรวจข้อมูลลูกค้า) */}
       {showConvertModal && conversionPreview && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 shadow-2xl space-y-4 text-xs">
+        <Modal onClose={() => setShowConvertModal(false)} size="sm" className="p-6 space-y-4 text-xs">
             <div className="flex items-start justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div>
                 <h3 className="text-base font-black text-slate-900 dark:text-white">
@@ -1192,8 +1192,7 @@ export default function BOQDetail() {
                 {converting ? 'กำลังสร้างใบเสนอราคา...' : 'ยืนยันสร้างใบเสนอราคา'}
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* 5. Print Modal */}

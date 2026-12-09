@@ -15,6 +15,7 @@ import {
   ArrowRight,
 } from 'lucide-react'
 import { formatIntQty } from '../../lib/store'
+import Modal from '../common/Modal'
 
 export default function BackorderNoticeModal({
   quotation,
@@ -92,8 +93,7 @@ export default function BackorderNoticeModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="relative w-full max-w-3xl max-h-[90vh] flex flex-col rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden text-slate-800 dark:text-slate-100">
+    <Modal onClose={onClose} size="md" className="relative max-h-[90vh] flex flex-col overflow-hidden text-slate-800 dark:text-slate-100">
         
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-slate-950 text-white px-6 py-4">
@@ -299,7 +299,6 @@ export default function BackorderNoticeModal({
           </div>
         </div>
 
-      </div>
-    </div>
+    </Modal>
   )
 }

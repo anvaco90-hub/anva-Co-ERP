@@ -13,6 +13,7 @@ import {
   Search, Filter, RefreshCw, FileText, Check, Trash2, Calendar, Building2,
   Eye, X, Printer, ExternalLink, Calculator, Tag, MessageSquare, Layers, Scale, Receipt
 } from 'lucide-react'
+import Modal from '../../components/common/Modal'
 
 export default function JournalEntriesPage() {
   const outletCtx = useOutletContext() || {}
@@ -575,8 +576,7 @@ export default function JournalEntriesPage() {
         const isCancelled = entry.accounting_status === 'ยกเลิก'
 
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-            <div className="w-full max-w-3xl rounded-2xl bg-white dark:bg-slate-900 border border-steel-200 dark:border-slate-800 shadow-2xl overflow-hidden p-6 space-y-5 animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
+          <Modal onClose={() => setSelectedEntryDetail(null)} size="md" className="overflow-hidden p-6 space-y-5 max-h-[90vh] overflow-y-auto">
               {/* Header */}
               <div className="flex items-start justify-between border-b border-steel-100 dark:border-slate-800 pb-4">
                 <div className="flex items-center gap-3">
@@ -818,8 +818,7 @@ export default function JournalEntriesPage() {
                   </button>
                 </div>
               </div>
-            </div>
-          </div>
+          </Modal>
         )
       })()}
 
@@ -1031,8 +1030,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto animate-in fade-in">
-      <div className="w-full max-w-5xl rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-steel-200 dark:border-slate-800 my-6 flex flex-col max-h-[92vh] overflow-hidden">
+    <Modal onClose={onClose} size="lg" className="my-6 flex flex-col max-h-[92vh] overflow-hidden">
         {/* Header Bar */}
         <div className="px-6 py-4 bg-gradient-to-r from-slate-900 via-sky-950 to-slate-900 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
@@ -1618,8 +1616,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
             </div>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }
 

@@ -28,6 +28,7 @@ import {
   Ban,
   AlertCircle,
 } from 'lucide-react'
+import Modal from '../../components/common/Modal'
 
 const FORM_OPTIONS = [
   { value: '', label: '-- กรุณาเลือก --', formCode: '' },
@@ -415,8 +416,7 @@ export default function WithholdingTaxFormModal({
   const isTaxIdValid = taxIdClean.length === 13
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-2 sm:p-4 overflow-y-auto">
-      <div className="w-full max-w-6xl rounded-xl bg-white shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[95vh] text-xs">
+    <Modal size="xl" className="overflow-hidden flex flex-col max-h-[95vh] text-xs">
         {/* ส่วนที่ 1: แถบหัวเอกสารและปุ่มจัดการ (Top Header & Action Bar) */}
         <div className="px-5 sm:px-6 pt-4 pb-3 border-b border-slate-200 bg-white shrink-0">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -931,7 +931,6 @@ export default function WithholdingTaxFormModal({
             </div>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

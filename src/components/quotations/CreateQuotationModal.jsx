@@ -5,6 +5,7 @@ import { baht } from '../../lib/projects'
 import { Package, FileSpreadsheet, ArrowRight, X, Plus, Building2 } from 'lucide-react'
 import SearchableProjectSelect from '../SearchableProjectSelect'
 import SearchableBOQSelect from '../SearchableBOQSelect'
+import Modal from '../common/Modal'
 
 export default function CreateQuotationModal({ isOpen, onClose }) {
   const navigate = useNavigate()
@@ -78,8 +79,7 @@ export default function CreateQuotationModal({ isOpen, onClose }) {
     : boqs
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs overflow-y-auto">
-      <div className="w-full max-w-2xl rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl relative my-auto animate-in fade-in zoom-in-95 duration-150">
+    <Modal onClose={onClose} size="md" className="relative my-auto">
         <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-slate-900 px-6 py-4 text-white rounded-t-2xl">
           <div>
             <h3 className="text-base font-bold">เลือกประเภทใบเสนอราคา (Create Quotation)</h3>
@@ -225,7 +225,6 @@ export default function CreateQuotationModal({ isOpen, onClose }) {
             </div>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

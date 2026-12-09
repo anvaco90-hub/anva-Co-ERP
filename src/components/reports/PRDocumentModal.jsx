@@ -1,5 +1,6 @@
 import { baht } from '../../lib/projects'
 import { printElement } from '../../lib/printElement'
+import Modal from '../common/Modal'
 
 export default function PRDocumentModal({ pr, items, onClose }) {
   if (!pr) return null
@@ -18,8 +19,7 @@ export default function PRDocumentModal({ pr, items, onClose }) {
   )
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="flex max-h-[95vh] w-full max-w-4xl flex-col rounded-xl bg-white shadow-2xl overflow-hidden">
+    <Modal size="lg" className="flex max-h-[95vh] flex-col overflow-hidden">
         {/* แถบควบคุมด้านบน */}
         <div className="no-print flex items-center justify-between border-b border-steel-200 bg-steel-100 px-6 py-3">
           <div className="flex items-center gap-2">
@@ -143,8 +143,7 @@ export default function PRDocumentModal({ pr, items, onClose }) {
             </div>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }
 

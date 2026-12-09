@@ -520,7 +520,7 @@ export default function Layout() {
                     type="button"
                     onClick={handleSmartBack}
                     disabled={isBackDisabled}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-sky-50 hover:text-[#1E88E5] dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:bg-sky-50 focus-visible:text-[#1E88E5] disabled:text-slate-300 dark:disabled:text-slate-600 disabled:bg-transparent disabled:cursor-not-allowed transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:bg-sky-50 focus-visible:text-sky-600 disabled:text-slate-300 dark:disabled:text-slate-600 disabled:bg-transparent disabled:cursor-not-allowed transition cursor-pointer"
                     title="ย้อนกลับไปหน้าก่อนหน้า"
                     aria-label="ย้อนกลับ"
                   >
@@ -531,7 +531,7 @@ export default function Layout() {
                     type="button"
                     onClick={handleSmartForward}
                     disabled={!canGoForward}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-sky-50 hover:text-[#1E88E5] dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:bg-sky-50 focus-visible:text-[#1E88E5] disabled:text-slate-300 dark:disabled:text-slate-600 disabled:bg-transparent disabled:cursor-not-allowed transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:bg-sky-50 focus-visible:text-sky-600 disabled:text-slate-300 dark:disabled:text-slate-600 disabled:bg-transparent disabled:cursor-not-allowed transition cursor-pointer"
                     title="ไปข้างหน้า"
                     aria-label="ถัดไป"
                   >
@@ -543,7 +543,7 @@ export default function Layout() {
                     <button
                       type="button"
                       onClick={() => navigate('/')}
-                      className="inline-flex items-center px-2.5 py-1.5 text-slate-600 dark:text-slate-300 hover:bg-sky-50 hover:text-[#1E88E5] dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:bg-sky-50 focus-visible:text-[#1E88E5] transition cursor-pointer"
+                      className="inline-flex items-center px-2.5 py-1.5 text-slate-600 dark:text-slate-300 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:bg-sky-50 focus-visible:text-sky-600 transition cursor-pointer"
                       title="หน้าหลักแดชบอร์ด"
                       aria-label="หน้าหลักแดชบอร์ด"
                     >
@@ -572,7 +572,7 @@ export default function Layout() {
                     )}
                     <Link
                       to={locInfo.modulePath || '/'}
-                      className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-semibold text-slate-500 dark:text-slate-400 hover:bg-sky-50 hover:text-[#1E88E5] dark:hover:bg-slate-800 dark:hover:text-sky-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 transition shrink-0 [&_svg]:text-[#1E88E5]"
+                      className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-semibold text-slate-500 dark:text-slate-400 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-slate-800 dark:hover:text-sky-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 transition shrink-0 [&_svg]:text-sky-600"
                       title={`กลับไปหน้าโมดูล: ${locInfo.module}`}
                     >
                       {getSectionIcon(locInfo.modulePath || '/')}
@@ -587,7 +587,7 @@ export default function Layout() {
                     </span>
                   </nav>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-sky-50 border border-sky-200 px-2.5 py-1 text-xs font-bold text-[#1E88E5]">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-sky-50 border border-sky-200 px-2.5 py-1 text-xs font-bold text-sky-600">
                     <LayoutDashboard className="h-3.5 w-3.5" />
                     <span>หน้าหลักแดชบอร์ด</span>
                   </span>

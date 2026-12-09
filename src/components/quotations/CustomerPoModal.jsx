@@ -7,6 +7,7 @@ import { buildIssuableStockLines, executeQuotationDirectStockIssue } from '../..
 import { useAuth } from '../../context/AuthContext'
 import { canIssueStock } from '../../lib/store'
 import { X, Check, Upload, FileText, FileCheck2, PackageCheck } from 'lucide-react'
+import Modal from '../common/Modal'
 
 export default function CustomerPoModal({
   quotation,
@@ -152,8 +153,7 @@ export default function CustomerPoModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-steel-200 dark:border-slate-700 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <Modal onClose={onClose} size="sm" className="overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-steel-200 dark:border-slate-800 bg-slate-900 px-5 py-4 text-white">
           <div className="flex items-center gap-2.5">
@@ -364,7 +364,6 @@ export default function CustomerPoModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }

@@ -5,6 +5,7 @@ import { payExpense, previewPaymentWht } from '../../lib/expensesApi'
 import { ACCEPT_ALL, MAX_SIZE, discardFile, uploadPaymentSlip } from '../../lib/files'
 import { baht } from '../../lib/projects'
 import { localToday } from '../../lib/dates'
+import Modal from '../common/Modal'
 
 const r2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100
 const inputCls = 'mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800'
@@ -101,8 +102,7 @@ export default function PayExpenseModal({ expense, paidSoFar = 0, whtPaidSoFar =
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div role="dialog" aria-modal="true" aria-labelledby="pay-exp-title" className="max-h-[92vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-xl bg-white p-5 shadow-xl dark:bg-slate-900">
+    <Modal size="sm" labelledBy="pay-exp-title" className="max-h-[92vh] space-y-3 overflow-y-auto p-5">
         <h3 id="pay-exp-title" className="text-base font-bold">บันทึกการชำระเงิน — {expense.expense_no}</h3>
         <div className="grid grid-cols-2 gap-3 text-xs font-medium text-slate-600 dark:text-slate-300">
           <label>วันที่จ่าย
@@ -169,8 +169,7 @@ export default function PayExpenseModal({ expense, paidSoFar = 0, whtPaidSoFar =
           <Button variant="secondary" onClick={onClose}>ปิด</Button>
           <Button disabled={!canSubmit} loading={busy} onClick={submit}>บันทึกการชำระเงิน</Button>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }
 

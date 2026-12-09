@@ -4,6 +4,7 @@ import { uploadFile } from '../../lib/files'
 import CurrencyInput from '../../components/CurrencyInput'
 import SearchableSelect from '../../components/SearchableSelect'
 import { X, Save, Camera, Briefcase } from 'lucide-react'
+import Modal from '../../components/common/Modal'
 
 const ASSET_CATEGORIES = [
   'โทรศัพท์',
@@ -92,8 +93,7 @@ export default function HrAssetModal({ asset, employees = [], onClose, onSaved }
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden text-xs">
+    <Modal onClose={onClose} size="sm" className="overflow-hidden text-xs">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
           <div className="flex items-center gap-2">
             <Briefcase className="h-5 w-5 text-[#1E88E5]" />
@@ -208,7 +208,6 @@ export default function HrAssetModal({ asset, employees = [], onClose, onSaved }
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }

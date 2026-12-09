@@ -2,6 +2,7 @@ import { useState } from 'react'
 import Button from '../../components/common/Button'
 import { createNextInstallmentBilling } from '../../lib/salesBilling'
 import { localToday } from '../../lib/dates'
+import Modal from '../../components/common/Modal'
 
 const inputCls = 'mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800'
 
@@ -33,8 +34,7 @@ export default function CreateBillingModal({ quotation, onClose }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div role="dialog" aria-modal="true" aria-labelledby="create-bl-title" className="w-full max-w-sm space-y-3 rounded-xl bg-white p-5 shadow-xl dark:bg-slate-900">
+    <Modal size="sm" labelledBy="create-bl-title" className="space-y-3 p-5">
         <h3 id="create-bl-title" className="text-base font-bold">สร้างใบวางบิล — {quotation.quotation_no}</h3>
         {done ? (
           <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{done}</p>
@@ -53,7 +53,6 @@ export default function CreateBillingModal({ quotation, onClose }) {
           <Button variant="secondary" onClick={onClose}>{done ? 'ปิด' : 'ยกเลิก'}</Button>
           {!done && <Button disabled={Boolean(formError) || busy} loading={busy} onClick={submit}>สร้างใบวางบิล</Button>}
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

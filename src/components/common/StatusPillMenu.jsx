@@ -87,7 +87,7 @@ export default function StatusPillMenu({
                       <OptIcon className={`h-3.5 w-3.5 shrink-0 ${opt.iconColor}`} />
                       <span>{opt.label}</span>
                     </span>
-                    {selected && <Check className="h-3.5 w-3.5 shrink-0 text-[#1E88E5]" />}
+                    {selected && <Check className="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" />}
                   </button>
                 )
               })}

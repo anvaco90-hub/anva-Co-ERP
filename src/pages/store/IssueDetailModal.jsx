@@ -26,6 +26,7 @@ import {
 import { baht } from '../../lib/projects'
 import { formatIntQty } from '../../lib/store'
 import { printElement } from '../../lib/printElement'
+import Modal from '../../components/common/Modal'
 
 export default function IssueDetailModal({
   record,
@@ -50,8 +51,7 @@ export default function IssueDetailModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-4 backdrop-blur-xs animate-in fade-in">
-      <div className="flex max-h-[92vh] w-full max-w-5xl flex-col rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-steel-200 dark:border-slate-800 overflow-hidden text-steel-800 dark:text-slate-100">
+    <Modal onClose={onClose} size="lg" className="flex max-h-[92vh] flex-col overflow-hidden text-steel-800 dark:text-slate-100">
         
         {/* 1. Header ระดับบริหาร สไตล์โมดัลมาตรฐาน (#0f172a เหมือนศูนย์งานขาย & ทะเบียนคู่ค้า) */}
         <div className="flex flex-wrap items-center justify-between border-b border-slate-800 bg-[#0f172a] px-5 sm:px-6 py-4 text-white gap-3">
@@ -465,7 +465,6 @@ export default function IssueDetailModal({
             ปิดหน้าต่าง
           </button>
         </div>
-      </div>
 
       {/* 5. ส่วนเอกสารพิมพ์มาตรฐาน A4 (Printable A4 Report) - ดึงพิมพ์ผ่าน printElement ทันที ไม่เป็นหน้าขาว */}
       <div className="hidden">
@@ -614,6 +613,6 @@ export default function IssueDetailModal({
           </div>
         </div>
       </div>
-    </div>
+    </Modal>
   )
 }

@@ -1,6 +1,7 @@
 import { LEAVE_TYPE_LABELS, LEAVE_STATUS_META, calculateLeaveBalances } from '../../lib/hrUtils'
 import { formatThaiDate } from '../../lib/accounting'
 import { Calendar, CheckCircle2, Clock, ExternalLink, FileText, HeartPulse, User, X, XCircle } from 'lucide-react'
+import Modal from '../../components/common/Modal'
 
 export default function LeaveDetailModal({
   leave,
@@ -36,8 +37,7 @@ export default function LeaveDetailModal({
           : 'bg-amber-100 text-amber-800 border-amber-200'
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl text-xs">
+    <Modal onClose={onClose} size="md" className="max-h-[90vh] overflow-y-auto text-xs">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-5 py-3.5">
           <div className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 border border-sky-200 text-[#1E88E5]">
@@ -267,7 +267,6 @@ export default function LeaveDetailModal({
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

@@ -36,6 +36,7 @@ import {
   Plus,
   Edit3,
 } from 'lucide-react'
+import Modal from '../../components/common/Modal'
 
 export default function StockList() {
   const { profile } = useAuth()
@@ -1591,8 +1592,7 @@ export default function StockList() {
 
       {/* Quick Add Item Modal (Shopee-like Fast Entry) */}
       {showQuickAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs animate-in fade-in">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+        <Modal onClose={() => setShowQuickAddModal(false)} size="sm" className="overflow-hidden flex flex-col max-h-[90vh]">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-6 py-4 bg-slate-50/80 dark:bg-slate-800/60">
               <div className="flex items-center gap-2">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300">
@@ -1735,8 +1735,7 @@ export default function StockList() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* Item Usage History Modal */}

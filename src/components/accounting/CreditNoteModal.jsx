@@ -28,6 +28,7 @@ import {
   Receipt,
   Scale,
 } from 'lucide-react'
+import Modal from '../common/Modal'
 
 const NO_INVOICES = [] // stable default: a fresh [] each render re-runs the load effect forever
 
@@ -361,8 +362,7 @@ export default function CreditNoteModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-steel-200 dark:border-slate-800 w-full max-w-3xl overflow-hidden flex flex-col max-h-[92vh]">
+    <Modal onClose={onClose} size="md" className="overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header */}
         <div className="px-6 py-4 bg-gradient-to-r from-rose-950 via-slate-900 to-sky-950 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -952,7 +952,6 @@ export default function CreditNoteModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }

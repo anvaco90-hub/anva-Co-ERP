@@ -8,6 +8,7 @@ import { COMPANY_PROFILE } from '../../lib/companyProfile'
 import { supabase } from '../../lib/supabase'
 import { docNo, partyOf } from '../sales/docMeta'
 import { fetchDocItems, fetchQuotationSupplementalDetails, isSummaryInstallmentLine } from '../../lib/salesDocumentsApi'
+import Modal from '../common/Modal'
 
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' }) : '-')
 const accountName = (code) => [...COMPANY_BANKS, ...CASH_SOURCES].find((a) => a.code === code)?.name || code || '-'
@@ -84,8 +85,7 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
   ].filter(Boolean)
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-3">
-      <div className="flex max-h-[96vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-slate-100 shadow-2xl">
+    <Modal onClose={onClose} size="lg" className="flex max-h-[96vh] flex-col overflow-hidden bg-slate-100">
         <div className="no-print flex items-center justify-between border-b bg-white px-6 py-3">
           <span className="text-sm font-bold">พิมพ์ {title} {no}</span>
           <div className="flex gap-2">
@@ -196,7 +196,6 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
             </div>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

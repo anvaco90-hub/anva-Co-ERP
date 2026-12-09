@@ -18,6 +18,7 @@ import { getRoleCodes, invalidateRoleCodes } from '../lib/accountRoles'
 
 import CreateTaxReceiptModal from './sales/CreateTaxReceiptModal'
 import { COMPANY_BANKS, CASH_SOURCES } from '../lib/companyAccounts'
+import Modal from './common/Modal'
 export { COMPANY_BANKS, CASH_SOURCES }
 
 function PaymentActionModalInner({
@@ -851,8 +852,7 @@ function PaymentActionModalInner({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white p-6 shadow-2xl border border-steel-200 animate-in fade-in zoom-in duration-150">
+    <Modal size="md" className="flex max-h-[92vh] flex-col overflow-hidden p-6 zoom-in">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-steel-200 pb-3">
           <div className="flex items-center gap-2.5">
@@ -1943,8 +1943,7 @@ function PaymentActionModalInner({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }
 

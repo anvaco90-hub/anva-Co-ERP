@@ -50,6 +50,7 @@ import {
   Printer,
   FileText,
 } from 'lucide-react'
+import Modal from '../../components/common/Modal'
 
 const ASSET_STATUS_META = {
   in_use: {
@@ -1717,8 +1718,7 @@ export default function AssetManagementPage() {
         const RepStatusIcon = repStatus.Icon
         const monthsUsed = calcMonthsUsed(reportAsset.start_use_date || reportAsset.purchase_date, today)
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4 overflow-y-auto">
-            <div className="w-full max-w-4xl rounded-xl bg-white shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[93vh] text-xs">
+          <Modal onClose={() => setReportAsset(null)} size="lg" className="overflow-hidden flex flex-col max-h-[93vh] text-xs">
               {/* Report Header */}
               <div className="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3 shrink-0">
                 <div className="flex items-center gap-3">
@@ -1845,8 +1845,7 @@ export default function AssetManagementPage() {
                   </table>
                 </div>
               </div>
-            </div>
-          </div>
+          </Modal>
         )
       })()}
     </div>

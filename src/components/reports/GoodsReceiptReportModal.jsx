@@ -10,6 +10,7 @@ import {
   Building2,
   FileText,
 } from 'lucide-react'
+import Modal from '../common/Modal'
 
 const THAI_MONTHS = [
   'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
@@ -282,8 +283,7 @@ export default function GoodsReceiptReportModal({
   })
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-4 overflow-y-auto">
-      <div className="modal-container relative flex max-h-[96vh] w-full max-w-6xl flex-col rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-800">
+    <Modal onClose={onClose} size="xl" className="modal-container relative flex max-h-[96vh] flex-col">
         {/* แถบหัว Modal (ซ่อนเวลาพิมพ์) */}
         <div className="no-print flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-5 py-3.5 rounded-t-2xl">
           <div className="flex items-center gap-2.5">
@@ -962,7 +962,6 @@ export default function GoodsReceiptReportModal({
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

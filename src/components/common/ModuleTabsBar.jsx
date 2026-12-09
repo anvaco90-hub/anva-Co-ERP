@@ -3,9 +3,9 @@ import NotificationCountBadge from './NotificationCountBadge'
 
 const ACCENT_STYLES = {
   sky: {
-    active: 'bg-[#1E88E5] text-white border-[#1E88E5] ring-2 ring-[#1E88E5]/20 shadow-sm',
+    active: 'bg-sky-600 text-white border-sky-600 ring-2 ring-sky-600/20 shadow-sm',
     idle: 'bg-transparent text-slate-600 dark:text-slate-300 border-transparent hover:bg-white hover:text-slate-900 hover:border-slate-200 dark:hover:bg-slate-800 dark:hover:text-slate-100 dark:hover:border-slate-700',
-    idleIcon: 'text-[#1E88E5]',
+    idleIcon: 'text-sky-600 dark:text-sky-400',
   },
   emerald: {
     active: 'bg-emerald-600 text-white border-emerald-700 ring-2 ring-emerald-500/20 shadow-sm',

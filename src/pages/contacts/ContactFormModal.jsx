@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { X, Building2, User, CreditCard, MapPin, Mail, Phone, FileText, Check, ShieldCheck, Landmark, Globe } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { syncContactToLegacyTables } from '../../lib/contactsSync'
+import Modal from '../../components/common/Modal'
 
 export default function ContactFormModal({ contact = null, initialRole = 'both', onClose, onSaved }) {
   const isEdit = Boolean(contact?.id)
@@ -182,8 +183,7 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="flex max-h-[95vh] w-full max-w-3xl flex-col rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+    <Modal onClose={onClose} size="md" className="flex max-h-[95vh] flex-col overflow-hidden">
         
         {/* Header Modal Bar */}
         <div className="flex items-center justify-between border-b border-slate-700 bg-slate-900 px-6 py-4">
@@ -626,8 +626,7 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }
 

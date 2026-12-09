@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { uploadFile } from '../../lib/files'
 import { getTodayAttendanceStatus } from '../../lib/hrUtils'
 import { MapPin, Camera, Clock, X, CheckCircle2, AlertCircle } from 'lucide-react'
+import Modal from '../../components/common/Modal'
 
 const fmtTime = (iso) => {
   if (!iso) return ''
@@ -177,8 +178,7 @@ export default function AttendanceCheckInModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden">
+    <Modal onClose={onClose} size="sm" className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-3.5">
           <div className="flex items-center gap-2">
             <Clock className="h-5 w-5 text-[#1E88E5]" />
@@ -338,7 +338,6 @@ export default function AttendanceCheckInModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }

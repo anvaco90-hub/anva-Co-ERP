@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { baht } from '../../lib/projects'
 import { formatThaiDate } from '../../lib/poDueStatus'
 import { Check, Copy, Share2, MessageCircle, ExternalLink, X } from 'lucide-react'
+import Modal from '../common/Modal'
 
 export default function POShareModal({ po, onClose }) {
   if (!po) return null
@@ -56,8 +57,7 @@ export default function POShareModal({ po, onClose }) {
   const lineShareUrl = `https://line.me/R/msg/text/?${encodeURIComponent(summaryMessage)}`
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="flex w-full max-w-lg flex-col rounded-2xl bg-white shadow-2xl overflow-hidden border border-steel-200 animate-in fade-in zoom-in-95 duration-150">
+    <Modal onClose={onClose} size="sm" className="flex flex-col overflow-hidden">
         
         {/* Header */}
         <div className="flex items-center justify-between border-b border-steel-200 bg-steel-900 px-6 py-4 text-white">
@@ -180,8 +180,7 @@ export default function POShareModal({ po, onClose }) {
           </button>
         </div>
 
-      </div>
-    </div>
+    </Modal>
   )
 }
 

@@ -1,4 +1,5 @@
 import { Clock, ExternalLink, MapPin, X } from 'lucide-react'
+import Modal from '../../components/common/Modal'
 
 export default function AttendanceDetailModal({ record, allAttendance = [], onClose }) {
   if (!record) return null
@@ -8,8 +9,7 @@ export default function AttendanceDetailModal({ record, allAttendance = [], onCl
     .slice(0, 8)
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl text-xs">
+    <Modal onClose={onClose} size="sm" className="max-h-[90vh] overflow-y-auto text-xs">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-5 py-3.5">
           <div className="flex items-center gap-2">
             <Clock className="h-5 w-5 text-[#1E88E5]" />
@@ -89,7 +89,6 @@ export default function AttendanceDetailModal({ record, allAttendance = [], onCl
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

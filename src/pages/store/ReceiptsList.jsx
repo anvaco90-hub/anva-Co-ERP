@@ -28,6 +28,7 @@ import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import Pagination from '../../components/Pagination'
 import TableSortFilter from '../../components/TableSortFilter'
 import GoodsReceiptReportModal from '../../components/reports/GoodsReceiptReportModal'
+import Modal from '../../components/common/Modal'
 
 const TYPE = { receipt: 'รับเข้าสโตร์', adjustment: 'ปรับปรุงสต็อก', migration: 'ยกมา' }
 
@@ -1314,8 +1315,7 @@ export default function ReceiptsList() {
       )}
       {/* Modal ลงทะเบียนพัสดุใหม่ด่วน (Quick Create New Item) */}
       {showQuickItemModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-steel-200 dark:border-slate-800 shadow-2xl overflow-hidden p-5 space-y-4">
+        <Modal size="sm" className="overflow-hidden p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-steel-100 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2">
                 <span className="text-xl"></span>
@@ -1405,14 +1405,12 @@ export default function ReceiptsList() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* Modal ตรวจรับเข้าสโตร์ (Goods Receipt Confirmation Modal) */}
       {receivingPo && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-          <div className="w-full max-w-3xl rounded-2xl bg-white dark:bg-slate-900 border border-steel-200 dark:border-slate-800 shadow-2xl overflow-hidden p-6 space-y-4 max-h-[90vh] flex flex-col">
+        <Modal size="md" className="overflow-hidden p-6 space-y-4 max-h-[90vh] flex flex-col">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-steel-100 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
@@ -1530,8 +1528,7 @@ export default function ReceiptsList() {
                 </button>
               </div>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* Modal แสดงรายละเอียดการรับของเข้าสโตร์ (Goods Receipt Lot Detail) เมื่อคลิกที่แถวในตาราง */}
@@ -1554,8 +1551,7 @@ export default function ReceiptsList() {
           : '-'
 
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-            <div className="w-full max-w-2xl rounded-2xl bg-white dark:bg-slate-900 border border-steel-200 dark:border-slate-800 shadow-2xl overflow-hidden p-6 space-y-5 animate-in zoom-in-95">
+          <Modal onClose={() => setSelectedReceiptDetail(null)} size="md" className="overflow-hidden p-6 space-y-5">
               {/* Header */}
               <div className="flex items-start justify-between border-b border-steel-100 dark:border-slate-800 pb-4">
                 <div className="flex items-center gap-3">
@@ -1762,8 +1758,7 @@ export default function ReceiptsList() {
                   </button>
                 </div>
               </div>
-            </div>
-          </div>
+          </Modal>
         )
       })()}
 

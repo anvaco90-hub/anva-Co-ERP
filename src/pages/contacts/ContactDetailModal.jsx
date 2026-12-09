@@ -9,6 +9,7 @@ import { baht } from '../../lib/projects'
 import { formatThaiDate } from '../../lib/poDueStatus'
 import { getCustomerApprovalDisplay } from '../../lib/salesFlowUtils'
 import EnvelopePrintModal from '../../components/reports/EnvelopePrintModal'
+import Modal from '../../components/common/Modal'
 
 export default function ContactDetailModal({ contact, onClose, onEdit }) {
   if (!contact) return null
@@ -71,8 +72,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
 
   return (
     <>
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-        <div className="flex max-h-[95vh] w-full max-w-4xl flex-col rounded-2xl bg-white shadow-2xl border border-steel-200 overflow-hidden">
+      <Modal onClose={onClose} size="lg" className="flex max-h-[95vh] flex-col overflow-hidden">
           
           {/* Header */}
           <div className="flex flex-wrap items-center justify-between border-b border-steel-200 bg-steel-900 px-6 py-4 text-white gap-3">
@@ -494,8 +494,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
               ปิดหน้าต่าง
             </button>
           </div>
-        </div>
-      </div>
+      </Modal>
 
       {/* พิมพ์หน้าจ่าซองจดหมายถึงคู่ค้ารายนี้ */}
       {showEnvelopeModal && (

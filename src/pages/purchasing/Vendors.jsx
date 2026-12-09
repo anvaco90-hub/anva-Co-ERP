@@ -12,6 +12,7 @@ import Badge from './Badge'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import EnvelopePrintModal from '../../components/reports/EnvelopePrintModal'
 import { Building2, Edit3, Mail, Printer, ChevronDown, ChevronUp, Plus, X } from 'lucide-react'
+import Modal from '../../components/common/Modal'
 
 const EMPTY = { vendor_code: '', vendor_name: '', contact_person: '', phone: '', tax_id: '', address: '' }
 
@@ -359,8 +360,7 @@ export default function Vendors() {
 
       {/* Modal แก้ไขข้อมูลผู้ขาย */}
       {editingVendor && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 shadow-2xl space-y-4">
+        <Modal onClose={() => setEditingVendor(null)} size="sm" className="p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <h3 className="font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
                 <Edit3 className="h-4 w-4 text-amber-600 dark:text-amber-400" />
@@ -446,8 +446,7 @@ export default function Vendors() {
                 {editBusy ? 'กำลังบันทึก...' : 'บันทึกการแก้ไข'}
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* Modal พิมพ์หน้าซองจดหมายถึงผู้ขาย */}

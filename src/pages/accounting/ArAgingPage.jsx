@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import CreditNoteModal from '../../components/accounting/CreditNoteModal'
 import SearchableSelect from '../../components/SearchableSelect'
+import Modal from '../../components/common/Modal'
 
 export default function ArAgingPage() {
   const outletCtx = useOutletContext() || {}
@@ -871,8 +872,7 @@ function ArOpeningBalanceModal({ isOpen, onClose, onSuccess, customers = [] }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-steel-200 animate-in fade-in zoom-in duration-150">
+    <Modal size="sm" className="p-6 zoom-in">
         <div className="flex items-center justify-between border-b border-steel-200 pb-3">
           <div className="flex items-center gap-2">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-100 text-purple-800 font-bold">
@@ -988,8 +988,7 @@ function ArOpeningBalanceModal({ isOpen, onClose, onSuccess, customers = [] }) {
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }
 
@@ -1073,8 +1072,7 @@ function ArCreateInvoiceModal({ isOpen, onClose, onSuccess, customers = [], proj
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-steel-200 animate-in fade-in zoom-in duration-150">
+    <Modal onClose={onClose} size="sm" className="p-6 zoom-in">
         <div className="flex items-center justify-between border-b border-steel-200 pb-3">
           <div className="flex items-center gap-2">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-100 text-sky-800 font-bold">
@@ -1242,8 +1240,7 @@ function ArCreateInvoiceModal({ isOpen, onClose, onSuccess, customers = [], proj
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }
 
@@ -1253,8 +1250,7 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
   const isOverdue = row.diffDays > 0
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-steel-200 dark:border-slate-800 w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <Modal onClose={onClose} size="md" className="overflow-hidden flex flex-col max-h-[90vh]">
         {/* Modal Header */}
         <div className="px-6 py-4 bg-gradient-to-r from-slate-900 to-sky-950 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -1486,8 +1482,7 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
             ปิดหน้าต่าง
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }
 

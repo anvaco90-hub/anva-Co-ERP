@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Mail, Printer, X } from 'lucide-react'
+import Modal from '../common/Modal'
 
 export default function EnvelopePrintModal({ po, quotation, contact, onClose }) {
   const doc = quotation || po || contact
@@ -63,8 +64,7 @@ export default function EnvelopePrintModal({ po, quotation, contact, onClose }) 
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="flex max-h-[96vh] w-full max-w-4xl flex-col rounded-2xl bg-white shadow-2xl overflow-hidden border border-steel-200">
+    <Modal size="lg" className="flex max-h-[96vh] flex-col overflow-hidden">
         
         {/* แถบควบคุมด้านบน (ไม่แสดงเวลาสั่งพิมพ์) */}
         <div className="no-print flex flex-wrap items-center justify-between border-b border-steel-200 bg-steel-900 px-6 py-3.5 text-white gap-3">
@@ -253,8 +253,7 @@ export default function EnvelopePrintModal({ po, quotation, contact, onClose }) 
           </div>
         </div>
 
-      </div>
-    </div>
+    </Modal>
   )
 }
 

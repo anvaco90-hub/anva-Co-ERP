@@ -2,6 +2,7 @@ import { baht } from '../../lib/projects'
 import { thaiBahtText, formatThaiDate } from '../../lib/accounting'
 import { escHtml } from '../../lib/printElement'
 import { Printer, X } from 'lucide-react'
+import Modal from '../../components/common/Modal'
 
 export default function PayslipModal({ entry, employee, onClose }) {
   if (!entry) return null
@@ -76,8 +77,7 @@ export default function PayslipModal({ entry, employee, onClose }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-xl rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden text-xs">
+    <Modal onClose={onClose} size="md" className="overflow-hidden text-xs">
         <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-3.5">
           <div>
             <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">สลิปเงินเดือน (Payslip)</h3>
@@ -133,7 +133,6 @@ export default function PayslipModal({ entry, employee, onClose }) {
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

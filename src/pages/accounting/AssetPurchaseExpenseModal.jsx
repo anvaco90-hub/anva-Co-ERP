@@ -34,6 +34,7 @@ import {
   CreditCard,
   Receipt,
 } from 'lucide-react'
+import Modal from '../../components/common/Modal'
 
 const CREDIT_OPTIONS = [0, 7, 15, 30, 45, 60, 90]
 const WHT_RATE_OPTIONS = [1, 2, 3, 5]
@@ -382,8 +383,7 @@ export default function AssetPurchaseExpenseModal({
   if (!isOpen) return null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-2 sm:p-4 overflow-y-auto">
-      <div className="w-full max-w-6xl rounded-xl bg-white shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[95vh] text-xs">
+    <Modal size="xl" className="overflow-hidden flex flex-col max-h-[95vh] text-xs">
         {/* ส่วนที่ 1: แถบหัวเอกสารและปุ่มจัดการ */}
         <div className="px-5 sm:px-6 pt-4 pb-3 border-b border-slate-200 bg-white shrink-0">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1073,7 +1073,6 @@ export default function AssetPurchaseExpenseModal({
             )}
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }
