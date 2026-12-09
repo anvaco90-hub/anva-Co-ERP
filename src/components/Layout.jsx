@@ -12,7 +12,6 @@ import {
   isNavSectionActive,
 } from '../lib/navigation'
 import {
-  ChevronDown,
   ChevronRight,
   BookOpen,
   ShoppingCart,
@@ -44,6 +43,18 @@ import {
 } from 'lucide-react'
 
 export { getLocationBreadcrumb }
+
+// มาตรฐาน Sidebar ชุดเดียว: ความสูง/สี/สถานะ Active-Hover-Focus ใช้ร่วมกันทุกเมนู ทุกโมดูล
+const NAV_FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-400/70'
+const NAV_ACTIVE = 'bg-emerald-500/15 text-emerald-300'
+const NAV_IDLE = 'text-slate-300 hover:bg-white/[0.05] hover:text-white'
+const NAV_TOP = `group flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-xs font-semibold transition-colors duration-150 cursor-pointer ${NAV_FOCUS}`
+const NAV_CHILD = `group -ml-px flex h-8 items-center gap-2 rounded-r-lg border-l-2 pl-3 pr-2.5 text-xs transition-colors duration-150 ${NAV_FOCUS}`
+const NAV_RAIL = `relative flex h-10 w-10 items-center justify-center rounded-xl transition-colors duration-150 cursor-pointer ${NAV_FOCUS}`
+const NAV_RAIL_ACTIVE = `${NAV_ACTIVE} ring-1 ring-inset ring-emerald-400/40`
+const NAV_RAIL_IDLE = 'text-slate-400 hover:bg-white/[0.06] hover:text-white'
+const navIconCls = (active) =>
+  active ? 'text-emerald-400' : 'text-slate-400 group-hover:text-slate-200'
 
 export default function Layout() {
   const { profile, signOut } = useAuth()
@@ -257,7 +268,7 @@ export default function Layout() {
         onMouseLeave={() => setSidebarHovered(false)}
         className={`${open ? 'flex flex-col' : 'hidden'} w-full bg-[#0B111E] ${
           isSidebarExpanded ? 'p-4' : 'p-2.5 items-center'
-        } text-white md:flex md:flex-col md:fixed md:left-0 md:top-0 md:h-screen md:overflow-y-auto shadow-2xl z-50 border-r border-slate-800/80 transition-all duration-200 ${
+        } text-white md:flex md:flex-col md:fixed md:left-0 md:top-0 md:h-screen md:overflow-hidden shadow-2xl z-50 border-r border-slate-800/80 transition-all duration-200 ${
           isSidebarExpanded ? 'md:w-64' : 'md:w-[72px]'
         }`}
       >
@@ -304,7 +315,7 @@ export default function Layout() {
           </div>
         )}
 
-        <nav className={`space-y-1 flex-1 ${isSidebarExpanded ? 'w-full' : 'w-full flex flex-col items-center'}`}>
+        <nav aria-label="เมนูหลัก" className={`space-y-1 flex-1 md:min-h-0 md:overflow-y-auto py-0.5 [scrollbar-width:thin] ${isSidebarExpanded ? 'w-full' : 'w-full flex flex-col items-center'}`}>
           {items.map((i) => {
             const icon = getSectionIcon(i.path)
 
@@ -322,11 +333,8 @@ export default function Layout() {
                       toggleSection(i.path)
                     }}
                     title={i.label}
-                    className={`flex h-10 w-10 items-center justify-center rounded-xl transition cursor-pointer ${
-                      isSectionActive
-                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
-                        : 'text-slate-400 hover:bg-white/[0.06] hover:text-white'
-                    }`}
+                    aria-label={i.label}
+                    className={`${NAV_RAIL} ${isSectionActive ? NAV_RAIL_ACTIVE : NAV_RAIL_IDLE}`}
                   >
                     {icon}
                   </button>
@@ -335,31 +343,26 @@ export default function Layout() {
 
               return (
                 <div key={i.path} className="space-y-0.5">
+                  {/* หัวหมวด: ไม่มีพื้น Active (ไฮไลต์เฉพาะหน้าที่อยู่จริงในเมนูย่อย) แต่ตัวอักษร/ไอคอนเด่นเมื่อมีลูกถูกเลือก */}
                   <button
                     type="button"
                     onClick={() => toggleSection(i.path)}
                     aria-expanded={isExpanded}
-                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold transition-colors duration-150 cursor-pointer ${
-                      isSectionActive
-                        ? 'bg-white/[0.07] text-white'
-                        : 'text-slate-300 hover:bg-white/[0.04] hover:text-white'
-                    }`}
+                    title={i.label}
+                    className={`${NAV_TOP} ${isSectionActive ? 'text-white hover:bg-white/[0.05]' : NAV_IDLE}`}
                   >
-                    <span className="flex items-center gap-2.5 min-w-0">
-                      <span className={isSectionActive ? 'text-emerald-400' : 'text-slate-400'}>
-                        {icon}
-                      </span>
-                      <span className="truncate">{i.label}</span>
-                    </span>
-                    {isExpanded ? (
-                      <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                    ) : (
-                      <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                    )}
+                    <span className={navIconCls(isSectionActive)}>{icon}</span>
+                    <span className="truncate flex-1 text-left">{i.label}</span>
+                    <ChevronRight
+                      aria-hidden="true"
+                      className={`h-3.5 w-3.5 shrink-0 text-slate-500 transition-transform duration-150 ${
+                        isExpanded ? 'rotate-90' : ''
+                      }`}
+                    />
                   </button>
 
                   {isExpanded && (
-                    <div className="ml-3.5 pl-2 py-0.5 space-y-0.5 border-l border-slate-800">
+                    <div className="ml-5 space-y-0.5 border-l border-slate-700/70 py-0.5">
                       {i.children.map((sub) => {
                         const active = isNavChildActive(sub.path, location.pathname, location.search)
                         return (
@@ -367,15 +370,15 @@ export default function Layout() {
                             key={sub.path}
                             to={sub.path}
                             onClick={() => setOpen(false)}
-                            className={`flex items-center gap-2 rounded-r-lg px-2.5 py-1.5 text-xs transition-colors duration-150 border-l-2 ${
+                            title={sub.label}
+                            aria-current={active ? 'page' : undefined}
+                            className={`${NAV_CHILD} ${
                               active
-                                ? 'bg-emerald-500/15 text-emerald-300 font-semibold border-emerald-400'
-                                : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.04] border-transparent font-medium'
+                                ? `${NAV_ACTIVE} border-emerald-400 font-semibold`
+                                : 'border-transparent font-medium text-slate-400 hover:bg-white/[0.05] hover:text-slate-100'
                             }`}
                           >
-                            <span className={active ? 'text-emerald-400' : 'text-slate-500'}>
-                              {getChildIcon(sub.path)}
-                            </span>
+                            <span className={navIconCls(active)}>{getChildIcon(sub.path)}</span>
                             <span className="truncate">{sub.label}</span>
                           </NavLink>
                         )
@@ -395,13 +398,8 @@ export default function Layout() {
                   to={i.path}
                   end={i.path === '/'}
                   title={i.label}
-                  className={({ isActive }) =>
-                    `relative flex h-10 w-10 items-center justify-center rounded-xl transition ${
-                      isActive
-                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
-                        : 'text-slate-400 hover:bg-white/[0.06] hover:text-white'
-                    }`
-                  }
+                  aria-label={i.label}
+                  className={({ isActive }) => `${NAV_RAIL} ${isActive ? NAV_RAIL_ACTIVE : NAV_RAIL_IDLE}`}
                 >
                   {icon}
                   {badgeCount > 0 && (
@@ -420,20 +418,13 @@ export default function Layout() {
                 to={i.path}
                 end={i.path === '/'}
                 onClick={() => setOpen(false)}
-                className={({ isActive }) =>
-                  `flex items-center gap-2.5 rounded-r-xl px-3 py-2 text-xs font-semibold transition-colors duration-150 border-l-2 ${
-                    isActive
-                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400'
-                      : 'text-slate-300 hover:bg-white/[0.04] hover:text-white border-transparent'
-                  }`
-                }
+                title={i.label}
+                className={({ isActive }) => `${NAV_TOP} ${isActive ? NAV_ACTIVE : NAV_IDLE}`}
               >
                 {({ isActive }) => (
                   <>
-                    <span className={isActive ? 'text-emerald-400' : 'text-slate-400'}>
-                      {icon}
-                    </span>
-                    <span className="truncate">{i.label}</span>
+                    <span className={navIconCls(isActive)}>{icon}</span>
+                    <span className="truncate flex-1">{i.label}</span>
                     {i.path === '/store' && pendingStoreCount > 0 && (
                       <NotificationCountBadge count={pendingStoreCount} className="ml-auto" />
                     )}

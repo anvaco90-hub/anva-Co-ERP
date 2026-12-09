@@ -8,6 +8,8 @@ import { formatIntQty, toIntQty } from '../../lib/store'
 import Pagination from '../../components/Pagination'
 import TableSortFilter from '../../components/TableSortFilter'
 import IssueDetailModal from './IssueDetailModal'
+import { confirmDialog, promptDialog } from '../../lib/confirmDialog'
+import { toast } from '../../lib/toast'
 import {
   History,
   ArrowUpFromLine,
@@ -164,7 +166,11 @@ export default function IssueList() {
 
   const handleApproveIssue = async (rec) => {
     if (!rec?.rawId || approvingId) return
-    if (!window.confirm(`ยืนยันอนุมัติใบเบิก ${rec.code} (ระบบจะตัดยอดสต็อกและบันทึกต้นทุนทันที)?`)) return
+    const ok = await confirmDialog(
+      `ยืนยันอนุมัติใบเบิก ${rec.code}?\nระบบจะตัดยอดสต็อกและบันทึกต้นทุนทันที`,
+      { title: 'อนุมัติใบเบิก', confirmLabel: 'อนุมัติ' }
+    )
+    if (!ok) return
     setApprovingId(rec.rawId)
     try {
       const { error: appErr } = await supabase.rpc('approve_stock_issue', { p_issue_id: rec.rawId })
@@ -172,8 +178,9 @@ export default function IssueList() {
       setSelectedRecord(null)
       await loadData()
       window.dispatchEvent(new Event('store-issues-updated'))
+      toast(`อนุมัติใบเบิก ${rec.code} เรียบร้อยแล้ว`, 'success')
     } catch (err) {
-      alert(err?.message || 'อนุมัติใบเบิกไม่สำเร็จ')
+      toast(err?.message || 'อนุมัติใบเบิกไม่สำเร็จ', 'error')
     } finally {
       setApprovingId(null)
     }
@@ -181,7 +188,12 @@ export default function IssueList() {
 
   const handleRejectIssue = async (rec) => {
     if (!rec?.rawId || approvingId) return
-    const reason = window.prompt(`ระบุเหตุผลที่ไม่อนุมัติใบเบิก ${rec.code} (ถ้ามี):`, '')
+    const reason = await promptDialog(`ระบุเหตุผลที่ไม่อนุมัติใบเบิก ${rec.code} (ถ้ามี)`, {
+      title: 'ไม่อนุมัติใบเบิก',
+      confirmLabel: 'ไม่อนุมัติ',
+      danger: true,
+      placeholder: 'เหตุผล (ไม่บังคับ)',
+    })
     if (reason === null) return
     setApprovingId(rec.rawId)
     try {
@@ -194,7 +206,7 @@ export default function IssueList() {
       await loadData()
       window.dispatchEvent(new Event('store-issues-updated'))
     } catch (err) {
-      alert(err?.message || 'ปฏิเสธใบเบิกไม่สำเร็จ')
+      toast(err?.message || 'ปฏิเสธใบเบิกไม่สำเร็จ', 'error')
     } finally {
       setApprovingId(null)
     }

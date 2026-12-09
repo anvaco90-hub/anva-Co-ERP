@@ -7,6 +7,7 @@ import { baht } from '../../lib/projects'
 import { exportToCSV, formatThaiDate } from '../../lib/accounting'
 import { uploadFile } from '../../lib/files'
 import { escHtml } from '../../lib/printElement'
+import { toast } from '../../lib/toast'
 import {
   computePayrollPlan,
   postPayrollToAccounting,
@@ -497,12 +498,12 @@ export default function HRDashboard() {
   // Leave Submit & 2-Step Approval Workflow (Employee -> Manager -> HR Approved)
   async function handleSubmitLeave(e) {
     e.preventDefault()
-    if (!leaveForm.emp_id) return alert('กรุณาเลือกพนักงาน')
-    if (!leaveForm.leave_type) return alert('กรุณาเลือกประเภทการลา')
+    if (!leaveForm.emp_id) return toast('กรุณาเลือกพนักงาน')
+    if (!leaveForm.leave_type) return toast('กรุณาเลือกประเภทการลา')
     const intDays = parseInt(leaveForm.days, 10)
-    if (!intDays || intDays < 1) return alert('กรุณาระบุจำนวนวันลา')
-    if (!leaveQuotaCheck.valid) return alert(leaveQuotaCheck.message)
-    if (leaveOverlapCheck.hasOverlap) return alert(leaveOverlapCheck.message)
+    if (!intDays || intDays < 1) return toast('กรุณาระบุจำนวนวันลา')
+    if (!leaveQuotaCheck.valid) return toast(leaveQuotaCheck.message)
+    if (leaveOverlapCheck.hasOverlap) return toast(leaveOverlapCheck.message)
     setLeaveSaving(true)
     try {
       const emp = employees.find((x) => x.id === leaveForm.emp_id)
@@ -530,7 +531,7 @@ export default function HRDashboard() {
       await loadAll()
       window.dispatchEvent(new Event('hr-leaves-updated'))
     } catch (err) {
-      alert(err?.message || 'ส่งคำขอลาไม่สำเร็จ')
+      toast(err?.message || 'ส่งคำขอลาไม่สำเร็จ')
     } finally {
       setLeaveSaving(false)
     }
@@ -725,7 +726,7 @@ export default function HRDashboard() {
     e.preventDefault()
     const code = deptForm.dept_code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')
     const name = deptForm.dept_name.trim()
-    if (!code || !name) return alert('กรุณากรอกรหัสแผนก (ภาษาอังกฤษ) และชื่อแผนก')
+    if (!code || !name) return toast('กรุณากรอกรหัสแผนก (ภาษาอังกฤษ) และชื่อแผนก')
     setDeptSaving(true)
     try {
       const { error } = await supabase
@@ -738,7 +739,7 @@ export default function HRDashboard() {
       })
       setDeptForm({ dept_code: '', dept_name: '' })
     } catch (err) {
-      alert(err?.message || 'บันทึกแผนกไม่สำเร็จ')
+      toast(err?.message || 'บันทึกแผนกไม่สำเร็จ')
     } finally {
       setDeptSaving(false)
     }
