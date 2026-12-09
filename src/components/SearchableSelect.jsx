@@ -263,7 +263,7 @@ export default function SearchableSelect({
               {selectedOption ? (
                 <span className="flex items-center gap-1.5 min-w-0 pr-1">
                   {selectedOption.badge && (
-                    <span className="font-mono text-[10px] font-bold text-sky-800 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/70 border border-sky-200 dark:border-sky-800 px-1.5 py-0.2 rounded shrink-0">
+                    <span className="font-mono text-[10px] font-semibold text-sky-800 dark:text-sky-300 shrink-0">
                       {selectedOption.badge}
                     </span>
                   )}
@@ -280,7 +280,7 @@ export default function SearchableSelect({
                 </span>
               ) : value && allowCustom ? (
                 <span className="flex items-center gap-1.5 min-w-0 pr-1">
-                  <span className="font-mono text-[10px] font-bold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/70 border border-amber-200 dark:border-amber-800 px-1.5 py-0.2 rounded shrink-0">
+                  <span className="font-mono text-[10px] font-semibold text-amber-800 dark:text-amber-300 shrink-0">
                     พิมพ์เอง
                   </span>
                   <span className={`font-semibold text-steel-900 dark:text-slate-100 truncate ${size === 'sm' ? 'text-xs' : 'text-xs sm:text-sm'}`}>
@@ -398,7 +398,7 @@ export default function SearchableSelect({
                       </span>
                     )}
                     {opt.badge && (
-                      <span className="font-mono text-[11px] font-bold text-sky-800 dark:text-sky-300 bg-sky-100 dark:bg-sky-950 border border-sky-300 dark:border-sky-800 px-2 py-0.5 rounded shrink-0">
+                      <span className="font-mono text-[11px] font-semibold text-sky-800 dark:text-sky-300 shrink-0">
                         {opt.badge}
                       </span>
                     )}

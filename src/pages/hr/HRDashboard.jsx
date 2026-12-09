@@ -1198,7 +1198,7 @@ export default function HRDashboard() {
                           {emp.status === 'inactive' ? 'พ้นสภาพ' : 'ปฏิบัติงาน'}
                         </span>
                         {emp.status === 'inactive' && inactiveHeldAssetMap.get(emp.id) > 0 && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 border border-amber-300 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                          <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 border border-amber-300 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
                             ค้างคืนทรัพย์สิน {inactiveHeldAssetMap.get(emp.id)} ชิ้น
                           </span>
                         )}
@@ -2064,7 +2064,7 @@ export default function HRDashboard() {
                     <td className="px-4 py-3 font-medium whitespace-nowrap">{ast.assigned_to || '-'}</td>
                     <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums whitespace-nowrap">{baht(ast.purchase_cost)}</td>
                     <td className="px-4 py-3 text-center whitespace-nowrap">
-                      <span className="inline-flex items-center rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 font-medium">ใช้งานอยู่</span>
+                      <span className="inline-flex items-center rounded-md bg-emerald-100 text-emerald-800 px-2.5 py-0.5 font-medium">ใช้งานอยู่</span>
                     </td>
                     {roleView === 'admin_hr' && (
                       <td className="px-4 py-3 text-right whitespace-nowrap">
@@ -2366,7 +2366,7 @@ export default function HRDashboard() {
                 {departmentsList.map((d) => (
                   <div key={d.dept_code} className="px-3.5 py-2.5 flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
-                      <span className="font-mono font-bold text-[#1E88E5] bg-sky-50 border border-sky-200 px-2 py-0.5 rounded">{d.dept_code}</span>
+                      <span className="font-mono font-semibold text-[#1E88E5]">{d.dept_code}</span>
                       <span className="font-semibold text-slate-800">{d.dept_name}</span>
                     </div>
                     <span className="text-[11px] font-mono text-slate-400">EMP-{d.dept_code}-XXX</span>

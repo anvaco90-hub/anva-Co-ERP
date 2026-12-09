@@ -844,11 +844,11 @@ export default function ReceiptsList() {
                             </Link>
                             <div className="mt-0.5">
                               {isPartial ? (
-                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-700">
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-700">
                                   รับแล้วบางส่วน
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-700">
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-700">
                                   รอรับเข้าสโตร์
                                 </span>
                               )}
@@ -923,7 +923,7 @@ export default function ReceiptsList() {
                                       ข้อมูลโครงการและรายการพัสดุ ({po.po_no})
                                     </span>
                                     {isPartial ? (
-                                      <span className="text-[10px] font-mono bg-amber-50 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-700 px-2 py-0.5 rounded-full">
+                                      <span className="text-[10px] font-mono text-amber-700 dark:text-amber-300">
                                         รับแล้ว {receivedQty}/{totalQty} หน่วย
                                       </span>
                                     ) : null}
@@ -1138,8 +1138,8 @@ export default function ReceiptsList() {
       {/* ตารางแสดงล็อตรับเข้าพร้อม Dual Status Badges */}
       <div className="overflow-x-auto rounded-2xl bg-white dark:bg-slate-900 p-4 shadow-xs border border-steel-200 dark:border-slate-800">
         <table className="w-full text-xs sm:text-sm min-w-[1050px]">
-          <thead>
-            <tr className="border-b border-steel-200 dark:border-slate-800 bg-steel-50/80 dark:bg-slate-800 text-left text-steel-600 dark:text-slate-200 text-xs font-bold uppercase tracking-wider">
+          <thead className="erp-thead">
+            <tr className="text-left">
               <th className="py-3 px-3 whitespace-nowrap">วันที่รับเข้า</th>
               <th className="py-3 px-3 whitespace-nowrap">รหัสวัสดุ</th>
               <th className="py-3 px-3 min-w-[200px]">ชื่อวัสดุ / อุปกรณ์</th>
@@ -1205,7 +1205,7 @@ export default function ReceiptsList() {
                     {/* ที่มาการรับเข้า */}
                     <td className="py-3 px-3 whitespace-nowrap">
                       {grn?.grn_no ? (
-                        <span className="font-mono text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded text-[11px] font-bold">
+                        <span className="font-mono text-emerald-800 dark:text-emerald-300 text-[11px] font-semibold">
                           {grn.grn_no}
                         </span>
                       ) : (
@@ -1260,14 +1260,14 @@ export default function ReceiptsList() {
 
                     {/* สถานะธุรกิจ */}
                     <td className="py-3 px-3 text-center whitespace-nowrap">
-                      <span className="bg-sky-50 text-sky-800 px-2.5 py-1 rounded-full text-[10px] font-bold border border-sky-200">
+                      <span className="bg-sky-50 text-sky-800 px-2.5 py-0.5 rounded-md text-[10px] font-bold border border-sky-200">
                         {TYPE[r.lot_type] ?? 'รับเข้าสโตร์'}
                       </span>
                     </td>
 
                     {/* สถานะบัญชี */}
                     <td className="py-3 px-3 text-center whitespace-nowrap">
-                      <span className="bg-emerald-50 text-emerald-800 px-2.5 py-1 rounded-full text-[10px] font-bold border border-emerald-200">
+                      <span className="bg-emerald-50 text-emerald-800 px-2.5 py-0.5 rounded-md text-[10px] font-bold border border-emerald-200">
                         ลงบัญชีแล้ว (RI)
                       </span>
                     </td>
@@ -1462,7 +1462,7 @@ export default function ReceiptsList() {
                     const val = receiveQuantities[it.id] ?? String(remaining)
 
                     return (
-                      <tr key={it.id} className="hover:bg-steel-50/50 dark:hover:bg-slate-800/40">
+                      <tr key={it.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
                         <td className="py-2.5 px-3 font-semibold text-steel-900 dark:text-slate-100">
                           {it.item_name}
                         </td>
@@ -1564,11 +1564,11 @@ export default function ReceiptsList() {
                         รายละเอียดการรับของเข้าสโตร์
                       </h3>
                       {grn?.grn_no ? (
-                        <span className="font-mono text-xs font-bold bg-emerald-50 dark:bg-emerald-950 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 px-2.5 py-0.5 rounded-lg">
+                        <span className="font-mono text-xs font-semibold text-emerald-800 dark:text-emerald-300">
                           {grn.grn_no}
                         </span>
                       ) : (
-                        <span className="text-xs font-bold bg-steel-100 dark:bg-slate-800 text-steel-700 dark:text-slate-300 px-2 py-0.5 rounded-lg">
+                        <span className="text-xs font-bold bg-steel-100 dark:bg-slate-800 text-steel-700 dark:text-slate-300 px-2 py-0.5 rounded-md">
                           {TYPE[r.lot_type] ?? r.lot_type}
                         </span>
                       )}

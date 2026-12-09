@@ -938,7 +938,7 @@ export default function AdjustStock() {
               <span className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1">
                 <TrendingUp className="h-3.5 w-3.5" /> รับคืนเข้าสต็อก
               </span>
-              <span className="rounded-full bg-emerald-100 dark:bg-emerald-900 px-1.5 py-0.2 font-mono text-[10px] font-bold text-emerald-800 dark:text-emerald-200">
+              <span className="font-mono text-[10px] font-semibold text-emerald-800 dark:text-emerald-200">
                 {metrics.returnCount} รายการ
               </span>
             </div>
@@ -954,7 +954,7 @@ export default function AdjustStock() {
               <span className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1">
                 <TrendingDown className="h-3.5 w-3.5" /> ตัดชำรุด/ลดยอด
               </span>
-              <span className="rounded-full bg-rose-100 dark:bg-rose-900 px-1.5 py-0.2 font-mono text-[10px] font-bold text-rose-800 dark:text-rose-200">
+              <span className="font-mono text-[10px] font-semibold text-rose-800 dark:text-rose-200">
                 {metrics.damageCount} รายการ
               </span>
             </div>
@@ -1251,7 +1251,7 @@ export default function AdjustStock() {
                       const proj = projectMap.get(h.source_project_id) || h.projects
 
                       return (
-                        <tr key={h.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                        <tr key={h.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
                           <td className="py-3 px-3.5 font-mono font-bold text-steel-900 dark:text-amber-400 whitespace-nowrap">
                             {h.adj_no || '-'}
                           </td>
@@ -1324,17 +1324,17 @@ export default function AdjustStock() {
                           <td className="py-3 px-3 whitespace-nowrap">
                             {proj ? (
                               <span
-                                className="inline-flex items-center gap-1 font-semibold text-indigo-900 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 px-2 py-1 rounded-lg border border-indigo-200 dark:border-indigo-900 text-xs max-w-[200px] truncate"
+                                className="inline-flex items-center gap-1 font-semibold text-indigo-900 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 px-2 py-0.5 rounded-md border border-indigo-200 dark:border-indigo-900 text-xs max-w-[200px] truncate"
                                 title={`${proj.project_code} - ${proj.project_name}`}
                               >
                                 <span className="font-mono">{proj.project_code}</span> <span className="truncate">{proj.project_name}</span>
                               </span>
                             ) : (h.reason && h.reason.includes('ออฟฟิศ')) ? (
-                              <span className="inline-flex items-center gap-1 text-amber-900 dark:text-amber-300 font-semibold bg-amber-50 dark:bg-amber-950/50 px-2 py-1 rounded-lg border border-amber-200 dark:border-amber-900 text-xs">
+                              <span className="inline-flex items-center gap-1 text-amber-900 dark:text-amber-300 font-semibold bg-amber-50 dark:bg-amber-950/50 px-2 py-0.5 rounded-md border border-amber-200 dark:border-amber-900 text-xs">
                                 ออฟฟิศส่วนกลาง
                               </span>
                             ) : (h.reason && h.reason.includes('หน้างาน')) ? (
-                              <span className="inline-flex items-center gap-1 text-cyan-900 dark:text-cyan-300 font-semibold bg-cyan-50 dark:bg-cyan-950/50 px-2 py-1 rounded-lg border border-cyan-200 dark:border-cyan-900 text-xs">
+                              <span className="inline-flex items-center gap-1 text-cyan-900 dark:text-cyan-300 font-semibold bg-cyan-50 dark:bg-cyan-950/50 px-2 py-0.5 rounded-md border border-cyan-200 dark:border-cyan-900 text-xs">
                                 ไซต์หน้างาน
                               </span>
                             ) : (

@@ -154,7 +154,7 @@ export default function ProjectList() {
               โครงการและงบประมาณ (Projects &amp; Budgets)
             </h1>
             {isDemo && (
-              <span className="rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 px-2.5 py-0.5 text-[11px] font-bold">
+              <span className="rounded-md bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 px-2.5 py-0.5 text-[11px] font-bold">
                 ข้อมูลจำลอง (Demo)
               </span>
             )}

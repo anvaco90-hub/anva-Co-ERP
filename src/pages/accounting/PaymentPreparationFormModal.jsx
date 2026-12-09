@@ -826,8 +826,8 @@ export default function PaymentPreparationFormModal({
           <div className="space-y-2.5">
             <div className="rounded-lg border border-slate-200 overflow-x-auto">
               <table className="w-full min-w-[820px] text-left border-collapse">
-                <thead>
-                  <tr className="bg-[#00AEEF] text-white text-xs font-semibold">
+                <thead className="erp-thead">
+                  <tr>
                     <th className="py-2.5 px-3 w-12 text-center">ลำดับ</th>
                     <th className="py-2.5 px-3">ชื่อสินค้า / รายละเอียด</th>
                     <th className="py-2.5 px-3 w-52">ผังบัญชี</th>

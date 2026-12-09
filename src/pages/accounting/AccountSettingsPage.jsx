@@ -432,16 +432,16 @@ export default function AccountSettingsPage() {
                               <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${catCls}`}>
                                 {def.category}
                               </span>
-                              <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-mono font-semibold text-slate-600">
+                              <span className="inline-flex items-center text-[10px] font-mono font-semibold text-slate-600">
                                 แนะนำ: {def.defaultCode}
                               </span>
                               {!isConfigured && (
-                                <span className="inline-flex items-center rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 text-[10px] font-bold">
+                                <span className="inline-flex items-center rounded-md bg-amber-100 text-amber-800 px-2 py-0.5 text-[10px] font-bold">
                                   ยังไม่ได้ตั้งค่า
                                 </span>
                               )}
                               {isDirty && (
-                                <span className="inline-flex items-center rounded-full bg-sky-100 text-sky-800 px-2 py-0.5 text-[10px] font-bold">
+                                <span className="inline-flex items-center rounded-md bg-sky-100 text-sky-800 px-2 py-0.5 text-[10px] font-bold">
                                   มีการแก้ไข (รอกดบันทึก)
                                 </span>
                               )}

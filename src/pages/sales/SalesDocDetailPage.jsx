@@ -225,7 +225,7 @@ export default function SalesDocDetailPage({ docType }) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">ข้อมูลลูกค้าและโครงการที่เกี่ยวข้อง</h2>
             {displaySaleType && (
-              <span className="rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+              <span className="rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
                 {saleTypeLabel(displaySaleType)}
               </span>
             )}
@@ -233,12 +233,12 @@ export default function SalesDocDetailPage({ docType }) {
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-bold text-slate-900 dark:text-slate-100">{party.customer_name || '-'}</span>
             {party.customer_code && (
-              <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+              <span className="font-mono text-[10px] font-semibold text-slate-600 dark:text-slate-300">
                 {party.customer_code}
               </span>
             )}
             {doc.is_opening_balance && (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200">
                 ยอดยกมา (Opening Balance)
               </span>
             )}
@@ -361,13 +361,13 @@ export default function SalesDocDetailPage({ docType }) {
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs">
             {qt && (
-              <span className="rounded-full bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 px-2.5 py-0.5 text-[11px] font-semibold text-sky-800 dark:text-sky-300">
+              <span className="rounded-md bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 px-2.5 py-0.5 text-[11px] font-semibold text-sky-800 dark:text-sky-300">
                 {isMultiInstallment
                   ? `งวดที่ ${blDoc?.installment_seq || 1}: ${currentInstallment?.label || 'ตามงวดสัญญา'} · ${qt.quotation_no}`
                   : `วางบิลเต็มจำนวน · ${qt.quotation_no}`}
               </span>
             )}
-            <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-[11px] font-mono font-bold text-slate-700 dark:text-slate-300">
+            <span className="text-[11px] font-mono font-semibold text-slate-700 dark:text-slate-300">
               {(showQtItemsPrimary ? qtItems : enrichedDocItems).length} รายการ
             </span>
             {docType === 'BL' && summaryOnly && qtItems.length === 0 && st !== 'ยกเลิก' && (

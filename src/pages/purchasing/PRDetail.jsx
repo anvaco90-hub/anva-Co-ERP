@@ -485,7 +485,7 @@ export default function PRDetail() {
                     {items.map((it, idx) => {
                       const lineTotal = Number(it.quantity || 0) * Number(it.estimated_price || 0)
                       return (
-                        <tr key={it.id || idx} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                        <tr key={it.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
                           <td className="py-3 px-3.5 text-center font-mono text-slate-400">
                             {idx + 1}
                           </td>

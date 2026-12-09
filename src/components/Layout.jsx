@@ -602,7 +602,7 @@ export default function Layout() {
                     </span>
                   </nav>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-sky-50 border border-sky-200 px-2.5 py-1 text-xs font-bold text-sky-600">
+                  <span className="inline-flex items-center gap-1.5 rounded-md bg-sky-50 border border-sky-200 px-2.5 py-0.5 text-xs font-bold text-sky-600">
                     <LayoutDashboard className="h-3.5 w-3.5" />
                     <span>หน้าหลักแดชบอร์ด</span>
                   </span>

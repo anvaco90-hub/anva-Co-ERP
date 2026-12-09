@@ -166,7 +166,7 @@ export default function CustomerPoModal({
               </span>
               <h3 className="text-sm font-bold text-white flex items-center gap-2 flex-wrap">
                 <span>บันทึกการอนุมัติ / เซ็นใบเสนอราคา</span>
-                <span className="rounded bg-emerald-200 px-2 py-0.5 text-[11px] font-black text-emerald-950 font-mono">
+                <span className="text-[11px] font-semibold text-emerald-950 font-mono">
                   {quotation.quotation_no}
                 </span>
               </h3>
@@ -303,7 +303,7 @@ export default function CustomerPoModal({
               </label>
               {customerPoFileUrl ? (
                 customerPoFileUrl.includes('example.com') ? (
-                  <span className="inline-flex items-center gap-1 text-xs text-emerald-800 font-semibold bg-emerald-100/70 px-2.5 py-1 rounded-lg">
+                  <span className="inline-flex items-center gap-1 text-xs text-emerald-800 font-semibold bg-emerald-100/70 px-2.5 py-0.5 rounded-md">
                     <FileText className="h-3.5 w-3.5 text-emerald-600" />
                     <span>ไฟล์ตัวอย่างจำลองในระบบ</span>
                   </span>

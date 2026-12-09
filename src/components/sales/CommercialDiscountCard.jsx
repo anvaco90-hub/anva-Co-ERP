@@ -53,20 +53,20 @@ export default function CommercialDiscountCard({
         </div>
 
         {summary.discountAmount > 0 ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 px-3 py-1 text-xs font-sans tabular-nums font-bold text-rose-700 dark:text-rose-300">
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 px-3 py-0.5 text-xs font-sans tabular-nums font-bold text-rose-700 dark:text-rose-300">
             <span>ลด -{baht(summary.discountAmount)} {unitLabel}</span>
             <span className="text-[11px] font-semibold text-rose-600/80 dark:text-rose-300/80">
               ({pctText}%)
             </span>
           </span>
         ) : discountMode === 'whole_bill' && summary.hasPendingItems ? (
-          <span className="inline-flex items-center rounded-full bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 px-3 py-1 text-[11px] font-sans tabular-nums font-semibold text-sky-700 dark:text-sky-300">
+          <span className="inline-flex items-center rounded-md bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 px-3 py-0.5 text-[11px] font-sans tabular-nums font-semibold text-sky-700 dark:text-sky-300">
             {discountType === 'percent'
               ? `ตั้งลด ${pctText}% (รอกรอกรายการสินค้า)`
               : `ตั้งลด ${baht(summary.enteredValue)} ${unitLabel} (รอกรอกรายการสินค้า)`}
           </span>
         ) : (
-          <span className="inline-flex items-center rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+          <span className="inline-flex items-center rounded-md bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
             ไม่มีส่วนลด
           </span>
         )}

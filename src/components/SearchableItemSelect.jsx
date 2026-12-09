@@ -93,7 +93,7 @@ export default function SearchableItemSelect({
             <Plus className="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-mono text-[10px] font-bold text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/70 border border-amber-300 dark:border-amber-800 px-1.5 py-0.5 rounded">
+                <span className="font-mono text-[10px] font-semibold text-amber-800 dark:text-amber-300">
                   รายการใหม่
                 </span>
                 <span className="text-xs sm:text-sm font-bold text-steel-900 dark:text-white truncate">{customName}</span>

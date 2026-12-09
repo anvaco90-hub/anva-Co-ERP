@@ -53,6 +53,7 @@ import {
   buildExpensesAccountingCsvRows,
 } from '../../lib/expenseFormUtils'
 import Modal from '../../components/common/Modal'
+import StatusBadge from '../../components/common/StatusBadge'
 
 const EXPENSE_BUSINESS_STATUS_META = {
   'รอดำเนินการ': {
@@ -1242,8 +1243,8 @@ export default function ExpensesPage() {
       {/* Expenses Table */}
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm min-h-[260px]">
         <table className="table-auto w-full text-left text-xs text-slate-600 dark:text-slate-300">
-          <thead>
-            <tr className="border-b-2 border-slate-200 bg-slate-100/90 text-left text-slate-700 font-bold text-[11px] divide-x divide-slate-200/70">
+          <thead className="erp-thead">
+            <tr className="text-left">
               <th className="py-3 px-2.5 w-9 text-center">
                 <input
                   type="checkbox"
@@ -1287,7 +1288,7 @@ export default function ExpensesPage() {
                   <tr
                     key={row.id}
                     onClick={() => setSelectedExpenseDetail(row)}
-                    className="hover:bg-sky-50/60 dark:hover:bg-slate-800/80 transition cursor-pointer group"
+                    className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition cursor-pointer group"
                     title="คลิกเพื่อดูรายละเอียดค่าใช้จ่ายทั้งหมด"
                   >
                     <td className="py-2.5 px-2.5 text-center" onClick={(e) => e.stopPropagation()}>
@@ -1303,7 +1304,7 @@ export default function ExpensesPage() {
                         <span className="font-mono font-bold text-sky-800">{row.expense_no}</span>
                         {(attachCount > 0 || row.reimbursement_slip_url) && (
                           <span
-                            className="inline-flex items-center gap-0.5 rounded bg-sky-50 border border-sky-200 px-1.5 py-0.5 text-[10px] font-bold text-sky-700"
+                            className="inline-flex items-center gap-0.5 text-[10px] font-medium text-sky-700 dark:text-sky-300"
                             title={`มีไฟล์แนบ ${attachCount || 1} ไฟล์`}
                           >
                             <Paperclip className="h-2.5 w-2.5" />
@@ -1331,19 +1332,19 @@ export default function ExpensesPage() {
                           <Link
                             to={`/projects/${row.project_id || row.projects.id}`}
                             onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center gap-0.5 rounded bg-sky-50 border border-sky-200 px-1.5 py-0.2 text-[10px] font-semibold text-sky-700 hover:bg-sky-100"
+                            className="inline-flex items-center gap-0.5 font-mono text-[11px] font-medium text-sky-700 dark:text-sky-300 hover:underline"
                             title={`[${row.projects.project_code}] ${row.projects.project_name || ''}`}
                           >
                             <Building2 className="h-2.5 w-2.5 shrink-0" />
                             <span>{row.projects.project_code}</span>
                           </Link>
                         ) : (
-                          <span className="rounded bg-slate-100 px-1.5 py-0.2 text-[10px] text-slate-500">
+                          <span className="text-[11px] text-slate-400">
                             ส่วนกลาง
                           </span>
                         )}
                         {row.is_asset && (
-                          <span className="text-[10px] bg-purple-100 text-purple-800 px-1.5 py-0.2 rounded font-bold">
+                          <span className="text-[10px] font-medium text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-500/30 px-1.5 py-px rounded-md">
                             สินทรัพย์
                           </span>
                         )}
@@ -1351,11 +1352,11 @@ export default function ExpensesPage() {
                     </td>
                     <td className="py-2.5 px-3 whitespace-nowrap">
                       {isAdvance ? (
-                        <span className="font-semibold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 inline-block text-[11px]">
+                        <span className="font-medium text-amber-700 dark:text-amber-300 text-[11px]">
                           สำรอง: {row.advance_payer_name || 'หัวหน้างาน'}
                         </span>
                       ) : (
-                        <span className="font-semibold text-sky-800 bg-sky-50 px-2 py-0.5 rounded-md border border-sky-200 inline-block text-[11px]">
+                        <span className="font-medium text-sky-700 dark:text-sky-300 text-[11px]">
                           โอน: {row.company_bank_account === '1110-03' ? 'SCB' : 'KBANK'}
                         </span>
                       )}
@@ -1378,7 +1379,7 @@ export default function ExpensesPage() {
                             e.stopPropagation()
                             setOpenStatusRowId((prev) => (prev === row.id ? null : row.id))
                           }}
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold border transition cursor-pointer ${statusMeta.pillCls}`}
+                          className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-semibold border transition cursor-pointer ${statusMeta.pillCls}`}
                         >
                           <StatusIcon className="h-3.5 w-3.5 shrink-0" />
                           <span>{currentStatus}</span>
@@ -1418,20 +1419,11 @@ export default function ExpensesPage() {
                     {/* Badge 2: Accounting Status */}
                     <td className="py-2.5 px-3 text-center whitespace-nowrap">
                       {row.accounting_status === 'อนุมัติแล้ว' ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          <CheckCircle2 className="h-3 w-3" />
-                          <span>อนุมัติแล้ว</span>
-                        </span>
+                        <StatusBadge variant="plain" status="success" label="อนุมัติแล้ว" />
                       ) : row.accounting_status === 'ยกเลิก' ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                          <XCircle className="h-3 w-3" />
-                          <span>ยกเลิก</span>
-                        </span>
+                        <StatusBadge variant="plain" status="cancelled" />
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-                          <Clock className="h-3 w-3" />
-                          <span>รอดำเนินการ</span>
-                        </span>
+                        <StatusBadge variant="plain" status="warning" label="รอดำเนินการ" />
                       )}
                     </td>
 
@@ -1771,11 +1763,11 @@ export default function ExpensesPage() {
                       <h3 className="font-bold text-base text-steel-900 dark:text-slate-100">
                         รายละเอียดค่าใช้จ่าย
                       </h3>
-                      <span className="font-mono text-xs font-bold bg-sky-50 dark:bg-sky-950 border border-sky-300 dark:border-sky-700 text-sky-800 dark:text-sky-300 px-2.5 py-0.5 rounded-lg">
+                      <span className="font-mono text-xs font-semibold text-sky-800 dark:text-sky-300">
                         {row.expense_no}
                       </span>
                       {row.vendor_tax_invoice_no && (
-                        <span className="font-mono text-xs font-bold bg-emerald-50 dark:bg-emerald-950 border border-emerald-300 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded-lg">
+                        <span className="font-mono text-xs font-semibold text-emerald-800 dark:text-emerald-300">
                           ใบกำกับฯ {row.vendor_tax_invoice_no}
                         </span>
                       )}

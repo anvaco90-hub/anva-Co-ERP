@@ -952,7 +952,7 @@ export default function QuotationForm() {
             <Info className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0" />
             <span>กำลังสร้างใบเสนอราคาใหม่โดยคัดลอกข้อมูลจาก: <strong className="font-mono text-sky-800 dark:text-sky-200">{duplicatedFromNo}</strong></span>
           </div>
-          <span className="text-[11px] text-sky-800 dark:text-sky-300 font-bold bg-sky-200/70 dark:bg-sky-900/60 px-3 py-1 rounded-full border border-sky-300 dark:border-sky-700">
+          <span className="text-[11px] text-sky-800 dark:text-sky-300 font-bold bg-sky-200/70 dark:bg-sky-900/60 px-3 py-0.5 rounded-md border border-sky-300 dark:border-sky-700">
             สำเนาฉบับร่างใหม่
           </span>
         </div>
@@ -1002,7 +1002,7 @@ export default function QuotationForm() {
                     <span>งานขายสินค้า (จาก Store)</span>
                     {isProductMode && <Check className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0" />}
                   </span>
-                  <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-sky-100 dark:bg-sky-900/60 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800 shrink-0">
+                  <span className="text-[11px] font-mono font-semibold text-sky-800 dark:text-sky-300 shrink-0">
                     QT-S-...
                   </span>
                 </div>
@@ -1033,7 +1033,7 @@ export default function QuotationForm() {
                     <span>งานโครงการ (จาก BOQ)</span>
                     {!isProductMode && <Check className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />}
                   </span>
-                  <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 shrink-0">
+                  <span className="text-[11px] font-mono font-semibold text-amber-800 dark:text-amber-300 shrink-0">
                     QT-P-...
                   </span>
                 </div>
@@ -1345,14 +1345,14 @@ export default function QuotationForm() {
                 </button>
               )}
               {id && existingStatus !== 'draft' && (
-                <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
                   Snapshot ราคาถูกล็อกแล้ว ({existingStatus})
                 </span>
               )}
               <span className="text-xs text-slate-500 dark:text-slate-400">
                 คลังสินค้า: <b className="text-slate-800 dark:text-slate-200">{warehouseName}</b>
               </span>
-              <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+              <span className="text-xs font-mono font-semibold text-slate-600 dark:text-slate-300">
                 {items.length} รายการ
               </span>
             </div>
@@ -1628,7 +1628,7 @@ export default function QuotationForm() {
                       เลือกอัตรากำไรมาตรฐาน หรือระบุเปอร์เซ็นต์ที่ต้องการในช่องกำหนดเอง
                     </p>
                   </div>
-                  <span className="inline-flex items-center rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-3 py-1 text-xs font-sans tabular-nums font-bold text-emerald-700 dark:text-emerald-300">
+                  <span className="inline-flex items-center rounded-md bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-3 py-0.5 text-xs font-sans tabular-nums font-bold text-emerald-700 dark:text-emerald-300">
                     กำไร +{baht(pricing.markupAmount)} {currency}
                   </span>
                 </div>

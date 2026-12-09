@@ -741,8 +741,8 @@ export default function AssetPurchaseExpenseModal({
           <div className="space-y-2.5">
             <div className="rounded-lg border border-slate-200 overflow-x-auto">
               <table className="w-full min-w-[860px] text-left border-collapse">
-                <thead>
-                  <tr className="bg-[#00AEEF] text-white text-xs font-semibold">
+                <thead className="erp-thead">
+                  <tr>
                     <th className="py-2.5 px-3 w-12 text-center">ลำดับ</th>
                     <th className="py-2.5 px-3">รายละเอียด (ชื่อสินทรัพย์ที่จะขึ้นทะเบียน)</th>
                     <th className="py-2.5 px-3 w-48">หมวดหมู่สินทรัพย์</th>

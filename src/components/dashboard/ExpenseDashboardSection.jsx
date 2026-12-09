@@ -194,7 +194,7 @@ export default function ExpenseDashboardSection({
                 <h2 className="text-base sm:text-lg font-bold text-[#1E88E5] dark:text-sky-400">
                   แดชบอร์ดสรุปผลค่าใช้จ่าย
                 </h2>
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                   อัปเดตเรียลไทม์
                 </span>
               </div>
@@ -402,7 +402,7 @@ export default function ExpenseDashboardSection({
             </div>
           </div>
           <div className="w-full mt-3 pt-2.5 border-t border-slate-200/70 dark:border-slate-700/60 flex items-center justify-between gap-2 text-[11px]">
-            <span className="font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 px-2 py-0.5 rounded-full">
+            <span className="font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 px-2 py-0.5 rounded-md">
               รอชำระ {data.unpaidExpCount + data.unpaidApCount} บิล
             </span>
             <span className="text-[#1E88E5] font-semibold group-hover:underline inline-flex items-center gap-0.5 shrink-0">
@@ -437,7 +437,7 @@ export default function ExpenseDashboardSection({
             </div>
           </div>
           <div className="mt-3 pt-2.5 border-t border-slate-200/70 dark:border-slate-700/60 flex items-center justify-between gap-2 text-[11px]">
-            <span className="font-semibold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/60 px-2 py-0.5 rounded-full">
+            <span className="font-semibold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/60 px-2 py-0.5 rounded-md">
               รออนุมัติ {data.pendingApprovalCount} รายการ
             </span>
             <span className="text-[#1E88E5] font-semibold group-hover:underline inline-flex items-center gap-0.5 shrink-0">
@@ -728,8 +728,8 @@ export default function ExpenseDashboardSection({
             </div>
           ) : (
             <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-50/90 dark:bg-slate-800/60 text-slate-500 dark:text-slate-300 font-semibold border-b border-slate-200/80 dark:border-slate-800">
+              <thead className="erp-thead">
+                <tr>
                   <th className="py-2.5 px-4">รายการ / รายละเอียด</th>
                   <th className="py-2.5 px-4 whitespace-nowrap">เลขที่เอกสาร</th>
                   <th className="py-2.5 px-4 whitespace-nowrap">ครบกำหนด</th>
@@ -745,7 +745,7 @@ export default function ExpenseDashboardSection({
                       ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300'
                       : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
                   return (
-                    <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition">
+                    <tr key={item.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
                       <td className="py-3 px-4 max-w-[340px]">
                         <div className="flex items-center gap-2">
                           <span

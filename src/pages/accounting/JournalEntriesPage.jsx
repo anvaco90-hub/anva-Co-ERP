@@ -377,7 +377,7 @@ export default function JournalEntriesPage() {
                           {formatThaiDate(entry.entry_date)}
                         </td>
                         <td className="px-3 py-2.5 text-center whitespace-nowrap">
-                          <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-steel-100 text-steel-700">
+                          <span className="font-mono text-[10px] font-semibold text-steel-700">
                             {entry.reference_type}
                           </span>
                         </td>
@@ -410,15 +410,15 @@ export default function JournalEntriesPage() {
                         </td>
                         <td className="px-3 py-2.5 text-center whitespace-nowrap">
                           {isApproved ? (
-                            <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 text-[10px] px-2.5 py-0.5 rounded-full font-bold">
+                            <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 text-[10px] px-2.5 py-0.5 rounded-md font-bold">
                               <Lock className="h-3 w-3" /> อนุมัติแล้ว
                             </span>
                           ) : isCancelled ? (
-                            <span className="inline-flex items-center gap-1 bg-rose-100 text-rose-800 text-[10px] px-2.5 py-0.5 rounded-full font-bold">
+                            <span className="inline-flex items-center gap-1 bg-rose-100 text-rose-800 text-[10px] px-2.5 py-0.5 rounded-md font-bold">
                               ยกเลิก
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-800 text-[10px] px-2.5 py-0.5 rounded-full font-bold">
+                            <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-800 text-[10px] px-2.5 py-0.5 rounded-md font-bold">
                               <AlertCircle className="h-3 w-3" /> รอดำเนินการ
                             </span>
                           )}
@@ -489,8 +489,8 @@ export default function JournalEntriesPage() {
                               </div>
 
                               <table className="table-auto w-full text-left text-xs">
-                                <thead>
-                                  <tr className="text-steel-600 border-b border-steel-200 text-[11px] font-bold">
+                                <thead className="erp-thead">
+                                  <tr>
                                     <th className="py-2 px-2 whitespace-nowrap">รหัสบัญชี</th>
                                     <th className="py-2 px-2 min-w-[160px]">ชื่อบัญชี (Account Name)</th>
                                     <th className="py-2 px-2 whitespace-nowrap">คู่ค้า / ลูกค้า</th>
@@ -501,7 +501,7 @@ export default function JournalEntriesPage() {
                                 </thead>
                                 <tbody className="divide-y divide-steel-100">
                                   {lines.map((l) => (
-                                    <tr key={l.id} className="hover:bg-steel-50/60 transition">
+                                    <tr key={l.id} className="hover:bg-slate-50 transition">
                                       <td className="py-2 px-2 font-mono font-bold text-sky-800 whitespace-nowrap">
                                         {l.chart_of_accounts?.account_code}
                                       </td>
@@ -588,10 +588,10 @@ export default function JournalEntriesPage() {
                       <h3 className="font-bold text-base text-steel-900 dark:text-slate-100">
                         ใบสำคัญรายวันทั่วไป (Journal Voucher)
                       </h3>
-                      <span className="font-mono text-xs font-bold bg-sky-50 dark:bg-sky-950 border border-sky-300 dark:border-sky-700 text-sky-800 dark:text-sky-300 px-2.5 py-0.5 rounded-lg">
+                      <span className="font-mono text-xs font-semibold text-sky-800 dark:text-sky-300">
                         {entry.entry_no}
                       </span>
-                      <span className="font-mono text-xs font-bold bg-steel-100 dark:bg-slate-800 text-steel-700 dark:text-slate-300 px-2 py-0.5 rounded-lg">
+                      <span className="font-mono text-xs font-semibold text-steel-700 dark:text-slate-300">
                         {entry.reference_type}
                       </span>
                     </div>
@@ -636,7 +636,7 @@ export default function JournalEntriesPage() {
                   </span>
                   <div className="flex items-center justify-between pt-1">
                     <span className="text-slate-500">ประเภทสมุดรายวัน:</span>
-                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200 bg-steel-200/60 dark:bg-slate-700 px-2 py-0.5 rounded text-[11px]">
+                    <span className="font-mono font-semibold text-slate-800 dark:text-slate-200 text-[11px]">
                       {entry.reference_type || 'MANUAL'}
                     </span>
                   </div>
@@ -644,15 +644,15 @@ export default function JournalEntriesPage() {
                     <span className="text-slate-500">สถานะการลงบัญชี:</span>
                     <div>
                       {isApproved ? (
-                        <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 text-[11px] px-2.5 py-0.5 rounded-full font-bold border border-emerald-300">
+                        <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 text-[11px] px-2.5 py-0.5 rounded-md font-bold border border-emerald-300">
                           <Lock className="h-3 w-3" /> อนุมัติแล้ว
                         </span>
                       ) : isCancelled ? (
-                        <span className="inline-flex items-center gap-1 bg-rose-100 text-rose-800 text-[11px] px-2.5 py-0.5 rounded-full font-bold border border-rose-300">
+                        <span className="inline-flex items-center gap-1 bg-rose-100 text-rose-800 text-[11px] px-2.5 py-0.5 rounded-md font-bold border border-rose-300">
                           ยกเลิก
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-800 text-[11px] px-2.5 py-0.5 rounded-full font-bold border border-amber-300">
+                        <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-800 text-[11px] px-2.5 py-0.5 rounded-md font-bold border border-amber-300">
                           <AlertCircle className="h-3 w-3" /> รอดำเนินการ
                         </span>
                       )}
@@ -742,7 +742,7 @@ export default function JournalEntriesPage() {
                   </thead>
                   <tbody className="divide-y divide-steel-100 dark:divide-slate-800">
                     {lines.map((l, idx) => (
-                      <tr key={l.id || idx} className="hover:bg-steel-50/50 dark:hover:bg-slate-800/50">
+                      <tr key={l.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
                         <td className="py-2.5 px-3 text-center text-steel-400 font-mono">{idx + 1}</td>
                         <td className="py-2.5 px-3 font-mono font-bold text-sky-800 dark:text-sky-400 whitespace-nowrap">
                           {l.chart_of_accounts?.account_code || l.account_code || '-'}
@@ -1302,7 +1302,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                 <span className="font-bold text-steel-900 dark:text-white text-xs">
                   รายการคู่บัญชีแยกประเภท (Double-Entry Ledger Lines)
                 </span>
-                <span className="text-[10px] bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 px-2 py-0.5 rounded font-mono font-bold">
+                <span className="text-[10px] text-sky-800 dark:text-sky-300 font-mono font-semibold">
                   {lines.length} แถว
                 </span>
               </div>

@@ -1246,7 +1246,7 @@ export default function PurchasingHub() {
                   )}
                 </div>
                 <div className="text-xs text-slate-600 dark:text-slate-400">
-                  คลิกที่ปุ่ม <span className="font-mono font-bold bg-slate-100 dark:bg-slate-800 dark:text-slate-200 px-1 py-0.5 rounded border border-slate-200 dark:border-slate-700">⋯</span> เพื่อเลือกคำสั่งพิมพ์, จ่าซอง, แชร์, สร้างซ้ำ หรือลบ
+                  คลิกที่ปุ่ม <span className="font-mono font-semibold dark:text-slate-200">⋯</span> เพื่อเลือกคำสั่งพิมพ์, จ่าซอง, แชร์, สร้างซ้ำ หรือลบ
                 </div>
               </div>
 
@@ -1294,27 +1294,27 @@ export default function PurchasingHub() {
                             {(() => {
                               if (r.status === 'cancelled') {
                                 return (
-                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700">
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700">
                                     ยกเลิก
                                   </span>
                                 )
                               }
                               if (r.status === 'received') {
                                 return (
-                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
                                     รับของครบแล้ว
                                   </span>
                                 )
                               }
                               if (r.status === 'partial') {
                                 return (
-                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
                                     <span></span> รับบางส่วน
                                   </span>
                                 )
                               }
                               return (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                                   <span></span> รอรับของ
                                 </span>
                               )
@@ -1770,7 +1770,7 @@ export default function PurchasingHub() {
                             {/* 3. จำนวนรายการ (จัดกึ่งกลาง บน-ล่าง ซ้าย-ขวา) */}
                             {isPrColVisible('items') && (
                               <td className="py-3 px-3 align-middle text-center whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
-                                <div className="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700/60">
+                                <div className="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 px-2.5 py-0.5 rounded-md border border-slate-200 dark:border-slate-700/60">
                                   <Package className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
                                   <span className="font-mono font-bold text-slate-600 dark:text-slate-100 tabular-nums">
                                     {r.purchase_requisition_items?.length || 0}
@@ -2086,7 +2086,7 @@ export default function PurchasingHub() {
                                       {grnItems.map((grn, idx) => (
                                         <span
                                           key={idx}
-                                          className="inline-flex items-center px-2 py-0.5 rounded-md bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 text-[11px] font-mono font-bold whitespace-nowrap shadow-2xs"
+                                          className="items-center text-sky-700 dark:text-sky-300 text-[11px] font-mono font-semibold whitespace-nowrap"
                                         >
                                           {grn}
                                         </span>
@@ -2096,7 +2096,7 @@ export default function PurchasingHub() {
                                       </span>
                                     </div>
                                   ) : (
-                                    <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 text-[11px] font-mono font-bold whitespace-nowrap">
+                                    <span className="inline-flex items-center text-sky-700 dark:text-sky-300 text-[11px] font-mono font-semibold whitespace-nowrap">
                                       {m.grn_no}
                                     </span>
                                   )}
@@ -2120,7 +2120,7 @@ export default function PurchasingHub() {
                                   </button>
                                 </td>
                                 <td className="py-3 px-3 text-center align-middle border-r border-slate-200/60 dark:border-slate-800/60">
-                                  <span className="font-mono font-black text-slate-900 dark:text-slate-100 bg-slate-100/90 dark:bg-slate-800 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700">
+                                  <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
                                     {Math.round(Number(m.quantity) || 0)}
                                   </span>
                                 </td>
@@ -2242,11 +2242,11 @@ export default function PurchasingHub() {
                                     </Link>
                                     <div className="mt-0.5">
                                       {isPartial ? (
-                                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-700">
+                                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-700">
                                           รับแล้วบางส่วน
                                         </span>
                                       ) : (
-                                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-700">
+                                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-700">
                                           รอรับเข้าสโตร์
                                         </span>
                                       )}
@@ -2323,7 +2323,7 @@ export default function PurchasingHub() {
                                               ข้อมูลโครงการและใบขอซื้อที่เกี่ยวข้อง ({r.po_no})
                                             </span>
                                             {r.pr?.pr_no && (
-                                              <span className="text-[10px] font-mono bg-sky-50 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-700 px-2 py-0.5 rounded-full">
+                                              <span className="text-[10px] font-mono text-sky-700 dark:text-sky-300">
                                                 อ้างอิง PR: {r.pr.pr_no}
                                               </span>
                                             )}
@@ -2748,7 +2748,7 @@ export default function PurchasingHub() {
                                   rowIdx % 2 === 0
                                     ? 'bg-white dark:bg-slate-900'
                                     : 'bg-slate-50/50 dark:bg-slate-800/40'
-                                } hover:bg-slate-50 dark:hover:bg-slate-800/70`}
+                                } hover:bg-slate-50 dark:hover:bg-slate-800/60`}
                               >
                                 <td className="py-3 px-3 text-center align-middle whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
                                   {isDirectPo ? (

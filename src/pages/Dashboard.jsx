@@ -1070,7 +1070,7 @@ export default function Dashboard() {
                   <ShoppingCart className="h-4 w-4 text-amber-600" />
                   <span>ฝ่ายจัดซื้อ (Purchasing)</span>
                 </span>
-                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
                   {purchasingStats.count} ใบสั่งซื้อ
                 </span>
               </div>
@@ -1098,7 +1098,7 @@ export default function Dashboard() {
                   <Boxes className="h-4 w-4 text-teal-600" />
                   <span>ฝ่ายคลังสินค้า (Store)</span>
                 </span>
-                <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-teal-800">
+                <span className="rounded-md bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-teal-800">
                   {storeStats.itemCount} รายการ
                 </span>
               </div>
@@ -1126,7 +1126,7 @@ export default function Dashboard() {
                   <Briefcase className="h-4 w-4 text-blue-600" />
                   <span>ฝ่ายโครงการ (Projects)</span>
                 </span>
-                <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">
+                <span className="rounded-md bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">
                   {projectStats.activeCount} กำลังดำเนินงาน
                 </span>
               </div>
@@ -1154,7 +1154,7 @@ export default function Dashboard() {
                   <BookOpen className="h-4 w-4 text-indigo-600" />
                   <span>ฝ่ายบัญชี (Accounting)</span>
                 </span>
-                <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-800">
+                <span className="rounded-md bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-800">
                   GL / ภ.พ.30
                 </span>
               </div>
@@ -1197,7 +1197,7 @@ export default function Dashboard() {
                   </div>
                 </div>
               </div>
-              <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800 border border-amber-200">
+              <span className="rounded-md bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-800 border border-amber-200">
                 {salesByProduct.length} รายการสินค้า
               </span>
             </div>
@@ -1255,7 +1255,7 @@ export default function Dashboard() {
                   </div>
                 </div>
               </div>
-              <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800 border border-emerald-200">
+              <span className="rounded-md bg-emerald-100 px-3 py-0.5 text-xs font-bold text-emerald-800 border border-emerald-200">
                 จัดเก็บได้ {collectionRate}%
               </span>
             </div>
@@ -1322,7 +1322,7 @@ export default function Dashboard() {
                   </div>
                 </div>
               </div>
-              <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900 border border-amber-200">
+              <span className="rounded-md bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900 border border-amber-200">
                 ลูกหนี้ค้าง {arInvoicesCount} บิล
               </span>
             </div>
@@ -1398,7 +1398,7 @@ export default function Dashboard() {
                   </div>
                 </div>
               </div>
-              <span className="rounded-full bg-rose-100 px-2.5 py-1 text-xs font-bold text-rose-900 border border-rose-200">
+              <span className="rounded-md bg-rose-100 px-2.5 py-0.5 text-xs font-bold text-rose-900 border border-rose-200">
                 เจ้าหนี้ค้าง {apCount} บิล
               </span>
             </div>
@@ -1479,7 +1479,7 @@ export default function Dashboard() {
                   </div>
                 </div>
               </div>
-              <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-800 border border-indigo-200">
+              <span className="rounded-md bg-indigo-50 px-2.5 py-0.5 text-xs font-bold text-indigo-800 border border-indigo-200">
                 จ่ายแล้ว {filteredExpenses.length + filteredApList.filter(a => Number(a.paid_amount || 0) > 0).length} รายการ
               </span>
             </div>
@@ -1753,8 +1753,8 @@ export default function Dashboard() {
             {productViewTab === 'products' ? (
               displayedSalesByProduct.length > 0 ? (
                 <table className="w-full text-left text-xs min-w-[720px]">
-                  <thead>
-                    <tr className="border-b border-steel-100 dark:border-slate-800 bg-steel-50/70 dark:bg-slate-800/60 text-steel-600 dark:text-slate-300 font-bold uppercase tracking-wider">
+                  <thead className="erp-thead">
+                    <tr>
                       <th className="py-3 px-3 w-14 text-center">อันดับ</th>
                       <th className="py-3 px-3.5">รายการสินค้า / บริการ</th>
                       <th className="py-3 px-3 text-right">จำนวน</th>
@@ -1765,7 +1765,7 @@ export default function Dashboard() {
                   </thead>
                   <tbody className="divide-y divide-steel-50 dark:divide-slate-800 bg-white dark:bg-slate-900">
                     {displayedSalesByProduct.map((p) => (
-                      <tr key={p.name} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                      <tr key={p.name} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
                         <td className="py-3 px-3 text-center">
                           <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-black ${p.rank === 1 ? 'bg-amber-100 text-amber-800 ring-1 ring-amber-300' :
                             p.rank === 2 ? 'bg-slate-200 text-steel-800' :
@@ -1819,8 +1819,8 @@ export default function Dashboard() {
               /* By Project */
               displayedSalesByProject.length > 0 ? (
                 <table className="w-full text-left text-xs min-w-[720px]">
-                  <thead>
-                    <tr className="border-b border-steel-100 dark:border-slate-800 bg-steel-50/70 dark:bg-slate-800/60 text-steel-600 dark:text-slate-300 font-bold uppercase tracking-wider">
+                  <thead className="erp-thead">
+                    <tr>
                       <th className="py-3 px-3 w-14 text-center">อันดับ</th>
                       <th className="py-3 px-3.5">ชื่อโครงการ / สัญญา</th>
                       <th className="py-3 px-3 text-center">รหัส</th>
@@ -1831,7 +1831,7 @@ export default function Dashboard() {
                   </thead>
                   <tbody className="divide-y divide-steel-50 dark:divide-slate-800 bg-white dark:bg-slate-900">
                     {displayedSalesByProject.map((p) => (
-                      <tr key={p.name} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                      <tr key={p.name} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
                         <td className="py-3 px-3 text-center">
                           <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-black ${p.rank === 1 ? 'bg-amber-100 text-amber-800 ring-1 ring-amber-300' : 'bg-steel-100 dark:bg-slate-800 text-steel-600 dark:text-slate-300'
                             }`}>
@@ -1916,7 +1916,7 @@ export default function Dashboard() {
                 <ArrowDownRight className="h-4 w-4 shrink-0" />
                 <span>รายได้ตามเอกสาร (Revenue)</span>
               </div>
-              <span className="rounded-full bg-emerald-100 dark:bg-emerald-900/60 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:text-emerald-300 shrink-0">
+              <span className="rounded-md bg-emerald-100 dark:bg-emerald-900/60 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:text-emerald-300 shrink-0">
                 {filteredInvoices.length} INV
               </span>
             </div>
@@ -1936,7 +1936,7 @@ export default function Dashboard() {
                 <Clock className="h-4 w-4 text-amber-700 dark:text-amber-400 shrink-0" />
                 <span>ยอดค้างรับ (Uncollected AR)</span>
               </div>
-              <span className="rounded-full bg-amber-100 dark:bg-amber-900/60 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-300 shrink-0">
+              <span className="rounded-md bg-amber-100 dark:bg-amber-900/60 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-300 shrink-0">
                 {arInvoicesCount} บิลรอเก็บ
               </span>
             </div>
@@ -1962,7 +1962,7 @@ export default function Dashboard() {
                 <ArrowUpRight className="h-4 w-4 shrink-0" />
                 <span>ค่าใช้จ่ายตามเอกสาร (Expenses)</span>
               </div>
-              <span className="rounded-full bg-rose-100 dark:bg-rose-900/60 px-2 py-0.5 text-[10px] font-bold text-rose-800 dark:text-rose-300 shrink-0">
+              <span className="rounded-md bg-rose-100 dark:bg-rose-900/60 px-2 py-0.5 text-[10px] font-bold text-rose-800 dark:text-rose-300 shrink-0">
                 {filteredExpenses.length} EXP
               </span>
             </div>
@@ -1980,7 +1980,7 @@ export default function Dashboard() {
                 <TrendingUp className="h-4 w-4 shrink-0" />
                 <span>ผลต่างสุทธิ (Net Margin)</span>
               </div>
-              <span className="rounded-full bg-indigo-100 dark:bg-indigo-900/60 px-2 py-0.5 text-[10px] font-bold text-indigo-800 dark:text-indigo-300 shrink-0">
+              <span className="rounded-md bg-indigo-100 dark:bg-indigo-900/60 px-2 py-0.5 text-[10px] font-bold text-indigo-800 dark:text-indigo-300 shrink-0">
                 {netMarginPct}%
               </span>
             </div>
@@ -2100,7 +2100,7 @@ export default function Dashboard() {
           </div>
 
           <div className="flex items-center gap-2.5 self-start sm:self-center shrink-0">
-            <span className="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-steel-700 dark:text-slate-300 border border-steel-200 dark:border-slate-700">
+            <span className="text-xs font-semibold px-3 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-steel-700 dark:text-slate-300 border border-steel-200 dark:border-slate-700">
               {recentDocuments.length} รายการ
             </span>
 
@@ -2269,7 +2269,7 @@ export default function Dashboard() {
                         {doc.statusText}
                       </span>
                       {doc.type === 'INV' && doc.remainingAmount > 0 && (
-                        <span className="rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-300 font-mono text-[11px] font-bold px-2 py-0.5">
+                        <span className="text-amber-900 dark:text-amber-300 font-mono text-[11px] font-semibold">
                           ค้างรับ {baht(doc.remainingAmount)} บ.
                         </span>
                       )}

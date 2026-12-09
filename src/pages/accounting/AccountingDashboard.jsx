@@ -9,6 +9,7 @@ import PaymentActionModal from '../../components/PaymentActionModal'
 import SourceItemsBreakdown from '../../components/accounting/SourceItemsBreakdown'
 import GeneralLedgerView from './GeneralLedgerView'
 import Modal from '../../components/common/Modal'
+import StatusBadge from '../../components/common/StatusBadge'
 
 export default function AccountingDashboard() {
   const [activeTab, setActiveTab] = useState('expenses') // 'expenses' | 'ap' | 'gl' | 'retention' | 'fleet'
@@ -106,36 +107,27 @@ export default function AccountingDashboard() {
   // Status badges
   const getBusinessStatusBadge = (status) => {
     switch (status) {
-      case 'รอดำเนินการ':
-        return <span className="bg-amber-100 text-amber-800 dark:bg-amber-500/15 text-[10px] px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap">รอดำเนินการ</span>
-      case 'อนุมัติแล้ว':
-        return <span className="bg-sky-100 text-sky-800 dark:bg-sky-500/15 text-[10px] px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap">อนุมัติแล้ว</span>
-      case 'จ่ายเงินแล้ว':
-        return <span className="bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 text-[10px] px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap">จ่ายเงินแล้ว</span>
-      case 'ยกเลิก':
-        return <span className="bg-rose-100 text-rose-800 dark:bg-rose-500/15 text-[10px] px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap">ยกเลิก</span>
-      default:
-        return <span className="bg-steel-100 text-steel-700 dark:bg-slate-800 dark:text-slate-300 text-[10px] px-2.5 py-0.5 rounded-full font-medium whitespace-nowrap">{status || 'ฉบับร่าง'}</span>
+      case 'รอดำเนินการ': return <StatusBadge status="warning" label="รอดำเนินการ" />
+      case 'อนุมัติแล้ว': return <StatusBadge status="waiting_approval" label="อนุมัติแล้ว" />
+      case 'จ่ายเงินแล้ว': return <StatusBadge status="paid" label="จ่ายเงินแล้ว" />
+      case 'ยกเลิก': return <StatusBadge status="cancelled" />
+      default: return <StatusBadge status="draft" label={status || 'ฉบับร่าง'} />
     }
   }
 
   const getAccountingStatusBadge = (accStatus) => {
     switch (accStatus) {
-      case 'อนุมัติแล้ว':
-        return <span className="inline-block whitespace-nowrap bg-emerald-50 text-emerald-700 border border-emerald-300 dark:bg-emerald-500/10 dark:border-emerald-500/30 text-[10px] px-2.5 py-0.5 rounded-full font-bold">บัญชี: บันทึก GL แล้ว</span>
-      case 'รอดำเนินการ':
-        return <span className="inline-block whitespace-nowrap bg-amber-50 text-amber-700 border border-amber-300 dark:bg-amber-500/10 dark:border-amber-500/30 text-[10px] px-2.5 py-0.5 rounded-full font-bold">บัญชี: รอดำเนินการ</span>
-      case 'ยกเลิก':
-        return <span className="inline-block whitespace-nowrap bg-rose-50 text-rose-700 border border-rose-300 dark:bg-rose-500/10 dark:border-rose-500/30 text-[10px] px-2.5 py-0.5 rounded-full font-bold">บัญชี: ยกเลิก</span>
-      default:
-        return <span className="inline-block whitespace-nowrap bg-steel-50 text-steel-600 border border-steel-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 text-[10px] px-2.5 py-0.5 rounded-full font-medium">บัญชี: รอดำเนินการ</span>
+      case 'อนุมัติแล้ว': return <StatusBadge variant="plain" status="success" label="บันทึก GL แล้ว" />
+      case 'ยกเลิก': return <StatusBadge variant="plain" status="cancelled" />
+      case 'รอดำเนินการ': return <StatusBadge variant="plain" status="warning" label="รอดำเนินการ" />
+      default: return <StatusBadge variant="plain" status="draft" label="รอดำเนินการ" />
     }
   }
 
   // Helper for AP due-date status badge
   const getDueBadge = (dueDateStr, remaining) => {
     if (Number(remaining) <= 0) {
-      return <span className="inline-block whitespace-nowrap bg-emerald-100 text-emerald-800 text-xs px-2.5 py-0.5 rounded-full font-medium">ชำระแล้ว</span>
+      return <span className="inline-block whitespace-nowrap bg-emerald-100 text-emerald-800 text-xs px-2.5 py-0.5 rounded-md font-medium">ชำระแล้ว</span>
     }
     const today = new Date()
     today.setHours(0, 0, 0, 0)
@@ -143,15 +135,15 @@ export default function AccountingDashboard() {
     const diffDays = Math.ceil((due - today) / (1000 * 60 * 60 * 24))
 
     if (diffDays < 0) {
-      return <span className="inline-block whitespace-nowrap bg-rose-100 text-rose-800 text-xs px-2.5 py-0.5 rounded-full font-bold">เกินกำหนด {Math.abs(diffDays)} วัน</span>
+      return <span className="inline-block whitespace-nowrap bg-rose-100 text-rose-800 text-xs px-2.5 py-0.5 rounded-md font-bold">เกินกำหนด {Math.abs(diffDays)} วัน</span>
     }
     if (diffDays <= 3) {
-      return <span className="inline-block whitespace-nowrap bg-rose-50 text-rose-700 border border-rose-300 text-xs px-2.5 py-0.5 rounded-full font-bold animate-pulse">ด่วน! ครบใน {diffDays} วัน</span>
+      return <span className="inline-block whitespace-nowrap bg-rose-50 text-rose-700 border border-rose-300 text-xs px-2.5 py-0.5 rounded-md font-bold animate-pulse">ด่วน! ครบใน {diffDays} วัน</span>
     }
     if (diffDays <= 7) {
-      return <span className="inline-block whitespace-nowrap bg-amber-100 text-amber-800 text-xs px-2.5 py-0.5 rounded-full font-medium">เตือน: อีก {diffDays} วัน</span>
+      return <span className="inline-block whitespace-nowrap bg-amber-100 text-amber-800 text-xs px-2.5 py-0.5 rounded-md font-medium">เตือน: อีก {diffDays} วัน</span>
     }
-    return <span className="inline-block whitespace-nowrap bg-sky-100 text-sky-800 text-xs px-2.5 py-0.5 rounded-full font-medium">ปกติ (เหลือ {diffDays} วัน)</span>
+    return <span className="inline-block whitespace-nowrap bg-sky-100 text-sky-800 text-xs px-2.5 py-0.5 rounded-md font-medium">ปกติ (เหลือ {diffDays} วัน)</span>
   }
 
   return (
@@ -312,7 +304,7 @@ export default function AccountingDashboard() {
                               </div>
                               <div className="mt-0.5">
                                 {exp.projects?.project_code ? (
-                                  <span className="inline-block whitespace-nowrap text-[10px] font-medium text-sky-700 bg-sky-50 border border-sky-200 dark:bg-sky-500/10 dark:border-sky-500/25 px-1.5 py-0.5 rounded">
+                                  <span className="inline-block whitespace-nowrap font-mono text-[11px] font-medium text-sky-700 dark:text-sky-300">
                                     {exp.projects.project_code}
                                   </span>
                                 ) : (
@@ -322,11 +314,11 @@ export default function AccountingDashboard() {
                             </td>
                             <td className="px-3 py-2.5 min-w-[180px] max-w-[260px]">
                               <div className="flex items-center gap-1.5">
-                                <span className="font-mono font-bold text-[10px] text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 dark:bg-amber-500/10 dark:border-amber-500/25 whitespace-nowrap">
+                                <span className="font-mono text-[11px] font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
                                   {exp.account_code || '5110-01'}
                                 </span>
                                 {exp.is_asset && (
-                                  <span className="text-[9px] bg-purple-100 text-purple-800 dark:bg-purple-500/15 px-1.5 py-0.5 rounded font-bold whitespace-nowrap">
+                                  <span className="text-[10px] font-medium text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-500/30 px-1.5 py-px rounded-md whitespace-nowrap">
                                     สินทรัพย์ถาวร
                                   </span>
                                 )}

@@ -256,7 +256,7 @@ export default function ChartOfAccountsPage() {
                                 </td>
                                 <td className="px-4 py-2.5 text-center whitespace-nowrap">
                                   {acc.is_system_default ? (
-                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-steel-100 text-steel-700 px-2.5 py-0.5 rounded-full">
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-steel-100 text-steel-700 px-2.5 py-0.5 rounded-md">
                                       <Lock className="h-3 w-3 text-steel-500" /> ค่าเริ่มต้นระบบ
                                     </span>
                                   ) : (
@@ -265,11 +265,11 @@ export default function ChartOfAccountsPage() {
                                 </td>
                                 <td className="px-4 py-2.5 text-center whitespace-nowrap">
                                   {acc.is_active ? (
-                                    <span className="bg-emerald-100 text-emerald-800 text-[10px] px-2.5 py-0.5 rounded-full font-bold">
+                                    <span className="bg-emerald-100 text-emerald-800 text-[10px] px-2.5 py-0.5 rounded-md font-bold">
                                       ใช้งานปกติ
                                     </span>
                                   ) : (
-                                    <span className="bg-steel-100 text-steel-500 text-[10px] px-2.5 py-0.5 rounded-full font-medium">
+                                    <span className="bg-steel-100 text-steel-500 text-[10px] px-2.5 py-0.5 rounded-md font-medium">
                                       ปิดการใช้งาน
                                     </span>
                                   )}

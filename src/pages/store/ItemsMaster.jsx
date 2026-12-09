@@ -1189,8 +1189,8 @@ export default function ItemsMaster() {
       {viewMode === 'table' ? (
         <div className="overflow-x-auto rounded-2xl border border-steel-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
           <table className="w-full text-xs sm:text-sm">
-            <thead>
-              <tr className="border-b border-steel-200 dark:border-slate-800 bg-steel-50/90 dark:bg-slate-800 text-left text-steel-600 dark:text-slate-200 text-xs font-bold uppercase tracking-wider">
+            <thead className="erp-thead">
+              <tr className="text-left">
                 <th className="py-3.5 pl-4 pr-3 whitespace-nowrap w-auto">รหัสพัสดุ</th>
                 <th className="py-3.5 px-2 text-center whitespace-nowrap w-12">รูปภาพ</th>
                 <th className="py-3.5 px-3 whitespace-nowrap min-w-[180px]">ชื่อวัสดุ / อุปกรณ์</th>
@@ -1261,7 +1261,7 @@ export default function ItemsMaster() {
 
                       {/* 4. หมวดหมู่ */}
                       <td className="py-3.5 px-3 whitespace-nowrap">
-                        <span className="inline-block whitespace-nowrap rounded-lg bg-steel-100 dark:bg-slate-800 px-2.5 py-1 text-xs font-semibold text-steel-700 dark:text-slate-200 border border-steel-200 dark:border-slate-700">
+                        <span className="inline-block whitespace-nowrap rounded-md bg-steel-100 dark:bg-slate-800 px-2.5 py-0.5 text-xs font-semibold text-steel-700 dark:text-slate-200 border border-steel-200 dark:border-slate-700">
                           {catObj?.name || it.item_categories?.name || '-'}
                         </span>
                       </td>
@@ -1417,7 +1417,7 @@ export default function ItemsMaster() {
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
-                    <span className="font-mono text-xs font-bold text-steel-900 dark:text-amber-400 bg-steel-100 dark:bg-slate-800 border border-steel-200 dark:border-slate-700 px-2 py-0.5 rounded">
+                    <span className="font-mono text-xs font-semibold text-steel-900 dark:text-amber-400">
                       {it.item_code}
                     </span>
                     <span className="rounded-md bg-steel-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-semibold text-steel-700 dark:text-slate-200 border border-steel-200 dark:border-slate-700">
@@ -1518,7 +1518,7 @@ export default function ItemsMaster() {
               </p>
             </div>
           </div>
-          <span className="text-xs font-semibold text-steel-600 dark:text-slate-300 bg-steel-100 dark:bg-slate-800 px-2.5 py-1 rounded-lg border border-steel-200 dark:border-slate-700">
+          <span className="text-xs font-semibold text-steel-600 dark:text-slate-300 bg-steel-100 dark:bg-slate-800 px-2.5 py-0.5 rounded-md border border-steel-200 dark:border-slate-700">
             ทั้งหมด {cats.length} หมวดหมู่
           </span>
         </div>
@@ -1584,7 +1584,7 @@ export default function ItemsMaster() {
                 <div className="flex-1 min-w-0 pr-2">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-bold text-steel-900 truncate">{c.name}</span>
-                    <span className="font-mono text-[10px] font-bold text-steel-600 bg-steel-100 px-2 py-0.5 rounded border border-steel-200">
+                    <span className="font-mono text-[10px] font-semibold text-steel-600">
                       {c.code_prefix || '-'}
                     </span>
                   </div>

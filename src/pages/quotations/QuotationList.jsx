@@ -424,7 +424,7 @@ export default function QuotationList() {
               <FileText className="h-4 w-4 text-slate-600 dark:text-slate-300" />
               <span>งานเสนอราคาทั้งหมด</span>
             </span>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
               ทุกสถานะ
             </span>
           </div>
@@ -460,7 +460,7 @@ export default function QuotationList() {
               <Clock className="h-4 w-4 text-amber-600 dark:text-amber-400" />
               <span>งานค้าง: ร่างเตรียมราคา</span>
             </span>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100/80 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300">
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300">
               ฉบับร่าง
             </span>
           </div>
@@ -496,7 +496,7 @@ export default function QuotationList() {
               <AlertCircle className="h-4 w-4 text-sky-600 dark:text-sky-400" />
               <span>งานค้าง: ส่งรอลูกค้าพิจารณา</span>
             </span>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100/80 dark:bg-sky-900/40 text-sky-800 dark:text-sky-300">
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-sky-100/80 dark:bg-sky-900/40 text-sky-800 dark:text-sky-300">
               รอลูกค้า
             </span>
           </div>
@@ -532,7 +532,7 @@ export default function QuotationList() {
               <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               <span>งานสำเร็จ: ลูกค้าอนุมัติแล้ว</span>
             </span>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300">
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300">
               อนุมัติแล้ว
             </span>
           </div>

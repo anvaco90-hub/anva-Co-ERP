@@ -89,17 +89,17 @@ export default function GeneralLedgerView() {
   const getCategoryBadge = (cat) => {
     switch (cat) {
       case 'Asset':
-        return <span className="bg-sky-100 text-sky-800 text-[10px] px-2 py-0.5 rounded-full font-bold">1 สินทรัพย์ (Asset)</span>
+        return <span className="bg-sky-100 text-sky-800 text-[10px] px-2 py-0.5 rounded-md font-bold">1 สินทรัพย์ (Asset)</span>
       case 'Liability':
-        return <span className="bg-rose-100 text-rose-800 text-[10px] px-2 py-0.5 rounded-full font-bold">2 หนี้สิน (Liability)</span>
+        return <span className="bg-rose-100 text-rose-800 text-[10px] px-2 py-0.5 rounded-md font-bold">2 หนี้สิน (Liability)</span>
       case 'Equity':
-        return <span className="bg-purple-100 text-purple-800 text-[10px] px-2 py-0.5 rounded-full font-bold">3 ส่วนของเจ้าของ (Equity)</span>
+        return <span className="bg-purple-100 text-purple-800 text-[10px] px-2 py-0.5 rounded-md font-bold">3 ส่วนของเจ้าของ (Equity)</span>
       case 'Revenue':
-        return <span className="bg-emerald-100 text-emerald-800 text-[10px] px-2 py-0.5 rounded-full font-bold">4 รายได้ (Revenue)</span>
+        return <span className="bg-emerald-100 text-emerald-800 text-[10px] px-2 py-0.5 rounded-md font-bold">4 รายได้ (Revenue)</span>
       case 'Expense':
-        return <span className="bg-amber-100 text-amber-800 text-[10px] px-2 py-0.5 rounded-full font-bold">5 ค่าใช้จ่าย (Expense)</span>
+        return <span className="bg-amber-100 text-amber-800 text-[10px] px-2 py-0.5 rounded-md font-bold">5 ค่าใช้จ่าย (Expense)</span>
       default:
-        return <span className="bg-steel-100 text-steel-700 text-[10px] px-2 py-0.5 rounded-full font-medium">{cat}</span>
+        return <span className="bg-steel-100 text-steel-700 text-[10px] px-2 py-0.5 rounded-md font-medium">{cat}</span>
     }
   }
 
@@ -213,7 +213,7 @@ export default function GeneralLedgerView() {
                             </td>
                             <td className="px-3 py-2.5 font-mono whitespace-nowrap">{entry.entry_date}</td>
                             <td className="px-3 py-2.5 text-center whitespace-nowrap">
-                              <span className="inline-block whitespace-nowrap px-2 py-0.5 rounded font-mono font-bold bg-slate-100 text-slate-700 text-[10px]">
+                              <span className="whitespace-nowrap font-mono font-semibold text-slate-700 text-[10px]">
                                 {entry.reference_type}
                               </span>
                             </td>
@@ -231,11 +231,11 @@ export default function GeneralLedgerView() {
                             </td>
                             <td className="px-3 py-2.5 text-center whitespace-nowrap">
                               {entry.accounting_status === 'อนุมัติแล้ว' ? (
-                                <span className="inline-block whitespace-nowrap bg-emerald-100 text-emerald-800 text-[10px] px-2.5 py-0.5 rounded-full font-bold">
+                                <span className="inline-block whitespace-nowrap bg-emerald-100 text-emerald-800 text-[10px] px-2.5 py-0.5 rounded-md font-bold">
                                   บันทึกแล้ว
                                 </span>
                               ) : (
-                                <span className="inline-block whitespace-nowrap bg-amber-100 text-amber-800 text-[10px] px-2.5 py-0.5 rounded-full font-bold">
+                                <span className="inline-block whitespace-nowrap bg-amber-100 text-amber-800 text-[10px] px-2.5 py-0.5 rounded-md font-bold">
                                   รอดำเนินการ
                                 </span>
                               )}
@@ -280,8 +280,8 @@ export default function GeneralLedgerView() {
                                     </span>
                                   </div>
                                   <table className="w-full text-left text-xs">
-                                    <thead>
-                                      <tr className="text-steel-500 border-b border-steel-100 text-[10px]">
+                                    <thead className="erp-thead">
+                                      <tr>
                                         <th className="py-1">รหัสบัญชี</th>
                                         <th className="py-1">ชื่อบัญชี</th>
                                         <th className="py-1">คำอธิบาย</th>
@@ -291,7 +291,7 @@ export default function GeneralLedgerView() {
                                     </thead>
                                     <tbody className="divide-y divide-steel-50">
                                       {lines.map((line) => (
-                                        <tr key={line.id} className="hover:bg-steel-50/50">
+                                        <tr key={line.id} className="hover:bg-slate-50">
                                           <td className="py-1 font-mono font-bold text-sky-800">
                                             {line.chart_of_accounts?.account_code}
                                           </td>

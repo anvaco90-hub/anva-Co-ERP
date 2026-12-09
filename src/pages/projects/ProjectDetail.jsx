@@ -583,7 +583,7 @@ export default function ProjectDetail() {
                 ← กลับหน้ารายการโครงการ
               </Link>
               <span className="text-slate-300 dark:text-slate-700">•</span>
-              <span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 rounded-lg border border-slate-200 dark:border-slate-700">
+              <span className="font-mono text-xs font-semibold text-slate-700 dark:text-slate-300">
                 {project.project_code}
               </span>
               {isSimulation && (
@@ -983,7 +983,7 @@ export default function ProjectDetail() {
                       <span className="font-bold text-xs text-steel-900 dark:text-slate-100 line-clamp-1" title={cat.name}>
                         {idx + 1}. {cat.name}
                       </span>
-                      <span className="rounded-full bg-steel-200 dark:bg-slate-700 px-2 py-0.5 text-[10px] font-bold text-steel-700 dark:text-slate-200 shrink-0">
+                      <span className="rounded-md bg-steel-200 dark:bg-slate-700 px-2 py-0.5 text-[10px] font-bold text-steel-700 dark:text-slate-200 shrink-0">
                         {cat.itemsCount} รายการ
                       </span>
                     </div>
@@ -1057,8 +1057,8 @@ export default function ProjectDetail() {
         ) : (
           <div className="mt-5 overflow-x-auto rounded-xl border border-steel-200 dark:border-slate-800">
               <table className="table-auto w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-steel-200 dark:border-slate-800 bg-steel-50 dark:bg-slate-800 text-steel-600 dark:text-slate-300 font-bold uppercase tracking-wider">
+                <thead className="erp-thead">
+                  <tr>
                     <th className="py-3 px-3 whitespace-nowrap">หมวดงบประมาณ</th>
                     <th className="py-3 px-2 text-center whitespace-nowrap">รหัส</th>
                     <th className="py-3 px-3 min-w-[180px]">รายการอุปกรณ์ / บริการ</th>
@@ -1158,7 +1158,7 @@ export default function ProjectDetail() {
                         </td>
                         <td className="py-2.5 px-2 text-center">
                           {item.po_ref && item.po_ref !== "-" ? (
-                            <span className="rounded bg-amber-50 dark:bg-amber-950/60 px-1.5 py-0.5 text-[10px] font-mono font-bold text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                            <span className="text-[10px] font-mono font-semibold text-amber-800 dark:text-amber-300">
                               {item.po_ref}
                             </span>
                           ) : (
@@ -1295,7 +1295,7 @@ export default function ProjectDetail() {
                       <div className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100 tabular-nums">
                         {baht(qt.grand_total > 0 ? qt.grand_total : qt.total_amount)} บ.
                       </div>
-                      <span className="inline-block rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[9px] font-bold text-slate-700 dark:text-slate-300">
+                      <span className="inline-block rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[9px] font-bold text-slate-700 dark:text-slate-300">
                         {qt.status}
                       </span>
                     </div>
@@ -1417,7 +1417,7 @@ export default function ProjectDetail() {
                       </div>
                       <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 truncate max-w-xs">{pr.notes || "ใบขอซื้อวัสดุโครงการ"}</div>
                     </div>
-                    <span className="inline-block rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[9px] font-bold text-slate-700 dark:text-slate-300">
+                    <span className="inline-block rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[9px] font-bold text-slate-700 dark:text-slate-300">
                       {pr.status}
                     </span>
                   </Link>
@@ -1473,7 +1473,7 @@ export default function ProjectDetail() {
                     </div>
                     <div className="text-right shrink-0">
                       <div className="font-mono font-bold text-xs text-indigo-900 dark:text-indigo-300 tabular-nums">{baht(exp.total_amount)} บ.</div>
-                      <span className="inline-block rounded-full px-2 py-0.5 text-[9px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                      <span className="inline-block rounded-md px-2 py-0.5 text-[9px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                         {exp.status || "จ่ายเงินแล้ว"}
                       </span>
                     </div>

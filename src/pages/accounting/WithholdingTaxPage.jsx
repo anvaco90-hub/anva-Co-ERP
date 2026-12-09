@@ -445,7 +445,7 @@ export default function WithholdingTaxPage() {
               paginatedRecords.map((row) => {
                 const formShort = PND_FORMS.find((f) => f.id === row.tax_type)?.short || 'ภ.ง.ด.53'
                 return (
-                  <tr key={row.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
+                  <tr key={row.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
                     <td className="py-3 px-3 text-center">
                       <input
                         type="checkbox"

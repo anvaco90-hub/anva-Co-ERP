@@ -996,8 +996,8 @@ export default function StockList() {
         /* -------------------------------------------------------------------- */
         <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
             <table className="table-auto w-full text-xs sm:text-sm border-collapse">
-              <thead>
-                <tr className="border-b-2 border-slate-300 dark:border-slate-700 bg-slate-100/90 dark:bg-slate-800 text-left text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider">
+              <thead className="erp-thead">
+                <tr className="text-left">
                   <th className="py-3.5 pl-4 pr-3 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">รหัสพัสดุ</th>
                   <th className="py-3.5 px-3 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">รูปภาพ</th>
                   <th className="py-3.5 px-3.5 min-w-[200px] border-r border-slate-200/70 dark:border-slate-700/60">ชื่อวัสดุ / อุปกรณ์</th>
@@ -1460,7 +1460,7 @@ export default function StockList() {
 
                     <div className="space-y-1.5 text-center sm:text-left flex-1">
                       <div className="flex items-center justify-center sm:justify-start gap-2">
-                        <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-mono font-bold text-slate-900 dark:text-amber-400 border border-slate-200 dark:border-slate-700">
+                        <span className="text-xs font-mono font-semibold text-slate-900 dark:text-amber-400">
                           {selectedDetailItem.item_code}
                         </span>
                         <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:text-slate-200 border border-slate-200 dark:border-slate-700">

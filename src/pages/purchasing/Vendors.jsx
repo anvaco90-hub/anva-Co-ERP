@@ -257,7 +257,7 @@ export default function Vendors() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/50 px-2 py-0.5 rounded-md border border-sky-200 dark:border-sky-800">
+                      <span className="font-mono text-xs font-semibold text-sky-700 dark:text-sky-300">
                         {v.vendor_code}
                       </span>
                       <span className="font-bold text-slate-900 dark:text-white text-base">{v.vendor_name}</span>

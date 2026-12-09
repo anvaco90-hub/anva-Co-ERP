@@ -329,7 +329,7 @@ export default function JobCostReportPage() {
                 </tr>
               ) : (
                 projectRows.map((r) => (
-                  <tr key={r.project_id} className="hover:bg-slate-50/70">
+                  <tr key={r.project_id} className="hover:bg-slate-50">
                     <td className="py-3 px-4">
                       <Link
                         to={`/projects/${r.project_id}`}
@@ -388,7 +388,7 @@ export default function JobCostReportPage() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {monthlyTrend.map((m) => (
-                <tr key={m.month} className="hover:bg-slate-50/70">
+                <tr key={m.month} className="hover:bg-slate-50">
                   <td className="py-2.5 px-4 font-semibold text-slate-800">{THAI_MONTHS_FULL[m.month - 1]}</td>
                   <td className="py-2.5 px-3 text-right tabular-nums font-semibold text-emerald-700">{baht(m.revenue)}</td>
                   <td className="py-2.5 px-3 text-right tabular-nums">{baht(m.poCost)}</td>

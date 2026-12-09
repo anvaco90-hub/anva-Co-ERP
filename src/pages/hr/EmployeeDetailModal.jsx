@@ -743,7 +743,7 @@ export default function EmployeeDetailModal({
                             {formatThaiDate(h.effective_date || String(h.created_at || '').slice(0, 10))}
                           </span>
                           {Number(h.old_salary) !== Number(h.new_salary) && (
-                            <span className="rounded bg-emerald-50 border border-emerald-200 px-2 py-0.5 font-mono font-semibold text-emerald-800">
+                            <span className="font-mono font-semibold text-emerald-800">
                               เงินเดือน: {baht(h.old_salary)} → {baht(h.new_salary)} บ.
                             </span>
                           )}

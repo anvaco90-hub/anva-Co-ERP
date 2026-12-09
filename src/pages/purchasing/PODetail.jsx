@@ -473,7 +473,7 @@ export default function PODetail() {
                   <StatusBadge status={po.status} />
 
                   {po.status !== 'cancelled' && isFullyReceived && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-medium rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-medium rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap">
                       <CheckCircle2 className="h-3 w-3" />
                       <span>รับของครบ 100%</span>
                     </span>
@@ -805,7 +805,7 @@ export default function PODetail() {
                     </span>
                     <span className="font-bold text-xs text-slate-800 dark:text-slate-200">หน้างาน / โครงการ</span>
                   </div>
-                  <span className="text-[10px] font-bold text-sky-800 dark:text-sky-300 bg-sky-50 dark:bg-sky-950 px-2 py-0.5 rounded-full border border-sky-200 dark:border-sky-800">
+                  <span className="text-[10px] font-bold text-sky-800 dark:text-sky-300 bg-sky-50 dark:bg-sky-950 px-2 py-0.5 rounded-md border border-sky-200 dark:border-sky-800">
                     SITE
                   </span>
                 </div>
@@ -837,13 +837,13 @@ export default function PODetail() {
                     </span>
                     <span className="font-bold text-xs text-slate-800 dark:text-slate-200">การเงิน & ภาษี</span>
                   </div>
-                  <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
+                  <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950 px-2 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-800">
                     FINANCE
                   </span>
                 </div>
                 <div>
                   <div className="text-[11px] text-slate-400">ใบกำกับภาษีผู้ขาย:</div>
-                  <div className="font-mono font-bold text-xs text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950 px-2 py-0.5 rounded inline-block mt-0.5 border border-emerald-200 dark:border-emerald-800">
+                  <div className="font-mono font-semibold text-xs text-emerald-800 dark:text-emerald-300 mt-0.5">
                     {po.vendor_tax_invoice_no || 'ยังไม่ระบุ'}
                   </div>
                 </div>
@@ -868,7 +868,7 @@ export default function PODetail() {
                     </span>
                     <span className="font-bold text-xs text-slate-800 dark:text-slate-200">กำหนดส่ง & รับของ</span>
                   </div>
-                  <span className="text-[10px] font-bold text-purple-800 dark:text-purple-300 bg-purple-50 dark:bg-purple-950 px-2 py-0.5 rounded-full border border-purple-200 dark:border-purple-800">
+                  <span className="text-[10px] font-bold text-purple-800 dark:text-purple-300 bg-purple-50 dark:bg-purple-950 px-2 py-0.5 rounded-md border border-purple-200 dark:border-purple-800">
                     LOGISTICS
                   </span>
                 </div>
@@ -907,7 +907,7 @@ export default function PODetail() {
                         เอกสารใบเสนอราคาจากผู้ขาย (Vendor Quotation)
                       </h3>
                       {po.quotation_no && (
-                        <span className="font-mono text-xs font-bold text-sky-800 dark:text-sky-300 bg-sky-100 dark:bg-sky-950 px-2 py-0.5 rounded-md border border-sky-300 dark:border-sky-800">
+                        <span className="font-mono text-xs font-semibold text-sky-800 dark:text-sky-300">
                           {po.quotation_no}
                         </span>
                       )}
@@ -1154,8 +1154,8 @@ export default function PODetail() {
               {itemsLayout === 'table' && (
                 <div className="overflow-x-auto rounded-2xl border border-slate-200">
                   <table className="w-full text-xs sm:text-sm">
-                    <thead>
-                      <tr className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200 text-left">
+                    <thead className="erp-thead">
+                      <tr className="text-left">
                         <th className="py-3 px-3 text-center w-12">#</th>
                         <th className="py-3 px-3">รายการวัสดุ / พัสดุ</th>
                         <th className="py-3 px-3 text-right">จำนวนสั่ง</th>
@@ -1406,7 +1406,7 @@ export default function PODetail() {
                           <span className="text-slate-600">วันที่รับเข้าสโตร์: <b>{g.received_date}</b></span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-lg text-xs font-bold border border-emerald-300">
+                          <span className="text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-md text-xs font-bold border border-emerald-300">
                             ลงบัญชีสมุดรายวันแล้ว
                           </span>
                           <Link to="/store?tab=receipts" className="text-sky-700 hover:underline font-semibold">

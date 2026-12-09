@@ -36,7 +36,7 @@ export default function SearchableProjectSelect({
           <div className="flex items-center gap-2 min-w-0 pr-2">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
             <div className="min-w-0">
-              <span className="font-mono text-xs font-black text-emerald-950 dark:text-emerald-200 bg-emerald-100 dark:bg-emerald-900/80 px-1.5 py-0.5 rounded border border-emerald-300 dark:border-emerald-700 mr-1.5">
+              <span className="font-mono text-xs font-semibold text-emerald-950 dark:text-emerald-200 mr-1.5">
                 {selectedProject.project_code}
               </span>
               <span className="text-xs sm:text-sm font-bold text-steel-900 dark:text-slate-100 truncate">

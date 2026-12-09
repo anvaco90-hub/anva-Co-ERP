@@ -327,7 +327,7 @@ export default function PaymentPreparationPage() {
                   <td className="py-3 px-3">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-semibold text-slate-800 dark:text-slate-100">{doc.recipient_name}</span>
-                      <span className="rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2 py-0.5 text-[10px] font-semibold">
+                      <span className="rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2 py-0.5 text-[10px] font-semibold">
                         {doc.mode === 'direct_payment'
                           ? 'จ่ายตรงไม่มี VAT'
                           : doc.batch_scope === 'multi_vendor'

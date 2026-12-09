@@ -183,7 +183,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
               }`}
             >
               <span>ประวัติใบเสนอราคา (Quotations)</span>
-              <span className="rounded-full bg-sky-100 text-sky-800 px-1.5 py-0.2 text-[10px]">{quotations.length}</span>
+              <span className="rounded-md bg-sky-100 text-sky-800 px-1.5 py-0.2 text-[10px]">{quotations.length}</span>
             </button>
             <button
               type="button"
@@ -195,7 +195,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
               }`}
             >
               <span>ประวัติใบสั่งซื้อ (Purchase Orders)</span>
-              <span className="rounded-full bg-emerald-100 text-emerald-800 px-1.5 py-0.2 text-[10px]">{pos.length}</span>
+              <span className="rounded-md bg-emerald-100 text-emerald-800 px-1.5 py-0.2 text-[10px]">{pos.length}</span>
             </button>
           </div>
 
@@ -357,7 +357,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
                         {quotations.map((q) => {
                           const approval = getCustomerApprovalDisplay(q)
                           return (
-                          <tr key={q.id} className="hover:bg-steel-50/70">
+                          <tr key={q.id} className="hover:bg-slate-50">
                             <td className="py-2.5 px-3 font-bold text-sky-700 font-mono">
                               <Link to={`/quotations/${q.id}`} className="hover:underline">
                                 {q.quotation_no}
@@ -438,7 +438,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
                       </thead>
                       <tbody className="divide-y divide-steel-100 bg-white">
                         {pos.map((p) => (
-                          <tr key={p.id} className="hover:bg-steel-50/70">
+                          <tr key={p.id} className="hover:bg-slate-50">
                             <td className="py-2.5 px-3 font-bold text-emerald-700 font-mono">
                               <Link to={`/purchasing/po/${p.id}`} className="hover:underline">
                                 {p.po_no}

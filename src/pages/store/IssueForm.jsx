@@ -318,7 +318,7 @@ export default function IssueForm() {
                 </div>
                 <div className="space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                      <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-mono font-bold px-2.5 py-0.5 text-[10px] uppercase tracking-wider">
+                      <span className="text-emerald-700 dark:text-emerald-300 font-mono font-semibold text-[10px] uppercase tracking-wider">
                         STOCK ISSUE
                       </span>
                         <span className="text-xs text-slate-500 dark:text-slate-400">

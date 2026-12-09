@@ -619,12 +619,12 @@ export default function PRForm() {
                 <FileText className="h-4 w-4 text-sky-700 dark:text-sky-400" />
                 <span>ซิงค์ข้อมูลจากใบเสนอราคาขาย: <b className="font-mono text-sky-800 dark:text-sky-300">{quotationSync.quotation_no}</b></span>
                 {quotationSync.shortfallOnly && (
-                  <span className="rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 px-2.5 py-0.5 text-[10px] font-black text-amber-900 dark:text-amber-300">
+                  <span className="rounded-md bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 px-2.5 py-0.5 text-[10px] font-black text-amber-900 dark:text-amber-300">
                     เปิด PR เฉพาะส่วนที่ขาด ({quotationSync.shortfallCount} รายการ)
                   </span>
                 )}
                 {quotationSync.isApproved === false && (
-                  <span className="rounded-full bg-rose-100 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 px-2.5 py-0.5 text-[10px] font-black text-rose-900 dark:text-rose-300">
+                  <span className="rounded-md bg-rose-100 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 px-2.5 py-0.5 text-[10px] font-black text-rose-900 dark:text-rose-300">
                     คำเตือน: ใบเสนอราคานี้ยังไม่มีบันทึกการอนุมัติจากลูกค้า
                   </span>
                 )}

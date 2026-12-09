@@ -169,7 +169,7 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
                   </>
                 )}
                 {Number(it.sellingPriceRef || 0) > 0 && (
-                  <span className="rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-700 dark:text-slate-300">
+                  <span className="font-mono text-[10px] font-semibold text-slate-700 dark:text-slate-300">
                     ราคาขายใน QT (ก่อน VAT): ฿{baht(it.sellingPriceRef)}
                   </span>
                 )}

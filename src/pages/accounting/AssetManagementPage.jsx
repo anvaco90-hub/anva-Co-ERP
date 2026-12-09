@@ -865,7 +865,7 @@ export default function AssetManagementPage() {
                   paginatedAssets.map((a) => {
                     const nbvCalc = computePeriodDepreciation(a, a.start_use_date || a.purchase_date || today, today)
                     return (
-                      <tr key={a.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
+                      <tr key={a.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
                         <td className="py-2.5 px-3 text-center">
                           {a.image_url ? (
                             <img src={a.image_url} alt={a.asset_name} className="h-8 w-8 rounded-lg object-cover mx-auto border border-slate-200" />
@@ -1054,7 +1054,7 @@ export default function AssetManagementPage() {
                       <ChevronRight className="h-4 w-4" />
                     </button>
                     {isPeriodLocked && (
-                      <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-800 px-2.5 py-0.5 text-[11px] font-semibold">
+                      <span className="ml-2 inline-flex items-center gap-1 rounded-md bg-amber-100 text-amber-800 px-2.5 py-0.5 text-[11px] font-semibold">
                         <Lock className="h-3 w-3" /> ลงบัญชีแล้ว
                       </span>
                     )}
@@ -1248,8 +1248,8 @@ export default function AssetManagementPage() {
           </div>
           <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
             <table className="w-full min-w-[780px] text-left text-xs border-collapse">
-              <thead>
-                <tr className="bg-[#00AEEF] text-white text-xs font-semibold">
+              <thead className="erp-thead">
+                <tr>
                   <th className="py-2.5 px-4">ชื่อหมวดหมู่</th>
                   <th className="py-2.5 px-3">บัญชีสินทรัพย์</th>
                   <th className="py-2.5 px-3">บัญชีที่ลงค่าเสื่อมราคา</th>
@@ -1263,7 +1263,7 @@ export default function AssetManagementPage() {
                   const deprAcc = ASSET_COA_OPTIONS.find((c) => c.code === cat.depreciation_account_code)?.name || cat.depreciation_account_code
                   const accumAcc = ASSET_COA_OPTIONS.find((c) => c.code === cat.accum_depr_account_code)?.name || cat.accum_depr_account_code
                   return (
-                    <tr key={cat.id || cat.name} className="hover:bg-slate-50/70">
+                    <tr key={cat.id || cat.name} className="hover:bg-slate-50">
                       <td className="py-3 px-4">
                         <div className="font-semibold text-slate-800 dark:text-slate-100">{cat.name}</div>
                         <div className="text-[11px] text-slate-400">
@@ -1340,7 +1340,7 @@ export default function AssetManagementPage() {
                 <div>
                   <h3 className="font-bold text-slate-900 text-base">{assetName || 'สินทรัพย์ใหม่'}</h3>
                   <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
-                    <span className="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 font-semibold">ใช้งานอยู่</span>
+                    <span className="rounded-md bg-emerald-100 text-emerald-800 px-2 py-0.5 font-semibold">ใช้งานอยู่</span>
                     <span>ระยะเวลาที่ใช้งาน: <strong>{calcMonthsUsed(startUseDate, today)} เดือน</strong></span>
                   </div>
                 </div>

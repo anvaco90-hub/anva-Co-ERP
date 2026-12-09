@@ -1038,7 +1038,7 @@ export default function BOQForm() {
               <h2 className="font-bold text-sm text-amber-900 dark:text-amber-200 flex items-center gap-2 flex-wrap">
                 <Wrench className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                 <span>3. หมวดหมู่ค่าแรงและบริการติดตั้ง (Labor &amp; Installation Category)</span>
-                <span className="rounded-md bg-amber-200/80 dark:bg-amber-900/70 px-2 py-0.5 text-[10px] font-mono font-bold text-amber-950 dark:text-amber-200">
+                <span className="text-[10px] font-mono font-semibold text-amber-950 dark:text-amber-200">
                   สูตร: ({Number(systemSizeKwp) || 0} kWp × 1,000) × {Number(laborItems[0]?.labor_unit_cost) || LABOR_RATE_PER_WATT} = {baht(laborCalculations[0]?.totalLab ?? calculateKwLaborCost(systemSizeKwp))} บ.
                 </span>
               </h2>

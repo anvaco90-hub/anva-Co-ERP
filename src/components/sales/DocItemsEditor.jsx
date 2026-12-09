@@ -64,7 +64,7 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
                     <td className="py-2 px-2">
                       <div className="font-semibold text-slate-900 dark:text-slate-100 flex flex-wrap items-center gap-1.5">
                         {it.item_code && (
-                          <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                          <span className="font-mono text-[10px] font-semibold text-slate-600 dark:text-slate-300">
                             {it.item_code}
                           </span>
                         )}
@@ -82,7 +82,7 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
                     <td className="py-2 px-2 space-y-1">
                       <div className="flex items-center gap-1.5">
                         {it.item_code && (
-                          <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
+                          <span className="font-mono text-[10px] font-semibold text-slate-600 dark:text-slate-300 shrink-0">
                             {it.item_code}
                           </span>
                         )}

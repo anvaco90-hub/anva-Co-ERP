@@ -612,17 +612,17 @@ export default function ArAgingPage() {
                           </span>
                         )}
                         {row.hasCn && (
-                          <span className="inline-block text-[9px] bg-rose-50 text-rose-700 border border-rose-200 px-1.5 py-0.2 rounded-full font-bold">
+                          <span className="inline-block text-[9px] bg-rose-50 text-rose-700 border border-rose-200 px-1.5 py-0.2 rounded-md font-bold">
                             ออก CN แล้ว{row.cnNo ? ` (${row.cnNo})` : ''}
                           </span>
                         )}
                         {row.status === 'เก็บเงินแล้ว' && (
-                          <span className="inline-block text-[9px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.2 rounded-full font-bold">
+                          <span className="inline-block text-[9px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.2 rounded-md font-bold">
                             เก็บเงินแล้ว
                           </span>
                         )}
                         {row.status === 'ยกเลิก' && (
-                          <span className="inline-block text-[9px] bg-slate-100 text-slate-600 border border-slate-200 px-1.5 py-0.2 rounded-full font-bold">
+                          <span className="inline-block text-[9px] bg-slate-100 text-slate-600 border border-slate-200 px-1.5 py-0.2 rounded-md font-bold">
                             ยกเลิก
                           </span>
                         )}
@@ -1377,7 +1377,7 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
                   <Receipt className="w-3.5 h-3.5" />
                   <span>รายละเอียดใบลดหนี้ (Credit Note)</span>
                 </h4>
-                <span className="rounded-full bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-200 px-2.5 py-0.5 text-[11px] font-bold">
+                <span className="rounded-md bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-200 px-2.5 py-0.5 text-[11px] font-bold">
                   {row.cnNo || 'CN-RECORDED'}
                 </span>
               </div>

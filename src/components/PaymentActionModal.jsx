@@ -950,7 +950,7 @@ function PaymentActionModalInner({
                         const priceNum = Number(it.unit_price ?? it.price ?? 0)
                         const totalLine = Number(it.total_amount) || (qtyNum * priceNum)
                         return (
-                          <tr key={it.id || idx} className="hover:bg-sky-50/30 dark:hover:bg-slate-800/40 transition">
+                          <tr key={it.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
                             <td className="py-2 px-3 text-slate-400 font-mono text-[11px]">{idx + 1}</td>
                             <td className="py-2 px-2 font-bold text-slate-900 dark:text-slate-100">
                               <div>{it.item_name}</div>
@@ -996,7 +996,7 @@ function PaymentActionModalInner({
                   รูปแบบการจ่ายเงิน (Payment Stage) *
                 </label>
                 {remainingAfter > 0.05 && numericPay > 0 && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-950">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-200/80 text-amber-950">
                     แบ่งจ่าย · จะเหลือค้าง {baht(remainingAfter)} บ.
                   </span>
                 )}
@@ -1173,7 +1173,7 @@ function PaymentActionModalInner({
                       <DollarSign className="h-4 w-4 text-sky-700" />
                       <span>สรุปยอดชำระ & วงเงินทางบัญชี</span>
                     </div>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 font-bold border border-sky-300">
+                    <span className="text-[10px] px-2 py-0.5 rounded-md bg-sky-100 text-sky-800 font-bold border border-sky-300">
                       {remainingAfter <= 0.05 ? 'จ่ายเต็มจำนวน / ปิดยอด' : 'แบ่งจ่ายตามงวด'}
                     </span>
                   </div>

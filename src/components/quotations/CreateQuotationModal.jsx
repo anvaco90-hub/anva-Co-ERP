@@ -142,7 +142,7 @@ export default function CreateQuotationModal({ isOpen, onClose }) {
                   <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-sky-600 text-white shadow-xs">
                     <Package className="h-5 w-5" />
                   </span>
-                  <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-900/70 text-sky-800 dark:text-sky-200 border border-sky-200 dark:border-sky-700">
+                  <span className="font-mono text-[10px] font-semibold text-sky-800 dark:text-sky-200">
                     QT-S-...
                   </span>
                 </div>
@@ -174,7 +174,7 @@ export default function CreateQuotationModal({ isOpen, onClose }) {
                   <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500 text-slate-950 shadow-xs">
                     <FileSpreadsheet className="h-5 w-5" />
                   </span>
-                  <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/70 text-amber-900 dark:text-amber-200 border border-amber-200 dark:border-amber-700">
+                  <span className="font-mono text-[10px] font-semibold text-amber-900 dark:text-amber-200">
                     QT-P-...
                   </span>
                 </div>

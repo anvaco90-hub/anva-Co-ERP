@@ -388,7 +388,7 @@ export default function TaxReportsPage() {
             <span className="text-[11px] text-sky-700 font-medium block">ภาษีขายเดือนนี้ (Output VAT)</span>
             <span className="text-lg font-bold text-sky-900 font-sans tabular-nums">{formatBaht(totalOutputVat)}</span>
           </div>
-          <span className="text-xs bg-sky-200/70 text-sky-800 px-2.5 py-0.5 rounded-full font-semibold">
+          <span className="text-xs bg-sky-200/70 text-sky-800 px-2.5 py-0.5 rounded-md font-semibold">
             {outputVatRows.length} ใบกำกับ
           </span>
         </div>
@@ -398,7 +398,7 @@ export default function TaxReportsPage() {
             <span className="text-[11px] text-emerald-700 font-medium block">ภาษีซื้อเดือนนี้ (Input VAT)</span>
             <span className="text-lg font-bold text-emerald-900 font-sans tabular-nums">{formatBaht(totalInputVat)}</span>
           </div>
-          <span className="text-xs bg-emerald-200/70 text-emerald-800 px-2.5 py-0.5 rounded-full font-semibold">
+          <span className="text-xs bg-emerald-200/70 text-emerald-800 px-2.5 py-0.5 rounded-md font-semibold">
             {inputVatRows.length} ใบกำกับ
           </span>
         </div>
@@ -928,7 +928,7 @@ export default function TaxReportsPage() {
                         )}
                       </td>
                       <td className="px-3 py-2.5">
-                        <span className="inline-block rounded-full bg-slate-100 text-slate-700 px-2 py-0.5 text-[10px] font-medium mb-0.5">
+                        <span className="inline-block rounded-md bg-slate-100 text-slate-700 px-2 py-0.5 text-[10px] font-medium mb-0.5">
                           {cn.refund_method === 'cash'
                             ? 'คืนเงินสด'
                             : cn.refund_method === 'bank'

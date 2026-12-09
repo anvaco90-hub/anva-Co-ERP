@@ -282,7 +282,7 @@ export default function SourceItemsBreakdown({
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {items.map((it, idx) => (
-                <tr key={it.id || idx} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                <tr key={it.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
                   <td className="px-3 py-2 text-center text-slate-400">{idx + 1}</td>
                   <td className="px-3 py-2 font-medium text-slate-800 dark:text-slate-200">{it.name}</td>
                   <td className="px-3 py-2 text-right font-sans tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">

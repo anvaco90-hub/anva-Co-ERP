@@ -27,7 +27,7 @@ export function CompactProcurementSteps({ flow }) {
   if (!flow) return null
   if (flow.isCancelled) {
     return (
-      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 px-2 py-0.5 rounded-full border border-rose-200 dark:border-rose-800">
+      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 px-2 py-0.5 rounded-md border border-rose-200 dark:border-rose-800">
         <XCircle className="h-3 w-3 shrink-0" />
         <span>ยกเลิกเอกสาร</span>
       </span>

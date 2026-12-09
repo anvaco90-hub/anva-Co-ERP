@@ -161,7 +161,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
 
           {/* ปฏิทินเลือกวันที่เริ่มต้น - สิ้นสุด */}
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1 bg-steel-50 dark:bg-slate-800 px-2 py-1 rounded-lg border border-steel-200 dark:border-slate-700">
+            <div className="flex items-center gap-1 bg-steel-50 dark:bg-slate-800 px-2 py-0.5 rounded-md border border-steel-200 dark:border-slate-700">
               <Calendar className="h-3.5 w-3.5 text-steel-500 dark:text-slate-400" />
               <input
                 type="date"
@@ -304,7 +304,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                         </thead>
                         <tbody className="divide-y divide-steel-100">
                           {data.byProject.map((p) => (
-                            <tr key={p.projectId} className="hover:bg-steel-50/60 transition">
+                            <tr key={p.projectId} className="hover:bg-slate-50 transition">
                               <td className="py-2.5 px-3">
                                 <div className="font-bold text-ink">{p.projectCode}</div>
                                 <div className="text-steel-500 text-[11px]">{p.projectName || '-'}</div>
@@ -354,7 +354,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                         </thead>
                         <tbody className="divide-y divide-steel-100">
                           {filteredPos.map((p) => (
-                            <tr key={p.id} className="hover:bg-steel-50/60 transition">
+                            <tr key={p.id} className="hover:bg-slate-50 transition">
                               <td className="py-2.5 px-3 font-mono text-steel-600">{p.date || '-'}</td>
                               <td className="py-2.5 px-3 font-mono font-bold text-sky-800">{p.poNo}</td>
                               <td className="py-2.5 px-3 text-steel-800 font-medium truncate max-w-[140px]" title={p.vendorName}>
@@ -413,7 +413,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                         </thead>
                         <tbody className="divide-y divide-steel-100">
                           {filteredIssues.map((iss) => (
-                            <tr key={iss.id} className="hover:bg-steel-50/60 transition">
+                            <tr key={iss.id} className="hover:bg-slate-50 transition">
                               <td className="py-2.5 px-3 font-mono text-steel-600">{iss.date || '-'}</td>
                               <td className="py-2.5 px-3 font-mono font-bold text-emerald-800">{iss.issueNo}</td>
                               <td className="py-2.5 px-3 text-steel-800 font-medium">
