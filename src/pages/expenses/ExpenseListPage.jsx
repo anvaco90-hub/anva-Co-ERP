@@ -83,15 +83,15 @@ export default function ExpenseListPage() {
   const projectById = new Map(projects.map((p) => [p.id, p]))
   const hasFilter = Boolean(search || payStatus || projectId || from || to)
   const clearFilters = () => { setSearch(''); setPayStatus(''); setProjectId(''); setFrom(''); setTo('') }
-  const inputCls = 'rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-1 focus:ring-emerald-600/20'
-  const btnSecondary = 'inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 shadow-2xs transition'
+  const inputCls = 'rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-1 focus:ring-emerald-600/20'
+  const btnSecondary = 'inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3.5 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-200 shadow-2xs transition'
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">ค่าใช้จ่าย (EXP)</h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">บันทึกค่าใช้จ่ายโครงการและค่าใช้จ่ายสำนักงาน พร้อมสถานะการจ่ายเงิน</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">บันทึกค่าใช้จ่ายโครงการและค่าใช้จ่ายสำนักงาน พร้อมสถานะการจ่ายเงิน</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link to={LIST} className={btnSecondary}>
@@ -104,7 +104,7 @@ export default function ExpenseListPage() {
           </Link>
           <Link
             to={`${LIST}/new`}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-amber-500 dark:hover:bg-amber-400 px-3.5 py-1.5 text-xs font-semibold text-white dark:text-slate-950 shadow-xs transition"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)]   px-3.5 py-1.5 text-sm font-semibold text-white dark:text-slate-950 shadow-xs transition"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>สร้างใหม่</span>
@@ -112,7 +112,7 @@ export default function ExpenseListPage() {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 flex flex-wrap items-center gap-2 text-xs">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 flex flex-wrap items-center gap-2 text-sm">
         <div className="relative min-w-[220px] max-w-sm flex-1">
           <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
           <input
@@ -162,7 +162,7 @@ export default function ExpenseListPage() {
         {loading ? (
           <SkeletonTable rows={6} cols={7} />
         ) : (
-          <table className="table-auto w-full text-left text-xs divide-y divide-slate-200 dark:divide-slate-800">
+          <table className="table-auto w-full text-left text-sm divide-y divide-slate-200 dark:divide-slate-800">
             <thead className="erp-thead">
               <tr>
                 <th className="py-3 px-3 w-16 text-center">เอกสาร</th>
@@ -211,11 +211,11 @@ export default function ExpenseListPage() {
                           {row.expense_no || '-'}
                           {fileCount > 0 && <Paperclip className="h-3 w-3 text-slate-400" aria-label={`ไฟล์แนบ ${fileCount} ไฟล์`} />}
                         </Link>
-                        {row.is_legacy && <div className="text-[10px] text-slate-400">รูปแบบเดิม</div>}
+                        {row.is_legacy && <div className="text-xs text-slate-400">รูปแบบเดิม</div>}
                       </td>
                       <td className="py-2 px-3 align-middle">
                         <div className="font-semibold text-slate-900 dark:text-slate-100">{row._party}</div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        <div className="text-xs text-slate-500 dark:text-slate-400">
                           {project ? `${project.project_code} ${project.project_name || ''}` : 'HQ'}
                         </div>
                       </td>

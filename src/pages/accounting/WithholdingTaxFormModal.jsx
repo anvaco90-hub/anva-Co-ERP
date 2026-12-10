@@ -1,3 +1,4 @@
+import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import { confirmDanger } from '../../lib/confirmDialog'
 import { vendorFormFields } from '../../lib/contactsUtils'
 import { useState, useEffect, useMemo } from 'react'
@@ -8,6 +9,8 @@ import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
 import {
   WHT_INCOME_TYPES,
+  applyIncomeSpec,
+  needsIncomeSpec,
   WHT_VAT_TYPE_OPTIONS,
   generateWtDocNo,
   resolveWhtTaxType,
@@ -196,8 +199,13 @@ export default function WithholdingTaxFormModal({
           return {
             ...row,
             income_type: value,
-            wht_rate: matched ? matched.defaultRate : row.wht_rate,
+            income_base: value,
+            income_spec: '',
+            wht_rate: matched?.defaultRate ?? row.wht_rate,
           }
+        }
+        if (field === 'income_spec') {
+          return { ...row, income_spec: value, income_type: applyIncomeSpec(row.income_base || row.income_type, value) }
         }
         return { ...row, [field]: value }
       })
@@ -417,13 +425,13 @@ export default function WithholdingTaxFormModal({
   const isTaxIdValid = taxIdClean.length === 13
 
   return (
-    <Modal size="xl" className="overflow-hidden flex flex-col max-h-[95vh] text-xs">
+    <Modal size="xl" className="overflow-hidden flex flex-col max-h-[95vh] text-sm">
         {/* ส่วนที่ 1: แถบหัวเอกสารและปุ่มจัดการ (Top Header & Action Bar) */}
         <div className="px-5 sm:px-6 pt-4 pb-3 border-b border-slate-200 bg-white shrink-0">
           <div className="flex flex-wrap items-start justify-between gap-3">
             {/* ด้านซ้าย: Document Identity */}
             <div>
-              <div className="flex items-center gap-1.5 text-slate-600 font-semibold text-xs mb-0.5">
+              <div className="flex items-center gap-1.5 text-slate-600 font-semibold text-sm mb-0.5">
                 <FileText className="h-3.5 w-3.5 text-[#00AEEF]" />
                 <span>สร้างหัก ณ ที่จ่าย</span>
               </div>
@@ -473,7 +481,7 @@ export default function WithholdingTaxFormModal({
                 </button>
 
                 {showHistoryPopover && (
-                  <div className="absolute left-0 top-9 z-30 w-72 rounded-lg border border-slate-200 bg-white shadow-lg p-3 text-[11px] text-slate-600">
+                  <div className="absolute left-0 top-9 z-30 w-72 rounded-lg border border-slate-200 bg-white shadow-lg p-3 text-xs text-slate-600">
                     <div className="font-bold text-slate-800 mb-1">ประวัติเอกสาร (Audit Log)</div>
                     <div>• รูปแบบเลขที่อัตโนมัติ: WTYYYYMMXXXX</div>
                     <div>• สถานะปัจจุบัน: เอกสารใหม่ (รอดำเนินการ)</div>
@@ -536,7 +544,7 @@ export default function WithholdingTaxFormModal({
               </div>
 
               {/* แถบเครื่องมือรอง (Document Tools) */}
-              <div className="flex items-center gap-4 text-[11px] text-slate-600 relative pt-0.5">
+              <div className="flex items-center gap-4 text-xs text-slate-600 relative pt-0.5">
                 <button
                   type="button"
                   onClick={handleShare}
@@ -631,7 +639,7 @@ export default function WithholdingTaxFormModal({
                     value={vendorName}
                     onChange={(e) => handleCustomVendorNameChange(e.target.value)}
                     placeholder="หรือพิมพ์ชื่อผู้จำหน่าย / ผู้รับเงินใหม่เพื่อสร้างทันที"
-                    className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs focus:border-[#00AEEF] outline-none"
+                    className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-[#00AEEF] outline-none"
                   />
                 </div>
               </div>
@@ -643,7 +651,7 @@ export default function WithholdingTaxFormModal({
                   value={vendorAddress}
                   onChange={(e) => setVendorAddress(e.target.value)}
                   placeholder="รายละเอียดที่อยู่"
-                  className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs focus:border-[#00AEEF] outline-none resize-none"
+                  className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-[#00AEEF] outline-none resize-none"
                 />
               </div>
 
@@ -653,7 +661,7 @@ export default function WithholdingTaxFormModal({
                   value={vendorPostalCode}
                   onChange={(e) => setVendorPostalCode(e.target.value.replace(/\D/g, '').slice(0, 5))}
                   placeholder="รหัสไปรษณีย์"
-                  className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs focus:border-[#00AEEF] outline-none"
+                  className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-[#00AEEF] outline-none"
                 />
                 <div className="relative">
                   <input
@@ -663,7 +671,7 @@ export default function WithholdingTaxFormModal({
                     value={vendorTaxId}
                     onChange={(e) => setVendorTaxId(e.target.value.replace(/\D/g, '').slice(0, 13))}
                     placeholder="เลขประจำตัวผู้เสียภาษี (13 หลัก) *"
-                    className={`w-full rounded-md border px-3 py-1.5 text-xs font-mono outline-none ${
+                    className={`w-full rounded-md border px-3 py-1.5 text-sm font-mono outline-none ${
                       vendorTaxId && !isTaxIdValid
                         ? 'border-amber-400 focus:border-amber-500'
                         : 'border-slate-300 focus:border-[#00AEEF]'
@@ -671,7 +679,7 @@ export default function WithholdingTaxFormModal({
                   />
                   {vendorTaxId && (
                     <span
-                      className={`absolute right-2.5 top-1.5 text-[10px] font-semibold ${
+                      className={`absolute right-2.5 top-1.5 text-xs font-semibold ${
                         isTaxIdValid ? 'text-emerald-600' : 'text-amber-600'
                       }`}
                     >
@@ -685,7 +693,7 @@ export default function WithholdingTaxFormModal({
                   value={vendorBranchNo}
                   onChange={(e) => setVendorBranchNo(e.target.value.replace(/\D/g, '').slice(0, 5))}
                   placeholder="สำนักงาน/สาขาเลขที่ (เช่น 00000)"
-                  className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs font-mono focus:border-[#00AEEF] outline-none"
+                  className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm font-mono focus:border-[#00AEEF] outline-none"
                 />
               </div>
             </div>
@@ -693,14 +701,14 @@ export default function WithholdingTaxFormModal({
             {/* คอลัมน์ขวา: ตัวเลขสรุป Real-time และวันที่ */}
             <div className="lg:pl-12 space-y-4">
               <div>
-                <div className="text-[11px] font-semibold text-slate-600">จำนวนเงิน (ไม่รวมภาษี)</div>
+                <div className="text-xs font-semibold text-slate-600">จำนวนเงิน (ไม่รวมภาษี)</div>
                 <div className="text-3xl font-light tabular-nums text-slate-800 tracking-tight mt-0.5">
                   {baht(summary.preVatTotal)}
                 </div>
               </div>
 
               <div>
-                <div className="text-[11px] font-semibold text-slate-600">ภาษีที่หัก</div>
+                <div className="text-xs font-semibold text-slate-600">ภาษีที่หัก</div>
                 <div className="text-3xl font-light tabular-nums text-[#00AEEF] tracking-tight mt-0.5">
                   {baht(summary.whtTotal)}
                 </div>
@@ -713,7 +721,7 @@ export default function WithholdingTaxFormModal({
                     type="date"
                     value={docDate}
                     onChange={(e) => setDocDate(e.target.value)}
-                    className="col-span-2 rounded-md border border-slate-300 px-3 py-1.5 text-xs focus:border-[#00AEEF] outline-none"
+                    className="col-span-2 rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-[#00AEEF] outline-none"
                   />
                 </div>
 
@@ -724,7 +732,7 @@ export default function WithholdingTaxFormModal({
                     value={refDocNo}
                     onChange={(e) => setRefDocNo(e.target.value)}
                     placeholder="EXP / INV (ถ้ามี)"
-                    className="col-span-2 rounded-md border border-slate-300 px-3 py-1.5 text-xs focus:border-[#00AEEF] outline-none"
+                    className="col-span-2 rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-[#00AEEF] outline-none"
                   />
                 </div>
 
@@ -758,7 +766,7 @@ export default function WithholdingTaxFormModal({
               <select
                 value={taxType}
                 onChange={(e) => setTaxType(e.target.value)}
-                className="w-56 rounded-md border border-slate-300 px-3 py-1.5 text-xs bg-white font-semibold text-slate-800 focus:border-[#00AEEF] outline-none"
+                className="w-56 rounded-md border border-slate-300 px-3 py-1.5 text-sm bg-white font-semibold text-slate-800 focus:border-[#00AEEF] outline-none"
               >
                 {FORM_OPTIONS.map((opt) => (
                   <option key={opt.value || 'empty'} value={opt.value}>
@@ -766,7 +774,7 @@ export default function WithholdingTaxFormModal({
                   </option>
                 ))}
               </select>
-              <span className="text-[11px] text-slate-400">
+              <span className="text-xs text-slate-400">
                 ระบบเลือก ภ.ง.ด.3 (บุคคลธรรมดา) หรือ ภ.ง.ด.53 (นิติบุคคล) ให้อัตโนมัติตามชื่อผู้จำหน่าย
               </span>
             </div>
@@ -801,12 +809,21 @@ export default function WithholdingTaxFormModal({
                           }))}
                           placeholder="พิมพ์ค้นหา หรือระบุประเภทเงินได้..."
                         />
+                        {needsIncomeSpec(row.income_base) && (
+                          <input
+                            value={row.income_spec || ''}
+                            onChange={(e) => handleLineChange(row.id, 'income_spec', e.target.value)}
+                            placeholder="ระบุรายละเอียดประเภทเงินได้"
+                            aria-label="ระบุรายละเอียดประเภทเงินได้"
+                            className="mt-1.5 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm focus:border-[#00AEEF] outline-none"
+                          />
+                        )}
                       </td>
                       <td className="py-2 px-3">
                         <select
                           value={row.wht_rate}
                           onChange={(e) => handleLineChange(row.id, 'wht_rate', Number(e.target.value))}
-                          className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs text-center font-semibold bg-white focus:border-[#00AEEF] outline-none"
+                          className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm text-center font-semibold bg-white focus:border-[#00AEEF] outline-none"
                         >
                           {WHT_RATE_OPTIONS.map((rate) => (
                             <option key={rate} value={rate}>
@@ -827,7 +844,7 @@ export default function WithholdingTaxFormModal({
                         <select
                           value={row.vat_type}
                           onChange={(e) => handleLineChange(row.id, 'vat_type', e.target.value)}
-                          className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs bg-white focus:border-[#00AEEF] outline-none"
+                          className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm bg-white focus:border-[#00AEEF] outline-none"
                         >
                           {WHT_VAT_TYPE_OPTIONS.map((opt) => (
                             <option key={opt.value} value={opt.value}>
@@ -857,7 +874,7 @@ export default function WithholdingTaxFormModal({
               <button
                 type="button"
                 onClick={handleAddLine}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#00AEEF] bg-sky-50/70 hover:bg-sky-100 px-3 py-1.5 text-xs font-semibold text-[#0077A8] cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#00AEEF] bg-sky-50/70 hover:bg-sky-100 px-3 py-1.5 text-sm font-semibold text-[#0077A8] cursor-pointer transition-colors"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>เพิ่มแถวรายการ</span>
@@ -879,27 +896,9 @@ export default function WithholdingTaxFormModal({
                 <span>ลายเซ็นอิเล็กทรอนิกส์และตรายาง</span>
               </label>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">หมายเหตุ:</label>
-                  <textarea
-                    rows={3}
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    placeholder="หมายเหตุที่แสดงบนใบหัก ณ ที่จ่าย (50 ทวิ)"
-                    className="w-full rounded-md border border-slate-300 px-3 py-2 text-xs focus:border-[#00AEEF] outline-none resize-none"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">โน้ตภายในบริษัท:</label>
-                  <textarea
-                    rows={3}
-                    value={internalNotes}
-                    onChange={(e) => setInternalNotes(e.target.value)}
-                    placeholder="บันทึกภายใน (ไม่แสดงบนเอกสาร PDF)"
-                    className="w-full rounded-md border border-slate-300 px-3 py-2 text-xs focus:border-[#00AEEF] outline-none resize-none"
-                  />
-                </div>
+              <div className="space-y-2">
+                <CollapsibleDetailField value={notes} onChange={setNotes} addLabel="เพิ่มหมายเหตุ (แสดงบน 50 ทวิ)" editLabel="หมายเหตุ" rows={3} />
+                <CollapsibleDetailField value={internalNotes} onChange={setInternalNotes} addLabel="เพิ่มโน้ตภายในบริษัท" editLabel="โน้ตภายในบริษัท" rows={3} />
               </div>
             </div>
 

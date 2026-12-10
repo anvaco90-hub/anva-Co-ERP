@@ -101,10 +101,10 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                 <h3 className="text-base font-bold text-ink dark:text-slate-100">
                   ประวัติการเคลื่อนไหวและการใช้วัสดุ (Material Movement History)
                 </h3>
-                <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-steel-500 dark:text-slate-400">
+                <div className="mt-0.5 flex flex-wrap items-center gap-2 text-sm text-steel-500 dark:text-slate-400">
                   <span className="font-semibold text-sky-700 dark:text-amber-400 font-mono">[{item.item_code || 'ITM'}]</span>
                   <span className="font-bold text-ink dark:text-slate-100 text-sm">{item.item_name}</span>
-                  {item.unit && <span className="bg-steel-200/60 dark:bg-slate-800 px-1.5 py-0.2 rounded text-[11px] font-medium text-steel-700 dark:text-slate-200 border border-steel-200 dark:border-slate-700">{item.unit}</span>}
+                  {item.unit && <span className="bg-steel-200/60 dark:bg-slate-800 px-1.5 py-0.2 rounded text-xs font-medium text-steel-700 dark:text-slate-200 border border-steel-200 dark:border-slate-700">{item.unit}</span>}
                 </div>
               </div>
             </div>
@@ -119,7 +119,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
         </div>
 
         {/* 2. แถบตัวกรองช่วงเวลา (Date Range Filter Bar) */}
-        <div className="border-b border-steel-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="border-b border-steel-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="font-bold text-steel-600 dark:text-slate-300 flex items-center gap-1 mr-1">
               <Filter className="h-3.5 w-3.5 text-steel-500 dark:text-slate-400" />
@@ -170,7 +170,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                   setStartDate(e.target.value)
                   setDatePreset('custom')
                 }}
-                className="bg-transparent text-xs text-steel-800 dark:text-slate-200 outline-none"
+                className="bg-transparent text-sm text-steel-800 dark:text-slate-200 outline-none"
                 title="จากวันที่"
               />
               <span className="text-steel-400">ถึง</span>
@@ -181,14 +181,14 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                   setEndDate(e.target.value)
                   setDatePreset('custom')
                 }}
-                className="bg-transparent text-xs text-steel-800 dark:text-slate-200 outline-none"
+                className="bg-transparent text-sm text-steel-800 dark:text-slate-200 outline-none"
                 title="ถึงวันที่"
               />
             </div>
             {(startDate || endDate) && (
               <button
                 onClick={() => handlePreset('all')}
-                className="text-xs text-rose-600 dark:text-rose-400 hover:underline"
+                className="text-sm text-rose-600 dark:text-rose-400 hover:underline"
                 title="ล้างตัวกรองวันที่"
               >
                 ล้าง
@@ -201,35 +201,35 @@ export default function ItemProjectUsageModal({ item, onClose }) {
         <div className="px-5 pt-4 pb-2 bg-steel-50/40 dark:bg-slate-800/40">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="rounded-xl border border-steel-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 shadow-2xs">
-              <div className="text-[11px] font-bold text-steel-500 dark:text-slate-400 flex items-center gap-1">
+              <div className="text-xs font-bold text-steel-500 dark:text-slate-400 flex items-center gap-1">
                 <Building2 className="h-3.5 w-3.5 text-steel-500 dark:text-slate-400" />
                 โครงการที่นำไปใช้
               </div>
               <div className="mt-1 text-lg font-extrabold text-ink dark:text-slate-100 font-mono">
-                {data.byProject.length} <span className="text-xs font-normal text-steel-500 dark:text-slate-400">โครงการ</span>
+                {data.byProject.length} <span className="text-sm font-normal text-steel-500 dark:text-slate-400">โครงการ</span>
               </div>
             </div>
 
             <div className="rounded-xl border border-sky-200 dark:border-sky-900/50 bg-sky-50/70 dark:bg-sky-950/40 p-3 shadow-2xs">
-              <div className="text-[11px] font-bold text-sky-800 dark:text-sky-300 flex items-center gap-1">
+              <div className="text-xs font-bold text-sky-800 dark:text-sky-300 flex items-center gap-1">
                 <ShoppingCart className="h-3.5 w-3.5 text-sky-700 dark:text-sky-400" />
                 ยอดสั่งซื้อในช่วงนี้ ({filteredPos.length} ใบ PO)
               </div>
               <div className="mt-1 text-lg font-extrabold text-sky-950 dark:text-sky-100 font-mono">
-                {periodPurchasedQty} <span className="text-xs font-normal text-sky-700 dark:text-sky-300">{item.unit || 'หน่วย'}</span>
+                {periodPurchasedQty} <span className="text-sm font-normal text-sky-700 dark:text-sky-300">{item.unit || 'หน่วย'}</span>
                 {periodPurchasedAmount > 0 && (
-                  <span className="text-xs font-medium text-steel-500 dark:text-slate-400 ml-2">({baht(periodPurchasedAmount)} บ.)</span>
+                  <span className="text-sm font-medium text-steel-500 dark:text-slate-400 ml-2">({baht(periodPurchasedAmount)} บ.)</span>
                 )}
               </div>
             </div>
 
             <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/70 dark:bg-emerald-950/40 p-3 shadow-2xs">
-              <div className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1">
+              <div className="text-xs font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1">
                 <ArrowDownLeft className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
                 ยอดเบิกใช้จริง ({filteredIssues.length} ใบเบิก)
               </div>
               <div className="mt-1 text-lg font-extrabold text-emerald-950 dark:text-emerald-100 font-mono">
-                {periodIssuedQty} <span className="text-xs font-normal text-emerald-700 dark:text-emerald-300">{item.unit || 'หน่วย'}</span>
+                {periodIssuedQty} <span className="text-sm font-normal text-emerald-700 dark:text-emerald-300">{item.unit || 'หน่วย'}</span>
               </div>
             </div>
           </div>
@@ -239,7 +239,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
         <div className="px-5 border-b border-steel-200 dark:border-slate-800 flex items-center gap-2 pt-2 bg-white dark:bg-slate-900">
           <button
             onClick={() => setActiveTab('summary')}
-            className={`pb-2.5 px-3 text-xs font-semibold border-b-2 transition cursor-pointer flex items-center gap-1.5 ${
+            className={`pb-2.5 px-3 text-sm font-semibold border-b-2 transition cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'summary'
                 ? 'border-sky-700 text-sky-900 dark:border-amber-400 dark:text-amber-400 font-semibold'
                 : 'border-transparent text-steel-500 dark:text-slate-400 hover:text-steel-800 dark:hover:text-slate-200'
@@ -251,7 +251,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
 
           <button
             onClick={() => setActiveTab('po')}
-            className={`pb-2.5 px-3 text-xs font-semibold border-b-2 transition cursor-pointer flex items-center gap-1.5 ${
+            className={`pb-2.5 px-3 text-sm font-semibold border-b-2 transition cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'po'
                 ? 'border-sky-700 text-sky-900 dark:border-amber-400 dark:text-amber-400 font-semibold'
                 : 'border-transparent text-steel-500 dark:text-slate-400 hover:text-steel-800 dark:hover:text-slate-200'
@@ -263,7 +263,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
 
           <button
             onClick={() => setActiveTab('issues')}
-            className={`pb-2.5 px-3 text-xs font-semibold border-b-2 transition cursor-pointer flex items-center gap-1.5 ${
+            className={`pb-2.5 px-3 text-sm font-semibold border-b-2 transition cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'issues'
                 ? 'border-sky-700 text-sky-900 dark:border-amber-400 dark:text-amber-400 font-semibold'
                 : 'border-transparent text-steel-500 dark:text-slate-400 hover:text-steel-800 dark:hover:text-slate-200'
@@ -287,12 +287,12 @@ export default function ItemProjectUsageModal({ item, onClose }) {
               {activeTab === 'summary' && (
                 <div>
                   {data.byProject.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-steel-200 p-8 text-center text-xs text-steel-400">
+                    <div className="rounded-xl border border-dashed border-steel-200 p-8 text-center text-sm text-steel-400">
                       ยังไม่พบประวัติการสั่งซื้อหรือเบิกใช้วัสดุนี้ในโครงการใดๆ
                     </div>
                   ) : (
                     <div className="overflow-x-auto rounded-xl border border-steel-200">
-                      <table className="w-full text-left text-xs">
+                      <table className="w-full text-left text-sm">
                         <thead className="erp-thead">
                           <tr>
                             <th className="py-2.5 px-3">โครงการ</th>
@@ -307,7 +307,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                             <tr key={p.projectId} className="hover:bg-slate-50 transition">
                               <td className="py-2.5 px-3">
                                 <div className="font-bold text-ink">{p.projectCode}</div>
-                                <div className="text-steel-500 text-[11px]">{p.projectName || '-'}</div>
+                                <div className="text-steel-500 text-xs">{p.projectName || '-'}</div>
                               </td>
                               <td className="py-2.5 px-3 text-right font-mono font-bold text-sky-800">
                                 {p.totalPurchased > 0 ? `${p.totalPurchased} ${item.unit || ''}` : '-'}
@@ -318,7 +318,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                               <td className="py-2.5 px-3 text-right font-mono font-medium text-amber-800">
                                 {p.totalIssued > 0 ? `${p.totalIssued} ${item.unit || ''}` : '-'}
                               </td>
-                              <td className="py-2.5 px-3 text-steel-500 font-mono text-[11px]">
+                              <td className="py-2.5 px-3 text-steel-500 font-mono text-xs">
                                 {p.lastDate || '-'}
                               </td>
                             </tr>
@@ -334,12 +334,12 @@ export default function ItemProjectUsageModal({ item, onClose }) {
               {activeTab === 'po' && (
                 <div>
                   {filteredPos.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-steel-200 p-8 text-center text-xs text-steel-400">
+                    <div className="rounded-xl border border-dashed border-steel-200 p-8 text-center text-sm text-steel-400">
                       ไม่พบประวัติการสั่งซื้อ (PO) ในช่วงเวลาที่เลือก
                     </div>
                   ) : (
                     <div className="overflow-x-auto rounded-xl border border-steel-200">
-                      <table className="w-full text-left text-xs">
+                      <table className="w-full text-left text-sm">
                         <thead className="erp-thead">
                           <tr>
                             <th className="py-2.5 px-3">วันที่สั่งซื้อ</th>
@@ -364,7 +364,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                                 <span className="font-semibold">{p.projectCode}</span> {p.projectName}
                               </td>
                               <td className="py-2.5 px-3 text-right font-mono font-bold text-ink">
-                                {p.quantity} <span className="text-[11px] text-steel-400 font-normal">{p.unit}</span>
+                                {p.quantity} <span className="text-xs text-steel-400 font-normal">{p.unit}</span>
                               </td>
                               <td className="py-2.5 px-3 text-right font-mono text-steel-700">
                                 {baht(p.unitPrice)}
@@ -373,7 +373,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                                 {baht(p.totalAmount)}
                               </td>
                               <td className="py-2.5 px-3 text-right font-mono">
-                                <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                <span className={`px-1.5 py-0.5 rounded text-xs font-bold ${
                                   p.qtyReceived >= p.quantity
                                     ? 'bg-emerald-100 text-emerald-800'
                                     : p.qtyReceived > 0
@@ -396,12 +396,12 @@ export default function ItemProjectUsageModal({ item, onClose }) {
               {activeTab === 'issues' && (
                 <div>
                   {filteredIssues.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-steel-200 p-8 text-center text-xs text-steel-400">
+                    <div className="rounded-xl border border-dashed border-steel-200 p-8 text-center text-sm text-steel-400">
                       ไม่พบประวัติการเบิกใช้ในโครงการในช่วงเวลาที่เลือก
                     </div>
                   ) : (
                     <div className="overflow-x-auto rounded-xl border border-steel-200">
-                      <table className="w-full text-left text-xs">
+                      <table className="w-full text-left text-sm">
                         <thead className="erp-thead">
                           <tr>
                             <th className="py-2.5 px-3">วันที่เบิก</th>
@@ -420,9 +420,9 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                                 <span className="font-semibold">{iss.projectCode}</span> {iss.projectName}
                               </td>
                               <td className="py-2.5 px-3 text-right font-mono font-bold text-amber-900">
-                                {iss.quantity} <span className="text-[11px] text-steel-400 font-normal">{item.unit || ''}</span>
+                                {iss.quantity} <span className="text-xs text-steel-400 font-normal">{item.unit || ''}</span>
                               </td>
-                              <td className="py-2.5 px-3 text-steel-500 text-[11px] truncate max-w-[180px]">
+                              <td className="py-2.5 px-3 text-steel-500 text-xs truncate max-w-[180px]">
                                 {iss.notes || '-'}
                               </td>
                             </tr>
@@ -440,7 +440,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
         {/* 6. ปุ่มปิดด้านล่าง */}
         <div className="border-t border-steel-100 px-5 py-3 bg-steel-50/50 flex justify-end">
           <button
-            className="btn-primary !py-1.5 !px-4 text-xs font-semibold cursor-pointer"
+            className="btn-primary !py-1.5 !px-4 text-sm font-semibold cursor-pointer"
             onClick={onClose}
           >
             ปิดหน้าต่าง

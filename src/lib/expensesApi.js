@@ -170,3 +170,41 @@ export async function withPayState(rows, { vendors = [] } = {}, client = default
     })),
   }
 }
+
+/** 104: replace an expense's planned installments and its reminder channel. rows = [{ due_date, amount, note }] */
+export async function savePaymentSchedule(expenseId, { channel = null, rows = [], contractorTrade = null, payee = {} }, client = defaultSupabase) {
+  // 119/120 columns are only sent when filled, so saves without them work before those migrations
+  const patch = channel === 'contractor' ? { pay_reminder: channel, contractor_trade: contractorTrade } : { pay_reminder: channel }
+  for (const k of ['payee_bank_name', 'payee_bank_account_no', 'billing_date']) if (payee[k]?.trim?.()) patch[k] = payee[k].trim()
+  unwrap(await client.from('expenses').update(patch).eq('id', expenseId))
+  unwrap(await client.from('expense_payment_schedules').delete().eq('expense_id', expenseId))
+  if (rows.length) {
+    unwrap(
+      await client.from('expense_payment_schedules').insert(
+        rows.map((r, i) => ({ expense_id: expenseId, seq: i + 1, due_date: r.due_date, amount: Number(r.amount), note: r.note || null }))
+      )
+    )
+  }
+}
+
+/**
+ * Adds payment_schedule and paid_amount to expense rows for reminders.
+ * shortcut: a read error (e.g. 104 not applied) leaves rows without schedules, so reminders fall back to due_date.
+ */
+export async function withPaymentSchedules(rows, client = defaultSupabase) {
+  const [sched, paid, chan] = await Promise.all([
+    fetchAll(() => client.from('expense_payment_schedules').select('expense_id, seq, due_date, amount')),
+    fetchAll(() => client.from('expenses_with_payment').select('id, paid_amount')),
+    fetchAll(() => client.from('expenses').select('id, pay_reminder').not('pay_reminder', 'is', null)),
+  ])
+  const byExp = {}
+  for (const s of sched.error ? [] : sched.data || []) (byExp[s.expense_id] ||= []).push(s)
+  const paidById = Object.fromEntries((paid.error ? [] : paid.data || []).map((r) => [r.id, Number(r.paid_amount) || 0]))
+  const chanById = Object.fromEntries((chan.error ? [] : chan.data || []).map((r) => [r.id, r.pay_reminder]))
+  return (rows || []).map((e) => ({
+    ...e,
+    pay_reminder: chanById[e.id] ?? e.pay_reminder ?? null,
+    payment_schedule: byExp[e.id] || [],
+    paid_amount: paidById[e.id] ?? e.paid_amount ?? 0,
+  }))
+}

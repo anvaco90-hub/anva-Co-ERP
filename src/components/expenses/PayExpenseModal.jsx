@@ -8,7 +8,7 @@ import { localToday } from '../../lib/dates'
 import Modal from '../common/Modal'
 
 const r2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100
-const inputCls = 'mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800'
+const inputCls = 'mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-800'
 const METHODS = [
   { key: 'transfer', label: 'โอนเงิน', kind: 'bank' },
   { key: 'cash', label: 'เงินสด', kind: 'cash' },
@@ -104,7 +104,7 @@ export default function PayExpenseModal({ expense, paidSoFar = 0, whtPaidSoFar =
   return (
     <Modal size="sm" labelledBy="pay-exp-title" className="max-h-[92vh] space-y-3 overflow-y-auto p-5">
         <h3 id="pay-exp-title" className="text-base font-bold">บันทึกการชำระเงิน — {expense.expense_no}</h3>
-        <div className="grid grid-cols-2 gap-3 text-xs font-medium text-slate-600 dark:text-slate-300">
+        <div className="grid grid-cols-2 gap-3 text-sm font-medium text-slate-600 dark:text-slate-300">
           <label>วันที่จ่าย
             <input type="date" min={expense.expense_date || undefined} value={payDate} onChange={(e) => setPayDate(e.target.value)} className={inputCls} />
           </label>
@@ -146,10 +146,10 @@ export default function PayExpenseModal({ expense, paidSoFar = 0, whtPaidSoFar =
           <Row k={method === 'employee_advance' ? 'ยอดค้างคืนพนักงานสุทธิ' : 'ยอดจ่ายสุทธิ'} v={net} bold />
         </div>
 
-        <div className="text-xs font-medium text-slate-600 dark:text-slate-300">
+        <div className="text-sm font-medium text-slate-600 dark:text-slate-300">
           สลิป / หลักฐานการจ่าย (ไม่บังคับ)
           <input type="file" multiple accept={ACCEPT_ALL} disabled={uploading}
-            onChange={(e) => { addSlips([...e.target.files]); e.target.value = '' }} className="mt-1 block w-full text-xs" />
+            onChange={(e) => { addSlips([...e.target.files]); e.target.value = '' }} className="mt-1 block w-full text-sm" />
           {uploading && <p className="mt-1 text-slate-500">กำลังอัปโหลด...</p>}
           {slipKeys.length > 0 && (
             <ul className="mt-1 space-y-0.5">

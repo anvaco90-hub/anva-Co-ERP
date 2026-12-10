@@ -92,7 +92,7 @@ export default function HrAssetModal({ asset, employees = [], onClose, onSaved }
   }
 
   return (
-    <Modal onClose={onClose} size="sm" className="overflow-hidden text-xs">
+    <Modal onClose={onClose} size="sm" className="overflow-hidden text-sm">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
           <div className="flex items-center gap-2">
             <Briefcase className="h-5 w-5 text-[#1E88E5]" />

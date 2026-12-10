@@ -27,7 +27,7 @@ export default function Button({
     'inline-flex items-center justify-center font-medium transition-all duration-150 rounded-button select-none outline-none disabled:opacity-50 disabled:pointer-events-none cursor-pointer active:scale-[0.98]'
 
   const sizeClasses = {
-    sm: variant === 'icon' ? 'h-8 w-8 p-1 text-xs' : 'h-8 px-3 text-xs gap-1.5',
+    sm: variant === 'icon' ? 'h-8 w-8 p-1 text-sm' : 'h-8 px-3 text-sm gap-1.5',
     md: variant === 'icon' ? 'h-10 w-10 p-2 text-sm' : 'h-10 px-4 text-sm gap-2',
   }[size] || 'h-10 px-4 text-sm gap-2'
 

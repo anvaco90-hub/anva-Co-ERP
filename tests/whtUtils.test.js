@@ -42,3 +42,29 @@ test('computeWhtLineItem & computeWhtDocumentSummary handle exclude, include, an
   assert.equal(summary.whtTotal, 350)
   assert.equal(summary.netPayable, 15350)
 })
+
+test('applyIncomeSpec fills "(กรุณาระบุ)" with user text, keeps other labels', async () => {
+  const { applyIncomeSpec, needsIncomeSpec, WHT_INCOME_TYPES } = await import('../src/lib/whtUtils.js')
+  assert.equal(applyIncomeSpec('6. อื่นๆ (กรุณาระบุ)', 'ค่าซ่อมเครื่อง'), '6. อื่นๆ (ค่าซ่อมเครื่อง)')
+  assert.equal(applyIncomeSpec('6. อื่นๆ (กรุณาระบุ)', '  '), '6. อื่นๆ (กรุณาระบุ)')
+  assert.equal(applyIncomeSpec('ค่าบริการ / ค่าจ้างทำของ', 'x'), 'ค่าบริการ / ค่าจ้างทำของ')
+  assert.equal(needsIncomeSpec('4. (ข)(2.5) อื่นๆ (กรุณาระบุ)'), true)
+  // 50 ทวิ items 1-6 are all present
+  for (const n of ['1.', '2.', '3.', '4. (ก)', '5.', '6.']) assert.ok(WHT_INCOME_TYPES.some((t) => t.label.startsWith(n)), n)
+})
+
+test('matchesWhtFilingFilter: pending / filed / filed-date range', async () => {
+  const { matchesWhtFilingFilter, isWhtFiled } = await import('../src/lib/whtUtils.js')
+  const pending = { status: 'รอยื่นภาษี' }
+  const cancelled = { status: 'ยกเลิก' }
+  const filed = { status: 'ยื่นภาษีแล้ว', filed_at: '2026-12-07T09:00:00+07:00' }
+  assert.equal(isWhtFiled(filed), true)
+  assert.equal(matchesWhtFilingFilter(pending, 'PENDING'), true)
+  assert.equal(matchesWhtFilingFilter(cancelled, 'PENDING'), false)
+  assert.equal(matchesWhtFilingFilter(filed, 'PENDING'), false)
+  assert.equal(matchesWhtFilingFilter(filed, 'FILED'), true)
+  assert.equal(matchesWhtFilingFilter(pending, 'ALL'), true)
+  assert.equal(matchesWhtFilingFilter(filed, 'FILED', { filedFrom: '2026-12-01', filedTo: '2026-12-07' }), true)
+  assert.equal(matchesWhtFilingFilter(filed, 'FILED', { filedFrom: '2026-12-08' }), false)
+  assert.equal(matchesWhtFilingFilter(pending, 'ALL', { filedFrom: '2026-12-01' }), false)
+})

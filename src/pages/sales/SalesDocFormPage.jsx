@@ -1,3 +1,4 @@
+import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, DollarSign, Save } from 'lucide-react'
@@ -41,14 +42,14 @@ const daysBetween = (a, b) => Math.round((new Date(`${b}T00:00:00`) - new Date(`
 const REF_LABEL = { BL: 'ใบเสนอราคา (QT)', INV: 'ใบวางบิล (BL)', CN: 'ใบกำกับภาษี/ใบเสร็จ (INV)' }
 const REF_PARAM = { BL: 'quotation_id', INV: 'billing_id', CN: 'tax_receipt_id' }
 
-const input = 'w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-1 focus:ring-emerald-600/20 disabled:bg-slate-100 dark:disabled:bg-slate-900 disabled:text-slate-500'
-const label = 'block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1'
+const input = 'w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-1 focus:ring-emerald-600/20 disabled:bg-slate-100 dark:disabled:bg-slate-900 disabled:text-slate-500'
+const label = 'block text-sm font-bold text-slate-700 dark:text-slate-200 mb-1'
 
 function Step({ n, title, children }) {
   return (
     <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-2xs space-y-4">
       <div className="flex items-center gap-2">
-        <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 dark:bg-amber-500 text-[11px] font-black text-white dark:text-slate-950">{n}</span>
+        <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 dark:bg-amber-500 text-xs font-black text-white dark:text-slate-950">{n}</span>
         <h3 className="text-sm font-bold text-slate-900 dark:text-white">{title}</h3>
       </div>
       {children}
@@ -348,13 +349,13 @@ export default function SalesDocFormPage({ docType }) {
           </Link>
           <div>
             <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">{invTitle ? `สร้าง${invTitle}` : meta.createLabel}</h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">เลขที่เอกสารออกอัตโนมัติเมื่อบันทึก</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">เลขที่เอกสารออกอัตโนมัติเมื่อบันทึก</p>
           </div>
         </div>
       </div>
 
       {(errorList.length > 0 || submitError) && (
-        <div ref={summaryRef} tabIndex={-1} role="alert" className="rounded-2xl border border-rose-300 bg-rose-50 dark:border-rose-800 dark:bg-rose-950/40 p-4 text-xs text-rose-800 dark:text-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-400">
+        <div ref={summaryRef} tabIndex={-1} role="alert" className="rounded-2xl border border-rose-300 bg-rose-50 dark:border-rose-800 dark:bg-rose-950/40 p-4 text-sm text-rose-800 dark:text-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-400">
           <p className="font-bold">{submitError ? 'บันทึกไม่สำเร็จ' : `กรุณาแก้ไข ${errorList.length} จุด`}</p>
           {submitError && <p className="mt-1">{submitError}</p>}
           {errorList.length > 0 && (
@@ -376,14 +377,14 @@ export default function SalesDocFormPage({ docType }) {
             error={errors.referenceId}
           />
           {unreferenced && (
-            <p className="rounded-lg bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 px-3 py-2 text-xs text-sky-900 dark:text-sky-200">
+            <p className="rounded-lg bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 px-3 py-2 text-sm text-sky-900 dark:text-sky-200">
               {docType === 'INV'
                 ? 'ขายเงินสด: กรอกลูกค้าและรายการด้านล่าง ระบบลงบัญชีรับเงินและรายได้ในครั้งเดียว ไม่ผ่านลูกหนี้'
                 : 'ออกตรง: กรอกลูกค้าและรายการด้านล่างได้ทันที'}
             </p>
           )}
           {docType === 'CN' && (
-            <p className="text-[11px] text-slate-500">ใบลดหนี้ต้องอ้างอิงใบกำกับภาษีเดิมเสมอ (ม.86/10)</p>
+            <p className="text-xs text-slate-500">ใบลดหนี้ต้องอ้างอิงใบกำกับภาษีเดิมเสมอ (ม.86/10)</p>
           )}
         </div>
 
@@ -391,12 +392,12 @@ export default function SalesDocFormPage({ docType }) {
           <fieldset>
             <legend className={label}>งวดที่วางบิล</legend>
             {!installmentsLoaded ? (
-              <p className="text-xs text-slate-500">กำลังโหลดงวด...</p>
+              <p className="text-sm text-slate-500">กำลังโหลดงวด...</p>
             ) : installments.length === 0 ? (
-              <p className="text-xs text-amber-700 dark:text-amber-300">ใบเสนอราคานี้ไม่มีงวดที่วางบิลได้</p>
+              <p className="text-sm text-amber-700 dark:text-amber-300">ใบเสนอราคานี้ไม่มีงวดที่วางบิลได้</p>
             ) : (
               <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
-                <table className="w-full text-xs">
+                <table className="w-full text-sm">
                   <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                     {installments.map((r) => {
                       const free = r.status === 'ยังไม่วางบิล'
@@ -429,14 +430,14 @@ export default function SalesDocFormPage({ docType }) {
               </div>
             )}
             {installments.length > 0 && !installments.some((r) => r.status === 'ยังไม่วางบิล') && (
-              <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">ใบเสนอราคานี้วางบิลครบทุกงวดแล้ว</p>
+              <p className="mt-1 text-sm text-amber-700 dark:text-amber-300">ใบเสนอราคานี้วางบิลครบทุกงวดแล้ว</p>
             )}
             <FieldError error={errors.installmentSeq} />
           </fieldset>
         )}
 
         {refDoc && docType !== 'BL' && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
             <div><span className="text-slate-500">ลูกค้า</span><div className="font-semibold">{refDoc.customer_name || '-'}</div></div>
             <div><span className="text-slate-500">วันที่</span><div className="font-semibold tabular-nums">{refDoc.issue_date}</div></div>
             <div><span className="text-slate-500">ยอดรวม</span><div className="font-semibold tabular-nums">{baht(refDoc.total_amount)}</div></div>
@@ -473,7 +474,7 @@ export default function SalesDocFormPage({ docType }) {
                 <legend className={label}>ประเภทงาน *</legend>
                 <div className="flex gap-2">
                   {[['project', 'งานโครงการ'], ['product', 'ขายสินค้า']].map(([v, t]) => (
-                    <label key={v} className={`flex-1 cursor-pointer rounded-xl border px-3 py-2 text-xs font-semibold text-center ${form.saleType === v ? 'border-emerald-600 bg-emerald-50 text-emerald-800 dark:border-amber-400 dark:bg-amber-950/30 dark:text-amber-200' : 'border-slate-300 dark:border-slate-700'}`}>
+                    <label key={v} className={`flex-1 cursor-pointer rounded-xl border px-3 py-2 text-sm font-semibold text-center ${form.saleType === v ? 'border-emerald-600 bg-emerald-50 text-emerald-800 dark:border-amber-400 dark:bg-amber-950/30 dark:text-amber-200' : 'border-slate-300 dark:border-slate-700'}`}>
                       <input type="radio" name="saleType" value={v} checked={form.saleType === v} onChange={() => set({ saleType: v, vatPoint: defaultVatPoint(v) })} className="sr-only" />
                       {t}
                     </label>
@@ -517,7 +518,7 @@ export default function SalesDocFormPage({ docType }) {
           ) : docType === 'BL' ? (
             <div className="space-y-4">
               {selectedInstallment && (
-                <div className="rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-sm">
                   <span className="font-semibold text-sky-900 dark:text-sky-200">
                     งวดที่วางบิล: งวดที่ {selectedInstallment.seq}{selectedInstallment.label ? ` (${selectedInstallment.label})` : ''} ตามใบเสนอราคา {refDoc.quotation_no}
                   </span>
@@ -554,7 +555,7 @@ export default function SalesDocFormPage({ docType }) {
             <div className="lg:col-span-7 space-y-4">
               {/* 4.1 วันที่เอกสาร (แยกบรรทัดบน) */}
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
-                <div className="text-xs font-bold text-slate-700 dark:text-slate-200">วันที่เอกสารและกำหนดการ</div>
+                <div className="text-sm font-bold text-slate-700 dark:text-slate-200">วันที่เอกสารและกำหนดการ</div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Field id="issue" title="วันที่ออกเอกสาร *" error={errors.issueDate}>
                     <input id="issue" type="date" value={form.issueDate} onChange={(e) => set({ issueDate: e.target.value })} className={fieldErrorClass(errors.issueDate, input)} />
@@ -596,30 +597,28 @@ export default function SalesDocFormPage({ docType }) {
                       <select id="taxtype" value={form.taxType} onChange={(e) => set({ taxType: e.target.value })} className={input}>
                         <option value="vat_excluded">ราคาแยก VAT +7%</option>
                         <option value="vat_included">ราคารวม VAT 7% แล้ว</option>
-                        <option value="vat_exempt">ไม่มี VAT (0%)</option>
+                        <option value="vat_exempt">ไม่มี VAT</option>
                       </select>
                     </Field>
                   )}
                   <Field id="wht" title="หักภาษี ณ ที่จ่าย (WHT)">
                     <select id="wht" value={String(form.whtRate)} onChange={(e) => set({ whtRate: Number(e.target.value) })} className={input}>
-                      <option value="0">ไม่หัก ณ ที่จ่าย (0%)</option>
-                      <option value="1">หัก 1% (ค่าขนส่ง)</option>
-                      <option value="3">หัก 3% (ค่าบริการ / จ้างทำของ)</option>
-                      <option value="5">หัก 5% (ค่าเช่า)</option>
+                      <option value="0">ไม่หัก ณ ที่จ่าย</option>
+                      <option value="1">หัก 1%</option>
+                      <option value="3">หัก 3%</option>
+                      <option value="5">หัก 5%</option>
                     </select>
                   </Field>
                 </div>
               )}
 
               {/* 4.4 หมายเหตุ (แยกบรรทัดล่าง) */}
-              <Field id="notes" title="หมายเหตุ">
-                <textarea id="notes" rows={2} value={form.notes} onChange={(e) => set({ notes: e.target.value })} className={input} placeholder="ระบุหมายเหตุเพิ่มเติม (ถ้ามี)..." />
-              </Field>
+              <CollapsibleDetailField value={form.notes} onChange={(v) => set({ notes: v })} addLabel="เพิ่มหมายเหตุ" editLabel="หมายเหตุ" placeholder="ระบุหมายเหตุเพิ่มเติม (ถ้ามี)..." />
             </div>
 
             {/* ฝั่งขวา (5 คอลัมน์): สรุปยอดเงินสดแบบแยกบรรทัดอ่านง่าย */}
             <div className="lg:col-span-5">
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-5 text-xs space-y-2.5 shadow-2xs">
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-5 text-sm space-y-2.5 shadow-2xs">
                 <div className="flex items-center gap-1.5 pb-2 border-b border-slate-200 dark:border-slate-700 font-bold text-slate-700 dark:text-slate-200">
                   <DollarSign className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                   <span>สรุปยอดเงิน (Summary)</span>
@@ -722,11 +721,11 @@ export default function SalesDocFormPage({ docType }) {
               <input
                 id="slips" type="file" multiple accept={ACCEPT_ALL} disabled={uploading}
                 onChange={(e) => { addSlips([...e.target.files]); e.target.value = '' }}
-                className="block w-full text-xs file:mr-2 file:rounded-lg file:border-0 file:bg-emerald-600 file:px-3 file:py-1.5 file:text-white file:cursor-pointer"
+                className="block w-full text-sm file:mr-2 file:rounded-lg file:border-0 file:bg-emerald-600 file:px-3 file:py-1.5 file:text-white file:cursor-pointer"
               />
-              {uploading && <p className="mt-1 text-xs text-slate-500">กำลังอัปโหลด...</p>}
+              {uploading && <p className="mt-1 text-sm text-slate-500">กำลังอัปโหลด...</p>}
               {form.slipKeys.length > 0 && (
-                <p className="mt-1 text-xs text-emerald-700 dark:text-emerald-300">
+                <p className="mt-1 text-sm text-emerald-700 dark:text-emerald-300">
                   แนบแล้ว {form.slipKeys.length} ไฟล์{' '}
                   <button type="button" onClick={() => set({ slipKeys: [] })} className="text-rose-600 hover:underline cursor-pointer">ล้าง</button>
                 </p>
@@ -738,14 +737,14 @@ export default function SalesDocFormPage({ docType }) {
 
       {/* actions */}
       <div className="flex flex-wrap justify-end gap-2">
-        <Link to={meta.base} className="rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
+        <Link to={meta.base} className="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
           ยกเลิก
         </Link>
         <button
           type="button"
           onClick={submit}
           disabled={saving || uploading}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)]   px-4 py-2 text-xs font-semibold text-white dark:text-slate-950 shadow-xs disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)]   px-4 py-2 text-sm font-semibold text-white dark:text-slate-950 shadow-xs disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
         >
           <Save className="h-3.5 w-3.5" />
           {saving ? 'กำลังบันทึก...' : docType === 'CN' ? 'ถัดไป: กรอกรายละเอียดใบลดหนี้' : 'บันทึก'}

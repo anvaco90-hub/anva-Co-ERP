@@ -3,6 +3,7 @@ import { X, Building2, User, CreditCard, MapPin, Mail, Phone, FileText, Check, S
 import { supabase } from '../../lib/supabase'
 import { syncContactToLegacyTables } from '../../lib/contactsSync'
 import Modal from '../../components/common/Modal'
+import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 
 export default function ContactFormModal({ contact = null, initialRole = 'both', onClose, onSaved }) {
   const isEdit = Boolean(contact?.id)
@@ -196,11 +197,11 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                 <h3 className="font-bold text-base text-white">
                   {isEdit ? 'แก้ไขข้อมูลคู่ค้า / ผู้ติดต่อ' : 'เพิ่มคู่ค้า / ผู้ติดต่อใหม่'}
                 </h3>
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                   {form.is_customer && form.is_vendor ? 'ลูกค้า & ผู้จำหน่าย' : form.is_customer ? 'ลูกค้า' : 'ผู้จำหน่าย'}
                 </span>
               </div>
-              <p className="text-xs text-slate-400">
+              <p className="text-sm text-slate-400">
                 สถาปัตยกรรมรวมศูนย์ (Unified Contacts) บันทึกครั้งเดียวใช้ได้ทั้งงานขายและจัดซื้อ
               </p>
             </div>
@@ -215,8 +216,8 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
         </div>
 
         {/* Quick Section Switcher Bar */}
-        <div className="bg-slate-100 dark:bg-slate-800/80 px-6 py-2.5 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-slate-500 dark:text-slate-400 font-semibold text-[11px] mr-1 hidden sm:inline">หมวดข้อมูล:</span>
+        <div className="bg-slate-100 dark:bg-slate-800/80 px-6 py-2.5 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-slate-500 dark:text-slate-400 font-semibold text-xs mr-1 hidden sm:inline">หมวดข้อมูล:</span>
           {[
             { id: 'all', label: 'แสดงทุกส่วน' },
             { id: 'basic', label: '1. ข้อมูลหลัก & เลขภาษี' },
@@ -228,7 +229,7 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
               key={sec.id}
               type="button"
               onClick={() => setActiveSection(sec.id)}
-              className={`px-3 py-1 rounded-lg font-semibold text-xs transition-all cursor-pointer border ${
+              className={`px-3 py-1 rounded-lg font-semibold text-sm transition-all cursor-pointer border ${
                 activeSection === sec.id
                   ? 'bg-[var(--primary)] text-white border-[var(--primary)]  dark:text-slate-950 dark:border-amber-500 shadow-2xs'
                   : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-slate-400'
@@ -240,9 +241,9 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-6 text-xs sm:text-sm">
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-6 text-sm sm:text-sm">
           {error && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 font-semibold flex items-center gap-2">
+            <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 font-semibold flex items-center gap-2">
               <span className="h-2 w-2 rounded-full bg-rose-600"></span>
               <span>{error}</span>
             </div>
@@ -252,24 +253,24 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
           {(activeSection === 'all' || activeSection === 'basic') && (
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
-                <h4 className="font-bold text-xs uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-sky-100 text-sky-700 text-[10px] font-black">1</span>
+                <h4 className="font-bold text-sm uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-sky-100 text-sky-700 text-xs font-black">1</span>
                   <span>ข้อมูลหลักและสถานะภาษี (General & Tax Info)</span>
                 </h4>
-                <span className="text-[10px] text-slate-400 font-medium">* จำเป็นต้องระบุ</span>
+                <span className="text-xs text-slate-400 font-medium">* จำเป็นต้องระบุ</span>
               </div>
 
               {/* เลือกประเภทนิติบุคคล / บุคคลธรรมดา + บทบาท */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 dark:bg-slate-800/40 p-4 rounded-xl border border-slate-200/80 dark:border-slate-700/60">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                     สถานะทางกฎหมาย (Legal Entity Type) *
                   </label>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => handleChange('entity_type', 'corporate')}
-                      className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                      className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold border transition cursor-pointer ${
                         form.entity_type === 'corporate'
                           ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-2xs'
                           : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-100'
@@ -281,7 +282,7 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                     <button
                       type="button"
                       onClick={() => handleChange('entity_type', 'individual')}
-                      className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                      className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold border transition cursor-pointer ${
                         form.entity_type === 'individual'
                           ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-2xs'
                           : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-100'
@@ -294,11 +295,11 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                     บทบาทคู่ค้าในระบบ (Business Roles) *
                   </label>
                   <div className="flex items-center gap-4 pt-1">
-                    <label className="flex items-center gap-2 cursor-pointer font-bold text-xs text-sky-800 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 px-3 py-1.5 rounded-xl">
+                    <label className="flex items-center gap-2 cursor-pointer font-bold text-sm text-sky-800 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 px-3 py-1.5 rounded-xl">
                       <input
                         type="checkbox"
                         checked={form.is_customer}
@@ -307,7 +308,7 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                       />
                       <span>ลูกค้า (Customer)</span>
                     </label>
-                    <label className="flex items-center gap-2 cursor-pointer font-bold text-xs text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-3 py-1.5 rounded-xl">
+                    <label className="flex items-center gap-2 cursor-pointer font-bold text-sm text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-3 py-1.5 rounded-xl">
                       <input
                         type="checkbox"
                         checked={form.is_vendor}
@@ -323,7 +324,7 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
               {/* ชื่อบริษัท & รหัส */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     ชื่อบริษัท / ชื่อร้านค้า / ชื่อ-นามสกุล *
                   </label>
                   <input
@@ -332,12 +333,12 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                     placeholder="เช่น บริษัท เจริญโภคภัณฑ์อาหาร จำกัด (มหาชน)"
                     value={form.business_name}
                     onChange={(e) => handleChange('business_name', e.target.value)}
-                    className="input text-xs w-full font-bold"
+                    className="input text-sm w-full font-bold"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     รหัสอ้างอิงภายใน (Code)
                   </label>
                   <input
@@ -345,7 +346,7 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                     placeholder="เช่น CUST-0004 หรือ VEND-0012"
                     value={form.contact_code}
                     onChange={(e) => handleChange('contact_code', e.target.value)}
-                    className="input text-xs font-mono w-full"
+                    className="input text-sm font-mono w-full"
                   />
                 </div>
               </div>
@@ -353,7 +354,7 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
               {/* ข้อมูลภาษี & สาขา */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     เลขประจำตัวผู้เสียภาษี (Tax ID 13 หลัก)
                   </label>
                   <input
@@ -362,18 +363,18 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                     placeholder="เช่น 0107537000249"
                     value={form.tax_id}
                     onChange={(e) => handleChange('tax_id', e.target.value.replace(/\D/g, ''))}
-                    className="input text-xs font-mono w-full"
+                    className="input text-sm font-mono w-full"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     สถานะสาขา (Branch Type)
                   </label>
                   <select
                     value={form.branch_type}
                     onChange={(e) => handleChange('branch_type', e.target.value)}
-                    className="input text-xs w-full"
+                    className="input text-sm w-full"
                   >
                     <option value="head_office">สำนักงานใหญ่ (Head Office)</option>
                     <option value="branch">สาขาย่อย (Branch)</option>
@@ -381,7 +382,7 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     รหัสสาขา 5 หลัก
                   </label>
                   <input
@@ -391,7 +392,7 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                     disabled={form.branch_type === 'head_office'}
                     value={form.branch_type === 'head_office' ? '00000' : form.branch_code}
                     onChange={(e) => handleChange('branch_code', e.target.value.replace(/\D/g, ''))}
-                    className="input text-xs font-mono w-full disabled:bg-slate-100 dark:disabled:bg-slate-800 disabled:text-slate-400"
+                    className="input text-sm font-mono w-full disabled:bg-slate-100 dark:disabled:bg-slate-800 disabled:text-slate-400"
                   />
                 </div>
               </div>
@@ -402,14 +403,14 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
           {(activeSection === 'all' || activeSection === 'address') && (
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
-                <h4 className="font-bold text-xs uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-100 text-amber-800 text-[10px] font-black">2</span>
+                <h4 className="font-bold text-sm uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-100 text-amber-800 text-xs font-black">2</span>
                   <span>ที่อยู่และการติดต่อ (Addresses & Logistics)</span>
                 </h4>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   ที่อยู่จดทะเบียนตาม ภ.พ.20 / บัตรประชาชน (Registered Address)
                 </label>
                 <textarea
@@ -417,19 +418,19 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                   placeholder="เลขที่ อาคาร ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์"
                   value={form.registered_address}
                   onChange={(e) => handleChange('registered_address', e.target.value)}
-                  className="input text-xs w-full resize-none"
+                  className="input text-sm w-full resize-none"
                 />
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
                     ที่อยู่สำหรับจัดส่งสินค้า / วางบิล (Shipping / Billing Address)
                   </label>
                   <button
                     type="button"
                     onClick={handleCopyRegisteredAddress}
-                    className="text-xs text-sky-600 dark:text-sky-400 hover:underline font-semibold cursor-pointer"
+                    className="text-sm text-sky-600 dark:text-sky-400 hover:underline font-semibold cursor-pointer"
                   >
                     คัดลอกจากที่อยู่จดทะเบียน
                   </button>
@@ -439,13 +440,13 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                   placeholder="ที่อยู่สำหรับจัดส่งสินค้าหรือเอกสารวางบิล (กรณีต่างจากสำนักงานใหญ่)"
                   value={form.shipping_address}
                   onChange={(e) => handleChange('shipping_address', e.target.value)}
-                  className="input text-xs w-full resize-none"
+                  className="input text-sm w-full resize-none"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     เบอร์โทรศัพท์สำนักงาน (Office Phone)
                   </label>
                   <input
@@ -453,11 +454,11 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                     placeholder="02-xxx-xxxx"
                     value={form.office_phone}
                     onChange={(e) => handleChange('office_phone', e.target.value)}
-                    className="input text-xs w-full"
+                    className="input text-sm w-full"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     เว็บไซต์ (Website)
                   </label>
                   <input
@@ -465,11 +466,11 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                     placeholder="www.example.com"
                     value={form.website}
                     onChange={(e) => handleChange('website', e.target.value)}
-                    className="input text-xs w-full"
+                    className="input text-sm w-full"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     เครดิตเทอม (วัน)
                   </label>
                   <input
@@ -477,7 +478,7 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                     placeholder="30"
                     value={form.credit_days}
                     onChange={(e) => handleChange('credit_days', e.target.value)}
-                    className="input text-xs w-full font-mono font-bold"
+                    className="input text-sm w-full font-mono font-bold"
                   />
                 </div>
               </div>
@@ -488,15 +489,15 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
           {(activeSection === 'all' || activeSection === 'contact') && (
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
-                <h4 className="font-bold text-xs uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">3</span>
+                <h4 className="font-bold text-sm uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-emerald-800 text-xs font-black">3</span>
                   <span>บุคคลผู้ประสานงานหลัก (Primary Contact Person)</span>
                 </h4>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     ชื่อผู้ติดต่อหลัก (Contact Person)
                   </label>
                   <input
@@ -504,11 +505,11 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                     placeholder="คุณสมชาย ประสานงาน"
                     value={form.contact_person_name}
                     onChange={(e) => handleChange('contact_person_name', e.target.value)}
-                    className="input text-xs w-full"
+                    className="input text-sm w-full"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     เบอร์มือถือตรง (Mobile)
                   </label>
                   <input
@@ -516,11 +517,11 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                     placeholder="08x-xxx-xxxx"
                     value={form.contact_person_mobile}
                     onChange={(e) => handleChange('contact_person_mobile', e.target.value)}
-                    className="input text-xs w-full"
+                    className="input text-sm w-full"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     อีเมลสำหรับส่งเอกสาร (Email)
                   </label>
                   <input
@@ -528,7 +529,7 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                     placeholder="contact@company.com"
                     value={form.contact_person_email}
                     onChange={(e) => handleChange('contact_person_email', e.target.value)}
-                    className="input text-xs w-full"
+                    className="input text-sm w-full"
                   />
                 </div>
               </div>
@@ -539,16 +540,16 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
           {(activeSection === 'all' || activeSection === 'bank') && (
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
-                <h4 className="font-bold text-xs uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-purple-100 text-purple-800 text-[10px] font-black">4</span>
+                <h4 className="font-bold text-sm uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-purple-100 text-purple-800 text-xs font-black">4</span>
                   <span>บัญชีธนาคารและการเงิน (Bank & Payment Info)</span>
                 </h4>
-                <span className="text-[10px] text-slate-400">สำหรับฝั่งจัดซื้อ/ทำจ่าย PAY</span>
+                <span className="text-xs text-slate-400">สำหรับฝั่งจัดซื้อ/ทำจ่าย PAY</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     ชื่อธนาคาร (Bank Name)
                   </label>
                   <input
@@ -556,11 +557,11 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                     placeholder="เช่น กสิกรไทย, ไทยพาณิชย์, กรุงเทพ"
                     value={form.bank_name}
                     onChange={(e) => handleChange('bank_name', e.target.value)}
-                    className="input text-xs w-full"
+                    className="input text-sm w-full"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     เลขที่บัญชี (Account No.)
                   </label>
                   <input
@@ -568,11 +569,11 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                     placeholder="xxx-x-xxxxx-x"
                     value={form.bank_account_no}
                     onChange={(e) => handleChange('bank_account_no', e.target.value)}
-                    className="input text-xs font-mono w-full"
+                    className="input text-sm font-mono w-full"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     ชื่อบัญชี (Account Name)
                   </label>
                   <input
@@ -580,22 +581,13 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                     placeholder="ชื่อบัญชีรับเงิน"
                     value={form.bank_account_name}
                     onChange={(e) => handleChange('bank_account_name', e.target.value)}
-                    className="input text-xs w-full"
+                    className="input text-sm w-full"
                   />
                 </div>
               </div>
 
               <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  บันทึกข้อความภายใน (Internal Memo)
-                </label>
-                <input
-                  type="text"
-                  placeholder="หมายเหตุเพิ่มเติมเกี่ยวกับคู่ค้ารายนี้ (เช่น ช่องทางติดต่อพิเศษ, เงื่อนไขเฉพาะ)..."
-                  value={form.notes}
-                  onChange={(e) => handleChange('notes', e.target.value)}
-                  className="input text-xs w-full"
-                />
+                <CollapsibleDetailField value={form.notes} onChange={(v) => handleChange('notes', v)} addLabel="เพิ่มบันทึกข้อความภายใน" editLabel="บันทึกข้อความภายใน" placeholder="หมายเหตุเพิ่มเติมเกี่ยวกับคู่ค้ารายนี้..." />
               </div>
             </div>
           )}
@@ -606,14 +598,14 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
               type="button"
               onClick={onClose}
               disabled={busy}
-              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer"
+              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer"
             >
               ยกเลิก
             </button>
             <button
               type="submit"
               disabled={busy}
-              className="rounded-lg bg-[var(--primary)]  px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[var(--primary-hover)] transition cursor-pointer flex items-center gap-1.5"
+              className="rounded-lg bg-[var(--primary)]  px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[var(--primary-hover)] transition cursor-pointer flex items-center gap-1.5"
             >
               {busy ? (
                 <span>กำลังบันทึก...</span>

@@ -38,7 +38,7 @@ export default function LeaveDetailModal({
           : 'bg-amber-100 text-amber-800 border-amber-200'
 
   return (
-    <Modal onClose={onClose} size="md" className="max-h-[90vh] overflow-y-auto text-xs">
+    <Modal onClose={onClose} size="md" className="max-h-[90vh] overflow-y-auto text-sm">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-5 py-3.5">
           <div className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 border border-sky-200 text-[#1E88E5]">
@@ -46,7 +46,7 @@ export default function LeaveDetailModal({
             </span>
             <div>
               <h3 className="text-sm font-bold text-slate-900">รายละเอียดเอกสารใบลา</h3>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-xs text-slate-500">
                 {leave.emp_name}
                 {employee?.emp_code ? ` · ${employee.emp_code}` : ''}
                 {employee?.department ? ` · ${employee.department}` : ''}
@@ -54,7 +54,7 @@ export default function LeaveDetailModal({
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${statusPillCls}`}>
+            <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold ${statusPillCls}`}>
               {meta.label}
             </span>
             <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 cursor-pointer">
@@ -68,22 +68,22 @@ export default function LeaveDetailModal({
           <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
-                <div className="text-[11px] font-medium text-slate-500 flex items-center gap-1">
+                <div className="text-xs font-medium text-slate-500 flex items-center gap-1">
                   <User className="h-3 w-3 text-slate-400" />
                   <span>ชื่อพนักงาน</span>
                 </div>
                 <div className="mt-1 text-sm font-bold text-slate-900">{leave.emp_name}</div>
                 {(employee?.emp_code || employee?.position) && (
-                  <div className="text-[11px] text-slate-500 mt-0.5">
+                  <div className="text-xs text-slate-500 mt-0.5">
                     {[employee?.emp_code, employee?.department, employee?.position].filter(Boolean).join(' · ')}
                   </div>
                 )}
               </div>
 
               <div className="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
-                <div className="text-[11px] font-medium text-slate-500">ประเภทการลา</div>
+                <div className="text-xs font-medium text-slate-500">ประเภทการลา</div>
                 <div className="mt-1.5 flex items-center justify-between gap-2">
-                  <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
+                  <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold ${
                     leave.leave_type === 'sick'
                       ? 'bg-rose-100 text-rose-800'
                       : leave.leave_type === 'annual'
@@ -102,11 +102,11 @@ export default function LeaveDetailModal({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="sm:col-span-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
-                <div className="text-[11px] font-medium text-slate-500">วันที่ลา – ถึงวันที่</div>
-                <div className="mt-1 text-xs sm:text-sm font-bold text-slate-900">
+                <div className="text-xs font-medium text-slate-500">วันที่ลา – ถึงวันที่</div>
+                <div className="mt-1 text-sm sm:text-sm font-bold text-slate-900">
                   {formatThaiDate(leave.start_date)} ถึง {formatThaiDate(leave.end_date)}
                 </div>
-                <div className="text-[10px] font-mono text-slate-400 mt-0.5">
+                <div className="text-xs font-mono text-slate-400 mt-0.5">
                   ({leave.start_date} – {leave.end_date} · รวม {leave.days} วัน)
                 </div>
               </div>
@@ -116,7 +116,7 @@ export default function LeaveDetailModal({
                   ? 'border-rose-200 bg-rose-50/70'
                   : 'border-emerald-200 bg-emerald-50/70'
               }`}>
-                <div className="text-[11px] font-medium text-slate-600">จำนวนลาที่เหลือ ({leaveTypeLabel})</div>
+                <div className="text-xs font-medium text-slate-600">จำนวนลาที่เหลือ ({leaveTypeLabel})</div>
                 {currentTypeBal ? (
                   <>
                     <div className={`mt-1 text-base font-extrabold font-mono ${
@@ -124,7 +124,7 @@ export default function LeaveDetailModal({
                     }`}>
                       {currentTypeBal.remaining} วัน
                     </div>
-                    <div className="text-[10px] text-slate-500 mt-0.5">
+                    <div className="text-xs text-slate-500 mt-0.5">
                       ใช้แล้ว {currentTypeBal.used} / โควตา {currentTypeBal.quota} วัน
                     </div>
                   </>
@@ -135,12 +135,12 @@ export default function LeaveDetailModal({
             </div>
 
             <div className="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
-              <div className="text-[11px] font-medium text-slate-500">เหตุผลการลา</div>
+              <div className="text-xs font-medium text-slate-500">เหตุผลการลา</div>
               <div className="text-slate-800 mt-0.5 leading-relaxed">{leave.reason || '-'}</div>
             </div>
             {leave.status === 'rejected' && leave.reject_reason && (
               <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5">
-                <div className="text-[11px] font-bold text-rose-700">เหตุผลที่ไม่อนุมัติ</div>
+                <div className="text-xs font-bold text-rose-700">เหตุผลที่ไม่อนุมัติ</div>
                 <div className="text-rose-800 mt-0.5 leading-relaxed">{leave.reject_reason}</div>
               </div>
             )}
@@ -163,7 +163,7 @@ export default function LeaveDetailModal({
           {/* Approval Timeline */}
           <div className="rounded-xl border border-slate-200 p-3.5 space-y-2">
             <div className="font-bold text-slate-800 border-b border-slate-100 pb-1.5">ประวัติการดำเนินการ (Approval Timeline)</div>
-            <div className="space-y-1.5 text-[11px]">
+            <div className="space-y-1.5 text-xs">
               <div className="flex items-center justify-between text-slate-700">
                 <span className="inline-flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 text-slate-400" /> 1. พนักงานยื่นใบลา</span>
                 <span className="font-mono text-slate-500">{leave.created_at ? new Date(leave.created_at).toLocaleString('th-TH') : leave.start_date}</span>
@@ -193,20 +193,20 @@ export default function LeaveDetailModal({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <div className="rounded-lg border border-sky-200 bg-sky-50/60 px-3 py-2">
-                <div className="text-[11px] font-semibold text-sky-800">ลาพักร้อน (โควตา {balances.annual.quota} วัน)</div>
-                <div className="mt-0.5 text-xs font-bold text-slate-900">
+                <div className="text-xs font-semibold text-sky-800">ลาพักร้อน (โควตา {balances.annual.quota} วัน)</div>
+                <div className="mt-0.5 text-sm font-bold text-slate-900">
                   ใช้แล้ว {balances.annual.used} วัน · <span className="text-sky-700">เหลือ {balances.annual.remaining} วัน</span>
                 </div>
               </div>
               <div className="rounded-lg border border-rose-200 bg-rose-50/60 px-3 py-2">
-                <div className="text-[11px] font-semibold text-rose-800">ลาป่วย (โควตา {balances.sick.quota} วัน)</div>
-                <div className="mt-0.5 text-xs font-bold text-slate-900">
+                <div className="text-xs font-semibold text-rose-800">ลาป่วย (โควตา {balances.sick.quota} วัน)</div>
+                <div className="mt-0.5 text-sm font-bold text-slate-900">
                   ใช้แล้ว {balances.sick.used} วัน · <span className="text-rose-700">เหลือ {balances.sick.remaining} วัน</span>
                 </div>
               </div>
               <div className="rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2">
-                <div className="text-[11px] font-semibold text-amber-800">ลากิจ (โควตา {balances.personal.quota} วัน)</div>
-                <div className="mt-0.5 text-xs font-bold text-slate-900">
+                <div className="text-xs font-semibold text-amber-800">ลากิจ (โควตา {balances.personal.quota} วัน)</div>
+                <div className="mt-0.5 text-sm font-bold text-slate-900">
                   ใช้แล้ว {balances.personal.used} วัน · <span className="text-amber-700">เหลือ {balances.personal.remaining} วัน</span>
                 </div>
               </div>
@@ -218,7 +218,7 @@ export default function LeaveDetailModal({
                 {empHistory.map((h) => {
                   const hMeta = LEAVE_STATUS_META[h.status] || { label: h.status }
                   return (
-                    <div key={h.id} className="py-2 flex items-start justify-between gap-2 text-[11px]">
+                    <div key={h.id} className="py-2 flex items-start justify-between gap-2 text-xs">
                       <div className="space-y-0.5">
                         <div className="flex items-center gap-2">
                           <span className="font-semibold text-slate-800">{LEAVE_TYPE_LABELS[h.leave_type] || h.leave_type}</span>

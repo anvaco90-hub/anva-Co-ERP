@@ -38,13 +38,13 @@ export default function DocumentChain({ steps, statusText, actions = {}, linkSuf
           </div>
           <div>
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">ลำดับขั้นตอนการทำงาน</h2>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               ใบเสนอราคา → ใบขอซื้อ → ใบสั่งซื้อ → รับของ → ส่งมอบ → บัญชี
             </p>
           </div>
         </div>
         {statusText && (
-          <div className="text-xs font-mono font-semibold text-slate-700 dark:text-slate-300">
+          <div className="text-sm font-mono font-semibold text-slate-700 dark:text-slate-300">
             สถานะปัจจุบัน: <span className="text-sky-600 dark:text-sky-400 font-bold">{statusText}</span>
           </div>
         )}
@@ -57,15 +57,15 @@ export default function DocumentChain({ steps, statusText, actions = {}, linkSuf
             <li key={s.key} className={`rounded-xl border p-3.5 flex flex-col justify-between ${theme.card}`}>
               <div>
                 <div className="flex items-center justify-between gap-1">
-                  <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-bold text-xs shadow-xs ${theme.circle}`}>
+                  <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-bold text-sm shadow-xs ${theme.circle}`}>
                     {s.state === 'done' ? <Check className="h-3.5 w-3.5" /> : s.num}
                   </span>
-                  <span className={`text-[10px] font-bold uppercase tracking-wider truncate ${theme.badge}`}>{s.badge}</span>
+                  <span className={`text-xs font-bold uppercase tracking-wider truncate ${theme.badge}`}>{s.badge}</span>
                 </div>
-                <div className="font-bold text-slate-900 dark:text-white mt-2 text-xs">
+                <div className="font-bold text-slate-900 dark:text-white mt-2 text-sm">
                   {s.num}. {s.title}
                 </div>
-                {s.detail && <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{s.detail}</div>}
+                {s.detail && <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">{s.detail}</div>}
                 {s.docs.length > 0 && (
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                     {s.docs.map((d) => (
@@ -74,7 +74,7 @@ export default function DocumentChain({ steps, statusText, actions = {}, linkSuf
                         to={`${d.to}${linkSuffix}`}
                         state={linkState}
                         aria-current={d.current ? 'page' : undefined}
-                        className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-mono hover:underline ${
+                        className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-xs font-mono hover:underline ${
                           d.current
                             ? 'font-black bg-slate-900 text-white dark:bg-white dark:text-slate-900'
                             : 'font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
@@ -88,7 +88,7 @@ export default function DocumentChain({ steps, statusText, actions = {}, linkSuf
                 )}
               </div>
               {actions[s.key] && (
-                <div className="mt-3 pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-2 text-[11px]">
+                <div className="mt-3 pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-2 text-xs">
                   {actions[s.key]}
                 </div>
               )}

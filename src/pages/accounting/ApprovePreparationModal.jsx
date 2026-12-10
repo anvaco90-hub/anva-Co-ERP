@@ -33,7 +33,7 @@ export default function ApprovePreparationModal({ doc, onClose, onApproved }) {
   return (
     <Modal size="sm" labelledBy="approve-prep-title" className="space-y-3 p-5">
         <h3 id="approve-prep-title" className="text-base font-bold">อนุมัติใบเตรียมจ่าย — {doc.pay_no}</h3>
-        <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">ชื่อผู้อนุมัติ
+        <label className="block text-sm font-medium text-slate-600 dark:text-slate-300">ชื่อผู้อนุมัติ
           <input
             autoFocus
             value={name}

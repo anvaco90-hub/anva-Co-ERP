@@ -5,7 +5,7 @@ import { emptyItem, lineTotal } from '../../lib/salesDocForm'
 import { baht } from '../../lib/projects'
 import { round2 } from '../../lib/tax'
 
-const cell = 'w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-1 focus:ring-emerald-600/20'
+const cell = 'w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-1 focus:ring-emerald-600/20'
 const th = 'py-2.5 px-2 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap'
 
 /** Line items table of a BL / INV. errors use keys `items.<i>.<field>` (validateSalesDocForm). */
@@ -37,7 +37,7 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
   return (
     <div className="space-y-2">
       <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
-        <table className="w-full min-w-[760px] text-left text-xs">
+        <table className="w-full min-w-[760px] text-left text-sm">
           <thead className="erp-thead">
             <tr>
               <th className={`${th} w-10 text-center`}>#</th>
@@ -64,13 +64,13 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
                     <td className="py-2 px-2">
                       <div className="font-semibold text-slate-900 dark:text-slate-100 flex flex-wrap items-center gap-1.5">
                         {it.item_code && (
-                          <span className="font-mono text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+                          <span className="font-mono text-xs font-semibold text-slate-600 dark:text-slate-300">
                             {it.item_code}
                           </span>
                         )}
                         <span>{it.item_name}</span>
                       </div>
-                      {it.description && <div className="text-[11px] text-slate-500 mt-0.5 whitespace-pre-line">{it.description}</div>}
+                      {it.description && <div className="text-xs text-slate-500 mt-0.5 whitespace-pre-line">{it.description}</div>}
                     </td>
                     <td className="py-2 px-2 text-right tabular-nums">{Number(it.quantity).toLocaleString('th-TH')}</td>
                     <td className="py-2 px-2">{it.unit || '-'}</td>
@@ -82,7 +82,7 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
                     <td className="py-2 px-2 space-y-1">
                       <div className="flex items-center gap-1.5">
                         {it.item_code && (
-                          <span className="font-mono text-[10px] font-semibold text-slate-600 dark:text-slate-300 shrink-0">
+                          <span className="font-mono text-xs font-semibold text-slate-600 dark:text-slate-300 shrink-0">
                             {it.item_code}
                           </span>
                         )}
@@ -100,7 +100,7 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
                         value={it.description || ''}
                         onChange={(e) => update(i, 'description', e.target.value)}
                         placeholder="รายละเอียด (ถ้ามี)"
-                        className={`${cell} text-[11px]`}
+                        className={`${cell} text-xs`}
                       />
                     </td>
                     <td className="py-2 px-2">
@@ -162,7 +162,7 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
           <button
             type="button"
             onClick={() => onChange([...items, emptyItem()])}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-emerald-500 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 dark:border-emerald-400 dark:text-emerald-300 dark:hover:bg-emerald-950/30 cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-emerald-500 px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50 dark:border-emerald-400 dark:text-emerald-300 dark:hover:bg-emerald-950/30 cursor-pointer shrink-0"
           >
             <Plus className="h-3.5 w-3.5" /> เพิ่มรายการ
           </button>

@@ -6,6 +6,7 @@ import { baht } from '../../lib/projects'
 const STATUS_CLS = {
   'ยังไม่วางบิล': 'bg-slate-100 text-slate-600 border-slate-200',
   'รอเก็บเงิน': 'bg-amber-50 text-amber-800 border-amber-200',
+  'รับชำระบางส่วน': 'bg-sky-50 text-sky-800 border-sky-200',
   'เก็บเงินแล้ว': 'bg-emerald-50 text-emerald-800 border-emerald-200',
 }
 
@@ -27,7 +28,7 @@ export default function QuotationInstallmentsPanel({ quotation, canBill }) {
   }, [load])
 
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-xs">
+    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-sm">
       <div className="font-bold text-slate-900 dark:text-white mb-2">งวดการวางบิล</div>
       <table className="w-full">
         <thead className="erp-thead">
@@ -55,7 +56,7 @@ export default function QuotationInstallmentsPanel({ quotation, canBill }) {
                   canBill && (
                     <Link
                       to={`/sales/billing/new?quotation_id=${quotation.id}&seq=${r.seq}`}
-                      className="inline-block rounded-lg bg-sky-700 hover:bg-sky-800 text-white px-2.5 py-1 font-bold"
+                      className="inline-block rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-2.5 py-1 font-semibold"
                     >
                       {`สร้างใบวางบิล (งวด ${r.seq})`}
                     </Link>

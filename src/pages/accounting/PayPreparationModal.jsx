@@ -57,7 +57,7 @@ export default function PayPreparationModal({ doc, onClose, onPaid }) {
   return (
     <Modal size="sm" labelledBy="pay-prep-title" className="max-h-[92vh] space-y-3 overflow-y-auto p-5">
         <h3 id="pay-prep-title" className="text-base font-bold">โอนจ่ายใบเตรียมจ่าย — {doc.pay_no}</h3>
-        <div className="grid grid-cols-2 gap-3 text-xs font-medium text-slate-600 dark:text-slate-300">
+        <div className="grid grid-cols-2 gap-3 text-sm font-medium text-slate-600 dark:text-slate-300">
           <label>วันที่จ่าย
             <input type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} className={inputCls} />
           </label>
@@ -94,7 +94,7 @@ export default function PayPreparationModal({ doc, onClose, onPaid }) {
           <Row k="หัก ณ ที่จ่าย" v={-Number(doc.total_wht || 0)} />
           <Row k="ยอดโอนสุทธิ" v={doc.net_amount} bold />
         </div>
-        <p className="text-xs text-slate-500">รายการที่ผูกใบค่าใช้จ่าย (EXP) หัก ณ ที่จ่ายตามที่ตั้งไว้ในใบค่าใช้จ่ายนั้น</p>
+        <p className="text-sm text-slate-500">รายการที่ผูกใบค่าใช้จ่าย (EXP) หัก ณ ที่จ่ายตามที่ตั้งไว้ในใบค่าใช้จ่ายนั้น</p>
 
         {(formError || error) && <p role="alert" className="text-sm text-rose-600">{error || formError}</p>}
         <div className="flex justify-end gap-2">

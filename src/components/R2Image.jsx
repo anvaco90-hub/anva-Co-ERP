@@ -36,7 +36,7 @@ export default function R2Image({ fileKey, alt = '', className = '', ...rest }) 
 
   if (failed) {
     return (
-      <div className={`${className} flex items-center justify-center bg-steel-50 text-[10px] text-steel-400`}>
+      <div className={`${className} flex items-center justify-center bg-steel-50 text-xs text-steel-400`}>
         เปิดรูปไม่ได้
       </div>
     )

@@ -115,7 +115,7 @@ export default function ListToolbar({
               value={localSearch}
               onChange={(e) => setLocalSearch(e.target.value)}
               placeholder={searchPlaceholder}
-              className="w-full h-9 pl-9 pr-8 text-xs sm:text-sm bg-[var(--surface-2)] border border-[var(--border)] rounded-input text-[var(--text)] placeholder:text-[var(--text-muted)] focus:bg-[var(--surface)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 focus:outline-none transition-all"
+              className="w-full h-9 pl-9 pr-8 text-sm sm:text-sm bg-[var(--surface-2)] border border-[var(--border)] rounded-input text-[var(--text)] placeholder:text-[var(--text-muted)] focus:bg-[var(--surface)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 focus:outline-none transition-all"
             />
             {localSearch && (
               <button
@@ -141,7 +141,7 @@ export default function ListToolbar({
                 e.stopPropagation()
                 onToggleFilters()
               }}
-              className={`h-9 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border transition cursor-pointer ${
+              className={`h-9 px-3 rounded-lg text-sm font-semibold inline-flex items-center gap-1.5 border transition cursor-pointer ${
                 filterCount > 0
                   ? 'bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)]'
                   : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text)] hover:bg-[var(--surface-2)]'
@@ -150,7 +150,7 @@ export default function ListToolbar({
               <Filter className="h-3.5 w-3.5" />
               <span>ตัวกรอง</span>
               {filterCount > 0 && (
-                <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-[var(--primary)] text-white">
+                <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-xs font-bold bg-[var(--primary)] text-white">
                   {filterCount}
                 </span>
               )}
@@ -168,7 +168,7 @@ export default function ListToolbar({
                   setShowExportMenu(false)
                   setShowColumnMenu(false)
                 }}
-                className="h-9 px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:bg-[var(--surface-2)] transition cursor-pointer"
+                className="h-9 px-3 rounded-lg text-sm font-medium inline-flex items-center gap-1.5 bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:bg-[var(--surface-2)] transition cursor-pointer"
               >
                 <Calendar className="h-3.5 w-3.5 text-[var(--text-muted)]" />
                 <span>{activeDateLabel}</span>
@@ -178,7 +178,7 @@ export default function ListToolbar({
               {showDateMenu && (
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="absolute left-0 mt-1 w-44 rounded-card bg-[var(--surface)] border border-[var(--border)] shadow-xl p-1 z-30 animate-in fade-in zoom-in-95 duration-100 text-xs"
+                  className="absolute left-0 mt-1 w-44 rounded-card bg-[var(--surface)] border border-[var(--border)] shadow-xl p-1 z-30 animate-in fade-in zoom-in-95 duration-100 text-sm"
                 >
                   {datePresets.map((preset) => (
                     <button
@@ -210,7 +210,7 @@ export default function ListToolbar({
             <select
               value={activeStatus}
               onChange={(e) => onStatusChange(e.target.value)}
-              className="h-9 px-2.5 rounded-input text-xs bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] focus:border-[var(--primary)] focus:outline-none transition cursor-pointer"
+              className="h-9 px-2.5 rounded-input text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] focus:border-[var(--primary)] focus:outline-none transition cursor-pointer"
             >
               <option value="">ทุกสถานะ</option>
               {statusOptions.map((opt) => (
@@ -234,7 +234,7 @@ export default function ListToolbar({
                 <button
                   type="button"
                   onClick={() => onViewModeChange('table')}
-                  className={`p-1.5 rounded-lg text-xs transition cursor-pointer ${
+                  className={`p-1.5 rounded-lg text-sm transition cursor-pointer ${
                     activeViewMode === 'table'
                       ? 'bg-[var(--surface)] text-[var(--primary)] shadow-xs font-semibold'
                       : 'text-[var(--text-muted)] hover:text-[var(--text)]'
@@ -248,7 +248,7 @@ export default function ListToolbar({
                 <button
                   type="button"
                   onClick={() => onViewModeChange('cards')}
-                  className={`p-1.5 rounded-lg text-xs transition cursor-pointer ${
+                  className={`p-1.5 rounded-lg text-sm transition cursor-pointer ${
                     activeViewMode === 'cards'
                       ? 'bg-[var(--surface)] text-[var(--primary)] shadow-xs font-semibold'
                       : 'text-[var(--text-muted)] hover:text-[var(--text)]'
@@ -262,7 +262,7 @@ export default function ListToolbar({
                 <button
                   type="button"
                   onClick={() => onViewModeChange('kanban')}
-                  className={`p-1.5 rounded-lg text-xs transition cursor-pointer ${
+                  className={`p-1.5 rounded-lg text-sm transition cursor-pointer ${
                     activeViewMode === 'kanban'
                       ? 'bg-[var(--surface)] text-[var(--primary)] shadow-xs font-semibold'
                       : 'text-[var(--text-muted)] hover:text-[var(--text)]'
@@ -296,7 +296,7 @@ export default function ListToolbar({
               {showExportMenu && (
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="absolute right-0 mt-1 w-36 rounded-card bg-[var(--surface)] border border-[var(--border)] shadow-xl p-1 z-30 animate-in fade-in zoom-in-95 duration-100 text-xs"
+                  className="absolute right-0 mt-1 w-36 rounded-card bg-[var(--surface)] border border-[var(--border)] shadow-xl p-1 z-30 animate-in fade-in zoom-in-95 duration-100 text-sm"
                 >
                   <button
                     type="button"
@@ -355,9 +355,9 @@ export default function ListToolbar({
               {showColumnMenu && (
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="absolute right-0 mt-1 w-48 rounded-card bg-[var(--surface)] border border-[var(--border)] shadow-xl p-2 z-30 animate-in fade-in zoom-in-95 duration-100 text-xs space-y-1.5"
+                  className="absolute right-0 mt-1 w-48 rounded-card bg-[var(--surface)] border border-[var(--border)] shadow-xl p-2 z-30 animate-in fade-in zoom-in-95 duration-100 text-sm space-y-1.5"
                 >
-                  <div className="font-bold text-[11px] text-[var(--text-muted)] uppercase tracking-wider px-1">
+                  <div className="font-bold text-xs text-[var(--text-muted)] uppercase tracking-wider px-1">
                     แสดงคอลัมน์
                   </div>
                   {columns.map((col) => (
@@ -407,8 +407,8 @@ export default function ListToolbar({
 
       {/* Active Filter Chips Bar */}
       {(activeChips.length > 0 || localSearch) && (
-        <div className="flex flex-wrap items-center gap-1.5 px-1 text-xs">
-          <span className="text-[11px] font-bold text-[var(--text-muted)]">
+        <div className="flex flex-wrap items-center gap-1.5 px-1 text-sm">
+          <span className="text-xs font-bold text-[var(--text-muted)]">
             ตัวกรองที่เลือก:
           </span>
 
@@ -450,7 +450,7 @@ export default function ListToolbar({
             <button
               type="button"
               onClick={onClearAllFilters}
-              className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:underline px-1 cursor-pointer"
+              className="text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline px-1 cursor-pointer"
             >
               ล้างทั้งหมด
             </button>

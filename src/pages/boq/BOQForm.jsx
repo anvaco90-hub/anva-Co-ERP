@@ -68,22 +68,22 @@ const EMPTY_MATERIAL_ITEM = {
   item_code: '',
   item_name: '',
   description: '',
-  quantity: '1',
-  unit: 'ชุด',
+  quantity: '', // user fills; no preset
+  unit: '', // user picks; no preset
   material_unit_cost: '',
 }
 
 const EMPTY_LABOR_ITEM = {
   item_name: '',
   description: '',
-  quantity: '1',
-  unit: 'งาน',
+  quantity: '',
+  unit: '',
   labor_unit_cost: '',
 }
 
 const createCategory = (name = '') => ({
   id: 'cat_' + Math.random().toString(36).slice(2, 9),
-  name: name || SOLAR_BOQ_CATEGORIES[0],
+  name, // empty on a new BOQ: the user picks the category
   items: [
     {
       ...EMPTY_MATERIAL_ITEM,
@@ -152,7 +152,7 @@ function parseBoqItemsToState(rawItems) {
   }))
 
   if (categories.length === 0) {
-    categories = [createCategory(SOLAR_BOQ_CATEGORIES[0])]
+    categories = [createCategory()]
   }
 
   return { categories, laborItems: laborList }
@@ -173,18 +173,17 @@ export default function BOQForm() {
   const [projectId, setProjectId] = useState('')
   const [customerName, setCustomerName] = useState('')
   const [systemSizeKwp, setSystemSizeKwp] = useState('')
-  const [markupPercent, setMarkupPercent] = useState('15')
+  const [markupPercent, setMarkupPercent] = useState('') // empty = no markup until the user types one
   const [notes, setNotes] = useState('')
 
   // Categories State (จัดกลุ่มตามหมวดหมู่งาน เพิ่มรายการในหมวดเดิมได้ทันที)
-  const [categories, setCategories] = useState([createCategory(SOLAR_BOQ_CATEGORIES[0])])
+  const [categories, setCategories] = useState([createCategory()])
 
   // Labor Items State (แยกรายการค่าแรงออกมาต่างหาก ไม่ปนกับพัสดุ)
   const [laborItems, setLaborItems] = useState([
     {
       ...EMPTY_LABOR_ITEM,
       id: 'labor_' + Math.random().toString(36).slice(2, 9),
-      item_name: 'ค่าแรงติดตั้งและทดสอบระบบ (Installation & Commissioning)',
     },
   ])
   const [isLaborManualOverride, setIsLaborManualOverride] = useState(false)
@@ -260,7 +259,6 @@ export default function BOQForm() {
             {
               ...EMPTY_LABOR_ITEM,
               id: 'labor_' + Math.random().toString(36).slice(2, 9),
-              item_name: 'ค่าแรงติดตั้งและทดสอบระบบ',
             },
           ])
         }
@@ -283,15 +281,12 @@ export default function BOQForm() {
 
   // ── Category Actions ────────────────────────────────────────────────────────
   const addCategory = () => {
-    const nextCatName =
-      SOLAR_BOQ_CATEGORIES[categories.length % SOLAR_BOQ_CATEGORIES.length] ||
-      `หมวดงานที่ ${categories.length + 1}`
-    setCategories([...categories, createCategory(nextCatName)])
+    setCategories([...categories, createCategory()])
   }
 
   const removeCategory = (catId) => {
     if (categories.length <= 1) {
-      setCategories([createCategory(SOLAR_BOQ_CATEGORIES[0])])
+      setCategories([createCategory()])
     } else {
       setCategories(categories.filter((c) => c.id !== catId))
     }
@@ -496,7 +491,12 @@ export default function BOQForm() {
       (l) => !l.quantity || Number(l.quantity) <= 0
     )
 
-    if (hasEmptyMatName || hasInvalidMatQty || hasInvalidLaborQty) {
+    const hasEmptyCat = categories.some((c) => !c.name?.trim())
+    const hasEmptyUnit = allMaterialItems.some((it) => !it.unit?.trim()) || activeLaborItems.some((l) => !l.unit?.trim())
+    if (hasEmptyCat || hasEmptyUnit) {
+      setShowItemErrors(true)
+      newErrors.items = hasEmptyCat ? 'กรุณาเลือกหมวดหมู่งานให้ครบทุกหมวด' : 'กรุณาเลือกหน่วยให้ครบทุกรายการ'
+    } else if (hasEmptyMatName || hasInvalidMatQty || hasInvalidLaborQty) {
       setShowItemErrors(true)
       newErrors.items = 'กรุณาระบุชื่อรายการและจำนวนที่มากกว่า 0 ให้ครบถ้วน'
     } else if (hasDuplicateInCat) {
@@ -621,17 +621,17 @@ export default function BOQForm() {
             </div>
             <div className="space-y-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-amber-300 font-mono font-semibold text-[10px]">
+                <span className="text-amber-300 font-mono font-semibold text-xs">
                   BOQ ESTIMATOR
                 </span>
-                <span className="text-xs text-slate-400">
+                <span className="text-sm text-slate-400">
                   {isEdit ? 'แก้ไขเอกสาร BOQ' : 'สร้างรายการประเมินราคา BOQ ใหม่'}
                 </span>
               </div>
               <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
                 {isEdit ? `แก้ไข BOQ: ${boqNo}` : 'ถอดแบบและประมาณราคา (BOQ Form)'}
               </h1>
-              <p className="text-xs text-slate-400">
+              <p className="text-sm text-slate-400">
                 จัดกลุ่มรายการตามหมวดหมู่งาน เพิ่มรายการในงานเดิมได้ทันที และแยกส่วนค่าแรงออกต่างหากอย่างชัดเจน
               </p>
             </div>
@@ -640,7 +640,7 @@ export default function BOQForm() {
           <button
             type="button"
             onClick={() => navigate(-1)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3.5 py-2 text-xs font-semibold transition cursor-pointer self-start sm:self-center shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3.5 py-2 text-sm font-semibold transition cursor-pointer self-start sm:self-center shrink-0"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>ย้อนกลับ</span>
@@ -649,7 +649,7 @@ export default function BOQForm() {
       </div>
 
       {error && (
-        <div className="rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 p-4 text-xs font-semibold text-rose-800 dark:text-rose-300">
+        <div className="rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 p-4 text-sm font-semibold text-rose-800 dark:text-rose-300">
           {error}
         </div>
       )}
@@ -663,7 +663,7 @@ export default function BOQForm() {
               <Building2 className="h-4 w-4 text-sky-600 dark:text-sky-400" />
               <span>1. ข้อมูลหัวเอกสารและโครงการ</span>
             </h2>
-            <span className="text-xs text-slate-400 dark:text-slate-500">
+            <span className="text-sm text-slate-400 dark:text-slate-500">
               ช่องที่มีเครื่องหมาย <span className="text-rose-500 font-bold">*</span> จำเป็นต้องระบุ
             </span>
           </div>
@@ -671,14 +671,14 @@ export default function BOQForm() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {/* เลขที่ BOQ */}
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
                 เลขที่เอกสาร BOQ *
               </label>
               <input
                 type="text"
                 className={fieldErrorClass(
                   errors.boqNo,
-                  'input font-mono font-bold text-xs w-full bg-slate-50 dark:bg-slate-800/80'
+                  'input font-mono font-bold text-sm w-full bg-slate-50 dark:bg-slate-800/80'
                 )}
                 value={boqNo}
                 onChange={(e) => setBoqNo(e.target.value)}
@@ -689,7 +689,7 @@ export default function BOQForm() {
 
             {/* ชื่องาน / รายละเอียดงานติดตั้ง */}
             <div className="sm:col-span-2">
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
                 ชื่องาน / รายละเอียดงานติดตั้ง *
               </label>
               <SearchableSelect
@@ -711,7 +711,7 @@ export default function BOQForm() {
 
             {/* เชื่อมโยงโครงการ */}
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
                 เชื่อมโยงโครงการ (ถ้ามี)
               </label>
               <SearchableSelect
@@ -729,9 +729,9 @@ export default function BOQForm() {
 
             {/* ชื่อลูกค้า / เจ้าของโครงการ */}
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between">
+              <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between">
                 <span>ชื่อลูกค้า / เจ้าของโครงการ</span>
-                <span className="text-[10px] text-sky-600 dark:text-sky-400 font-normal">
+                <span className="text-xs text-sky-600 dark:text-sky-400 font-normal">
                   ค้นหาจากสมุดรายชื่อได้
                 </span>
               </label>
@@ -744,7 +744,7 @@ export default function BOQForm() {
 
             {/* กำลังผลิตติดตั้ง */}
             <div>
-              <label className="block text-xs font-bold text-amber-600 dark:text-amber-400 mb-1 flex items-center gap-1">
+              <label className="block text-sm font-bold text-amber-600 dark:text-amber-400 mb-1 flex items-center gap-1">
                 <Sun className="h-3.5 w-3.5 text-amber-500" />
                 <span>กำลังผลิตติดตั้ง (kWp) - ถ้ามี</span>
               </label>
@@ -752,7 +752,7 @@ export default function BOQForm() {
                 type="number"
                 min="0"
                 step="0.01"
-                className="input text-xs font-mono font-bold w-full text-amber-800 dark:text-amber-300"
+                className="input text-sm font-mono font-bold w-full text-amber-800 dark:text-amber-300"
                 placeholder="เช่น 100 หรือ 150.5"
                 value={systemSizeKwp}
                 onChange={(e) => handleSystemSizeChange(e.target.value)}
@@ -769,14 +769,14 @@ export default function BOQForm() {
                 <Layers className="h-4 w-4 text-sky-600 dark:text-sky-400" />
                 <span>2. รายการถอดแบบพัสดุและอุปกรณ์ (Material Items by Category)</span>
               </h2>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 จัดกลุ่มรายการตามหมวดหมู่งาน ตัดช่องค่าแรงออกจากพัสดุ และสามารถเพิ่มรายการอื่นต่อในงานเดิมได้ทันที
               </p>
             </div>
             <button
               type="button"
               onClick={addCategory}
-              className="rounded-lg border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 text-sky-800 dark:text-sky-300 px-3.5 py-1.5 text-xs font-semibold shadow-2xs flex items-center gap-1.5 cursor-pointer self-start sm:self-auto transition"
+              className="rounded-lg border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 text-sky-800 dark:text-sky-300 px-3.5 py-1.5 text-sm font-semibold shadow-2xs flex items-center gap-1.5 cursor-pointer self-start sm:self-auto transition"
             >
               <FolderPlus className="h-3.5 w-3.5" />
               <span>+ เพิ่มหมวดหมู่งานใหม่</span>
@@ -796,7 +796,7 @@ export default function BOQForm() {
                   {/* แถบหัวหมวดหมู่งาน */}
                   <div className="p-3.5 sm:p-4 bg-sky-50/70 dark:bg-sky-950/40 border-b border-sky-200 dark:border-sky-900/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5 flex-1 min-w-[280px]">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-700 text-white font-bold text-xs shrink-0 shadow-xs">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-700 text-white font-bold text-sm shrink-0 shadow-xs">
                         #{catIdx + 1}
                       </span>
                       <div className="flex-1">
@@ -821,10 +821,10 @@ export default function BOQForm() {
 
                     <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
                       <div className="text-right">
-                        <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-normal">
+                        <span className="text-xs text-slate-500 dark:text-slate-400 block font-normal">
                           รวมเฉพาะหมวด:
                         </span>
-                        <span className="font-mono font-bold text-xs text-sky-800 dark:text-sky-300">
+                        <span className="font-mono font-bold text-sm text-sky-800 dark:text-sky-300">
                           {baht(catCalc?.catTotal || 0)} บ.
                         </span>
                       </div>
@@ -869,7 +869,7 @@ export default function BOQForm() {
                         >
                           {/* บรรทัดที่ 1: ลำดับ, ชื่อพัสดุ / บริการ, และปุ่มลบ */}
                           <div className="flex items-center gap-2.5">
-                            <span className="flex h-8 w-14 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800 font-mono font-bold text-[11px] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
+                            <span className="flex h-8 w-14 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800 font-mono font-bold text-xs text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
                               #{catIdx + 1}.{itemIdx + 1}
                             </span>
 
@@ -895,7 +895,7 @@ export default function BOQForm() {
                               />
 
                               {isDuplicate && (
-                                <span className="block text-[10px] text-amber-700 dark:text-amber-400 font-bold mt-1">
+                                <span className="block text-xs text-amber-700 dark:text-amber-400 font-bold mt-1">
                                   ⚠️ รายการนี้ถูกเลือกในหมวดนี้แล้ว กรุณาปรับเปลี่ยนจำนวนที่รายการเดิมแทน
                                 </span>
                               )}
@@ -904,7 +904,7 @@ export default function BOQForm() {
                             <button
                               type="button"
                               onClick={() => removeItemFromCategory(cat.id, it.id)}
-                              className="h-8 px-2.5 text-rose-500 hover:text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 rounded-lg transition border border-rose-200 dark:border-rose-900 shadow-2xs flex items-center gap-1 font-semibold text-xs shrink-0"
+                              className="h-8 px-2.5 text-rose-500 hover:text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 rounded-lg transition border border-rose-200 dark:border-rose-900 shadow-2xs flex items-center gap-1 font-semibold text-sm shrink-0"
                               title={
                                 cat.items.length <= 1 ? 'ล้างข้อมูลเป็นค่าว่าง' : 'ลบรายการนี้'
                               }
@@ -918,7 +918,7 @@ export default function BOQForm() {
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80">
                             {/* ช่องที่ 1: จำนวน & หน่วยนับ */}
                             <div className="rounded-lg p-2.5 bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700">
-                              <span className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                              <span className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                                 จำนวน &amp; หน่วย
                               </span>
                               <div className="grid grid-cols-2 gap-1.5">
@@ -928,7 +928,7 @@ export default function BOQForm() {
                                   min="1"
                                   className={fieldErrorClass(
                                     qtyEmpty,
-                                    'input text-xs w-full font-mono font-bold bg-white dark:bg-slate-900'
+                                    'input text-sm w-full font-mono font-bold bg-white dark:bg-slate-900'
                                   )}
                                   placeholder="จำนวน"
                                   value={it.quantity}
@@ -950,7 +950,7 @@ export default function BOQForm() {
 
                             {/* ช่องที่ 2: ค่าวัสดุ/หน่วย (บ.) */}
                             <div className="rounded-lg p-2.5 bg-sky-50/40 dark:bg-sky-950/20 border border-sky-200/80 dark:border-sky-800">
-                              <span className="block text-[11px] font-bold text-sky-800 dark:text-sky-300 mb-1 flex items-center gap-1">
+                              <span className="block text-xs font-bold text-sky-800 dark:text-sky-300 mb-1 flex items-center gap-1">
                                 <Package className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
                                 <span>ค่าวัสดุ/หน่วย (บ.)</span>
                               </span>
@@ -958,7 +958,7 @@ export default function BOQForm() {
                                 type="number"
                                 min="0"
                                 step="0.01"
-                                className="input text-xs w-full font-mono text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900"
+                                className="input text-sm w-full font-mono text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900"
                                 placeholder="0.00"
                                 value={it.material_unit_cost}
                                 onChange={(e) =>
@@ -974,10 +974,10 @@ export default function BOQForm() {
 
                             {/* ช่องที่ 3: รวมเงินสุทธิของรายการ (เฉพาะค่าวัสดุ) */}
                             <div className="rounded-lg p-2.5 bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800 flex flex-col justify-between">
-                              <span className="block text-[11px] font-bold text-emerald-800 dark:text-emerald-300 mb-1">
+                              <span className="block text-xs font-bold text-emerald-800 dark:text-emerald-300 mb-1">
                                 รวมเงินวัสดุ (บ.)
                               </span>
-                              <div className="h-8 px-2.5 flex items-center justify-start font-mono font-black text-xs text-slate-900 dark:text-emerald-400 bg-white dark:bg-slate-900 rounded-lg border border-emerald-200 dark:border-emerald-800 shadow-2xs">
+                              <div className="h-8 px-2.5 flex items-center justify-start font-mono font-black text-sm text-slate-900 dark:text-emerald-400 bg-white dark:bg-slate-900 rounded-lg border border-emerald-200 dark:border-emerald-800 shadow-2xs">
                                 {baht(itemCalc?.totalMat || 0)} บาท
                               </div>
                             </div>
@@ -1005,7 +1005,7 @@ export default function BOQForm() {
                     <button
                       type="button"
                       onClick={() => addItemToCategory(cat.id)}
-                      className="rounded-lg border-2 border-dashed border-sky-300 dark:border-sky-800 hover:border-sky-400 dark:hover:border-sky-700 bg-sky-50/60 dark:bg-sky-950/30 hover:bg-sky-100 dark:hover:bg-sky-900/40 text-sky-800 dark:text-sky-300 w-full py-2.5 text-xs font-semibold transition flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
+                      className="rounded-lg border-2 border-dashed border-sky-300 dark:border-sky-800 hover:border-sky-400 dark:hover:border-sky-700 bg-sky-50/60 dark:bg-sky-950/30 hover:bg-sky-100 dark:hover:bg-sky-900/40 text-sky-800 dark:text-sky-300 w-full py-2.5 text-sm font-semibold transition flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
                     >
                       <Plus className="h-4 w-4 text-sky-600 dark:text-sky-400" />
                       <span>
@@ -1024,7 +1024,7 @@ export default function BOQForm() {
           <button
             type="button"
             onClick={addCategory}
-            className="rounded-lg border-2 border-dashed border-slate-300 dark:border-slate-700 w-full py-3.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:border-slate-400 transition flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+            className="rounded-lg border-2 border-dashed border-slate-300 dark:border-slate-700 w-full py-3.5 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:border-slate-400 transition flex items-center justify-center gap-2 cursor-pointer shadow-xs"
           >
             <FolderPlus className="h-4 w-4 text-sky-600 dark:text-sky-400" />
             <span>+ เพิ่มหมวดหมู่งานใหม่ (Add New Work Category)</span>
@@ -1038,11 +1038,11 @@ export default function BOQForm() {
               <h2 className="font-bold text-sm text-amber-900 dark:text-amber-200 flex items-center gap-2 flex-wrap">
                 <Wrench className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                 <span>3. หมวดหมู่ค่าแรงและบริการติดตั้ง (Labor &amp; Installation Category)</span>
-                <span className="text-[10px] font-mono font-semibold text-amber-950 dark:text-amber-200">
+                <span className="text-xs font-mono font-semibold text-amber-950 dark:text-amber-200">
                   สูตร: ({Number(systemSizeKwp) || 0} kWp × 1,000) × {Number(laborItems[0]?.labor_unit_cost) || LABOR_RATE_PER_WATT} = {baht(laborCalculations[0]?.totalLab ?? calculateKwLaborCost(systemSizeKwp))} บ.
                 </span>
               </h2>
-              <p className="text-[11px] text-amber-700/80 dark:text-amber-300/80 mt-0.5">
+              <p className="text-xs text-amber-700/80 dark:text-amber-300/80 mt-0.5">
                 {isLaborManualOverride
                   ? 'แก้ไขตัวเลขค่าแรงด้วยตนเองอยู่ (กดปุ่มคำนวณจาก kWp เพื่อรีเซ็ตกลับตามสูตร)'
                   : 'คำนวณค่าแรงอัตโนมัติจากขนาดระบบ (kWp) ด้านบน และสามารถพิมพ์แก้ไขตัวเลขเองได้'}
@@ -1053,7 +1053,7 @@ export default function BOQForm() {
                 <button
                   type="button"
                   onClick={resetLaborFromKwp}
-                  className="rounded-lg border border-sky-300 dark:border-sky-700 bg-sky-50 hover:bg-sky-100 text-sky-800 dark:text-sky-200 dark:bg-sky-950/60 px-3 py-1.5 text-xs font-semibold shadow-sm flex items-center gap-1.5 cursor-pointer transition"
+                  className="rounded-lg border border-sky-300 dark:border-sky-700 bg-sky-50 hover:bg-sky-100 text-sky-800 dark:text-sky-200 dark:bg-sky-950/60 px-3 py-1.5 text-sm font-semibold shadow-sm flex items-center gap-1.5 cursor-pointer transition"
                 >
                   <Calculator className="h-3.5 w-3.5" />
                   <span>คำนวณจาก kWp ใหม่</span>
@@ -1062,7 +1062,7 @@ export default function BOQForm() {
               <button
                 type="button"
                 onClick={addLaborItem}
-                className="rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-100 hover:bg-amber-200 text-amber-900 dark:text-amber-200 dark:bg-amber-900/60 dark:hover:bg-amber-900 px-3.5 py-1.5 text-xs font-semibold shadow-sm flex items-center gap-1.5 cursor-pointer transition"
+                className="rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-100 hover:bg-amber-200 text-amber-900 dark:text-amber-200 dark:bg-amber-900/60 dark:hover:bg-amber-900 px-3.5 py-1.5 text-sm font-semibold shadow-sm flex items-center gap-1.5 cursor-pointer transition"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>+ เพิ่มรายการค่าแรง</span>
@@ -1081,14 +1081,14 @@ export default function BOQForm() {
                   className="rounded-xl border border-amber-200 dark:border-amber-800/80 bg-amber-50/25 dark:bg-amber-950/20 p-3.5 space-y-3 transition shadow-2xs hover:border-amber-300"
                 >
                   <div className="flex items-center gap-2.5">
-                    <span className="flex h-8 px-2.5 items-center justify-center rounded-lg bg-amber-500 text-slate-950 font-bold text-xs shrink-0 shadow-2xs">
+                    <span className="flex h-8 px-2.5 items-center justify-center rounded-lg bg-amber-500 text-slate-950 font-bold text-sm shrink-0 shadow-2xs">
                       ค่าแรง #{lIdx + 1}
                     </span>
 
                     <div className="flex-1 min-w-[200px]">
                       <input
                         type="text"
-                        className="input text-xs w-full font-bold text-amber-950 dark:text-amber-100 bg-white dark:bg-slate-900 border-amber-300 dark:border-amber-700 focus:ring-1 focus:ring-amber-500"
+                        className="input text-sm w-full font-bold text-amber-950 dark:text-amber-100 bg-white dark:bg-slate-900 border-amber-300 dark:border-amber-700 focus:ring-1 focus:ring-amber-500"
                         placeholder="ระบุชื่องานค่าแรง / บริการติดตั้ง เช่น ค่าแรงติดตั้งแผงโซล่าเซลล์, ค่าทดสอบระบบ..."
                         value={l.item_name}
                         onChange={(e) => updateLaborItem(l.id, 'item_name', e.target.value)}
@@ -1098,7 +1098,7 @@ export default function BOQForm() {
                     <button
                       type="button"
                       onClick={() => removeLaborItem(l.id)}
-                      className="h-8 px-2.5 text-rose-500 hover:text-rose-700 dark:text-rose-400 bg-white dark:bg-slate-900 hover:bg-rose-50 rounded-lg transition border border-rose-200 dark:border-rose-900 shadow-2xs flex items-center gap-1 font-semibold text-xs shrink-0"
+                      className="h-8 px-2.5 text-rose-500 hover:text-rose-700 dark:text-rose-400 bg-white dark:bg-slate-900 hover:bg-rose-50 rounded-lg transition border border-rose-200 dark:border-rose-900 shadow-2xs flex items-center gap-1 font-semibold text-sm shrink-0"
                       title="ลบรายการค่าแรงนี้"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -1109,7 +1109,7 @@ export default function BOQForm() {
                   {/* ช่องตัวเลขค่าแรง */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-amber-100 dark:border-amber-900/60">
                     <div className="rounded-lg p-2.5 bg-white dark:bg-slate-900 border border-amber-200/80 dark:border-amber-800">
-                      <span className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      <span className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                         จำนวน &amp; หน่วย
                       </span>
                       <div className="grid grid-cols-2 gap-1.5">
@@ -1117,7 +1117,7 @@ export default function BOQForm() {
                           type="number"
                           step="any"
                           min="0"
-                          className="input text-xs w-full font-mono font-bold bg-white dark:bg-slate-900"
+                          className="input text-sm w-full font-mono font-bold bg-white dark:bg-slate-900"
                           placeholder="จำนวน"
                           value={l.quantity}
                           onChange={(e) => updateLaborItem(l.id, 'quantity', e.target.value)}
@@ -1135,7 +1135,7 @@ export default function BOQForm() {
                     </div>
 
                     <div className="rounded-lg p-2.5 bg-white dark:bg-slate-900 border border-amber-200/80 dark:border-amber-800">
-                      <span className="block text-[11px] font-bold text-amber-800 dark:text-amber-300 mb-1 flex items-center gap-1">
+                      <span className="block text-xs font-bold text-amber-800 dark:text-amber-300 mb-1 flex items-center gap-1">
                         <Wrench className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
                         <span>ค่าแรง/หน่วย (บ.)</span>
                       </span>
@@ -1143,7 +1143,7 @@ export default function BOQForm() {
                         type="number"
                         min="0"
                         step="0.01"
-                        className="input text-xs w-full font-mono font-bold text-amber-800 dark:text-amber-300 bg-white dark:bg-slate-900"
+                        className="input text-sm w-full font-mono font-bold text-amber-800 dark:text-amber-300 bg-white dark:bg-slate-900"
                         placeholder="0.00"
                         value={l.labor_unit_cost}
                         onChange={(e) => updateLaborItem(l.id, 'labor_unit_cost', e.target.value)}
@@ -1151,10 +1151,10 @@ export default function BOQForm() {
                     </div>
 
                     <div className="rounded-lg p-2.5 bg-white dark:bg-slate-900 border border-amber-200/80 dark:border-amber-800 flex flex-col justify-between">
-                      <span className="block text-[11px] font-bold text-amber-900 dark:text-amber-300 mb-1">
+                      <span className="block text-xs font-bold text-amber-900 dark:text-amber-300 mb-1">
                         รวมเงินค่าแรง (บ.)
                       </span>
-                      <div className="h-8 px-2.5 flex items-center justify-start font-mono font-black text-xs text-amber-900 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 rounded-lg border border-amber-200 dark:border-amber-800 shadow-2xs">
+                      <div className="h-8 px-2.5 flex items-center justify-start font-mono font-black text-sm text-amber-900 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 rounded-lg border border-amber-200 dark:border-amber-800 shadow-2xs">
                         {baht(lCalc?.totalLab || 0)} บาท
                       </div>
                     </div>
@@ -1181,7 +1181,7 @@ export default function BOQForm() {
           <button
             type="button"
             onClick={addLaborItem}
-            className="rounded-lg border border-dashed border-amber-300 dark:border-amber-700 w-full py-2.5 text-xs font-semibold text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition flex items-center justify-center gap-1.5 cursor-pointer"
+            className="rounded-lg border border-dashed border-amber-300 dark:border-amber-700 w-full py-2.5 text-sm font-semibold text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             <span>+ เพิ่มรายการค่าแรง / บริการติดตั้ง</span>
@@ -1204,30 +1204,30 @@ export default function BOQForm() {
           </div>
 
           {/* สรุปตัวเลขทางการเงิน แยกค่าวัสดุ vs ค่าแรง ชัดเจน */}
-          <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-5 space-y-3.5 text-xs">
+          <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-5 space-y-3.5 text-sm">
             {/* กล่องแยกค่าวัสดุ vs ค่าแรง */}
             <div className="grid grid-cols-2 gap-2.5 pb-1">
               {/* ค่าวัสดุ */}
               <div className="rounded-xl bg-white dark:bg-slate-800 p-3.5 border border-sky-200 dark:border-sky-900/60 shadow-2xs">
-                <div className="flex items-center gap-1.5 text-sky-800 dark:text-sky-300 font-bold text-[11px] mb-1">
+                <div className="flex items-center gap-1.5 text-sky-800 dark:text-sky-300 font-bold text-xs mb-1">
                   <Package className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
                   <span>รวมต้นทุนค่าวัสดุ</span>
                 </div>
                 <div className="font-mono font-bold text-base text-slate-900 dark:text-slate-100">
                   {baht(totalMaterialCost)}{' '}
-                  <span className="text-[10px] font-normal text-slate-500">บ.</span>
+                  <span className="text-xs font-normal text-slate-500">บ.</span>
                 </div>
               </div>
 
               {/* ค่าแรง */}
               <div className="rounded-xl bg-amber-50/70 dark:bg-amber-950/40 p-3.5 border border-amber-300 dark:border-amber-900/80 shadow-2xs">
-                <div className="flex items-center gap-1.5 text-amber-900 dark:text-amber-300 font-bold text-[11px] mb-1">
+                <div className="flex items-center gap-1.5 text-amber-900 dark:text-amber-300 font-bold text-xs mb-1">
                   <Wrench className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
                   <span>รวมต้นทุนค่าแรง</span>
                 </div>
                 <div className="font-mono font-bold text-base text-amber-900 dark:text-amber-300">
                   {baht(totalLaborCost)}{' '}
-                  <span className="text-[10px] font-normal text-amber-700 dark:text-amber-400">
+                  <span className="text-xs font-normal text-amber-700 dark:text-amber-400">
                     บ.
                   </span>
                 </div>
@@ -1252,7 +1252,7 @@ export default function BOQForm() {
                   min="0"
                   max="200"
                   step="0.5"
-                  className="input w-16 text-right font-mono font-bold text-xs py-1"
+                  className="input w-16 text-right font-mono font-bold text-sm py-1"
                   value={markupPercent}
                   onChange={(e) => setMarkupPercent(e.target.value)}
                 />
@@ -1269,7 +1269,7 @@ export default function BOQForm() {
             <div className="pt-3 border-t-2 border-slate-300 dark:border-slate-600 flex justify-between items-center text-sm font-black text-slate-900 dark:text-slate-100">
               <span>ราคารวมเสนอขายสุทธิ (Selling Price):</span>
               <span className="text-xl font-mono text-emerald-700 dark:text-emerald-400">
-                {baht(grandTotal)} <span className="text-xs font-normal text-slate-500">บาท</span>
+                {baht(grandTotal)} <span className="text-sm font-normal text-slate-500">บาท</span>
               </span>
             </div>
           </div>
@@ -1280,7 +1280,7 @@ export default function BOQForm() {
           <button
             type="button"
             onClick={() => navigate('/boq')}
-            className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-5 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-300 transition cursor-pointer"
+            className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-5 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-300 transition cursor-pointer"
           >
             ยกเลิก
           </button>
@@ -1289,7 +1289,7 @@ export default function BOQForm() {
             type="button"
             disabled={busy}
             onClick={save}
-            className="rounded-lg bg-slate-900 dark:bg-amber-500 hover:bg-slate-800 dark:hover:bg-amber-400 text-amber-300 dark:text-slate-950 font-semibold px-6 py-2.5 text-xs transition shadow-sm disabled:opacity-50 flex items-center gap-2 cursor-pointer"
+            className="rounded-lg bg-slate-900 dark:bg-amber-500 hover:bg-slate-800 dark:hover:bg-amber-400 text-amber-300 dark:text-slate-950 font-semibold px-6 py-2.5 text-sm transition shadow-sm disabled:opacity-50 flex items-center gap-2 cursor-pointer"
           >
             <CheckCircle2 className="h-4 w-4" />
             <span>

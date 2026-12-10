@@ -52,24 +52,24 @@ export default function SearchableBOQSelect({
             <CheckCircle2 className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
             <div className="min-w-0 space-y-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-mono text-xs font-semibold text-amber-950 dark:text-amber-200">
+                <span className="font-mono text-sm font-semibold text-amber-950 dark:text-amber-200">
                   {selectedBoq.boq_no}
                 </span>
-                <span className="text-xs font-black text-emerald-700 dark:text-emerald-400 tabular-nums">
+                <span className="text-sm font-black text-emerald-700 dark:text-emerald-400 tabular-nums">
                   ฿{baht(selectedBoq.grand_total || 0)}
                 </span>
                 {Number(selectedBoq.system_size_kwp || 0) > 0 && (
-                  <span className="text-[10px] font-mono font-semibold text-amber-800 dark:text-amber-300">
+                  <span className="text-xs font-mono font-semibold text-amber-800 dark:text-amber-300">
                     {selectedBoq.system_size_kwp} kWp
                   </span>
                 )}
               </div>
               {selectedBoq.title && (
-                <div className="text-xs text-slate-900 dark:text-slate-100 font-bold leading-snug">
+                <div className="text-sm text-slate-900 dark:text-slate-100 font-bold leading-snug">
                   {selectedBoq.title}
                 </div>
               )}
-              <div className="text-[11px] text-slate-600 dark:text-slate-400">
+              <div className="text-xs text-slate-600 dark:text-slate-400">
                 ลูกค้า: <strong className="text-slate-800 dark:text-slate-200 font-medium">{selectedBoq.customer_name || '-'}</strong>
               </div>
             </div>
@@ -81,7 +81,7 @@ export default function SearchableBOQSelect({
               setQuery('')
               setIsOpen(true)
             }}
-            className="rounded-lg bg-white dark:bg-slate-800 p-1 text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 border border-amber-300 dark:border-amber-700 transition shrink-0 cursor-pointer text-xs font-semibold px-2 py-1 flex items-center gap-1 shadow-2xs"
+            className="rounded-lg bg-white dark:bg-slate-800 p-1 text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 border border-amber-300 dark:border-amber-700 transition shrink-0 cursor-pointer text-sm font-semibold px-2 py-1 flex items-center gap-1 shadow-2xs"
             title="เปลี่ยนเอกสาร BOQ"
           >
             <X className="h-3.5 w-3.5" />
@@ -102,7 +102,7 @@ export default function SearchableBOQSelect({
               setQuery(e.target.value)
               setIsOpen(true)
             }}
-            className="w-full rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 pl-8 pr-7 py-2 text-xs font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500 shadow-2xs"
+            className="w-full rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 pl-8 pr-7 py-2 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500 shadow-2xs"
           />
           {query && (
             <button
@@ -118,9 +118,9 @@ export default function SearchableBOQSelect({
             <div
               className={`absolute left-0 right-0 ${
                 openUpwards ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
-              } max-h-64 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl z-50 divide-y divide-slate-100 dark:divide-slate-800 text-xs animate-in fade-in zoom-in-95 duration-100`}
+              } max-h-64 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl z-50 divide-y divide-slate-100 dark:divide-slate-800 text-sm animate-in fade-in zoom-in-95 duration-100`}
             >
-              <div className="p-2 text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between sticky top-0 z-10">
+              <div className="p-2 text-xs font-bold text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between sticky top-0 z-10">
                 <span>เลือกเอกสารประมาณการ BOQ ({filtered.length} รายการ)</span>
                 {query && <span className="text-amber-700 dark:text-amber-400">ค้นหา: "{query}"</span>}
               </div>
@@ -128,7 +128,7 @@ export default function SearchableBOQSelect({
               {filtered.length === 0 ? (
                 <div className="p-4 text-center text-slate-400 dark:text-slate-500 space-y-1">
                   <p className="font-semibold">ไม่พบเอกสาร BOQ {query ? `"${query}"` : ''}</p>
-                  <p className="text-[10px]">ตรวจสอบเลขที่ BOQ หรือชื่อโครงการอีกครั้ง</p>
+                  <p className="text-xs">ตรวจสอบเลขที่ BOQ หรือชื่อโครงการอีกครั้ง</p>
                 </div>
               ) : (
                 filtered.map((b) => (
@@ -145,14 +145,14 @@ export default function SearchableBOQSelect({
                     <div className="min-w-0 space-y-1.5 flex-1">
                       {/* แถว 1: เลขที่ BOQ, ยอดราคาขายสุทธิ, ขนาดระบบ */}
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-mono text-xs font-semibold text-amber-900 dark:text-amber-300">
+                        <span className="font-mono text-sm font-semibold text-amber-900 dark:text-amber-300">
                           {b.boq_no}
                         </span>
-                        <span className="text-xs font-black text-emerald-700 dark:text-emerald-400 tabular-nums">
+                        <span className="text-sm font-black text-emerald-700 dark:text-emerald-400 tabular-nums">
                           ฿{baht(b.grand_total || 0)}
                         </span>
                         {Number(b.system_size_kwp || 0) > 0 && (
-                          <span className="text-[10px] font-mono font-semibold text-amber-800 dark:text-amber-300">
+                          <span className="text-xs font-mono font-semibold text-amber-800 dark:text-amber-300">
                             {b.system_size_kwp} kWp
                           </span>
                         )}
@@ -160,18 +160,18 @@ export default function SearchableBOQSelect({
 
                       {/* แถว 2: ชื่องาน / รายละเอียดโครงการ (แสดงเต็มบรรทัด ไม่ตัดคำ) */}
                       {b.title && (
-                        <div className="text-xs font-bold text-slate-900 dark:text-slate-100 leading-snug">
+                        <div className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug">
                           {b.title}
                         </div>
                       )}
 
                       {/* แถว 3: ข้อมูลลูกค้า */}
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <div className="text-xs text-slate-500 dark:text-slate-400">
                         <span>ลูกค้า: <strong className="text-slate-700 dark:text-slate-300 font-semibold">{b.customer_name || '-'}</strong></span>
                       </div>
                     </div>
 
-                    <span className="text-[11px] text-amber-700 dark:text-amber-400 font-bold group-hover:underline shrink-0 pt-1">
+                    <span className="text-xs text-amber-700 dark:text-amber-400 font-bold group-hover:underline shrink-0 pt-1">
                       เลือก ↵
                     </span>
                   </button>

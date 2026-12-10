@@ -271,7 +271,7 @@ export default function EmployeeDetailModal({
           </button>
         </div>
 
-        <form onSubmit={handleSave} className="p-5 space-y-5 text-xs">
+        <form onSubmit={handleSave} className="p-5 space-y-5 text-sm">
           {error && (
             <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700 font-medium">
               {error}
@@ -289,7 +289,7 @@ export default function EmployeeDetailModal({
                 )}
               </div>
               {canEdit && (
-                <label className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 cursor-pointer">
+                <label className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 cursor-pointer">
                   <Camera className="h-3.5 w-3.5 text-[#1E88E5]" />
                   <span>{uploadingAvatar ? 'กำลังอัปโหลด...' : 'อัปโหลดรูป'}</span>
                   <input type="file" accept="image/*" className="hidden" onChange={handleAvatarUpload} disabled={uploadingAvatar} />
@@ -451,19 +451,19 @@ export default function EmployeeDetailModal({
               </div>
             </div>
             {form.status === 'inactive' && heldAssets.length > 0 && (
-              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 space-y-1.5">
+              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 space-y-1.5">
                 <div className="flex items-center gap-1.5 font-bold text-amber-800">
                   <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
                   <span>แจ้งเตือน: พนักงานรายนี้ยังมีทรัพย์สินบริษัทค้างส่งคืน {heldAssets.length} รายการ</span>
                 </div>
-                <ul className="list-disc pl-5 space-y-0.5 text-[11px] text-amber-800">
+                <ul className="list-disc pl-5 space-y-0.5 text-xs text-amber-800">
                   {heldAssets.map((ast) => (
                     <li key={ast.id}>
                       <span className="font-mono font-semibold">{ast.asset_code}</span> · {ast.asset_name} ({ast.category})
                     </li>
                   ))}
                 </ul>
-                <p className="text-[11px] text-amber-700">
+                <p className="text-xs text-amber-700">
                   กรุณาตรวจรับคืนและอัปเดตสถานะ/ผู้ถือครองในแท็บ &ldquo;ทรัพย์สินบริษัท&rdquo;
                 </p>
               </div>
@@ -489,7 +489,7 @@ export default function EmployeeDetailModal({
                       className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-right font-mono"
                     />
                     {bal && (
-                      <div className="mt-1 text-[11px] text-sky-700 font-semibold">
+                      <div className="mt-1 text-xs text-sky-700 font-semibold">
                         ลาแล้ว {bal.annual.used} · เหลือ {bal.annual.remaining} วัน
                       </div>
                     )}
@@ -507,7 +507,7 @@ export default function EmployeeDetailModal({
                       className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-right font-mono"
                     />
                     {bal && (
-                      <div className="mt-1 text-[11px] text-rose-700 font-semibold">
+                      <div className="mt-1 text-xs text-rose-700 font-semibold">
                         ลาแล้ว {bal.sick.used} · เหลือ {bal.sick.remaining} วัน
                       </div>
                     )}
@@ -525,7 +525,7 @@ export default function EmployeeDetailModal({
                       className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-right font-mono"
                     />
                     {bal && (
-                      <div className="mt-1 text-[11px] text-amber-700 font-semibold">
+                      <div className="mt-1 text-xs text-amber-700 font-semibold">
                         ลาแล้ว {bal.personal.used} · เหลือ {bal.personal.remaining} วัน
                       </div>
                     )}
@@ -574,7 +574,7 @@ export default function EmployeeDetailModal({
                     <Calendar className="h-4 w-4 text-[#1E88E5]" />
                     <span>ประวัติการลางาน ({empLeaves.length} ครั้ง)</span>
                   </div>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1E88E5]">
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#1E88E5]">
                     <span>{showLeaveHistory ? 'ซ่อนประวัติ' : 'กดเพื่อดู / ค้นหาประวัติ'}</span>
                     <ChevronDown className={`h-4 w-4 transition-transform ${showLeaveHistory ? 'rotate-180' : ''}`} />
                   </span>
@@ -633,12 +633,12 @@ export default function EmployeeDetailModal({
                           value={leaveSearch}
                           onChange={(e) => setLeaveSearch(e.target.value)}
                           placeholder="ค้นหาวันที่ / เหตุผล..."
-                          className="w-full h-full rounded-lg border border-slate-200 pl-8 pr-2.5 py-1.5 text-xs"
+                          className="w-full h-full rounded-lg border border-slate-200 pl-8 pr-2.5 py-1.5 text-sm"
                         />
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between text-[11px] text-slate-500">
+                    <div className="flex items-center justify-between text-xs text-slate-500">
                       <span>แสดง {filteredEmpLeaves.length} จาก {empLeaves.length} รายการ (รวม {filteredDaysTotal} วัน)</span>
                       {(leaveTypeFilter !== 'ALL' || leaveYearFilter !== 'ALL' || leaveMonthFilter !== 'ALL' || leaveSearch) && (
                         <button
@@ -666,7 +666,7 @@ export default function EmployeeDetailModal({
                             <div key={l.id} className="py-2.5 flex items-start justify-between gap-3">
                               <div className="space-y-0.5 min-w-0">
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                                  <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${
                                     l.leave_type === 'sick'
                                       ? 'bg-rose-50 text-rose-700 border border-rose-200'
                                       : l.leave_type === 'annual'
@@ -685,15 +685,15 @@ export default function EmployeeDetailModal({
                                   <span className="text-slate-600">{formatThaiDate(l.start_date)} – {formatThaiDate(l.end_date)}</span>
                                   <span className="font-bold text-[#1E88E5]">({l.days} วัน)</span>
                                 </div>
-                                <div className="text-[11px] text-slate-500">เหตุผล: {l.reason || '-'}</div>
+                                <div className="text-xs text-slate-500">เหตุผล: {l.reason || '-'}</div>
                               </div>
                               <div className="flex items-center gap-2 shrink-0">
                                 {l.attachment_url && (
-                                  <FileLink fileKey={l.attachment_url} className="text-[#1E88E5] hover:underline text-[11px] font-semibold">
+                                  <FileLink fileKey={l.attachment_url} className="text-[#1E88E5] hover:underline text-xs font-semibold">
                                     ดูรูปแนบ
                                   </FileLink>
                                 )}
-                                <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${
                                   st.tone === 'emerald'
                                     ? 'bg-emerald-100 text-emerald-800'
                                     : st.tone === 'sky'
@@ -735,7 +735,7 @@ export default function EmployeeDetailModal({
               ) : (
                 <div className="divide-y divide-slate-100 max-h-44 overflow-y-auto">
                   {historyList.map((h) => (
-                    <div key={h.id} className="py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <div key={h.id} className="py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div className="space-y-0.5">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-semibold text-slate-700">
@@ -807,13 +807,13 @@ export default function EmployeeDetailModal({
                     <div key={d.id} className="flex items-center justify-between py-2 gap-2">
                       <div className="min-w-0">
                         <div className="font-semibold text-slate-800 truncate">{d.doc_name}</div>
-                        <div className="text-[11px] text-slate-400">
+                        <div className="text-xs text-slate-400">
                           {DOC_TYPES.find((t) => t.value === d.doc_type)?.label || d.doc_type}
                         </div>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
                         <FileLink fileKey={d.file_url}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-[#1E88E5] hover:bg-sky-50"
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-[#1E88E5] hover:bg-sky-50"
                         >
                           <ExternalLink className="h-3 w-3" />
                           <span>เปิดดู</span>

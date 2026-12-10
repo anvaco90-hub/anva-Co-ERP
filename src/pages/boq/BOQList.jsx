@@ -100,7 +100,7 @@ export default function BOQList() {
           <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
             ประมาณการโครงการ (BOQ Management)
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-sm text-slate-500 dark:text-slate-400">
             คำนวณแยกค่าวัสดุ + ค่าแรง + มาร์กอัปกำไร พร้อมแปลงเป็นใบเสนอราคาและใบสั่งซื้อในคลิกเดียว
           </p>
         </div>
@@ -108,14 +108,14 @@ export default function BOQList() {
         <div className="flex items-center gap-2">
           <Link
             to="/quotations"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
           >
             <span>ดูใบเสนอราคา</span>
           </Link>
 
           <Link
             to="/boq/new"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-amber-500 dark:hover:bg-amber-400 px-3.5 py-1.5 text-xs font-semibold text-white dark:text-slate-950 shadow-xs transition"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)]   px-3.5 py-1.5 text-sm font-semibold text-white dark:text-slate-950 shadow-xs transition"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>สร้าง BOQ ใหม่</span>
@@ -126,32 +126,32 @@ export default function BOQList() {
       {/* 2. Key Metrics Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs">
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 font-semibold">
+          <div className="flex items-center justify-between text-sm text-slate-500 dark:text-slate-400 font-semibold">
             <span>จำนวน BOQ ทั้งหมด</span>
             <Layers className="h-4 w-4 text-slate-400 dark:text-slate-500" />
           </div>
           <div className="mt-1.5 text-2xl font-bold font-mono text-slate-900 dark:text-white tabular-nums">
-            {boqs.length} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">โครงการ</span>
+            {boqs.length} <span className="text-sm font-normal text-slate-500 dark:text-slate-400">โครงการ</span>
           </div>
         </div>
 
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs">
-          <div className="flex items-center justify-between text-xs text-amber-700 dark:text-amber-400 font-semibold">
+          <div className="flex items-center justify-between text-sm text-amber-700 dark:text-amber-400 font-semibold">
             <span>กำลังผลิตติดตั้งรวม (Total kWp)</span>
             <Sun className="h-4 w-4 text-amber-500" />
           </div>
           <div className="mt-1.5 text-2xl font-bold font-mono text-amber-700 dark:text-amber-400 tabular-nums">
-            {totalKwp.toLocaleString()} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">kWp</span>
+            {totalKwp.toLocaleString()} <span className="text-sm font-normal text-slate-500 dark:text-slate-400">kWp</span>
           </div>
         </div>
 
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs">
-          <div className="flex items-center justify-between text-xs text-emerald-700 dark:text-emerald-400 font-semibold">
+          <div className="flex items-center justify-between text-sm text-emerald-700 dark:text-emerald-400 font-semibold">
             <span>มูลค่าเสนอขายรวมทั้งสิ้น</span>
             <FileSpreadsheet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
           </div>
           <div className="mt-1.5 text-2xl font-bold font-mono text-emerald-700 dark:text-emerald-400 tabular-nums">
-            {baht(totalValue)} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">บาท</span>
+            {baht(totalValue)} <span className="text-sm font-normal text-slate-500 dark:text-slate-400">บาท</span>
           </div>
         </div>
       </div>
@@ -164,7 +164,7 @@ export default function BOQList() {
             <input
               type="text"
               placeholder="ค้นหาเลขที่ BOQ, ชื่องาน, ลูกค้า..."
-              className="input pl-9 text-xs"
+              className="input pl-9 text-sm"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -172,7 +172,7 @@ export default function BOQList() {
 
           <div className="flex items-center gap-2 self-stretch sm:self-auto">
             <select
-              className="input text-xs font-semibold w-auto"
+              className="input text-sm font-semibold w-auto"
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
             >
@@ -190,18 +190,18 @@ export default function BOQList() {
             <SkeletonTable rows={5} cols={9} />
           </div>
         ) : filtered.length === 0 ? (
-          <div className="py-12 text-center text-xs text-slate-400 dark:text-slate-500 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl space-y-2">
+          <div className="py-12 text-center text-sm text-slate-400 dark:text-slate-500 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl space-y-2">
             <div>ยังไม่มีรายการ BOQ ในระบบ</div>
             <Link
               to="/boq/new"
-              className="inline-block text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline"
+              className="inline-block text-sm font-bold text-sky-600 dark:text-sky-400 hover:underline"
             >
               + คลิกเพื่อเริ่มสร้าง BOQ โครงการแรก
             </Link>
           </div>
         ) : (
           <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-            <table className="table-auto w-full text-xs min-w-[950px] divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
+            <table className="table-auto w-full text-sm min-w-[950px] divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
               <thead className="erp-thead">
                 <tr>
                   <th className="py-3.5 px-3 text-center w-36 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">เลขที่ BOQ</th>
@@ -244,7 +244,7 @@ export default function BOQList() {
                           {b.title}
                         </div>
                         {b.notes && (
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[220px] mt-0.5" title={b.notes}>
+                          <div className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[220px] mt-0.5" title={b.notes}>
                             {b.notes}
                           </div>
                         )}
@@ -260,13 +260,13 @@ export default function BOQList() {
                             <Link
                               to={`/projects/${b.project_id || b.projects.id}`}
                               onClick={(e) => e.stopPropagation()}
-                              className="text-[11px] text-sky-700 dark:text-sky-400 hover:text-sky-900 hover:underline font-mono font-bold truncate max-w-[200px] inline-flex items-center gap-1"
+                              className="text-xs text-sky-700 dark:text-sky-400 hover:text-sky-900 hover:underline font-mono font-bold truncate max-w-[200px] inline-flex items-center gap-1"
                               title={`[${b.projects.project_code}] ${b.projects.project_name}`}
                             >
                               <Building2 className="h-3 w-3 text-sky-500 shrink-0" />
                               <span>[{b.projects.project_code}]</span>
                             </Link>
-                            <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate max-w-[200px]" title={b.projects.project_name}>
+                            <div className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[200px]" title={b.projects.project_name}>
                               {b.projects.project_name}
                             </div>
                           </div>
@@ -297,7 +297,7 @@ export default function BOQList() {
 
                       {/* 8. สถานะ */}
                       <td className="py-3 px-3 text-center align-middle border-r border-slate-200/60 dark:border-slate-800/60 whitespace-nowrap">
-                        <span className={`inline-block px-2.5 py-0.5 text-[10px] font-bold rounded-full border ${st.color}`}>
+                        <span className={`inline-block px-2.5 py-0.5 text-xs font-bold rounded-full border ${st.color}`}>
                           {st.label}
                         </span>
                       </td>
@@ -307,7 +307,7 @@ export default function BOQList() {
                         <button
                           type="button"
                           onClick={() => navigate(`/boq/${b.id}`)}
-                          className="inline-flex items-center justify-center rounded-lg bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-800 dark:text-sky-200 border border-sky-300 dark:border-sky-700 p-2 text-xs font-semibold transition-all shadow-xs cursor-pointer active:scale-95"
+                          className="inline-flex items-center justify-center rounded-lg bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-800 dark:text-sky-200 border border-sky-300 dark:border-sky-700 p-2 text-sm font-semibold transition-all shadow-xs cursor-pointer active:scale-95"
                           title="ดูรายละเอียด BOQ"
                         >
                           <Eye className="h-4 w-4 text-sky-600 dark:text-sky-400" />

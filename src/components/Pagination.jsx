@@ -68,7 +68,7 @@ export default function Pagination({
 
   return (
     <div
-      className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5 pt-4 pb-2 text-xs text-steel-600 dark:text-slate-400 select-none ${className}`}
+      className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5 pt-4 pb-2 text-sm text-steel-600 dark:text-slate-400 select-none ${className}`}
     >
       {/* 1. สรุปจำนวนรายการ & ตัวเลือกจำนวนต่อหน้า (Items Info & Page Size Selector) */}
       <div className="flex flex-wrap items-center gap-2.5">
@@ -90,7 +90,7 @@ export default function Pagination({
             <select
               value={pageSize}
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              className="rounded-lg border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-xs font-semibold text-steel-800 dark:text-slate-200 shadow-2xs focus:border-steel-900 dark:focus:border-amber-500 focus:outline-none transition cursor-pointer hover:border-steel-400"
+              className="rounded-lg border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-sm font-semibold text-steel-800 dark:text-slate-200 shadow-2xs focus:border-steel-900 dark:focus:border-amber-500 focus:outline-none transition cursor-pointer hover:border-steel-400"
             >
               {pageSizeOptions.map((opt) => (
                 <option key={opt} value={opt}>
@@ -135,7 +135,7 @@ export default function Pagination({
               return (
                 <span
                   key={`ellipsis-${idx}`}
-                  className="flex h-8 w-7 items-center justify-center text-xs font-bold text-steel-400 dark:text-slate-500"
+                  className="flex h-8 w-7 items-center justify-center text-sm font-bold text-steel-400 dark:text-slate-500"
                 >
                   …
                 </span>
@@ -149,7 +149,7 @@ export default function Pagination({
                 key={page}
                 type="button"
                 onClick={() => handlePageClick(page)}
-                className={`flex h-8 min-w-[32px] px-2 items-center justify-center rounded-lg text-xs font-semibold transition shadow-2xs ${
+                className={`flex h-8 min-w-[32px] px-2 items-center justify-center rounded-lg text-sm font-semibold transition shadow-2xs ${
                   isActive
                     ? 'bg-slate-900 dark:bg-amber-500 text-amber-400 dark:text-slate-950 font-semibold ring-1 ring-slate-900 dark:ring-amber-500 shadow-xs'
                     : 'border border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-steel-700 dark:text-slate-200 hover:bg-steel-50 dark:hover:bg-slate-700 hover:text-steel-950 dark:hover:text-white hover:border-steel-300'

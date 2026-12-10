@@ -182,6 +182,27 @@ export function getLocationBreadcrumb(pathname = '/', search = '') {
   if (pathname.startsWith('/accounting/gl') || pathname.startsWith('/accounting/journal')) {
     return { module: 'บัญชีและรายงาน', feature: 'สมุดรายวันทั่วไป (GL)', modulePath: '/accounting' }
   }
+  if (pathname.startsWith('/accounting/job-cost-sheet')) {
+    return { module: 'บัญชีและรายงาน', feature: 'ต้นทุนงาน (รายโครงการ)', modulePath: '/accounting' }
+  }
+  if (pathname.startsWith('/accounting/site-allocation')) {
+    return { module: 'บัญชีและรายงาน', feature: 'ลงหน้างาน & ปันส่วนค่าใช้จ่ายออฟฟิศ', modulePath: '/accounting' }
+  }
+  if (pathname.startsWith('/accounting/ap-by-po')) {
+    return { module: 'บัญชีและรายงาน', feature: 'เจ้าหนี้ตาม PO / ผู้รับเหมา', modulePath: '/accounting' }
+  }
+  if (pathname.startsWith('/accounting/po-tax-filing')) {
+    return { module: 'บัญชีและรายงาน', feature: 'ยื่นภาษีซื้อจากใบ PO', modulePath: '/accounting' }
+  }
+  if (pathname.startsWith('/accounting/retention')) {
+    return { module: 'บัญชีและรายงาน', feature: 'ค่าประกันงาน', modulePath: '/accounting' }
+  }
+  if (pathname.startsWith('/accounting/fleet-card')) {
+    return { module: 'บัญชีและรายงาน', feature: 'ฟีดการ์ด (ค่าน้ำมัน)', modulePath: '/accounting' }
+  }
+  if (pathname.startsWith('/accounting/daily-labor')) {
+    return { module: 'บัญชีและรายงาน', feature: 'ค่าแรงรายวัน / ชั่วคราว', modulePath: '/accounting' }
+  }
   if (pathname.startsWith('/accounting/job-cost-report')) {
     return { module: 'บัญชีและรายงาน', feature: 'ต้นทุนงาน (รายเดือน)', modulePath: '/accounting' }
   }

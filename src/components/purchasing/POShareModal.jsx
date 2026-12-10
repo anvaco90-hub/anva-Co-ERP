@@ -65,7 +65,7 @@ export default function POShareModal({ po, onClose }) {
             <Share2 className="h-5 w-5 text-hivis" />
             <div>
               <h3 className="text-base font-bold text-white">แชร์ใบสั่งซื้อ</h3>
-              <p className="text-xs text-steel-400">ส่งต่อข้อมูลใบสั่งซื้อให้ผู้ขายหรือทีมงานผ่าน LINE / Email</p>
+              <p className="text-sm text-steel-400">ส่งต่อข้อมูลใบสั่งซื้อให้ผู้ขายหรือทีมงานผ่าน LINE / Email</p>
             </div>
           </div>
           <button
@@ -77,30 +77,30 @@ export default function POShareModal({ po, onClose }) {
         </div>
 
         {/* Content */}
-        <div className="p-6 space-y-5 text-xs sm:text-sm">
+        <div className="p-6 space-y-5 text-sm sm:text-sm">
           
           {/* Card สรุปข้อมูล PO */}
           <div className="rounded-xl border border-steel-200 bg-slate-50 p-4 space-y-2">
             <div className="flex items-center justify-between">
               <span className="font-mono text-sm font-black text-ink">{po.po_no}</span>
-              <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">
+              <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-sm font-bold text-emerald-800">
                 {baht(po.total_amount)} บาท
               </span>
             </div>
-            <div className="text-xs text-steel-600">
+            <div className="text-sm text-steel-600">
               <b>ผู้ขาย:</b> {vendorName}
             </div>
-            <div className="text-xs text-steel-600">
+            <div className="text-sm text-steel-600">
               <b>โครงการ:</b> {projectInfo}
             </div>
-            <div className="text-xs text-steel-600">
+            <div className="text-sm text-steel-600">
               <b>กำหนดส่งมอบ:</b> {dueDateStr}
             </div>
           </div>
 
           {/* 1. คัดลอกลิงก์ตรง */}
           <div className="space-y-1.5">
-            <label className="font-bold text-steel-800 text-xs flex items-center justify-between">
+            <label className="font-bold text-steel-800 text-sm flex items-center justify-between">
               <span>ลิงก์ตรงสำหรับเปิดดูเอกสาร (Web Link):</span>
               {copiedLink && <span className="text-emerald-600 font-bold flex items-center gap-1"> คัดลอกลิงก์แล้ว!</span>}
             </label>
@@ -109,12 +109,12 @@ export default function POShareModal({ po, onClose }) {
                 type="text"
                 readOnly
                 value={poUrl}
-                className="w-full rounded-xl border border-steel-300 bg-steel-50 px-3 py-2 text-xs text-steel-800 font-mono select-all focus:outline-none"
+                className="w-full rounded-xl border border-steel-300 bg-steel-50 px-3 py-2 text-sm text-steel-800 font-mono select-all focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => copyToClipboard(poUrl, 'link')}
-                className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 text-xs font-semibold text-white transition shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 text-sm font-semibold text-white transition shrink-0 cursor-pointer"
               >
                 {copiedLink ? <Check className="h-4 w-4 text-hivis" /> : <Copy className="h-4 w-4" />}
                 <span>{copiedLink ? 'คัดลอกแล้ว' : 'คัดลอก'}</span>
@@ -124,7 +124,7 @@ export default function POShareModal({ po, onClose }) {
 
           {/* 2. ข้อความสรุปสำหรับส่งในแชท / LINE */}
           <div className="space-y-1.5">
-            <label className="font-bold text-steel-800 text-xs flex items-center justify-between">
+            <label className="font-bold text-steel-800 text-sm flex items-center justify-between">
               <span> ข้อความสรุปสำหรับส่งแชท (LINE / Email):</span>
               {copiedText && <span className="text-emerald-600 font-bold flex items-center gap-1"> คัดลอกข้อความแล้ว!</span>}
             </label>
@@ -132,13 +132,13 @@ export default function POShareModal({ po, onClose }) {
               readOnly
               rows={5}
               value={summaryMessage}
-              className="w-full rounded-xl border border-steel-300 bg-steel-50 p-3 text-xs text-steel-800 font-sans select-all focus:outline-none leading-relaxed"
+              className="w-full rounded-xl border border-steel-300 bg-steel-50 p-3 text-sm text-steel-800 font-sans select-all focus:outline-none leading-relaxed"
             />
             <div className="flex flex-wrap gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => copyToClipboard(summaryMessage, 'text')}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-steel-300 bg-white hover:bg-steel-50 px-3 py-2 text-xs font-semibold text-steel-800 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-steel-300 bg-white hover:bg-steel-50 px-3 py-2 text-sm font-semibold text-steel-800 transition cursor-pointer"
               >
                 {copiedText ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4 text-steel-600" />}
                 <span>{copiedText ? 'คัดลอกข้อความสำเร็จ' : 'คัดลอกข้อความสรุป'}</span>
@@ -148,7 +148,7 @@ export default function POShareModal({ po, onClose }) {
                 href={lineShareUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white transition shadow-xs"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 text-sm font-semibold text-white transition shadow-xs"
               >
                 <MessageCircle className="h-4 w-4" />
                 <span>ส่งเข้าแอป LINE</span>
@@ -159,7 +159,7 @@ export default function POShareModal({ po, onClose }) {
                 <button
                   type="button"
                   onClick={handleNativeShare}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 text-xs font-semibold text-white transition shadow-xs cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 text-sm font-semibold text-white transition shadow-xs cursor-pointer"
                 >
                   <Share2 className="h-4 w-4" />
                   <span>แชร์ไปยังแอปอื่น...</span>
@@ -174,7 +174,7 @@ export default function POShareModal({ po, onClose }) {
         <div className="border-t border-steel-200 bg-steel-50 px-6 py-3 flex justify-end">
           <button
             onClick={onClose}
-            className="rounded-lg border border-steel-300 bg-white px-4 py-1.5 text-xs font-semibold text-steel-700 hover:bg-steel-100 transition cursor-pointer"
+            className="rounded-lg border border-steel-300 bg-white px-4 py-1.5 text-sm font-semibold text-steel-700 hover:bg-steel-100 transition cursor-pointer"
           >
             ปิดหน้าต่าง
           </button>

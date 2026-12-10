@@ -104,13 +104,25 @@ export function buildBillingAmounts({ quotation, installmentAmount }) {
   }
 }
 
-export function computeReceiptAmounts({ billing, whtRate = 0 }) {
-  const subtotal = round2(billing.subtotal)
-  const total = round2(billing.total_amount)
+/**
+ * ยอดใบเสร็จของ BL (รับเต็มหรือแบ่งจ่าย) — ต้องตรงกับ create_tax_receipt (migration 103)
+ * amount = ยอดรวม VAT ที่รับครั้งนี้ (ว่าง = ยอดคงเหลือทั้งหมด, เกินคงเหลือ = ตัดที่คงเหลือ)
+ * แบ่ง VAT ตามสัดส่วน; งวดสุดท้ายรับเศษที่เหลือพอดี ยอดรวมทุกใบจึงเท่ากับ BL เสมอ
+ */
+export function computeReceiptAmounts({ billing, whtRate = 0, amount = null, paidTotal = 0, paidSubtotal = 0 }) {
+  const blSub = round2(billing.subtotal)
+  const blTotal = round2(billing.total_amount)
+  const left = round2(blTotal - (Number(paidTotal) || 0))
+  const want = amount == null || amount === '' ? left : round2(Math.max(0, Number(amount) || 0))
+  const total = Math.min(want, left)
+  const isLast = total >= left
+  const subtotal = isLast
+    ? round2(blSub - (Number(paidSubtotal) || 0))
+    : blTotal > 0 ? round2((blSub * total) / blTotal) : 0
   const wht = round2((subtotal * (Number(whtRate) || 0)) / 100)
   return {
     subtotal,
-    vat_amount: round2(billing.vat_amount),
+    vat_amount: round2(total - subtotal),
     total_amount: total,
     wht_amount: wht,
     net_received: round2(total - wht),
@@ -121,6 +133,13 @@ export function isQuotationBillingLocked(billings = []) {
   return billings.some((b) => !isCancelledStatus(b.status))
 }
 
+/** Installment seqs that already have a live BL (legacy BL without seq = installment 1). Those rows are frozen. */
+export function billedInstallmentSeqs(billings = []) {
+  return new Set(
+    billings.filter((b) => !isCancelledStatus(b.status)).map((b) => (b.installment_seq == null || b.is_legacy ? 1 : Number(b.installment_seq)))
+  )
+}
+
 export function installmentStatus(installment, billings = [], receipts = []) {
   // same rule as createBillingForInstallment: legacy BL (installment_seq null) is installment 1
   const billing = billings.find(
@@ -129,6 +148,32 @@ export function installmentStatus(installment, billings = [], receipts = []) {
       (b.installment_seq === installment.seq || (installment.seq === 1 && (b.installment_seq == null || b.is_legacy)))
   )
   if (!billing) return 'ยังไม่วางบิล'
-  const paid = receipts.some((r) => r.billing_id === billing.id && !isCancelledStatus(r.status))
-  return paid ? 'เก็บเงินแล้ว' : 'รอเก็บเงิน'
+  const live = receipts.filter((r) => r.billing_id === billing.id && !isCancelledStatus(r.status))
+  if (!live.length) return 'รอเก็บเงิน'
+  // receipts without amounts (old rows) = one full receipt
+  if (billing.total_amount == null || live.some((r) => r.total_amount == null)) return 'เก็บเงินแล้ว'
+  const paid = live.reduce((sum, r) => sum + Number(r.total_amount || 0), 0)
+  return paid >= Number(billing.total_amount) - 0.005 ? 'เก็บเงินแล้ว' : 'รับชำระบางส่วน'
+}
+
+/** CN print reference: the tax invoice it reduces (INV, or the BL when VAT was posted at BL). null = unknown. */
+export function creditNoteTaxInvoiceRef(cn, chain) {
+  const receipts = chain?.receipts || []
+  const live = (r) => r && !isCancelledStatus(r.status)
+  const fmt = (no, date) => (no ? `ใบกำกับภาษี ${no}${date ? ` ลงวันที่ ${date}` : ''}` : null)
+  if (cn?.tax_receipt_id) {
+    const r = receipts.find((x) => x.id === cn.tax_receipt_id)
+    return r ? fmt(r.receipt_no, r.issue_date) : null
+  }
+  const bl = chain?.billings?.find((b) => b.id === cn?.invoice_id)
+  if (!bl) return null
+  if (effectiveVatPoint(bl) === 'bl') return fmt(bl.invoice_no, bl.issue_date)
+  const r = receipts.find((x) => x.billing_id === bl.id && live(x))
+  return r ? fmt(r.receipt_no, r.issue_date) : null
+}
+
+/** วางบิลได้ทันทีหลังออกใบเสนอราคา (ไม่ต้องรอลูกค้าอนุมัติ): ห้ามเฉพาะฉบับร่าง/ยกเลิก/ถูกปฏิเสธ/หมดอายุ */
+export const QT_NOT_BILLABLE = ['draft', 'cancelled', 'rejected', 'expired']
+export function canBillQuotation(quotation) {
+  return Boolean(quotation?.id) && !QT_NOT_BILLABLE.includes(quotation.status)
 }

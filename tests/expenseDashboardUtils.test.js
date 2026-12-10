@@ -167,3 +167,22 @@ describe('Expense Dashboard Aggregation Helpers (src/lib/expenseDashboardUtils.j
     assert.equal(internalRes.unpaidApTotal, 0)
   })
 })
+
+describe('payment reminders on the dashboard', () => {
+  it('cheque installment shows 14 days ahead with the installment amount; transfer does not', () => {
+    const base = { status: 'รอดำเนินการ', accounting_status: 'อนุมัติแล้ว', total_amount: 1000, expense_date: '2026-01-01', due_date: '2026-03-01' }
+    const sched = [{ seq: 1, due_date: '2026-01-20', amount: 400 }, { seq: 2, due_date: '2026-02-20', amount: 600 }]
+    const res = computeExpenseDashboardData({
+      expenses: [
+        { ...base, id: 'a', expense_no: 'EXP-C', pay_reminder: 'cheque', payment_schedule: sched, paid_amount: 0 },
+        { ...base, id: 'b', expense_no: 'EXP-T', pay_reminder: 'transfer', payment_schedule: sched, paid_amount: 0 },
+      ],
+      referenceDate: '2026-01-08',
+    })
+    const c = res.todos.find((t) => t.docNo === 'EXP-C')
+    assert.equal(c.kind, 'due_soon')
+    assert.equal(c.amount, 400)
+    assert.match(c.subLabel, /งวด 1\/2/)
+    assert.ok(!res.todos.some((t) => t.docNo === 'EXP-T' && t.kind === 'due_soon'))
+  })
+})

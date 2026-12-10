@@ -28,11 +28,11 @@ export default function VoidPreparationModal({ doc, onClose, onVoided }) {
     <Modal size="sm" labelledBy="void-prep-title" className="space-y-3 p-5">
         <h3 id="void-prep-title" className="text-base font-bold">ยกเลิกใบเตรียมจ่าย — {doc.pay_no}</h3>
         {paid && (
-          <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+          <p className="rounded-lg bg-amber-50 p-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
             ใบนี้โอนจ่ายแล้ว: ระบบจะกลับรายการบัญชี (JV), ยกเลิกใบจ่าย (PV) และรายการภาษีหัก ณ ที่จ่ายที่ยังไม่ยื่น ถ้าภาษียื่นแล้วจะยกเลิกไม่ได้
           </p>
         )}
-        <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">เหตุผลการยกเลิก
+        <label className="block text-sm font-medium text-slate-600 dark:text-slate-300">เหตุผลการยกเลิก
           <input
             autoFocus
             value={reason}

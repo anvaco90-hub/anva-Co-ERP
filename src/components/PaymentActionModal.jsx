@@ -1,3 +1,4 @@
+import CollapsibleDetailField from './common/CollapsibleDetailField'
 import { useState, useEffect } from 'react'
 import {
   AlertTriangle, CheckCircle2, Paperclip, Upload, FileText,
@@ -881,7 +882,7 @@ function PaymentActionModalInner({
               <h3 className="font-bold text-ink text-base">
                 {type === 'receive' ? 'บันทึกรับชำระเงิน (Receive Payment - RC)' : 'จ่ายชำระเงิน (Disbursement Execution - PAY)'}
               </h3>
-              <p className="text-xs text-steel-500">
+              <p className="text-sm text-steel-500">
                 เอกสาร: <span className="font-mono font-bold text-sky-800">{docNo}</span> · {contactName}
                 {docType === 'PO' && (
                   <span className="ml-1.5 font-bold text-emerald-700 dark:text-emerald-400">
@@ -895,38 +896,38 @@ function PaymentActionModalInner({
         </div>
 
         {isAlreadyFullyPaid && (
-          <div className="mt-3 p-3.5 rounded-xl bg-emerald-50 border border-emerald-300 text-xs text-emerald-950 flex items-center gap-2.5 font-medium shadow-xs">
+          <div className="mt-3 p-3.5 rounded-xl bg-emerald-50 border border-emerald-300 text-sm text-emerald-950 flex items-center gap-2.5 font-medium shadow-xs">
             <span className="text-xl"></span>
             <div>
               <div className="font-bold text-emerald-950">เอกสารนี้ได้รับการชำระเงินครบถ้วนแล้ว (Fully Paid)</div>
-              <div className="text-[11px] text-emerald-800">ไม่มียอดหนี้คงค้าง ระบบป้องกันการชำระเงินซ้ำซ้อนเรียบร้อยแล้ว</div>
+              <div className="text-xs text-emerald-800">ไม่มียอดหนี้คงค้าง ระบบป้องกันการชำระเงินซ้ำซ้อนเรียบร้อยแล้ว</div>
             </div>
           </div>
         )}
 
         {error && (
-          <div className="mt-3 p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+          <div className="mt-3 p-3 rounded-lg bg-rose-50 border border-rose-200 text-sm text-rose-700 font-medium">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-4 flex min-h-0 flex-1 flex-col text-xs">
+        <form onSubmit={handleSubmit} className="mt-4 flex min-h-0 flex-1 flex-col text-sm">
          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
           {/* กล่องสรุปยอดหนี้ */}
           <div className="grid grid-cols-3 gap-2 p-3 bg-steel-50 rounded-xl border border-steel-200 text-center">
             <div>
-              <span className="text-steel-500 text-[10px] block font-medium">
+              <span className="text-steel-500 text-xs block font-medium">
                 {docType === 'PO' ? 'ราคาที่สั่งซื้อ (PO Total)' : 'มูลค่ารวมสุทธิ'}
               </span>
-              <span className="font-bold text-ink font-mono text-xs">{baht(totalAmount)} บ.</span>
+              <span className="font-bold text-ink font-mono text-sm">{baht(totalAmount)} บ.</span>
             </div>
             <div>
-              <span className="text-steel-500 text-[10px] block font-medium">ชำระแล้ว</span>
-              <span className="font-bold text-emerald-700 font-mono text-xs">{baht(alreadyPaid)} บ.</span>
+              <span className="text-steel-500 text-xs block font-medium">ชำระแล้ว</span>
+              <span className="font-bold text-emerald-700 font-mono text-sm">{baht(alreadyPaid)} บ.</span>
             </div>
             <div>
-              <span className="text-steel-500 text-[10px] block font-medium">ยอดค้างจ่ายสุทธิ</span>
-              <span className="font-bold text-rose-700 font-mono text-xs">{baht(outstanding)} บ.</span>
+              <span className="text-steel-500 text-xs block font-medium">ยอดค้างจ่ายสุทธิ</span>
+              <span className="font-bold text-rose-700 font-mono text-sm">{baht(outstanding)} บ.</span>
             </div>
           </div>
 
@@ -940,18 +941,18 @@ function PaymentActionModalInner({
               >
                 <div className="flex items-center gap-2">
                   <span className="text-sm"></span>
-                  <span className="font-bold text-sky-950 dark:text-sky-200 text-xs">
+                  <span className="font-bold text-sky-950 dark:text-sky-200 text-sm">
                     รายการสินค้าและพัสดุที่สั่งซื้อ ({orderedItems.length} รายการ)
                   </span>
                 </div>
-                <span className="text-[11px] font-semibold text-sky-800 dark:text-sky-300 hover:underline">
+                <span className="text-xs font-semibold text-sky-800 dark:text-sky-300 hover:underline">
                   {showItemsList ? 'ย่อรายการ ▲' : 'ดูรายการสินค้า ▼'}
                 </span>
               </div>
 
               {showItemsList && (
                 <div className="max-h-44 overflow-y-auto divide-y divide-sky-100 dark:divide-sky-900/40 bg-white dark:bg-slate-900">
-                  <table className="w-full text-left text-xs">
+                  <table className="w-full text-left text-sm">
                     <thead className="erp-thead sticky top-0">
                       <tr>
                         <th className="py-1.5 px-3">#</th>
@@ -969,10 +970,10 @@ function PaymentActionModalInner({
                         const totalLine = Number(it.total_amount) || (qtyNum * priceNum)
                         return (
                           <tr key={it.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
-                            <td className="py-2 px-3 text-slate-400 font-mono text-[11px]">{idx + 1}</td>
+                            <td className="py-2 px-3 text-slate-400 font-mono text-xs">{idx + 1}</td>
                             <td className="py-2 px-2 font-bold text-slate-900 dark:text-slate-100">
                               <div>{it.item_name}</div>
-                              {it.notes && <div className="text-[10px] text-slate-400 font-normal">{it.notes}</div>}
+                              {it.notes && <div className="text-xs text-slate-400 font-normal">{it.notes}</div>}
                             </td>
                             <td className="py-2 px-2 text-right font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">
                               {qtyNum.toLocaleString()} {it.unit || 'หน่วย'}
@@ -991,7 +992,7 @@ function PaymentActionModalInner({
                 </div>
               )}
               {showItemsList && orderedItems.length > ITEMS_PER_PAGE && (
-                <div className="flex items-center justify-between border-t border-sky-100 bg-white px-3 py-1.5 text-[11px] text-slate-600">
+                <div className="flex items-center justify-between border-t border-sky-100 bg-white px-3 py-1.5 text-xs text-slate-600">
                   <button type="button" disabled={itemsPage === 0} onClick={() => setItemsPage((p) => p - 1)} className="font-semibold text-sky-800 disabled:opacity-30 cursor-pointer">‹ ก่อนหน้า</button>
                   <span>หน้า {itemsPage + 1}/{Math.ceil(orderedItems.length / ITEMS_PER_PAGE)}</span>
                   <button type="button" disabled={(itemsPage + 1) * ITEMS_PER_PAGE >= orderedItems.length} onClick={() => setItemsPage((p) => p + 1)} className="font-semibold text-sky-800 disabled:opacity-30 cursor-pointer">ถัดไป ›</button>
@@ -1001,7 +1002,7 @@ function PaymentActionModalInner({
           )}
 
           {loadingItems && (
-            <div className="p-3 text-center text-xs text-sky-700 bg-sky-50 rounded-xl border border-sky-200 animate-pulse">
+            <div className="p-3 text-center text-sm text-sky-700 bg-sky-50 rounded-xl border border-sky-200 animate-pulse">
               กำลังโหลดรายการพัสดุที่สั่งซื้อ...
             </div>
           )}
@@ -1010,11 +1011,11 @@ function PaymentActionModalInner({
           {type === 'disburse' && !isAlreadyFullyPaid && outstanding > 0.05 && (
             <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3.5 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <label className="font-bold text-amber-950 block text-xs">
+                <label className="font-bold text-amber-950 block text-sm">
                   รูปแบบการจ่ายเงิน (Payment Stage) *
                 </label>
                 {remainingAfter > 0.05 && numericPay > 0 && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-200/80 text-amber-950">
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-amber-200/80 text-amber-950">
                     แบ่งจ่าย · จะเหลือค้าง {baht(remainingAfter)} บ.
                   </span>
                 )}
@@ -1034,8 +1035,8 @@ function PaymentActionModalInner({
                       : 'bg-white text-steel-700 border-amber-200 hover:bg-amber-100/50'
                   }`}
                 >
-                  <div className="text-[11px] font-bold">1. จ่ายมัดจำ (Deposit)</div>
-                  <div className="font-mono text-xs mt-0.5">
+                  <div className="text-xs font-bold">1. จ่ายมัดจำ (Deposit)</div>
+                  <div className="font-mono text-sm mt-0.5">
                     {hasUnpaidDeposit ? `${baht(unpaidDepositRemaining)} บ.` : `${depositPercent}% หรือระบุยอด`}
                   </div>
                 </button>
@@ -1054,8 +1055,8 @@ function PaymentActionModalInner({
                       : 'bg-white text-steel-700 border-amber-200 hover:bg-amber-100/50'
                   }`}
                 >
-                  <div className="text-[11px] font-bold">2. แบ่งจ่ายตามงวด</div>
-                  <div className="font-mono text-xs mt-0.5">
+                  <div className="text-xs font-bold">2. แบ่งจ่ายตามงวด</div>
+                  <div className="font-mono text-sm mt-0.5">
                     {remainingAfter > 0.05 && paymentStage === 'installment' ? `${baht(numericPay)} บ.` : 'ระบุยอดงวด'}
                   </div>
                 </button>
@@ -1069,10 +1070,10 @@ function PaymentActionModalInner({
                       : 'bg-white text-steel-700 border-amber-200 hover:bg-amber-100/50'
                   }`}
                 >
-                  <div className="text-[11px] font-bold">
+                  <div className="text-xs font-bold">
                     {Number(alreadyPaid) > 0 ? '3. จ่ายปิดยอดคงเหลือ' : '3. จ่ายเต็มจำนวน'}
                   </div>
-                  <div className="font-mono text-xs mt-0.5">{baht(outstanding)} บ.</div>
+                  <div className="font-mono text-sm mt-0.5">{baht(outstanding)} บ.</div>
                 </button>
               </div>
 
@@ -1080,11 +1081,11 @@ function PaymentActionModalInner({
               {paymentStage === 'deposit' && (
                 <div className="p-3 bg-amber-100/60 rounded-xl border border-amber-300 space-y-3">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 font-bold text-amber-950 text-xs">
+                    <div className="flex items-center gap-1.5 font-bold text-amber-950 text-sm">
                       <Percent className="h-4 w-4 text-amber-800" />
                       <span>คำนวณยอดเงินมัดจำ (Deposit Calculator)</span>
                     </div>
-                    <div className="flex items-center bg-white rounded-lg p-0.5 border border-amber-300 text-[11px]">
+                    <div className="flex items-center bg-white rounded-lg p-0.5 border border-amber-300 text-xs">
                       <button
                         type="button"
                         onClick={() => setDepositInputMode('percent')}
@@ -1113,7 +1114,7 @@ function PaymentActionModalInner({
                   {depositInputMode === 'percent' ? (
                     <div className="space-y-2">
                       <div className="flex items-center gap-2">
-                        <label className="text-xs font-bold text-amber-950 shrink-0">สัดส่วนมัดจำ (%):</label>
+                        <label className="text-sm font-bold text-amber-950 shrink-0">สัดส่วนมัดจำ (%):</label>
                         <div className="relative flex-1">
                           <input
                             type="number"
@@ -1122,13 +1123,13 @@ function PaymentActionModalInner({
                             step="1"
                             value={depositPercent}
                             onChange={(e) => handleDepositPercentChange(e.target.value)}
-                            className="w-full p-2 border border-amber-300 rounded-lg bg-white text-xs font-mono font-bold text-amber-950 pr-8"
+                            className="w-full p-2 border border-amber-300 rounded-lg bg-white text-sm font-mono font-bold text-amber-950 pr-8"
                           />
-                          <span className="absolute right-3 top-2 text-xs font-bold text-amber-600">%</span>
+                          <span className="absolute right-3 top-2 text-sm font-bold text-amber-600">%</span>
                         </div>
                       </div>
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-[10px] text-amber-800 font-semibold">เลือกด่วน:</span>
+                        <span className="text-xs text-amber-800 font-semibold">เลือกด่วน:</span>
                         {[10, 20, 30, 50].map((p) => {
                           const quickVal = Math.round((Number(totalAmount) * (p / 100)) * 100) / 100
                           return (
@@ -1136,7 +1137,7 @@ function PaymentActionModalInner({
                               key={p}
                               type="button"
                               onClick={() => handleQuickPercent(p)}
-                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+                              className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
                                 Number(depositPercent) === p
                                   ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-2xs'
                                   : 'bg-white text-amber-900 border-amber-200 hover:bg-amber-100'
@@ -1150,7 +1151,7 @@ function PaymentActionModalInner({
                     </div>
                   ) : (
                     <div className="space-y-1">
-                      <label className="text-xs font-bold text-amber-950 block">จำนวนเงินมัดจำ (บาท):</label>
+                      <label className="text-sm font-bold text-amber-950 block">จำนวนเงินมัดจำ (บาท):</label>
                       <input
                         type="number"
                         step="0.01"
@@ -1158,25 +1159,25 @@ function PaymentActionModalInner({
                         max={outstanding}
                         value={payAmount}
                         onChange={(e) => handleDepositBahtChange(e.target.value)}
-                        className="w-full p-2 border border-amber-300 rounded-lg bg-white text-xs font-mono font-bold text-amber-950"
+                        className="w-full p-2 border border-amber-300 rounded-lg bg-white text-sm font-mono font-bold text-amber-950"
                       />
                     </div>
                   )}
 
                   {/* สรุปยอดมัดจำ vs คงเหลือ */}
-                  <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-amber-200">
+                  <div className="grid grid-cols-2 gap-2 text-sm pt-2 border-t border-amber-200">
                     <div className="p-2 rounded-lg bg-white border border-amber-200">
-                      <span className="text-[10px] text-slate-500 block">ยอดมัดจำที่ต้องชำระงวดนี้:</span>
+                      <span className="text-xs text-slate-500 block">ยอดมัดจำที่ต้องชำระงวดนี้:</span>
                       <span className="text-sm font-mono font-black text-amber-900">{baht(numericPay)} บาท</span>
-                      <span className="text-[10px] text-amber-700 block mt-0.5">({depositPercent}% ของยอดรวม {baht(totalAmount)} บ.)</span>
+                      <span className="text-xs text-amber-700 block mt-0.5">({depositPercent}% ของยอดรวม {baht(totalAmount)} บ.)</span>
                     </div>
                     <div className="p-2 rounded-lg bg-white border border-amber-200">
-                      <span className="text-[10px] text-slate-500 block">ยอดคงเหลือชำระงวดถัดไป:</span>
+                      <span className="text-xs text-slate-500 block">ยอดคงเหลือชำระงวดถัดไป:</span>
                       <span className="text-sm font-mono font-black text-slate-800">{baht(remainingAfter)} บาท</span>
-                      <span className="text-[10px] text-slate-500 block mt-0.5">({Math.max(0, 100 - Number(depositPercent))}% รอชำระเมื่องานเสร็จ/รับของ)</span>
+                      <span className="text-xs text-slate-500 block mt-0.5">({Math.max(0, 100 - Number(depositPercent))}% รอชำระเมื่องานเสร็จ/รับของ)</span>
                     </div>
                   </div>
-                  <div className="text-[11px] text-amber-900 bg-amber-200/50 p-2 rounded-lg flex items-center gap-1.5">
+                  <div className="text-xs text-amber-900 bg-amber-200/50 p-2 rounded-lg flex items-center gap-1.5">
                     <ArrowRight className="h-3.5 w-3.5 text-amber-700 shrink-0" />
                     <span><b>ส่งไปยังระบบบัญชี:</b> ลงบัญชีเดบิต Dr. {codes.advance_deposit} (เงินมัดจำจ่ายล่วงหน้า) เพื่อรอเคลียร์ล้างยอดเมื่อรับของ/ได้รับใบแจ้งหนี้</span>
                   </div>
@@ -1185,29 +1186,29 @@ function PaymentActionModalInner({
 
               {/* เมื่อไม่ใช่จ่ายมัดจำ (เป็นจ่ายงวด หรือ จ่ายเต็มจำนวน) */}
               {paymentStage !== 'deposit' && (
-                <div className="p-3 bg-sky-50/70 rounded-xl border border-sky-200 space-y-2 text-xs">
+                <div className="p-3 bg-sky-50/70 rounded-xl border border-sky-200 space-y-2 text-sm">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5 font-bold text-sky-950">
                       <DollarSign className="h-4 w-4 text-sky-700" />
                       <span>สรุปยอดชำระ & วงเงินทางบัญชี</span>
                     </div>
-                    <span className="text-[10px] px-2 py-0.5 rounded-md bg-sky-100 text-sky-800 font-bold border border-sky-300">
+                    <span className="text-xs px-2 py-0.5 rounded-md bg-sky-100 text-sky-800 font-bold border border-sky-300">
                       {remainingAfter <= 0.05 ? 'จ่ายเต็มจำนวน / ปิดยอด' : 'แบ่งจ่ายตามงวด'}
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div className="p-2 rounded-lg bg-white border border-sky-200">
-                      <span className="text-[10px] text-slate-500 block">ยอดที่ต้องการชำระงวดนี้:</span>
+                      <span className="text-xs text-slate-500 block">ยอดที่ต้องการชำระงวดนี้:</span>
                       <span className="text-sm font-mono font-black text-sky-950">{baht(numericPay)} บาท</span>
                     </div>
                     <div className="p-2 rounded-lg bg-white border border-sky-200">
-                      <span className="text-[10px] text-slate-500 block">ยอดคงเหลือหลังการชำระ:</span>
+                      <span className="text-xs text-slate-500 block">ยอดคงเหลือหลังการชำระ:</span>
                       <span className={`text-sm font-mono font-black ${remainingAfter <= 0.05 ? 'text-emerald-700' : 'text-amber-800'}`}>
                         {baht(remainingAfter)} บาท
                       </span>
                     </div>
                   </div>
-                  <div className="text-[11px] text-sky-900 bg-sky-100/60 p-2 rounded-lg flex items-center gap-1.5">
+                  <div className="text-xs text-sky-900 bg-sky-100/60 p-2 rounded-lg flex items-center gap-1.5">
                     <ArrowRight className="h-3.5 w-3.5 text-sky-700 shrink-0" />
                     <span><b>ส่งไปยังระบบบัญชี:</b> ลงบัญชีเดบิต Dr. {accountingPlan.isPreReceiptDeposit
                       ? `${codes.advance_deposit} (เงินมัดจำจ่ายล่วงหน้า ยังไม่ได้รับของ)`
@@ -1222,16 +1223,16 @@ function PaymentActionModalInner({
           {type === 'disburse' && (
             <div className="rounded-xl border border-steel-200 bg-sky-50/40 p-3 space-y-2">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 font-bold text-sky-950 text-xs">
+                <div className="flex items-center gap-1.5 font-bold text-sky-950 text-sm">
                   <Building2 className="h-4 w-4 text-sky-700" />
                   <span>ข้อมูลบัญชีธนาคารผู้รับเงิน (ของคู่ค้า / {contactName})</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  {fetchingBank && <span className="text-[10px] text-sky-600">กำลังโหลด...</span>}
+                  {fetchingBank && <span className="text-xs text-sky-600">กำลังโหลด...</span>}
                   <button
                     type="button"
                     onClick={() => setIsEditingVendorBank(!isEditingVendorBank)}
-                    className="text-[10px] font-semibold text-sky-700 hover:text-sky-900 underline cursor-pointer"
+                    className="text-xs font-semibold text-sky-700 hover:text-sky-900 underline cursor-pointer"
                   >
                     {isEditingVendorBank ? 'บันทึก/ซ่อนฟอร์ม' : 'แก้ไขข้อมูลบัญชีคู่ค้า'}
                   </button>
@@ -1239,66 +1240,66 @@ function PaymentActionModalInner({
               </div>
 
               {isEditingVendorBank ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-white p-2.5 rounded-lg border border-sky-200">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm bg-white p-2.5 rounded-lg border border-sky-200">
                   <div>
-                    <label className="text-[10px] font-bold text-steel-500 block mb-0.5">ธนาคาร & สาขา</label>
+                    <label className="text-xs font-bold text-steel-500 block mb-0.5">ธนาคาร & สาขา</label>
                     <input
                       type="text"
                       value={vendorBank.bank_name}
                       onChange={(e) => setVendorBank({ ...vendorBank, bank_name: e.target.value })}
-                      className="w-full p-1.5 border border-steel-300 rounded text-xs"
+                      className="w-full p-1.5 border border-steel-300 rounded text-sm"
                       placeholder="เช่น ธนาคารกสิกรไทย"
                     />
                   </div>
                   <div>
-                    <label className="text-[10px] font-bold text-steel-500 block mb-0.5">เลขที่บัญชีธนาคาร</label>
+                    <label className="text-xs font-bold text-steel-500 block mb-0.5">เลขที่บัญชีธนาคาร</label>
                     <input
                       type="text"
                       value={vendorBank.bank_account_no}
                       onChange={(e) => setVendorBank({ ...vendorBank, bank_account_no: e.target.value })}
-                      className="w-full p-1.5 border border-steel-300 rounded text-xs font-mono font-bold"
+                      className="w-full p-1.5 border border-steel-300 rounded text-sm font-mono font-bold"
                       placeholder="เช่น 098-2-34567-8"
                     />
                   </div>
                   <div>
-                    <label className="text-[10px] font-bold text-steel-500 block mb-0.5">ชื่อบัญชีผู้รับ</label>
+                    <label className="text-xs font-bold text-steel-500 block mb-0.5">ชื่อบัญชีผู้รับ</label>
                     <input
                       type="text"
                       value={vendorBank.bank_account_name}
                       onChange={(e) => setVendorBank({ ...vendorBank, bank_account_name: e.target.value })}
-                      className="w-full p-1.5 border border-steel-300 rounded text-xs font-semibold"
+                      className="w-full p-1.5 border border-steel-300 rounded text-sm font-semibold"
                       placeholder="เช่น บจก. คู่ค้า"
                     />
                   </div>
                   <div>
-                    <label className="text-[10px] font-bold text-steel-500 block mb-0.5">พร้อมเพย์ (PromptPay)</label>
+                    <label className="text-xs font-bold text-steel-500 block mb-0.5">พร้อมเพย์ (PromptPay)</label>
                     <input
                       type="text"
                       value={vendorBank.promptpay_no}
                       onChange={(e) => setVendorBank({ ...vendorBank, promptpay_no: e.target.value })}
-                      className="w-full p-1.5 border border-steel-300 rounded text-xs font-mono font-semibold"
+                      className="w-full p-1.5 border border-steel-300 rounded text-sm font-mono font-semibold"
                       placeholder="เช่น 0105566088991"
                     />
                   </div>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-white p-2.5 rounded-lg border border-sky-100">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm bg-white p-2.5 rounded-lg border border-sky-100">
                   <div>
-                    <span className="text-steel-400 text-[10px] block">ธนาคาร & สาขา</span>
+                    <span className="text-steel-400 text-xs block">ธนาคาร & สาขา</span>
                     <span className="font-bold text-ink">{vendorBank.bank_name || 'ธนาคารกสิกรไทย'}</span>
                   </div>
                   <div>
-                    <span className="text-steel-400 text-[10px] block">เลขที่บัญชีธนาคาร</span>
+                    <span className="text-steel-400 text-xs block">เลขที่บัญชีธนาคาร</span>
                     <span className="font-mono font-extrabold text-sky-800 tracking-wider">
                       {vendorBank.bank_account_no || '098-2-34567-8'}
                     </span>
                   </div>
                   <div>
-                    <span className="text-steel-400 text-[10px] block">ชื่อบัญชี</span>
+                    <span className="text-steel-400 text-xs block">ชื่อบัญชี</span>
                     <span className="font-semibold text-ink">{vendorBank.bank_account_name || contactName}</span>
                   </div>
                   <div>
-                    <span className="text-steel-400 text-[10px] block">พร้อมเพย์ (PromptPay)</span>
+                    <span className="text-steel-400 text-xs block">พร้อมเพย์ (PromptPay)</span>
                     <span className="font-mono font-semibold text-purple-800">
                       {vendorBank.promptpay_no || '0105566088991'}
                     </span>
@@ -1310,7 +1311,7 @@ function PaymentActionModalInner({
 
           {/* 3. แท็บเลือกช่องทางการชำระเงิน (3 Channels) */}
           <div className="space-y-1.5">
-            <label className="font-bold text-steel-700 block text-xs">
+            <label className="font-bold text-steel-700 block text-sm">
                เลือกช่องทางการจ่ายเงินจริง (Payment Channel) *
             </label>
             <div className="grid grid-cols-3 gap-2">
@@ -1329,8 +1330,8 @@ function PaymentActionModalInner({
                       : 'bg-white text-steel-700 border-steel-200 hover:bg-steel-50'
                   }`}
                 >
-                  <div className="font-bold text-xs">{m.label}</div>
-                  <div className={`text-[10px] mt-0.5 ${paymentMethod === m.id ? 'text-sky-100' : 'text-steel-400'}`}>
+                  <div className="font-bold text-sm">{m.label}</div>
+                  <div className={`text-xs mt-0.5 ${paymentMethod === m.id ? 'text-sky-100' : 'text-steel-400'}`}>
                     {m.desc}
                   </div>
                 </button>
@@ -1342,18 +1343,18 @@ function PaymentActionModalInner({
           {/* ช่องทางที่ 1: เงินโอน (Transfer) */}
           {paymentMethod === 'transfer' && (
             <div className="rounded-xl border border-sky-200 bg-sky-50/50 p-3.5 space-y-3">
-              <div className="font-bold text-sky-950 text-xs">
+              <div className="font-bold text-sky-950 text-sm">
                  รายละเอียดการโอนเงินผ่านบัญชีธนาคาร
               </div>
 
               <div>
-                <label className="font-bold text-steel-700 block mb-1 text-xs">
+                <label className="font-bold text-steel-700 block mb-1 text-sm">
                   เลือกบัญชีธนาคารของบริษัทที่ใช้จ่ายเงิน *
                 </label>
                 <select
                   value={companyBank}
                   onChange={(e) => setCompanyBank(e.target.value)}
-                  className="w-full p-2 border border-sky-300 rounded-lg bg-white text-xs font-semibold text-ink"
+                  className="w-full p-2 border border-sky-300 rounded-lg bg-white text-sm font-semibold text-ink"
                 >
                   {COMPANY_BANKS.map((b) => (
                     <option key={b.code} value={b.code}>
@@ -1365,7 +1366,7 @@ function PaymentActionModalInner({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-steel-700 block mb-1 text-xs">
+                  <label className="font-bold text-steel-700 block mb-1 text-sm">
                     วันที่โอนเงิน *
                   </label>
                   <input
@@ -1373,17 +1374,17 @@ function PaymentActionModalInner({
                     required
                     value={payDate}
                     onChange={(e) => setPayDate(e.target.value)}
-                    className="w-full p-2 border border-steel-300 rounded-lg bg-white text-xs font-semibold"
+                    className="w-full p-2 border border-steel-300 rounded-lg bg-white text-sm font-semibold"
                   />
                 </div>
 
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="font-bold text-steel-700 block text-xs">
+                    <label className="font-bold text-steel-700 block text-sm">
                       ยอดเงินที่โอน (บาท) *
                     </label>
                     {outstanding > 0 && (
-                      <span className="text-[10px] text-steel-500 font-mono">
+                      <span className="text-xs text-steel-500 font-mono">
                         (ค้างจ่าย: {baht(outstanding)} บ.)
                       </span>
                     )}
@@ -1402,18 +1403,18 @@ function PaymentActionModalInner({
                     }`}
                   />
                   {isOverpaid && (
-                    <div className="mt-2 p-2.5 rounded-lg bg-rose-50 border border-rose-300 text-xs text-rose-800 space-y-1 shadow-2xs animate-in fade-in">
+                    <div className="mt-2 p-2.5 rounded-lg bg-rose-50 border border-rose-300 text-sm text-rose-800 space-y-1 shadow-2xs animate-in fade-in">
                       <div className="font-bold flex items-center gap-1.5 text-rose-950">
                         <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
                         <span>ยอดเงินเกินยอดค้างชำระจริง!</span>
                       </div>
-                      <div className="text-[11px] text-rose-800 leading-relaxed">
+                      <div className="text-xs text-rose-800 leading-relaxed">
                         คุณกรอกยอด <b>{baht(numericPay)} บาท</b> ซึ่งเกินยอดค้างชำระ (<b>{baht(outstanding)} บาท</b>) อยู่ <b className="text-rose-950 font-mono font-bold underline">+{baht(overpaidAmount)} บาท</b>
                       </div>
                       <button
                         type="button"
                         onClick={() => setPayAmount(String(outstanding))}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-[10px] transition cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs transition cursor-pointer"
                       >
                         <span>ปรับเป็นยอด {baht(outstanding)} บาท พอดี</span>
                       </button>
@@ -1424,7 +1425,7 @@ function PaymentActionModalInner({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-steel-700 block mb-1 text-xs">
+                  <label className="font-bold text-steel-700 block mb-1 text-sm">
                     เลขที่อ้างอิงสลิปโอนเงิน / Slip Ref
                   </label>
                   <input
@@ -1432,12 +1433,12 @@ function PaymentActionModalInner({
                     placeholder="เช่น #KBANK-8890214 หรือเลขอ้างอิงสลิป"
                     value={slipRef}
                     onChange={(e) => setSlipRef(e.target.value)}
-                    className="w-full p-2 border border-steel-300 rounded-lg bg-white text-xs font-mono"
+                    className="w-full p-2 border border-steel-300 rounded-lg bg-white text-sm font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="font-bold text-steel-700 block mb-1 text-xs">
+                  <label className="font-bold text-steel-700 block mb-1 text-sm">
                     ค่าธรรมเนียมการโอน (บาท)
                   </label>
                   <input
@@ -1447,9 +1448,9 @@ function PaymentActionModalInner({
                     placeholder="0.00"
                     value={bankFee}
                     onChange={(e) => setBankFee(e.target.value)}
-                    className="w-full p-2 border border-steel-300 rounded-lg bg-white text-xs font-mono"
+                    className="w-full p-2 border border-steel-300 rounded-lg bg-white text-sm font-mono"
                   />
-                  <span className="text-[10px] text-steel-500 mt-0.5 block">
+                  <span className="text-xs text-steel-500 mt-0.5 block">
                     ระบบลงบัญชี Dr.5250-01 (ค่าธรรมเนียม) อัตโนมัติ
                   </span>
                 </div>
@@ -1457,9 +1458,9 @@ function PaymentActionModalInner({
 
               {/* แนบหลักฐานสลิปโอนเงิน */}
               <div className="space-y-1.5 pt-1">
-                <label className="font-bold text-steel-700 block text-xs flex items-center justify-between">
+                <label className="font-bold text-steel-700 block text-sm flex items-center justify-between">
                   <span>แนบไฟล์สลิปโอนเงิน / เอกสารหลักฐาน</span>
-                  <span className="text-[10px] text-steel-400 font-normal">รองรับ JPG, PNG, PDF ขนาดไม่เกิน 15MB</span>
+                  <span className="text-xs text-steel-400 font-normal">รองรับ JPG, PNG, PDF ขนาดไม่เกิน 15MB</span>
                 </label>
 
                 {attachedFile ? (
@@ -1469,8 +1470,8 @@ function PaymentActionModalInner({
                         <Paperclip className="h-4 w-4" />
                       </div>
                       <div className="min-w-0">
-                        <div className="font-bold text-xs text-slate-900 truncate">{attachedFile.name}</div>
-                        <div className="text-[10px] text-slate-500 font-mono">{(attachedFile.size / 1024).toFixed(1)} KB</div>
+                        <div className="font-bold text-sm text-slate-900 truncate">{attachedFile.name}</div>
+                        <div className="text-xs text-slate-500 font-mono">{(attachedFile.size / 1024).toFixed(1)} KB</div>
                       </div>
                     </div>
                     <button
@@ -1485,7 +1486,7 @@ function PaymentActionModalInner({
                 ) : (
                   <label className="flex items-center justify-center gap-2 p-3 rounded-lg border-2 border-dashed border-steel-200 hover:border-sky-400 hover:bg-sky-50/40 bg-white transition cursor-pointer group">
                     <Upload className="h-4 w-4 text-steel-400 group-hover:text-sky-600 transition" />
-                    <span className="text-xs font-semibold text-steel-600 group-hover:text-sky-700 transition">
+                    <span className="text-sm font-semibold text-steel-600 group-hover:text-sky-700 transition">
                       คลิกเพื่อแนบรูปสลิป หรือลากไฟล์มาวางที่นี่
                     </span>
                     <input
@@ -1507,13 +1508,13 @@ function PaymentActionModalInner({
           {/* ช่องทางที่ 2: เช็ค (Cheque) */}
           {paymentMethod === 'cheque' && (
             <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-3.5 space-y-3">
-              <div className="font-bold text-amber-950 text-xs">
+              <div className="font-bold text-amber-950 text-sm">
                 รายละเอียดเช็คธนาคารสั่งจ่าย (Cheque Disbursement)
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-steel-700 block mb-1 text-xs">
+                  <label className="font-bold text-steel-700 block mb-1 text-sm">
                     ชื่อผู้รับเงิน (สั่งจ่ายตามหน้าเช็ค) *
                   </label>
                   <input
@@ -1522,12 +1523,12 @@ function PaymentActionModalInner({
                     value={chequePayeeName}
                     onChange={(e) => setChequePayeeName(e.target.value)}
                     placeholder="ระบุชื่อตามหน้าเช็ค"
-                    className="w-full p-2 border border-steel-300 rounded-lg bg-white text-xs font-semibold"
+                    className="w-full p-2 border border-steel-300 rounded-lg bg-white text-sm font-semibold"
                   />
                 </div>
 
                 <div>
-                  <label className="font-bold text-steel-700 block mb-1 text-xs">
+                  <label className="font-bold text-steel-700 block mb-1 text-sm">
                     เลขที่เช็ค (Cheque No.) *
                   </label>
                   <input
@@ -1536,20 +1537,20 @@ function PaymentActionModalInner({
                     placeholder="เช่น CHQ-589021"
                     value={chequeNo}
                     onChange={(e) => setChequeNo(e.target.value)}
-                    className="w-full p-2 border border-steel-300 rounded-lg bg-white text-xs font-mono font-bold"
+                    className="w-full p-2 border border-steel-300 rounded-lg bg-white text-sm font-mono font-bold"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-steel-700 block mb-1 text-xs">
+                  <label className="font-bold text-steel-700 block mb-1 text-sm">
                     ธนาคารเจ้าของเช็ค (ตัดกระแสรายวันบริษัท) *
                   </label>
                   <select
                     value={chequeBank}
                     onChange={(e) => setChequeBank(e.target.value)}
-                    className="w-full p-2 border border-steel-300 rounded-lg bg-white text-xs font-semibold"
+                    className="w-full p-2 border border-steel-300 rounded-lg bg-white text-sm font-semibold"
                   >
                     {COMPANY_BANKS.map((b) => (
                       <option key={b.code} value={b.code}>
@@ -1560,7 +1561,7 @@ function PaymentActionModalInner({
                 </div>
 
                 <div>
-                  <label className="font-bold text-steel-700 block mb-1 text-xs">
+                  <label className="font-bold text-steel-700 block mb-1 text-sm">
                     วันที่สั่งจ่ายบนเช็ค (Cheque Date) *
                   </label>
                   <input
@@ -1568,7 +1569,7 @@ function PaymentActionModalInner({
                     required
                     value={chequeDate}
                     onChange={(e) => setChequeDate(e.target.value)}
-                    className="w-full p-2 border border-steel-300 rounded-lg bg-white text-xs font-semibold"
+                    className="w-full p-2 border border-steel-300 rounded-lg bg-white text-sm font-semibold"
                   />
                 </div>
               </div>
@@ -1576,11 +1577,11 @@ function PaymentActionModalInner({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="font-bold text-steel-700 block text-xs">
+                    <label className="font-bold text-steel-700 block text-sm">
                       ยอดเงินตามหน้าเช็ค (บาท) *
                     </label>
                     {outstanding > 0 && (
-                      <span className="text-[10px] text-steel-500 font-mono">
+                      <span className="text-xs text-steel-500 font-mono">
                         (ค้างจ่าย: {baht(outstanding)} บ.)
                       </span>
                     )}
@@ -1599,18 +1600,18 @@ function PaymentActionModalInner({
                     }`}
                   />
                   {isOverpaid && (
-                    <div className="mt-2 p-2.5 rounded-lg bg-rose-50 border border-rose-300 text-xs text-rose-800 space-y-1 shadow-2xs animate-in fade-in">
+                    <div className="mt-2 p-2.5 rounded-lg bg-rose-50 border border-rose-300 text-sm text-rose-800 space-y-1 shadow-2xs animate-in fade-in">
                       <div className="font-bold flex items-center gap-1.5 text-rose-950">
                         <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
                         <span>ยอดเงินเกินยอดค้างชำระจริง!</span>
                       </div>
-                      <div className="text-[11px] text-rose-800 leading-relaxed">
+                      <div className="text-xs text-rose-800 leading-relaxed">
                         ยอดที่ระบุ <b>{baht(numericPay)} บาท</b> เกินยอดหนี้คงค้าง (<b>{baht(outstanding)} บาท</b>) อยู่ <b className="text-rose-950 font-mono font-bold underline">+{baht(overpaidAmount)} บาท</b>
                       </div>
                       <button
                         type="button"
                         onClick={() => setPayAmount(String(outstanding))}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-[10px] transition cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs transition cursor-pointer"
                       >
                         <span>ปรับเป็นยอด {baht(outstanding)} บาท พอดี</span>
                       </button>
@@ -1619,7 +1620,7 @@ function PaymentActionModalInner({
                 </div>
 
                 <div>
-                  <label className="font-bold text-steel-700 block mb-1 text-xs">
+                  <label className="font-bold text-steel-700 block mb-1 text-sm">
                     บันทึกอ้างอิงหน้าเช็ค / หมายเหตุ
                   </label>
                   <input
@@ -1627,16 +1628,16 @@ function PaymentActionModalInner({
                     placeholder="เช่น เช็คขีดคร่อม A/C PAYEE ONLY"
                     value={chequeAttachmentNote}
                     onChange={(e) => setChequeAttachmentNote(e.target.value)}
-                    className="w-full p-2 border border-steel-300 rounded-lg bg-white text-xs"
+                    className="w-full p-2 border border-steel-300 rounded-lg bg-white text-sm"
                   />
                 </div>
               </div>
 
               {/* แนบรูปหน้าเช็ค / สลิปเช็ค */}
               <div className="space-y-1.5 pt-1">
-                <label className="font-bold text-steel-700 block text-xs flex items-center justify-between">
+                <label className="font-bold text-steel-700 block text-sm flex items-center justify-between">
                   <span>แนบไฟล์ภาพถ่ายหน้าเช็ค / ใบรับเช็ค</span>
-                  <span className="text-[10px] text-steel-400 font-normal">รองรับ JPG, PNG, PDF ขนาดไม่เกิน 15MB</span>
+                  <span className="text-xs text-steel-400 font-normal">รองรับ JPG, PNG, PDF ขนาดไม่เกิน 15MB</span>
                 </label>
 
                 {attachedFile ? (
@@ -1646,8 +1647,8 @@ function PaymentActionModalInner({
                         <Paperclip className="h-4 w-4" />
                       </div>
                       <div className="min-w-0">
-                        <div className="font-bold text-xs text-slate-900 truncate">{attachedFile.name}</div>
-                        <div className="text-[10px] text-slate-500 font-mono">{(attachedFile.size / 1024).toFixed(1)} KB</div>
+                        <div className="font-bold text-sm text-slate-900 truncate">{attachedFile.name}</div>
+                        <div className="text-xs text-slate-500 font-mono">{(attachedFile.size / 1024).toFixed(1)} KB</div>
                       </div>
                     </div>
                     <button
@@ -1662,7 +1663,7 @@ function PaymentActionModalInner({
                 ) : (
                   <label className="flex items-center justify-center gap-2 p-3 rounded-lg border-2 border-dashed border-amber-200 hover:border-amber-400 hover:bg-amber-50/40 bg-white transition cursor-pointer group">
                     <Upload className="h-4 w-4 text-amber-500 group-hover:text-amber-700 transition" />
-                    <span className="text-xs font-semibold text-amber-800 group-hover:text-amber-900 transition">
+                    <span className="text-sm font-semibold text-amber-800 group-hover:text-amber-900 transition">
                       คลิกเพื่อแนบรูปหน้าเช็ค หรือลากไฟล์มาวางที่นี่
                     </span>
                     <input
@@ -1684,19 +1685,19 @@ function PaymentActionModalInner({
           {/* ช่องทางที่ 3: เงินสด (Cash) */}
           {paymentMethod === 'cash' && (
             <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 space-y-3">
-              <div className="font-bold text-emerald-950 text-xs">
+              <div className="font-bold text-emerald-950 text-sm">
                  รายละเอียดการจ่ายด้วยเงินสด (Cash Payment)
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-steel-700 block mb-1 text-xs">
+                  <label className="font-bold text-steel-700 block mb-1 text-sm">
                     แหล่งเงินสดที่ใช้จ่าย (Cash Source) *
                   </label>
                   <select
                     value={cashSource}
                     onChange={(e) => setCashSource(e.target.value)}
-                    className="w-full p-2 border border-emerald-300 rounded-lg bg-white text-xs font-semibold"
+                    className="w-full p-2 border border-emerald-300 rounded-lg bg-white text-sm font-semibold"
                   >
                     {CASH_SOURCES.map((c) => (
                       <option key={c.code} value={c.code}>{c.name}</option>
@@ -1705,7 +1706,7 @@ function PaymentActionModalInner({
                 </div>
 
                 <div>
-                  <label className="font-bold text-steel-700 block mb-1 text-xs">
+                  <label className="font-bold text-steel-700 block mb-1 text-sm">
                     วันที่จ่ายเงินสด *
                   </label>
                   <input
@@ -1713,7 +1714,7 @@ function PaymentActionModalInner({
                     required
                     value={payDate}
                     onChange={(e) => setPayDate(e.target.value)}
-                    className="w-full p-2 border border-steel-300 rounded-lg bg-white text-xs font-semibold"
+                    className="w-full p-2 border border-steel-300 rounded-lg bg-white text-sm font-semibold"
                   />
                 </div>
               </div>
@@ -1721,11 +1722,11 @@ function PaymentActionModalInner({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="font-bold text-steel-700 block text-xs">
+                    <label className="font-bold text-steel-700 block text-sm">
                       ยอดเงินสดที่จ่าย (บาท) *
                     </label>
                     {outstanding > 0 && (
-                      <span className="text-[10px] text-steel-500 font-mono">
+                      <span className="text-xs text-steel-500 font-mono">
                         (ค้างจ่าย: {baht(outstanding)} บ.)
                       </span>
                     )}
@@ -1744,18 +1745,18 @@ function PaymentActionModalInner({
                     }`}
                   />
                   {isOverpaid && (
-                    <div className="mt-2 p-2.5 rounded-lg bg-rose-50 border border-rose-300 text-xs text-rose-800 space-y-1 shadow-2xs animate-in fade-in">
+                    <div className="mt-2 p-2.5 rounded-lg bg-rose-50 border border-rose-300 text-sm text-rose-800 space-y-1 shadow-2xs animate-in fade-in">
                       <div className="font-bold flex items-center gap-1.5 text-rose-950">
                         <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
                         <span>ยอดเงินเกินยอดค้างชำระจริง!</span>
                       </div>
-                      <div className="text-[11px] text-rose-800 leading-relaxed">
+                      <div className="text-xs text-rose-800 leading-relaxed">
                         คุณกรอกยอด <b>{baht(numericPay)} บาท</b> ซึ่งเกินยอดค้างชำระ (<b>{baht(outstanding)} บาท</b>) อยู่ <b className="text-rose-950 font-mono font-bold underline">+{baht(overpaidAmount)} บาท</b>
                       </div>
                       <button
                         type="button"
                         onClick={() => setPayAmount(String(outstanding))}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-[10px] transition cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs transition cursor-pointer"
                       >
                         <span>ปรับเป็นยอด {baht(outstanding)} บาท พอดี</span>
                       </button>
@@ -1764,7 +1765,7 @@ function PaymentActionModalInner({
                 </div>
 
                 <div>
-                  <label className="font-bold text-steel-700 block mb-1 text-xs">
+                  <label className="font-bold text-steel-700 block mb-1 text-sm">
                     เลขที่ใบสำคัญจ่ายเงินสด (Receipt Voucher No.)
                   </label>
                   <input
@@ -1772,16 +1773,16 @@ function PaymentActionModalInner({
                     placeholder="เช่น RV-2026-0042 / บิลเงินสดหน้างาน"
                     value={cashVoucherNo}
                     onChange={(e) => setCashVoucherNo(e.target.value)}
-                    className="w-full p-2 border border-steel-300 rounded-lg bg-white text-xs font-mono"
+                    className="w-full p-2 border border-steel-300 rounded-lg bg-white text-sm font-mono"
                   />
                 </div>
               </div>
 
               {/* แนบใบสำคัญจ่าย / บิลเงินสด */}
               <div className="space-y-1.5 pt-1">
-                <label className="font-bold text-steel-700 block text-xs flex items-center justify-between">
+                <label className="font-bold text-steel-700 block text-sm flex items-center justify-between">
                   <span>แนบไฟล์ภาพบิลเงินสด / ใบสำคัญรับเงิน</span>
-                  <span className="text-[10px] text-steel-400 font-normal">รองรับ JPG, PNG, PDF ขนาดไม่เกิน 15MB</span>
+                  <span className="text-xs text-steel-400 font-normal">รองรับ JPG, PNG, PDF ขนาดไม่เกิน 15MB</span>
                 </label>
 
                 {attachedFile ? (
@@ -1791,8 +1792,8 @@ function PaymentActionModalInner({
                         <Paperclip className="h-4 w-4" />
                       </div>
                       <div className="min-w-0">
-                        <div className="font-bold text-xs text-slate-900 truncate">{attachedFile.name}</div>
-                        <div className="text-[10px] text-slate-500 font-mono">{(attachedFile.size / 1024).toFixed(1)} KB</div>
+                        <div className="font-bold text-sm text-slate-900 truncate">{attachedFile.name}</div>
+                        <div className="text-xs text-slate-500 font-mono">{(attachedFile.size / 1024).toFixed(1)} KB</div>
                       </div>
                     </div>
                     <button
@@ -1807,7 +1808,7 @@ function PaymentActionModalInner({
                 ) : (
                   <label className="flex items-center justify-center gap-2 p-3 rounded-lg border-2 border-dashed border-emerald-200 hover:border-emerald-400 hover:bg-emerald-50/40 bg-white transition cursor-pointer group">
                     <Upload className="h-4 w-4 text-emerald-600 group-hover:text-emerald-700 transition" />
-                    <span className="text-xs font-semibold text-emerald-800 group-hover:text-emerald-900 transition">
+                    <span className="text-sm font-semibold text-emerald-800 group-hover:text-emerald-900 transition">
                       คลิกเพื่อแนบรูปบิลเงินสด หรือลากไฟล์มาวางที่นี่
                     </span>
                     <input
@@ -1828,13 +1829,13 @@ function PaymentActionModalInner({
 
           {/* กล่องสรุปสิทธิ์ทางบัญชี & หัก ณ ที่จ่าย (สำหรับ PO) */}
           {type === 'disburse' && docType === 'PO' && !isAlreadyFullyPaid && (
-            <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 space-y-2 text-xs">
+            <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 space-y-2 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-bold text-indigo-950">
                   การลงบัญชีอัตโนมัติ:
                 </span>
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                  className={`px-2 py-0.5 rounded-full text-xs font-bold ${
                     accountingPlan.isPreReceiptDeposit
                       ? 'bg-amber-100 text-amber-900 border border-amber-300'
                       : 'bg-emerald-100 text-emerald-900 border border-emerald-300'
@@ -1857,13 +1858,13 @@ function PaymentActionModalInner({
                     <select
                       value={whtFormOverride || accountingPlan.whtTaxType}
                       onChange={(e) => setWhtFormOverride(e.target.value)}
-                      className="rounded border border-purple-300 bg-white px-2 py-0.5 text-[11px] font-bold text-purple-900"
+                      className="rounded border border-purple-300 bg-white px-2 py-0.5 text-xs font-bold text-purple-900"
                     >
                       <option value="WHT_53">ภ.ง.ด. 53 (นิติบุคคล)</option>
                       <option value="WHT_3">ภ.ง.ด. 3 (บุคคลธรรมดา)</option>
                     </select>
                   </div>
-                  <div className="font-mono text-[11px] text-purple-900">
+                  <div className="font-mono text-xs text-purple-900">
                     ฐานภาษี <b>{baht(accountingPlan.whtBaseForThisPayment)}</b> บ. · ภาษีหัก{' '}
                     <b className="text-purple-950 underline">{baht(accountingPlan.whtForThisPayment)}</b> บ.
                   </div>
@@ -1873,21 +1874,10 @@ function PaymentActionModalInner({
           )}
 
           {/* หมายเหตุบันทึกช่วยจำ */}
-          <div>
-            <label className="font-bold text-steel-700 block mb-1">
-              หมายเหตุ / บันทึกช่วยจำเพิ่มเติม
-            </label>
-            <input
-              type="text"
-              placeholder="ระบุข้อความประกอบการลงบัญชี..."
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className="w-full p-2 border border-steel-300 rounded-lg bg-white text-xs"
-            />
-          </div>
+          <CollapsibleDetailField value={notes} onChange={setNotes} addLabel="เพิ่มหมายเหตุ / บันทึกช่วยจำ" editLabel="หมายเหตุ / บันทึกช่วยจำ" placeholder="ระบุข้อความประกอบการลงบัญชี..." />
 
           {/* สรุปยอดคงเหลือหลังทำจ่าย */}
-          <div className={`p-2.5 rounded-lg flex items-center justify-between text-xs ${
+          <div className={`p-2.5 rounded-lg flex items-center justify-between text-sm ${
             isOverpaid ? 'bg-rose-50 border border-rose-300' : 'bg-steel-100'
           }`}>
             <span className={isOverpaid ? 'text-rose-700 font-bold' : 'text-steel-600'}>
@@ -1910,12 +1900,12 @@ function PaymentActionModalInner({
 
           {/* แจ้งเตือนเมื่อกรอกราคาเกิน */}
           {isOverpaid && (
-            <div className="p-3 rounded-xl bg-rose-100/90 border border-rose-300 text-rose-950 text-xs flex items-center justify-between gap-3 shadow-xs">
+            <div className="p-3 rounded-xl bg-rose-100/90 border border-rose-300 text-rose-950 text-sm flex items-center justify-between gap-3 shadow-xs">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="h-5 w-5 text-rose-700 shrink-0" />
                 <div>
                   <div className="font-bold">ไม่สามารถชำระเงินได้เนื่องจากกรอกยอดเกิน</div>
-                  <div className="text-[11px] text-rose-800">
+                  <div className="text-xs text-rose-800">
                     ยอดชำระ ({baht(numericPay)} บ.) เกินยอดค้างชำระ ({baht(outstanding)} บ.) อยู่ <b className="font-mono">{baht(overpaidAmount)}</b> บาท
                   </div>
                 </div>
@@ -1923,7 +1913,7 @@ function PaymentActionModalInner({
               <button
                 type="button"
                 onClick={() => setPayAmount(String(outstanding))}
-                className="shrink-0 px-2.5 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white font-semibold text-[11px] transition cursor-pointer"
+                className="shrink-0 px-2.5 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white font-semibold text-xs transition cursor-pointer"
               >
                 ปรับยอดพอดี
               </button>

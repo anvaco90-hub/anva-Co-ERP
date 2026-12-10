@@ -8,6 +8,7 @@ import { fetchPaymentAccounts } from '../../lib/accountRoles'
 import { payPaymentPreparation, fetchChartAccounts } from '../../lib/expensesApi'
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
+import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import {
   generatePayDocNo,
   computePayFormSummary,
@@ -522,13 +523,13 @@ export default function PaymentPreparationFormModal({
   if (!isOpen) return null
 
   return (
-    <Modal size="xl" className="overflow-hidden flex flex-col max-h-[95vh] text-xs">
+    <Modal size="xl" className="overflow-hidden flex flex-col max-h-[95vh] text-sm">
         {/* ส่วนที่ 1: แถบหัวเอกสารและปุ่มจัดการ */}
         <div className="px-5 sm:px-6 pt-4 pb-3 border-b border-slate-200 bg-white shrink-0">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <div className="flex items-center gap-1.5 text-slate-600 font-semibold text-xs mb-0.5">
-                <FileText className="h-3.5 w-3.5 text-[#00AEEF]" />
+              <div className="flex items-center gap-1.5 text-slate-600 font-semibold text-sm mb-0.5">
+                <FileText className="h-4 w-4 text-[#00AEEF]" />
                 <span>สร้างรายการชำระหนี้/จ่ายเงินทุน</span>
               </div>
               <div className="flex items-center gap-2 relative">
@@ -563,7 +564,7 @@ export default function PaymentPreparationFormModal({
                   className="p-1 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 cursor-pointer"
                   title="แก้ไขเลขที่เอกสาร"
                 >
-                  <Pencil className="h-3.5 w-3.5" />
+                  <Pencil className="h-4 w-4" />
                 </button>
 
                 <button
@@ -576,7 +577,7 @@ export default function PaymentPreparationFormModal({
                 </button>
 
                 {showHistoryPopover && (
-                  <div className="absolute left-0 top-9 z-30 w-72 rounded-lg border border-slate-200 bg-white shadow-lg p-3 text-[11px] text-slate-600">
+                  <div className="absolute left-0 top-9 z-30 w-72 rounded-lg border border-slate-200 bg-white shadow-lg p-3 text-xs text-slate-600">
                     <div className="font-bold text-slate-800 mb-1">ประวัติเอกสาร (Audit Log)</div>
                     <div>• รูปแบบเลขที่อัตโนมัติ: PAYYYYYMMXXXX</div>
                     <div>• สถานะปัจจุบัน: {recordPaymentNow ? 'โอนจ่ายแล้ว' : 'รอดำเนินการ'}</div>
@@ -637,7 +638,7 @@ export default function PaymentPreparationFormModal({
               </div>
 
               {/* แถบเครื่องมือรอง */}
-              <div className="flex items-center gap-4 text-[11px] text-slate-600 relative pt-0.5">
+              <div className="flex items-center gap-4 text-xs text-slate-600 relative pt-0.5">
                 <button type="button" onClick={handleShare} className="flex flex-col items-center gap-0.5 hover:text-[#00AEEF] cursor-pointer">
                   <Share2 className="h-4 w-4" />
                   <span>แชร์</span>
@@ -674,7 +675,7 @@ export default function PaymentPreparationFormModal({
                         onClick={handleDuplicate}
                         className="w-full flex items-center gap-2 px-3 py-2 hover:bg-slate-50 cursor-pointer"
                       >
-                        <Copy className="h-3.5 w-3.5 text-slate-500" />
+                        <Copy className="h-4 w-4 text-slate-500" />
                         <span>ทำสำเนา</span>
                       </button>
                       <button
@@ -685,7 +686,7 @@ export default function PaymentPreparationFormModal({
                         }}
                         className="w-full flex items-center gap-2 px-3 py-2 hover:bg-rose-50 text-rose-600 cursor-pointer"
                       >
-                        <Ban className="h-3.5 w-3.5" />
+                        <Ban className="h-4 w-4" />
                         <span>ยกเลิกเอกสาร</span>
                       </button>
                     </div>
@@ -735,7 +736,7 @@ export default function PaymentPreparationFormModal({
                       }
                     }}
                     placeholder="หรือพิมพ์ชื่อผู้จำหน่าย / ผู้รับเงิน"
-                    className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs focus:border-[#00AEEF] outline-none"
+                    className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-[#00AEEF] outline-none"
                   />
                 </div>
               </div>
@@ -747,7 +748,7 @@ export default function PaymentPreparationFormModal({
                   value={vendorAddress}
                   onChange={(e) => setVendorAddress(e.target.value)}
                   placeholder="รายละเอียดที่อยู่"
-                  className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs focus:border-[#00AEEF] outline-none resize-none"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-[#00AEEF] outline-none resize-none"
                 />
               </div>
 
@@ -757,7 +758,7 @@ export default function PaymentPreparationFormModal({
                   value={vendorPostalCode}
                   onChange={(e) => setVendorPostalCode(e.target.value.replace(/\D/g, '').slice(0, 5))}
                   placeholder="รหัสไปรษณีย์"
-                  className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs focus:border-[#00AEEF] outline-none"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-[#00AEEF] outline-none"
                 />
                 <input
                   type="text"
@@ -765,7 +766,7 @@ export default function PaymentPreparationFormModal({
                   value={vendorTaxId}
                   onChange={(e) => setVendorTaxId(e.target.value.replace(/\D/g, '').slice(0, 13))}
                   placeholder="เลขประจำตัวผู้เสียภาษี"
-                  className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs font-mono focus:border-[#00AEEF] outline-none"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono focus:border-[#00AEEF] outline-none"
                 />
                 <input
                   type="text"
@@ -773,14 +774,14 @@ export default function PaymentPreparationFormModal({
                   value={vendorBranchNo}
                   onChange={(e) => setVendorBranchNo(e.target.value.replace(/\D/g, '').slice(0, 5))}
                   placeholder="สำนักงาน/สาขาเลขที่"
-                  className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs font-mono focus:border-[#00AEEF] outline-none"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono focus:border-[#00AEEF] outline-none"
                 />
               </div>
             </div>
 
             {/* กลาง: ที่ตั้งธุรกิจ */}
             <div className="lg:col-span-3 pt-16 hidden lg:block">
-              <div className="text-xs text-slate-700">
+              <div className="text-sm text-slate-700">
                 <span className="font-semibold">ที่ตั้งธุรกิจ:</span>{' '}
                 <span className="text-slate-600 ml-2">ไทย</span>
               </div>
@@ -789,7 +790,7 @@ export default function PaymentPreparationFormModal({
             {/* ขวา: จำนวนเงินรวมทั้งสิ้น & วันที่ */}
             <div className="lg:col-span-4 space-y-3">
               <div>
-                <div className="text-[11px] font-semibold text-slate-600">จำนวนเงินรวมทั้งสิ้น</div>
+                <div className="text-xs font-semibold text-slate-600">จำนวนเงินรวมทั้งสิ้น</div>
                 <div className="text-3xl font-light tabular-nums text-[#00AEEF] tracking-tight mt-0.5">
                   {baht(totals.netAmount)}
                 </div>
@@ -802,7 +803,7 @@ export default function PaymentPreparationFormModal({
                     type="date"
                     value={payDate}
                     onChange={(e) => setPayDate(e.target.value)}
-                    className="col-span-2 rounded-md border border-slate-300 px-3 py-1.5 text-xs focus:border-[#00AEEF] outline-none"
+                    className="col-span-2 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-[#00AEEF] outline-none"
                   />
                 </div>
                 <div className="grid grid-cols-3 items-center gap-2">
@@ -811,7 +812,7 @@ export default function PaymentPreparationFormModal({
                     type="date"
                     value={dueDate}
                     onChange={(e) => setDueDate(e.target.value)}
-                    className="col-span-2 rounded-md border border-slate-300 px-3 py-1.5 text-xs focus:border-[#00AEEF] outline-none"
+                    className="col-span-2 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-[#00AEEF] outline-none"
                   />
                 </div>
                 <div className="grid grid-cols-3 items-center gap-2">
@@ -820,12 +821,12 @@ export default function PaymentPreparationFormModal({
                     type="text"
                     value={preparedBy}
                     onChange={(e) => setPreparedBy(e.target.value)}
-                    className="col-span-2 rounded-md border border-slate-300 px-3 py-1.5 text-xs focus:border-[#00AEEF] outline-none"
+                    className="col-span-2 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-[#00AEEF] outline-none"
                   />
                 </div>
                 <div className="grid grid-cols-3 items-center gap-2">
                   <label className="font-semibold text-slate-700">สกุลเงิน:</label>
-                  <div className="col-span-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700">
+                  <div className="col-span-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700">
                     🇹🇭 THB - ไทย
                   </div>
                 </div>
@@ -843,7 +844,7 @@ export default function PaymentPreparationFormModal({
                   value={requestedBy}
                   onChange={(e) => setRequestedBy(e.target.value)}
                   placeholder="ชื่อผู้ขออนุมัติ"
-                  className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs focus:border-[#00AEEF] outline-none"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-[#00AEEF] outline-none"
                 />
               </div>
               <div className="md:col-span-8 flex items-center gap-2">
@@ -853,21 +854,12 @@ export default function PaymentPreparationFormModal({
                   value={approversText}
                   onChange={(e) => setApproversText(e.target.value)}
                   placeholder="ผู้อนุมัติสามารถมีได้มากกว่า 1 คน (คั่นด้วยจุลภาค , )"
-                  className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs focus:border-[#00AEEF] outline-none"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-[#00AEEF] outline-none"
                 />
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <label className="font-semibold text-slate-700 w-16 shrink-0">สาเหตุที่ขอ:</label>
-              <input
-                type="text"
-                value={requestReason}
-                onChange={(e) => setRequestReason(e.target.value)}
-                placeholder="ระบุวัตถุประสงค์หรือสาเหตุการขออนุมัติจ่ายเงิน"
-                className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs focus:border-[#00AEEF] outline-none"
-              />
-            </div>
+            <CollapsibleDetailField value={requestReason} onChange={setRequestReason} addLabel="เพิ่มสาเหตุที่ขอ" editLabel="สาเหตุที่ขอ" placeholder="ระบุวัตถุประสงค์หรือสาเหตุการขออนุมัติจ่ายเงิน" rows={2} />
           </div>
 
           {/* ตารางรายการสินค้า / รายละเอียด (#00AEEF) */}
@@ -900,7 +892,7 @@ export default function PaymentPreparationFormModal({
                             value={row.description}
                             onChange={(e) => handleRowChange(row.id, 'description', e.target.value)}
                             placeholder="รายละเอียดรายการชำระหนี้ / จ่ายเงินทุน"
-                            className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs focus:border-[#00AEEF] outline-none"
+                            className="w-full rounded-md border border-slate-300 px-2.5 py-2 text-sm focus:border-[#00AEEF] outline-none"
                           />
                         </td>
                         <td className="py-2 px-3">
@@ -923,7 +915,7 @@ export default function PaymentPreparationFormModal({
                             value={row.quantity}
                             disabled={Boolean(row.expense_id)}
                             onChange={(e) => handleRowChange(row.id, 'quantity', e.target.value)}
-                            className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-right font-mono tabular-nums focus:border-[#00AEEF] outline-none"
+                            className="w-full rounded-md border border-slate-300 px-2 py-2 text-right font-mono tabular-nums focus:border-[#00AEEF] outline-none"
                           />
                         </td>
                         <td className="py-2 px-3">
@@ -932,7 +924,7 @@ export default function PaymentPreparationFormModal({
                             value={row.unit}
                             onChange={(e) => handleRowChange(row.id, 'unit', e.target.value)}
                             placeholder="หน่วย"
-                            className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-center focus:border-[#00AEEF] outline-none"
+                            className="w-full rounded-md border border-slate-300 px-2 py-2 text-center focus:border-[#00AEEF] outline-none"
                           />
                         </td>
                         <td className="py-2 px-3">
@@ -940,7 +932,7 @@ export default function PaymentPreparationFormModal({
                             value={row.unit_price}
                             onChange={(val) => handleRowChange(row.id, 'unit_price', val)}
                             placeholder="0.00"
-                            className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-right font-mono tabular-nums focus:border-[#00AEEF] outline-none"
+                            className="w-full rounded-md border border-slate-300 px-2.5 py-2 text-right font-mono tabular-nums focus:border-[#00AEEF] outline-none"
                           />
                         </td>
                         <td className="py-2 px-3 text-right font-mono font-semibold tabular-nums text-slate-800">
@@ -954,7 +946,7 @@ export default function PaymentPreparationFormModal({
                             className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-30 cursor-pointer"
                             title="ลบแถว"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <Trash2 className="h-4 w-4" />
                           </button>
                         </td>
                       </tr>
@@ -968,9 +960,9 @@ export default function PaymentPreparationFormModal({
               <button
                 type="button"
                 onClick={handleAddRow}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#00AEEF] bg-sky-50/70 hover:bg-sky-100 px-3 py-1.5 text-xs font-semibold text-[#0077A8] cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#00AEEF] bg-sky-50/70 hover:bg-sky-100 px-3 py-2 text-sm font-semibold text-[#0077A8] cursor-pointer"
               >
-                <Plus className="h-3.5 w-3.5" />
+                <Plus className="h-4 w-4" />
                 <span>เพิ่มแถวรายการ</span>
               </button>
 
@@ -978,9 +970,9 @@ export default function PaymentPreparationFormModal({
                 <button
                   type="button"
                   onClick={() => setShowExpPicker((v) => !v)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 cursor-pointer"
                 >
-                  <Receipt className="h-3.5 w-3.5 text-[#00AEEF]" />
+                  <Receipt className="h-4 w-4 text-[#00AEEF]" />
                   <span>ดึงบิลค้างจ่ายจากระบบ ({unpaidExpenses.length})</span>
                 </button>
               )}
@@ -1041,25 +1033,9 @@ export default function PaymentPreparationFormModal({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-3 border-t border-slate-200 items-start">
             {/* ซ้าย: หมายเหตุ & ข้อมูลชำระเงินผู้จำหน่าย */}
             <div className="lg:col-span-7 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">หมายเหตุ:</label>
-                  <textarea
-                    rows={3}
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    className="w-full rounded-md border border-slate-300 px-3 py-2 text-xs focus:border-[#00AEEF] outline-none resize-none"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">โน้ตภายในบริษัท:</label>
-                  <textarea
-                    rows={3}
-                    value={internalNotes}
-                    onChange={(e) => setInternalNotes(e.target.value)}
-                    className="w-full rounded-md border border-slate-300 px-3 py-2 text-xs focus:border-[#00AEEF] outline-none resize-none"
-                  />
-                </div>
+              <div className="space-y-2">
+                <CollapsibleDetailField value={notes} onChange={setNotes} addLabel="เพิ่มหมายเหตุ" editLabel="หมายเหตุ" rows={3} />
+                <CollapsibleDetailField value={internalNotes} onChange={setInternalNotes} addLabel="เพิ่มโน้ตภายในบริษัท" editLabel="โน้ตภายในบริษัท" rows={3} />
               </div>
 
               <div className="space-y-2">
@@ -1070,7 +1046,7 @@ export default function PaymentPreparationFormModal({
                     onClick={() => setShowBankSection((v) => !v)}
                     className="text-[#00AEEF] hover:underline font-semibold inline-flex items-center gap-1 cursor-pointer"
                   >
-                    <Plus className="h-3.5 w-3.5" />
+                    <Plus className="h-4 w-4" />
                     <span>{showBankSection ? 'ซ่อนข้อมูลการชำระเงิน' : 'เพิ่มข้อมูลการชำระเงิน'}</span>
                   </button>
                 </div>
@@ -1078,11 +1054,11 @@ export default function PaymentPreparationFormModal({
                 {showBankSection && (
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 rounded-lg border border-slate-200 bg-slate-50/60 p-3">
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">ธนาคาร</label>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">ธนาคาร</label>
                       <select
                         value={bankName}
                         onChange={(e) => setBankName(e.target.value)}
-                        className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                        className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm"
                       >
                         <option value="KBANK">กสิกรไทย (KBANK)</option>
                         <option value="SCB">ไทยพาณิชย์ (SCB)</option>
@@ -1093,23 +1069,23 @@ export default function PaymentPreparationFormModal({
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">เลขที่บัญชี</label>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">เลขที่บัญชี</label>
                       <input
                         type="text"
                         value={bankAccountNo}
                         onChange={(e) => setBankAccountNo(e.target.value)}
                         placeholder="xxx-x-xxxxx-x"
-                        className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono"
+                        className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm font-mono"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">ชื่อบัญชี</label>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">ชื่อบัญชี</label>
                       <input
                         type="text"
                         value={bankAccountName}
                         onChange={(e) => setBankAccountName(e.target.value)}
                         placeholder="ชื่อบัญชีผู้รับเงิน"
-                        className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                        className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm"
                       />
                     </div>
                   </div>
@@ -1149,7 +1125,7 @@ export default function PaymentPreparationFormModal({
                         <select
                           value={whtRate}
                           onChange={(e) => setWhtRate(Number(e.target.value))}
-                          className="rounded border border-slate-300 px-2 py-1 text-xs font-semibold bg-white"
+                          className="rounded border border-slate-300 px-2 py-1 text-sm font-semibold bg-white"
                         >
                           {WHT_RATE_OPTIONS.map((r) => (
                             <option key={r} value={r}>
@@ -1165,7 +1141,7 @@ export default function PaymentPreparationFormModal({
                   )}
                 </div>
 
-                <div className="rounded-lg bg-slate-100 border border-slate-200 px-3 py-2 text-[11px] text-slate-600 flex items-start gap-2">
+                <div className="rounded-lg bg-slate-100 border border-slate-200 px-3 py-2 text-xs text-slate-600 flex items-start gap-2">
                   <Info className="h-4 w-4 text-[#00AEEF] shrink-0 mt-0.5" />
                   <span>ถ้าต้องการเปิดเอกสารที่มีภาษีมูลค่าเพิ่ม 7% กรุณาสร้างเอกสารค่าใช้จ่าย</span>
                 </div>
@@ -1180,10 +1156,10 @@ export default function PaymentPreparationFormModal({
             </div>
             <label className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-slate-300 hover:border-[#00AEEF] bg-slate-50/50 py-6 px-4 cursor-pointer transition-colors">
               <ImageIcon className="h-6 w-6 text-slate-400 mb-1.5" />
-              <span className="text-xs font-semibold text-slate-600">
+              <span className="text-sm font-semibold text-slate-600">
                 {uploading ? 'กำลังอัปโหลดไฟล์...' : 'เลือกไฟล์ หรือลากมาวางที่นี่'}
               </span>
-              <span className="text-[11px] text-slate-400 mt-0.5">JPG, JPEG, PNG และ PDF</span>
+              <span className="text-xs text-slate-400 mt-0.5">JPG, JPEG, PNG และ PDF</span>
               <input
                 type="file"
                 multiple
@@ -1198,7 +1174,7 @@ export default function PaymentPreparationFormModal({
                 {attachments.map((file, idx) => (
                   <span
                     key={`${file.name}-${idx}`}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] text-slate-700"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700"
                   >
                     <span className="truncate max-w-[180px]">{file.name}</span>
                     <button
@@ -1221,14 +1197,14 @@ export default function PaymentPreparationFormModal({
               <button
                 type="button"
                 onClick={() => setRecordPaymentNow((v) => !v)}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold border cursor-pointer transition-colors ${
+                className={`rounded-md px-3 py-2 text-sm font-semibold border cursor-pointer transition-colors ${
                   recordPaymentNow
                     ? 'bg-[var(--primary)] text-white border-[#68B92E]'
                     : 'bg-slate-200/70 hover:bg-slate-200 text-slate-700 border-slate-300'
                 }`}
               >
                 <span className="inline-flex items-center gap-1.5">
-                  <CreditCard className="h-3.5 w-3.5" />
+                  <CreditCard className="h-4 w-4" />
                   <span>{recordPaymentNow ? 'บันทึกจ่ายเงินทันที (โอนจ่ายแล้ว)' : 'เพิ่มการชำระเงิน'}</span>
                 </span>
               </button>
@@ -1239,7 +1215,7 @@ export default function PaymentPreparationFormModal({
                 <select
                   value={paymentKind}
                   onChange={(e) => setPaymentKind(e.target.value)}
-                  className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                  className="rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm"
                 >
                   <option value="bank">โอนเงินผ่านธนาคาร</option>
                   <option value="cash">เงินสด</option>
@@ -1247,7 +1223,7 @@ export default function PaymentPreparationFormModal({
                 <select
                   value={payAccount}
                   onChange={(e) => setPayAccountId(e.target.value)}
-                  className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                  className="rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm"
                 >
                   {payOptions.length === 0 && <option value="">— ไม่มีบัญชี{paymentKind === 'cash' ? 'เงินสด' : 'ธนาคาร'} —</option>}
                   {payOptions.map((a) => (
@@ -1258,7 +1234,7 @@ export default function PaymentPreparationFormModal({
                   <select
                     value={whtForm}
                     onChange={(e) => setWhtForm(e.target.value)}
-                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                    className="rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm"
                   >
                     <option value="WHT_3">ภ.ง.ด.3</option>
                     <option value="WHT_53">ภ.ง.ด.53</option>
@@ -1268,7 +1244,7 @@ export default function PaymentPreparationFormModal({
                   type="date"
                   value={paymentDate}
                   onChange={(e) => setPaymentDate(e.target.value)}
-                  className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                  className="rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm"
                 />
               </div>
             )}

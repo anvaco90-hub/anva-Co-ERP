@@ -360,7 +360,7 @@ export default function InternalExpensesPage() {
             <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
               ค่าใช้จ่ายสำนักงานและดำเนินงาน (OPEX)
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
               บริหารจัดการค่าสาธารณูปโภค ค่าซ่อมบำรุง ค่าเดินทาง วัสดุสำนักงาน และค่าใช้จ่ายดำเนินงานส่วนกลาง
             </p>
           </div>
@@ -370,7 +370,7 @@ export default function InternalExpensesPage() {
           <button
             type="button"
             onClick={handlePrintReport}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 shadow-2xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 px-3.5 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 shadow-2xs transition cursor-pointer"
           >
             <Printer className="h-4 w-4" />
             <span>พิมพ์รายงาน (PDF)</span>
@@ -378,7 +378,7 @@ export default function InternalExpensesPage() {
           <button
             type="button"
             onClick={() => navigate('/accounting/expenses/new?kind=internal')}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 px-4 py-2 text-xs font-semibold text-slate-950 shadow-2xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 px-4 py-2 text-sm font-semibold text-slate-950 shadow-2xs transition cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             <span>บันทึกค่าใช้จ่ายสำนักงาน</span>
@@ -387,7 +387,7 @@ export default function InternalExpensesPage() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
           {error}
         </div>
       )}
@@ -395,18 +395,18 @@ export default function InternalExpensesPage() {
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs">
-          <div className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
+          <div className="text-sm font-medium text-slate-500 flex items-center gap-1.5">
             <Receipt className="h-3.5 w-3.5 text-slate-400" />
             <span>รวมค่าใช้จ่ายดำเนินงาน</span>
           </div>
           <div className="mt-1.5 text-xl font-bold text-slate-900 dark:text-white font-sans tabular-nums">
             ฿{baht(kpis.total)}
           </div>
-          <div className="mt-0.5 text-[11px] text-slate-400">{dateScopedExpenses.length} รายการ</div>
+          <div className="mt-0.5 text-xs text-slate-400">{dateScopedExpenses.length} รายการ</div>
         </div>
 
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs">
-          <div className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
+          <div className="text-sm font-medium text-slate-500 flex items-center gap-1.5">
             <Zap className="h-3.5 w-3.5 text-amber-500" />
             <span>สาธารณูปโภค (น้ำ/ไฟ/เน็ต)</span>
           </div>
@@ -416,7 +416,7 @@ export default function InternalExpensesPage() {
         </div>
 
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs">
-          <div className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
+          <div className="text-sm font-medium text-slate-500 flex items-center gap-1.5">
             <Wrench className="h-3.5 w-3.5 text-orange-500" />
             <span>ซ่อมบำรุงและเดินทาง</span>
           </div>
@@ -426,7 +426,7 @@ export default function InternalExpensesPage() {
         </div>
 
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs">
-          <div className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
+          <div className="text-sm font-medium text-slate-500 flex items-center gap-1.5">
             <Briefcase className="h-3.5 w-3.5 text-indigo-500" />
             <span>สำนักงานและค่าธรรมเนียม</span>
           </div>
@@ -449,7 +449,7 @@ export default function InternalExpensesPage() {
             <button
               type="button"
               onClick={() => setCategoryFilter('all')}
-              className={`rounded-full px-3 py-1 text-xs font-medium border transition cursor-pointer whitespace-nowrap ${
+              className={`rounded-full px-3 py-1 text-sm font-medium border transition cursor-pointer whitespace-nowrap ${
                 categoryFilter === 'all'
                   ? 'bg-[var(--primary)] dark:bg-slate-100 text-white dark:text-slate-900 border-[var(--primary)] dark:border-slate-100 font-semibold'
                   : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:border-slate-400 hover:bg-slate-50'
@@ -465,7 +465,7 @@ export default function InternalExpensesPage() {
                   <button
                     type="button"
                     onClick={() => setCategoryFilter(c.key)}
-                    className={`rounded-full px-3 py-1 text-xs font-medium border transition cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap ${
+                    className={`rounded-full px-3 py-1 text-sm font-medium border transition cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap ${
                       active
                         ? 'bg-[var(--primary)] dark:bg-slate-100 text-white dark:text-slate-900 border-[var(--primary)] dark:border-slate-100 font-semibold'
                         : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:border-slate-400 hover:bg-slate-50'
@@ -494,7 +494,7 @@ export default function InternalExpensesPage() {
             <button
               type="button"
               onClick={() => setShowCategoryModal(true)}
-              className="rounded-full px-3 py-1 text-xs font-semibold border border-dashed border-amber-400 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition cursor-pointer inline-flex items-center gap-1"
+              className="rounded-full px-3 py-1 text-sm font-semibold border border-dashed border-amber-400 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition cursor-pointer inline-flex items-center gap-1"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>เพิ่มหมวดหมู่</span>
@@ -508,7 +508,7 @@ export default function InternalExpensesPage() {
               placeholder="ค้นหาเลขที่ EXP, รายละเอียด, ร้านค้า..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg text-xs bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500"
+              className="w-full pl-9 pr-3 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500"
             />
           </div>
         </div>
@@ -517,7 +517,7 @@ export default function InternalExpensesPage() {
       {/* Table */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="table-auto w-full text-left text-xs text-slate-600 dark:text-slate-300">
+          <table className="table-auto w-full text-left text-sm text-slate-600 dark:text-slate-300">
             <thead className="erp-thead">
               <tr>
                 <th className="py-2.5 px-3.5 whitespace-nowrap">เลขที่เอกสาร</th>
@@ -557,7 +557,7 @@ export default function InternalExpensesPage() {
                       </td>
                       <td className="py-2.5 px-3 whitespace-nowrap tabular-nums">{row.expense_date}</td>
                       <td className="py-2.5 px-3 whitespace-nowrap">
-                        <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium border ${getCategoryBadgeCls(row.categoryKey)}`}>
+                        <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium border ${getCategoryBadgeCls(row.categoryKey)}`}>
                           {getCategoryLabel(row.categoryKey)}
                         </span>
                       </td>
@@ -570,7 +570,7 @@ export default function InternalExpensesPage() {
                       </td>
                       <td className="py-2.5 px-3 text-center whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium border ${
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium border ${
                             isPaid
                               ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                               : 'bg-amber-50 text-amber-700 border-amber-200'
@@ -632,7 +632,7 @@ export default function InternalExpensesPage() {
         <Modal onClose={() => setShowCategoryModal(false)} size="sm">
           <form
             onSubmit={handleAddCategory}
-            className="p-5 space-y-4 text-xs"
+            className="p-5 space-y-4 text-sm"
           >
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2">
@@ -698,13 +698,13 @@ export default function InternalExpensesPage() {
 
       {/* Detail Modal */}
       {selectedDetail && (
-        <Modal onClose={() => setSelectedDetail(null)} size="sm" className="overflow-hidden text-xs">
+        <Modal onClose={() => setSelectedDetail(null)} size="sm" className="overflow-hidden text-sm">
             <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
                   {selectedDetail.expense_no}
                 </h3>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs text-slate-500">
                   {getCategoryLabel(selectedDetail.categoryKey)} · วันที่ {selectedDetail.expense_date}
                 </p>
               </div>
@@ -733,15 +733,15 @@ export default function InternalExpensesPage() {
               </div>
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                  <span className="text-[11px] text-slate-500 block">ก่อน VAT</span>
+                  <span className="text-xs text-slate-500 block">ก่อน VAT</span>
                   <strong className="font-sans tabular-nums text-sm">฿{baht(selectedDetail.subtotal || 0)}</strong>
                 </div>
                 <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                  <span className="text-[11px] text-slate-500 block">VAT 7%</span>
+                  <span className="text-xs text-slate-500 block">VAT 7%</span>
                   <strong className="font-sans tabular-nums text-sm">฿{baht(selectedDetail.vat_amount || 0)}</strong>
                 </div>
                 <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
-                  <span className="text-[11px] text-emerald-700 dark:text-emerald-300 block">รวมสุทธิ</span>
+                  <span className="text-xs text-emerald-700 dark:text-emerald-300 block">รวมสุทธิ</span>
                   <strong className="font-sans tabular-nums text-sm text-emerald-800 dark:text-emerald-200">
                     ฿{baht(selectedDetail.total_amount || 0)}
                   </strong>
@@ -752,7 +752,7 @@ export default function InternalExpensesPage() {
               <button
                 type="button"
                 onClick={() => handlePrintVoucher(selectedDetail)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold px-3.5 py-2 text-xs transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold px-3.5 py-2 text-sm transition cursor-pointer"
               >
                 <Printer className="h-3.5 w-3.5" />
                 <span>พิมพ์ใบสำคัญจ่าย (PDF)</span>
@@ -760,7 +760,7 @@ export default function InternalExpensesPage() {
               <button
                 type="button"
                 onClick={() => setSelectedDetail(null)}
-                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 cursor-pointer"
+                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 cursor-pointer"
               >
                 ปิด
               </button>

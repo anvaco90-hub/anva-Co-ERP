@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Printer, X } from 'lucide-react'
 import { baht } from '../../lib/projects'
 import { printElement } from '../../lib/printElement'
-import { printTitle } from '../../lib/salesDocuments'
+import { creditNoteTaxInvoiceRef, printTitle } from '../../lib/salesDocuments'
 import { COMPANY_BANKS, CASH_SOURCES } from '../../lib/companyAccounts'
 import { COMPANY_PROFILE } from '../../lib/companyProfile'
 import { supabase } from '../../lib/supabase'
@@ -76,7 +76,10 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
         }))
       : items
 
-  const refs = [
+  // CN: อ้างอิงใบกำกับภาษีที่ถูกลดหนี้ แทนใบเสนอราคา/ใบวางบิล (ไม่พบ = ใช้อ้างอิงเดิม)
+  const cnTaxRef = docType === 'CN' ? creditNoteTaxInvoiceRef(doc, chain) : null
+  const CN_MODE_LABEL = { goods: 'คืนสินค้า', qty: 'ลดจำนวน', price: 'ลดราคา', vat: 'แก้ไขภาษีมูลค่าเพิ่ม', services: 'ลดค่าบริการ' }
+  const refs = cnTaxRef ? [cnTaxRef, CN_MODE_LABEL[doc.mode] && `ประเภทการลดหนี้: ${CN_MODE_LABEL[doc.mode]}`, doc.reason && `เหตุผล: ${doc.reason}`].filter(Boolean) : [
     q && `ใบเสนอราคา ${q.quotation_no}${installmentLabel ? ` (${installmentLabel})` : ''}`,
     q?.customer_po_no && `ใบสั่งซื้อลูกค้า (Customer PO): ${q.customer_po_no}`,
     qtSupp.project && `โครงการ: [${qtSupp.project.project_code}] ${qtSupp.project.project_name}`,
@@ -104,7 +107,11 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
                 <p className="text-[11px] text-neutral-600">เลขประจำตัวผู้เสียภาษีอากร: {COMPANY_PROFILE.taxId} | {COMPANY_PROFILE.branch}</p>
               </div>
               <div className="text-right">
-                <div className="inline-block rounded border-2 border-black bg-neutral-100 px-4 py-2 text-center"><h2 className="text-base font-extrabold">{title}</h2></div>
+                {/* ใบกำกับภาษี/ใบเสร็จรับเงิน: กรอบโทนน้ำเงิน ให้แยกจากเอกสารอื่นได้ทันที (print-color-adjust ให้สีติดตอนพิมพ์) */}
+                <div
+                  className={`inline-block rounded border-2 px-4 py-2 text-center ${title === 'ใบกำกับภาษี/ใบเสร็จรับเงิน' ? 'border-[#1E3A8A] bg-[#EFF6FF] text-[#1E3A8A]' : 'border-black bg-neutral-100'}`}
+                  style={{ WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
+                ><h2 className="text-base font-extrabold">{title}</h2></div>
                 <div className="mt-2 space-y-0.5">
                   <div>เลขที่: <b className="font-mono text-sm">{no}</b></div>
                   <div>วันที่: <b>{fmtDate(doc.issue_date)}</b></div>
@@ -177,7 +184,7 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
               <Row label="ยอดรวมทั้งสิ้น" value={baht(doc.total_amount)} bold={docType !== 'INV'} />
               {docType === 'INV' && (
                 <>
-                  <Row label="หัก ณ ที่จ่าย" value={`- ${baht(doc.wht_amount)}`} />
+                  <Row label="หัก ณ ที่จ่าย" value={baht(doc.wht_amount)} />
                   <Row label="ยอดรับสุทธิ" value={baht(doc.net_received)} bold />
                   <div className="text-[11px] text-neutral-600">รับเงิน {fmtDate(doc.received_date)} เข้าบัญชี {accountName(doc.receive_account_code)}</div>
                 </>

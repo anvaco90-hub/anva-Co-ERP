@@ -563,12 +563,12 @@ export default function ProjectDetail() {
       <div className="mx-auto max-w-xl rounded-2xl border border-steel-200 bg-white p-8 text-center shadow-xs space-y-4">
         <AlertCircle className="h-10 w-10 text-amber-600 mx-auto" />
         <h2 className="text-lg font-bold text-steel-900">ไม่พบข้อมูลโครงการนี้ในระบบ</h2>
-        <p className="text-xs text-steel-500">
+        <p className="text-sm text-steel-500">
           {actionError || "โครงการอาจถูกลบไปแล้ว หรือรหัสโครงการในลิงก์ไม่ถูกต้อง"}
         </p>
         <Link
           to="/projects"
-          className="inline-flex items-center gap-1.5 rounded-xl bg-steel-900 px-4 py-2 text-xs font-bold text-white hover:bg-steel-800"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--primary-hover)]"
         >
           ← กลับหน้ารายการโครงการ
         </Link>
@@ -583,15 +583,15 @@ export default function ProjectDetail() {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <Link to="/projects" className="text-xs font-bold text-amber-700 dark:text-amber-400 hover:underline">
+              <Link to="/projects" className="text-sm font-bold text-amber-700 dark:text-amber-400 hover:underline">
                 ← กลับหน้ารายการโครงการ
               </Link>
               <span className="text-slate-300 dark:text-slate-700">•</span>
-              <span className="font-mono text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <span className="font-mono text-sm font-semibold text-slate-700 dark:text-slate-300">
                 {project.project_code}
               </span>
               {isSimulation && (
-                <span className="rounded-md bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-300 px-2 py-0.5 text-[10px] font-black uppercase">
+                <span className="rounded-md bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-300 px-2 py-0.5 text-xs font-black uppercase">
                   Demo Simulation
                 </span>
               )}
@@ -599,7 +599,7 @@ export default function ProjectDetail() {
             <h1 className="mt-2 text-2xl font-black text-slate-900 dark:text-white sm:text-3xl tracking-tight">
               {project.project_name}
             </h1>
-            <p className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-slate-400 flex items-center gap-2 flex-wrap">
+            <p className="mt-1 text-sm sm:text-sm text-slate-500 dark:text-slate-400 flex items-center gap-2 flex-wrap">
               <span>ลูกค้า: <strong className="text-slate-800 dark:text-slate-200">{project.client_name || project.customer_name || "-"}</strong></span>
               <span className="text-slate-300 dark:text-slate-700">•</span>
               <span className="flex items-center gap-1">
@@ -614,7 +614,7 @@ export default function ProjectDetail() {
             {canEdit && !isSimulation && (
               <Link
                 to={`/projects/${id}/edit`}
-                className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-2xs transition"
+                className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-2xs transition"
               >
                 แก้ไขโครงการ
               </Link>
@@ -623,13 +623,13 @@ export default function ProjectDetail() {
         </div>
 
         {/* Project Contract & Margin Summary */}
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 text-sm">
           <div className="rounded-xl bg-slate-50/80 dark:bg-slate-800/60 p-3 border border-slate-200/80 dark:border-slate-800">
             <div className="text-slate-500 dark:text-slate-400 font-semibold">มูลค่าสัญญารวม (Contract)</div>
             <div className="text-base font-black font-mono text-slate-900 dark:text-white mt-0.5 tabular-nums">
               {contractAmount > 0 ? `${baht(contractAmount)} บ.` : "-"}
             </div>
-            <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate" title={contractSourceLabel}>
+            <div className="text-xs text-slate-500 dark:text-slate-400 truncate" title={contractSourceLabel}>
               {contractSourceLabel}
             </div>
           </div>
@@ -639,7 +639,7 @@ export default function ProjectDetail() {
             <div className="text-base font-black font-mono text-indigo-700 dark:text-indigo-400 mt-0.5 tabular-nums">
               {baht(totalBudget)} บ.
             </div>
-            <div className="text-[10px] text-slate-400">
+            <div className="text-xs text-slate-400">
               {budgetFromItemsOnly ? "รวมจากรายการงบประมาณ" : getNumberUnitLabel(totalBudget) || "งบตั้งต้นโครงการ"}
             </div>
           </div>
@@ -649,19 +649,19 @@ export default function ProjectDetail() {
             <div className={`text-base font-black font-mono mt-0.5 tabular-nums ${projectedGrossMargin >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}>
               {contractAmount > 0 ? `${baht(projectedGrossMargin)} บ.` : "-"}
             </div>
-            <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">
+            <div className="text-xs text-emerald-600 dark:text-emerald-400 font-bold">
               {contractAmount > 0 ? `อัตรากำไร: ${projectedGrossMarginPct}%` : "รอเชื่อมใบเสนอราคา/สัญญา"}
             </div>
           </div>
 
           <div className="rounded-xl bg-slate-50/80 dark:bg-slate-800/60 p-3 border border-slate-200/80 dark:border-slate-800">
             <div className="text-slate-500 dark:text-slate-400 font-semibold">ระยะเวลาโครงการ</div>
-            <div className="text-xs font-bold text-slate-800 dark:text-slate-200 mt-1 truncate">
+            <div className="text-sm font-bold text-slate-800 dark:text-slate-200 mt-1 truncate">
               {project.start_date || project.end_date
                 ? `${project.start_date || "-"} ถึง ${project.end_date || "-"}`
                 : "ยังไม่ได้กำหนดวันเริ่ม-สิ้นสุด"}
             </div>
-            <div className="text-[10px] text-slate-400">
+            <div className="text-xs text-slate-400">
               {durationDays ? `ระยะเวลาตามแผน ${durationDays} วัน` : "แก้ไขได้ในหน้าข้อมูลโครงการ"}
             </div>
           </div>
@@ -669,7 +669,7 @@ export default function ProjectDetail() {
       </div>
 
       {actionError && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800 flex items-center justify-between">
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800 flex items-center justify-between">
           <span>{actionError}</span>
           <button type="button" onClick={() => setActionError("")} className="text-rose-600 hover:underline">
             ปิด
@@ -677,7 +677,7 @@ export default function ProjectDetail() {
         </div>
       )}
       {actionSuccess && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800 flex items-center justify-between">
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800 flex items-center justify-between">
           <span>{actionSuccess}</span>
           <button type="button" onClick={() => setActionSuccess("")} className="text-emerald-700 hover:underline">
             ปิด
@@ -689,15 +689,15 @@ export default function ProjectDetail() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {/* Card 1: งบประมาณโครงการรวม */}
         <div className="rounded-2xl border border-indigo-200 dark:border-indigo-900/60 bg-white dark:bg-slate-900 p-5 shadow-2xs hover:border-indigo-500 hover:ring-2 hover:ring-indigo-500/20 transition-all">
-          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">
+          <div className="flex items-center justify-between text-sm font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">
             <span>1. งบประมาณโครงการรวม</span>
             <DollarSign className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
           </div>
           <div className="mt-2 text-2xl font-black text-slate-900 dark:text-white font-mono flex items-baseline gap-1.5 tabular-nums">
             <span>{baht(totalBudget)}</span>
-            <span className="text-xs font-normal text-slate-500 dark:text-slate-400">บาท</span>
+            <span className="text-sm font-normal text-slate-500 dark:text-slate-400">บาท</span>
           </div>
-          <div className="mt-2 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 border-t border-slate-100 dark:border-slate-800 pt-2">
+          <div className="mt-2 flex items-center justify-between text-sm text-slate-600 dark:text-slate-400 border-t border-slate-100 dark:border-slate-800 pt-2">
             <span>จัดสรรรายหมวดแล้ว:</span>
             <span className="font-bold text-slate-900 dark:text-slate-200">{baht(allocatedBudget)} บ.</span>
           </div>
@@ -711,19 +711,19 @@ export default function ProjectDetail() {
 
         {/* Card 2: ต้นทุนใช้จริง (Actual) */}
         <div className="rounded-2xl border border-amber-300 dark:border-amber-800/80 bg-white dark:bg-slate-900 p-5 shadow-2xs hover:border-amber-500 hover:ring-2 hover:ring-amber-500/20 transition-all">
-          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-400">
+          <div className="flex items-center justify-between text-sm font-bold uppercase tracking-wider text-amber-800 dark:text-amber-400">
             <span>2. ต้นทุนใช้จริง (Actual)</span>
             <ShoppingCart className="h-4 w-4 text-amber-600 dark:text-amber-400" />
           </div>
           <div className="mt-2 text-2xl font-black text-amber-900 dark:text-amber-300 font-mono flex items-baseline gap-1.5 tabular-nums">
             <span>{baht(totalActualSpent)}</span>
-            <span className="text-xs font-normal text-slate-500 dark:text-slate-400">บาท</span>
+            <span className="text-sm font-normal text-slate-500 dark:text-slate-400">บาท</span>
           </div>
-          <div className="mt-2 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 border-t border-amber-100 dark:border-amber-950/60 pt-2">
+          <div className="mt-2 flex items-center justify-between text-sm text-slate-600 dark:text-slate-400 border-t border-amber-100 dark:border-amber-950/60 pt-2">
             <span>อัตราการใช้งบ:</span>
             <span className="font-bold text-amber-800 dark:text-amber-400">{budgetUsagePct}%</span>
           </div>
-          <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 truncate">
+          <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">
             PO {baht(poTotalSpent)} · EXP {baht(expTotalSpent)} · สโตร์ {netStoreDelta < 0 ? `-${baht(Math.abs(netStoreDelta))}` : baht(netStoreCost)}
           </div>
           <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-amber-100 dark:bg-amber-950/60">
@@ -736,15 +736,15 @@ export default function ProjectDetail() {
 
         {/* Card 3: งบคงเหลือ (Remaining) */}
         <div className="rounded-2xl border border-emerald-300 dark:border-emerald-800/80 bg-white dark:bg-slate-900 p-5 shadow-2xs hover:border-emerald-500 hover:ring-2 hover:ring-emerald-500/20 transition-all">
-          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-400">
+          <div className="flex items-center justify-between text-sm font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-400">
             <span>3. งบคงเหลือ (Remaining)</span>
             <TrendingUp className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
           </div>
           <div className={`mt-2 text-2xl font-black font-mono flex items-baseline gap-1.5 tabular-nums ${remainingBudget >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}`}>
             <span>{baht(remainingBudget)}</span>
-            <span className="text-xs font-normal text-slate-500 dark:text-slate-400">บาท</span>
+            <span className="text-sm font-normal text-slate-500 dark:text-slate-400">บาท</span>
           </div>
-          <div className="mt-2 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 border-t border-emerald-100 dark:border-emerald-950/60 pt-2">
+          <div className="mt-2 flex items-center justify-between text-sm text-slate-600 dark:text-slate-400 border-t border-emerald-100 dark:border-emerald-950/60 pt-2">
             <span>คงเหลือคิดเป็น:</span>
             <span className="font-bold text-emerald-700 dark:text-emerald-300">
               {totalBudget > 0 ? ((remainingBudget / totalBudget) * 100).toFixed(1) : "0.0"}%
@@ -761,7 +761,7 @@ export default function ProjectDetail() {
         {/* Card 4: สถานะคุมต้นทุน & รายรับ */}
         <div className="rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 shadow-2xs hover:border-slate-500 hover:ring-2 hover:ring-slate-500/20 transition-all flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+            <div className="flex items-center justify-between text-sm font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
               <span>4. สถานะคุมต้นทุน &amp; รายรับ</span>
               {remainingBudget >= 0 ? (
                 <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
@@ -770,7 +770,7 @@ export default function ProjectDetail() {
               )}
             </div>
             <div className="mt-2">
-              <span className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold ${remainingBudget < 0
+              <span className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-sm font-bold ${remainingBudget < 0
                   ? "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200 dark:border-rose-800"
                   : Number(budgetUsagePct) > 85
                     ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
@@ -780,7 +780,7 @@ export default function ProjectDetail() {
               </span>
             </div>
           </div>
-          <div className="text-[11px] text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-slate-800 pt-2 space-y-0.5">
+          <div className="text-xs text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-slate-800 pt-2 space-y-0.5">
             <div>PO จริง {activePOs.length} ใบ · EXP {activeExpenses.length} ใบ · เบิกสโตร์ {stockIssues.filter(isStockIssuePosted).length} ครั้ง</div>
             <div>วางบิลลูกค้า {baht(billedTotal)} บ. (รับชำระแล้ว {baht(collectedTotal)} บ.)</div>
           </div>
@@ -798,14 +798,14 @@ export default function ProjectDetail() {
               <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight">
                 รายละเอียดหมวดงบประมาณโครงการ (Budget Categories & Details)
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-sm text-slate-500 dark:text-slate-400">
                 แจกแจงงบประมาณรายหมวดและดึงยอดใช้จ่ายจริงจาก PO, ใบสำคัญจ่าย EXP และการเบิก-คืนสโตร์แบบเรียลไทม์
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 self-start sm:self-center flex-wrap">
-            <div className="flex items-center rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-xs font-bold border border-slate-200 dark:border-slate-700">
+            <div className="flex items-center rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-sm font-bold border border-slate-200 dark:border-slate-700">
               <button
                 type="button"
                 onClick={() => setViewMode("categories")}
@@ -833,7 +833,7 @@ export default function ProjectDetail() {
                 type="button"
                 disabled={importingBoq}
                 onClick={handleImportFromBoq}
-                className="flex items-center gap-1.5 rounded-lg border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 px-3 py-2 text-xs font-semibold text-sky-800 dark:text-sky-300 transition shadow-2xs"
+                className="flex items-center gap-1.5 rounded-lg border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 px-3 py-2 text-sm font-semibold text-sky-800 dark:text-sky-300 transition shadow-2xs"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>{importingBoq ? "กำลังนำเข้า..." : "ดึงงบจาก BOQ"}</span>
@@ -844,7 +844,7 @@ export default function ProjectDetail() {
               <button
                 type="button"
                 onClick={() => setShowAddForm(!showAddForm)}
-                className="flex items-center gap-1.5 rounded-lg bg-hivis hover:bg-amber-400 px-3.5 py-2 text-xs font-semibold text-slate-900 transition shadow-2xs border border-amber-300"
+                className="flex items-center gap-1.5 rounded-lg bg-hivis hover:bg-amber-400 px-3.5 py-2 text-sm font-semibold text-slate-900 transition shadow-2xs border border-amber-300"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>{showAddForm ? "ปิดฟอร์ม" : "เพิ่มรายการงบ"}</span>
@@ -856,12 +856,12 @@ export default function ProjectDetail() {
         {/* Add New Item Form Drawer */}
         {showAddForm && (
           <div className="mt-4 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/30 p-4 shadow-xs">
-            <div className="font-bold text-xs text-amber-900 dark:text-amber-200 mb-3 flex items-center gap-1.5">
+            <div className="font-bold text-sm text-amber-900 dark:text-amber-200 mb-3 flex items-center gap-1.5">
               <Plus className="h-4 w-4" />
               <span>เพิ่มรายการอุปกรณ์ / รายการงบประมาณใหม่</span>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6 text-xs">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6 text-sm">
               <div className="lg:col-span-2">
                 <label className="block font-bold text-steel-700 mb-1">เลือกหมวดงบประมาณ *</label>
                 <select
@@ -941,7 +941,7 @@ export default function ProjectDetail() {
               </div>
 
               <div className="lg:col-span-2 flex items-end">
-                <div className="text-xs text-steel-600">
+                <div className="text-sm text-steel-600">
                   รวมงบประมาณ: <strong className="text-steel-900 font-mono text-sm">{baht((Number(quantity) || 1) * (Number(unitCost) || 0))}</strong> บาท
                 </div>
               </div>
@@ -953,14 +953,14 @@ export default function ProjectDetail() {
                     setShowAddForm(false);
                     setItemFormErrors({});
                   }}
-                  className="rounded-lg bg-steel-200 hover:bg-steel-300 px-3 py-1.5 text-xs font-semibold text-steel-700"
+                  className="rounded-lg bg-steel-200 hover:bg-steel-300 px-3 py-1.5 text-sm font-semibold text-steel-700"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="button"
                   onClick={handleAddItem}
-                  className="rounded-lg bg-hivis hover:bg-amber-400 px-4 py-1.5 text-xs font-semibold text-steel-900 shadow-xs"
+                  className="rounded-lg bg-hivis hover:bg-amber-400 px-4 py-1.5 text-sm font-semibold text-steel-900 shadow-xs"
                 >
                   บันทึกรายการ
                 </button>
@@ -984,23 +984,23 @@ export default function ProjectDetail() {
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
-                      <span className="font-bold text-xs text-steel-900 dark:text-slate-100 line-clamp-1" title={cat.name}>
+                      <span className="font-bold text-sm text-steel-900 dark:text-slate-100 line-clamp-1" title={cat.name}>
                         {idx + 1}. {cat.name}
                       </span>
-                      <span className="rounded-md bg-steel-200 dark:bg-slate-700 px-2 py-0.5 text-[10px] font-bold text-steel-700 dark:text-slate-200 shrink-0">
+                      <span className="rounded-md bg-steel-200 dark:bg-slate-700 px-2 py-0.5 text-xs font-bold text-steel-700 dark:text-slate-200 shrink-0">
                         {cat.itemsCount} รายการ
                       </span>
                     </div>
 
                     <div className="mt-3 text-lg font-black font-mono text-steel-900 dark:text-white">
-                      {baht(cat.budgeted)} <span className="text-xs font-normal text-steel-500 dark:text-slate-400">บาท</span>
+                      {baht(cat.budgeted)} <span className="text-sm font-normal text-steel-500 dark:text-slate-400">บาท</span>
                     </div>
-                    <div className="text-[11px] text-steel-500 dark:text-slate-400">
+                    <div className="text-xs text-steel-500 dark:text-slate-400">
                       สัดส่วน: {catPct}% ของงบโครงการรวม
                     </div>
 
                     <div className="mt-3 space-y-1">
-                      <div className="flex items-center justify-between text-[11px]">
+                      <div className="flex items-center justify-between text-xs">
                         <span className="text-steel-600 dark:text-slate-400">ใช้จริง/สั่งซื้อแล้ว:</span>
                         <span className="font-bold font-mono text-amber-800 dark:text-amber-400">{baht(cat.actualSpent)} บ. ({usedPct}%)</span>
                       </div>
@@ -1010,7 +1010,7 @@ export default function ProjectDetail() {
                           style={{ width: `${Math.min(Number(usedPct), 100)}%` }}
                         />
                       </div>
-                      <div className="flex items-center justify-between text-[10px] text-steel-500 dark:text-slate-400 pt-0.5">
+                      <div className="flex items-center justify-between text-xs text-steel-500 dark:text-slate-400 pt-0.5">
                         <span>คงเหลือในหมวด:</span>
                         <span className={`font-bold ${catRemain >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
                           {baht(catRemain)} บ.
@@ -1023,7 +1023,7 @@ export default function ProjectDetail() {
                     <button
                       type="button"
                       onClick={() => setViewMode("itemized")}
-                      className="text-[11px] font-semibold text-amber-800 dark:text-amber-400 hover:underline flex items-center justify-between w-full"
+                      className="text-xs font-semibold text-amber-800 dark:text-amber-400 hover:underline flex items-center justify-between w-full"
                     >
                       <span>ดูรายการย่อย ({cat.itemsCount} รายการ)</span>
                       <ArrowRight className="h-3 w-3" />
@@ -1034,7 +1034,7 @@ export default function ProjectDetail() {
             })}
           </div>
         ) : items.length === 0 ? (
-          <div className="mt-5 rounded-xl border border-dashed border-steel-300 bg-slate-50/70 p-8 text-center text-xs text-steel-500 space-y-3">
+          <div className="mt-5 rounded-xl border border-dashed border-steel-300 bg-slate-50/70 p-8 text-center text-sm text-steel-500 space-y-3">
             <div>ยังไม่มีรายการงบประมาณย่อยในโครงการนี้</div>
             <div className="flex items-center justify-center gap-2 flex-wrap">
               {canEdit && (
@@ -1060,7 +1060,7 @@ export default function ProjectDetail() {
           </div>
         ) : (
           <div className="mt-5 overflow-x-auto rounded-xl border border-steel-200 dark:border-slate-800">
-              <table className="table-auto w-full text-left text-xs">
+              <table className="table-auto w-full text-left text-sm">
                 <thead className="erp-thead">
                   <tr>
                     <th className="py-3 px-3 whitespace-nowrap">หมวดงบประมาณ</th>
@@ -1082,7 +1082,7 @@ export default function ProjectDetail() {
                         <td className="py-2.5 px-3 font-semibold text-steel-700 dark:text-slate-300 max-w-[160px]" title={item.category}>
                           {isRowEditing ? (
                             <select
-                              className="w-full rounded border border-steel-300 px-2 py-1 text-xs"
+                              className="w-full rounded border border-steel-300 px-2 py-1 text-sm"
                               value={normalizeBudgetCategory(editItem.category)}
                               onChange={(e) => setEditItem({ ...editItem, category: e.target.value })}
                             >
@@ -1094,10 +1094,10 @@ export default function ProjectDetail() {
                             <span className="truncate block">{item.category}</span>
                           )}
                         </td>
-                        <td className="py-2.5 px-2 text-center font-mono text-[11px] text-steel-500 dark:text-slate-400 font-bold">
+                        <td className="py-2.5 px-2 text-center font-mono text-xs text-steel-500 dark:text-slate-400 font-bold">
                           {isRowEditing ? (
                             <input
-                              className="w-20 rounded border border-steel-300 px-1.5 py-1 text-xs"
+                              className="w-20 rounded border border-steel-300 px-1.5 py-1 text-sm"
                               value={editItem.item_code || ""}
                               onChange={(e) => setEditItem({ ...editItem, item_code: e.target.value })}
                             />
@@ -1108,7 +1108,7 @@ export default function ProjectDetail() {
                         <td className="py-2.5 px-3 font-bold text-steel-900 dark:text-slate-100 max-w-xs" title={item.item_name || item.category}>
                           {isRowEditing ? (
                             <input
-                              className="w-full rounded border border-steel-300 px-2 py-1 text-xs"
+                              className="w-full rounded border border-steel-300 px-2 py-1 text-sm"
                               value={editItem.item_name || ""}
                               onChange={(e) => setEditItem({ ...editItem, item_name: e.target.value })}
                             />
@@ -1122,7 +1122,7 @@ export default function ProjectDetail() {
                               type="number"
                               min="0.01"
                               step="0.01"
-                              className="w-20 rounded border border-steel-300 px-1.5 py-1 text-right text-xs"
+                              className="w-20 rounded border border-steel-300 px-1.5 py-1 text-right text-sm"
                               value={editItem.quantity ?? 1}
                               onChange={(e) => setEditItem({ ...editItem, quantity: e.target.value })}
                             />
@@ -1133,7 +1133,7 @@ export default function ProjectDetail() {
                         <td className="py-2.5 px-2 text-center text-steel-500 dark:text-slate-400">
                           {isRowEditing ? (
                             <input
-                              className="w-16 rounded border border-steel-300 px-1.5 py-1 text-center text-xs"
+                              className="w-16 rounded border border-steel-300 px-1.5 py-1 text-center text-sm"
                               value={editItem.unit || "รายการ"}
                               onChange={(e) => setEditItem({ ...editItem, unit: e.target.value })}
                             />
@@ -1147,7 +1147,7 @@ export default function ProjectDetail() {
                               type="number"
                               min="0"
                               step="0.01"
-                              className="w-24 rounded border border-steel-300 px-1.5 py-1 text-right text-xs"
+                              className="w-24 rounded border border-steel-300 px-1.5 py-1 text-right text-sm"
                               value={editItem.unit_cost ?? editItem.budgeted_amount ?? 0}
                               onChange={(e) => setEditItem({ ...editItem, unit_cost: e.target.value })}
                             />
@@ -1162,7 +1162,7 @@ export default function ProjectDetail() {
                         </td>
                         <td className="py-2.5 px-2 text-center">
                           {item.po_ref && item.po_ref !== "-" ? (
-                            <span className="text-[10px] font-mono font-semibold text-amber-800 dark:text-amber-300">
+                            <span className="text-xs font-mono font-semibold text-amber-800 dark:text-amber-300">
                               {item.po_ref}
                             </span>
                           ) : (
@@ -1229,15 +1229,15 @@ export default function ProjectDetail() {
         {/* Controls Bar for Document Limits */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-3 shadow-2xs">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+            <span className="text-sm font-bold text-slate-800 dark:text-slate-200">
               เอกสารเชื่อมโยงโครงการ 4 ฝ่าย (Connected Live Documents)
             </span>
-            <span className="text-xs text-slate-400">•</span>
-            <span className="text-xs text-slate-500 dark:text-slate-400">
+            <span className="text-sm text-slate-400">•</span>
+            <span className="text-sm text-slate-500 dark:text-slate-400">
               เลือกจำนวนลำดับที่ต้องการดูพร้อมกันให้เท่ากันทุกกรอบ
             </span>
           </div>
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex items-center gap-2 text-sm">
             <span className="text-slate-500 dark:text-slate-400 font-medium">แสดงจำนวน:</span>
             <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700">
               {[3, 5, 10, 0].map((num) => (
@@ -1245,7 +1245,7 @@ export default function ProjectDetail() {
                   key={num}
                   type="button"
                   onClick={() => setDocLimit(num)}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${docLimit === num
+                  className={`rounded-lg px-2.5 py-1 text-sm font-semibold transition ${docLimit === num
                       ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs"
                       : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                     }`}
@@ -1268,10 +1268,10 @@ export default function ProjectDetail() {
                   </div>
                   <div>
                     <h3 className="font-bold text-sm text-slate-900 dark:text-white">งานขาย: BOQ & ใบเสนอราคาโครงการ</h3>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">BOQ {boqs.length} ฉบับ · ใบเสนอราคา {quotations.length} ฉบับ</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">BOQ {boqs.length} ฉบับ · ใบเสนอราคา {quotations.length} ฉบับ</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 text-xs font-bold">
+                <div className="flex items-center gap-2 text-sm font-bold">
                   <Link to="/boq/new" className="text-sky-700 dark:text-sky-400 hover:underline">+ BOQ</Link>
                   <span className="text-slate-300 dark:text-slate-700">|</span>
                   <Link to="/quotations/new" className="text-sky-700 dark:text-sky-400 hover:underline">+ ใบเสนอราคา</Link>
@@ -1287,16 +1287,16 @@ export default function ProjectDetail() {
                   >
                     <div className="min-w-0 pr-2">
                       <div className="flex items-center gap-1.5">
-                        <span className="rounded bg-sky-100 dark:bg-sky-950 px-1.5 py-0.5 text-[10px] font-black text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800">QT</span>
-                        <span className="font-mono text-xs font-bold text-slate-900 dark:text-slate-200">{qt.quotation_no}</span>
-                        <span className="text-[10px] text-slate-400 font-mono">{qt.issue_date}</span>
+                        <span className="rounded bg-sky-100 dark:bg-sky-950 px-1.5 py-0.5 text-xs font-black text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800">QT</span>
+                        <span className="font-mono text-sm font-bold text-slate-900 dark:text-slate-200">{qt.quotation_no}</span>
+                        <span className="text-xs text-slate-400 font-mono">{qt.issue_date}</span>
                       </div>
-                      <div className="text-xs font-semibold text-slate-700 dark:text-slate-300 mt-1 truncate">
+                      <div className="text-sm font-semibold text-slate-700 dark:text-slate-300 mt-1 truncate">
                         {qt.customer_name || "ลูกค้าโครงการ"} {qt.approved_po_no ? `· PO ลูกค้า: ${qt.approved_po_no}` : ""}
                       </div>
                     </div>
                     <div className="text-right shrink-0">
-                      <div className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100 tabular-nums">
+                      <div className="font-mono font-bold text-sm text-slate-900 dark:text-slate-100 tabular-nums">
                         {baht(qt.grand_total > 0 ? qt.grand_total : qt.total_amount)} บ.
                       </div>
                       <span className="inline-block rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[9px] font-bold text-slate-700 dark:text-slate-300">
@@ -1319,25 +1319,25 @@ export default function ProjectDetail() {
                   >
                     <div className="min-w-0 pr-2">
                       <div className="flex items-center gap-1.5">
-                        <span className="rounded bg-amber-100 dark:bg-amber-950 px-1.5 py-0.5 text-[10px] font-black text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">BOQ</span>
-                        <span className="font-mono text-xs font-bold text-slate-900 dark:text-slate-200">{b.boq_no}</span>
+                        <span className="rounded bg-amber-100 dark:bg-amber-950 px-1.5 py-0.5 text-xs font-black text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">BOQ</span>
+                        <span className="font-mono text-sm font-bold text-slate-900 dark:text-slate-200">{b.boq_no}</span>
                       </div>
-                      <div className="text-xs font-semibold text-slate-700 dark:text-slate-300 mt-1 truncate">{b.title}</div>
+                      <div className="text-sm font-semibold text-slate-700 dark:text-slate-300 mt-1 truncate">{b.title}</div>
                     </div>
                     <div className="text-right shrink-0">
-                      <div className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100 tabular-nums">ขาย {baht(b.grand_total)} บ.</div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400">ต้นทุน {baht(b.total_cost)} บ.</div>
+                      <div className="font-mono font-bold text-sm text-slate-900 dark:text-slate-100 tabular-nums">ขาย {baht(b.grand_total)} บ.</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400">ต้นทุน {baht(b.total_cost)} บ.</div>
                     </div>
                   </Link>
                 ))}
 
                 {quotations.length === 0 && boqs.length === 0 && (
-                  <div className="py-12 text-center text-slate-400 dark:text-slate-500 text-xs">ยังไม่มี BOQ หรือใบเสนอราคาที่ผูกกับโครงการนี้</div>
+                  <div className="py-12 text-center text-slate-400 dark:text-slate-500 text-sm">ยังไม่มี BOQ หรือใบเสนอราคาที่ผูกกับโครงการนี้</div>
                 )}
               </div>
             </div>
 
-            <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-sm text-slate-500 dark:text-slate-400">
               <span>รวม {quotations.length + boqs.length} รายการ</span>
               <Link to="/quotations" className="font-bold text-sky-700 dark:text-sky-400 hover:underline flex items-center gap-1">
                 <span>ไปที่งานเสนอราคา</span>
@@ -1356,10 +1356,10 @@ export default function ProjectDetail() {
                   </div>
                   <div>
                     <h3 className="font-bold text-sm text-slate-900 dark:text-white">จัดซื้อ: ใบขอซื้อ (PR) & ใบสั่งซื้อ (PO)</h3>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">PR {purchaseRequisitions.length} ใบ · PO ใช้งาน {activePOs.length}/{purchaseOrders.length} ใบ</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">PR {purchaseRequisitions.length} ใบ · PO ใช้งาน {activePOs.length}/{purchaseOrders.length} ใบ</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 text-xs font-bold">
+                <div className="flex items-center gap-2 text-sm font-bold">
                   <Link to={`/purchasing/pr/new?project=${id}`} className="text-amber-800 dark:text-amber-400 hover:underline">+ PR</Link>
                   <span className="text-slate-300 dark:text-slate-700">|</span>
                   <Link to={`/purchasing/po/new?project=${id}`} className="text-amber-800 dark:text-amber-400 hover:underline">+ PO</Link>
@@ -1379,16 +1379,16 @@ export default function ProjectDetail() {
                     >
                       <div className="min-w-0 pr-2">
                         <div className="flex items-center gap-1.5">
-                          <span className="rounded bg-amber-100 dark:bg-amber-950 px-1.5 py-0.5 text-[10px] font-black text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">PO</span>
-                          <span className="font-mono text-xs font-bold text-slate-900 dark:text-slate-200">{po.po_no}</span>
-                          <span className="text-[10px] text-slate-400 font-mono">{po.order_date}</span>
+                          <span className="rounded bg-amber-100 dark:bg-amber-950 px-1.5 py-0.5 text-xs font-black text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">PO</span>
+                          <span className="font-mono text-sm font-bold text-slate-900 dark:text-slate-200">{po.po_no}</span>
+                          <span className="text-xs text-slate-400 font-mono">{po.order_date}</span>
                         </div>
-                        <div className="text-xs font-semibold text-slate-800 dark:text-slate-300 mt-1 truncate">
+                        <div className="text-sm font-semibold text-slate-800 dark:text-slate-300 mt-1 truncate">
                           {po.custom_vendor_name || po.vendors?.vendor_name || po.vendor_name || "ผู้จำหน่ายวัสดุ"}
                         </div>
                       </div>
                       <div className="text-right shrink-0">
-                        <div className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100 tabular-nums">{baht(poAmt)} บ.</div>
+                        <div className="font-mono font-bold text-sm text-slate-900 dark:text-slate-100 tabular-nums">{baht(poAmt)} บ.</div>
                         <span className={`inline-block rounded-full px-2 py-0.5 text-[9px] font-bold ${cancelled
                             ? "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"
                             : po.status === "รับของครบ" || po.status === "received"
@@ -1415,11 +1415,11 @@ export default function ProjectDetail() {
                   >
                     <div>
                       <div className="flex items-center gap-1.5">
-                        <span className="rounded bg-slate-200 dark:bg-slate-700 px-1.5 py-0.5 text-[10px] font-black text-slate-700 dark:text-slate-200">PR</span>
-                        <span className="font-mono text-xs font-bold text-slate-900 dark:text-slate-200">{pr.pr_no}</span>
-                        <span className="text-[10px] text-slate-400 font-mono">{pr.request_date}</span>
+                        <span className="rounded bg-slate-200 dark:bg-slate-700 px-1.5 py-0.5 text-xs font-black text-slate-700 dark:text-slate-200">PR</span>
+                        <span className="font-mono text-sm font-bold text-slate-900 dark:text-slate-200">{pr.pr_no}</span>
+                        <span className="text-xs text-slate-400 font-mono">{pr.request_date}</span>
                       </div>
-                      <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 truncate max-w-xs">{pr.notes || "ใบขอซื้อวัสดุโครงการ"}</div>
+                      <div className="text-xs text-slate-600 dark:text-slate-400 mt-1 truncate max-w-xs">{pr.notes || "ใบขอซื้อวัสดุโครงการ"}</div>
                     </div>
                     <span className="inline-block rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[9px] font-bold text-slate-700 dark:text-slate-300">
                       {pr.status}
@@ -1428,12 +1428,12 @@ export default function ProjectDetail() {
                 ))}
 
                 {purchaseOrders.length === 0 && purchaseRequisitions.length === 0 && (
-                  <div className="py-12 text-center text-slate-400 dark:text-slate-500 text-xs">ยังไม่มีใบขอซื้อหรือใบสั่งซื้อที่ผูกกับโครงการนี้</div>
+                  <div className="py-12 text-center text-slate-400 dark:text-slate-500 text-sm">ยังไม่มีใบขอซื้อหรือใบสั่งซื้อที่ผูกกับโครงการนี้</div>
                 )}
               </div>
             </div>
 
-            <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-sm text-slate-500 dark:text-slate-400">
               <span>รวม {purchaseOrders.length + purchaseRequisitions.length} รายการ</span>
               <Link to="/purchasing" className="font-bold text-amber-800 dark:text-amber-400 hover:underline flex items-center gap-1">
                 <span>ไปที่ฝ่ายจัดซื้อ</span>
@@ -1452,10 +1452,10 @@ export default function ProjectDetail() {
                   </div>
                   <div>
                     <h3 className="font-bold text-sm text-slate-900 dark:text-white">บัญชี: ใบสำคัญจ่าย (EXP) & วางบิล (AR)</h3>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">EXP {activeExpenses.length} ใบ · ใบแจ้งหนี้ลูกค้า {activeInvoices.length} ใบ</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">EXP {activeExpenses.length} ใบ · ใบแจ้งหนี้ลูกค้า {activeInvoices.length} ใบ</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 text-xs font-bold">
+                <div className="flex items-center gap-2 text-sm font-bold">
                   <Link to="/accounting/expenses" className="text-indigo-700 dark:text-indigo-400 hover:underline">ค่าใช้จ่าย</Link>
                   <span className="text-slate-300 dark:text-slate-700">|</span>
                   <Link to="/accounting/ar-aging" className="text-indigo-700 dark:text-indigo-400 hover:underline">ลูกหนี้ AR</Link>
@@ -1467,16 +1467,16 @@ export default function ProjectDetail() {
                   <div key={exp.id || exp.expense_no} className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition flex items-center justify-between">
                     <div className="min-w-0 pr-2">
                       <div className="flex items-center gap-1.5">
-                        <span className="rounded bg-blue-100 dark:bg-blue-950 px-1.5 py-0.5 text-[10px] font-black text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">EXP</span>
-                        <span className="font-mono text-xs font-bold text-slate-900 dark:text-slate-200">{exp.expense_no}</span>
-                        <span className="text-[10px] text-slate-400 font-mono">{exp.expense_date}</span>
+                        <span className="rounded bg-blue-100 dark:bg-blue-950 px-1.5 py-0.5 text-xs font-black text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">EXP</span>
+                        <span className="font-mono text-sm font-bold text-slate-900 dark:text-slate-200">{exp.expense_no}</span>
+                        <span className="text-xs text-slate-400 font-mono">{exp.expense_date}</span>
                       </div>
-                      <div className="text-xs font-semibold text-slate-800 dark:text-slate-300 mt-1 truncate">
+                      <div className="text-sm font-semibold text-slate-800 dark:text-slate-300 mt-1 truncate">
                         {exp.description || exp.expense_category || "ค่าใช้จ่ายโครงการ"}
                       </div>
                     </div>
                     <div className="text-right shrink-0">
-                      <div className="font-mono font-bold text-xs text-indigo-900 dark:text-indigo-300 tabular-nums">{baht(exp.total_amount)} บ.</div>
+                      <div className="font-mono font-bold text-sm text-indigo-900 dark:text-indigo-300 tabular-nums">{baht(exp.total_amount)} บ.</div>
                       <span className="inline-block rounded-md px-2 py-0.5 text-[9px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                         {exp.status || "จ่ายเงินแล้ว"}
                       </span>
@@ -1493,11 +1493,11 @@ export default function ProjectDetail() {
                   <div key={inv.id} className="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/30 dark:bg-emerald-950/20 p-3 flex items-center justify-between">
                     <div>
                       <div className="flex items-center gap-1.5">
-                        <span className="rounded bg-emerald-100 dark:bg-emerald-950 px-1.5 py-0.5 text-[10px] font-black text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">INV</span>
-                        <span className="font-mono text-xs font-bold text-slate-900 dark:text-slate-200">{inv.invoice_no}</span>
-                        <span className="text-[10px] text-slate-400 font-mono">{inv.issue_date}</span>
+                        <span className="rounded bg-emerald-100 dark:bg-emerald-950 px-1.5 py-0.5 text-xs font-black text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">INV</span>
+                        <span className="font-mono text-sm font-bold text-slate-900 dark:text-slate-200">{inv.invoice_no}</span>
+                        <span className="text-xs text-slate-400 font-mono">{inv.issue_date}</span>
                       </div>
-                      <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">
+                      <div className="text-xs text-slate-600 dark:text-slate-400 mt-1">
                         รับชำระแล้ว {baht(inv.paid_amount)} / {baht(inv.total_amount)} บ.
                       </div>
                     </div>
@@ -1508,12 +1508,12 @@ export default function ProjectDetail() {
                 ))}
 
                 {expenses.length === 0 && salesInvoices.length === 0 && (
-                  <div className="py-12 text-center text-slate-400 dark:text-slate-500 text-xs">ยังไม่มีใบสำคัญจ่ายหรือใบแจ้งหนี้ที่ผูกกับโครงการนี้</div>
+                  <div className="py-12 text-center text-slate-400 dark:text-slate-500 text-sm">ยังไม่มีใบสำคัญจ่ายหรือใบแจ้งหนี้ที่ผูกกับโครงการนี้</div>
                 )}
               </div>
             </div>
 
-            <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-sm text-slate-500 dark:text-slate-400">
               <span>รวม {expenses.length + salesInvoices.length} รายการ</span>
               <Link to="/accounting" className="font-bold text-indigo-700 dark:text-indigo-400 hover:underline flex items-center gap-1">
                 <span>ไปที่ฝ่ายบัญชี</span>
@@ -1532,12 +1532,12 @@ export default function ProjectDetail() {
                   </div>
                   <div>
                     <h3 className="font-bold text-sm text-slate-900 dark:text-white">สโตร์: เบิก-คืนพัสดุเข้าหน้างาน</h3>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       เบิก {baht(storeIssuedTotal)} บ. · คืนคลัง {baht(storeReturnedTotal)} บ. · สุทธิ {netStoreDelta < 0 ? `-${baht(Math.abs(netStoreDelta))}` : baht(netStoreCost)} บ.
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 text-xs font-bold flex-wrap">
+                <div className="flex items-center gap-2 text-sm font-bold flex-wrap">
                   {canIssue && (
                     <>
                       <Link to={`/store/issue/new?project=${id}`} className="text-amber-700 dark:text-amber-400 hover:underline">+ เบิกพัสดุ</Link>
@@ -1570,18 +1570,18 @@ export default function ProjectDetail() {
                     <div key={iss.id} className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 flex items-center justify-between">
                       <div className="min-w-0 pr-2">
                         <div className="flex items-center gap-1.5">
-                          <span className="rounded bg-orange-100 dark:bg-orange-950 px-1.5 py-0.5 text-[10px] font-black text-orange-800 dark:text-orange-300 border border-orange-200 dark:border-orange-800">ISSUE</span>
-                          <span className="font-mono text-xs font-bold text-slate-900 dark:text-slate-200">{iss.issue_no}</span>
-                          <span className="text-[10px] text-slate-400 font-mono">{iss.issue_date}</span>
+                          <span className="rounded bg-orange-100 dark:bg-orange-950 px-1.5 py-0.5 text-xs font-black text-orange-800 dark:text-orange-300 border border-orange-200 dark:border-orange-800">ISSUE</span>
+                          <span className="font-mono text-sm font-bold text-slate-900 dark:text-slate-200">{iss.issue_no}</span>
+                          <span className="text-xs text-slate-400 font-mono">{iss.issue_date}</span>
                           {!isStockIssuePosted(iss) && (
-                            <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400">{iss.approval_status} · ยังไม่นับต้นทุน</span>
+                            <span className="text-xs font-bold text-amber-700 dark:text-amber-400">{iss.approval_status} · ยังไม่นับต้นทุน</span>
                           )}
                         </div>
-                        <div className="text-xs text-slate-700 dark:text-slate-300 mt-1 truncate">
+                        <div className="text-sm text-slate-700 dark:text-slate-300 mt-1 truncate">
                           {(iss.stock_issue_items || []).length} รายการ {iss.notes ? `· ${iss.notes}` : ""}
                         </div>
                       </div>
-                      <div className="text-right shrink-0 font-mono font-bold text-xs text-orange-800 dark:text-orange-400 tabular-nums">
+                      <div className="text-right shrink-0 font-mono font-bold text-sm text-orange-800 dark:text-orange-400 tabular-nums">
                         -{baht(issTotal)} บ.
                       </div>
                     </div>
@@ -1603,14 +1603,14 @@ export default function ProjectDetail() {
                     <div key={ret.id} className="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/40 dark:bg-emerald-950/20 p-3 flex items-center justify-between">
                       <div className="min-w-0 pr-2">
                         <div className="flex items-center gap-1.5">
-                          <span className="rounded bg-emerald-100 dark:bg-emerald-950 px-1.5 py-0.5 text-[10px] font-black text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">คืนคลัง</span>
-                          <span className="font-mono text-xs font-bold text-slate-900 dark:text-slate-200">{ret.adj_no}</span>
+                          <span className="rounded bg-emerald-100 dark:bg-emerald-950 px-1.5 py-0.5 text-xs font-black text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">คืนคลัง</span>
+                          <span className="font-mono text-sm font-bold text-slate-900 dark:text-slate-200">{ret.adj_no}</span>
                         </div>
-                        <div className="text-xs text-slate-700 dark:text-slate-300 mt-1 truncate">
+                        <div className="text-sm text-slate-700 dark:text-slate-300 mt-1 truncate">
                           {ret.inventory_items?.item_name || "วัสดุคืนคลัง"} ({qtyReturned} {ret.inventory_items?.unit || "หน่วย"})
                         </div>
                       </div>
-                      <div className="text-right shrink-0 font-mono font-bold text-xs text-emerald-700 dark:text-emerald-400 tabular-nums">
+                      <div className="text-right shrink-0 font-mono font-bold text-sm text-emerald-700 dark:text-emerald-400 tabular-nums">
                         +{baht(retValue)} บ.
                       </div>
                     </div>
@@ -1618,12 +1618,12 @@ export default function ProjectDetail() {
                 })}
 
                 {stockIssues.length === 0 && stockAdjustments.length === 0 && (
-                  <div className="py-12 text-center text-slate-400 dark:text-slate-500 text-xs">ยังไม่มีประวัติเบิก-คืนพัสดุสำหรับโครงการนี้</div>
+                  <div className="py-12 text-center text-slate-400 dark:text-slate-500 text-sm">ยังไม่มีประวัติเบิก-คืนพัสดุสำหรับโครงการนี้</div>
                 )}
               </div>
             </div>
 
-            <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-sm text-slate-500 dark:text-slate-400">
               <span>รวม {stockIssues.length + stockAdjustments.length} รายการ</span>
               <Link to="/store" className="font-bold text-emerald-700 dark:text-emerald-400 hover:underline flex items-center gap-1">
                 <span>ไปที่คลังและสโตร์</span>

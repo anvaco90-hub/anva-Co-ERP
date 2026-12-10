@@ -46,7 +46,7 @@ export default function CancelDocDialog({ docType, docId, onClose, onDone }) {
             ))}
           </ul>
         )}
-        <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">
+        <label className="block text-sm font-medium text-slate-600 dark:text-slate-300">
           เหตุผลการยกเลิก
           <textarea
             value={reason}

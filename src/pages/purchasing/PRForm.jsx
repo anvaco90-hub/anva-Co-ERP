@@ -438,7 +438,7 @@ export default function PRForm() {
         <div className="flex flex-wrap items-center gap-3">
           <Link
             to={id ? `/purchasing/pr/${id}` : '/purchasing?tab=pr'}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>รายการ PR</span>
@@ -456,15 +456,15 @@ export default function PRForm() {
           <div className="space-y-0.5">
             <div className="flex items-center gap-2">
               <span className="text-sm font-black tracking-tight text-slate-900 dark:text-white">ANVA &amp; CO., LTD.</span>
-              <span className="rounded-md bg-sky-50 dark:bg-sky-900/30 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 px-2 py-0.5 text-[10px] font-bold">
+              <span className="rounded-md bg-sky-50 dark:bg-sky-900/30 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 px-2 py-0.5 text-xs font-bold">
                 ใบขอซื้อพัสดุ
               </span>
             </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400">
+            <p className="text-sm text-slate-600 dark:text-slate-400">
               บันทึกความต้องการจัดซื้อวัสดุ/อุปกรณ์โครงการ ส่งต่อฝ่ายจัดซื้อเพื่อเปรียบเทียบราคาและออกใบสั่งซื้อ (PO)
             </p>
           </div>
-          <div className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+          <div className="text-sm text-slate-500 dark:text-slate-400 font-mono">
             {id ? 'Mode: Edit PR' : 'Mode: New PR'}
           </div>
         </div>
@@ -473,7 +473,7 @@ export default function PRForm() {
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2.5">
             <div className="flex items-center gap-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 dark:bg-sky-600 text-white text-xs font-bold">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 dark:bg-sky-600 text-white text-sm font-bold">
                 1
               </span>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -481,7 +481,7 @@ export default function PRForm() {
                 <span>โครงการ และ คู่ค้า / ผู้ว่าจ้าง</span>
               </h3>
             </div>
-            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
+            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 text-sm">
               <button
                 type="button"
                 disabled={status === 'ordered'}
@@ -511,7 +511,7 @@ export default function PRForm() {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 โครงการ / จุดประสงค์ *
               </label>
               {projectMode === 'select' ? (
@@ -537,20 +537,20 @@ export default function PRForm() {
                 <input
                   type="text"
                   disabled={status === 'ordered'}
-                  className="input text-xs"
+                  className="input text-sm"
                   placeholder="พิมพ์ระบุชื่อโครงการ เช่น โครงการติดตั้งโซลาร์สระบุรี"
                   value={customProjectName}
                   onChange={(e) => setCustomProjectName(e.target.value)}
                 />
               )}
-              {status === 'ordered' && <span className="text-[11px] text-amber-700 dark:text-amber-400 block mt-0.5">ออกใบสั่งซื้อแล้ว เปลี่ยนโครงการไม่ได้</span>}
-              <span className="text-[11px] text-slate-400 dark:text-slate-500 mt-1 block">
+              {status === 'ordered' && <span className="text-xs text-amber-700 dark:text-amber-400 block mt-0.5">ออกใบสั่งซื้อแล้ว เปลี่ยนโครงการไม่ได้</span>}
+              <span className="text-xs text-slate-400 dark:text-slate-500 mt-1 block">
                 {projectMode === 'select' ? 'พิมพ์รหัสหรือชื่อเพื่อกรองทันที' : 'พิมพ์ชื่อโครงการเองได้อิสระ'}
               </span>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 ใบเสนอราคาขาย (ไม่บังคับ)
               </label>
               <SearchableSelect
@@ -560,7 +560,7 @@ export default function PRForm() {
                 onChange={(val) => linkQuotation(quotations.find((q) => q.id === val) || null)}
                 placeholder="พิมพ์เลขที่ใบเสนอราคาหรือชื่อลูกค้า..."
               />
-              <span className="text-[11px] text-slate-400 dark:text-slate-500 mt-1 block">
+              <span className="text-xs text-slate-400 dark:text-slate-500 mt-1 block">
                 {quotationLocked
                   ? 'ออกใบสั่งซื้อแล้ว เปลี่ยนใบเสนอราคาไม่ได้'
                   : 'ผูกเพื่อให้ใบเสนอราคาเห็นสถานะจัดซื้อ (จับคู่สินค้าด้วยชื่อ)'}
@@ -568,7 +568,7 @@ export default function PRForm() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 ลูกค้า / ผู้ว่าจ้าง (Customer / Client)
               </label>
               <SearchableSelect
@@ -580,13 +580,13 @@ export default function PRForm() {
                 placeholder="พิมพ์ค้นหาชื่อลูกค้า หรือพิมพ์ชื่อลูกค้าใหม่..."
                 customPlaceholder="กด Enter เพื่อใช้ชื่อลูกค้านี้"
               />
-              <span className="text-[11px] text-slate-400 dark:text-slate-500 mt-1 block">
+              <span className="text-xs text-slate-400 dark:text-slate-500 mt-1 block">
                 ดึงจากสมุดรายชื่อ (Contacts) หรือพิมพ์ใหม่ได้
               </span>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 ร้านค้าที่แนะนำ (Suggested Vendor)
               </label>
               <SearchableSelect
@@ -598,7 +598,7 @@ export default function PRForm() {
                 placeholder="พิมพ์ค้นหาร้านค้า หรือพิมพ์ชื่อร้านแนะนำ..."
                 customPlaceholder="กด Enter เพื่อใช้ชื่อร้านค้านี้"
               />
-              <span className="text-[11px] text-slate-400 dark:text-slate-500 mt-1 block">
+              <span className="text-xs text-slate-400 dark:text-slate-500 mt-1 block">
                 ช่วยแนะนำแหล่งซื้อส่งต่อให้ฝ่ายจัดซื้อ
               </span>
             </div>
@@ -619,7 +619,7 @@ export default function PRForm() {
 
         {/* แจ้งเตือนหากใบเสนอราคานี้เปิด PR ไปแล้ว ป้องกันการเปิดซ้ำ */}
         {(existingQtPrs.length > 0 || (quotationSync?.shortfallOnly && quotationSync.orderedItems.length > 0)) && !id && (
-          <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-4 text-xs text-amber-950 dark:text-amber-200 space-y-2 shadow-2xs">
+          <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-4 text-sm text-amber-950 dark:text-amber-200 space-y-2 shadow-2xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-bold">
                 <AlertTriangle className="h-4 w-4 text-amber-700 dark:text-amber-400 shrink-0" />
@@ -637,7 +637,7 @@ export default function PRForm() {
                     setIncludeAlreadyRequested(true)
                     applyPriceMode(prPriceMode, quotationSync, true)
                   }}
-                  className="rounded-lg border border-amber-400 dark:border-amber-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-slate-700 cursor-pointer"
+                  className="rounded-lg border border-amber-400 dark:border-amber-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-xs font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-slate-700 cursor-pointer"
                 >
                   โหลดรายการที่ขอไปแล้วกลับมาทั้งหมด
                 </button>
@@ -648,14 +648,14 @@ export default function PRForm() {
                 <Link
                   key={existingPr.id}
                   to={`/purchasing/pr/${existingPr.id}`}
-                  className="inline-flex items-center gap-1 rounded-lg bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 px-2.5 py-1 font-mono font-bold text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-slate-700"
+                  className="inline-flex items-center gap-1 rounded-lg bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 px-2.5 py-1 font-mono font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-slate-700"
                 >
                   <span>เปิดดู {existingPr.pr_no}</span>
                   <ExternalLink className="h-3 w-3" />
                 </Link>
               ))}
             </div>
-            <p className="text-[11px] text-amber-800 dark:text-amber-300">
+            <p className="text-xs text-amber-800 dark:text-amber-300">
               {quotationSync?.shortfallOnly && !includeAlreadyRequested
                 ? quotationSync.uncoveredCount > 0
                   ? `ระบบคัดกรองออกให้แล้ว เหลือเฉพาะ ${quotationSync.uncoveredCount} รายการที่ยังไม่เคยขอซื้อหรือสั่งซื้อ`
@@ -667,18 +667,18 @@ export default function PRForm() {
 
         {/* กล่องแสดงการซิงค์ข้อมูลและเลือกโหมดราคากับใบเสนอราคาขาย */}
         {quotationSync && (
-          <div className="rounded-xl border border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/30 p-4 space-y-2.5 text-xs shadow-2xs">
+          <div className="rounded-xl border border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/30 p-4 space-y-2.5 text-sm shadow-2xs">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-200/80 dark:border-sky-800/80 pb-2.5">
               <div className="font-bold text-sky-950 dark:text-sky-200 flex items-center gap-1.5 flex-wrap">
                 <FileText className="h-4 w-4 text-sky-700 dark:text-sky-400" />
                 <span>ซิงค์ข้อมูลจากใบเสนอราคาขาย: <b className="font-mono text-sky-800 dark:text-sky-300">{quotationSync.quotation_no}</b></span>
                 {quotationSync.shortfallOnly && (
-                  <span className="rounded-md bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 px-2.5 py-0.5 text-[10px] font-black text-amber-900 dark:text-amber-300">
+                  <span className="rounded-md bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 px-2.5 py-0.5 text-xs font-black text-amber-900 dark:text-amber-300">
                     เปิด PR เฉพาะส่วนที่ขาด ({quotationSync.shortfallCount} รายการ)
                   </span>
                 )}
                 {quotationSync.isApproved === false && (
-                  <span className="rounded-md bg-rose-100 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 px-2.5 py-0.5 text-[10px] font-black text-rose-900 dark:text-rose-300">
+                  <span className="rounded-md bg-rose-100 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 px-2.5 py-0.5 text-xs font-black text-rose-900 dark:text-rose-300">
                     คำเตือน: ใบเสนอราคานี้ยังไม่มีบันทึกการอนุมัติจากลูกค้า
                   </span>
                 )}
@@ -687,7 +687,7 @@ export default function PRForm() {
                 <button
                   type="button"
                   onClick={() => applyPriceMode('cost_baseline')}
-                  className={`px-3 py-1.5 rounded-lg font-semibold text-xs transition cursor-pointer flex items-center gap-1 ${
+                  className={`px-3 py-1.5 rounded-lg font-semibold text-sm transition cursor-pointer flex items-center gap-1 ${
                     prPriceMode === 'cost_baseline' ? 'bg-[var(--primary)] text-white shadow-2xs' : 'text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-slate-700'
                   }`}
                   title="ดึงต้นทุนวัสดุจาก BOQ หรือราคาเฉลี่ยคลัง และเว้นช่องที่ไม่รู้ให้กรอกราคาซื้อจริง"
@@ -698,7 +698,7 @@ export default function PRForm() {
                 <button
                   type="button"
                   onClick={() => applyPriceMode('net_before_vat')}
-                  className={`px-3 py-1.5 rounded-lg font-semibold text-xs transition cursor-pointer flex items-center gap-1 ${
+                  className={`px-3 py-1.5 rounded-lg font-semibold text-sm transition cursor-pointer flex items-center gap-1 ${
                     prPriceMode === 'net_before_vat' ? 'bg-[var(--primary)] text-white shadow-2xs' : 'text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-slate-700'
                   }`}
                   title="ดึงราคาเสนอขายลูกค้า (ก่อน VAT) มาใช้เป็นตัวเลขตั้งต้นอ้างอิง"
@@ -710,7 +710,7 @@ export default function PRForm() {
                   <button
                     type="button"
                     onClick={() => applyPriceMode('with_vat')}
-                    className={`px-3 py-1.5 rounded-lg font-semibold text-xs transition cursor-pointer flex items-center gap-1 ${
+                    className={`px-3 py-1.5 rounded-lg font-semibold text-sm transition cursor-pointer flex items-center gap-1 ${
                       prPriceMode === 'with_vat' ? 'bg-[var(--primary)] text-white shadow-2xs' : 'text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-slate-700'
                     }`}
                     title="ใช้ราคารวม VAT 7% (ระบบจะทำเครื่องหมายให้ PO รู้ว่ารวม VAT แล้ว)"
@@ -721,7 +721,7 @@ export default function PRForm() {
                 )}
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-4 text-slate-600 dark:text-slate-300 text-xs">
+            <div className="flex flex-wrap items-center gap-4 text-slate-600 dark:text-slate-300 text-sm">
               <span>ยอดสินค้าก่อน VAT (ใน QT): <b className="font-mono text-slate-900 dark:text-white">{baht(quotationSync.subtotalNet)}</b> บ.</span>
               {quotationSync.hasVat && (
                 <span>VAT {quotationSync.vatRate}% (ใน QT): <b className="font-mono text-slate-900 dark:text-white">+{baht(quotationSync.vatAmt)}</b> บ.</span>
@@ -730,11 +730,11 @@ export default function PRForm() {
                 ยอดรวมสุทธิ (QT): <b className="font-mono">{baht(quotationSync.grandTotal)}</b> บาท
               </span>
             </div>
-            <p className="text-[11px] text-sky-900/80 dark:text-sky-300/80">
+            <p className="text-xs text-sky-900/80 dark:text-sky-300/80">
               * ระบบแยกราคาขายลูกค้าออกจากราคาขอซื้อจริงให้อัตโนมัติ (ดึงจาก BOQ/สต็อกก่อน หากไม่มีให้กรอกราคาประเมินซื้อจริง โดยแสดงราคาขาย QT กำกับใต้รายการให้เทียบกำไร)
             </p>
             {quotationSync.shortfallOnly && quotationSync.shortfallCount === 0 && (
-              <div className="rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 px-3 py-2 text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+              <div className="rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 px-3 py-2 text-xs font-bold text-emerald-800 dark:text-emerald-300">
                 ✓ สต็อกในคลังมีเพียงพอครบทุกรายการแล้ว ไม่มีส่วนที่ขาดสำหรับเปิด PR (สามารถกลับไปกดเบิกจากสต็อกได้ทันที)
               </div>
             )}
@@ -744,7 +744,7 @@ export default function PRForm() {
         {/* 2. รายการวัสดุ */}
         <section className="space-y-3 pt-4 border-t border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 dark:bg-sky-600 text-white text-xs font-bold">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 dark:bg-sky-600 text-white text-sm font-bold">
               2
             </span>
             <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -752,7 +752,7 @@ export default function PRForm() {
               <span>รายการวัสดุขอซื้อ *</span>
             </h3>
           </div>
-          <label className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
+          <label className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
             <input
               type="checkbox"
               className="h-4 w-4 accent-sky-600"
@@ -776,7 +776,7 @@ export default function PRForm() {
         </section>
 
         {error && (
-          <div className="rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 p-3 text-xs sm:text-sm font-semibold text-rose-800 dark:text-rose-200 flex items-center gap-2">
+          <div className="rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 p-3 text-sm sm:text-sm font-semibold text-rose-800 dark:text-rose-200 flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
             <span>{error}</span>
           </div>

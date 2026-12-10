@@ -438,7 +438,7 @@ export default function PODetail() {
           <div className="flex flex-wrap items-center gap-2">
             <Link
               to="/purchasing?tab=po"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition"
               title="กลับไปรายการใบสั่งซื้อ"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
@@ -446,7 +446,7 @@ export default function PODetail() {
             </Link>
           </div>
 
-          <div className="flex items-center bg-slate-200/70 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-300/70 dark:border-slate-700 text-xs">
+          <div className="flex items-center bg-slate-200/70 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-300/70 dark:border-slate-700 text-sm">
             <button
               type="button"
               onClick={() => setViewStyle('portal')}
@@ -484,13 +484,13 @@ export default function PODetail() {
               <div className="min-w-0 space-y-1.5">
                 {/* แถบป้ายกำกับ (Badge Row) */}
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap">
                     ใบสั่งซื้อ (PO)
                   </span>
                   <StatusBadge status={po.status} />
 
                   {po.status !== 'cancelled' && isFullyReceived && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-medium rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-sm font-medium rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap">
                       <CheckCircle2 className="h-3 w-3" />
                       <span>รับของครบ 100%</span>
                     </span>
@@ -499,7 +499,7 @@ export default function PODetail() {
                   {po.status !== 'cancelled' && (
                     <Link
                       to="/accounting/ap"
-                      className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-medium rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition whitespace-nowrap"
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 text-sm font-medium rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition whitespace-nowrap"
                       title="โมดูลจัดซื้อไม่ยุ่งเกี่ยวกับการจ่ายเงิน · การชำระเงินดำเนินการที่ฝ่ายบัญชี (เจ้าหนี้ AP)"
                     >
                       <Building2 className="h-3 w-3 text-slate-500" />
@@ -510,7 +510,7 @@ export default function PODetail() {
                   {pr && (
                     <Link
                       to={`/purchasing/pr/${pr.id}`}
-                      className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-medium rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:underline whitespace-nowrap"
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 text-sm font-medium rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:underline whitespace-nowrap"
                       title="คลิกเปิดดูใบขอซื้อต้นทาง"
                     >
                       <FileText className="h-3 w-3" />
@@ -519,7 +519,7 @@ export default function PODetail() {
                   )}
 
                   {dueStatus && po.status !== 'cancelled' && po.status !== 'received' && (
-                    <span className={`text-xs px-2.5 py-0.5 rounded-full font-medium border whitespace-nowrap ${dueStatus.badgeCls}`}>
+                    <span className={`text-sm px-2.5 py-0.5 rounded-full font-medium border whitespace-nowrap ${dueStatus.badgeCls}`}>
                       {dueStatus.label}
                     </span>
                   )}
@@ -535,7 +535,7 @@ export default function PODetail() {
                   </span>
                 </div>
 
-                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                <p className="text-sm text-slate-500 dark:text-slate-400 truncate">
                   ผู้ขาย / ร้านค้า: <strong className="text-slate-800 dark:text-slate-200">{vendorDisplayName}</strong> · {items.length} รายการพัสดุ ({thaiBahtText(grandTotalVal)})
                 </p>
               </div>
@@ -547,7 +547,7 @@ export default function PODetail() {
                 <button
                   type="button"
                   onClick={scrollToReceive}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white h-9 px-3.5 text-xs font-semibold shadow-2xs transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white h-9 px-3.5 text-sm font-semibold shadow-2xs transition cursor-pointer"
                 >
                   <PackageCheck className="h-3.5 w-3.5" />
                   <span>ตรวจรับของ (ออก RI)</span>
@@ -557,7 +557,7 @@ export default function PODetail() {
               {(poExpense || can(profile?.role, 'expenses')) && (
                 <Link
                   to={poExpense ? `/accounting/expenses/${poExpense.id}` : `/accounting/expenses/new?po=${po.id}`}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 h-9 px-3.5 text-xs font-medium text-slate-700 dark:text-slate-200 transition shadow-2xs"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 h-9 px-3.5 text-sm font-medium text-slate-700 dark:text-slate-200 transition shadow-2xs"
                 >
                   <span>{poExpense ? `ดูค่าใช้จ่าย ${poExpense.expense_no}` : 'สร้างรายการค่าใช้จ่าย'}</span>
                 </Link>
@@ -566,7 +566,7 @@ export default function PODetail() {
               <button
                 type="button"
                 onClick={() => setShowPoPdf(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 h-9 px-3.5 text-xs font-medium shadow-2xs transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 h-9 px-3.5 text-sm font-medium shadow-2xs transition cursor-pointer"
                 title="พิมพ์ใบสั่งซื้อ (PO) ขนาด A4 หรือบันทึก PDF"
               >
                 <Printer className="h-3.5 w-3.5" />
@@ -576,7 +576,7 @@ export default function PODetail() {
               {canEdit && (
                 <Link
                   to={`/purchasing/po/${po.id}/edit`}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 h-9 px-3 text-xs font-medium text-slate-700 dark:text-slate-200 transition shadow-2xs"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 h-9 px-3 text-sm font-medium text-slate-700 dark:text-slate-200 transition shadow-2xs"
                 >
                   <Edit3 className="h-3.5 w-3.5" />
                   <span>แก้ไข</span>
@@ -588,7 +588,7 @@ export default function PODetail() {
                 <button
                   type="button"
                   onClick={() => setShowMoreActions(!showMoreActions)}
-                  className={`inline-flex items-center justify-center rounded-lg border h-9 w-9 text-xs transition cursor-pointer shadow-2xs ${
+                  className={`inline-flex items-center justify-center rounded-lg border h-9 w-9 text-sm transition cursor-pointer shadow-2xs ${
                     showMoreActions
                       ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
                       : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300'
@@ -604,7 +604,7 @@ export default function PODetail() {
                       className="fixed inset-0 z-20"
                       onClick={() => setShowMoreActions(false)}
                     />
-                    <div className="absolute right-0 top-full mt-2 z-50 w-52 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 py-1.5 text-xs shadow-lg space-y-0.5 animate-in fade-in zoom-in-95 duration-100">
+                    <div className="absolute right-0 top-full mt-2 z-50 w-52 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 py-1.5 text-sm shadow-lg space-y-0.5 animate-in fade-in zoom-in-95 duration-100">
                       <button
                         type="button"
                         onClick={() => {
@@ -691,7 +691,7 @@ export default function PODetail() {
           </div>
 
           {/* ชั้นที่ 2: แถบข้อมูลสรุปอ้างอิงเต็มความกว้าง */}
-          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-600 dark:text-slate-400">
+          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-slate-600 dark:text-slate-400">
             <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
               <Calendar className="h-3.5 w-3.5 text-slate-400 shrink-0" />
               <span>วันที่สั่งซื้อ: <strong className="text-slate-900 dark:text-white tabular-nums">{formatThaiDate(po.order_date)}</strong></span>
@@ -738,17 +738,17 @@ export default function PODetail() {
         </div>
 
         {error && (
-          <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-xs font-semibold shadow-xs">
+          <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-sm font-semibold shadow-xs">
             {error}
           </div>
         )}
         {done && (
-          <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-xs font-semibold shadow-xs flex flex-wrap items-center justify-between gap-2">
+          <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-sm font-semibold shadow-xs flex flex-wrap items-center justify-between gap-2">
             <span>{done}</span>
             {originQuotationId && (
               <Link
                 to={`/quotations/${originQuotationId}`}
-                className="inline-flex items-center gap-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 text-xs font-bold transition shadow-2xs"
+                className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-3 py-1.5 text-sm font-semibold transition shadow-2xs"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>กลับใบเสนอราคา ({originQuotationNo || 'QT'}) →</span>
@@ -807,19 +807,19 @@ export default function PODetail() {
                     <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 font-bold">
                       <Store className="h-4 w-4" />
                     </span>
-                    <span className="font-bold text-xs text-slate-800 dark:text-slate-200">ผู้ขาย / ร้านค้า</span>
+                    <span className="font-bold text-sm text-slate-800 dark:text-slate-200">ผู้ขาย / ร้านค้า</span>
                   </div>
-                  <span className="text-[10px] font-mono text-slate-400">VEND</span>
+                  <span className="text-xs font-mono text-slate-400">VEND</span>
                 </div>
                 <div>
                   <div className="font-black text-sm text-slate-900 dark:text-white truncate" title={po.custom_vendor_name || po.vendors?.vendor_name}>
                     {po.custom_vendor_name || po.vendors?.vendor_name || 'ไม่ระบุชื่อร้านค้า'}
                   </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2">
+                  <div className="text-sm text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2">
                     {po.vendors?.address || 'ไม่ได้ระบุที่อยู่ผู้ขาย'}
                   </div>
                 </div>
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-xs space-y-1 text-slate-600 dark:text-slate-400">
+                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-sm space-y-1 text-slate-600 dark:text-slate-400">
                   <div className="flex justify-between">
                     <span>เลขผู้เสียภาษี:</span>
                     <b className="font-mono text-slate-900 dark:text-slate-200">{po.vendors?.tax_id || '-'}</b>
@@ -842,25 +842,25 @@ export default function PODetail() {
                     <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-400 font-bold">
                       <MapPin className="h-4 w-4" />
                     </span>
-                    <span className="font-bold text-xs text-slate-800 dark:text-slate-200">หน้างาน / โครงการ</span>
+                    <span className="font-bold text-sm text-slate-800 dark:text-slate-200">หน้างาน / โครงการ</span>
                   </div>
-                  <span className="text-[10px] font-bold text-sky-800 dark:text-sky-300 bg-sky-50 dark:bg-sky-950 px-2 py-0.5 rounded-md border border-sky-200 dark:border-sky-800">
+                  <span className="text-xs font-bold text-sky-800 dark:text-sky-300 bg-sky-50 dark:bg-sky-950 px-2 py-0.5 rounded-md border border-sky-200 dark:border-sky-800">
                     SITE
                   </span>
                 </div>
                 <div>
-                  <div className="text-[11px] text-slate-400">โครงการติดตั้ง:</div>
+                  <div className="text-xs text-slate-400">โครงการติดตั้ง:</div>
                   <div className="font-black text-sm text-slate-900 dark:text-white truncate" title={po.custom_project_name || po.projects?.project_name}>
                     {po.custom_project_name || (po.projects ? `${po.projects.project_code} ${po.projects.project_name}` : 'ของกลางบริษัท')}
                   </div>
                   {po.customer_name && (
-                    <div className="text-xs text-sky-800 dark:text-sky-400 font-semibold mt-0.5">
+                    <div className="text-sm text-sky-800 dark:text-sky-400 font-semibold mt-0.5">
                       ลูกค้า: {po.customer_name}
                     </div>
                   )}
                 </div>
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400">
-                  <div className="text-[11px] text-slate-400">สถานที่ส่งมอบ:</div>
+                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-sm text-slate-600 dark:text-slate-400">
+                  <div className="text-xs text-slate-400">สถานที่ส่งมอบ:</div>
                   <div className="font-medium text-slate-800 dark:text-slate-200 truncate" title={po.delivery_address || 'สโตร์หลัก'}>
                     {po.delivery_address || 'สโตร์หลัก / สำนักงาน'}
                   </div>
@@ -874,19 +874,19 @@ export default function PODetail() {
                     <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 font-bold">
                       <CreditCard className="h-4 w-4" />
                     </span>
-                    <span className="font-bold text-xs text-slate-800 dark:text-slate-200">การเงิน & ภาษี</span>
+                    <span className="font-bold text-sm text-slate-800 dark:text-slate-200">การเงิน & ภาษี</span>
                   </div>
-                  <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950 px-2 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-800">
+                  <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950 px-2 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-800">
                     FINANCE
                   </span>
                 </div>
                 <div>
-                  <div className="text-[11px] text-slate-400">ใบกำกับภาษีผู้ขาย:</div>
-                  <div className="font-mono font-semibold text-xs text-emerald-800 dark:text-emerald-300 mt-0.5">
+                  <div className="text-xs text-slate-400">ใบกำกับภาษีผู้ขาย:</div>
+                  <div className="font-mono font-semibold text-sm text-emerald-800 dark:text-emerald-300 mt-0.5">
                     {po.vendor_tax_invoice_no || 'ยังไม่ระบุ'}
                   </div>
                 </div>
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-xs space-y-1 text-slate-600 dark:text-slate-400">
+                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-sm space-y-1 text-slate-600 dark:text-slate-400">
                   <div className="flex justify-between">
                     <span>เงื่อนไขชำระ:</span>
                     <b className="text-slate-900 dark:text-slate-100">{PAYMENT_TYPES.find((p) => p.value === po.payment_type)?.label?.split(' ')[0] || 'เครดิตเทอม'}</b>
@@ -905,22 +905,22 @@ export default function PODetail() {
                     <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-400 font-bold">
                       <Truck className="h-4 w-4" />
                     </span>
-                    <span className="font-bold text-xs text-slate-800 dark:text-slate-200">กำหนดส่ง & รับของ</span>
+                    <span className="font-bold text-sm text-slate-800 dark:text-slate-200">กำหนดส่ง & รับของ</span>
                   </div>
-                  <span className="text-[10px] font-bold text-purple-800 dark:text-purple-300 bg-purple-50 dark:bg-purple-950 px-2 py-0.5 rounded-md border border-purple-200 dark:border-purple-800">
+                  <span className="text-xs font-bold text-purple-800 dark:text-purple-300 bg-purple-50 dark:bg-purple-950 px-2 py-0.5 rounded-md border border-purple-200 dark:border-purple-800">
                     LOGISTICS
                   </span>
                 </div>
                 <div>
-                  <div className="text-[11px] text-slate-400">วันกำหนดส่ง (Due Date):</div>
-                  <div className="font-bold text-xs text-slate-900 dark:text-slate-100">
+                  <div className="text-xs text-slate-400">วันกำหนดส่ง (Due Date):</div>
+                  <div className="font-bold text-sm text-slate-900 dark:text-slate-100">
                     {po.expected_delivery_date ? formatThaiDate(po.expected_delivery_date, true) : 'ตามตกลง'}
                   </div>
                 </div>
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-xs space-y-1 text-slate-600 dark:text-slate-400">
+                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-sm space-y-1 text-slate-600 dark:text-slate-400">
                   <div className="flex justify-between items-center">
                     <span>การตรวจรับเข้าคลัง:</span>
-                    <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${isFullyReceived
+                    <span className={`px-2 py-0.5 rounded text-xs font-bold ${isFullyReceived
                       ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800'
                       : grns.length > 0
                         ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-800'
@@ -946,12 +946,12 @@ export default function PODetail() {
                         เอกสารใบเสนอราคาจากผู้ขาย (Vendor Quotation)
                       </h3>
                       {po.quotation_no && (
-                        <span className="font-mono text-xs font-semibold text-sky-800 dark:text-sky-300">
+                        <span className="font-mono text-sm font-semibold text-sky-800 dark:text-sky-300">
                           {po.quotation_no}
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       เอกสารยืนยันสเปกและราคาที่ได้รับจากคู่ค้า เพื่อใช้ตรวจสอบเปรียบเทียบก่อนการจัดซื้อ
                     </p>
                   </div>
@@ -968,7 +968,7 @@ export default function PODetail() {
                   />
                   <label
                     htmlFor="po-detail-quotation-upload"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-sky-300 dark:border-sky-800 bg-white dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-slate-700 px-3 py-1.5 text-xs font-bold text-sky-800 dark:text-sky-300 transition shadow-2xs cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-sky-300 dark:border-sky-800 bg-white dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-slate-700 px-3 py-1.5 text-sm font-bold text-sky-800 dark:text-sky-300 transition shadow-2xs cursor-pointer"
                   >
                     <Upload className="h-3.5 w-3.5" />
                     <span>{uploadingQuotation ? 'กำลังอัปโหลด...' : (po.quotation_url ? 'เปลี่ยนรูปใบเสนอราคา' : '+ แนบรูปใบเสนอราคา')}</span>
@@ -978,7 +978,7 @@ export default function PODetail() {
 
               {/* Quotation Info & File Preview */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
-                <div className="space-y-1 text-xs text-slate-600 dark:text-slate-300">
+                <div className="space-y-1 text-sm text-slate-600 dark:text-slate-300">
                   <div>เลขที่ใบเสนอราคา: <b className="text-slate-900 dark:text-white font-mono">{po.quotation_no || 'ไม่ระบุ'}</b></div>
                   <div>วันที่ใบเสนอราคา: <b className="text-slate-900 dark:text-white">{po.quotation_date ? formatThaiDate(po.quotation_date, true) : 'ไม่ระบุ'}</b></div>
                   <div>ผู้ขาย / ร้านค้า: <b className="text-slate-900 dark:text-white">{po.vendors?.vendor_name || po.custom_vendor_name || '-'}</b></div>
@@ -1012,17 +1012,17 @@ export default function PODetail() {
                       </div>
                     )}
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
+                      <div className="text-sm font-bold text-slate-800 dark:text-slate-200 truncate">
                         ไฟล์เอกสารใบเสนอราคาจากผู้ขาย
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                         ตรวจสอบสเปก รายละเอียด และราคาสินค้าได้ตลอดเวลา
                       </div>
                       <div className="flex items-center gap-2 mt-1">
                         <button
                           type="button"
                           onClick={() => openFile(po.quotation_url)}
-                          className="text-xs font-semibold text-sky-700 dark:text-sky-400 hover:underline flex items-center gap-1 cursor-pointer"
+                          className="text-sm font-semibold text-sky-700 dark:text-sky-400 hover:underline flex items-center gap-1 cursor-pointer"
                         >
                           <Eye className="h-3.5 w-3.5" />
                           <span>เปิดดูเอกสาร / รูปขนาดเต็ม ↗</span>
@@ -1031,7 +1031,7 @@ export default function PODetail() {
                     </div>
                   </div>
                 ) : (
-                  <div className="sm:col-span-2 text-xs text-slate-400 dark:text-slate-500 italic bg-white/50 dark:bg-slate-800/40 p-3 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 flex items-center gap-2">
+                  <div className="sm:col-span-2 text-sm text-slate-400 dark:text-slate-500 italic bg-white/50 dark:bg-slate-800/40 p-3 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 flex items-center gap-2">
                     <span>ยังไม่ได้แนบไฟล์รูปใบเสนอราคา สามารถคลิกปุ่ม "+ แนบรูปใบเสนอราคา" เพื่ออัปโหลดเอกสารต้นฉบับได้</span>
                   </div>
                 )}
@@ -1049,7 +1049,7 @@ export default function PODetail() {
                     <h2 className="text-lg font-black text-slate-900 dark:text-slate-100 tracking-tight">
                       รายการพัสดุและอุปกรณ์สั่งซื้อ ({items.length} รายการ)
                     </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                    <p className="text-sm text-slate-500 dark:text-slate-400">
                       แสดงรายการสินค้า ราคาต่อหน่วย ยอดรวม และประวัติการรับเข้าสโตร์
                     </p>
                   </div>
@@ -1060,7 +1060,7 @@ export default function PODetail() {
                   <button
                     type="button"
                     onClick={() => setItemsLayout('cards')}
-                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${itemsLayout === 'cards'
+                    className={`px-3 py-1.5 text-sm font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${itemsLayout === 'cards'
                       ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                       }`}
@@ -1071,7 +1071,7 @@ export default function PODetail() {
                   <button
                     type="button"
                     onClick={() => setItemsLayout('table')}
-                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${itemsLayout === 'table'
+                    className={`px-3 py-1.5 text-sm font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${itemsLayout === 'table'
                       ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                       }`}
@@ -1108,11 +1108,11 @@ export default function PODetail() {
                         <div className="space-y-2">
                           {/* Category Badge */}
                           <div className="flex items-center justify-between">
-                            <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${cat.color}`}>
+                            <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border ${cat.color}`}>
                               <span>{cat.icon}</span>
                               <span className="truncate max-w-[170px]">{cat.label}</span>
                             </span>
-                            <span className="text-xs font-mono font-bold text-slate-400">#{idx + 1}</span>
+                            <span className="text-sm font-mono font-bold text-slate-400">#{idx + 1}</span>
                           </div>
 
                           {/* Item Title */}
@@ -1124,7 +1124,7 @@ export default function PODetail() {
                           <button
                             type="button"
                             onClick={() => setSelectedUsageItem({ item_name: i.item_name })}
-                            className="text-[11px] font-semibold text-sky-700 hover:text-sky-900 hover:underline flex items-center gap-1 cursor-pointer"
+                            className="text-xs font-semibold text-sky-700 hover:text-sky-900 hover:underline flex items-center gap-1 cursor-pointer"
                           >
                             <span>ดูประวัติโครงการที่เคยใช้</span>
                           </button>
@@ -1134,20 +1134,20 @@ export default function PODetail() {
                         <div className="pt-2 border-t border-slate-200/70 space-y-2">
                           <div className="flex items-end justify-between bg-white p-3 rounded-xl border border-slate-200/80">
                             <div>
-                              <div className="text-[10px] text-slate-400 font-semibold uppercase">ราคาต่อหน่วย</div>
+                              <div className="text-xs text-slate-400 font-semibold uppercase">ราคาต่อหน่วย</div>
                               <div className="font-mono font-black text-emerald-800 text-base">
-                                ฿{baht(itemUnitPrice)} <span className="text-xs font-normal text-slate-500">/{i.unit || 'ชิ้น'}</span>
+                                ฿{baht(itemUnitPrice)} <span className="text-sm font-normal text-slate-500">/{i.unit || 'ชิ้น'}</span>
                               </div>
                             </div>
                             <div className="text-right">
-                              <div className="text-[10px] text-slate-400 font-semibold uppercase">สั่งซื้อ</div>
+                              <div className="text-xs text-slate-400 font-semibold uppercase">สั่งซื้อ</div>
                               <div className="font-mono font-bold text-slate-900 text-sm">
                                 {Math.round(Number(i.quantity) || 0)} {i.unit || 'ชิ้น'}
                               </div>
                             </div>
                           </div>
 
-                          <div className="flex items-center justify-between text-xs px-1">
+                          <div className="flex items-center justify-between text-sm px-1">
                             <span className="text-slate-500 font-medium">มูลค่ารวม:</span>
                             <span className="font-mono font-black text-slate-950 text-sm">
                               ฿{baht(itemTotal)}
@@ -1156,7 +1156,7 @@ export default function PODetail() {
 
                           {/* Stock Status Badge */}
                           <div className="flex items-center justify-between pt-1">
-                            <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold border ${isFullyReceivedItem
+                            <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-sm font-bold border ${isFullyReceivedItem
                               ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
                               : Number(i.qty_received) > 0
                                 ? 'bg-amber-50 text-amber-900 border-amber-300'
@@ -1168,7 +1168,7 @@ export default function PODetail() {
 
                             {canReceive && !isFullyReceivedItem && (
                               <div className="flex items-center gap-1">
-                                <span className="text-[11px] text-slate-500">รับ:</span>
+                                <span className="text-xs text-slate-500">รับ:</span>
                                 <input
                                   type="number"
                                   min="0"
@@ -1177,7 +1177,7 @@ export default function PODetail() {
                                   value={qty[i.id] ?? ''}
                                   onChange={(e) => setQty({ ...qty, [i.id]: e.target.value === '' ? '' : String(parseInt(e.target.value, 10) || 0) })}
                                   placeholder={String(Math.round(remain))}
-                                  className="input !py-0.5 !px-1.5 !w-16 !text-right font-mono text-xs font-bold border-sky-300 focus:border-sky-500"
+                                  className="input !py-0.5 !px-1.5 !w-16 !text-right font-mono text-sm font-bold border-sky-300 focus:border-sky-500"
                                 />
                               </div>
                             )}
@@ -1192,7 +1192,7 @@ export default function PODetail() {
               {/* View 2: Detailed Table View */}
               {itemsLayout === 'table' && (
                 <div className="overflow-x-auto rounded-2xl border border-slate-200">
-                  <table className="w-full text-xs sm:text-sm">
+                  <table className="w-full text-sm sm:text-sm">
                     <thead className="erp-thead">
                       <tr className="text-left">
                         <th className="py-3 px-3 text-center w-12">#</th>
@@ -1228,7 +1228,7 @@ export default function PODetail() {
                               <button
                                 type="button"
                                 onClick={() => setSelectedUsageItem({ item_name: i.item_name })}
-                                className="text-[11px] text-sky-700 hover:text-sky-900 hover:underline cursor-pointer"
+                                className="text-xs text-sky-700 hover:text-sky-900 hover:underline cursor-pointer"
                               >
                                 ดูประวัติโครงการที่เคยใช้
                               </button>
@@ -1246,7 +1246,7 @@ export default function PODetail() {
                               {baht(itemTotal)}
                             </td>
                             <td className="py-3 px-3 text-center">
-                              <span className={`inline-block px-2.5 py-0.5 rounded-lg text-xs font-bold ${isFullyReceivedItem
+                              <span className={`inline-block px-2.5 py-0.5 rounded-lg text-sm font-bold ${isFullyReceivedItem
                                 ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
                                 : Number(i.qty_received) > 0
                                   ? 'bg-amber-100 text-amber-900 border border-amber-300'
@@ -1266,7 +1266,7 @@ export default function PODetail() {
                                   onChange={(e) => setQty({ ...qty, [i.id]: e.target.value === '' ? '' : String(parseInt(e.target.value, 10) || 0) })}
                                   disabled={isFullyReceivedItem}
                                   placeholder={remain > 0 ? String(Math.round(remain)) : '0'}
-                                  className="input !py-1 !text-right w-20 inline-block font-mono text-xs font-bold border-sky-300"
+                                  className="input !py-1 !text-right w-20 inline-block font-mono text-sm font-bold border-sky-300"
                                 />
                               </td>
                             )}
@@ -1283,16 +1283,16 @@ export default function PODetail() {
                 <div className="space-y-3 bg-gradient-to-r from-sky-50 to-emerald-50 dark:from-sky-950/40 dark:to-emerald-950/30 p-4 rounded-2xl border border-sky-200 dark:border-sky-800">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <div className="font-bold text-xs text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                      <div className="font-bold text-sm text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
                         <PackageCheck className="h-4 w-4 text-sky-600 dark:text-sky-400" />
                         <span>ฝ่ายสโตร์และพัสดุ: ตรวจรับของเข้าสโตร์หลัก</span>
                       </div>
-                      <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+                      <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
                         ระบบจะสร้างใบตรวจรับของ (RI), เพิ่มสต็อกสโตร์ (`inventory_items`) และลงบัญชีสมุดรายวันอัตโนมัติ
                       </p>
                     </div>
                     <button
-                      className="btn-primary !bg-sky-700 hover:!bg-sky-800 shadow-sm font-semibold text-xs !py-2.5 !px-5 cursor-pointer"
+                      className="btn-primary !bg-sky-700 hover:!bg-sky-800 shadow-sm font-semibold text-sm !py-2.5 !px-5 cursor-pointer"
                       onClick={receive}
                       disabled={busy || !anyQty}
                     >
@@ -1301,7 +1301,7 @@ export default function PODetail() {
                   </div>
 
                   {originQuotationId && (
-                    <label className="flex items-center gap-2 pt-2 border-t border-sky-200/70 dark:border-sky-800/70 text-xs font-bold text-emerald-800 dark:text-emerald-300 cursor-pointer select-none">
+                    <label className="flex items-center gap-2 pt-2 border-t border-sky-200/70 dark:border-sky-800/70 text-sm font-bold text-emerald-800 dark:text-emerald-300 cursor-pointer select-none">
                       <input
                         type="checkbox"
                         checked={autoDeliverToQuotation}
@@ -1319,7 +1319,7 @@ export default function PODetail() {
 
             {/* 4. Tab Navigation for Connected Features */}
             <div ref={tabsSectionRef} className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-4">
-              <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3 text-xs overflow-x-auto">
+              <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3 text-sm overflow-x-auto">
                 <button
                   type="button"
                   onClick={() => setActiveTab('items')}
@@ -1371,7 +1371,7 @@ export default function PODetail() {
 
               {/* Sub-tab 1: สรุปยอดเงินและเงื่อนไข */}
               {activeTab === 'items' && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2 text-xs">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2 text-sm">
                   <div className="space-y-3">
                     <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/90 dark:border-slate-700/80 space-y-2">
                       <div className="font-bold text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-700 pb-1">
@@ -1386,7 +1386,7 @@ export default function PODetail() {
                           </div>
                         )}
                       </div>
-                      <div className="pt-2 border-t border-slate-200/80 dark:border-slate-700/80 text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-1">
+                      <div className="pt-2 border-t border-slate-200/80 dark:border-slate-700/80 text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-1">
                         <span>โมดูลจัดซื้อไม่ยุ่งเกี่ยวกับการชำระเงิน (การจ่ายเงินทั้งหมดดำเนินการที่ฝ่ายบัญชี)</span>
                         <Link to="/accounting/ap" className="font-bold text-sky-700 dark:text-sky-400 hover:underline inline-flex items-center gap-0.5">
                           <span>ไปที่รายงานเจ้าหนี้ (AP) →</span>
@@ -1427,7 +1427,7 @@ export default function PODetail() {
                       <span className="font-mono font-black text-xl text-emerald-800 dark:text-emerald-400">{baht(grandTotalVal)} บาท</span>
                     </div>
 
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400 text-right italic font-medium">
+                    <div className="text-xs text-slate-500 dark:text-slate-400 text-right italic font-medium">
                       ({thaiBahtText(grandTotalVal)})
                     </div>
                   </div>
@@ -1439,18 +1439,18 @@ export default function PODetail() {
                 <div className="space-y-3">
                   {grns.length > 0 ? (
                     grns.map((g) => (
-                      <div key={g.id} className="flex flex-wrap items-center justify-between gap-2 p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-xs">
+                      <div key={g.id} className="flex flex-wrap items-center justify-between gap-2 p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-sm">
                         <div className="flex items-center gap-3">
                           <span className="font-mono font-bold text-sm text-sky-800">{g.grn_no}</span>
                           <span className="text-slate-600">วันที่รับเข้าสโตร์: <b>{g.received_date}</b></span>
                         </div>
                         <div className="flex items-center gap-2">
                           {g.accounting_status === 'ยกเลิก' ? (
-                            <span className="text-rose-700 bg-rose-100 px-2.5 py-0.5 rounded-md text-xs font-bold border border-rose-300">
+                            <span className="text-rose-700 bg-rose-100 px-2.5 py-0.5 rounded-md text-sm font-bold border border-rose-300">
                               ยกเลิกแล้ว (กลับรายการสต็อกและบัญชี)
                             </span>
                           ) : (
-                            <span className="text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-md text-xs font-bold border border-emerald-300">
+                            <span className="text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-md text-sm font-bold border border-emerald-300">
                               ลงบัญชีสมุดรายวันแล้ว
                             </span>
                           )}
@@ -1461,7 +1461,7 @@ export default function PODetail() {
                       </div>
                     ))
                   ) : (
-                    <div className="p-8 text-center text-slate-400 text-xs bg-slate-50 rounded-2xl border border-slate-200">
+                    <div className="p-8 text-center text-slate-400 text-sm bg-slate-50 rounded-2xl border border-slate-200">
                       ยังไม่มีประวัติการรับของเข้าสโตร์สำหรับใบสั่งซื้อนี้
                     </div>
                   )}
@@ -1494,16 +1494,16 @@ export default function PODetail() {
 
               {/* Sub-tab 3: วงจรเอกสาร */}
               {activeTab === 'lifecycle' && (
-                <div className="space-y-4 text-xs">
+                <div className="space-y-4 text-sm">
                   <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                     <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1">
-                      <div className="text-[10px] font-bold uppercase text-slate-400">1. ใบขอซื้อ (PR)</div>
+                      <div className="text-xs font-bold uppercase text-slate-400">1. ใบขอซื้อ (PR)</div>
                       {pr ? (
                         <>
                           <Link to={`/purchasing/pr/${pr.id}`} className="font-mono font-bold text-sky-700 dark:text-sky-400 hover:underline block">
                             {pr.pr_no}
                           </Link>
-                          <div className="text-[11px] text-slate-500">วันที่ขอ: {formatThaiDate(pr.request_date)}</div>
+                          <div className="text-xs text-slate-500">วันที่ขอ: {formatThaiDate(pr.request_date)}</div>
                         </>
                       ) : (
                         <div className="font-semibold text-slate-500">สั่งซื้อตรง (Direct PO)</div>
@@ -1511,17 +1511,17 @@ export default function PODetail() {
                     </div>
 
                     <div className="p-3.5 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800 space-y-1">
-                      <div className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-400">2. ใบสั่งซื้อ (PO)</div>
+                      <div className="text-xs font-bold uppercase text-emerald-700 dark:text-emerald-400">2. ใบสั่งซื้อ (PO)</div>
                       <div className="font-mono font-bold text-slate-900 dark:text-white">{po.po_no}</div>
-                      <div className="text-[11px] text-slate-500">สั่งซื้อ: {formatThaiDate(po.order_date)}</div>
+                      <div className="text-xs text-slate-500">สั่งซื้อ: {formatThaiDate(po.order_date)}</div>
                     </div>
 
                     <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1">
-                      <div className="text-[10px] font-bold uppercase text-slate-400">3. ใบรับของ (GR / RI)</div>
+                      <div className="text-xs font-bold uppercase text-slate-400">3. ใบรับของ (GR / RI)</div>
                       {grns.length > 0 ? (
                         <>
                           <div className="font-mono font-bold text-sky-700 dark:text-sky-400">{grns.map((g) => g.grn_no).join(', ')}</div>
-                          <div className="text-[11px] text-slate-500">{isFullyReceived ? 'ตรวจรับครบ 100%' : 'รับแล้วบางส่วน'}</div>
+                          <div className="text-xs text-slate-500">{isFullyReceived ? 'ตรวจรับครบ 100%' : 'รับแล้วบางส่วน'}</div>
                         </>
                       ) : (
                         <div className="text-slate-400">ยังไม่มีรายการรับเข้าสโตร์</div>
@@ -1529,11 +1529,11 @@ export default function PODetail() {
                     </div>
 
                     <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1">
-                      <div className="text-[10px] font-bold uppercase text-slate-400">4. ปิดงานจัดซื้อ &amp; ส่งต่อบัญชี</div>
+                      <div className="text-xs font-bold uppercase text-slate-400">4. ปิดงานจัดซื้อ &amp; ส่งต่อบัญชี</div>
                       <div className={`font-bold ${isFullyReceived ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-300'}`}>
                         {isFullyReceived ? 'รับครบ · ส่งข้อมูลให้บัญชีแล้ว' : 'รอตรวจรับเข้าสโตร์ครบ'}
                       </div>
-                      <div className="text-[11px] text-slate-500">
+                      <div className="text-xs text-slate-500">
                         เงื่อนไข: {PAYMENT_TYPES.find((p) => p.value === po.payment_type)?.label?.split('(')[0]?.trim() || 'เครดิตเทอม'}
                       </div>
                     </div>
@@ -1559,22 +1559,22 @@ export default function PODetail() {
             <div className="border-b-2 border-slate-900 pb-5 flex flex-wrap justify-between items-start gap-4">
               <div>
                 <div className="text-lg font-black text-slate-950">บริษัท อันวา แอนด์ โค จำกัด</div>
-                <div className="text-xs text-slate-600 mt-1">
+                <div className="text-sm text-slate-600 mt-1">
                   123/45 ถนนวิภาวดีรังสิต แขวงลาดยาว เขตจตุจักร กรุงเทพฯ 10900
                   <br />
                   เลขประจำตัวผู้เสียภาษี: <b className="font-mono text-slate-900">0105566088991</b> (สำนักงานใหญ่)
                 </div>
               </div>
               <div className="text-right">
-                <div className="inline-block bg-slate-900 text-white px-3 py-1 rounded text-xs font-bold uppercase tracking-wider">
+                <div className="inline-block bg-slate-900 text-white px-3 py-1 rounded text-sm font-bold uppercase tracking-wider">
                   ใบสั่งซื้อ / PURCHASE ORDER
                 </div>
                 <div className="text-2xl font-black font-mono text-slate-950 mt-1">{po.po_no}</div>
-                <div className="text-xs text-slate-600 mt-1">วันที่: {formatThaiDate(po.order_date, true)}</div>
+                <div className="text-sm text-slate-600 mt-1">วันที่: {formatThaiDate(po.order_date, true)}</div>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 text-xs">
+            <div className="grid grid-cols-2 gap-4 text-sm">
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
                 <div className="font-bold text-slate-900 border-b border-slate-200 pb-1">ผู้ขาย (VENDOR)</div>
                 <div className="font-bold text-slate-950">{po.custom_vendor_name || po.vendors?.vendor_name}</div>
@@ -1590,7 +1590,7 @@ export default function PODetail() {
               </div>
             </div>
 
-            <table className="w-full text-xs border border-slate-300">
+            <table className="w-full text-sm border border-slate-300">
               <thead className="bg-slate-100 font-bold border-b border-slate-300">
                 <tr>
                   <th className="py-2 px-3 text-center w-12">#</th>
@@ -1626,7 +1626,7 @@ export default function PODetail() {
               </tbody>
             </table>
 
-            <div className="flex flex-wrap justify-between items-start gap-4 pt-3 text-xs border-t border-slate-200">
+            <div className="flex flex-wrap justify-between items-start gap-4 pt-3 text-sm border-t border-slate-200">
               <div className="text-slate-600 max-w-sm space-y-1">
                 <div><b>เงื่อนไขการชำระเงิน:</b> {PAYMENT_TYPES.find((p) => p.value === po.payment_type)?.label || 'เครดิตเทอม 30 วัน'}</div>
                 {po.quotation_no && <div><b>อ้างอิงใบเสนอราคา:</b> <span className="font-mono">{po.quotation_no}</span></div>}
@@ -1658,26 +1658,26 @@ export default function PODetail() {
             </div>
 
             {/* 4-Column Signature Block for Standard A4 Paper Document */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-8 border-t border-slate-300 text-center text-[11px] text-slate-700">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-8 border-t border-slate-300 text-center text-xs text-slate-700">
               <div className="space-y-6">
                 <div className="font-bold">ผู้สั่งซื้อ (Purchaser)</div>
                 <div className="border-b border-dashed border-slate-400 mx-3"></div>
-                <div>( {po.buyer_name || 'Admin'} )<br /><span className="text-[10px] text-slate-500">เจ้าหน้าที่จัดซื้อ</span></div>
+                <div>( {po.buyer_name || 'Admin'} )<br /><span className="text-xs text-slate-500">เจ้าหน้าที่จัดซื้อ</span></div>
               </div>
               <div className="space-y-6">
                 <div className="font-bold">ผู้ตรวจสอบ (Checked By)</div>
                 <div className="border-b border-dashed border-slate-400 mx-3"></div>
-                <div>( ........................................ )<br /><span className="text-[10px] text-slate-500">ผู้จัดการโครงการ / วิศวกร</span></div>
+                <div>( ........................................ )<br /><span className="text-xs text-slate-500">ผู้จัดการโครงการ / วิศวกร</span></div>
               </div>
               <div className="space-y-6">
                 <div className="font-bold">ผู้อนุมัติ (Authorized By)</div>
                 <div className="border-b border-dashed border-slate-400 mx-3"></div>
-                <div>( ........................................ )<br /><span className="text-[10px] text-slate-500">กรรมการผู้มีอำนาจลงนาม</span></div>
+                <div>( ........................................ )<br /><span className="text-xs text-slate-500">กรรมการผู้มีอำนาจลงนาม</span></div>
               </div>
               <div className="space-y-6">
                 <div className="font-bold">ผู้รับคำสั่งซื้อ (Vendor)</div>
                 <div className="border-b border-dashed border-slate-400 mx-3"></div>
-                <div>( ........................................ )<br /><span className="text-[10px] text-slate-500">ลงนามและประทับตรา</span></div>
+                <div>( ........................................ )<br /><span className="text-xs text-slate-500">ลงนามและประทับตรา</span></div>
               </div>
             </div>
           </div>
@@ -1718,17 +1718,17 @@ export default function PODetail() {
                   <h3 className="text-base font-bold text-slate-900 dark:text-white">
                     ยกเลิกใบสั่งซื้อ (Cancel PO)
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+                  <p className="text-sm text-slate-500 dark:text-slate-400 font-mono">
                     {po.po_no} · ราคาที่สั่งซื้อ ฿{baht(grandTotalVal)} บ.
                   </p>
                 </div>
               </div>
 
-              <div className="text-xs text-slate-600 dark:text-slate-300 space-y-2 bg-rose-50/70 dark:bg-rose-950/20 p-3 rounded-xl border border-rose-200/80 dark:border-rose-900/50">
+              <div className="text-sm text-slate-600 dark:text-slate-300 space-y-2 bg-rose-50/70 dark:bg-rose-950/20 p-3 rounded-xl border border-rose-200/80 dark:border-rose-900/50">
                 <p className="font-bold text-rose-900 dark:text-rose-300">
                   สิ่งที่จะเกิดขึ้นเมื่อกดยกเลิก:
                 </p>
-                <ul className="list-disc list-inside space-y-1 text-[11px] text-slate-600 dark:text-slate-400">
+                <ul className="list-disc list-inside space-y-1 text-xs text-slate-600 dark:text-slate-400">
                   <li>สถานะของใบสั่งซื้อนี้จะเปลี่ยนเป็น <strong>"ยกเลิก (Cancelled)"</strong></li>
                   <li>หากมีใบขอซื้อ (PR) เชื่อมอยู่ ระบบจะปลดล็อค PR ให้สามารถนำไปเปิดจัดซื้อใหม่ได้</li>
                   <li>ไม่สามารถรับของเข้าสโตร์หรือจ่ายเงินในใบสั่งซื้อนี้ได้อีกต่อไป</li>
@@ -1739,7 +1739,7 @@ export default function PODetail() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                   ระบุเหตุผลในการยกเลิก *
                 </label>
                 <div className="flex flex-wrap gap-1.5 mb-2">
@@ -1753,7 +1753,7 @@ export default function PODetail() {
                       key={preset}
                       type="button"
                       onClick={() => setCancelReason(preset)}
-                      className="text-[10px] bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 px-2.5 py-1 rounded-lg transition cursor-pointer"
+                      className="text-xs bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 px-2.5 py-1 rounded-lg transition cursor-pointer"
                     >
                       + {preset}
                     </button>
@@ -1764,7 +1764,7 @@ export default function PODetail() {
                   value={cancelReason}
                   onChange={(e) => setCancelReason(e.target.value)}
                   placeholder="กรอกเหตุผล เช่น ร้านค้าของหมด / สเปกไม่ตรงตามวิศวกรต้องการ..."
-                  className="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-rose-500"
+                  className="w-full text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-rose-500"
                 />
               </div>
 
@@ -1776,7 +1776,7 @@ export default function PODetail() {
                     setCancelReason('')
                   }}
                   disabled={cancelling}
-                  className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                  className="px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                 >
                   ปิด / ย้อนกลับ
                 </button>
@@ -1784,7 +1784,7 @@ export default function PODetail() {
                   type="button"
                   onClick={handleConfirmCancelPo}
                   disabled={cancelling || !cancelReason.trim()}
-                  className="px-4 py-2 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                  className="px-4 py-2 rounded-lg text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
                 >
                   <span>{cancelling ? 'กำลังดำเนินการ...' : 'ยืนยันยกเลิกใบสั่งซื้อ'}</span>
                 </button>
@@ -1806,7 +1806,7 @@ export default function PODetail() {
                   <button
                     type="button"
                     onClick={() => openFile(previewQuotationModal)}
-                    className="rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1 cursor-pointer"
+                    className="rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1 cursor-pointer"
                   >
                     <ExternalLink className="h-3 w-3" />
                     <span>เปิดภาพต้นฉบับ</span>
