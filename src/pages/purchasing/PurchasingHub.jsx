@@ -853,7 +853,7 @@ export default function PurchasingHub() {
   }, [filteredPipelinePrs, currentPage, pageSize])
 
   const totalPoNetValue = useMemo(() => {
-    return pos.reduce((s, p) => s + Number(p.net_amount || p.total_amount || 0), 0)
+    return pos.filter((p) => p.status !== 'cancelled').reduce((s, p) => s + Number(p.net_amount || p.total_amount || 0), 0)
   }, [pos])
 
   return (
