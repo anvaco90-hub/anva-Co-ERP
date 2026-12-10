@@ -188,7 +188,7 @@ export default function AttendanceCheckInModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs">
+        <form onSubmit={handleSubmit} className="p-5 space-y-4 text-sm">
           {error && (
             <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700 font-medium">
               {error}
@@ -196,7 +196,7 @@ export default function AttendanceCheckInModal({
           )}
 
           {todayStatus.hasCheckedIn && (
-            <div className={`rounded-xl border px-3 py-2 text-[11px] font-medium flex items-start gap-2 ${
+            <div className={`rounded-xl border px-3 py-2 text-xs font-medium flex items-start gap-2 ${
               todayStatus.hasCheckedOut
                 ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                 : 'border-sky-200 bg-sky-50 text-sky-800'

@@ -191,7 +191,7 @@ export default function JobCostReportPage() {
             <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
               รายงานต้นทุนและกำไรรายโครงการ (แยกตามเดือน)
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
               ตรวจสอบรายได้, ต้นทุน PO, ค่าใช้จ่าย EXP และต้นทุนเบิกสโตร์สุทธิของแต่ละงานในแต่ละช่วงเวลา
             </p>
           </div>
@@ -202,7 +202,7 @@ export default function JobCostReportPage() {
             type="button"
             onClick={loadData}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-sm font-semibold text-slate-700 cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 text-[#1E88E5] ${loading ? 'animate-spin' : ''}`} />
             <span>รีเฟรช</span>
@@ -210,7 +210,7 @@ export default function JobCostReportPage() {
           <button
             type="button"
             onClick={handleExport}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 text-xs font-semibold text-white shadow-2xs cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 text-sm font-semibold text-white shadow-2xs cursor-pointer"
           >
             <Download className="h-4 w-4" />
             <span>ส่งออก Excel</span>
@@ -219,7 +219,7 @@ export default function JobCostReportPage() {
       </div>
 
       {/* Filters */}
-      <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm flex flex-wrap items-center justify-between gap-3 text-sm">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-semibold text-slate-600 inline-flex items-center gap-1.5">
             <Calendar className="h-4 w-4 text-[#1E88E5]" />
@@ -261,27 +261,27 @@ export default function JobCostReportPage() {
       {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="rounded-xl border border-slate-200/90 bg-white px-4 py-3.5 shadow-sm">
-          <div className="text-[11px] font-semibold text-slate-500">รายได้รวม (วางบิล)</div>
+          <div className="text-xs font-semibold text-slate-500">รายได้รวม (วางบิล)</div>
           <div className="mt-1 text-xl font-bold tabular-nums text-emerald-700">{baht(totals.revenue)} บ.</div>
         </div>
         <div className="rounded-xl border border-slate-200/90 bg-white px-4 py-3.5 shadow-sm">
-          <div className="text-[11px] font-semibold text-slate-500">ต้นทุนรวมทั้งหมด</div>
+          <div className="text-xs font-semibold text-slate-500">ต้นทุนรวมทั้งหมด</div>
           <div className="mt-1 text-xl font-bold tabular-nums text-slate-900">{baht(totals.totalCost)} บ.</div>
         </div>
         <div className="rounded-xl border border-slate-200/90 bg-white px-4 py-3.5 shadow-sm">
-          <div className="text-[11px] font-semibold text-slate-500">กำไรขั้นต้นสุทธิ</div>
+          <div className="text-xs font-semibold text-slate-500">กำไรขั้นต้นสุทธิ</div>
           <div className={`mt-1 text-xl font-bold tabular-nums ${totals.grossProfit >= 0 ? 'text-[#1E88E5]' : 'text-rose-600'}`}>
             {baht(totals.grossProfit)} บ.
           </div>
         </div>
         <div className="rounded-xl border border-slate-200/90 bg-white px-4 py-3.5 shadow-sm">
-          <div className="text-[11px] font-semibold text-slate-500">อัตรากำไรเฉลี่ย (Margin)</div>
+          <div className="text-xs font-semibold text-slate-500">อัตรากำไรเฉลี่ย (Margin)</div>
           <div className="mt-1 text-xl font-bold tabular-nums text-slate-900">{totals.marginPct.toFixed(2)}%</div>
         </div>
       </div>
 
       {/* Sub-Tabs */}
-      <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 text-xs">
+      <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 text-sm">
         <button
           type="button"
           onClick={() => setViewTab('projects')}
@@ -305,7 +305,7 @@ export default function JobCostReportPage() {
       {/* Table View */}
       {viewTab === 'projects' ? (
         <div className="overflow-x-auto rounded-2xl border border-slate-200/90 bg-white shadow-sm">
-          <table className="w-full min-w-[980px] text-left text-xs border-collapse">
+          <table className="w-full min-w-[980px] text-left text-sm border-collapse">
             <thead className="erp-thead whitespace-nowrap">
               <tr>
                 <th className="py-3 px-4">โครงการ</th>
@@ -373,7 +373,7 @@ export default function JobCostReportPage() {
         </div>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-slate-200/90 bg-white shadow-sm">
-          <table className="w-full min-w-[920px] text-left text-xs border-collapse">
+          <table className="w-full min-w-[920px] text-left text-sm border-collapse">
             <thead className="erp-thead whitespace-nowrap">
               <tr>
                 <th className="py-3 px-4">เดือน (พ.ศ. {Number(selectedYear) + 543})</th>

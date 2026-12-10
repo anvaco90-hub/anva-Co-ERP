@@ -65,7 +65,7 @@ export default function RowActionMenu({ actions = [] }) {
         <div
           ref={menuRef}
           style={{ position: 'fixed', top: `${pos.top}px`, right: `${pos.right}px` }}
-          className="z-50 w-48 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl py-1.5 text-left text-xs"
+          className="z-50 w-48 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl py-1.5 text-left text-sm"
           onClick={(e) => e.stopPropagation()}
         >
           {visibleActions.map((act, idx) => {

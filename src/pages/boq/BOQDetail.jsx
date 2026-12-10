@@ -388,7 +388,7 @@ export default function BOQDetail() {
 
   if (loading) {
     return (
-      <div className="py-16 text-center text-xs text-slate-400 dark:text-slate-500">
+      <div className="py-16 text-center text-sm text-slate-400 dark:text-slate-500">
         กำลังโหลดข้อมูล BOQ...
       </div>
     )
@@ -398,7 +398,7 @@ export default function BOQDetail() {
     return (
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center space-y-3">
         <p className="font-bold text-slate-900 dark:text-white">ไม่พบเอกสาร BOQ นี้</p>
-        <Link to="/boq" className="text-xs text-sky-700 dark:text-sky-400 font-bold hover:underline">
+        <Link to="/boq" className="text-sm text-sky-700 dark:text-sky-400 font-bold hover:underline">
           ← กลับหน้ารายการ BOQ
         </Link>
       </div>
@@ -424,16 +424,16 @@ export default function BOQDetail() {
             <div className="min-w-0 space-y-1.5">
               {/* แถบป้ายกำกับด้านบน (Badge Row) - แยกบรรทัดอย่างเป็นระเบียบ ไม่โดนปุ่มขวาเบียด */}
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[10px] font-mono text-sky-300 font-semibold whitespace-nowrap">
+                <span className="text-xs font-mono text-sky-300 font-semibold whitespace-nowrap">
                   BOQ DOCUMENT
                 </span>
-                <span className={`inline-flex items-center px-2.5 py-0.5 text-xs font-bold rounded-full border shadow-2xs whitespace-nowrap ${st.color}`}>
+                <span className={`inline-flex items-center px-2.5 py-0.5 text-sm font-bold rounded-full border shadow-2xs whitespace-nowrap ${st.color}`}>
                   {st.label}
                 </span>
                 {existingQuotation && (
                   <Link
                     to={`/quotations/${existingQuotation.id}`}
-                    className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-bold rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/30 hover:underline whitespace-nowrap"
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 text-sm font-bold rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/30 hover:underline whitespace-nowrap"
                   >
                     <FileCheck2 className="h-3 w-3" />
                     <span>ใบเสนอราคา: {existingQuotation.quotation_no}</span>
@@ -446,7 +446,7 @@ export default function BOQDetail() {
                 {boq.boq_no}
               </h1>
 
-              <p className="text-xs text-slate-400 truncate">
+              <p className="text-sm text-slate-400 truncate">
                 {boq.title || 'เอกสารถอดแบบและประมาณราคาค่าวัสดุและค่าแรง (Bill of Quantities)'}
               </p>
             </div>
@@ -458,7 +458,7 @@ export default function BOQDetail() {
             {existingQuotation ? (
               <Link
                 to={`/quotations/${existingQuotation.id}`}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white h-9 px-3.5 text-xs font-semibold shadow-xs transition"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white h-9 px-3.5 text-sm font-semibold shadow-xs transition"
                 title="เอกสารนี้แปลงเป็นใบเสนอราคาแล้ว คลิกเพื่อเปิดดูใบเสนอราคา"
               >
                 <FileCheck2 className="h-3.5 w-3.5" />
@@ -469,7 +469,7 @@ export default function BOQDetail() {
                 type="button"
                 disabled={converting}
                 onClick={handleConvertToQuotation}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 h-9 px-3.5 text-xs font-semibold shadow-xs transition cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 h-9 px-3.5 text-sm font-semibold shadow-xs transition cursor-pointer disabled:opacity-50"
                 title="แปลงรายการใน BOQ นี้เป็นใบเสนอราคาสำหรับลูกค้า (ทำได้ครั้งเดียว)"
               >
                 <FileCheck2 className="h-3.5 w-3.5" />
@@ -481,7 +481,7 @@ export default function BOQDetail() {
             <button
               type="button"
               onClick={() => setShowPrintModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-400/30 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 h-9 px-3.5 text-xs font-semibold shadow-xs transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-400/30 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 h-9 px-3.5 text-sm font-semibold shadow-xs transition cursor-pointer"
               title="พิมพ์เอกสารถอดแบบและประมาณราคา (BOQ)"
             >
               <Printer className="h-3.5 w-3.5" />
@@ -491,7 +491,7 @@ export default function BOQDetail() {
             {/* ทางเลือก A: ปุ่มแก้ไข อยู่ด้านนอก เป็น 1-Click Action */}
             <Link
               to={`/boq/${boq.id}/edit`}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/90 hover:bg-slate-700 h-9 px-3 text-xs font-semibold text-slate-200 hover:text-white transition shadow-xs"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/90 hover:bg-slate-700 h-9 px-3 text-sm font-semibold text-slate-200 hover:text-white transition shadow-xs"
             >
               <Edit className="h-3.5 w-3.5" />
               <span>แก้ไข</span>
@@ -502,7 +502,7 @@ export default function BOQDetail() {
               <button
                 type="button"
                 onClick={() => setShowMoreMenu((prev) => !prev)}
-                className={`inline-flex items-center justify-center rounded-lg border h-9 w-9 text-xs transition cursor-pointer shadow-xs ${
+                className={`inline-flex items-center justify-center rounded-lg border h-9 w-9 text-sm transition cursor-pointer shadow-xs ${
                   showMoreMenu
                     ? 'border-sky-400 bg-sky-500/20 text-sky-300'
                     : 'border-slate-700 bg-slate-800/90 hover:bg-slate-700 text-slate-300'
@@ -513,7 +513,7 @@ export default function BOQDetail() {
               </button>
 
               {showMoreMenu && (
-                <div className="absolute right-0 mt-2 w-48 rounded-xl border border-slate-700 bg-slate-800 py-1.5 text-xs shadow-xl z-50 animate-in fade-in zoom-in-95">
+                <div className="absolute right-0 mt-2 w-48 rounded-xl border border-slate-700 bg-slate-800 py-1.5 text-sm shadow-xl z-50 animate-in fade-in zoom-in-95">
                   <button
                     type="button"
                     onClick={() => {
@@ -532,7 +532,7 @@ export default function BOQDetail() {
             {/* ปุ่มย้อนกลับ */}
             <Link
               to="/boq"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/90 hover:bg-slate-700 h-9 px-3 text-xs font-semibold text-slate-200 hover:text-white transition shadow-xs"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/90 hover:bg-slate-700 h-9 px-3 text-sm font-semibold text-slate-200 hover:text-white transition shadow-xs"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>กลับ</span>
@@ -541,7 +541,7 @@ export default function BOQDetail() {
         </div>
 
         {/* ชั้นที่ 2: แถบข้อมูลสรุปอ้างอิงเต็มความกว้าง (โครงการและข้อมูลทั้งหมดอยู่บรรทัดเดียวกันแบบเต็มจอ ไม่โดนปุ่มบีบ) */}
-        <div className="pt-3 border-t border-slate-800/80 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-300">
+        <div className="pt-3 border-t border-slate-800/80 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-slate-300">
           <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
             <Calendar className="h-3.5 w-3.5 text-sky-400 shrink-0" />
             <span>สร้างเมื่อ: <strong className="text-white font-mono">{new Date(boq.created_at).toLocaleString('th-TH')}</strong></span>
@@ -573,7 +573,7 @@ export default function BOQDetail() {
       {/* 2. Summary Info Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs">
-          <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">ขนาดติดตั้ง (kWp)</span>
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">ขนาดติดตั้ง (kWp)</span>
           <div className="mt-1 text-xl font-mono font-bold text-amber-700 dark:text-amber-400 flex items-center gap-1 tabular-nums">
             <Sun className="h-4 w-4 text-amber-500" />
             <span>{Number(boq.system_size_kwp || 0) > 0 ? `${Number(boq.system_size_kwp).toLocaleString()} kWp` : '-'}</span>
@@ -581,23 +581,23 @@ export default function BOQDetail() {
         </div>
 
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs">
-          <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">ต้นทุนวัสดุรวม</span>
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">ต้นทุนวัสดุรวม</span>
           <div className="mt-1 text-xl font-mono font-bold text-slate-900 dark:text-white tabular-nums">
-            {baht(boq.total_material_cost || 0)} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">บ.</span>
+            {baht(boq.total_material_cost || 0)} <span className="text-sm font-normal text-slate-500 dark:text-slate-400">บ.</span>
           </div>
         </div>
 
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs">
-          <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">ต้นทุนค่าแรงรวม</span>
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">ต้นทุนค่าแรงรวม</span>
           <div className="mt-1 text-xl font-mono font-bold text-slate-900 dark:text-white tabular-nums">
-            {baht(boq.total_labor_cost || 0)} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">บ.</span>
+            {baht(boq.total_labor_cost || 0)} <span className="text-sm font-normal text-slate-500 dark:text-slate-400">บ.</span>
           </div>
         </div>
 
         <div className="rounded-2xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/30 p-4 shadow-2xs">
-          <span className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">ราคาเสนอขาย (สุทธิ)</span>
+          <span className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">ราคาเสนอขาย (สุทธิ)</span>
           <div className="mt-1 text-xl font-mono font-bold text-emerald-800 dark:text-emerald-300 tabular-nums">
-            {baht(boq.grand_total || 0)} <span className="text-xs font-normal text-emerald-700 dark:text-emerald-400">บ.</span>
+            {baht(boq.grand_total || 0)} <span className="text-sm font-normal text-emerald-700 dark:text-emerald-400">บ.</span>
           </div>
         </div>
       </div>
@@ -607,7 +607,7 @@ export default function BOQDetail() {
         <h2 className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
           <span>ข้อมูลโครงการและงานที่ถอดแบบ</span>
         </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
           <div>
             <span className="text-slate-400 dark:text-slate-500">ชื่องาน / รายละเอียด:</span>
             <div className="font-bold text-slate-900 dark:text-white text-sm mt-0.5">{boq.title}</div>
@@ -629,14 +629,14 @@ export default function BOQDetail() {
       <div className="space-y-4">
         {/* 4.1 Category Filter Card (สลับเลือกดูตามหมวดหมู่งาน หรือ หมวดหมู่วัสดุและอุปกรณ์ พร้อมช่องค้นหาหมวดหมู่) */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-bold text-slate-700 dark:text-slate-300">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm font-bold text-slate-700 dark:text-slate-300">
             {/* โหมดการเลือกดู: หมวดหมู่งาน vs หมวดหมู่วัสดุและอุปกรณ์ */}
             <div className="flex items-center gap-2 flex-wrap">
               <span className="flex items-center gap-1.5 text-slate-900 dark:text-slate-100">
                 <Layers className="h-4 w-4 text-sky-600 dark:text-amber-400" />
                 <span>เลือกดูตาม:</span>
               </span>
-              <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-xs border border-slate-200 dark:border-slate-700">
+              <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-sm border border-slate-200 dark:border-slate-700">
                 <button
                   type="button"
                   onClick={() => {
@@ -679,7 +679,7 @@ export default function BOQDetail() {
                   value={catSearchQuery}
                   onChange={(e) => setCatSearchQuery(e.target.value)}
                   placeholder={categoryMode === 'work' ? 'ค้นหาหมวดหมู่งาน...' : 'ค้นหาหมวดหมู่วัสดุ...'}
-                  className="h-8 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 pl-8 pr-7 text-xs font-normal text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 shadow-2xs"
+                  className="h-8 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 pl-8 pr-7 text-sm font-normal text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 shadow-2xs"
                 />
                 {catSearchQuery && (
                   <button
@@ -701,7 +701,7 @@ export default function BOQDetail() {
               <select
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value)}
-                className="h-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 text-xs font-bold text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-500 cursor-pointer shadow-2xs"
+                className="h-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 text-sm font-bold text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-500 cursor-pointer shadow-2xs"
               >
                 <option value="all">
                   {categoryMode === 'work' ? 'หมวดหมู่งานทั้งหมด' : 'หมวดหมู่วัสดุและอุปกรณ์ทั้งหมด'} ({items.length} รายการ)
@@ -720,7 +720,7 @@ export default function BOQDetail() {
             <button
               type="button"
               onClick={() => setSelectedCategory('all')}
-              className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
+              className={`rounded-xl px-3 py-1.5 text-sm font-semibold transition flex items-center gap-1.5 cursor-pointer ${
                 selectedCategory === 'all'
                   ? 'bg-[var(--primary)]  text-white dark:text-slate-950 font-semibold shadow-xs'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
@@ -728,7 +728,7 @@ export default function BOQDetail() {
             >
               <span>ทั้งหมด</span>
               <span
-                className={`rounded-full px-1.5 py-0.2 text-[10px] ${
+                className={`rounded-full px-1.5 py-0.2 text-xs ${
                   selectedCategory === 'all'
                     ? 'bg-white/20 text-white dark:bg-slate-950/15 dark:text-slate-950'
                     : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
@@ -747,7 +747,7 @@ export default function BOQDetail() {
                   key={cat}
                   type="button"
                   onClick={() => setSelectedCategory(cat)}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
+                  className={`rounded-xl px-3 py-1.5 text-sm font-semibold transition flex items-center gap-1.5 cursor-pointer ${
                     isSelected
                       ? 'bg-[var(--primary)]  text-white dark:text-slate-950 font-semibold shadow-xs'
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
@@ -755,7 +755,7 @@ export default function BOQDetail() {
                 >
                   <span>{cat}</span>
                   <span
-                    className={`rounded-full px-1.5 py-0.2 text-[10px] ${
+                    className={`rounded-full px-1.5 py-0.2 text-xs ${
                       isSelected
                         ? 'bg-white/20 text-white dark:bg-slate-950/15 dark:text-slate-950'
                         : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
@@ -768,7 +768,7 @@ export default function BOQDetail() {
             })}
 
             {filteredCategories.length === 0 && catSearchQuery && (
-              <span className="text-xs text-slate-400 py-1">
+              <span className="text-sm text-slate-400 py-1">
                 ไม่พบหมวดหมู่ที่ตรงกับ "{catSearchQuery}"
               </span>
             )}
@@ -786,7 +786,7 @@ export default function BOQDetail() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="ค้นหารายการพัสดุ, งานบริการ, สเปกสินค้า..."
-                className="input pl-10 pr-9 text-xs"
+                className="input pl-10 pr-9 text-sm"
               />
               {searchQuery && (
                 <button
@@ -807,7 +807,7 @@ export default function BOQDetail() {
                   setSelectedCategory('all')
                   setSearchQuery('')
                 }}
-                className="text-xs text-rose-600 dark:text-rose-400 hover:underline font-semibold px-2 py-1 cursor-pointer"
+                className="text-sm text-rose-600 dark:text-rose-400 hover:underline font-semibold px-2 py-1 cursor-pointer"
               >
                 ล้างตัวกรองทั้งหมด
               </button>
@@ -820,7 +820,7 @@ export default function BOQDetail() {
               <button
                 type="button"
                 onClick={toggleCollapseAll}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer shadow-2xs"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer shadow-2xs"
               >
                 {isAllCollapsed ? (
                   <>
@@ -836,7 +836,7 @@ export default function BOQDetail() {
               </button>
             )}
 
-            <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+            <span className="text-sm text-slate-500 dark:text-slate-400 font-mono">
               มาร์กอัปกำไร: <b className="text-emerald-700 dark:text-emerald-400">+{boq.markup_percent || 15}%</b>
             </span>
           </div>
@@ -855,7 +855,7 @@ export default function BOQDetail() {
                 setSearchQuery('')
                 setSelectedCategory('all')
               }}
-              className="text-xs font-semibold text-sky-700 dark:text-sky-400 hover:underline cursor-pointer"
+              className="text-sm font-semibold text-sky-700 dark:text-sky-400 hover:underline cursor-pointer"
             >
               ล้างตัวกรองเพื่อแสดงรายการทั้งหมด
             </button>
@@ -881,20 +881,20 @@ export default function BOQDetail() {
                 title={isCollapsed ? 'คลิกเพื่อขยายดูรายการ' : 'คลิกเพื่อย่อหมวดหมู่นี้'}
               >
                 <div className="flex items-center gap-2.5">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-sky-600 text-white font-mono text-xs font-black shadow-2xs">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-sky-600 text-white font-mono text-sm font-black shadow-2xs">
                     {cIdx + 1}
                   </span>
                   <div>
                     <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100 flex items-center gap-2">
                       <span>{category}</span>
-                      <span className="text-xs font-normal text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700">
+                      <span className="text-sm font-normal text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700">
                         {catItems.length} รายการ
                       </span>
                     </h3>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 text-xs">
+                <div className="flex items-center gap-3 text-sm">
                   <span className="text-slate-500 dark:text-slate-400">
                     รวมเฉพาะหมวดนี้: <b className="font-sans tabular-nums text-slate-900 dark:text-slate-100 text-sm">฿{baht(catTotal)}</b>
                   </span>
@@ -907,7 +907,7 @@ export default function BOQDetail() {
               {/* Items Table inside Category (Rendered only when not collapsed) */}
               {!isCollapsed && (
                 <div className="overflow-x-auto">
-                  <table className="table-auto w-full text-xs divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
+                  <table className="table-auto w-full text-sm divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
                     <thead className="erp-thead">
                       <tr>
                         <th className="py-2.5 px-3 text-center w-12 border-r border-slate-200/60 dark:border-slate-700/60 whitespace-nowrap">#</th>
@@ -935,7 +935,7 @@ export default function BOQDetail() {
                           <td className="py-3 px-4 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
                             <div className="font-bold text-slate-900 dark:text-slate-100 text-sm">{it.item_name}</div>
                             {it.description && (
-                              <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 whitespace-pre-line leading-relaxed bg-slate-50 dark:bg-slate-800/60 p-2 rounded-xl border border-slate-200 dark:border-slate-700">
+                              <div className="text-xs text-slate-600 dark:text-slate-400 mt-1 whitespace-pre-line leading-relaxed bg-slate-50 dark:bg-slate-800/60 p-2 rounded-xl border border-slate-200 dark:border-slate-700">
                                 {it.description}
                               </div>
                             )}
@@ -958,7 +958,7 @@ export default function BOQDetail() {
                         </tr>
                       ))}
                     </tbody>
-                    <tfoot className="bg-slate-50/70 dark:bg-slate-800/60 text-xs border-t border-slate-200 dark:border-slate-700">
+                    <tfoot className="bg-slate-50/70 dark:bg-slate-800/60 text-sm border-t border-slate-200 dark:border-slate-700">
                       <tr>
                         <td colSpan={4} className="py-2.5 px-4 text-right text-slate-500 dark:text-slate-400 font-medium border-r border-slate-200 dark:border-slate-700">
                           รวมเฉพาะหมวด ({category}):
@@ -988,15 +988,15 @@ export default function BOQDetail() {
           <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <span>สรุปโครงสร้างต้นทุนและราคาเสนอขาย (Financial Summary)</span>
           </h3>
-          <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
+          <span className="text-sm font-mono text-slate-500 dark:text-slate-400">
             เอกสาร: {boq.boq_no}
           </span>
         </div>
 
-        <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-6 text-xs sm:text-sm">
+        <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-6 text-sm sm:text-sm">
           {/* ฝั่งซ้าย: ต้นทุนโดยตรง (Direct Cost) */}
           <div className="space-y-3 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 p-4">
-            <h4 className="font-bold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700 pb-2">
+            <h4 className="font-bold text-sm uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700 pb-2">
               1. สรุปต้นทุนโดยตรง (Direct Cost)
             </h4>
             <div className="flex items-center justify-between text-slate-700 dark:text-slate-300">
@@ -1015,7 +1015,7 @@ export default function BOQDetail() {
 
           {/* ฝั่งขวา: การตั้งราคาและกำไร (Pricing & Margin) */}
           <div className="space-y-3 rounded-xl border border-emerald-100 dark:border-emerald-900/60 bg-emerald-50/30 dark:bg-emerald-950/20 p-4">
-            <h4 className="font-bold text-xs uppercase tracking-wider text-emerald-800 dark:text-emerald-300 border-b border-emerald-200 dark:border-emerald-800 pb-2">
+            <h4 className="font-bold text-sm uppercase tracking-wider text-emerald-800 dark:text-emerald-300 border-b border-emerald-200 dark:border-emerald-800 pb-2">
               2. กำไรและราคาขายเสนอจริง (Pricing & Markup)
             </h4>
             <div className="flex items-center justify-between text-slate-700 dark:text-slate-300">
@@ -1035,14 +1035,14 @@ export default function BOQDetail() {
 
         {/* Action Callout Bar */}
         <div className="bg-slate-50 dark:bg-slate-800/80 px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-          <div className="text-xs text-slate-500 dark:text-slate-400">
-            สถานะปัจจุบัน: <span className={`inline-block px-2 py-0.5 text-[11px] font-bold rounded-full border ${st.color}`}>{st.label}</span>
+          <div className="text-sm text-slate-500 dark:text-slate-400">
+            สถานะปัจจุบัน: <span className={`inline-block px-2 py-0.5 text-xs font-bold rounded-full border ${st.color}`}>{st.label}</span>
           </div>
           <div className="flex items-center gap-2">
             {existingQuotation ? (
               <Link
                 to={`/quotations/${existingQuotation.id}`}
-                className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-4 py-2 text-xs font-semibold shadow-xs transition flex items-center gap-1.5"
+                className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-4 py-2 text-sm font-semibold shadow-xs transition flex items-center gap-1.5"
               >
                 <FileCheck2 className="h-4 w-4" />
                 <span>ดูใบเสนอราคา ({existingQuotation.quotation_no})</span>
@@ -1052,7 +1052,7 @@ export default function BOQDetail() {
                 type="button"
                 disabled={converting}
                 onClick={handleConvertToQuotation}
-                className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)]   text-white dark:text-slate-950 px-4 py-2 text-xs font-semibold shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)]   text-white dark:text-slate-950 px-4 py-2 text-sm font-semibold shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <FileCheck2 className="h-4 w-4" />
                 <span>{converting ? 'กำลังแปลง...' : 'แปลงเป็นใบเสนอราคา'}</span>
@@ -1061,7 +1061,7 @@ export default function BOQDetail() {
             <button
               type="button"
               onClick={() => setShowPrintModal(true)}
-              className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-3.5 py-2 text-xs font-semibold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+              className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-3.5 py-2 text-sm font-semibold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
             >
               <Printer className="h-4 w-4" />
               <span>พิมพ์ BOQ</span>
@@ -1072,13 +1072,13 @@ export default function BOQDetail() {
 
       {/* Modal แปลง BOQ เป็นใบเสนอราคา (เลือกประเภทภาษี + ตรวจข้อมูลลูกค้า) */}
       {showConvertModal && conversionPreview && (
-        <Modal onClose={() => setShowConvertModal(false)} size="sm" className="p-6 space-y-4 text-xs">
+        <Modal onClose={() => setShowConvertModal(false)} size="sm" className="p-6 space-y-4 text-sm">
             <div className="flex items-start justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div>
                 <h3 className="text-base font-black text-slate-900 dark:text-white">
                   แปลง BOQ เป็นใบเสนอราคา ({boq.boq_no})
                 </h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   ตรวจสอบข้อมูลลูกค้าและเลือกรูปแบบภาษี (VAT 7%) ก่อนสร้างใบเสนอราคา
                 </p>
               </div>
@@ -1096,7 +1096,7 @@ export default function BOQDetail() {
                 ลูกค้า: {conversionPreview.payload.customer_name}
               </div>
               {matchedCustomer ? (
-                <div className="text-[11px] text-emerald-700 dark:text-emerald-400 space-y-0.5">
+                <div className="text-xs text-emerald-700 dark:text-emerald-400 space-y-0.5">
                   <div>
                     เชื่อมข้อมูลจากสมุดรายชื่อสำเร็จ · เลขภาษี: {matchedCustomer.tax_id || '-'} · {conversionPreview.payload.customer_branch}
                   </div>
@@ -1105,7 +1105,7 @@ export default function BOQDetail() {
                   )}
                 </div>
               ) : (
-                <div className="text-[11px] text-amber-700 dark:text-amber-400">
+                <div className="text-xs text-amber-700 dark:text-amber-400">
                   ยังไม่พบข้อมูลเลขภาษี/ที่อยู่ในสมุดรายชื่อ (สามารถเพิ่มหรือแก้ไขต่อในใบเสนอราคาได้)
                 </div>
               )}
@@ -1148,7 +1148,7 @@ export default function BOQDetail() {
                   />
                   <div>
                     <div className="font-bold text-slate-900 dark:text-white">{opt.title}</div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">{opt.desc}</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">{opt.desc}</div>
                   </div>
                 </label>
               ))}

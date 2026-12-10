@@ -1,0 +1,78 @@
+// Daily / temporary labor sheets: days worked x daily rate per line.
+// A worker who moves between sites gets one line per site and date range.
+const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100
+
+/** Inclusive day count between two ISO dates; 0 when missing or reversed. */
+export function workDays(startIso, endIso) {
+  if (!startIso || !endIso) return 0
+  const d = Math.round((Date.parse(endIso) - Date.parse(startIso)) / 86400000) + 1
+  return d > 0 ? d : 0
+}
+
+/** Days used for pay: a typed override (days off excluded) wins over the date range. */
+export const lineDays = (l) => (l.days !== '' && l.days != null ? Number(l.days) || 0 : workDays(l.start_date, l.end_date))
+export const lineAmount = (l) => r2(lineDays(l) * (Number(l.daily_rate) || 0))
+
+/** Sheet totals; viaLead = lines paid in one transfer to the lead worker. */
+export function laborTotals(lines = []) {
+  let total = 0
+  let viaLead = 0
+  let viaLeadWorkers = new Set()
+  for (const l of lines) {
+    const a = lineAmount(l)
+    total = r2(total + a)
+    if (l.pay_via_lead) {
+      viaLead = r2(viaLead + a)
+      if (l.worker_name?.trim()) viaLeadWorkers.add(l.worker_name.trim())
+    }
+  }
+  return { total, viaLead, direct: r2(total - viaLead), viaLeadCount: viaLeadWorkers.size }
+}
+
+export function validateLaborLines(lines = []) {
+  const errors = []
+  if (!lines.length) errors.push('ต้องมีอย่างน้อย 1 รายการ')
+  if (lines.some((l) => !l.worker_name?.trim())) errors.push('กรุณาระบุชื่อทุกรายการ')
+  if (lines.some((l) => !l.start_date || !l.end_date || workDays(l.start_date, l.end_date) === 0))
+    errors.push('วันที่เริ่ม-สิ้นสุดไม่ถูกต้อง')
+  if (lines.some((l) => !(Number(l.daily_rate) > 0))) errors.push('ค่าแรงต่อวันต้องมากกว่า 0')
+  if (lines.some((l) => lineDays(l) > workDays(l.start_date, l.end_date))) errors.push('จำนวนวันทำงานเกินช่วงวันที่')
+  return { ok: errors.length === 0, errors }
+}
+
+/**
+ * WHT at rate %, one group per worker (one ภ.ง.ด.3 line per person), split over the worker's projects:
+ * parts sum exactly to the worker's WHT (rounding remainder on the largest part).
+ * home = project carrying the worker's tax record. Line amounts: amount if stored, else computed.
+ */
+export function laborWhtGroups(lines = [], rate = 0) {
+  const groups = new Map()
+  for (const l of lines) {
+    const name = (l.worker_name || '').trim() || 'ไม่ระบุชื่อ'
+    const g = groups.get(name) || { name, base: 0, lead: 0, parts: new Map() }
+    const a = l.amount != null ? Number(l.amount) : lineAmount(l)
+    const pid = l.project_id || ''
+    g.base = r2(g.base + a)
+    if (l.pay_via_lead) g.lead = r2(g.lead + a)
+    g.parts.set(pid, r2((g.parts.get(pid) || 0) + a))
+    groups.set(name, g)
+  }
+  return [...groups.values()].map((g) => {
+    const wht = r2((g.base * (Number(rate) || 0)) / 100)
+    const parts = [...g.parts.entries()]
+      .map(([project_id, base]) => ({ project_id, base, wht: g.base ? r2((wht * base) / g.base) : 0 }))
+      .sort((a, b) => b.base - a.base)
+    if (parts.length) parts[0].wht = r2(parts[0].wht + wht - parts.reduce((s, p) => s + p.wht, 0))
+    return { name: g.name, base: g.base, lead: g.lead, wht, parts, home: parts[0]?.project_id ?? '' }
+  })
+}
+
+/** Total WHT and net (match the JV); leadNet = the lead-transfer part, its WHT share taken per worker. */
+export function laborWht(lines = [], rate = 0) {
+  const groups = laborWhtGroups(lines, rate)
+  const total = r2(groups.reduce((s, g) => s + g.base, 0))
+  const wht = r2(groups.reduce((s, g) => s + g.wht, 0))
+  const lead = r2(groups.reduce((s, g) => s + g.lead, 0))
+  const leadWht = r2(groups.reduce((s, g) => s + (g.base ? r2((g.wht * g.lead) / g.base) : 0), 0))
+  return { wht, net: r2(total - wht), leadNet: r2(lead - leadWht) }
+}

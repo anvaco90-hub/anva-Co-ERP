@@ -241,7 +241,7 @@ export default function ContactsPage() {
           <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
             ทะเบียนคู่ค้า &amp; ผู้ติดต่อ (Contacts Hub)
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-sm text-slate-500 dark:text-slate-400">
             สถาปัตยกรรมรวมศูนย์ (Multi-Role) บันทึกและเรียกดูประวัติลูกค้าจากใบเสนอราคา และผู้จำหน่ายจากใบสั่งซื้อ
           </p>
         </div>
@@ -258,7 +258,7 @@ export default function ContactsPage() {
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)]   px-3.5 py-1.5 text-xs font-semibold text-white dark:text-slate-950 shadow-xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)]   px-3.5 py-1.5 text-sm font-semibold text-white dark:text-slate-950 shadow-xs transition cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>เพิ่มคู่ค้า / ผู้ติดต่อใหม่</span>
@@ -280,12 +280,12 @@ export default function ContactsPage() {
               : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900/80 hover:border-slate-400 dark:hover:border-slate-600 shadow-2xs'
           }`}
         >
-          <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+          <div className="text-sm font-semibold text-slate-500 dark:text-slate-400">
             คู่ค้าทั้งหมด
           </div>
           <div className="mt-1.5 flex items-baseline gap-1.5">
             <span className="text-2xl font-bold font-mono text-slate-900 dark:text-white tabular-nums">{totalCount}</span>
-            <span className="text-xs text-slate-400 dark:text-slate-500">ราย</span>
+            <span className="text-sm text-slate-400 dark:text-slate-500">ราย</span>
           </div>
         </button>
 
@@ -301,12 +301,12 @@ export default function ContactsPage() {
               : 'border-sky-300 dark:border-sky-800 bg-white dark:bg-slate-900/80 hover:border-sky-400 dark:hover:border-sky-700 shadow-2xs'
           }`}
         >
-          <div className="text-xs font-semibold text-sky-700 dark:text-sky-400">
+          <div className="text-sm font-semibold text-sky-700 dark:text-sky-400">
             ลูกค้า (Customers)
           </div>
           <div className="mt-1.5 flex items-baseline gap-1.5">
             <span className="text-2xl font-bold font-mono text-sky-700 dark:text-sky-400 tabular-nums">{customerCount}</span>
-            <span className="text-xs text-slate-400 dark:text-slate-500">ราย</span>
+            <span className="text-sm text-slate-400 dark:text-slate-500">ราย</span>
           </div>
         </button>
 
@@ -322,12 +322,12 @@ export default function ContactsPage() {
               : 'border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-900/80 hover:border-emerald-400 dark:hover:border-emerald-700 shadow-2xs'
           }`}
         >
-          <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+          <div className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">
             ผู้จำหน่าย / ร้านค้า (Vendors)
           </div>
           <div className="mt-1.5 flex items-baseline gap-1.5">
             <span className="text-2xl font-bold font-mono text-emerald-700 dark:text-emerald-400 tabular-nums">{vendorCount}</span>
-            <span className="text-xs text-slate-400 dark:text-slate-500">ราย</span>
+            <span className="text-sm text-slate-400 dark:text-slate-500">ราย</span>
           </div>
         </button>
 
@@ -343,18 +343,18 @@ export default function ContactsPage() {
               : 'border-purple-300 dark:border-purple-800 bg-white dark:bg-slate-900/80 hover:border-purple-400 dark:hover:border-purple-700 shadow-2xs'
           }`}
         >
-          <div className="text-xs font-semibold text-purple-700 dark:text-purple-400">
+          <div className="text-sm font-semibold text-purple-700 dark:text-purple-400">
             ทั้งสองบทบาท (Dual Roles)
           </div>
           <div className="mt-1.5 flex items-baseline gap-1.5">
             <span className="text-2xl font-bold font-mono text-purple-700 dark:text-purple-400 tabular-nums">{bothCount}</span>
-            <span className="text-xs text-slate-400 dark:text-slate-500">ราย</span>
+            <span className="text-sm text-slate-400 dark:text-slate-500">ราย</span>
           </div>
         </button>
       </div>
 
       {/* 3. Streamlined Single-Row Toolbar */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 shadow-2xs flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 shadow-2xs flex flex-wrap items-center justify-between gap-3 text-sm">
         {/* ค้นหา */}
         <div className="relative flex-1 min-w-[240px] max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
@@ -363,7 +363,7 @@ export default function ContactsPage() {
             placeholder="ค้นหาชื่อบริษัท, รหัส, เลขผู้เสียภาษี 13 หลัก, ผู้ติดต่อ, โทร..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="input pl-8 pr-8 py-1.5 text-xs"
+            className="input pl-8 pr-8 py-1.5 text-sm"
           />
           {search && (
             <button
@@ -390,7 +390,7 @@ export default function ContactsPage() {
           <select
             value={entityFilter}
             onChange={(e) => setEntityFilter(e.target.value)}
-            className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none"
+            className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200 focus:outline-none"
           >
             <option value="all">ทุกประเภทกฎหมาย</option>
             <option value="corporate">นิติบุคคล (Corporate)</option>
@@ -405,7 +405,7 @@ export default function ContactsPage() {
               onChange={(e) => setShowInactive(e.target.checked)}
               className="rounded text-emerald-600 focus:ring-emerald-500 h-3.5 w-3.5 cursor-pointer"
             />
-            <span className="text-[11px]">แสดงที่ระงับ ({contacts.filter(c => c.is_active === false).length})</span>
+            <span className="text-xs">แสดงที่ระงับ ({contacts.filter(c => c.is_active === false).length})</span>
           </label>
         </div>
       </div>
@@ -413,7 +413,7 @@ export default function ContactsPage() {
       {/* 4. Table: Contact List (จัดระเบียบตารางทางการแบบ Modern ERP 4 คอลัมน์หลัก แสดงจบในหน้าเดียว ไม่ต้องเลื่อน >> <<) */}
       <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
+          <table className="w-full text-left text-sm divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
             <thead className="erp-thead">
               <tr>
                 <th className="py-3 px-3.5 text-center w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">รหัส & บทบาท & สถานะ</th>
@@ -427,18 +427,18 @@ export default function ContactsPage() {
                 <tr>
                   <td colSpan={4} className="erp-empty">
                     <RefreshCw className="mx-auto h-6 w-6 animate-spin text-sky-600 mb-2" />
-                    <p className="text-xs font-semibold">กำลังโหลดข้อมูลทะเบียนคู่ค้า...</p>
+                    <p className="text-sm font-semibold">กำลังโหลดข้อมูลทะเบียนคู่ค้า...</p>
                   </td>
                 </tr>
               ) : filteredContacts.length === 0 ? (
                 <tr>
                   <td colSpan={4} className="erp-empty">
                     <Building2 className="mx-auto h-8 w-8 text-slate-300 dark:text-slate-600 mb-2" />
-                    <p className="text-xs font-semibold">ไม่พบข้อมูลคู่ค้าที่ค้นหา</p>
+                    <p className="text-sm font-semibold">ไม่พบข้อมูลคู่ค้าที่ค้นหา</p>
                     <button
                       type="button"
                       onClick={() => setShowAddModal(true)}
-                      className="mt-3 inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] px-3 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-[var(--primary-hover)] transition"
+                      className="mt-3 inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] px-3 py-1.5 text-sm font-semibold text-white shadow-2xs hover:bg-[var(--primary-hover)] transition"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       <span>เพิ่มคู่ค้าใหม่</span>
@@ -467,20 +467,20 @@ export default function ContactsPage() {
                       {/* 1. รหัส & บทบาท & สถานะ (2 บรรทัดกึ่งกลาง กะทัดรัด) */}
                       <td className="py-3 px-3 text-center whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
                         <div className="flex items-center justify-center gap-1.5">
-                          <span className="font-mono text-xs font-bold text-sky-700 dark:text-sky-400">
+                          <span className="font-mono text-sm font-bold text-sky-700 dark:text-sky-400">
                             {c.contact_code || '-'}
                           </span>
                           {c.is_active !== false ? (
-                            <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400" title="สถานะ: ใช้งาน">
+                            <span className="inline-flex items-center gap-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-400" title="สถานะ: ใช้งาน">
                               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-rose-700 dark:text-rose-400" title="สถานะ: ระงับ">
+                            <span className="inline-flex items-center gap-0.5 text-xs font-bold text-rose-700 dark:text-rose-400" title="สถานะ: ระงับ">
                               <span className="h-1.5 w-1.5 rounded-full bg-rose-500"></span>
                             </span>
                           )}
                         </div>
-                        <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 flex items-center justify-center gap-1 flex-wrap">
+                        <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center justify-center gap-1 flex-wrap">
                           {c.is_customer && (
                             <span className="rounded bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800 px-1.5 py-0.2 font-bold">
                               ลูกค้า
@@ -506,7 +506,7 @@ export default function ContactsPage() {
                         >
                           {bName}
                         </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-2 flex-wrap">
+                        <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-2 flex-wrap">
                           <span>
                             เลขภาษี: <b className="font-mono text-slate-700 dark:text-slate-300">{c.tax_id || '-'}</b>
                           </span>
@@ -525,10 +525,10 @@ export default function ContactsPage() {
 
                       {/* 3. ผู้ติดต่อ & เบอร์โทร (2 บรรทัด สะอาดตา) */}
                       <td className="py-3 px-4 border-r border-slate-200/60 dark:border-slate-800/60">
-                        <div className="font-semibold text-slate-800 dark:text-slate-200 line-clamp-1 text-xs" title={c.contact_person_name || c.contact_person || '-'}>
+                        <div className="font-semibold text-slate-800 dark:text-slate-200 line-clamp-1 text-sm" title={c.contact_person_name || c.contact_person || '-'}>
                           {c.contact_person_name || c.contact_person || 'ไม่ระบุผู้ติดต่อ'}
                         </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                           {(c.office_phone || c.phone || c.contact_person_mobile) ? (
                             <span className="flex items-center gap-1 font-mono">
                               <Phone className="h-3 w-3 text-slate-400 shrink-0" />
@@ -572,7 +572,7 @@ export default function ContactsPage() {
                         {isMenuOpen && (
                           <div
                             onClick={(e) => e.stopPropagation()}
-                            className="absolute right-0 top-full mt-1.5 z-50 min-w-[230px] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1.5 shadow-2xl text-xs space-y-1 text-left ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-100"
+                            className="absolute right-0 top-full mt-1.5 z-50 min-w-[230px] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1.5 shadow-2xl text-sm space-y-1 text-left ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-100"
                           >
                             <button
                               type="button"

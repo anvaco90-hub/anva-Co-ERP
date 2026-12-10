@@ -10,6 +10,7 @@ import {
   Warehouse, FileSpreadsheet, MapPin, MoreVertical, Copy
 } from 'lucide-react'
 import { supabase, fetchAll } from '../../lib/supabase'
+import { canBillQuotation } from '../../lib/salesDocuments'
 import { useAuth } from '../../context/AuthContext'
 import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
@@ -42,6 +43,7 @@ import CustomerPoModal from '../../components/quotations/CustomerPoModal'
 import QuotationInstallmentsPanel from '../../components/sales/QuotationInstallmentsPanel'
 import CancelDocDialog from '../../components/sales/CancelDocDialog'
 import CustomerPoPrintModal from '../../components/reports/CustomerPoPrintModal'
+import DeliveryNotesModal from '../../components/sales/DeliveryNotesModal'
 import BackorderNoticeModal from '../../components/quotations/BackorderNoticeModal'
 import DocumentChain from '../../components/common/DocumentChain'
 import { buildDocumentChain } from '../../lib/documentChain'
@@ -95,6 +97,7 @@ export default function QuotationDetail() {
   // Modal บันทึกการอนุมัติ / เอกสารเซ็นรับของลูกค้า
   const [showPoModal, setShowPoModal] = useState(false)
   const [showCustomerPoDoc, setShowCustomerPoDoc] = useState(false)
+  const [showDeliveryNotes, setShowDeliveryNotes] = useState(false)
 
   // Modal รับของตาม PO เข้าสโตร์ & ส่งมอบลูกค้าทันทีในหน้าเดียว (ลดการกดไป-มา)
   const [receivingPoModal, setReceivingPoModal] = useState(null)
@@ -400,7 +403,7 @@ export default function QuotationDetail() {
       <div className="flex min-h-[300px] items-center justify-center">
         <div className="text-center text-slate-500 dark:text-slate-400">
           <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-slate-200 dark:border-slate-700 border-t-emerald-600 dark:border-t-amber-400 mb-2" />
-          <p className="text-xs font-semibold">กำลังโหลดข้อมูลใบเสนอราคา...</p>
+          <p className="text-sm font-semibold">กำลังโหลดข้อมูลใบเสนอราคา...</p>
         </div>
       </div>
     )
@@ -410,7 +413,7 @@ export default function QuotationDetail() {
     return (
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center text-slate-500 dark:text-slate-400">
         <p className="text-lg font-bold text-slate-900 dark:text-white">ไม่พบข้อมูลใบเสนอราคา</p>
-        <Link to="/quotations" className="mt-4 inline-block text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline">
+        <Link to="/quotations" className="mt-4 inline-block text-sm font-bold text-sky-600 dark:text-sky-400 hover:underline">
           ← กลับไปหน้ารายการใบเสนอราคา
         </Link>
       </div>
@@ -474,7 +477,7 @@ export default function QuotationDetail() {
         {lots.map((lot, lIdx) => (
           <span
             key={lot.projectId || `central-${lIdx}`}
-            className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-medium border ${lot.isCentral
+            className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-xs font-medium border ${lot.isCentral
               ? 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
               : 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800'
               }`}
@@ -505,12 +508,12 @@ export default function QuotationDetail() {
         <Link
           to={targetUrl}
           state={{ fromQuotationId: quotation.id, fromQuotationNo: quotation.quotation_no }}
-          className="text-[11px] font-bold font-mono text-sky-700 dark:text-sky-300 hover:underline"
+          className="text-xs font-bold font-mono text-sky-700 dark:text-sky-300 hover:underline"
         >
           สั่งแล้ว: {rowCov.prNos.join(', ')} →
         </Link>
       ) : (
-        <span className="text-[11px] font-bold font-mono text-sky-700 dark:text-sky-300">
+        <span className="text-xs font-bold font-mono text-sky-700 dark:text-sky-300">
           สั่งแล้ว: {rowCov.prNos.join(', ')}
         </span>
       )
@@ -520,7 +523,7 @@ export default function QuotationDetail() {
       <Link
         to={prShortfallUrl}
         state={{ fromQuotationId: quotation.id, fromQuotationNo: quotation.quotation_no }}
-        className={`text-[11px] font-bold hover:underline ${colorCls}`}
+        className={`text-xs font-bold hover:underline ${colorCls}`}
       >
         {rowCov.requestedQty > 0
           ? `เปิด PR เพิ่ม (${formatIntQty(rowCov.uncoveredQty)}) →`
@@ -557,7 +560,7 @@ export default function QuotationDetail() {
             type="button"
             disabled={updatingStatus}
             onClick={() => handleStatusChange('sent')}
-            className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-2.5 py-1 text-[11px] font-semibold shadow-2xs transition cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-2.5 py-1 text-xs font-semibold shadow-2xs transition cursor-pointer disabled:opacity-50"
           >
             <Send className="h-3 w-3" />
             <span>ส่งลูกค้า</span>
@@ -566,7 +569,7 @@ export default function QuotationDetail() {
         <button
           type="button"
           onClick={() => setShowPrintModal(true)}
-          className="text-sky-700 dark:text-sky-400 hover:underline text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+          className="text-sky-700 dark:text-sky-400 hover:underline text-xs font-semibold flex items-center gap-1 cursor-pointer"
         >
           <Printer className="h-3 w-3" />
           <span>พิมพ์ PDF</span>
@@ -577,7 +580,7 @@ export default function QuotationDetail() {
       <button
         type="button"
         onClick={() => setShowCustomerPoDoc(true)}
-        className="text-emerald-700 dark:text-emerald-400 hover:underline text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+        className="text-emerald-700 dark:text-emerald-400 hover:underline text-xs font-semibold flex items-center gap-1 cursor-pointer"
       >
         <Eye className="h-3 w-3" />
         <span>{approval.isDirectQt ? 'ดูหลักฐานการอนุมัติ' : 'ดูเอกสาร PO ลูกค้า'}</span>
@@ -586,7 +589,7 @@ export default function QuotationDetail() {
       <button
         type="button"
         onClick={openPoModal}
-        className="text-amber-800 dark:text-amber-300 hover:underline text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+        className="text-amber-800 dark:text-amber-300 hover:underline text-xs font-semibold flex items-center gap-1 cursor-pointer"
       >
         <Plus className="h-3 w-3" />
         <span>+ บันทึกการเซ็นอนุมัติ</span>
@@ -596,7 +599,7 @@ export default function QuotationDetail() {
       <Link
         to={prShortfallUrl}
         state={fromQtState}
-        className="inline-flex items-center gap-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 px-2.5 py-1 text-[11px] font-semibold shadow-2xs transition"
+        className="inline-flex items-center gap-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 px-2.5 py-1 text-xs font-semibold shadow-2xs transition"
       >
         <ShoppingCart className="h-3 w-3" />
         <span>เปิด PR ส่วนที่ขาด ({prCoverage.uncoveredCount})</span>
@@ -606,7 +609,7 @@ export default function QuotationDetail() {
       <button
         type="button"
         onClick={() => openQuickReceiveModal(nextReceivePo)}
-        className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-2.5 py-1 text-[11px] font-semibold shadow-2xs transition cursor-pointer"
+        className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-2.5 py-1 text-xs font-semibold shadow-2xs transition cursor-pointer"
         title="รับของตาม PO เข้าสโตร์ และเบิกส่งมอบลูกค้าในคลิกเดียว (ไม่ต้องสลับหน้า)"
       >
         <PackageCheck className="h-3 w-3" />
@@ -620,13 +623,13 @@ export default function QuotationDetail() {
     deliver: (
       <>
         {deliveryProgress.isPartialDelivered && (
-          <span className="inline-flex items-center gap-1 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 px-2 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-300">
+          <span className="inline-flex items-center gap-1 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 px-2 py-0.5 text-xs font-bold text-amber-900 dark:text-amber-300">
             <AlertTriangle className="h-3 w-3 text-amber-600 shrink-0" />
             <span>ยังค้างส่งอีก {formatIntQty(deliveryProgress.totalRemaining)} (ต้องส่ง!)</span>
           </span>
         )}
         {deliveryProgress.isSplitDeliveryDone && (
-          <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/40 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:text-emerald-300">
+          <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/40 px-2 py-0.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
             แบ่งจ่าย {flow.activeIssues.length} รอบ ({formatIntQty(deliveryProgress.totalIssued)}/{formatIntQty(deliveryProgress.totalOrdered)}) ครบแล้ว
           </span>
         )}
@@ -637,7 +640,7 @@ export default function QuotationDetail() {
               key={iss.id}
               to={`/store/issues${fromQtQuery}`}
               state={fromQtState}
-              className="inline-flex items-center gap-0.5 rounded bg-teal-100/80 dark:bg-teal-950/60 px-1.5 py-0.5 text-[10px] font-mono font-bold text-teal-800 dark:text-teal-300 hover:underline"
+              className="inline-flex items-center gap-0.5 rounded bg-teal-100/80 dark:bg-teal-950/60 px-1.5 py-0.5 text-xs font-mono font-bold text-teal-800 dark:text-teal-300 hover:underline"
               title={iss.notes || 'ใบเบิกสต็อก'}
             >
               <span>เบิก {iss.issue_no}{issQty > 0 ? ` (${formatIntQty(issQty)})` : ''}</span>
@@ -645,12 +648,12 @@ export default function QuotationDetail() {
           )
         })}
         {!isCustomerApproved ? (
-          <span className="text-[11px] font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-1">
+          <span className="text-xs font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-1">
             <Clock className="h-3 w-3" />
             <span>เบิกได้หลังลูกค้าอนุมัติ</span>
           </span>
         ) : allItemsFullyIssued ? (
-          <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
+          <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
             <Check className="h-3.5 w-3.5" />
             <span>
               {flow.activeIssues.length > 1
@@ -665,7 +668,7 @@ export default function QuotationDetail() {
                 type="button"
                 onClick={handleDirectStockIssue}
                 disabled={issuingDirectly}
-                className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-2.5 py-1 text-[11px] font-semibold shadow-2xs transition cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-2.5 py-1 text-xs font-semibold shadow-2xs transition cursor-pointer disabled:opacity-50"
                 title="เบิกของที่มีในสโตร์ส่งลูกค้าทันที"
               >
                 <ArrowUpFromLine className="h-3 w-3" />
@@ -674,7 +677,7 @@ export default function QuotationDetail() {
               <Link
                 to={`/store/issue/new?quotation_id=${quotation.id}&target=customer${quotation.project_id ? `&project_id=${quotation.project_id}` : ''}&from_qt=${quotation.id}&from_qt_no=${encodeURIComponent(quotation.quotation_no)}`}
                 state={fromQtState}
-                className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+                className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
                 title="เปิดฟอร์มเบิกของแบบละเอียด"
               >
                 ฟอร์มละเอียด
@@ -694,8 +697,8 @@ export default function QuotationDetail() {
         <span>{flow.totalRemaining > 0.05 ? 'ติดตามยอดในบัญชี (AR Aging) →' : 'ปิดยอดบัญชีครบแล้ว (AR) →'}</span>
       </Link>
     ) : (
-      <span className="text-[11px] text-slate-500">
-        {isCustomerApproved ? 'ออกใบวางบิลตามงวดในตาราง "งวดการวางบิล" ด้านล่าง' : 'รอขั้นที่ 3 อนุมัติก่อน'}
+      <span className="text-xs text-slate-500">
+        {canBillQuotation(quotation) ? 'ออกใบวางบิลตามงวดในตาราง "งวดการวางบิล" ด้านล่าง' : 'ออกใบเสนอราคาก่อน (ยังเป็นฉบับร่าง/ยกเลิก)'}
       </span>
     ),
   }
@@ -714,17 +717,17 @@ export default function QuotationDetail() {
             <div className="min-w-0 space-y-1.5">
               {/* แถบป้ายกำกับด้านบน (Badge Row) */}
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap">
                   ใบเสนอราคา
                 </span>
-                <span className={`inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full border whitespace-nowrap ${typeMeta.badgeCls}`}>
+                <span className={`inline-flex items-center px-2.5 py-0.5 text-sm font-medium rounded-full border whitespace-nowrap ${typeMeta.badgeCls}`}>
                   {typeMeta.label}
                 </span>
-                <span className={`inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full border shadow-2xs whitespace-nowrap ${statusInfo.color}`}>
+                <span className={`inline-flex items-center px-2.5 py-0.5 text-sm font-medium rounded-full border shadow-2xs whitespace-nowrap ${statusInfo.color}`}>
                   {statusInfo.label}
                 </span>
                 {quotation.customer_po_no && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-medium rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-sm font-medium rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap">
                     <FileCheck className="h-3 w-3" />
                     <span>{approval.shortLabel}</span>
                   </span>
@@ -736,7 +739,7 @@ export default function QuotationDetail() {
                 {quotation.quotation_no}
               </h1>
 
-              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+              <p className="text-sm text-slate-500 dark:text-slate-400 truncate">
                 {isProductMode
                   ? 'เอกสารเสนอราคาขายสินค้าและอุปกรณ์จากคลังสโตร์ (Product Sales)'
                   : 'เอกสารเสนอราคาโครงการวิศวกรรมและติดตั้งระบบโซลาร์เซลล์ (BOQ Project)'}
@@ -750,19 +753,31 @@ export default function QuotationDetail() {
             <button
               type="button"
               onClick={() => setShowPrintModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 h-9 px-3.5 text-xs font-medium shadow-2xs transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 h-9 px-3.5 text-sm font-medium shadow-2xs transition cursor-pointer"
               title="พิมพ์เอกสารใบเสนอราคามาตรฐาน หรือบันทึก PDF"
             >
               <Printer className="h-3.5 w-3.5" />
               <span>พิมพ์ PDF</span>
             </button>
 
+            {canBillQuotation(quotation) && (
+              <button
+                type="button"
+                onClick={() => setShowDeliveryNotes(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 h-9 px-3.5 text-sm font-medium shadow-2xs transition cursor-pointer"
+                title="ออก / พิมพ์ใบส่งสินค้า (ส่งบางส่วนได้)"
+              >
+                <Truck className="h-3.5 w-3.5" />
+                <span>ใบส่งสินค้า</span>
+              </button>
+            )}
+
             {/* Status Dropdown */}
             <select
               value={quotation.status}
               onChange={(e) => handleStatusChange(e.target.value)}
               disabled={updatingStatus}
-              className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 h-9 px-3 text-xs font-medium shadow-2xs focus:outline-none cursor-pointer"
+              className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 h-9 px-3 text-sm font-medium shadow-2xs focus:outline-none cursor-pointer"
             >
               <option value="draft">ฉบับร่าง (Draft)</option>
               <option value="sent">ส่งลูกค้าแล้ว (Sent)</option>
@@ -774,7 +789,7 @@ export default function QuotationDetail() {
             <button
               type="button"
               onClick={() => setShowCancelDialog(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 h-9 px-3 text-xs font-medium shadow-2xs transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 h-9 px-3 text-sm font-medium shadow-2xs transition cursor-pointer"
             >
               <span>ยกเลิกใบเสนอราคา</span>
             </button>
@@ -782,7 +797,7 @@ export default function QuotationDetail() {
             {/* ปุ่มแก้ไข */}
             <Link
               to={`/quotations/${quotation.id}/edit`}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 h-9 px-3 text-xs font-medium text-slate-700 dark:text-slate-200 transition shadow-2xs"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 h-9 px-3 text-sm font-medium text-slate-700 dark:text-slate-200 transition shadow-2xs"
             >
               <Edit3 className="h-3.5 w-3.5" />
               <span>แก้ไข</span>
@@ -793,7 +808,7 @@ export default function QuotationDetail() {
               <button
                 type="button"
                 onClick={() => setShowMoreMenu((prev) => !prev)}
-                className={`inline-flex items-center justify-center rounded-lg border h-9 w-9 text-xs transition cursor-pointer shadow-2xs ${showMoreMenu
+                className={`inline-flex items-center justify-center rounded-lg border h-9 w-9 text-sm transition cursor-pointer shadow-2xs ${showMoreMenu
                   ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
                   : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300'
                   }`}
@@ -803,7 +818,7 @@ export default function QuotationDetail() {
               </button>
 
               {showMoreMenu && (
-                <div className="absolute right-0 mt-2 w-48 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 py-1.5 text-xs shadow-lg z-50 animate-in fade-in zoom-in-95">
+                <div className="absolute right-0 mt-2 w-48 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 py-1.5 text-sm shadow-lg z-50 animate-in fade-in zoom-in-95">
                   <button
                     type="button"
                     onClick={() => {
@@ -835,7 +850,7 @@ export default function QuotationDetail() {
         </div>
 
         {/* ชั้นที่ 2: แถบข้อมูลสรุปอ้างอิงเต็มความกว้าง */}
-        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-600 dark:text-slate-400">
+        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-slate-600 dark:text-slate-400">
           <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
             <Calendar className="h-3.5 w-3.5 text-slate-400 shrink-0" />
             <span>วันที่ออก: <strong className="text-slate-900 dark:text-white tabular-nums">{quotation.issue_date ? new Date(quotation.issue_date).toLocaleDateString('th-TH') : '-'}</strong></span>
@@ -880,19 +895,19 @@ export default function QuotationDetail() {
 
       {/* แจ้งเตือนภายในเมื่อราคาหลังหักส่วนลดต่ำกว่าต้นทุนรวม */}
       {isBelowCost && (
-        <div className="no-print rounded-2xl border-2 border-amber-400 dark:border-amber-600 bg-amber-50 dark:bg-amber-950/40 px-5 py-3.5 text-xs text-amber-950 dark:text-amber-200 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+        <div className="no-print rounded-2xl border-2 border-amber-400 dark:border-amber-600 bg-amber-50 dark:bg-amber-950/40 px-5 py-3.5 text-sm text-amber-950 dark:text-amber-200 flex flex-wrap items-center justify-between gap-3 shadow-xs">
           <div className="flex items-center gap-2.5">
             <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0" />
             <div>
               <span className="font-black text-rose-700 dark:text-rose-300">
                 คำเตือน: ราคาหลังหักส่วนลด ({baht(effectiveAfterDiscount)} บ.) ต่ำกว่าต้นทุนรวม ({baht(computedTotalCost)} บ.) ขาดทุน -{baht(belowCostAmount)} บ.
               </span>
-              <div className="text-[11px] text-amber-900 dark:text-amber-300 mt-0.5">
+              <div className="text-xs text-amber-900 dark:text-amber-300 mt-0.5">
                 ออกเอกสารได้โดยไม่ต้องขออนุมัติ · บันทึกผู้ออกใบ: <b>{quotation.issued_by_name || quotation.sales_person || '-'}</b>
               </div>
             </div>
           </div>
-          <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-amber-200/70 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200">
+          <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-amber-200/70 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200">
             Internal Margin Alert (No Print)
           </span>
         </div>
@@ -910,7 +925,7 @@ export default function QuotationDetail() {
       <QuotationInstallmentsPanel
         quotation={quotation}
         // /sales/billing/new is guarded to these roles (src/lib/roles.js): hide a link others cannot open
-        canBill={isCustomerApproved && can(profile?.role, 'sales_docs')}
+        canBill={canBillQuotation(quotation) && can(profile?.role, 'sales_docs')}
       />
 
       {/* 4. ข้อมูลหลัก 2 คอลัมน์ (Master Details Grid) */}
@@ -922,10 +937,10 @@ export default function QuotationDetail() {
               <Building2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               <span>ข้อมูลลูกค้าและสถานที่ส่งมอบ (Customer &amp; Delivery Info)</span>
             </h2>
-            <span className="text-xs text-slate-400 font-mono">Client Profile</span>
+            <span className="text-sm text-slate-400 font-mono">Client Profile</span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
             <div className="sm:col-span-2">
               <div className="text-slate-400">ชื่อลูกค้า / บริษัทลูกค้า</div>
               <div className="font-bold text-slate-900 dark:text-white text-base mt-0.5">
@@ -979,10 +994,10 @@ export default function QuotationDetail() {
               <FolderGit2 className="h-4 w-4 text-sky-600 dark:text-sky-400" />
               <span>ข้อมูลโครงการและการเงิน (Project &amp; Commercial Terms)</span>
             </h2>
-            <span className="text-xs text-slate-400 font-mono">Commercial</span>
+            <span className="text-sm text-slate-400 font-mono">Commercial</span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
             <div className="sm:col-span-2">
               <div className="text-slate-400">โปรเจกต์งานวิศวกรรม (Project Link)</div>
               <div className="font-semibold text-slate-900 dark:text-white mt-0.5">
@@ -1046,7 +1061,7 @@ export default function QuotationDetail() {
               <div className="text-slate-400 mb-1.5 flex items-center justify-between gap-2">
                 <span>การคิดภาษี (สวิตช์เลือก VAT)</span>
                 {flow.latestInvoice && (
-                  <span className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold">
+                  <span className="text-xs text-amber-600 dark:text-amber-400 font-semibold">
                     ออกใบแจ้งหนี้ AR แล้ว (ล็อก VAT)
                   </span>
                 )}
@@ -1056,7 +1071,7 @@ export default function QuotationDetail() {
                 const vatModes = [
                   { value: 'vat_excluded', label: 'มี VAT แยก +7%' },
                   { value: 'vat_included', label: 'มี VAT รวม 7% แล้ว' },
-                  { value: 'vat_exempt', label: 'ไม่มี VAT (0%)' },
+                  { value: 'vat_exempt', label: 'ไม่มี VAT' },
                 ]
                 return (
                   <div className="inline-flex flex-wrap gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 p-1">
@@ -1066,7 +1081,7 @@ export default function QuotationDetail() {
                         type="button"
                         disabled={updatingVat || Boolean(flow.latestInvoice)}
                         onClick={() => handleTaxTypeChange(mode.value)}
-                        className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${qtTaxType === mode.value
+                        className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${qtTaxType === mode.value
                           ? 'bg-[var(--primary)] text-white shadow-2xs'
                           : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700'
                           }`}
@@ -1091,7 +1106,7 @@ export default function QuotationDetail() {
               รายการสินค้าและบริการ (Itemized Table)
             </h2>
           </div>
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex items-center gap-2 text-sm">
             <span className="text-slate-500 dark:text-slate-400">
               คลัง: <b>{quotation.warehouse_name || 'สโตร์หลัก'}</b>
             </span>
@@ -1103,7 +1118,7 @@ export default function QuotationDetail() {
 
         {/* แถบสรุปสต็อกแบบกะทัดรัด (1 บรรทัดชัดเจน — ไม่ซ้ำซ้อนกับผังขั้นตอนด้านบน) */}
         {items.length > 0 && (
-          <div className="no-print bg-slate-50/80 dark:bg-slate-900/90 px-6 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5 text-[11px]">
+          <div className="no-print bg-slate-50/80 dark:bg-slate-900/90 px-6 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5 text-xs">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1 font-bold text-slate-700 dark:text-slate-300">
                 <Warehouse className="h-3.5 w-3.5 text-sky-600" />
@@ -1145,7 +1160,7 @@ export default function QuotationDetail() {
             <button
               type="button"
               onClick={() => setShowBackorderModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-slate-700/60 px-2.5 py-1 text-[11px] font-semibold text-sky-800 dark:text-sky-300 shadow-2xs transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-slate-700/60 px-2.5 py-1 text-xs font-semibold text-sky-800 dark:text-sky-300 shadow-2xs transition cursor-pointer"
             >
               <Truck className="h-3.5 w-3.5 text-sky-600" />
               <span>ดูใบส่งมอบ &amp; รายการค้างส่ง</span>
@@ -1181,11 +1196,11 @@ export default function QuotationDetail() {
 
                   return (
                     <tr key={it.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
-                      <td className="px-4 py-3.5 text-center text-xs font-mono text-slate-400">{idx + 1}</td>
+                      <td className="px-4 py-3.5 text-center text-sm font-mono text-slate-400">{idx + 1}</td>
                       <td className="px-4 py-3.5">
                         <div className="font-bold text-slate-900 dark:text-white">{it.item_name}</div>
                         {it.description && (
-                          <div className="text-xs text-slate-600 dark:text-slate-300 mt-1 whitespace-pre-line leading-relaxed font-normal bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700">
+                          <div className="text-sm text-slate-600 dark:text-slate-300 mt-1 whitespace-pre-line leading-relaxed font-normal bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700">
                             {it.description}
                           </div>
                         )}
@@ -1193,19 +1208,19 @@ export default function QuotationDetail() {
                       <td className="px-4 py-3.5 text-right font-mono font-bold text-slate-900 dark:text-white">
                         {formatIntQty(it.quantity)}
                       </td>
-                      <td className="px-4 py-3.5 text-center text-xs text-slate-500 dark:text-slate-400">
+                      <td className="px-4 py-3.5 text-center text-sm text-slate-500 dark:text-slate-400">
                         {it.unit || 'หน่วย'}
                       </td>
                       <td className="px-4 py-3.5 text-right font-mono text-slate-700 dark:text-slate-300">
                         <div>{baht(it.unit_price || 0)}</div>
                         {Number(it.base_cost || 0) > 0 && (
-                          <div className="no-print text-[10px] text-amber-700 dark:text-amber-400 font-semibold">
+                          <div className="no-print text-xs text-amber-700 dark:text-amber-400 font-semibold">
                             ทุน {baht(it.base_cost)}
                           </div>
                         )}
                       </td>
                       {showPerItemDiscountCol && (
-                        <td className="px-4 py-3.5 text-right text-xs">
+                        <td className="px-4 py-3.5 text-right text-sm">
                           {Number(it.discount_percent || 0) > 0 ? (
                             <span className="text-rose-600 dark:text-rose-400 font-bold">{it.discount_percent}%</span>
                           ) : (
@@ -1216,14 +1231,14 @@ export default function QuotationDetail() {
                       <td className="px-4 py-3.5 text-right font-mono font-bold text-slate-900 dark:text-white">
                         {baht(it.total_amount || 0)}
                       </td>
-                      <td className="px-4 py-3.5 text-right text-xs no-print">
+                      <td className="px-4 py-3.5 text-right text-sm no-print">
                         {isItemFullyIssued ? (
                           <div className="flex flex-col items-end gap-1">
-                            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100 dark:bg-emerald-950/80 border border-emerald-300 dark:border-emerald-700 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-200">
+                            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100 dark:bg-emerald-950/80 border border-emerald-300 dark:border-emerald-700 px-2.5 py-0.5 text-xs font-bold text-emerald-800 dark:text-emerald-200">
                               <CheckCircle2 className="h-3 w-3 text-emerald-600" />
                               <span>ส่งมอบครบ ({formatIntQty(issuedQty)}/{formatIntQty(it.quantity)})</span>
                             </span>
-                            <span className="text-[10px] text-slate-400 font-medium">
+                            <span className="text-xs text-slate-400 font-medium">
                               {flow.activeIssues.length > 1
                                 ? `แบ่งจ่าย ${flow.activeIssues.length} รอบ · ล็อกไม่ให้เบิกซ้ำ`
                                 : 'ล็อกไม่ให้เบิกซ้ำ'}
@@ -1231,25 +1246,25 @@ export default function QuotationDetail() {
                             {renderLotSourceChips(stock.itemId)}
                           </div>
                         ) : stock?.status === 'service' ? (
-                          <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                          <span className="text-xs text-slate-400 dark:text-slate-500">
                             ค่าแรง/บริการ (ข้ามเช็ก)
                           </span>
                         ) : stock?.status === 'enough' ? (
                           <div className="flex flex-col items-end gap-1">
                             {issuedQty > 0 && (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 px-2.5 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-300">
+                              <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 px-2.5 py-0.5 text-xs font-bold text-amber-900 dark:text-amber-300">
                                 <AlertTriangle className="h-3 w-3 text-amber-600 shrink-0" />
                                 <span>ส่งแล้ว {formatIntQty(issuedQty)}/{formatIntQty(it.quantity)} · ยังค้างส่ง {formatIntQty(remainingToIssue)} (ต้องส่ง!)</span>
                               </span>
                             )}
-                            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
                               <CheckCircle2 className="h-3 w-3" />
                               <span>พร้อมเบิก (มี {formatIntQty(stock.inStock)})</span>
                             </span>
                             {isCustomerApproved && userCanIssueStock && issueUrl && (
                               <Link
                                 to={issueUrl}
-                                className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
+                                className="text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
                               >
                                 <ArrowUpFromLine className="h-3 w-3" />
                                 <span>เบิกจ่าย ({formatIntQty(issueQtyCap)}) →</span>
@@ -1260,16 +1275,16 @@ export default function QuotationDetail() {
                         ) : stock?.status === 'partial' ? (
                           <div className="flex flex-col items-end gap-1">
                             {issuedQty > 0 && (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 px-2.5 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-300">
+                              <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 px-2.5 py-0.5 text-xs font-bold text-amber-900 dark:text-amber-300">
                                 <AlertTriangle className="h-3 w-3 text-amber-600 shrink-0" />
                                 <span>ส่งแล้ว {formatIntQty(issuedQty)}/{formatIntQty(it.quantity)} · ยังค้างส่ง {formatIntQty(remainingToIssue)} (ต้องส่ง!)</span>
                               </span>
                             )}
-                            <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 dark:text-amber-300">
+                            <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 px-2.5 py-0.5 text-xs font-bold text-amber-800 dark:text-amber-300">
                               <AlertTriangle className="h-3 w-3" />
                               <span>มี {formatIntQty(stock.inStock)} / ขาด {formatIntQty(stock.shortfall)}</span>
                             </span>
-                            <div className="flex items-center gap-2 text-[11px]">
+                            <div className="flex items-center gap-2 text-xs">
                               {isCustomerApproved && userCanIssueStock && issueUrl && (
                                 <Link
                                   to={issueUrl}
@@ -1285,12 +1300,12 @@ export default function QuotationDetail() {
                         ) : (
                           <div className="flex flex-col items-end gap-1">
                             {issuedQty > 0 && (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 px-2.5 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-300">
+                              <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 px-2.5 py-0.5 text-xs font-bold text-amber-900 dark:text-amber-300">
                                 <AlertTriangle className="h-3 w-3 text-amber-600 shrink-0" />
                                 <span>ส่งแล้ว {formatIntQty(issuedQty)}/{formatIntQty(it.quantity)} · ยังค้างส่ง {formatIntQty(remainingToIssue)} (ต้องส่ง!)</span>
                               </span>
                             )}
-                            <span className="inline-flex items-center gap-1 rounded-md bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 px-2.5 py-0.5 text-[11px] font-bold text-rose-700 dark:text-rose-300">
+                            <span className="inline-flex items-center gap-1 rounded-md bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 px-2.5 py-0.5 text-xs font-bold text-rose-700 dark:text-rose-300">
                               <AlertCircle className="h-3 w-3" />
                               <span>
                                 {stock?.status === 'not_in_inventory'
@@ -1311,7 +1326,7 @@ export default function QuotationDetail() {
 
         {/* สรุปการเงินระดับบริหาร (Financial Summary Calculation Panel) */}
         <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-6">
-          <div className="max-w-md ml-auto space-y-2.5 text-xs">
+          <div className="max-w-md ml-auto space-y-2.5 text-sm">
             {computedTotalCost > 0 && (
               <div className="no-print flex justify-between text-amber-800 dark:text-amber-300 pb-2 border-b border-slate-200 dark:border-slate-700">
                 <span>
@@ -1379,19 +1394,19 @@ export default function QuotationDetail() {
 
           <div className="space-y-3">
             <div>
-              <span className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+              <span className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-1">
                 หมายเหตุที่แสดงให้ลูกค้าเห็น:
               </span>
-              <div className="whitespace-pre-line text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700 min-h-[70px]">
+              <div className="whitespace-pre-line text-sm text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700 min-h-[70px]">
                 {quotation.customer_notes || 'ไม่มีข้อกำหนดเพิ่มเติม'}
               </div>
             </div>
 
             <div>
-              <span className="block text-xs font-semibold text-amber-800 dark:text-amber-400 mb-1">
+              <span className="block text-sm font-semibold text-amber-800 dark:text-amber-400 mb-1">
                 โน้ตภายในบริษัท (ทีมงานเห็นเท่านั้น):
               </span>
-              <div className="whitespace-pre-line text-xs text-amber-900 dark:text-amber-300 bg-amber-50/60 dark:bg-amber-950/20 p-3.5 rounded-xl border border-amber-200/80 dark:border-amber-900/60 min-h-[70px]">
+              <div className="whitespace-pre-line text-sm text-amber-900 dark:text-amber-300 bg-amber-50/60 dark:bg-amber-950/20 p-3.5 rounded-xl border border-amber-200/80 dark:border-amber-900/60 min-h-[70px]">
                 {quotation.internal_notes || 'ไม่มีบันทึกภายใน'}
               </div>
             </div>
@@ -1407,7 +1422,7 @@ export default function QuotationDetail() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <span className="block text-xs font-semibold text-slate-600 dark:text-slate-400">
+              <span className="block text-sm font-semibold text-slate-600 dark:text-slate-400">
                 ลายเซ็นอิเล็กทรอนิกส์ &amp; ตราประทับ
               </span>
               {quotation.signature_url ? (
@@ -1419,14 +1434,14 @@ export default function QuotationDetail() {
                   />
                 </div>
               ) : (
-                <div className="text-xs text-slate-400 italic bg-slate-50 dark:bg-slate-800 p-4 rounded-xl text-center min-h-[90px] flex items-center justify-center border border-slate-200/80 dark:border-slate-700">
+                <div className="text-sm text-slate-400 italic bg-slate-50 dark:bg-slate-800 p-4 rounded-xl text-center min-h-[90px] flex items-center justify-center border border-slate-200/80 dark:border-slate-700">
                   ไม่มีลายเซ็นแนบ
                 </div>
               )}
             </div>
 
             <div className="space-y-1.5">
-              <span className="block text-xs font-semibold text-slate-600 dark:text-slate-400">
+              <span className="block text-sm font-semibold text-slate-600 dark:text-slate-400">
                 ไฟล์แนบเอกสารทั่วไป
               </span>
               {quotation.attachment_url ? (
@@ -1434,15 +1449,15 @@ export default function QuotationDetail() {
                   <button
                     type="button"
                     onClick={() => openFile(quotation.attachment_url)}
-                    className="w-full flex items-center gap-2 p-3 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 text-xs font-semibold text-sky-700 dark:text-sky-300 transition cursor-pointer text-left shadow-2xs"
+                    className="w-full flex items-center gap-2 p-3 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 text-sm font-semibold text-sky-700 dark:text-sky-300 transition cursor-pointer text-left shadow-2xs"
                   >
                     <Paperclip className="h-4 w-4 shrink-0 text-sky-600" />
                     <span className="truncate">เปิด / ดาวน์โหลดไฟล์แนบ</span>
                   </button>
-                  <p className="text-[10px] text-slate-400 mt-1 text-center">สเปคสินค้า / แบบร่าง / ใบเสนอราคา</p>
+                  <p className="text-xs text-slate-400 mt-1 text-center">สเปคสินค้า / แบบร่าง / ใบเสนอราคา</p>
                 </div>
               ) : (
-                <div className="text-xs text-slate-400 italic bg-slate-50 dark:bg-slate-800 p-4 rounded-xl text-center min-h-[90px] flex items-center justify-center border border-slate-200/80 dark:border-slate-700">
+                <div className="text-sm text-slate-400 italic bg-slate-50 dark:bg-slate-800 p-4 rounded-xl text-center min-h-[90px] flex items-center justify-center border border-slate-200/80 dark:border-slate-700">
                   ไม่มีไฟล์แนบ
                 </div>
               )}
@@ -1460,6 +1475,10 @@ export default function QuotationDetail() {
           onChangeTaxType={flow.latestInvoice ? null : handleTaxTypeChange}
           updatingVat={updatingVat}
         />
+      )}
+
+      {showDeliveryNotes && (
+        <DeliveryNotesModal quotation={quotation} items={items} onClose={() => setShowDeliveryNotes(false)} />
       )}
 
       {/* Customer PO Print & View Modal */}
@@ -1530,7 +1549,7 @@ export default function QuotationDetail() {
                 </button>
               </div>
 
-              <form onSubmit={handleConfirmQuickReceive} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto text-xs">
+              <form onSubmit={handleConfirmQuickReceive} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto text-sm">
                 {receivingPoError && (
                   <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
                     <AlertCircle className="h-4 w-4 shrink-0" />
@@ -1549,7 +1568,7 @@ export default function QuotationDetail() {
                         <div key={pi.id} className="py-2 flex items-center justify-between gap-3">
                           <div className="min-w-0 flex-1">
                             <div className="font-bold text-slate-900 dark:text-white truncate">{pi.item_name}</div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                            <div className="text-xs text-slate-500 dark:text-slate-400">
                               สั่ง {formatIntQty(pi.quantity)} {pi.unit} · รับแล้ว {formatIntQty(pi.qty_received)} · ค้างรับ {formatIntQty(remain)}
                             </div>
                           </div>
@@ -1581,7 +1600,7 @@ export default function QuotationDetail() {
                   />
                   <div className="text-emerald-900 dark:text-emerald-200">
                     <div className="font-bold">รับเข้าสโตร์แล้ว เบิกจ่ายส่งมอบลูกค้าทันที (รวมครบ 100%)</div>
-                    <div className="text-[11px] opacity-80">
+                    <div className="text-xs opacity-80">
                       ระบบจะรับเข้าสโตร์ (ออก RI + ลงบัญชี GL/AP) แล้วตัดจ่ายให้ลูกค้าตาม {quotation.quotation_no} ในคลิกเดียว
                     </div>
                   </div>

@@ -246,31 +246,31 @@ export default function SourceItemsBreakdown({
   return (
     <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 overflow-hidden">
       <div className="px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
+        <div className="flex items-center gap-1.5 text-sm font-bold text-slate-800 dark:text-slate-100">
           <PackageSearch className="h-3.5 w-3.5 text-sky-600 shrink-0" />
           <span>{title}</span>
         </div>
         {items.length > 0 && (
-          <span className="text-[11px] font-medium text-slate-500 whitespace-nowrap">
+          <span className="text-xs font-medium text-slate-500 whitespace-nowrap">
             {items.length} รายการ
           </span>
         )}
       </div>
 
       {loading ? (
-        <div className="p-4 text-center text-xs text-slate-400">กำลังโหลดรายการที่มาของยอดเงิน...</div>
+        <div className="p-4 text-center text-sm text-slate-400">กำลังโหลดรายการที่มาของยอดเงิน...</div>
       ) : error ? (
-        <div className="p-3.5 flex items-center gap-2 text-xs text-rose-600 bg-rose-50/50">
+        <div className="p-3.5 flex items-center gap-2 text-sm text-rose-600 bg-rose-50/50">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       ) : items.length === 0 ? (
-        <div className="p-4 text-center text-xs text-slate-400">
+        <div className="p-4 text-center text-sm text-slate-400">
           ไม่พบรายการสินค้าย่อยในเอกสารอ้างอิงนี้ (อาจเป็นยอดยกมาหรือรายการปรับปรุงบัญชี)
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="table-auto w-full text-left text-xs">
+          <table className="table-auto w-full text-left text-sm">
             <thead className="erp-thead">
               <tr>
                 <th className="px-3 py-2 w-8 text-center">#</th>
@@ -308,7 +308,7 @@ export default function SourceItemsBreakdown({
               </tr>
               {summaryNote && (
                 <tr>
-                  <td colSpan="5" className="px-3 py-1.5 text-right text-[11px] text-slate-500 dark:text-slate-400">
+                  <td colSpan="5" className="px-3 py-1.5 text-right text-xs text-slate-500 dark:text-slate-400">
                     {summaryNote}
                   </td>
                 </tr>

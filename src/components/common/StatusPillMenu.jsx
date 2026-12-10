@@ -48,7 +48,7 @@ export default function StatusPillMenu({
           if (!open) updatePosition()
           setOpen((v) => !v)
         }}
-        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold border transition cursor-pointer ${currentMeta.pill}`}
+        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold border transition cursor-pointer ${currentMeta.pill}`}
       >
         <CurIcon className={`h-3.5 w-3.5 shrink-0 ${currentMeta.iconColor}`} />
         <span>{currentMeta.label}</span>
@@ -79,7 +79,7 @@ export default function StatusPillMenu({
                       setOpen(false)
                       if (!selected && onSelect) onSelect(opt.value)
                     }}
-                    className={`w-full flex items-center justify-between gap-3 px-3.5 py-2 text-xs whitespace-nowrap transition cursor-pointer ${
+                    className={`w-full flex items-center justify-between gap-3 px-3.5 py-2 text-sm whitespace-nowrap transition cursor-pointer ${
                       selected ? 'bg-slate-50 font-semibold' : 'hover:bg-slate-50 font-medium'
                     }`}
                   >
@@ -105,7 +105,7 @@ export default function StatusPillMenu({
                           setOpen(false)
                           act.onClick()
                         }}
-                        className="w-full flex items-center gap-2 px-3.5 py-2 text-xs text-slate-600 hover:bg-slate-50 font-medium whitespace-nowrap cursor-pointer"
+                        className="w-full flex items-center gap-2 px-3.5 py-2 text-sm text-slate-600 hover:bg-slate-50 font-medium whitespace-nowrap cursor-pointer"
                       >
                         {ActIcon && <ActIcon className="h-3.5 w-3.5 shrink-0 text-slate-500" />}
                         <span>{act.label}</span>

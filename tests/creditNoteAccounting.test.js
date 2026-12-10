@@ -435,3 +435,45 @@ describe('Credit Note account roles (roleCodes)', () => {
     assert.equal(creditNoteRevenueAccountCode({ quotationType: 'product' }, { revenue_product: '4120-08' }), '4120-08')
   })
 })
+
+describe('Credit note modes: qty / price / vat', () => {
+  const inv = { id: 'inv', subtotal: 100000, vat_rate: 7, vat_amount: 7000, total_amount: 107000 }
+  const items = [
+    { id: 'a', quantity: 20, unit_price: 3500 },
+    { id: 'b', quantity: 1, unit_price: 30000 },
+  ]
+
+  it('qty: reduces billed quantity like an itemized return, ignores returnScope "all"', () => {
+    const r = calculateCreditNoteAmounts({ mode: 'qty', returnScope: 'all', invoice: inv, items: [{ ...items[0], return_qty: 2 }] })
+    assert.equal(r.subtotal, 7000)
+    assert.equal(r.vatAmount, 490)
+    assert.equal(r.totalAmount, 7490)
+  })
+
+  it('price: credits qty x (old - new unit price), never negative or above old price', () => {
+    const r = calculateCreditNoteAmounts({
+      mode: 'price',
+      invoice: inv,
+      items: [
+        { ...items[0], new_unit_price: 3000 }, // 20 x 500 = 10,000
+        { ...items[1], new_unit_price: 40000 }, // higher than old: 0
+      ],
+    })
+    assert.equal(r.subtotal, 10000)
+    assert.equal(r.vatAmount, 700)
+    assert.equal(r.totalAmount, 10700)
+    const neg = calculateCreditNoteAmounts({ mode: 'price', invoice: inv, items: [{ ...items[1], new_unit_price: -5 }] })
+    assert.equal(neg.subtotal, 30000)
+  })
+
+  it('vat: credits only the over-charged VAT (charged - correct), base untouched', () => {
+    const r = calculateCreditNoteAmounts({ mode: 'vat', invoice: inv, partialValue: 0 })
+    assert.equal(r.subtotal, 0)
+    assert.equal(r.vatAmount, 7000)
+    assert.equal(r.totalAmount, 7000)
+    const part = calculateCreditNoteAmounts({ mode: 'vat', invoice: inv, partialValue: 6500 })
+    assert.equal(part.vatAmount, 500)
+    const over = calculateCreditNoteAmounts({ mode: 'vat', invoice: inv, partialValue: 9000 })
+    assert.equal(over.totalAmount, 0)
+  })
+})

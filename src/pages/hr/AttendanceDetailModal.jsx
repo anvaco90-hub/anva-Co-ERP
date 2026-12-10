@@ -10,13 +10,13 @@ export default function AttendanceDetailModal({ record, allAttendance = [], onCl
     .slice(0, 8)
 
   return (
-    <Modal onClose={onClose} size="sm" className="max-h-[90vh] overflow-y-auto text-xs">
+    <Modal onClose={onClose} size="sm" className="max-h-[90vh] overflow-y-auto text-sm">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-5 py-3.5">
           <div className="flex items-center gap-2">
             <Clock className="h-5 w-5 text-[#1E88E5]" />
             <div>
               <h3 className="text-sm font-bold text-slate-900">รายละเอียดการลงเวลาทำงาน</h3>
-              <p className="text-[11px] text-slate-500">{record.emp_name} · {record.work_date}</p>
+              <p className="text-xs text-slate-500">{record.emp_name} · {record.work_date}</p>
             </div>
           </div>
           <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 cursor-pointer">
@@ -27,26 +27,26 @@ export default function AttendanceDetailModal({ record, allAttendance = [], onCl
         <div className="p-5 space-y-4">
           <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 grid grid-cols-2 gap-3">
             <div>
-              <div className="text-[11px] text-slate-500">เวลาเข้างาน (Check-in)</div>
+              <div className="text-xs text-slate-500">เวลาเข้างาน (Check-in)</div>
               <div className="font-mono font-bold text-slate-900 mt-0.5">
                 {record.check_in_at ? new Date(record.check_in_at).toLocaleTimeString('th-TH') : '-'}
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-slate-500">เวลาออกงาน (Check-out)</div>
+              <div className="text-xs text-slate-500">เวลาออกงาน (Check-out)</div>
               <div className="font-mono font-bold text-slate-900 mt-0.5">
                 {record.check_out_at ? new Date(record.check_out_at).toLocaleTimeString('th-TH') : '-'}
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-slate-500">พิกัด GPS</div>
+              <div className="text-xs text-slate-500">พิกัด GPS</div>
               <div className="mt-0.5 flex items-center gap-1 text-slate-800">
                 <MapPin className="h-3.5 w-3.5 text-[#1E88E5] shrink-0" />
                 <span>{record.gps_location || '-'}</span>
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-slate-500">OT / สถานะ</div>
+              <div className="text-xs text-slate-500">OT / สถานะ</div>
               <div className="mt-0.5 font-semibold text-slate-800">
                 {record.status === 'late' ? 'มาสาย' : record.status === 'absent' ? 'ขาดงาน' : 'ตรงเวลา'}
                 {Number(record.ot_hours || 0) > 0 ? ` · OT ${record.ot_hours} ชม.` : ''}
@@ -74,7 +74,7 @@ export default function AttendanceDetailModal({ record, allAttendance = [], onCl
             ) : (
               <div className="divide-y divide-slate-100 max-h-40 overflow-y-auto">
                 {empHistory.map((h) => (
-                  <div key={h.id} className="py-1.5 flex items-center justify-between text-[11px]">
+                  <div key={h.id} className="py-1.5 flex items-center justify-between text-xs">
                     <span className="font-mono text-slate-800">{h.work_date}</span>
                     <span className="text-slate-500 truncate max-w-[180px]">{h.gps_location || '-'}</span>
                     <span className="font-semibold">{h.status === 'late' ? 'มาสาย' : h.status === 'absent' ? 'ขาดงาน' : 'ตรงเวลา'}</span>

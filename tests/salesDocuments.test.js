@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  billedInstallmentSeqs,
   defaultVatPoint,
   docTitles,
   effectiveVatPoint,
@@ -259,5 +260,74 @@ describe('effectiveVatPoint', () => {
     assert.equal(effectiveVatPoint({ vat_point: null }), 'bl')
     assert.equal(effectiveVatPoint({}), 'bl')
     assert.equal(effectiveVatPoint(null), 'bl')
+  })
+})
+
+it('creditNoteTaxInvoiceRef points at the tax invoice, not QT/BL', async () => {
+  const { creditNoteTaxInvoiceRef } = await import('../src/lib/salesDocuments.js')
+  const bl = { id: 'b1', invoice_no: 'BL-1', issue_date: '2026-12-01', vat_point: 'inv' }
+  const chain = {
+    billings: [bl],
+    receipts: [
+      { id: 'r0', billing_id: 'b1', receipt_no: 'INV-0', status: 'ยกเลิก' },
+      { id: 'r1', billing_id: 'b1', receipt_no: 'INV-1', issue_date: '2026-12-05', status: 'active' },
+    ],
+  }
+  assert.equal(creditNoteTaxInvoiceRef({ invoice_id: 'b1' }, chain), 'ใบกำกับภาษี INV-1 ลงวันที่ 2026-12-05')
+  assert.equal(creditNoteTaxInvoiceRef({ tax_receipt_id: 'r1' }, chain), 'ใบกำกับภาษี INV-1 ลงวันที่ 2026-12-05')
+  // VAT posted at BL: the BL itself is the tax invoice
+  assert.equal(creditNoteTaxInvoiceRef({ invoice_id: 'b1' }, { billings: [{ ...bl, vat_point: 'bl' }] }), 'ใบกำกับภาษี BL-1 ลงวันที่ 2026-12-01')
+  assert.equal(creditNoteTaxInvoiceRef({ invoice_id: 'zz' }, chain), null)
+})
+
+it('canBillQuotation: bill right after issuing, no customer approval needed', async () => {
+  const { canBillQuotation } = await import('../src/lib/salesDocuments.js')
+  assert.equal(canBillQuotation({ id: 'q', status: 'sent' }), true)
+  assert.equal(canBillQuotation({ id: 'q', status: 'approved' }), true)
+  for (const status of ['draft', 'cancelled', 'rejected', 'expired']) assert.equal(canBillQuotation({ id: 'q', status }), false)
+  assert.equal(canBillQuotation(null), false)
+})
+
+describe('BL partial receipts', () => {
+  const bl = { id: 'b1', installment_seq: 1, status: 'รอเก็บเงิน', subtotal: 1000, vat_amount: 70, total_amount: 1070 }
+
+  it('computeReceiptAmounts: partial amount splits VAT pro rata; last payment takes the exact remainder', () => {
+    const first = computeReceiptAmounts({ billing: bl, whtRate: 3, amount: 535 })
+    assert.deepEqual(first, { subtotal: 500, vat_amount: 35, total_amount: 535, wht_amount: 15, net_received: 520 })
+    const last = computeReceiptAmounts({ billing: bl, whtRate: 0, paidTotal: 535, paidSubtotal: 500 })
+    assert.deepEqual(last, { subtotal: 500, vat_amount: 35, total_amount: 535, wht_amount: 0, net_received: 535 })
+    // odd split: rounding drift lands in the last receipt, sums stay exact
+    const a = computeReceiptAmounts({ billing: bl, amount: 333.33 })
+    const b = computeReceiptAmounts({ billing: bl, paidTotal: a.total_amount, paidSubtotal: a.subtotal })
+    assert.equal(Math.round((a.subtotal + b.subtotal) * 100), 100000)
+    assert.equal(Math.round((a.vat_amount + b.vat_amount) * 100), 7000)
+  })
+
+  it('computeReceiptAmounts: amount above remaining is capped to remaining', () => {
+    const r = computeReceiptAmounts({ billing: bl, amount: 5000, paidTotal: 1000, paidSubtotal: 934.58 })
+    assert.equal(r.total_amount, 70)
+  })
+
+  it('installmentStatus: partial receipts show รับชำระบางส่วน until fully paid', () => {
+    assert.equal(installmentStatus({ seq: 1 }, [bl], [{ billing_id: 'b1', status: 'ออกแล้ว', total_amount: 535 }]), 'รับชำระบางส่วน')
+    assert.equal(
+      installmentStatus({ seq: 1 }, [bl], [
+        { billing_id: 'b1', status: 'ออกแล้ว', total_amount: 535 },
+        { billing_id: 'b1', status: 'ออกแล้ว', total_amount: 535 },
+      ]),
+      'เก็บเงินแล้ว'
+    )
+    assert.equal(installmentStatus({ seq: 1 }, [bl], [{ billing_id: 'b1', status: 'ยกเลิก', total_amount: 1070 }]), 'รอเก็บเงิน')
+  })
+})
+
+describe('billedInstallmentSeqs', () => {
+  it('collects seqs of live BLs; legacy BL counts as seq 1; cancelled ignored', () => {
+    const s = billedInstallmentSeqs([
+      { status: 'รอเก็บเงิน', installment_seq: 2 },
+      { status: 'ยกเลิก', installment_seq: 3 },
+      { status: 'เก็บเงินแล้ว', installment_seq: null },
+    ])
+    assert.deepEqual([...s].sort(), [1, 2])
   })
 })

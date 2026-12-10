@@ -196,7 +196,7 @@ export default function ApAgingPage() {
               รายงานเจ้าหนี้ตามเอกสาร (Accounts Payable Aging Report)
             </h1>
           </div>
-          <p className="text-xs text-steel-500 mt-1">
+          <p className="text-sm text-steel-500 mt-1">
             วิเคราะห์อายุหนี้ค้างชำระผู้จำหน่ายและผู้รับเหมาเพื่อวางแผนกระแสเงินสดจ่ายและรักษาเครดิตเทอม
           </p>
         </div>
@@ -205,14 +205,14 @@ export default function ApAgingPage() {
           <button
             type="button"
             onClick={() => requireWrite(profile?.role, 'accounting') && setShowOpeningModal(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-amber-500 text-slate-950 rounded-lg text-xs font-semibold hover:bg-amber-600 shadow transition cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-amber-500 text-slate-950 rounded-lg text-sm font-semibold hover:bg-amber-600 shadow transition cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>ยอดยกมาเจ้าหนี้</span>
           </button>
           <button
             onClick={handleExportCSV}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-[var(--primary)] text-white rounded-lg text-xs font-semibold hover:bg-[var(--primary-hover)] shadow transition cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-[var(--primary)] text-white rounded-lg text-sm font-semibold hover:bg-[var(--primary-hover)] shadow transition cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
             Export Excel
@@ -221,7 +221,7 @@ export default function ApAgingPage() {
       </div>
 
       {toastMsg.text && (
-        <div className="p-3 rounded-lg text-xs font-semibold bg-rose-50 text-rose-800 border border-rose-200">
+        <div className="p-3 rounded-lg text-sm font-semibold bg-rose-50 text-rose-800 border border-rose-200">
           {toastMsg.text}
         </div>
       )}
@@ -229,27 +229,27 @@ export default function ApAgingPage() {
       {/* KPI Cards (Aging Buckets) */}
       <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
         <div className="p-3 bg-white rounded-xl border border-steel-200 shadow-sm">
-          <div className="text-[10px] text-steel-500 font-medium">ยอดหนี้ AP รวม (Total AP)</div>
+          <div className="text-xs text-steel-500 font-medium">ยอดหนี้ AP รวม (Total AP)</div>
           <div className="text-base font-bold text-ink font-sans tabular-nums mt-0.5">{formatBaht(totals.remaining)}</div>
         </div>
         <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200 shadow-sm">
-          <div className="text-[10px] text-emerald-700 font-medium">ยังไม่ครบกำหนด (Current)</div>
+          <div className="text-xs text-emerald-700 font-medium">ยังไม่ครบกำหนด (Current)</div>
           <div className="text-base font-bold text-emerald-800 font-sans tabular-nums mt-0.5">{formatBaht(totals.current)}</div>
         </div>
         <div className="p-3 bg-sky-50 rounded-xl border border-sky-200 shadow-sm">
-          <div className="text-[10px] text-sky-700 font-medium">เกิน 1-30 วัน</div>
+          <div className="text-xs text-sky-700 font-medium">เกิน 1-30 วัน</div>
           <div className="text-base font-bold text-sky-800 font-sans tabular-nums mt-0.5">{formatBaht(totals.d1_30)}</div>
         </div>
         <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 shadow-sm">
-          <div className="text-[10px] text-amber-700 font-medium">เกิน 31-60 วัน</div>
+          <div className="text-xs text-amber-700 font-medium">เกิน 31-60 วัน</div>
           <div className="text-base font-bold text-amber-800 font-sans tabular-nums mt-0.5">{formatBaht(totals.d31_60)}</div>
         </div>
         <div className="p-3 bg-orange-50 rounded-xl border border-orange-200 shadow-sm">
-          <div className="text-[10px] text-orange-700 font-medium">เกิน 61-90 วัน</div>
+          <div className="text-xs text-orange-700 font-medium">เกิน 61-90 วัน</div>
           <div className="text-base font-bold text-orange-800 font-sans tabular-nums mt-0.5">{formatBaht(totals.d61_90)}</div>
         </div>
         <div className="p-3 bg-rose-50 rounded-xl border border-rose-200 shadow-sm">
-          <div className="text-[10px] text-rose-700 font-medium">มากกว่า 90 วัน</div>
+          <div className="text-xs text-rose-700 font-medium">มากกว่า 90 วัน</div>
           <div className="text-base font-bold text-rose-800 font-sans tabular-nums mt-0.5">{formatBaht(totals.over90)}</div>
         </div>
       </div>
@@ -258,7 +258,7 @@ export default function ApAgingPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3 rounded-xl border border-steel-200 shadow-sm">
         <div className="flex flex-wrap items-center gap-3">
           {/* As of Date */}
-          <div className="flex items-center gap-1.5 text-xs">
+          <div className="flex items-center gap-1.5 text-sm">
             <span className="font-bold text-steel-700 flex items-center gap-1">
               <Calendar className="h-3.5 w-3.5 text-steel-500" /> ณ วันที่:
             </span>
@@ -266,17 +266,17 @@ export default function ApAgingPage() {
               type="date"
               value={asOfDate}
               onChange={(e) => setAsOfDate(e.target.value)}
-              className="px-2.5 py-1.5 border border-steel-200 rounded-lg text-xs font-medium text-ink focus:ring-1 focus:ring-sky-500"
+              className="px-2.5 py-1.5 border border-steel-200 rounded-lg text-sm font-medium text-ink focus:ring-1 focus:ring-sky-500"
             />
           </div>
 
           {/* Aging Method */}
-          <div className="flex items-center gap-1.5 text-xs">
+          <div className="flex items-center gap-1.5 text-sm">
             <span className="font-bold text-steel-700">วิเคราะห์อายุ:</span>
             <select
               value={agingMethod}
               onChange={(e) => setAgingMethod(e.target.value)}
-              className="px-2.5 py-1.5 border border-steel-200 rounded-lg text-xs font-semibold text-ink bg-white"
+              className="px-2.5 py-1.5 border border-steel-200 rounded-lg text-sm font-semibold text-ink bg-white"
             >
               <option value="due_date">ตามวันที่ครบกำหนด (Due Date)</option>
               <option value="doc_date">ตามวันที่เอกสาร (Document Date)</option>
@@ -284,7 +284,7 @@ export default function ApAgingPage() {
           </div>
 
           {/* Vendor Selection */}
-          <div className="flex items-center gap-1.5 text-xs min-w-[240px]">
+          <div className="flex items-center gap-1.5 text-sm min-w-[240px]">
             <span className="font-bold text-steel-700 shrink-0">ผู้จำหน่าย:</span>
             <SearchableSelect
               value={selectedVendorId}
@@ -311,7 +311,7 @@ export default function ApAgingPage() {
             placeholder="ค้นหาเลขที่, ผู้จำหน่าย..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-8 pr-3 py-1.5 text-xs border border-steel-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500"
+            className="w-full pl-8 pr-3 py-1.5 text-sm border border-steel-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500"
           />
         </div>
       </div>
@@ -326,7 +326,7 @@ export default function ApAgingPage() {
       {/* AP Aging Table */}
       <div className="rounded-xl border border-steel-200 bg-white shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="table-auto w-full text-left text-xs text-steel-600">
+          <table className="table-auto w-full text-left text-sm text-steel-600">
             <thead className="erp-thead">
               <tr>
                 <th className="px-3.5 py-2.5 whitespace-nowrap">เลขที่เอกสาร / PO</th>
@@ -442,7 +442,7 @@ export default function ApAgingPage() {
             </tbody>
             {/* Grand Total Footer */}
             {agingRows.length > 0 && (
-              <tfoot className="bg-steel-100/75 font-bold text-xs border-t-2 border-steel-300">
+              <tfoot className="bg-steel-100/75 font-bold text-sm border-t-2 border-steel-300">
                 <tr>
                   <td colSpan="6" className="px-3.5 py-2.5 text-right text-steel-700 whitespace-nowrap">
                     ยอดรวมเจ้าหนี้ทุกช่วงอายุ (Grand Total):
@@ -546,7 +546,7 @@ function ApOpeningBalanceModal({ vendors, onClose, onSuccess }) {
     <Modal onClose={onClose} size="sm">
       <form
         onSubmit={handleSubmit}
-        className="p-5 space-y-4 text-xs"
+        className="p-5 space-y-4 text-sm"
       >
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
           <h3 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -662,13 +662,13 @@ function ApDetailModal({ row, onClose }) {
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-bold text-white font-mono">{row.doc_no}</h3>
-                <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+                <span className={`px-2 py-0.5 rounded text-xs font-bold ${
                   isOverdue ? 'bg-rose-500/30 text-rose-300 border border-rose-400/40' : 'bg-emerald-500/30 text-emerald-300 border border-emerald-400/40'
                 }`}>
                   {isOverdue ? `เกินกำหนด ${row.diffDays} วัน` : 'ปกติ (ยังไม่ถึงกำหนด)'}
                 </span>
               </div>
-              <p className="text-xs text-steel-300">
+              <p className="text-sm text-steel-300">
                 รายละเอียดเจ้าหนี้การค้า (Accounts Payable Aging Detail)
               </p>
             </div>
@@ -682,16 +682,16 @@ function ApDetailModal({ row, onClose }) {
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 overflow-y-auto space-y-5 text-xs text-steel-700 dark:text-slate-300">
+        <div className="p-6 overflow-y-auto space-y-5 text-sm text-steel-700 dark:text-slate-300">
           {/* Vendor & Project Info Card */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-steel-50/80 dark:bg-slate-800/50 p-4 rounded-xl border border-steel-200 dark:border-slate-700">
             <div>
-              <p className="text-[11px] font-bold text-steel-500 dark:text-slate-400">ผู้จำหน่าย / เจ้าหนี้</p>
+              <p className="text-xs font-bold text-steel-500 dark:text-slate-400">ผู้จำหน่าย / เจ้าหนี้</p>
               <p className="text-sm font-bold text-steel-900 dark:text-white mt-0.5">{row.vendor_name}</p>
-              <p className="text-[11px] text-steel-500 font-mono mt-0.5">เลขประจำตัวผู้เสียภาษี: {row.vendor_tax_id}</p>
+              <p className="text-xs text-steel-500 font-mono mt-0.5">เลขประจำตัวผู้เสียภาษี: {row.vendor_tax_id}</p>
             </div>
             <div>
-              <p className="text-[11px] font-bold text-steel-500 dark:text-slate-400">โครงการ / ไซต์งาน</p>
+              <p className="text-xs font-bold text-steel-500 dark:text-slate-400">โครงการ / ไซต์งาน</p>
               {row.project_id ? (
                 <Link
                   to={`/projects/${row.project_id}`}
@@ -706,33 +706,33 @@ function ApDetailModal({ row, onClose }) {
               )}
             </div>
             <div>
-              <p className="text-[11px] font-bold text-steel-500 dark:text-slate-400">วันครบกำหนดชำระ (Due Date)</p>
+              <p className="text-xs font-bold text-steel-500 dark:text-slate-400">วันครบกำหนดชำระ (Due Date)</p>
               <p className="text-sm font-mono font-bold text-steel-900 dark:text-white mt-0.5">{row.due_date}</p>
-              <p className="text-[11px] text-steel-500 mt-0.5">เครดิตเทอม: {row.credit_days} วัน</p>
+              <p className="text-xs text-steel-500 mt-0.5">เครดิตเทอม: {row.credit_days} วัน</p>
             </div>
             <div>
-              <p className="text-[11px] font-bold text-steel-500 dark:text-slate-400">วันที่เอกสาร / บันทึกหนี้</p>
+              <p className="text-xs font-bold text-steel-500 dark:text-slate-400">วันที่เอกสาร / บันทึกหนี้</p>
               <p className="text-sm font-mono text-steel-900 dark:text-white mt-0.5">{row.doc_date || '-'}</p>
-              <p className="text-[11px] text-steel-500 mt-0.5">ช่วงอายุ: {row.bucket}</p>
+              <p className="text-xs text-steel-500 mt-0.5">ช่วงอายุ: {row.bucket}</p>
             </div>
           </div>
 
           {/* Debt Summary Cards */}
           <div className="grid grid-cols-3 gap-3">
             <div className="p-3 rounded-xl bg-steel-100/70 dark:bg-slate-800 text-center">
-              <span className="text-[11px] text-steel-500 dark:text-slate-400 block font-bold">ยอดหนี้ตั้งต้น</span>
+              <span className="text-xs text-steel-500 dark:text-slate-400 block font-bold">ยอดหนี้ตั้งต้น</span>
               <span className="text-sm font-mono font-bold text-steel-900 dark:text-white tabular-nums">
                 {formatBaht(row.total_debt || row.remaining)}
               </span>
             </div>
             <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-center border border-emerald-200 dark:border-emerald-800">
-              <span className="text-[11px] text-emerald-700 dark:text-emerald-400 block font-bold">จ่ายชำระแล้ว</span>
+              <span className="text-xs text-emerald-700 dark:text-emerald-400 block font-bold">จ่ายชำระแล้ว</span>
               <span className="text-sm font-mono font-bold text-emerald-800 dark:text-emerald-300 tabular-nums">
                 {formatBaht(row.paid_amount || 0)}
               </span>
             </div>
             <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-center border border-rose-200 dark:border-rose-800">
-              <span className="text-[11px] text-rose-700 dark:text-rose-400 block font-bold">ยอดคงค้างสุทธิ</span>
+              <span className="text-xs text-rose-700 dark:text-rose-400 block font-bold">ยอดคงค้างสุทธิ</span>
               <span className="text-base font-mono font-bold text-rose-800 dark:text-rose-300 tabular-nums">
                 {formatBaht(row.remaining)}
               </span>
@@ -741,26 +741,26 @@ function ApDetailModal({ row, onClose }) {
 
           {/* Aging Distribution */}
           <div>
-            <h4 className="text-xs font-bold text-steel-900 dark:text-white mb-2">การกระจายตามช่วงอายุหนี้ (Aging Distribution)</h4>
-            <div className="grid grid-cols-5 gap-2 text-center text-xs">
+            <h4 className="text-sm font-bold text-steel-900 dark:text-white mb-2">การกระจายตามช่วงอายุหนี้ (Aging Distribution)</h4>
+            <div className="grid grid-cols-5 gap-2 text-center text-sm">
               <div className={`p-2 rounded-lg border ${row.current > 0 ? 'bg-emerald-50 border-emerald-300 dark:bg-emerald-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
-                <span className="text-[10px] text-steel-500 block font-bold">ยังไม่ถึงกำหนด</span>
+                <span className="text-xs text-steel-500 block font-bold">ยังไม่ถึงกำหนด</span>
                 <span className="font-sans tabular-nums font-bold text-emerald-800 dark:text-emerald-400">{row.current > 0 ? formatBaht(row.current) : '-'}</span>
               </div>
               <div className={`p-2 rounded-lg border ${row.d1_30 > 0 ? 'bg-sky-50 border-sky-300 dark:bg-sky-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
-                <span className="text-[10px] text-steel-500 block font-bold">1-30 วัน</span>
+                <span className="text-xs text-steel-500 block font-bold">1-30 วัน</span>
                 <span className="font-sans tabular-nums font-bold text-sky-800 dark:text-sky-400">{row.d1_30 > 0 ? formatBaht(row.d1_30) : '-'}</span>
               </div>
               <div className={`p-2 rounded-lg border ${row.d31_60 > 0 ? 'bg-amber-50 border-amber-300 dark:bg-amber-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
-                <span className="text-[10px] text-steel-500 block font-bold">31-60 วัน</span>
+                <span className="text-xs text-steel-500 block font-bold">31-60 วัน</span>
                 <span className="font-sans tabular-nums font-bold text-amber-800 dark:text-amber-400">{row.d31_60 > 0 ? formatBaht(row.d31_60) : '-'}</span>
               </div>
               <div className={`p-2 rounded-lg border ${row.d61_90 > 0 ? 'bg-orange-50 border-orange-300 dark:bg-orange-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
-                <span className="text-[10px] text-steel-500 block font-bold">61-90 วัน</span>
+                <span className="text-xs text-steel-500 block font-bold">61-90 วัน</span>
                 <span className="font-sans tabular-nums font-bold text-orange-800 dark:text-orange-400">{row.d61_90 > 0 ? formatBaht(row.d61_90) : '-'}</span>
               </div>
               <div className={`p-2 rounded-lg border ${row.over90 > 0 ? 'bg-rose-50 border-rose-300 dark:bg-rose-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
-                <span className="text-[10px] text-steel-500 block font-bold">&gt; 90 วัน</span>
+                <span className="text-xs text-steel-500 block font-bold">&gt; 90 วัน</span>
                 <span className="font-sans tabular-nums font-bold text-rose-800 dark:text-rose-400">{row.over90 > 0 ? formatBaht(row.over90) : '-'}</span>
               </div>
             </div>
@@ -782,7 +782,7 @@ function ApDetailModal({ row, onClose }) {
             {row.po_id && (
               <Link
                 to={`/purchasing/po/${row.po_id}`}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-sky-700 bg-white border border-sky-300 rounded-lg hover:bg-sky-50 shadow-sm"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold text-sky-700 bg-white border border-sky-300 rounded-lg hover:bg-sky-50 shadow-sm"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span>ไปที่ใบสั่งซื้อ (PO)</span>
@@ -792,7 +792,7 @@ function ApDetailModal({ row, onClose }) {
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-semibold text-steel-700 bg-white border border-steel-300 rounded-lg hover:bg-steel-100 shadow-sm transition"
+            className="px-4 py-2 text-sm font-semibold text-steel-700 bg-white border border-steel-300 rounded-lg hover:bg-steel-100 shadow-sm transition"
           >
             ปิดหน้าต่าง
           </button>

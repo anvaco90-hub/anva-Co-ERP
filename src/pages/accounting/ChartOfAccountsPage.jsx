@@ -100,7 +100,7 @@ export default function ChartOfAccountsPage() {
               ผังบัญชี (Chart of Accounts Management)
             </h1>
           </div>
-          <p className="text-xs text-steel-500 mt-1">
+          <p className="text-sm text-steel-500 mt-1">
             จัดโครงสร้างบัญชี 5 หมวดมาตรฐานธุรกิจก่อสร้างและพัฒนาอสังหาริมทรัพย์ไทย เพื่อรองรับงบการเงิน
           </p>
         </div>
@@ -109,14 +109,14 @@ export default function ChartOfAccountsPage() {
           <button
             type="button"
             onClick={() => requireWrite(profile?.role, 'accounting') && setShowOpeningModal(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-amber-500 text-slate-950 rounded-lg text-xs font-semibold hover:bg-amber-600 shadow transition cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-amber-500 text-slate-950 rounded-lg text-sm font-semibold hover:bg-amber-600 shadow transition cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             <span>ตั้งยอดยกมาต้นงวด</span>
           </button>
           <button
             onClick={() => requireWrite(profile?.role, 'accounting') && setModalAccount({})}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-[var(--primary)] text-white rounded-lg text-xs font-semibold hover:bg-[var(--primary-hover)] shadow transition cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-[var(--primary)] text-white rounded-lg text-sm font-semibold hover:bg-[var(--primary-hover)] shadow transition cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             เพิ่มผังบัญชีใหม่ (New Account)
@@ -126,13 +126,13 @@ export default function ChartOfAccountsPage() {
 
       {toastMsg.text && (
         <div
-          className={`p-3 rounded-lg text-xs font-semibold flex items-center justify-between animate-in fade-in ${toastMsg.type === 'success'
+          className={`p-3 rounded-lg text-sm font-semibold flex items-center justify-between animate-in fade-in ${toastMsg.type === 'success'
               ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
               : 'bg-rose-50 text-rose-800 border border-rose-200'
             }`}
         >
           <span>{toastMsg.text}</span>
-          <button onClick={() => setToastMsg({ text: '', type: '' })} className="text-xs"></button>
+          <button onClick={() => setToastMsg({ text: '', type: '' })} className="text-sm"></button>
         </div>
       )}
 
@@ -146,10 +146,10 @@ export default function ChartOfAccountsPage() {
               onClick={() => toggleCategory(cat.id)}
               className="p-3 bg-white rounded-xl border border-steel-200 hover:border-sky-300 transition cursor-pointer shadow-sm"
             >
-              <div className="text-[11px] text-steel-500 font-medium truncate">{cat.name}</div>
+              <div className="text-xs text-steel-500 font-medium truncate">{cat.name}</div>
               <div className="flex items-center justify-between mt-1">
                 <span className="text-base font-bold text-ink font-mono">{count} บัญชี</span>
-                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${cat.badgeCls}`}>
+                <span className={`text-xs font-bold px-1.5 py-0.5 rounded border ${cat.badgeCls}`}>
                   หมวด {cat.codePrefix}
                 </span>
               </div>
@@ -167,7 +167,7 @@ export default function ChartOfAccountsPage() {
             placeholder="ค้นหารหัสบัญชี เช่น 1110, ชื่อภาษาไทย หรือ English..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-8 pr-3 py-1.5 text-xs border border-steel-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500"
+            className="w-full pl-8 pr-3 py-1.5 text-sm border border-steel-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500"
           />
         </div>
 
@@ -208,13 +208,13 @@ export default function ChartOfAccountsPage() {
                     ) : (
                       <ChevronDown className="h-4 w-4 text-steel-500" />
                     )}
-                    <span className="font-bold text-ink text-xs sm:text-sm">{cat.name}</span>
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${cat.badgeCls}`}>
+                    <span className="font-bold text-ink text-sm sm:text-sm">{cat.name}</span>
+                    <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${cat.badgeCls}`}>
                       {list.length} บัญชี
                     </span>
                   </div>
 
-                  <span className="text-[11px] text-steel-500">
+                  <span className="text-xs text-steel-500">
                     {isCollapsed ? 'คลิกเพื่อขยาย' : 'คลิกเพื่อย่อ'}
                   </span>
                 </div>
@@ -222,7 +222,7 @@ export default function ChartOfAccountsPage() {
                 {/* Account Rows Table */}
                 {!isCollapsed && (
                   <div className="overflow-x-auto">
-                    <table className="table-auto w-full text-left text-xs text-steel-600">
+                    <table className="table-auto w-full text-left text-sm text-steel-600">
                       <thead className="erp-thead">
                         <tr>
                           <th className="w-28 px-4 py-2.5 whitespace-nowrap">รหัสบัญชี</th>
@@ -254,25 +254,25 @@ export default function ChartOfAccountsPage() {
                                 <td className="px-4 py-2.5 font-semibold text-ink min-w-[180px]">
                                   {acc.account_name_th}
                                 </td>
-                                <td className="px-4 py-2.5 font-mono text-steel-500 text-[11px] min-w-[180px]">
+                                <td className="px-4 py-2.5 font-mono text-steel-500 text-xs min-w-[180px]">
                                   {acc.account_name_en || '-'}
                                 </td>
                                 <td className="px-4 py-2.5 text-center whitespace-nowrap">
                                   {acc.is_system_default ? (
-                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-steel-100 text-steel-700 px-2.5 py-0.5 rounded-md">
+                                    <span className="inline-flex items-center gap-1 text-xs font-bold bg-steel-100 text-steel-700 px-2.5 py-0.5 rounded-md">
                                       <Lock className="h-3 w-3 text-steel-500" /> ค่าเริ่มต้นระบบ
                                     </span>
                                   ) : (
-                                    <span className="text-[10px] text-sky-700 font-medium">บัญชีทั่วไป</span>
+                                    <span className="text-xs text-sky-700 font-medium">บัญชีทั่วไป</span>
                                   )}
                                 </td>
                                 <td className="px-4 py-2.5 text-center whitespace-nowrap">
                                   {acc.is_active ? (
-                                    <span className="bg-emerald-100 text-emerald-800 text-[10px] px-2.5 py-0.5 rounded-md font-bold">
+                                    <span className="bg-emerald-100 text-emerald-800 text-xs px-2.5 py-0.5 rounded-md font-bold">
                                       ใช้งานปกติ
                                     </span>
                                   ) : (
-                                    <span className="bg-steel-100 text-steel-500 text-[10px] px-2.5 py-0.5 rounded-md font-medium">
+                                    <span className="bg-steel-100 text-steel-500 text-xs px-2.5 py-0.5 rounded-md font-medium">
                                       ปิดการใช้งาน
                                     </span>
                                   )}
@@ -283,7 +283,7 @@ export default function ChartOfAccountsPage() {
                                       e.stopPropagation()
                                       if (requireWrite(profile?.role, 'accounting')) setModalAccount(acc)
                                     }}
-                                    className="inline-flex items-center gap-1 text-sky-700 hover:text-sky-900 font-semibold text-[11px] px-2 py-1 rounded-lg hover:bg-sky-50 transition cursor-pointer"
+                                    className="inline-flex items-center gap-1 text-sky-700 hover:text-sky-900 font-semibold text-xs px-2 py-1 rounded-lg hover:bg-sky-50 transition cursor-pointer"
                                   >
                                     <Edit2 className="h-3.5 w-3.5" />
                                     <span>แก้ไข</span>
@@ -317,7 +317,7 @@ export default function ChartOfAccountsPage() {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="p-5 space-y-3 text-xs">
+            <div className="p-5 space-y-3 text-sm">
               <div><span className="text-slate-400 block">รหัสบัญชี</span><span className="font-mono font-bold text-sky-800 text-sm">{selectedAccount.account_code}</span></div>
               <div><span className="text-slate-400 block">ชื่อบัญชี (ภาษาไทย)</span><span className="font-semibold text-slate-900">{selectedAccount.account_name_th}</span></div>
               <div><span className="text-slate-400 block">ชื่อบัญชี (English)</span><span className="font-mono text-slate-700">{selectedAccount.account_name_en || '-'}</span></div>
@@ -337,14 +337,14 @@ export default function ChartOfAccountsPage() {
                   setSelectedAccount(null)
                   if (requireWrite(profile?.role, 'accounting')) setModalAccount(acc)
                 }}
-                className="rounded-lg bg-[var(--primary)] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[var(--primary-hover)] cursor-pointer"
+                className="rounded-lg bg-[var(--primary)] px-4 py-1.5 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] cursor-pointer"
               >
                 แก้ไขบัญชี
               </button>
               <button
                 type="button"
                 onClick={() => setSelectedAccount(null)}
-                className="rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                className="rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
               >
                 ปิดหน้าต่าง
               </button>
@@ -459,14 +459,14 @@ function CoaOpeningBalanceModal({ accounts, onClose, onSuccess }) {
     <Modal onClose={onClose} size="sm">
       <form
         onSubmit={handleSubmit}
-        className="p-5 space-y-4 text-xs"
+        className="p-5 space-y-4 text-sm"
       >
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
           <div>
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">
               ตั้งยอดยกมาต้นงวด (Opening Balance)
             </h3>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-xs text-slate-500">
               บันทึกยอดเงินสด ธนาคาร หรือบัญชีทุนยกมาจากงวดก่อนลงสมุดรายวันอัตโนมัติ
             </p>
           </div>
@@ -618,7 +618,7 @@ export function AccountFormModal({ account, onClose, onSuccess }) {
               <h3 className="font-bold text-ink text-base">
                 {isEdit ? 'แก้ไขผังบัญชี (Edit Account)' : 'เพิ่มผังบัญชีใหม่ (New Account)'}
               </h3>
-              <p className="text-xs text-steel-500">
+              <p className="text-sm text-steel-500">
                 {isEdit ? `รหัสบัญชี: ${account.account_code}` : 'กำหนดรหัสและชื่อบัญชีตามหมวดมาตรฐาน'}
               </p>
             </div>
@@ -627,12 +627,12 @@ export function AccountFormModal({ account, onClose, onSuccess }) {
         </div>
 
         {error && (
-          <div className="mt-3 p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+          <div className="mt-3 p-3 rounded-lg bg-rose-50 border border-rose-200 text-sm text-rose-700 font-medium">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-3.5 text-xs">
+        <form onSubmit={handleSubmit} className="mt-4 space-y-3.5 text-sm">
           <div>
             <label className="font-bold text-steel-700 block mb-1">หมวดหมู่บัญชี (Category) *</label>
             <select

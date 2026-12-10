@@ -1,3 +1,4 @@
+import { printElement } from '../../lib/printElement'
 import { useState } from 'react'
 import {
   X,
@@ -88,8 +89,8 @@ export default function BackorderNoticeModal({
     setTimeout(() => setCopied(false), 2500)
   }
 
-  const handlePrint = () => {
-    window.print()
+  const handlePrint = (e) => {
+    printElement(e.currentTarget.closest('[role="dialog"]'), `ใบแจ้งค้างส่ง ${quotationNo || ''}`)
   }
 
   return (

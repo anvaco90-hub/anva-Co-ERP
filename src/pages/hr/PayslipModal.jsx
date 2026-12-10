@@ -77,11 +77,11 @@ export default function PayslipModal({ entry, employee, onClose }) {
   }
 
   return (
-    <Modal onClose={onClose} size="md" className="overflow-hidden text-xs">
+    <Modal onClose={onClose} size="md" className="overflow-hidden text-sm">
         <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-3.5">
           <div>
             <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">สลิปเงินเดือน (Payslip)</h3>
-            <p className="text-[11px] text-slate-500">{entry.run_code} · {entry.emp_name}</p>
+            <p className="text-xs text-slate-500">{entry.run_code} · {entry.emp_name}</p>
           </div>
           <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 cursor-pointer">
             <X className="h-4 w-4" />

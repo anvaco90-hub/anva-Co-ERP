@@ -22,7 +22,7 @@ export default function LowStockAlert() {
         <span className="text-base"></span>
         <span>แจ้งเตือนวัสดุใกล้หมดคลัง ({low.length} รายการ)</span>
       </div>
-      <ul className="mt-2.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2 text-steel-800 text-xs">
+      <ul className="mt-2.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2 text-steel-800 text-sm">
         {low.slice(0, 8).map((i) => (
           <li key={i.id} className="flex items-center justify-between rounded-lg bg-white/80 px-2.5 py-1.5 border border-red-200">
             <span className="font-semibold text-steel-900 truncate mr-2">{i.item_name}</span>
@@ -33,10 +33,10 @@ export default function LowStockAlert() {
           </li>
         ))}
       </ul>
-      {low.length > 8 && <div className="mt-2 text-xs text-steel-600 font-medium">และยังมีวัสดุอื่นๆ อีก {low.length - 8} รายการ</div>}
+      {low.length > 8 && <div className="mt-2 text-sm text-steel-600 font-medium">และยังมีวัสดุอื่นๆ อีก {low.length - 8} รายการ</div>}
       {canOpenStore && (
         <div className="mt-3 pt-2 border-t border-red-200/60 flex items-center justify-end">
-          <Link to="/store" className="inline-flex items-center gap-1 text-xs font-bold text-red-700 hover:text-red-900 underline">
+          <Link to="/store" className="inline-flex items-center gap-1 text-sm font-bold text-red-700 hover:text-red-900 underline">
             <span> ไปจัดการสต็อกและสั่งซื้อวัสดุที่คลังสินค้า</span>
           </Link>
         </div>

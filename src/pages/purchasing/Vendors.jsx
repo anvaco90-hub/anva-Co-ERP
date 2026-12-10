@@ -178,26 +178,26 @@ export default function Vendors() {
             <Building2 className="h-5 w-5 text-sky-600 dark:text-sky-400" />
             <span>ทะเบียนคู่ค้า / ร้านค้า (Vendors)</span>
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">บันทึกข้อมูลร้านค้า พร้อมประวัติการสั่งซื้อ จัดการแก้ไข และพิมพ์จ่าหน้าซอง</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">บันทึกข้อมูลร้านค้า พร้อมประวัติการสั่งซื้อ จัดการแก้ไข และพิมพ์จ่าหน้าซอง</p>
         </div>
         <div className="flex items-center gap-2">
           <input
-            className="input text-xs max-w-xs"
+            className="input text-sm max-w-xs"
             placeholder="ค้นหารหัส / ชื่อร้านค้า..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
           <Link
             to="/contacts?role=vendor"
-            className="btn-ghost !py-1.5 text-xs text-sky-700 dark:text-sky-400 whitespace-nowrap"
+            className="btn-ghost !py-1.5 text-sm text-sky-700 dark:text-sky-400 whitespace-nowrap"
           >
             ไปที่สมุดรายชื่อคู่ค้า →
           </Link>
         </div>
       </div>
 
-      {error && <div className="rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 p-3 text-xs font-semibold text-rose-700 dark:text-rose-300">{error}</div>}
-      {success && <div className="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 p-3 text-xs font-semibold text-emerald-800 dark:text-emerald-300">{success}</div>}
+      {error && <div className="rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 p-3 text-sm font-semibold text-rose-700 dark:text-rose-300">{error}</div>}
+      {success && <div className="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 p-3 text-sm font-semibold text-emerald-800 dark:text-emerald-300">{success}</div>}
 
       {/* แบบฟอร์มเพิ่มผู้ขายใหม่ */}
       {canEdit && (
@@ -209,7 +209,7 @@ export default function Vendors() {
           <div className="mt-3 grid gap-3 md:grid-cols-3">
             <div>
               <input
-                className={fieldErrorClass(formErrors.vendor_code, "input text-xs w-full font-mono")}
+                className={fieldErrorClass(formErrors.vendor_code, "input text-sm w-full font-mono")}
                 placeholder="รหัสผู้ขาย * (เช่น V-001)"
                 value={form.vendor_code}
                 onChange={set('vendor_code')}
@@ -218,22 +218,22 @@ export default function Vendors() {
             </div>
             <div className="md:col-span-2">
               <input
-                className={fieldErrorClass(formErrors.vendor_name, "input text-xs w-full")}
+                className={fieldErrorClass(formErrors.vendor_name, "input text-sm w-full")}
                 placeholder="ชื่อผู้ขาย / ร้านค้า *"
                 value={form.vendor_name}
                 onChange={set('vendor_name')}
               />
               <FieldError error={formErrors.vendor_name} />
             </div>
-            <input className="input text-xs" placeholder="ผู้ติดต่อ" value={form.contact_person} onChange={set('contact_person')} />
-            <input className="input text-xs" placeholder="เบอร์โทรศัพท์" value={form.phone} onChange={set('phone')} />
-            <input className="input text-xs font-mono" placeholder="เลขประจำตัวผู้เสียภาษี" value={form.tax_id} onChange={set('tax_id')} />
+            <input className="input text-sm" placeholder="ผู้ติดต่อ" value={form.contact_person} onChange={set('contact_person')} />
+            <input className="input text-sm" placeholder="เบอร์โทรศัพท์" value={form.phone} onChange={set('phone')} />
+            <input className="input text-sm font-mono" placeholder="เลขประจำตัวผู้เสียภาษี" value={form.tax_id} onChange={set('tax_id')} />
             <div className="md:col-span-3">
-              <input className="input text-xs w-full" placeholder="ที่อยู่ร้านค้า / จัดส่ง" value={form.address} onChange={set('address')} />
+              <input className="input text-sm w-full" placeholder="ที่อยู่ร้านค้า / จัดส่ง" value={form.address} onChange={set('address')} />
             </div>
             <div className="md:col-span-3 flex justify-end">
               <button
-                className="btn-primary !py-1.5 text-xs cursor-pointer"
+                className="btn-primary !py-1.5 text-sm cursor-pointer"
                 onClick={add}
               >
                 + บันทึกผู้ขาย
@@ -246,7 +246,7 @@ export default function Vendors() {
       {/* รายการผู้ขาย */}
       <div className="space-y-3">
         {filtered.length === 0 ? (
-          <div className="rounded-2xl bg-white dark:bg-slate-900 p-8 text-center text-xs text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-800">ไม่พบข้อมูลผู้ขาย</div>
+          <div className="rounded-2xl bg-white dark:bg-slate-900 p-8 text-center text-sm text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-800">ไม่พบข้อมูลผู้ขาย</div>
         ) : (
           filtered.map((v) => {
             const pos = vendorPos[v.id] || []
@@ -258,23 +258,23 @@ export default function Vendors() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs font-semibold text-sky-700 dark:text-sky-300">
+                      <span className="font-mono text-sm font-semibold text-sky-700 dark:text-sky-300">
                         {v.vendor_code}
                       </span>
                       <span className="font-bold text-slate-900 dark:text-white text-base">{v.vendor_name}</span>
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-slate-300">
+                    <div className="mt-1 flex flex-wrap items-center gap-3 text-sm text-slate-600 dark:text-slate-300">
                       {v.contact_person && <span>ผู้ติดต่อ: <b>{v.contact_person}</b></span>}
                       {v.phone && <span>โทร: <b>{v.phone}</b></span>}
                       {v.tax_id && <span>เลขภาษี: <b className="font-mono">{v.tax_id}</b></span>}
                     </div>
-                    {v.address && <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{v.address}</div>}
+                    {v.address && <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{v.address}</div>}
                   </div>
 
                   {/* สรุปยอดและปุ่มจัดการ */}
                   <div className="flex items-center gap-2 flex-wrap">
                     <div className="text-right mr-2">
-                      <div className="text-xs text-slate-500 dark:text-slate-400">สั่งซื้อแล้ว {pos.length} ครั้ง</div>
+                      <div className="text-sm text-slate-500 dark:text-slate-400">สั่งซื้อแล้ว {pos.length} ครั้ง</div>
                       <div className="font-bold font-mono text-sm text-slate-900 dark:text-white tabular-nums">{baht(totalVendorSpend)} บาท</div>
                     </div>
 
@@ -282,7 +282,7 @@ export default function Vendors() {
                       <button
                         type="button"
                         onClick={() => setEditingVendor({ ...v, _originalName: v.vendor_name })}
-                        className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer flex items-center gap-1"
+                        className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer flex items-center gap-1"
                         title="แก้ไขข้อมูลผู้ขาย"
                       >
                         <Edit3 className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
@@ -293,7 +293,7 @@ export default function Vendors() {
                     <button
                       type="button"
                       onClick={() => setSelectedVendorForEnvelope(v)}
-                      className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer flex items-center gap-1"
+                      className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer flex items-center gap-1"
                       title="พิมพ์จ่าหน้าซองจดหมายถึงผู้ขายรายนี้"
                     >
                       <Mail className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -303,7 +303,7 @@ export default function Vendors() {
                     <button
                       type="button"
                       onClick={() => setExpandedVendorId(isExpanded ? null : v.id)}
-                      className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer flex items-center gap-1"
+                      className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer flex items-center gap-1"
                     >
                       <span>{isExpanded ? 'ซ่อนประวัติ' : 'ประวัติสั่งซื้อ'}</span>
                       {isExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
@@ -314,15 +314,15 @@ export default function Vendors() {
                 {/* ประวัติการสั่งซื้อจากร้านค้านี้ (เมื่อกดขยาย) */}
                 {isExpanded && (
                   <div className="mt-4 border-t border-slate-100 dark:border-slate-800 pt-3">
-                    <div className="text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
+                    <div className="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">
                       ประวัติการจัดซื้อจากร้าน {v.vendor_name} ({pos.length} รายการ):
                     </div>
                     {pos.length === 0 ? (
-                      <p className="text-xs text-slate-400 dark:text-slate-500 italic">ยังไม่เคยมีประวัติการสั่งซื้อจากร้านค้านี้</p>
+                      <p className="text-sm text-slate-400 dark:text-slate-500 italic">ยังไม่เคยมีประวัติการสั่งซื้อจากร้านค้านี้</p>
                     ) : (
                       <div className="space-y-2">
                         {pos.map((p) => (
-                          <div key={p.id} className="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-2.5 text-xs">
+                          <div key={p.id} className="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-2.5 text-sm">
                             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 dark:border-slate-700/60 pb-1.5">
                               <div className="flex items-center gap-2">
                                 <Link to={`/purchasing/po/${p.id}`} className="font-mono font-bold text-emerald-700 dark:text-emerald-400 hover:underline">
@@ -341,7 +341,7 @@ export default function Vendors() {
                             {p.purchase_order_items && p.purchase_order_items.length > 0 && (
                               <div className="mt-2 flex flex-wrap gap-1.5">
                                 {p.purchase_order_items.map((it, idx) => (
-                                  <span key={idx} className="rounded-md bg-white dark:bg-slate-900 px-2 py-0.5 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-700 dark:text-slate-200">
+                                  <span key={idx} className="rounded-md bg-white dark:bg-slate-900 px-2 py-0.5 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200">
                                     {it.item_name} × {it.quantity} {it.unit} @ <b>{baht(it.unit_price)} บ.</b>
                                   </span>
                                 ))}
@@ -376,7 +376,7 @@ export default function Vendors() {
               </button>
             </div>
 
-            <div className="space-y-3 text-xs">
+            <div className="space-y-3 text-sm">
               <div>
                 <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">รหัสผู้ขาย</label>
                 <input
@@ -434,7 +434,7 @@ export default function Vendors() {
               <button
                 type="button"
                 onClick={() => setEditingVendor(null)}
-                className="btn-ghost !py-1.5 text-xs"
+                className="btn-ghost !py-1.5 text-sm"
               >
                 ยกเลิก
               </button>
@@ -442,7 +442,7 @@ export default function Vendors() {
                 type="button"
                 disabled={editBusy}
                 onClick={saveEdit}
-                className="btn-primary !py-1.5 text-xs"
+                className="btn-primary !py-1.5 text-sm"
               >
                 {editBusy ? 'กำลังบันทึก...' : 'บันทึกการแก้ไข'}
               </button>

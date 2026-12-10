@@ -48,25 +48,25 @@ export default function CommercialDiscountCard({
             <span>{title}</span>
           </h2>
           {!compact && (
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{subtitle}</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">{subtitle}</p>
           )}
         </div>
 
         {summary.discountAmount > 0 ? (
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 px-3 py-0.5 text-xs font-sans tabular-nums font-bold text-rose-700 dark:text-rose-300">
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 px-3 py-0.5 text-sm font-sans tabular-nums font-bold text-rose-700 dark:text-rose-300">
             <span>ลด -{baht(summary.discountAmount)} {unitLabel}</span>
-            <span className="text-[11px] font-semibold text-rose-600/80 dark:text-rose-300/80">
+            <span className="text-xs font-semibold text-rose-600/80 dark:text-rose-300/80">
               ({pctText}%)
             </span>
           </span>
         ) : discountMode === 'whole_bill' && summary.hasPendingItems ? (
-          <span className="inline-flex items-center rounded-md bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 px-3 py-0.5 text-[11px] font-sans tabular-nums font-semibold text-sky-700 dark:text-sky-300">
+          <span className="inline-flex items-center rounded-md bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 px-3 py-0.5 text-xs font-sans tabular-nums font-semibold text-sky-700 dark:text-sky-300">
             {discountType === 'percent'
               ? `ตั้งลด ${pctText}% (รอกรอกรายการสินค้า)`
               : `ตั้งลด ${baht(summary.enteredValue)} ${unitLabel} (รอกรอกรายการสินค้า)`}
           </span>
         ) : (
-          <span className="inline-flex items-center rounded-md bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+          <span className="inline-flex items-center rounded-md bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
             ไม่มีส่วนลด
           </span>
         )}
@@ -76,7 +76,7 @@ export default function CommercialDiscountCard({
         <button
           type="button"
           onClick={() => onModeChange?.('none')}
-          className={`px-3.5 py-2.5 rounded-lg border text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+          className={`px-3.5 py-2.5 rounded-lg border text-sm font-semibold transition cursor-pointer whitespace-nowrap ${
             discountMode === 'none'
               ? 'border-[var(--primary)] dark:border-slate-200 bg-[var(--primary)] dark:bg-slate-100 text-white dark:text-slate-900 shadow-2xs'
               : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-slate-400 hover:bg-slate-50'
@@ -87,7 +87,7 @@ export default function CommercialDiscountCard({
         <button
           type="button"
           onClick={() => onModeChange?.('whole_bill')}
-          className={`px-3.5 py-2.5 rounded-lg border text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+          className={`px-3.5 py-2.5 rounded-lg border text-sm font-semibold transition cursor-pointer whitespace-nowrap ${
             discountMode === 'whole_bill'
               ? 'border-[var(--primary)] bg-[var(--primary)] text-white shadow-2xs'
               : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-sky-400 hover:text-sky-700'
@@ -98,7 +98,7 @@ export default function CommercialDiscountCard({
         <button
           type="button"
           onClick={() => onModeChange?.('per_item')}
-          className={`px-3.5 py-2.5 rounded-lg border text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+          className={`px-3.5 py-2.5 rounded-lg border text-sm font-semibold transition cursor-pointer whitespace-nowrap ${
             discountMode === 'per_item'
               ? 'border-[var(--primary)] bg-[var(--primary)] text-white shadow-2xs'
               : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-sky-400 hover:text-sky-700'
@@ -113,14 +113,14 @@ export default function CommercialDiscountCard({
           <div className={`flex flex-wrap items-end gap-3 ${compact ? '' : 'lg:flex-nowrap'}`}>
             {/* 1. เลือกวิธีระบุส่วนลด (บาท หรือ %) */}
             <div className="shrink-0">
-              <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+              <div className="text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
                 วิธีระบุส่วนลดทั้งใบ
               </div>
               <div className="inline-flex rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-1 gap-1">
                 <button
                   type="button"
                   onClick={() => onTypeChange?.('amount')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition whitespace-nowrap inline-flex items-center gap-1 ${
+                  className={`px-3 py-1.5 rounded-lg text-sm font-semibold cursor-pointer transition whitespace-nowrap inline-flex items-center gap-1 ${
                     discountType === 'amount'
                       ? 'bg-[var(--primary)] text-white shadow-2xs'
                       : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -132,7 +132,7 @@ export default function CommercialDiscountCard({
                 <button
                   type="button"
                   onClick={() => onTypeChange?.('percent')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition whitespace-nowrap inline-flex items-center gap-1 ${
+                  className={`px-3 py-1.5 rounded-lg text-sm font-semibold cursor-pointer transition whitespace-nowrap inline-flex items-center gap-1 ${
                     discountType === 'percent'
                       ? 'bg-[var(--primary)] text-white shadow-2xs'
                       : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -148,14 +148,14 @@ export default function CommercialDiscountCard({
             <div className="flex-1 min-w-[200px]">
               <label
                 htmlFor={inputId}
-                className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
+                className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
               >
                 {discountType === 'amount'
                   ? `กรอกจำนวนเงินที่ลด (${unitLabel})`
                   : 'กรอกอัตราส่วนลด (% จากยอดรวม)'}
               </label>
               <div className="flex items-center rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 overflow-hidden focus-within:border-sky-600 focus-within:ring-2 focus-within:ring-sky-600/15 transition">
-                <span className="px-3 py-2 bg-sky-50 dark:bg-sky-950/60 border-r border-slate-200 dark:border-slate-700 text-xs font-bold text-sky-700 dark:text-sky-300 shrink-0 select-none">
+                <span className="px-3 py-2 bg-sky-50 dark:bg-sky-950/60 border-r border-slate-200 dark:border-slate-700 text-sm font-bold text-sky-700 dark:text-sky-300 shrink-0 select-none">
                   {discountType === 'amount' ? unitSymbol : '%'}
                 </span>
                 <input
@@ -172,7 +172,7 @@ export default function CommercialDiscountCard({
                     onValueChange?.(raw === '' || Number(raw) >= 0 ? raw : '0')
                   }}
                 />
-                <span className="pr-3 text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0 select-none">
+                <span className="pr-3 text-sm font-semibold text-slate-500 dark:text-slate-400 shrink-0 select-none">
                   {discountType === 'amount' ? unitLabel : '%'}
                 </span>
               </div>
@@ -180,16 +180,16 @@ export default function CommercialDiscountCard({
 
             {/* 3. สรุปทันทีให้เห็นชัดทั้ง กี่บาท และ กี่ % */}
             <div className={`shrink-0 ${compact ? 'w-full sm:w-auto sm:min-w-[250px]' : 'w-full md:w-auto md:min-w-[270px]'}`}>
-              <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+              <div className="text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
                 ผลคำนวณส่วนลดที่หักจริง
               </div>
               <div className="grid grid-cols-2 divide-x divide-slate-200 dark:divide-slate-700 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 overflow-hidden">
                 <div className="px-3 py-1.5">
-                  <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                     คิดเป็นเงิน ({unitLabel})
                   </div>
                   <div
-                    className={`text-xs font-sans tabular-nums font-bold mt-0.5 whitespace-nowrap ${
+                    className={`text-sm font-sans tabular-nums font-bold mt-0.5 whitespace-nowrap ${
                       summary.discountAmount > 0
                         ? 'text-rose-600 dark:text-rose-400'
                         : 'text-slate-500 dark:text-slate-400'
@@ -199,11 +199,11 @@ export default function CommercialDiscountCard({
                   </div>
                 </div>
                 <div className="px-3 py-1.5">
-                  <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                     คิดเป็นอัตรา (%)
                   </div>
                   <div
-                    className={`text-xs font-sans tabular-nums font-bold mt-0.5 whitespace-nowrap ${
+                    className={`text-sm font-sans tabular-nums font-bold mt-0.5 whitespace-nowrap ${
                       summary.discountPercent > 0
                         ? 'text-sky-700 dark:text-sky-300'
                         : 'text-slate-500 dark:text-slate-400'
@@ -216,7 +216,7 @@ export default function CommercialDiscountCard({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] pt-1 border-t border-slate-200/70 dark:border-slate-700/60">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-1 border-t border-slate-200/70 dark:border-slate-700/60">
             <span className="text-slate-500 dark:text-slate-400">
               ยอดตั้งต้นก่อนหักส่วนลด:{' '}
               <strong className="font-sans tabular-nums text-slate-700 dark:text-slate-200">
@@ -254,7 +254,7 @@ export default function CommercialDiscountCard({
       )}
 
       {discountMode === 'per_item' && (
-        <div className="rounded-lg bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 px-3 py-2 text-[11px] text-sky-800 dark:text-sky-300 flex flex-wrap items-center justify-between gap-2">
+        <div className="rounded-lg bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 px-3 py-2 text-xs text-sky-800 dark:text-sky-300 flex flex-wrap items-center justify-between gap-2">
           <span className="flex items-center gap-1.5">
             <Info className="h-3.5 w-3.5 shrink-0" />
             <span>{perItemHint}</span>

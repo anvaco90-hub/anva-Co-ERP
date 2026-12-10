@@ -80,7 +80,7 @@ export default function UserAccounts({ accounts, error, reload, callerId, caller
         <form onSubmit={submit} className={`${surface} space-y-4 p-4`}>
           <div>
             <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">{TITLES[form.mode]}</h2>
-            {form.mode !== 'create' && <p className={`text-xs ${muted}`}>{form.email}</p>}
+            {form.mode !== 'create' && <p className={`text-sm ${muted}`}>{form.email}</p>}
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {form.mode === 'create' && (

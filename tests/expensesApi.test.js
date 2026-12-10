@@ -10,6 +10,7 @@ import {
   fetchExpense,
   buildExpenseFromPo,
   previewPaymentWht,
+  savePaymentSchedule,
 } from '../src/lib/expensesApi.js'
 
 function fakeClient(config = {}) {
@@ -135,5 +136,24 @@ describe('expensesApi', () => {
     assert.equal(previewPaymentWht({ payAmount: 1000, totalAmount: 1000, whtTotal: 30 }), 30)
     assert.equal(previewPaymentWht({ payAmount: 500, totalAmount: 1000, whtTotal: 30, whtPaidSoFar: 40 }), 0)
     assert.equal(previewPaymentWht({ payAmount: 1000, totalAmount: 1000, whtTotal: 30, whtPaidSoFar: 40 }), 0)
+  })
+})
+
+describe('savePaymentSchedule contractor trade', () => {
+  it('sends contractor_trade only for contractor payments', async () => {
+    const c = fakeClient()
+    await savePaymentSchedule('e1', { channel: 'contractor', contractorTrade: 'โซล่าเซลล์' }, c)
+    assert.deepEqual(c.calls[0].ops[0], ['update', { pay_reminder: 'contractor', contractor_trade: 'โซล่าเซลล์' }])
+    const t = fakeClient()
+    await savePaymentSchedule('e2', { channel: 'transfer', contractorTrade: 'โยธา' }, t)
+    assert.deepEqual(t.calls[0].ops[0], ['update', { pay_reminder: 'transfer' }])
+  })
+})
+
+describe('savePaymentSchedule payee fields', () => {
+  it('sends bank and billing date only when filled', async () => {
+    const c = fakeClient()
+    await savePaymentSchedule('e1', { channel: 'transfer', payee: { payee_bank_name: ' กสิกร ', payee_bank_account_no: '', billing_date: '2026-12-01' } }, c)
+    assert.deepEqual(c.calls[0].ops[0], ['update', { pay_reminder: 'transfer', payee_bank_name: 'กสิกร', billing_date: '2026-12-01' }])
   })
 })

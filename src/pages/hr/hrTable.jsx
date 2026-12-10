@@ -1,7 +1,7 @@
 // Table and class names shared by the HR page tabs.
 export const surface = 'rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
-export const fieldLabel = 'mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300'
-export const code = 'font-mono text-xs font-bold text-sky-800 dark:text-sky-400'
+export const fieldLabel = 'mb-1 block text-sm font-semibold text-slate-600 dark:text-slate-300'
+export const code = 'font-mono text-sm font-bold text-sky-800 dark:text-sky-400'
 export const strong = 'font-semibold text-slate-900 dark:text-slate-100'
 export const muted = 'text-slate-500 dark:text-slate-400'
 export const iconButton = 'rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer'
@@ -19,8 +19,8 @@ export function DataTable({ title, action, head, rows, empty, renderRow, footer 
         {action}
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full table-auto text-xs text-slate-600 dark:text-slate-300">
-          <thead className="border-b-2 border-slate-300 dark:border-slate-700 bg-slate-100/90 dark:bg-slate-800/90 text-[11px] font-bold text-slate-700 dark:text-slate-200">
+        <table className="w-full table-auto text-sm text-slate-600 dark:text-slate-300">
+          <thead className="border-b-2 border-slate-300 dark:border-slate-700 bg-slate-100/90 dark:bg-slate-800/90 text-xs font-bold text-slate-700 dark:text-slate-200">
             <tr>
               {head.map((h, i) => (
                 <th key={i} scope="col" className={`whitespace-nowrap px-3.5 py-3 ${ALIGN[h.align]}`}>{h.label}</th>

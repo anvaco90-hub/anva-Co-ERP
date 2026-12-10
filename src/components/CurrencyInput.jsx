@@ -158,12 +158,12 @@ export default function CurrencyInput({
         onChange={handleInputChange}
         onFocus={handleFocus}
         onBlur={handleBlur}
-        className={`w-full px-2.5 py-1.5 text-xs border border-steel-300 dark:border-slate-600 rounded-lg text-right font-mono font-bold bg-white dark:bg-slate-800 tabular-nums shadow-2xs transition ${colorStyles.focus} ${className}`}
+        className={`w-full px-2.5 py-1.5 text-sm border border-steel-300 dark:border-slate-600 rounded-lg text-right font-mono font-bold bg-white dark:bg-slate-800 tabular-nums shadow-2xs transition ${colorStyles.focus} ${className}`}
       />
 
       {/* ป้ายบอกหน่วยหลัก (Digit Scale Helper) แสดงแบบ Real-time เมื่อมีค่าหรือโฟกัส */}
       {showScaleHelper && (hasValue || isFocused) && (
-        <div className="mt-1 flex items-center justify-between gap-1 text-[10px] leading-tight select-none animate-in fade-in">
+        <div className="mt-1 flex items-center justify-between gap-1 text-xs leading-tight select-none animate-in fade-in">
           <span
             className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-bold border shadow-2xs ${colorStyles.badge}`}
           >

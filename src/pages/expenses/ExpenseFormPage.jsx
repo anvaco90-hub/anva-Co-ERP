@@ -26,8 +26,8 @@ const initcap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase()
 const isExpenseAccount = (a) => a.is_active !== false && ['Expense', 'Asset'].includes(a.account_category ?? initcap(a.account_type))
 const blank = (v) => v == null || String(v).trim() === ''
 
-const input = 'w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-1 focus:ring-emerald-600/20 disabled:bg-slate-100 dark:disabled:bg-slate-900 disabled:text-slate-500'
-const label = 'block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1'
+const input = 'w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-1 focus:ring-emerald-600/20 disabled:bg-slate-100 dark:disabled:bg-slate-900 disabled:text-slate-500'
+const label = 'block text-sm font-bold text-slate-700 dark:text-slate-200 mb-1'
 
 function Section({ title, children }) {
   return (
@@ -61,12 +61,12 @@ function FileSlot({ id, title, keys, onAdd, onRemove, uploading, error }) {
       <input
         id={id} type="file" multiple accept={ACCEPT_ALL} disabled={uploading || keys.length >= MAX_FILES}
         onChange={(e) => { onAdd([...e.target.files]); e.target.value = '' }}
-        className="block w-full text-xs file:mr-2 file:rounded-lg file:border-0 file:bg-emerald-600 file:px-3 file:py-1.5 file:text-white file:cursor-pointer disabled:opacity-60"
+        className="block w-full text-sm file:mr-2 file:rounded-lg file:border-0 file:bg-emerald-600 file:px-3 file:py-1.5 file:text-white file:cursor-pointer disabled:opacity-60"
       />
       {keys.length > 0 && (
         <ul className="mt-2 space-y-1">
           {keys.map((k, i) => (
-            <li key={k} className="flex items-center gap-2 text-xs">
+            <li key={k} className="flex items-center gap-2 text-sm">
               <Paperclip className="h-3.5 w-3.5 text-slate-400 shrink-0" />
               <button type="button" onClick={() => openFile(k).catch(() => {})} className="truncate text-sky-700 dark:text-sky-300 hover:underline cursor-pointer">
                 ไฟล์ที่ {i + 1}
@@ -403,14 +403,14 @@ export default function ExpenseFormPage() {
         </Link>
         <div>
           <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">{title}</h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-sm text-slate-500 dark:text-slate-400">
             {po ? `อ้างอิงใบสั่งซื้อ ${po.po_no}` : 'เลขที่เอกสารออกอัตโนมัติเมื่อบันทึก'}
           </p>
         </div>
       </div>
 
       {(errorList.length > 0 || submitError || stopReason) && (
-        <div role="alert" className="rounded-2xl border border-rose-300 bg-rose-50 dark:border-rose-800 dark:bg-rose-950/40 p-4 text-xs text-rose-800 dark:text-rose-200">
+        <div role="alert" className="rounded-2xl border border-rose-300 bg-rose-50 dark:border-rose-800 dark:bg-rose-950/40 p-4 text-sm text-rose-800 dark:text-rose-200">
           {stopReason && <p className="font-bold">{stopReason}</p>}
           {submitError && <p><span className="font-bold">บันทึกไม่สำเร็จ: </span>{submitError}</p>}
           {errorList.length > 0 && (
@@ -420,7 +420,7 @@ export default function ExpenseFormPage() {
       )}
 
       {locked && (
-        <div className="rounded-2xl border border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30 p-3 text-xs text-amber-900 dark:text-amber-200">
+        <div className="rounded-2xl border border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30 p-3 text-sm text-amber-900 dark:text-amber-200">
           <p className="font-bold">ยอดผูกกับ PO แก้ที่ PO</p>
           <p>แก้ได้เฉพาะหมวดบัญชีต่อบรรทัด หัก ณ ที่จ่าย ไฟล์แนบ และหมายเหตุ · ค่าใช้จ่ายจาก PO ไม่สร้างสมุดรายวันซ้ำ (PO/GRN บันทึกต้นทุนแล้ว)</p>
           {poMismatch && (
@@ -447,7 +447,7 @@ export default function ExpenseFormPage() {
                 error={errors.vendor}
               />
             )}
-            <div className="mt-2 grid grid-cols-1 gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="mt-2 grid grid-cols-1 gap-1 text-xs text-slate-500 dark:text-slate-400">
               <span>เลขผู้เสียภาษี: <b className="font-mono text-slate-700 dark:text-slate-200">{vendor?.tax_id || po?.vendors?.tax_id || '-'}</b></span>
               <span>ที่อยู่: {vendor?.address || po?.vendors?.address || '-'}</span>
             </div>
@@ -495,7 +495,7 @@ export default function ExpenseFormPage() {
           <div className={label}>หมวดบัญชีต่อบรรทัด</div>
           <div className="space-y-2">
             {form.items.map((it, i) => (
-              <div key={i} className="grid grid-cols-1 sm:grid-cols-[2rem_1fr_minmax(0,22rem)] items-center gap-2 text-xs">
+              <div key={i} className="grid grid-cols-1 sm:grid-cols-[2rem_1fr_minmax(0,22rem)] items-center gap-2 text-sm">
                 <span className="text-slate-500 tabular-nums">{i + 1}</span>
                 <span className="truncate text-slate-700 dark:text-slate-200">{it.item_name || '-'}</span>
                 <SearchableSelect
@@ -523,10 +523,10 @@ export default function ExpenseFormPage() {
               <Field id="wht" title="หัก ณ ที่จ่าย (WHT)">
                 <select id="wht" value={String(form.whtRate)} onChange={(e) => setWhtRate(e.target.value)} className={input}>
                   <option value="0">ไม่หัก ณ ที่จ่าย</option>
-                  <option value="1">หัก 1% (ค่าขนส่ง)</option>
-                  <option value="2">หัก 2% (ค่าโฆษณา)</option>
-                  <option value="3">หัก 3% (ค่าบริการ / จ้างทำของ)</option>
-                  <option value="5">หัก 5% (ค่าเช่า)</option>
+                  <option value="1">หัก 1%</option>
+                  <option value="2">หัก 2%</option>
+                  <option value="3">หัก 3%</option>
+                  <option value="5">หัก 5%</option>
                 </select>
               </Field>
               {Number(form.whtRate) > 0 && (
@@ -552,7 +552,7 @@ export default function ExpenseFormPage() {
           </div>
 
           <div className="lg:col-span-5">
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-5 text-xs space-y-2.5">
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-5 text-sm space-y-2.5">
               <div className="flex items-center gap-1.5 pb-2 border-b border-slate-200 dark:border-slate-700 font-bold text-slate-700 dark:text-slate-200">
                 <DollarSign className="h-4 w-4 text-amber-600 dark:text-amber-400" /> สรุปยอด
               </div>
@@ -603,18 +603,18 @@ export default function ExpenseFormPage() {
             onAdd={(f) => addFiles('evidenceKeys', f)} onRemove={(k) => removeFile('evidenceKeys', k)}
           />
         </div>
-        {uploading && <p className="text-xs text-slate-500">กำลังอัปโหลด...</p>}
+        {uploading && <p className="text-sm text-slate-500">กำลังอัปโหลด...</p>}
       </Section>
 
       <div className="flex flex-wrap justify-end gap-2">
-        <Link to={backTo} className="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
+        <Link to={backTo} className="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
           ยกเลิก
         </Link>
         <button
           type="button"
           onClick={submit}
           disabled={saving || uploading || Boolean(stopReason) || poMismatch}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)]   px-4 py-2 text-xs font-semibold text-white dark:text-slate-950 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)]   px-4 py-2 text-sm font-semibold text-white dark:text-slate-950 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
         >
           <Save className="h-3.5 w-3.5" />
           {saving ? 'กำลังบันทึก...' : 'บันทึก'}

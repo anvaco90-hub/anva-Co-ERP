@@ -132,7 +132,7 @@ export default function PRDetail() {
     return (
       <div className="rounded-2xl border border-rose-200 bg-rose-50 p-8 text-center text-rose-800 space-y-3 font-sans">
         <p className="text-sm font-bold">{error}</p>
-        <Link to="/purchasing?tab=pr" className="inline-flex items-center gap-1 text-xs font-semibold underline">
+        <Link to="/purchasing?tab=pr" className="inline-flex items-center gap-1 text-sm font-semibold underline">
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>กลับไปหน้ารายการใบขอซื้อ (PR)</span>
         </Link>
@@ -144,7 +144,7 @@ export default function PRDetail() {
     return (
       <div className="flex h-64 flex-col items-center justify-center space-y-3">
         <div className="h-8 w-8 animate-spin rounded-full border-4 border-slate-200 dark:border-slate-700 border-t-emerald-600 dark:border-t-amber-400" />
-        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">กำลังโหลดรายละเอียดใบขอซื้อ...</p>
+        <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">กำลังโหลดรายละเอียดใบขอซื้อ...</p>
       </div>
     )
   }
@@ -168,7 +168,7 @@ export default function PRDetail() {
           <div className="flex flex-wrap items-center gap-2">
             <Link
               to="/purchasing?tab=pr"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition"
               title="กลับไปรายการใบขอซื้อ"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
@@ -176,7 +176,7 @@ export default function PRDetail() {
             </Link>
           </div>
 
-          <div className="flex items-center bg-slate-200/70 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-300/70 dark:border-slate-700 text-xs">
+          <div className="flex items-center bg-slate-200/70 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-300/70 dark:border-slate-700 text-sm">
             <button
               type="button"
               onClick={() => setViewStyle('portal')}
@@ -213,7 +213,7 @@ export default function PRDetail() {
 
               <div className="min-w-0 space-y-1.5">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap">
                     ใบขอซื้อ (PR)
                   </span>
                   <StatusBadge status={pr.status} />
@@ -221,7 +221,7 @@ export default function PRDetail() {
                     <Link
                       key={p.id}
                       to={`/purchasing/po/${p.id}`}
-                      className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-medium rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:underline whitespace-nowrap"
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 text-sm font-medium rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:underline whitespace-nowrap"
                     >
                       <ShoppingCart className="h-3 w-3" />
                       <span>PO: {p.po_no}</span>
@@ -238,7 +238,7 @@ export default function PRDetail() {
                   </span>
                 </div>
 
-                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                <p className="text-sm text-slate-500 dark:text-slate-400 truncate">
                   ใบขอซื้อพัสดุและอุปกรณ์โครงการวิศวกรรม · {items.length} รายการ ({thaiBahtText(totalEstimatedAmount)})
                 </p>
               </div>
@@ -249,7 +249,7 @@ export default function PRDetail() {
               {activePos.length > 0 && (
                 <Link
                   to={`/purchasing/po/${activePos[0].id}`}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 h-9 px-3.5 text-xs font-semibold transition shadow-2xs"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 h-9 px-3.5 text-sm font-semibold transition shadow-2xs"
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
                   <span>
@@ -262,7 +262,7 @@ export default function PRDetail() {
               {canEdit && pr.status !== 'cancelled' && (
                 <Link
                   to={`/purchasing/po/new?pr=${pr.id}`}
-                  className={`inline-flex items-center gap-1.5 rounded-lg h-9 px-3.5 text-xs font-semibold transition shadow-2xs ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg h-9 px-3.5 text-sm font-semibold transition shadow-2xs ${
                     activePos.length > 0
                       ? 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
                       : 'bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white'
@@ -276,7 +276,7 @@ export default function PRDetail() {
               <button
                 type="button"
                 onClick={() => setShowPrPdf(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 h-9 px-3.5 text-xs font-medium shadow-2xs transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 h-9 px-3.5 text-sm font-medium shadow-2xs transition cursor-pointer"
               >
                 <Printer className="h-3.5 w-3.5" />
                 <span>พิมพ์ใบขอซื้อ (PDF)</span>
@@ -285,7 +285,7 @@ export default function PRDetail() {
               {canEdit && pr.status !== 'cancelled' && (
                 <Link
                   to={`/purchasing/pr/${pr.id}/edit`}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 h-9 px-3 text-xs font-medium text-slate-700 dark:text-slate-200 transition shadow-2xs"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 h-9 px-3 text-sm font-medium text-slate-700 dark:text-slate-200 transition shadow-2xs"
                 >
                   <Edit3 className="h-3.5 w-3.5" />
                   <span>แก้ไข</span>
@@ -297,7 +297,7 @@ export default function PRDetail() {
                   <button
                     type="button"
                     onClick={() => setShowMoreMenu((prev) => !prev)}
-                    className={`inline-flex items-center justify-center rounded-lg border h-9 w-9 text-xs transition cursor-pointer shadow-2xs ${
+                    className={`inline-flex items-center justify-center rounded-lg border h-9 w-9 text-sm transition cursor-pointer shadow-2xs ${
                       showMoreMenu
                         ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
                         : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300'
@@ -308,7 +308,7 @@ export default function PRDetail() {
                   </button>
 
                   {showMoreMenu && (
-                    <div className="absolute right-0 mt-2 w-48 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 py-1.5 text-xs shadow-lg z-50 animate-in fade-in zoom-in-95">
+                    <div className="absolute right-0 mt-2 w-48 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 py-1.5 text-sm shadow-lg z-50 animate-in fade-in zoom-in-95">
                       <button
                         type="button"
                         onClick={() => {
@@ -341,7 +341,7 @@ export default function PRDetail() {
           </div>
 
           {/* ชั้นที่ 2: แถบข้อมูลสรุปอ้างอิงเต็มความกว้าง */}
-          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-600 dark:text-slate-400">
+          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-slate-600 dark:text-slate-400">
             <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
               <Calendar className="h-3.5 w-3.5 text-slate-400 shrink-0" />
               <span>วันที่ขอซื้อ: <strong className="text-slate-900 dark:text-white tabular-nums">{formatThaiDate(pr.request_date)}</strong></span>
@@ -433,52 +433,52 @@ export default function PRDetail() {
             {/* 3. Metadata 4-Grid Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 space-y-1">
-                <div className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                <div className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
                   <Building2 className="h-3.5 w-3.5 text-sky-500" />
                   <span>โครงการ / แผนก</span>
                 </div>
-                <div className="font-bold text-xs text-slate-900 dark:text-slate-100 line-clamp-2">
+                <div className="font-bold text-sm text-slate-900 dark:text-slate-100 line-clamp-2">
                   {projectName}
                 </div>
                 {pr.customer_name && (
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <div className="text-xs text-slate-500 dark:text-slate-400">
                     ลูกค้า: {pr.customer_name}
                   </div>
                 )}
               </div>
 
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 space-y-1">
-                <div className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                <div className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
                   <Calendar className="h-3.5 w-3.5 text-amber-500" />
                   <span>วันที่ขอซื้อ</span>
                 </div>
-                <div className="font-bold text-xs text-slate-900 dark:text-slate-100">
+                <div className="font-bold text-sm text-slate-900 dark:text-slate-100">
                   {formatThaiDate(pr.request_date)}
                 </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                <div className="text-xs text-slate-500 dark:text-slate-400">
                   เวลาบันทึก: {pr.created_at ? formatDateTimeParts(pr.created_at).dateStr : '-'}
                 </div>
               </div>
 
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 space-y-1">
-                <div className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                <div className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
                   <Store className="h-3.5 w-3.5 text-emerald-500" />
                   <span>ผู้ขาย / ร้านค้าแนะนำ</span>
                 </div>
-                <div className="font-bold text-xs text-slate-900 dark:text-slate-100 line-clamp-2">
+                <div className="font-bold text-sm text-slate-900 dark:text-slate-100 line-clamp-2">
                   {pr.suggested_vendor || 'ให้ฝ่ายจัดซื้อเปรียบเทียบราคา'}
                 </div>
               </div>
 
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 space-y-1">
-                <div className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                <div className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
                   <CheckCircle2 className="h-3.5 w-3.5 text-purple-500" />
                   <span>สถานะการขอซื้อ</span>
                 </div>
                 <div>
                   <StatusBadge status={pr.status} />
                 </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                <div className="text-xs text-slate-500 dark:text-slate-400">
                   {pr.status === 'ordered' ? 'ออกใบสั่งซื้อเรียบร้อยแล้ว' : 'รอการอนุมัติและออกใบสั่งซื้อ'}
                 </div>
               </div>
@@ -493,13 +493,13 @@ export default function PRDetail() {
                     รายการพัสดุและอุปกรณ์ที่ขอซื้อ ({items.length} รายการ)
                   </span>
                 </div>
-                <span className="text-xs text-slate-500 dark:text-slate-400">
+                <span className="text-sm text-slate-500 dark:text-slate-400">
                   ราคาประมาณการต่อหน่วย (ก่อนเจรจาต่อรอง)
                 </span>
               </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs divide-y divide-slate-100 dark:divide-slate-800">
+                <table className="w-full text-left text-sm divide-y divide-slate-100 dark:divide-slate-800">
                   <thead className="erp-thead">
                     <tr>
                       <th className="py-3 px-3.5 w-12 text-center">#</th>
@@ -539,7 +539,7 @@ export default function PRDetail() {
                   </tbody>
                   <tfoot className="bg-slate-50 dark:bg-slate-800/60 border-t-2 border-slate-200 dark:border-slate-700 font-bold">
                     <tr>
-                      <td colSpan={4} className="py-3 px-4 text-slate-600 dark:text-slate-300 text-xs italic">
+                      <td colSpan={4} className="py-3 px-4 text-slate-600 dark:text-slate-300 text-sm italic">
                         ({thaiBahtText(totalEstimatedAmount)})
                       </td>
                       <td className="py-3 px-3.5 text-right text-slate-700 dark:text-slate-300">
@@ -556,7 +556,7 @@ export default function PRDetail() {
 
             {/* 4. PO Linkage Card (ความเชื่อมโยงกับใบสั่งซื้อ) */}
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-3">
-              <h3 className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+              <h3 className="text-sm font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                 <ShoppingCart className="h-4 w-4 text-emerald-600" />
                 <span>ความเชื่อมโยงกับใบสั่งซื้อ (Purchase Order Linkage)</span>
               </h3>
@@ -573,21 +573,21 @@ export default function PRDetail() {
                           <span className="font-mono font-bold text-sm text-emerald-800 dark:text-emerald-300">
                             {p.po_no}
                           </span>
-                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                          <span className="text-xs text-slate-500 dark:text-slate-400">
                             ({formatThaiDate(p.order_date)})
                           </span>
                         </div>
-                        <div className="text-xs text-slate-600 dark:text-slate-300">
+                        <div className="text-sm text-slate-600 dark:text-slate-300">
                           ผู้ขาย: <strong>{p.custom_vendor_name || p.vendors?.vendor_name || 'ไม่ระบุ'}</strong>
                         </div>
-                        <div className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                        <div className="text-sm font-mono font-bold text-emerald-700 dark:text-emerald-400">
                           ยอดรวม: ฿{baht(p.total_amount)} บ.
                         </div>
                       </div>
 
                       <Link
                         to={`/purchasing/po/${p.id}`}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-semibold text-xs shadow-xs transition"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-semibold text-sm shadow-xs transition"
                       >
                         <span>เปิดดู PO</span>
                         <ExternalLink className="h-3.5 w-3.5" />
@@ -596,12 +596,12 @@ export default function PRDetail() {
                   ))}
                   {canEdit && pr.status !== 'cancelled' && (
                     <div className="pt-1 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-amber-300 dark:border-amber-800 bg-amber-50/40 dark:bg-amber-950/20 px-4 py-2.5">
-                      <span className="text-[11px] font-semibold text-amber-900 dark:text-amber-200">
+                      <span className="text-xs font-semibold text-amber-900 dark:text-amber-200">
                         แยกสั่งสินค้าที่เหลือจากร้านค้าอื่นได้ (1 ใบขอซื้อ PR ออกได้หลาย PO)
                       </span>
                       <Link
                         to={`/purchasing/po/new?pr=${pr.id}`}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs shadow-xs transition"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm shadow-xs transition"
                       >
                         <Plus className="h-3.5 w-3.5" />
                         <span>+ ออกใบสั่งซื้อ (PO อีกร้าน)</span>
@@ -612,17 +612,17 @@ export default function PRDetail() {
               ) : (
                 <div className="rounded-xl border border-dashed border-amber-300 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/20 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <div className="font-bold text-xs text-amber-900 dark:text-amber-200">
+                    <div className="font-bold text-sm text-amber-900 dark:text-amber-200">
                       ⏳ รายการนี้ยังไม่ได้สร้างใบสั่งซื้อ (PO)
                     </div>
-                    <div className="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5">
+                    <div className="text-xs text-amber-700 dark:text-amber-400 mt-0.5">
                       สามารถดึงรายการวัสดุทั้งหมดในใบขอซื้อนี้ไปสร้างใบสั่งซื้อได้อย่างรวดเร็ว
                     </div>
                   </div>
                   {canEdit && (
                     <Link
                       to={`/purchasing/po/new?pr=${pr.id}`}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--primary)]  hover:bg-[var(--primary-hover)] text-white dark:text-slate-950 font-semibold text-xs shadow-sm transition"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--primary)]  hover:bg-[var(--primary-hover)] text-white dark:text-slate-950 font-semibold text-sm shadow-sm transition"
                     >
                       <Plus className="h-4 w-4" />
                       <span> ออกใบสั่งซื้อ (PO) ทันที</span>
@@ -635,21 +635,21 @@ export default function PRDetail() {
             {/* 5. 3-Party Official Signatures */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-center space-y-3">
-                <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">ผู้ขอซื้อ (Requester)</div>
+                <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">ผู้ขอซื้อ (Requester)</div>
                 <div className="h-10 border-b border-dashed border-slate-300 dark:border-slate-700" />
-                <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">วิศวกรโครงการ / ผู้เบิก</div>
+                <div className="text-sm font-semibold text-slate-700 dark:text-slate-300">วิศวกรโครงการ / ผู้เบิก</div>
               </div>
 
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-center space-y-3">
-                <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">ผู้ตรวจสอบงบประมาณ (Reviewer)</div>
+                <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">ผู้ตรวจสอบงบประมาณ (Reviewer)</div>
                 <div className="h-10 border-b border-dashed border-slate-300 dark:border-slate-700" />
-                <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">ฝ่ายจัดซื้อ / บัญชีต้นทุน</div>
+                <div className="text-sm font-semibold text-slate-700 dark:text-slate-300">ฝ่ายจัดซื้อ / บัญชีต้นทุน</div>
               </div>
 
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-center space-y-3">
-                <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">ผู้อนุมัติ (Approver)</div>
+                <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">ผู้อนุมัติ (Approver)</div>
                 <div className="h-10 border-b border-dashed border-slate-300 dark:border-slate-700" />
-                <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">ผู้จัดการโครงการ / ผู้มีอำนาจลงนาม</div>
+                <div className="text-sm font-semibold text-slate-700 dark:text-slate-300">ผู้จัดการโครงการ / ผู้มีอำนาจลงนาม</div>
               </div>
             </div>
 
@@ -672,7 +672,7 @@ export default function PRDetail() {
                   <h2 className="text-lg font-black tracking-tight text-slate-900">
                     บริษัท อันวาแอนด์โค จำกัด (ANVA & CO., LTD.)
                   </h2>
-                  <p className="text-xs text-slate-600">
+                  <p className="text-sm text-slate-600">
                     ระบบบริหารคลังพัสดุและวิศวกรรมโซลาร์เซลล์มาตรฐานสากล
                   </p>
                 </div>
@@ -685,14 +685,14 @@ export default function PRDetail() {
                 <div className="font-mono text-sm font-bold text-sky-700">
                   {pr.pr_no}
                 </div>
-                <div className="text-xs text-slate-500 font-mono">
+                <div className="text-sm text-slate-500 font-mono">
                   วันที่: {formatThaiDate(pr.request_date)}
                 </div>
               </div>
             </div>
 
             {/* Paper Metadata Table */}
-            <div className="grid grid-cols-2 gap-4 text-xs bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <div className="grid grid-cols-2 gap-4 text-sm bg-slate-50 p-4 rounded-xl border border-slate-200">
               <div className="space-y-1.5">
                 <div>
                   <span className="font-bold text-slate-500">โครงการเป้าหมาย:</span>{' '}
@@ -732,7 +732,7 @@ export default function PRDetail() {
 
             {/* Paper Table */}
             <div className="border border-slate-300 rounded-lg overflow-hidden">
-              <table className="w-full text-xs text-left">
+              <table className="w-full text-sm text-left">
                 <thead className="bg-slate-100 border-b border-slate-300 font-bold uppercase">
                   <tr>
                     <th className="py-2 px-3 text-center w-12 border-r border-slate-300">#</th>
@@ -773,21 +773,21 @@ export default function PRDetail() {
             </div>
 
             {/* Paper Signatures */}
-            <div className="grid grid-cols-3 gap-6 pt-8 text-center text-xs">
+            <div className="grid grid-cols-3 gap-6 pt-8 text-center text-sm">
               <div className="space-y-4">
                 <div className="h-12 border-b border-slate-400" />
                 <div className="font-bold text-slate-800">ผู้ขอซื้อ</div>
-                <div className="text-[11px] text-slate-500">วันที่: ...../...../..........</div>
+                <div className="text-xs text-slate-500">วันที่: ...../...../..........</div>
               </div>
               <div className="space-y-4">
                 <div className="h-12 border-b border-slate-400" />
                 <div className="font-bold text-slate-800">ผู้ตรวจสอบงบประมาณ</div>
-                <div className="text-[11px] text-slate-500">วันที่: ...../...../..........</div>
+                <div className="text-xs text-slate-500">วันที่: ...../...../..........</div>
               </div>
               <div className="space-y-4">
                 <div className="h-12 border-b border-slate-400" />
                 <div className="font-bold text-slate-800">ผู้อนุมัติสั่งซื้อ</div>
-                <div className="text-[11px] text-slate-500">วันที่: ...../...../..........</div>
+                <div className="text-xs text-slate-500">วันที่: ...../...../..........</div>
               </div>
             </div>
           </div>

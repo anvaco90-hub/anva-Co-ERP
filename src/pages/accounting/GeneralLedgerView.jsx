@@ -93,17 +93,17 @@ export default function GeneralLedgerView() {
   const getCategoryBadge = (cat) => {
     switch (cat) {
       case 'Asset':
-        return <span className="bg-sky-100 text-sky-800 text-[10px] px-2 py-0.5 rounded-md font-bold">1 สินทรัพย์ (Asset)</span>
+        return <span className="bg-sky-100 text-sky-800 text-xs px-2 py-0.5 rounded-md font-bold">1 สินทรัพย์ (Asset)</span>
       case 'Liability':
-        return <span className="bg-rose-100 text-rose-800 text-[10px] px-2 py-0.5 rounded-md font-bold">2 หนี้สิน (Liability)</span>
+        return <span className="bg-rose-100 text-rose-800 text-xs px-2 py-0.5 rounded-md font-bold">2 หนี้สิน (Liability)</span>
       case 'Equity':
-        return <span className="bg-purple-100 text-purple-800 text-[10px] px-2 py-0.5 rounded-md font-bold">3 ส่วนของเจ้าของ (Equity)</span>
+        return <span className="bg-purple-100 text-purple-800 text-xs px-2 py-0.5 rounded-md font-bold">3 ส่วนของเจ้าของ (Equity)</span>
       case 'Revenue':
-        return <span className="bg-emerald-100 text-emerald-800 text-[10px] px-2 py-0.5 rounded-md font-bold">4 รายได้ (Revenue)</span>
+        return <span className="bg-emerald-100 text-emerald-800 text-xs px-2 py-0.5 rounded-md font-bold">4 รายได้ (Revenue)</span>
       case 'Expense':
-        return <span className="bg-amber-100 text-amber-800 text-[10px] px-2 py-0.5 rounded-md font-bold">5 ค่าใช้จ่าย (Expense)</span>
+        return <span className="bg-amber-100 text-amber-800 text-xs px-2 py-0.5 rounded-md font-bold">5 ค่าใช้จ่าย (Expense)</span>
       default:
-        return <span className="bg-steel-100 text-steel-700 text-[10px] px-2 py-0.5 rounded-md font-medium">{cat}</span>
+        return <span className="bg-steel-100 text-steel-700 text-xs px-2 py-0.5 rounded-md font-medium">{cat}</span>
     }
   }
 
@@ -114,7 +114,7 @@ export default function GeneralLedgerView() {
         <div className="flex gap-2">
           <button
             onClick={() => setSubTab('journals')}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${subTab === 'journals'
+            className={`px-3 py-1.5 text-sm font-semibold rounded-lg transition ${subTab === 'journals'
                 ? 'bg-[var(--primary)] text-white shadow-sm'
                 : 'bg-white text-steel-600 hover:bg-steel-100 border border-steel-200'
               }`}
@@ -123,7 +123,7 @@ export default function GeneralLedgerView() {
           </button>
           <button
             onClick={() => setSubTab('coa')}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${subTab === 'coa'
+            className={`px-3 py-1.5 text-sm font-semibold rounded-lg transition ${subTab === 'coa'
                 ? 'bg-[var(--primary)] text-white shadow-sm'
                 : 'bg-white text-steel-600 hover:bg-steel-100 border border-steel-200'
               }`}
@@ -134,7 +134,7 @@ export default function GeneralLedgerView() {
 
         {subTab === 'journals' && (
           <div className="flex items-center gap-2 min-w-[240px]">
-            <span className="text-xs text-steel-500 font-medium shrink-0">ประเภทเอกสาร:</span>
+            <span className="text-sm text-steel-500 font-medium shrink-0">ประเภทเอกสาร:</span>
             <SearchableSelect
               value={filterType}
               onChange={(val) => setFilterType(val)}
@@ -155,7 +155,7 @@ export default function GeneralLedgerView() {
       </div>
 
       {msg.text && (
-        <div className={`p-2.5 rounded-lg text-xs font-medium ${msg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'
+        <div className={`p-2.5 rounded-lg text-sm font-medium ${msg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'
           }`}>
           {msg.text}
         </div>
@@ -167,16 +167,16 @@ export default function GeneralLedgerView() {
         /* JOURNAL ENTRIES TABLE */
         <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
           <div className="p-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-            <span className="font-bold text-ink text-xs">
+            <span className="font-bold text-ink text-sm">
               สมุดรายวันทั่วไป (General Ledger Journal) - รวม {filteredEntries.length} รายการ
             </span>
-            <span className="text-[11px] text-steel-500">
+            <span className="text-xs text-steel-500">
               หลักความจริงชุดเดียว (Single Entry of Truth) เชื่อมโยงระบบจัดซื้อ ขาย และสโตร์
             </span>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="table-auto w-full text-left text-xs text-steel-600">
+            <table className="table-auto w-full text-left text-sm text-steel-600">
               <thead className="erp-thead">
                 <tr>
                   <th className="px-3 py-2.5 whitespace-nowrap">เลขที่ JV</th>
@@ -217,7 +217,7 @@ export default function GeneralLedgerView() {
                             </td>
                             <td className="px-3 py-2.5 font-mono whitespace-nowrap">{entry.entry_date}</td>
                             <td className="px-3 py-2.5 text-center whitespace-nowrap">
-                              <span className="whitespace-nowrap font-mono font-semibold text-slate-700 text-[10px]">
+                              <span className="whitespace-nowrap font-mono font-semibold text-slate-700 text-xs">
                                 {entry.reference_type}
                               </span>
                             </td>
@@ -235,11 +235,11 @@ export default function GeneralLedgerView() {
                             </td>
                             <td className="px-3 py-2.5 text-center whitespace-nowrap">
                               {entry.accounting_status === 'อนุมัติแล้ว' ? (
-                                <span className="inline-block whitespace-nowrap bg-emerald-100 text-emerald-800 text-[10px] px-2.5 py-0.5 rounded-md font-bold">
+                                <span className="inline-block whitespace-nowrap bg-emerald-100 text-emerald-800 text-xs px-2.5 py-0.5 rounded-md font-bold">
                                   บันทึกแล้ว
                                 </span>
                               ) : (
-                                <span className="inline-block whitespace-nowrap bg-amber-100 text-amber-800 text-[10px] px-2.5 py-0.5 rounded-md font-bold">
+                                <span className="inline-block whitespace-nowrap bg-amber-100 text-amber-800 text-xs px-2.5 py-0.5 rounded-md font-bold">
                                   รอดำเนินการ
                                 </span>
                               )}
@@ -251,7 +251,7 @@ export default function GeneralLedgerView() {
                                     e.stopPropagation()
                                     setExpandedId(isExpanded ? null : entry.id)
                                   }}
-                                  className="text-sky-700 hover:text-sky-900 font-medium text-[11px] underline whitespace-nowrap cursor-pointer"
+                                  className="text-sky-700 hover:text-sky-900 font-medium text-xs underline whitespace-nowrap cursor-pointer"
                                 >
                                   {isExpanded ? 'ซ่อน' : 'ผัง Dr/Cr'}
                                 </button>
@@ -263,7 +263,7 @@ export default function GeneralLedgerView() {
                                     }}
                                     disabled={actionLoading === entry.id || !isBalanced}
                                     title={isBalanced ? 'ผ่านรายการสมุดรายวัน' : 'เดบิตและเครดิตไม่สมดุล'}
-                                    className="px-2.5 py-0.5 bg-[var(--primary)] text-white rounded-lg text-[11px] font-semibold hover:bg-[var(--primary-hover)] disabled:opacity-40 whitespace-nowrap cursor-pointer"
+                                    className="px-2.5 py-0.5 bg-[var(--primary)] text-white rounded-lg text-xs font-semibold hover:bg-[var(--primary-hover)] disabled:opacity-40 whitespace-nowrap cursor-pointer"
                                   >
                                     {actionLoading === entry.id ? '...' : 'อนุมัติ'}
                                   </button>
@@ -277,13 +277,13 @@ export default function GeneralLedgerView() {
                             <tr className="bg-steel-50/80">
                               <td colSpan="9" className="px-6 py-3">
                                 <div className="p-3 bg-white rounded-lg border border-steel-200 space-y-2">
-                                  <div className="flex justify-between items-center text-xs border-b border-steel-100 pb-1.5 font-bold text-steel-700">
+                                  <div className="flex justify-between items-center text-sm border-b border-steel-100 pb-1.5 font-bold text-steel-700">
                                     <span>คู่บัญชี (Double-Entry Posting Details)</span>
                                     <span className={isBalanced ? 'text-emerald-700' : 'text-rose-700 font-bold'}>
                                       {isBalanced ? 'เดบิต = เครดิต สมดุลเรียบร้อย' : 'ยอดเดบิตและเครดิตไม่สมดุล'}
                                     </span>
                                   </div>
-                                  <table className="w-full text-left text-xs">
+                                  <table className="w-full text-left text-sm">
                                     <thead className="erp-thead">
                                       <tr>
                                         <th className="py-1">รหัสบัญชี</th>
@@ -302,7 +302,7 @@ export default function GeneralLedgerView() {
                                           <td className="py-1 text-steel-800 font-medium">
                                             {line.chart_of_accounts?.account_name_th}
                                           </td>
-                                          <td className="py-1 text-steel-500 text-[11px]">
+                                          <td className="py-1 text-steel-500 text-xs">
                                             {line.line_description}
                                           </td>
                                           <td className="py-1 text-right font-mono font-bold text-ink">
@@ -342,15 +342,15 @@ export default function GeneralLedgerView() {
         /* CHART OF ACCOUNTS TABLE */
         <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
           <div className="p-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-            <span className="font-bold text-ink text-xs">
+            <span className="font-bold text-ink text-sm">
               ผังบัญชีมาตรฐานสำหรับธุรกิจก่อสร้างและพัฒนาโครงการ (SME Thai Chart of Accounts)
             </span>
-            <span className="text-[11px] text-steel-500">
+            <span className="text-xs text-steel-500">
               33 บัญชีหลักจัดหมวดหมู่ตามมาตรฐานการรายงานทางการเงิน
             </span>
           </div>
           <div className="overflow-x-auto">
-            <table className="table-auto w-full text-left text-xs text-steel-600">
+            <table className="table-auto w-full text-left text-sm text-steel-600">
               <thead className="erp-thead">
                 <tr>
                   <th className="px-4 py-2.5 whitespace-nowrap">รหัสบัญชี</th>
@@ -374,7 +374,7 @@ export default function GeneralLedgerView() {
                       <td className="px-4 py-2.5 font-semibold text-ink">
                         {item.account_name_th}
                       </td>
-                      <td className="px-4 py-2.5 text-steel-500 font-mono text-[11px]">
+                      <td className="px-4 py-2.5 text-steel-500 font-mono text-xs">
                         {item.account_name_en || '-'}
                       </td>
                       <td className="px-4 py-2.5 text-center whitespace-nowrap">
@@ -382,9 +382,9 @@ export default function GeneralLedgerView() {
                       </td>
                       <td className="px-4 py-2.5 text-center whitespace-nowrap">
                         {item.is_system_default ? (
-                          <span className="text-emerald-700 text-[10px] font-bold whitespace-nowrap">ค่าเริ่มต้น</span>
+                          <span className="text-emerald-700 text-xs font-bold whitespace-nowrap">ค่าเริ่มต้น</span>
                         ) : (
-                          <span className="text-steel-400 text-[10px]">-</span>
+                          <span className="text-steel-400 text-xs">-</span>
                         )}
                       </td>
                     </tr>
@@ -407,7 +407,7 @@ export default function GeneralLedgerView() {
                   <h3 className="text-sm font-bold text-slate-900">
                     รายละเอียดใบสำคัญรายวัน: {selectedEntry.entry_no}
                   </h3>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-xs text-slate-500">
                     วันที่ {selectedEntry.entry_date} · ประเภท {selectedEntry.reference_type} · โครงการ {selectedEntry.projects?.project_code || 'ส่วนกลาง'}
                   </p>
                 </div>
@@ -419,13 +419,13 @@ export default function GeneralLedgerView() {
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              <div className="p-5 space-y-3 text-xs">
+              <div className="p-5 space-y-3 text-sm">
                 <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3">
-                  <span className="text-slate-400 block text-[11px]">คำอธิบายรายการ</span>
+                  <span className="text-slate-400 block text-xs">คำอธิบายรายการ</span>
                   <span className="font-medium text-slate-800">{selectedEntry.description || '-'}</span>
                 </div>
                 <div className="overflow-x-auto rounded-lg border border-slate-200">
-                  <table className="table-auto w-full text-left text-xs">
+                  <table className="table-auto w-full text-left text-sm">
                     <thead className="erp-thead">
                       <tr>
                         <th className="px-3 py-2 whitespace-nowrap">รหัสบัญชี</th>
@@ -443,7 +443,7 @@ export default function GeneralLedgerView() {
                           <td className="px-3 py-2 text-slate-800">
                             <div className="font-medium">{line.chart_of_accounts?.account_name_th}</div>
                             {line.line_description && (
-                              <div className="text-[11px] text-slate-400">{line.line_description}</div>
+                              <div className="text-xs text-slate-400">{line.line_description}</div>
                             )}
                           </td>
                           <td className="px-3 py-2 text-right font-sans tabular-nums font-bold text-slate-800 whitespace-nowrap">
@@ -472,7 +472,7 @@ export default function GeneralLedgerView() {
                 <button
                   type="button"
                   onClick={() => setSelectedEntry(null)}
-                  className="rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  className="rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
                 >
                   ปิดหน้าต่าง
                 </button>
@@ -496,7 +496,7 @@ export default function GeneralLedgerView() {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="p-5 space-y-3 text-xs">
+            <div className="p-5 space-y-3 text-sm">
               <div><span className="text-slate-400 block">รหัสบัญชี</span><span className="font-mono font-bold text-sky-800 text-sm">{selectedCoa.account_code}</span></div>
               <div><span className="text-slate-400 block">ชื่อบัญชี (ภาษาไทย)</span><span className="font-semibold text-slate-900">{selectedCoa.account_name_th}</span></div>
               <div><span className="text-slate-400 block">ชื่อบัญชี (English)</span><span className="font-mono text-slate-700">{selectedCoa.account_name_en || '-'}</span></div>
@@ -509,7 +509,7 @@ export default function GeneralLedgerView() {
               <button
                 type="button"
                 onClick={() => setSelectedCoa(null)}
-                className="rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                className="rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
               >
                 ปิดหน้าต่าง
               </button>

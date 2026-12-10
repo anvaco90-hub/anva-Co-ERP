@@ -7,12 +7,13 @@ import {
 import { normalizeName, normalizeTaxId } from './contactsUtils.js'
 import { isCancelledStatus } from './projectFinancials.js'
 import { buildSalesInvoicePayload } from './salesFlowUtils.js'
-import { canCreatePrFromQuotation } from './quotationStockCheck.js'
 import { inferQuotationTaxType } from './tax.js'
 import {
   buildBillingAmounts,
+  canBillQuotation,
   defaultVatPoint,
-  isQuotationBillingLocked,
+  billedInstallmentSeqs,
+  QT_NOT_BILLABLE,
   quotationBillingTotal,
   validateInstallmentPlan,
 } from './salesDocuments.js'
@@ -164,7 +165,7 @@ export async function createCashTaxReceipt({ header, items, receiveAccountCode, 
 }
 
 export async function createTaxReceipt(
-  { billingId, issueDate, receivedDate, receiveAccountCode, whtRate = 0, slipKeys = [], notes = null },
+  { billingId, issueDate, receivedDate, receiveAccountCode, whtRate = 0, slipKeys = [], notes = null, amount = null },
   client = defaultSupabase
 ) {
   return unwrap(
@@ -176,6 +177,8 @@ export async function createTaxReceipt(
       p_wht_rate: whtRate,
       p_slip_keys: slipKeys,
       p_notes: notes,
+      // 103 adds p_amount; omitted for a full receipt so the pre-103 function still matches
+      ...(amount == null ? {} : { p_amount: amount }),
     })
   )
 }
@@ -250,26 +253,28 @@ export async function fetchSalesDocs(
 /** Docs a new doc of docType can reference: BL -> approved QT, INV -> unpaid BL without INV, CN -> issued INV. */
 export async function fetchReferenceCandidates(docType, client = defaultSupabase) {
   if (docType === 'BL') {
-    // same rule as the QT page's billing shortcut (canCreatePrFromQuotation)
+    // same rule as the QT page's billing panel (canBillQuotation): any issued QT
     const rows = unwrap(
       await client
         .from('quotations')
         .select('*')
-        .or('status.in.(approved,partial),customer_po_no.not.is.null')
+        .not('status', 'in', `(${QT_NOT_BILLABLE.join(',')})`)
         .order('created_at', { ascending: false })
     ) || []
-    return rows.filter(canCreatePrFromQuotation)
+    return rows.filter(canBillQuotation)
   }
   if (docType === 'INV') {
     const bls = unwrap(
       await client.from('sales_invoices').select('*').eq('status', 'รอเก็บเงิน').order('created_at', { ascending: false })
     ) || []
     if (!bls.length) return []
+    // 103: a BL stays รอเก็บเงิน until fully paid, so partly-paid BLs can take another receipt
     const invs = unwrap(
-      await client.from('tax_receipts').select('billing_id, status').in('billing_id', bls.map((b) => b.id)).neq('status', 'ยกเลิก')
+      await client.from('tax_receipts').select('billing_id, status, total_amount').in('billing_id', bls.map((b) => b.id)).neq('status', 'ยกเลิก')
     ) || []
-    const paid = new Set(invs.map((r) => r.billing_id))
-    return bls.filter((b) => !paid.has(b.id))
+    const paidBy = new Map()
+    for (const r of invs) paidBy.set(r.billing_id, (paidBy.get(r.billing_id) || 0) + Number(r.total_amount ?? Infinity))
+    return bls.filter((b) => (paidBy.get(b.id) || 0) < (b.total_amount == null ? Infinity : Number(b.total_amount) - 0.005))
   }
   if (docType === 'CN') {
     return unwrap(
@@ -354,20 +359,40 @@ export async function fetchDocChain(docType, docId, client = defaultSupabase) {
 export async function saveInstallmentPlan(quotationId, { plan, rows = [], vatPoint }, client = defaultSupabase) {
   const { data: billings, error: billErr } = await client
     .from('sales_invoices')
-    .select('id, status')
+    .select('id, status, installment_seq, is_legacy')
     .eq('quotation_id', quotationId)
   if (billErr) throw billErr
-  if (isQuotationBillingLocked(billings || [])) throw new Error('มีใบวางบิลแล้ว แก้แผนงวดไม่ได้')
+  const billed = billedInstallmentSeqs(billings || [])
 
   const [quotation] = unwrap(await client.from('quotations').select('*').eq('id', quotationId)) || []
+
+  // billed installments are frozen: same plan, same VAT point, same billed rows; only unbilled rows change
+  if (billed.size) {
+    if (plan !== 'installments' || (quotation && quotation.payment_plan !== 'installments'))
+      throw new Error('มีใบวางบิลแล้ว เปลี่ยนเป็นชำระก้อนเดียวไม่ได้')
+    if (quotation && (quotation.vat_point || vatPoint) !== vatPoint) throw new Error('มีใบวางบิลแล้ว เปลี่ยนจุดออกใบกำกับภาษีไม่ได้')
+    const stored = unwrap(
+      await client.from('quotation_installments').select('seq, label, amount_type, amount_value').eq('quotation_id', quotationId)
+    ) || []
+    for (const seq of billed) {
+      const a = stored.find((r) => Number(r.seq) === seq)
+      const b = rows.find((r) => Number(r.seq) === seq)
+      if (a && (!b || a.amount_type !== b.amount_type || Number(a.amount_value) !== Number(b.amount_value) || (a.label || '') !== (b.label || '')))
+        throw new Error(`งวดที่ ${seq} วางบิลแล้ว แก้ไขหรือลบไม่ได้`)
+    }
+  }
+
   const check = validateInstallmentPlan({ plan, rows, total: quotation ? quotationBillingTotal(quotation) : 0 })
   if (!check.ok) throw new Error(check.errors.join(', '))
 
-  unwrap(await client.from('quotation_installments').delete().eq('quotation_id', quotationId))
-  if (plan === 'installments' && rows.length) {
+  // billed rows stay in place: sales_invoices.installment_id points at them
+  const del = client.from('quotation_installments').delete().eq('quotation_id', quotationId)
+  unwrap(await (billed.size ? del.not('seq', 'in', `(${[...billed].join(',')})`) : del))
+  const fresh = plan === 'installments' ? rows.filter((r) => !billed.has(Number(r.seq))) : []
+  if (fresh.length) {
     unwrap(
       await client.from('quotation_installments').insert(
-        rows.map((r) => ({
+        fresh.map((r) => ({
           quotation_id: quotationId,
           seq: r.seq,
           label: r.label,

@@ -131,7 +131,7 @@ export default function ProjectForm() {
         <div className="flex items-center gap-3">
           <Link
             to={id ? `/projects/${id}` : "/projects"}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>{id ? "กลับรายละเอียดโครงการ" : "กลับรายการโครงการ"}</span>
@@ -140,13 +140,13 @@ export default function ProjectForm() {
             <h1 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
               {id ? "แก้ไขโครงการ" : "สร้างโครงการใหม่"}
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
               จัดการข้อมูลพื้นฐาน สัญญา และงบประมาณควบคุมโครงการก่อสร้าง/วิศวกรรม
             </p>
           </div>
         </div>
         {id && updatedAt && (
-          <span className="text-xs text-slate-500 dark:text-slate-400">
+          <span className="text-sm text-slate-500 dark:text-slate-400">
             แก้ไขล่าสุด: {new Date(updatedAt).toLocaleString("th-TH")}
           </span>
         )}
@@ -160,18 +160,18 @@ export default function ProjectForm() {
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
               1. ข้อมูลพื้นฐานโครงการ (Basic Information)
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
               กำหนดรหัสโครงการ ชื่อโครงการ และผู้ว่าจ้าง/ลูกค้า
             </p>
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                 รหัสโครงการ *
               </label>
               <input
-                className={fieldErrorClass(errors.project_code, "input text-xs font-mono font-bold w-full")}
+                className={fieldErrorClass(errors.project_code, "input text-sm font-mono font-bold w-full")}
                 placeholder="เช่น PRJ-2026-001"
                 value={form.project_code}
                 onChange={set("project_code")}
@@ -180,11 +180,11 @@ export default function ProjectForm() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                 ชื่อโครงการ *
               </label>
               <input
-                className={fieldErrorClass(errors.project_name, "input text-xs w-full")}
+                className={fieldErrorClass(errors.project_name, "input text-sm w-full")}
                 placeholder="เช่น โครงการติดตั้งระบบโซลาร์เซลล์..."
                 value={form.project_name}
                 onChange={set("project_name")}
@@ -193,7 +193,7 @@ export default function ProjectForm() {
             </div>
 
             <div className="md:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                 ชื่อลูกค้า / ผู้ว่าจ้าง (Client / Customer)
               </label>
               <CustomerSelectField
@@ -211,18 +211,18 @@ export default function ProjectForm() {
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
               2. งบประมาณและสถานที่ปฏิบัติงาน (Budget & Site Location)
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
               งบประมาณควบคุมเบื้องต้น และสถานที่ตั้งโครงการ
             </p>
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                 งบประมาณควบคุมรวม (บาท)
               </label>
               <input
-                className="input text-xs font-mono font-bold tabular-nums w-full"
+                className="input text-sm font-mono font-bold tabular-nums w-full"
                 type="number"
                 min="0"
                 step="0.01"
@@ -230,18 +230,18 @@ export default function ProjectForm() {
                 onChange={set("budget_total")}
               />
               {form.budget_total > 0 && (
-                <span className="text-[11px] text-indigo-600 dark:text-indigo-400 font-semibold mt-1 block">
+                <span className="text-xs text-indigo-600 dark:text-indigo-400 font-semibold mt-1 block">
                   {getNumberUnitLabel(form.budget_total)}
                 </span>
               )}
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                 สถานะโครงการ
               </label>
               <select
-                className="input text-xs w-full"
+                className="input text-sm w-full"
                 value={form.status}
                 onChange={set("status")}
               >
@@ -254,11 +254,11 @@ export default function ProjectForm() {
             </div>
 
             <div className="md:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                 ที่อยู่หน้างาน / สถานที่ติดตั้ง (Site Address)
               </label>
               <textarea
-                className="input text-xs w-full leading-relaxed"
+                className="input text-sm w-full leading-relaxed"
                 rows={2}
                 placeholder="ระบุที่ตั้งหน้างาน สถานที่ติดตั้ง หรือพิกัด..."
                 value={form.site_address ?? ""}
@@ -274,18 +274,18 @@ export default function ProjectForm() {
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
               3. กำหนดการและระยะเวลา (Timeline Schedule)
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
               กำหนดวันเริ่มต้นและวันสิ้นสุดตามสัญญา
             </p>
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                 วันเริ่มงาน (Start Date)
               </label>
               <input
-                className="input text-xs w-full"
+                className="input text-sm w-full"
                 type="date"
                 value={form.start_date}
                 onChange={set("start_date")}
@@ -293,11 +293,11 @@ export default function ProjectForm() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                 วันสิ้นสุด (End Date)
               </label>
               <input
-                className="input text-xs w-full"
+                className="input text-sm w-full"
                 type="date"
                 value={form.end_date}
                 onChange={set("end_date")}
@@ -307,7 +307,7 @@ export default function ProjectForm() {
         </div>
 
         {error && (
-          <div className="rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 p-3.5 text-xs font-semibold text-rose-800 dark:text-rose-200 flex items-center gap-2">
+          <div className="rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 p-3.5 text-sm font-semibold text-rose-800 dark:text-rose-200 flex items-center gap-2">
             <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
             <span>{error}</span>
           </div>
@@ -317,13 +317,13 @@ export default function ProjectForm() {
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs flex items-center justify-between gap-3">
           <Link
             to={id ? `/projects/${id}` : "/projects"}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
           >
             ยกเลิก
           </Link>
           <button
             type="button"
-            className="btn-primary inline-flex items-center gap-1.5 px-5 py-2 text-xs font-semibold"
+            className="btn-primary inline-flex items-center gap-1.5 px-5 py-2 text-sm font-semibold"
             onClick={save}
             disabled={busy}
           >

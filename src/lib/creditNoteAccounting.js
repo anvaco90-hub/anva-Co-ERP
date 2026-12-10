@@ -110,8 +110,27 @@ export function calculateCreditNoteAmounts({
   let totalAmount = 0
   let processedItems = []
 
-  if (mode === 'goods') {
-    if (returnScope === 'all') {
+  if (mode === 'price') {
+    // ลดราคาต่อหน่วย: ลดหนี้ = จำนวนเดิม x (ราคาเดิม - ราคาใหม่), ราคาใหม่จำกัดอยู่ระหว่าง 0 กับราคาเดิม
+    let lineSum = 0
+    processedItems = (items || []).map((it) => {
+      const qty = Math.max(0, Number(it.quantity || 0))
+      const oldPrice = Math.max(0, Number(it.unit_price || 0))
+      const newPrice = Math.min(oldPrice, Math.max(0, Number(it.new_unit_price ?? oldPrice) || 0))
+      const lineTotal = round2(qty * (oldPrice - newPrice))
+      lineSum += lineTotal
+      return { ...it, new_unit_price: newPrice, return_amount: lineTotal }
+    })
+    subtotal = round2(lineSum)
+    vatAmount = invVatRate > 0 ? round2((subtotal * invVatRate) / 100) : 0
+  } else if (mode === 'vat') {
+    // แก้ภาษี: partialValue = VAT ที่ถูกต้อง; ลดหนี้เฉพาะ VAT ที่เรียกเก็บเกิน มูลค่าก่อน VAT ไม่เปลี่ยน
+    const correctVat = Math.max(0, Number(partialValue) || 0)
+    subtotal = 0
+    vatAmount = round2(Math.max(0, invVatAmount - correctVat))
+  } else if (mode === 'goods' || mode === 'qty') {
+    // qty (ลดจำนวน) = คำนวณเหมือนคืนรายการ แต่ไม่ใช่การรับของคืน
+    if (mode === 'goods' && returnScope === 'all') {
       subtotal = invSubtotal
       vatAmount = invVatAmount
       totalAmount = invTotal
@@ -314,10 +333,15 @@ export async function createCreditNote(
     ].filter(Boolean)
     if (missing.length) throw new Error(`ไม่พบผังบัญชี ${missing.join(', ')} สำหรับลงบัญชีใบลดหนี้`)
   }
+  // CN แก้ภาษี: ขา Dr มีแค่ภาษีขาย ถ้าไม่พบบัญชี JV จะไม่สมดุล
+  if (amounts.subtotal === 0 && amounts.vatAmount > 0 && !vatAccId) {
+    throw new Error(`ไม่พบผังบัญชีภาษีขาย ${codes.OUTPUT_VAT} สำหรับลงบัญชีใบลดหนี้แก้ภาษี`)
+  }
 
   const contactId = invoice.contact_id || invoice.customer_id || null
   const buildLines = (journalEntryId) => {
-    const lines = [
+    // CN แก้ภาษี: subtotal = 0 จึงไม่มีบรรทัดลดรายได้
+    const lines = amounts.subtotal > 0 ? [
       {
         journal_entry_id: journalEntryId,
         account_id: revenueAccId,
@@ -326,7 +350,7 @@ export async function createCreditNote(
         credit: 0,
         line_description: `ลดรายได้ตามใบลดหนี้ ${cnNo}`,
       },
-    ]
+    ] : []
     if (amounts.vatAmount > 0 && vatAccId) {
       lines.push({
         journal_entry_id: journalEntryId,

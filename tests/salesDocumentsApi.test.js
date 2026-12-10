@@ -36,6 +36,7 @@ function fakeClient(config = {}) {
         order: (...a) => (rec.ops.push(['order', ...a]), b),
         neq: (...a) => (rec.ops.push(['neq', ...a]), b),
         or: (...a) => (rec.ops.push(['or', ...a]), b),
+        not: (...a) => (rec.ops.push(['not', ...a]), b),
         gte: (...a) => (rec.ops.push(['gte', ...a]), b),
         lte: (...a) => (rec.ops.push(['lte', ...a]), b),
         ilike: (...a) => (rec.ops.push(['ilike', ...a]), b),
@@ -142,11 +143,52 @@ describe('createBillingForInstallment', () => {
 })
 
 describe('saveInstallmentPlan', () => {
-  it('throws when an active BL exists', async () => {
-    const c = fakeClient({ sales_invoices: { data: [{ status: 'รอเก็บเงิน' }], error: null } })
+  it('throws when an active BL exists and the plan switches to single', async () => {
+    const c = fakeClient({ sales_invoices: { data: [{ status: 'รอเก็บเงิน', installment_seq: 1 }], error: null } })
     await assert.rejects(
       saveInstallmentPlan('q1', { plan: 'single', rows: [], vatPoint: 'bl' }, c),
-      /มีใบวางบิลแล้ว แก้แผนงวดไม่ได้/
+      /มีใบวางบิลแล้ว/
+    )
+  })
+
+  const billedQt = (extra = {}) => ({
+    sales_invoices: { data: [{ status: 'รอเก็บเงิน', installment_seq: 1 }], error: null },
+    quotations: { data: [{ id: 'q1', after_discount: 1000, vat_rate: 0, tax_type: 'vat_exempt', payment_plan: 'installments', vat_point: 'bl' }], error: null },
+    quotation_installments: { data: [{ seq: 1, label: 'a', amount_type: 'percent', amount_value: 30 }], error: null },
+    ...extra,
+  })
+
+  it('billed installment: edits only unbilled rows, keeps billed row', async () => {
+    const c = fakeClient(billedQt())
+    await saveInstallmentPlan('q1', {
+      plan: 'installments', vatPoint: 'bl',
+      rows: [{ seq: 1, label: 'a', amount_type: 'percent', amount_value: 30 }, { seq: 2, label: 'b', amount_type: 'percent', amount_value: 70 }],
+    }, c)
+    const del = c.calls.find((x) => x.table === 'quotation_installments' && x.ops.some((o) => o[0] === 'delete'))
+    assert.deepEqual(del.ops.find((o) => o[0] === 'not'), ['not', 'seq', 'in', '(1)'])
+    const ins = c.calls.find((x) => x.table === 'quotation_installments' && x.inserted)
+    assert.deepEqual(ins.inserted.map((r) => r.seq), [2])
+  })
+
+  it('billed installment: rejects a change to the billed row', async () => {
+    const c = fakeClient(billedQt())
+    await assert.rejects(
+      saveInstallmentPlan('q1', {
+        plan: 'installments', vatPoint: 'bl',
+        rows: [{ seq: 1, label: 'a', amount_type: 'percent', amount_value: 40 }, { seq: 2, label: 'b', amount_type: 'percent', amount_value: 60 }],
+      }, c),
+      /งวดที่ 1/
+    )
+  })
+
+  it('billed installment: rejects a vat point change', async () => {
+    const c = fakeClient(billedQt())
+    await assert.rejects(
+      saveInstallmentPlan('q1', {
+        plan: 'installments', vatPoint: 'inv',
+        rows: [{ seq: 1, label: 'a', amount_type: 'percent', amount_value: 30 }, { seq: 2, label: 'b', amount_type: 'percent', amount_value: 70 }],
+      }, c),
+      /จุดออกใบกำกับ/
     )
   })
 
@@ -195,7 +237,9 @@ describe('rpc wrappers', () => {
     assert.deepEqual(c.calls[0].args, {
       p_billing_id: 'b1', p_issue_date: 'd1', p_received_date: 'd2',
       p_receive_account_code: '1110-02', p_wht_rate: 3, p_slip_keys: ['k'], p_notes: 'n',
-    })
+    }) // no p_amount: a full receipt matches the pre-103 function too
+    await createTaxReceipt({ billingId: 'b1', amount: 500 }, c)
+    assert.equal(c.calls[1].args.p_amount, 500)
   })
 })
 
@@ -363,13 +407,21 @@ describe('fetchReferenceCandidates', () => {
     const rows = await fetchReferenceCandidates('INV', c)
     assert.deepEqual(rows.map((r) => r.id), ['b1'])
   })
+  it('INV: partly-paid BL can take another receipt, fully-paid one cannot', async () => {
+    const c = fakeClient({
+      sales_invoices: { data: [{ id: 'p', status: 'รอเก็บเงิน', total_amount: 1070 }, { id: 'f', status: 'รอเก็บเงิน', total_amount: 100 }], error: null },
+      tax_receipts: { data: [{ billing_id: 'p', status: 'ออกแล้ว', total_amount: 535 }, { billing_id: 'f', status: 'ออกแล้ว', total_amount: 100 }], error: null },
+    })
+    const rows = await fetchReferenceCandidates('INV', c)
+    assert.deepEqual(rows.map((r) => r.id), ['p'])
+  })
   it('CN: issued INVs only', async () => {
     const c = fakeClient({ tax_receipts: { data: [{ id: 'r1', status: 'ออกแล้ว' }], error: null } })
     const rows = await fetchReferenceCandidates('CN', c)
     assert.deepEqual(rows.map((r) => r.id), ['r1'])
     assert.ok(c.calls[0].ops.some((o) => o[0] === 'eq' && o[1] === 'status' && o[2] === 'ออกแล้ว'))
   })
-  it('BL: QTs the QT page can bill (approved, partial, or with customer PO), not cancelled/expired', async () => {
+  it('BL: any issued QT (no customer approval needed), not draft/cancelled/rejected/expired', async () => {
     const c = fakeClient({ quotations: { data: [
       { id: 'q1', status: 'approved' },
       { id: 'q2', status: 'partial' },
@@ -379,7 +431,7 @@ describe('fetchReferenceCandidates', () => {
     ], error: null } })
     const rows = await fetchReferenceCandidates('BL', c)
     assert.deepEqual(rows.map((r) => r.id), ['q1', 'q2', 'q3'])
-    assert.ok(c.calls[0].ops.some((o) => o[0] === 'or' && /status\.in\.\(approved,partial\)/.test(o[1]) && /customer_po_no\.not\.is\.null/.test(o[1])))
+    assert.ok(c.calls[0].ops.some((o) => o[0] === 'not' && o[1] === 'status' && o[2] === 'in' && /draft/.test(o[3])))
   })
 })
 

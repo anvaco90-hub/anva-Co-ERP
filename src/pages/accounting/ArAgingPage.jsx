@@ -1,3 +1,4 @@
+import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import { useState, useEffect, useMemo } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
@@ -325,7 +326,7 @@ export default function ArAgingPage() {
               รายงานลูกหนี้ตามเอกสาร (Accounts Receivable Aging Report)
             </h1>
           </div>
-          <p className="text-xs text-steel-500 mt-1">
+          <p className="text-sm text-steel-500 mt-1">
             วิเคราะห์อายุหนี้คงค้างของลูกค้าเพื่อบริหารสภาพคล่องทางการเงินและเร่งรัดหนี้สิน
           </p>
         </div>
@@ -333,7 +334,7 @@ export default function ArAgingPage() {
         <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
           <Link
             to="/sales/billing/new"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[var(--primary)] text-white rounded-lg text-xs font-semibold hover:bg-[var(--primary-hover)] shadow-2xs transition whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[var(--primary)] text-white rounded-lg text-sm font-semibold hover:bg-[var(--primary-hover)] shadow-2xs transition whitespace-nowrap"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>ออกใบแจ้งหนี้ใหม่ (แยกรายการ)</span>
@@ -341,7 +342,7 @@ export default function ArAgingPage() {
           <button
             type="button"
             onClick={() => requireWrite(profile?.role, 'accounting') && setShowOpeningModal(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-slate-300 text-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-50 hover:border-slate-400 transition whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-slate-300 text-slate-700 rounded-lg text-sm font-semibold hover:bg-slate-50 hover:border-slate-400 transition whitespace-nowrap cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5 text-purple-600" />
             <span>ยอดยกมา (Opening Balance)</span>
@@ -349,7 +350,7 @@ export default function ArAgingPage() {
           <button
             type="button"
             onClick={handleExportCSV}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-emerald-300 text-emerald-700 rounded-lg text-xs font-semibold hover:bg-emerald-50 hover:border-emerald-400 transition whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-emerald-300 text-emerald-700 rounded-lg text-sm font-semibold hover:bg-emerald-50 hover:border-emerald-400 transition whitespace-nowrap cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
             <span>Export Excel</span>
@@ -359,41 +360,41 @@ export default function ArAgingPage() {
 
       {toastMsg.text && (
         <div
-          className={`p-3 rounded-lg text-xs font-semibold flex items-center justify-between animate-in fade-in ${
+          className={`p-3 rounded-lg text-sm font-semibold flex items-center justify-between animate-in fade-in ${
             toastMsg.type === 'success'
               ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
               : 'bg-rose-50 text-rose-800 border border-rose-200'
           }`}
         >
           <span>{toastMsg.text}</span>
-          <button onClick={() => setToastMsg({ text: '', type: '' })} className="text-xs"></button>
+          <button onClick={() => setToastMsg({ text: '', type: '' })} className="text-sm"></button>
         </div>
       )}
 
       {/* KPI Cards (Aging Buckets) */}
       <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
         <div className="p-3 bg-white rounded-xl border border-steel-200 shadow-sm">
-          <div className="text-[10px] text-steel-500 font-medium">ยอดลูกหนี้รวม (Total AR)</div>
+          <div className="text-xs text-steel-500 font-medium">ยอดลูกหนี้รวม (Total AR)</div>
           <div className="text-base font-bold text-ink font-sans tabular-nums mt-0.5">{formatBaht(totals.outstanding)}</div>
         </div>
         <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200 shadow-sm">
-          <div className="text-[10px] text-emerald-700 font-medium">ยังไม่ครบกำหนด (Current)</div>
+          <div className="text-xs text-emerald-700 font-medium">ยังไม่ครบกำหนด (Current)</div>
           <div className="text-base font-bold text-emerald-800 font-sans tabular-nums mt-0.5">{formatBaht(totals.current)}</div>
         </div>
         <div className="p-3 bg-sky-50 rounded-xl border border-sky-200 shadow-sm">
-          <div className="text-[10px] text-sky-700 font-medium">เกิน 1-30 วัน</div>
+          <div className="text-xs text-sky-700 font-medium">เกิน 1-30 วัน</div>
           <div className="text-base font-bold text-sky-800 font-sans tabular-nums mt-0.5">{formatBaht(totals.d1_30)}</div>
         </div>
         <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 shadow-sm">
-          <div className="text-[10px] text-amber-700 font-medium">เกิน 31-60 วัน</div>
+          <div className="text-xs text-amber-700 font-medium">เกิน 31-60 วัน</div>
           <div className="text-base font-bold text-amber-800 font-sans tabular-nums mt-0.5">{formatBaht(totals.d31_60)}</div>
         </div>
         <div className="p-3 bg-orange-50 rounded-xl border border-orange-200 shadow-sm">
-          <div className="text-[10px] text-orange-700 font-medium">เกิน 61-90 วัน</div>
+          <div className="text-xs text-orange-700 font-medium">เกิน 61-90 วัน</div>
           <div className="text-base font-bold text-orange-800 font-sans tabular-nums mt-0.5">{formatBaht(totals.d61_90)}</div>
         </div>
         <div className="p-3 bg-rose-50 rounded-xl border border-rose-200 shadow-sm">
-          <div className="text-[10px] text-rose-700 font-medium">มากกว่า 90 วัน</div>
+          <div className="text-xs text-rose-700 font-medium">มากกว่า 90 วัน</div>
           <div className="text-base font-bold text-rose-800 font-sans tabular-nums mt-0.5">{formatBaht(totals.over90)}</div>
         </div>
       </div>
@@ -402,7 +403,7 @@ export default function ArAgingPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3 rounded-xl border border-steel-200 shadow-sm">
         <div className="flex flex-wrap items-center gap-3">
           {/* As of Date */}
-          <div className="flex items-center gap-1.5 text-xs">
+          <div className="flex items-center gap-1.5 text-sm">
             <span className="font-bold text-steel-700 flex items-center gap-1">
               <Calendar className="h-3.5 w-3.5 text-steel-500" /> ณ วันที่:
             </span>
@@ -410,17 +411,17 @@ export default function ArAgingPage() {
               type="date"
               value={asOfDate}
               onChange={(e) => setAsOfDate(e.target.value)}
-              className="px-2.5 py-1.5 border border-steel-200 rounded-lg text-xs font-medium text-ink focus:ring-1 focus:ring-sky-500"
+              className="px-2.5 py-1.5 border border-steel-200 rounded-lg text-sm font-medium text-ink focus:ring-1 focus:ring-sky-500"
             />
           </div>
 
           {/* Aging Method */}
-          <div className="flex items-center gap-1.5 text-xs">
+          <div className="flex items-center gap-1.5 text-sm">
             <span className="font-bold text-steel-700">วิเคราะห์อายุ:</span>
             <select
               value={agingMethod}
               onChange={(e) => setAgingMethod(e.target.value)}
-              className="px-2.5 py-1.5 border border-steel-200 rounded-lg text-xs font-semibold text-ink bg-white"
+              className="px-2.5 py-1.5 border border-steel-200 rounded-lg text-sm font-semibold text-ink bg-white"
             >
               <option value="due_date">ตามวันที่ครบกำหนด (Due Date)</option>
               <option value="doc_date">ตามวันที่เอกสาร (Document Date)</option>
@@ -428,7 +429,7 @@ export default function ArAgingPage() {
           </div>
 
           {/* Customer Selection */}
-          <div className="flex items-center gap-1.5 text-xs min-w-[240px]">
+          <div className="flex items-center gap-1.5 text-sm min-w-[240px]">
             <span className="font-bold text-steel-700 shrink-0">ลูกค้า:</span>
             <SearchableSelect
               value={selectedCustomerId}
@@ -447,7 +448,7 @@ export default function ArAgingPage() {
           </div>
 
           {/* Checkbox */}
-          <label className="flex items-center gap-1.5 text-xs cursor-pointer text-steel-700 font-medium">
+          <label className="flex items-center gap-1.5 text-sm cursor-pointer text-steel-700 font-medium">
             <input
               type="checkbox"
               checked={showInvoicesOnly}
@@ -466,7 +467,7 @@ export default function ArAgingPage() {
             placeholder="ค้นหาเลขที่, ลูกค้า..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-8 pr-3 py-1.5 text-xs border border-steel-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500"
+            className="w-full pl-8 pr-3 py-1.5 text-sm border border-steel-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500"
           />
         </div>
       </div>
@@ -480,13 +481,13 @@ export default function ArAgingPage() {
 
       {/* Invoice History / View Mode + Credit Note (CN) Status Filter */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 shadow-2xs">
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">มุมมองประวัติใบแจ้งหนี้:</span>
           <div className="inline-flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => setInvoiceViewMode('outstanding')}
-              className={`px-3 py-1 rounded-full text-xs font-medium border transition cursor-pointer whitespace-nowrap ${
+              className={`px-3 py-1 rounded-full text-sm font-medium border transition cursor-pointer whitespace-nowrap ${
                 invoiceViewMode === 'outstanding'
                   ? 'bg-[var(--primary)] text-white border-[var(--primary)] font-semibold'
                   : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:border-sky-400 hover:text-sky-700'
@@ -497,7 +498,7 @@ export default function ArAgingPage() {
             <button
               type="button"
               onClick={() => setInvoiceViewMode('paid')}
-              className={`px-3 py-1 rounded-full text-xs font-medium border transition cursor-pointer whitespace-nowrap ${
+              className={`px-3 py-1 rounded-full text-sm font-medium border transition cursor-pointer whitespace-nowrap ${
                 invoiceViewMode === 'paid'
                   ? 'bg-[var(--primary)] text-white border-[var(--primary)] font-semibold'
                   : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:border-emerald-400 hover:text-emerald-700'
@@ -508,7 +509,7 @@ export default function ArAgingPage() {
             <button
               type="button"
               onClick={() => setInvoiceViewMode('all')}
-              className={`px-3 py-1 rounded-full text-xs font-medium border transition cursor-pointer whitespace-nowrap ${
+              className={`px-3 py-1 rounded-full text-sm font-medium border transition cursor-pointer whitespace-nowrap ${
                 invoiceViewMode === 'all'
                   ? 'bg-[var(--primary)] dark:bg-slate-100 text-white dark:text-slate-900 border-[var(--primary)] dark:border-slate-100 font-semibold'
                   : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:border-slate-400 hover:bg-slate-50'
@@ -519,7 +520,7 @@ export default function ArAgingPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
             <Receipt className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
             <span>แยกสถานะใบลดหนี้ (CN):</span>
@@ -528,7 +529,7 @@ export default function ArAgingPage() {
             <button
               type="button"
               onClick={() => setCnFilter('all')}
-              className={`px-3 py-1 rounded-full text-xs font-medium border transition cursor-pointer whitespace-nowrap ${
+              className={`px-3 py-1 rounded-full text-sm font-medium border transition cursor-pointer whitespace-nowrap ${
                 cnFilter === 'all'
                   ? 'bg-[var(--primary)] dark:bg-slate-100 text-white dark:text-slate-900 border-[var(--primary)] dark:border-slate-100 font-semibold'
                   : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:border-slate-400 hover:bg-slate-50'
@@ -539,7 +540,7 @@ export default function ArAgingPage() {
             <button
               type="button"
               onClick={() => setCnFilter('no_cn')}
-              className={`px-3 py-1 rounded-full text-xs font-medium border transition cursor-pointer whitespace-nowrap ${
+              className={`px-3 py-1 rounded-full text-sm font-medium border transition cursor-pointer whitespace-nowrap ${
                 cnFilter === 'no_cn'
                   ? 'bg-[var(--primary)] text-white border-[var(--primary)] font-semibold'
                   : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:border-emerald-400 hover:text-emerald-700'
@@ -550,7 +551,7 @@ export default function ArAgingPage() {
             <button
               type="button"
               onClick={() => setCnFilter('with_cn')}
-              className={`px-3 py-1 rounded-full text-xs font-medium border transition cursor-pointer whitespace-nowrap ${
+              className={`px-3 py-1 rounded-full text-sm font-medium border transition cursor-pointer whitespace-nowrap ${
                 cnFilter === 'with_cn'
                   ? 'bg-rose-600 text-white border-rose-700 font-semibold'
                   : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:border-rose-400 hover:text-rose-700'
@@ -565,7 +566,7 @@ export default function ArAgingPage() {
       {/* AR Aging Table */}
       <div className="rounded-xl border border-steel-200 bg-white shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="table-auto w-full text-left text-xs text-steel-600">
+          <table className="table-auto w-full text-left text-sm text-steel-600">
             <thead className="erp-thead">
               <tr>
                 <th className="px-3.5 py-2.5 whitespace-nowrap">เลขที่เอกสาร</th>
@@ -639,17 +640,17 @@ export default function ArAgingPage() {
                         <Link
                           to={`/projects/${row.project_id}`}
                           onClick={(e) => e.stopPropagation()}
-                          className="text-[11px] text-sky-700 hover:text-sky-900 hover:underline font-semibold inline-flex items-center gap-1"
+                          className="text-xs text-sky-700 hover:text-sky-900 hover:underline font-semibold inline-flex items-center gap-1"
                           title={`โครงการ [${row.project_code}] ${row.project_name || ''}`}
                         >
                           <Building2 className="h-3 w-3 text-sky-500 shrink-0" />
                           <span>[{row.project_code}]{row.project_name ? ` ${row.project_name}` : ''}</span>
                         </Link>
                       ) : (
-                        <span className="text-[10px] text-steel-400">{row.project_code}</span>
+                        <span className="text-xs text-steel-400">{row.project_code}</span>
                       )}
                       {row.items && row.items.length > 0 && (
-                        <p className="text-[11px] text-slate-500 truncate max-w-[240px] mt-0.5" title={row.items.map((it) => `${it.item_name} (${it.quantity} ${it.unit || ''})`).join(', ')}>
+                        <p className="text-xs text-slate-500 truncate max-w-[240px] mt-0.5" title={row.items.map((it) => `${it.item_name} (${it.quantity} ${it.unit || ''})`).join(', ')}>
                           รายการ: {row.items[0].item_name}
                           {row.items.length > 1 ? ` (+${row.items.length - 1} รายการ)` : ''}
                         </p>
@@ -699,7 +700,7 @@ export default function ArAgingPage() {
                               setTargetCnReceipt(row.activeInv)
                               setShowCreditNoteModal(true)
                             }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg border border-rose-200 transition cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-sm font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg border border-rose-200 transition cursor-pointer"
                             title={`ออกใบลดหนี้จากใบกำกับภาษี ${row.activeInv.receipt_no}`}
                           >
                             <Receipt className="w-3.5 h-3.5" />
@@ -714,7 +715,7 @@ export default function ArAgingPage() {
             </tbody>
             {/* Grand Total Footer */}
             {agingRows.length > 0 && (
-              <tfoot className="bg-steel-100/75 font-bold text-xs border-t-2 border-steel-300">
+              <tfoot className="bg-steel-100/75 font-bold text-sm border-t-2 border-steel-300">
                 <tr>
                   <td colSpan="5" className="px-3.5 py-2.5 text-right text-steel-700 whitespace-nowrap">
                     ยอดรวมลูกหนี้ทุกช่วงอายุ (Grand Total):
@@ -887,7 +888,7 @@ function ArOpeningBalanceModal({ isOpen, onClose, onSuccess, customers = [] }) {
               <h3 className="font-bold text-ink text-base">
                 บันทึกยอดยกมาลูกหนี้เริ่มต้น (Opening AR Balance)
               </h3>
-              <p className="text-xs text-steel-500">
+              <p className="text-sm text-steel-500">
                 นำเข้าหนี้ค้างรับก่อนเริ่มใช้ระบบ ERP เพื่อวิเคราะห์อายุหนี้ได้อย่างต่อเนื่อง
               </p>
             </div>
@@ -896,12 +897,12 @@ function ArOpeningBalanceModal({ isOpen, onClose, onSuccess, customers = [] }) {
         </div>
 
         {error && (
-          <div className="mt-3 p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+          <div className="mt-3 p-3 rounded-lg bg-rose-50 border border-rose-200 text-sm text-rose-700 font-medium">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-3.5 text-xs">
+        <form onSubmit={handleSubmit} className="mt-4 space-y-3.5 text-sm">
           <div>
             <label className="font-bold text-steel-700 block mb-1">เลือกลูกค้า (Customer) *</label>
             <SearchableSelect
@@ -966,15 +967,7 @@ function ArOpeningBalanceModal({ isOpen, onClose, onSuccess, customers = [] }) {
             </div>
           </div>
 
-          <div>
-            <label className="font-bold text-steel-700 block mb-1">หมายเหตุ / คำอธิบาย</label>
-            <input
-              type="text"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className="w-full px-3 py-2 border border-steel-300 rounded-lg text-ink focus:ring-1 focus:ring-sky-500"
-            />
-          </div>
+          <CollapsibleDetailField value={notes} onChange={setNotes} addLabel="เพิ่มหมายเหตุ / คำอธิบาย" editLabel="หมายเหตุ / คำอธิบาย" />
 
           <div className="flex justify-end gap-2 pt-3 border-t border-steel-200">
             <button
@@ -1087,7 +1080,7 @@ function ArCreateInvoiceModal({ isOpen, onClose, onSuccess, customers = [], proj
               <h3 className="font-bold text-ink text-base">
                 ออกใบแจ้งหนี้ขายใหม่ (New Sales Invoice)
               </h3>
-              <p className="text-xs text-steel-500">
+              <p className="text-sm text-steel-500">
                 สร้างใบแจ้งหนี้จริงในระบบ พร้อมเชื่อมรายงานลูกหนี้ AR และคำนวณอายุหนี้อัตโนมัติ
               </p>
             </div>
@@ -1098,12 +1091,12 @@ function ArCreateInvoiceModal({ isOpen, onClose, onSuccess, customers = [], proj
         </div>
 
         {error && (
-          <div className="mt-3 p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+          <div className="mt-3 p-3 rounded-lg bg-rose-50 border border-rose-200 text-sm text-rose-700 font-medium">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-3.5 text-xs">
+        <form onSubmit={handleSubmit} className="mt-4 space-y-3.5 text-sm">
           <div>
             <label className="font-bold text-steel-700 block mb-1">เลือกลูกค้า (Customer) *</label>
             <SearchableSelect
@@ -1195,14 +1188,14 @@ function ArCreateInvoiceModal({ isOpen, onClose, onSuccess, customers = [], proj
               >
                 <option value="exclude">ภาษี 7% (แยกนอก)</option>
                 <option value="include">ภาษี 7% (รวมใน)</option>
-                <option value="none">ไม่มีภาษี (0%)</option>
+                <option value="none">ไม่มีภาษี</option>
               </select>
             </div>
           </div>
 
           {/* Tax summary breakdown */}
           {numSubtotal > 0 && (
-            <div className="p-3 bg-steel-50 rounded-lg border border-steel-200 text-xs space-y-1">
+            <div className="p-3 bg-steel-50 rounded-lg border border-steel-200 text-sm space-y-1">
               <div className="flex justify-between text-steel-600">
                 <span>มูลค่าก่อน VAT:</span>
                 <span className="font-sans tabular-nums">{formatBaht(finalSubtotal)}</span>
@@ -1218,15 +1211,7 @@ function ArCreateInvoiceModal({ isOpen, onClose, onSuccess, customers = [], proj
             </div>
           )}
 
-          <div>
-            <label className="font-bold text-steel-700 block mb-1">หมายเหตุ / คำอธิบาย</label>
-            <input
-              type="text"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className="w-full px-3 py-2 border border-steel-300 rounded-lg text-ink focus:ring-1 focus:ring-sky-500"
-            />
-          </div>
+          <CollapsibleDetailField value={notes} onChange={setNotes} addLabel="เพิ่มหมายเหตุ / คำอธิบาย" editLabel="หมายเหตุ / คำอธิบาย" />
 
           <div className="flex justify-end gap-2 pt-3 border-t border-steel-200">
             <button
@@ -1265,18 +1250,18 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-bold text-white font-mono">{row.invoice_no}</h3>
-                <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+                <span className={`px-2 py-0.5 rounded text-xs font-bold ${
                   isOverdue ? 'bg-rose-500/30 text-rose-300 border border-rose-400/40' : 'bg-emerald-500/30 text-emerald-300 border border-emerald-400/40'
                 }`}>
                   {isOverdue ? `เกินกำหนด ${row.diffDays} วัน` : 'ปกติ (ยังไม่ถึงกำหนด)'}
                 </span>
                 {row.is_opening_balance && (
-                  <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-purple-500/30 text-purple-300 border border-purple-400/40">
+                  <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-purple-500/30 text-purple-300 border border-purple-400/40">
                     ยอดยกมา
                   </span>
                 )}
               </div>
-              <p className="text-xs text-steel-300">
+              <p className="text-sm text-steel-300">
                 รายละเอียดลูกหนี้การค้า (Accounts Receivable Aging Detail)
               </p>
             </div>
@@ -1290,16 +1275,16 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 overflow-y-auto space-y-5 text-xs text-steel-700 dark:text-slate-300">
+        <div className="p-6 overflow-y-auto space-y-5 text-sm text-steel-700 dark:text-slate-300">
           {/* Customer & Project Info Card */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-steel-50/80 dark:bg-slate-800/50 p-4 rounded-xl border border-steel-200 dark:border-slate-700">
             <div>
-              <p className="text-[11px] font-bold text-steel-500 dark:text-slate-400">ลูกค้า / ผู้ว่าจ้าง</p>
+              <p className="text-xs font-bold text-steel-500 dark:text-slate-400">ลูกค้า / ผู้ว่าจ้าง</p>
               <p className="text-sm font-bold text-steel-900 dark:text-white mt-0.5">{row.customer_name}</p>
-              <p className="text-[11px] text-steel-500 font-mono mt-0.5">เลขประจำตัวผู้เสียภาษี: {row.customer_tax_id}</p>
+              <p className="text-xs text-steel-500 font-mono mt-0.5">เลขประจำตัวผู้เสียภาษี: {row.customer_tax_id}</p>
             </div>
             <div>
-              <p className="text-[11px] font-bold text-steel-500 dark:text-slate-400">โครงการ / งานสัญญา</p>
+              <p className="text-xs font-bold text-steel-500 dark:text-slate-400">โครงการ / งานสัญญา</p>
               {row.project_id ? (
                 <Link
                   to={`/projects/${row.project_id}`}
@@ -1314,33 +1299,33 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
               )}
             </div>
             <div>
-              <p className="text-[11px] font-bold text-steel-500 dark:text-slate-400">วันที่ออกเอกสาร (Issue Date)</p>
+              <p className="text-xs font-bold text-steel-500 dark:text-slate-400">วันที่ออกเอกสาร (Issue Date)</p>
               <p className="text-sm font-mono font-bold text-steel-900 dark:text-white mt-0.5">{formatThaiDate(row.issue_date, false)}</p>
-              <p className="text-[11px] text-steel-500 mt-0.5">ประเภท: {row.is_opening_balance ? 'ยอดยกมาต้นงวด' : 'ใบแจ้งหนี้ขายจริง'}</p>
+              <p className="text-xs text-steel-500 mt-0.5">ประเภท: {row.is_opening_balance ? 'ยอดยกมาต้นงวด' : 'ใบแจ้งหนี้ขายจริง'}</p>
             </div>
             <div>
-              <p className="text-[11px] font-bold text-steel-500 dark:text-slate-400">วันครบกำหนดชำระ (Due Date)</p>
+              <p className="text-xs font-bold text-steel-500 dark:text-slate-400">วันครบกำหนดชำระ (Due Date)</p>
               <p className="text-sm font-mono text-steel-900 dark:text-white mt-0.5">{row.due_date || '-'}</p>
-              <p className="text-[11px] text-steel-500 mt-0.5">ช่วงอายุ: {row.bucket}</p>
+              <p className="text-xs text-steel-500 mt-0.5">ช่วงอายุ: {row.bucket}</p>
             </div>
           </div>
 
           {/* Receivable Summary Cards */}
           <div className="grid grid-cols-3 gap-3">
             <div className="p-3 rounded-xl bg-steel-100/70 dark:bg-slate-800 text-center">
-              <span className="text-[11px] text-steel-500 dark:text-slate-400 block font-bold">ยอดหนี้ทั้งสิ้น</span>
+              <span className="text-xs text-steel-500 dark:text-slate-400 block font-bold">ยอดหนี้ทั้งสิ้น</span>
               <span className="text-sm font-mono font-bold text-steel-900 dark:text-white tabular-nums">
                 {formatBaht(row.total_amount || row.outstanding)}
               </span>
             </div>
             <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-center border border-emerald-200 dark:border-emerald-800">
-              <span className="text-[11px] text-emerald-700 dark:text-emerald-400 block font-bold">รับชำระแล้ว</span>
+              <span className="text-xs text-emerald-700 dark:text-emerald-400 block font-bold">รับชำระแล้ว</span>
               <span className="text-sm font-mono font-bold text-emerald-800 dark:text-emerald-300 tabular-nums">
                 {formatBaht(row.paid_amount || 0)}
               </span>
             </div>
             <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-center border border-rose-200 dark:border-rose-800">
-              <span className="text-[11px] text-rose-700 dark:text-rose-400 block font-bold">ยอดค้างรับสุทธิ</span>
+              <span className="text-xs text-rose-700 dark:text-rose-400 block font-bold">ยอดค้างรับสุทธิ</span>
               <span className="text-base font-mono font-bold text-rose-800 dark:text-rose-300 tabular-nums">
                 {formatBaht(row.outstanding)}
               </span>
@@ -1349,26 +1334,26 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
 
           {/* Aging Distribution */}
           <div>
-            <h4 className="text-xs font-bold text-steel-900 dark:text-white mb-2">การกระจายตามช่วงอายุหนี้ (Aging Distribution)</h4>
-            <div className="grid grid-cols-5 gap-2 text-center text-xs">
+            <h4 className="text-sm font-bold text-steel-900 dark:text-white mb-2">การกระจายตามช่วงอายุหนี้ (Aging Distribution)</h4>
+            <div className="grid grid-cols-5 gap-2 text-center text-sm">
               <div className={`p-2 rounded-lg border ${row.current > 0 ? 'bg-emerald-50 border-emerald-300 dark:bg-emerald-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
-                <span className="text-[10px] text-steel-500 block font-bold">ยังไม่ถึงกำหนด</span>
+                <span className="text-xs text-steel-500 block font-bold">ยังไม่ถึงกำหนด</span>
                 <span className="font-sans tabular-nums font-bold text-emerald-800 dark:text-emerald-400">{row.current > 0 ? formatBaht(row.current) : '-'}</span>
               </div>
               <div className={`p-2 rounded-lg border ${row.d1_30 > 0 ? 'bg-sky-50 border-sky-300 dark:bg-sky-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
-                <span className="text-[10px] text-steel-500 block font-bold">1-30 วัน</span>
+                <span className="text-xs text-steel-500 block font-bold">1-30 วัน</span>
                 <span className="font-sans tabular-nums font-bold text-sky-800 dark:text-sky-400">{row.d1_30 > 0 ? formatBaht(row.d1_30) : '-'}</span>
               </div>
               <div className={`p-2 rounded-lg border ${row.d31_60 > 0 ? 'bg-amber-50 border-amber-300 dark:bg-amber-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
-                <span className="text-[10px] text-steel-500 block font-bold">31-60 วัน</span>
+                <span className="text-xs text-steel-500 block font-bold">31-60 วัน</span>
                 <span className="font-sans tabular-nums font-bold text-amber-800 dark:text-amber-400">{row.d31_60 > 0 ? formatBaht(row.d31_60) : '-'}</span>
               </div>
               <div className={`p-2 rounded-lg border ${row.d61_90 > 0 ? 'bg-orange-50 border-orange-300 dark:bg-orange-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
-                <span className="text-[10px] text-steel-500 block font-bold">61-90 วัน</span>
+                <span className="text-xs text-steel-500 block font-bold">61-90 วัน</span>
                 <span className="font-sans tabular-nums font-bold text-orange-800 dark:text-orange-400">{row.d61_90 > 0 ? formatBaht(row.d61_90) : '-'}</span>
               </div>
               <div className={`p-2 rounded-lg border ${row.over90 > 0 ? 'bg-rose-50 border-rose-300 dark:bg-rose-950/40' : 'bg-steel-50 border-steel-200 dark:bg-slate-800'}`}>
-                <span className="text-[10px] text-steel-500 block font-bold">&gt; 90 วัน</span>
+                <span className="text-xs text-steel-500 block font-bold">&gt; 90 วัน</span>
                 <span className="font-sans tabular-nums font-bold text-rose-800 dark:text-rose-400">{row.over90 > 0 ? formatBaht(row.over90) : '-'}</span>
               </div>
             </div>
@@ -1378,21 +1363,21 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
           {row.hasCn && (
             <div className="p-4 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50/70 dark:bg-rose-950/30 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-xs font-bold text-rose-800 dark:text-rose-300 flex items-center gap-1.5">
+                <h4 className="text-sm font-bold text-rose-800 dark:text-rose-300 flex items-center gap-1.5">
                   <Receipt className="w-3.5 h-3.5" />
                   <span>รายละเอียดใบลดหนี้ (Credit Note)</span>
                 </h4>
-                <span className="rounded-md bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-200 px-2.5 py-0.5 text-[11px] font-bold">
+                <span className="rounded-md bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-200 px-2.5 py-0.5 text-xs font-bold">
                   {row.cnNo || 'CN-RECORDED'}
                 </span>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-sm">
                 <div>
-                  <span className="text-slate-500 dark:text-slate-400 block text-[11px]">วันที่ออกใบลดหนี้</span>
+                  <span className="text-slate-500 dark:text-slate-400 block text-xs">วันที่ออกใบลดหนี้</span>
                   <strong className="text-slate-900 dark:text-white">{row.cnIssueDate ? formatThaiDate(row.cnIssueDate, false) : '-'}</strong>
                 </div>
                 <div>
-                  <span className="text-slate-500 dark:text-slate-400 block text-[11px]">วิธีรับ / คืนเงิน</span>
+                  <span className="text-slate-500 dark:text-slate-400 block text-xs">วิธีรับ / คืนเงิน</span>
                   <strong className="text-slate-900 dark:text-white">
                     {row.cnRefundMethod === 'cash'
                       ? 'คืนเงินสด'
@@ -1402,14 +1387,14 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
                   </strong>
                 </div>
                 <div>
-                  <span className="text-slate-500 dark:text-slate-400 block text-[11px]">ยอดลดหนี้รวม</span>
+                  <span className="text-slate-500 dark:text-slate-400 block text-xs">ยอดลดหนี้รวม</span>
                   <strong className="font-sans tabular-nums text-rose-700 dark:text-rose-300">
                     {row.cnAmount > 0 ? formatBaht(row.cnAmount) : '-'}
                   </strong>
                 </div>
               </div>
               {row.cnReason && (
-                <p className="text-xs text-slate-700 dark:text-slate-300 pt-1 border-t border-rose-200/70 dark:border-rose-800/60">
+                <p className="text-sm text-slate-700 dark:text-slate-300 pt-1 border-t border-rose-200/70 dark:border-rose-800/60">
                   เหตุผล: <strong>{row.cnReason}</strong>
                 </p>
               )}
@@ -1419,11 +1404,11 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
           {/* Sold Items List */}
           {row.items && row.items.length > 0 && (
             <div>
-              <h4 className="text-xs font-bold text-steel-900 dark:text-white mb-2">
+              <h4 className="text-sm font-bold text-steel-900 dark:text-white mb-2">
                 รายการสินค้า / บริการที่ขาย ({row.items.length} รายการ)
               </h4>
               <div className="rounded-xl border border-steel-200 dark:border-slate-700 overflow-hidden">
-                <table className="w-full text-left text-xs">
+                <table className="w-full text-left text-sm">
                   <thead className="erp-thead">
                     <tr>
                       <th className="px-3 py-2 w-10 text-center">#</th>
@@ -1463,7 +1448,7 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
           <div className="flex flex-wrap items-center gap-2">
             <Link
               to={`/sales/billing/${row.id}`}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-sky-700 bg-white border border-sky-300 hover:bg-sky-50 rounded-lg shadow-2xs transition"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold text-sky-700 bg-white border border-sky-300 hover:bg-sky-50 rounded-lg shadow-2xs transition"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               <span>เปิดหน้าเอกสารเต็ม</span>
@@ -1472,7 +1457,7 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
               <button
                 type="button"
                 onClick={onOpenCreditNote}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-rose-700 hover:bg-rose-800 rounded-lg shadow transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold text-white bg-rose-700 hover:bg-rose-800 rounded-lg shadow transition cursor-pointer"
               >
                 <Receipt className="w-3.5 h-3.5" />
                 <span>ออกใบลดหนี้ (Credit Note)</span>
@@ -1482,7 +1467,7 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-semibold text-steel-700 bg-white border border-steel-300 rounded-lg hover:bg-steel-100 shadow-sm transition"
+            className="px-4 py-2 text-sm font-semibold text-steel-700 bg-white border border-steel-300 rounded-lg hover:bg-steel-100 shadow-sm transition"
           >
             ปิดหน้าต่าง
           </button>

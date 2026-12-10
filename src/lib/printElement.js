@@ -131,6 +131,17 @@ export function printElement(elementOrId, title = 'พิมพ์เอกส�
         .no-print {
           display: none !important;
         }
+        /* a dialog panel printed as is: unclip scroll areas, hide controls, no dark header fills */
+        #print-root, #print-root * {
+          max-height: none !important;
+          overflow: visible !important;
+        }
+        #print-root button {
+          display: none !important;
+        }
+        #print-root [class*="bg-slate-9"], #print-root [class*="bg-slate-8"], #print-root [class*="bg-black"] {
+          background: #ffffff !important;
+        }
       </style>
     </head>
     <body class="bg-white text-black p-4">

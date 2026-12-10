@@ -1,0 +1,326 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Plus, Trash2, Fuel, Pencil } from 'lucide-react'
+import { supabase } from '../../lib/supabase'
+import { toast } from '../../lib/toast'
+import { confirmDialog } from '../../lib/confirmDialog'
+import { baht } from '../../lib/projects'
+import { localToday } from '../../lib/dates'
+import { requireWrite, errorMessage } from '../../lib/permissions'
+import { useAuth } from '../../context/AuthContext'
+import { FLEET_DIVISIONS, inMonthRange, plateByMonth, sumBy } from '../../lib/fleetCard'
+import Button from '../../components/common/Button'
+import Modal from '../../components/common/Modal'
+import CurrencyInput from '../../components/CurrencyInput'
+import SearchableProjectSelect from '../../components/SearchableProjectSelect'
+import { PAY_ACCOUNTS, fleetEntries, fleetPrefix } from '../../lib/moduleJournal'
+import { postedKeys, postModuleJvs, unpostModuleJvs } from '../../lib/moduleJournalApi'
+import { formatThaiDate } from '../../lib/accounting'
+
+const inputCls = 'erp-field'
+const thisMonth = () => localToday().slice(0, 7)
+const thaiMonth = (m) => {
+  const [y, mm] = m.split('-').map(Number)
+  return new Date(y, mm - 1, 1).toLocaleDateString('th-TH', { month: 'short', year: '2-digit' })
+}
+
+export default function FleetCardPage() {
+  const { profile } = useAuth()
+  const [rows, setRows] = useState([])
+  const [plates, setPlates] = useState([])
+  const [projects, setProjects] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [fromMonth, setFromMonth] = useState(thisMonth)
+  const [toMonth, setToMonth] = useState(thisMonth)
+  const [editing, setEditing] = useState(null)
+  const [posted, setPosted] = useState(new Set())
+  const [payCode, setPayCode] = useState(PAY_ACCOUNTS[0][0])
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    const [f, v, p] = await Promise.all([
+      supabase.from('fleet_card_expenses').select('*, projects(project_code, project_name)').order('transaction_date', { ascending: false }),
+      supabase.from('fleet_vehicles').select('id, plate').order('plate'),
+      supabase.from('projects').select('id, project_code, project_name').order('project_name'),
+    ])
+    if (f.error) toast(`โหลดรายการฟีดการ์ดไม่สำเร็จ: ${f.error.message}`, 'error')
+    if (v.error) toast(`โหลดทะเบียนรถไม่สำเร็จ (รัน migration 106 แล้วหรือยัง): ${v.error.message}`, 'error')
+    setRows(f.data || [])
+    setPosted(await postedKeys('FLEET:'))
+    setPlates((v.data || []).map((x) => x.plate))
+    setProjects(p.data || [])
+    setLoading(false)
+  }, [])
+  useEffect(() => { load() }, [load])
+
+  const inRange = useMemo(() => inMonthRange(rows, fromMonth, toMonth), [rows, fromMonth, toMonth])
+  const byDivision = useMemo(() => sumBy(inRange, 'division'), [inRange])
+  const grid = useMemo(() => plateByMonth(rows, fromMonth, toMonth), [rows, fromMonth, toMonth])
+  const total = byDivision.reduce((s, d) => s + d.amount, 0)
+
+  const oneMonth = fromMonth === toMonth ? toMonth : ''
+  const monthPosted = oneMonth && [...posted].some((k) => k.startsWith(fleetPrefix(oneMonth)))
+  const postMonth = async () => {
+    if (!requireWrite(profile?.role, 'accounting')) return
+    const entries = fleetEntries(rows.filter((r) => String(r.transaction_date).startsWith(oneMonth)), oneMonth, payCode)
+    if (await postModuleJvs(fleetPrefix(oneMonth), entries, `ค่าน้ำมันเดือน ${oneMonth}`)) load()
+  }
+  const unpostMonth = async () => {
+    if (!requireWrite(profile?.role, 'accounting')) return
+    if (await unpostModuleJvs(fleetPrefix(oneMonth), `ค่าน้ำมันเดือน ${oneMonth}`)) load()
+  }
+
+  const setYear = () => {
+    const y = localToday().slice(0, 4)
+    setFromMonth(`${y}-01`)
+    setToMonth(`${y}-12`)
+  }
+
+  const openNew = () => {
+    if (!requireWrite(profile?.role, 'accounting')) return
+    setEditing({ transaction_date: localToday(), station_name: '', division: 'โยธา', project_id: '', site_name: '', amount: '', slip_no: '', driver_name: '', paid_date: '', vehicle_plate: plates[0] || '' })
+  }
+  const remove = async (r) => {
+    if (!requireWrite(profile?.role, 'accounting')) return
+    if (!(await confirmDialog(`ลบรายการเติมน้ำมัน ${r.vehicle_plate} ${baht(r.amount)} บาท?`, { danger: true, confirmLabel: 'ลบ' }))) return
+    const { error } = await supabase.from('fleet_card_expenses').delete().eq('id', r.id)
+    if (error) return toast(errorMessage(error), 'error')
+    load()
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">ฟีดการ์ด (ค่าน้ำมัน)</h1>
+          <p className="text-sm text-slate-500">บันทึกการเติมน้ำมัน สรุปรายทะเบียนรถและรายฝ่าย</p>
+        </div>
+        <Button icon={<Plus className="h-4 w-4" />} onClick={openNew}>บันทึกเติมน้ำมัน</Button>
+      </div>
+
+      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-sm">
+        <label>
+          <span className="erp-label">ตั้งแต่เดือน</span>
+          <input type="month" className={inputCls} value={fromMonth} onChange={(e) => setFromMonth(e.target.value)} />
+        </label>
+        <label>
+          <span className="erp-label">ถึงเดือน</span>
+          <input type="month" className={inputCls} value={toMonth} onChange={(e) => setToMonth(e.target.value)} />
+        </label>
+        <Button variant="secondary" onClick={() => { setFromMonth(thisMonth()); setToMonth(thisMonth()) }}>เดือนนี้</Button>
+        <Button variant="secondary" onClick={setYear}>ทั้งปี</Button>
+        {oneMonth ? (
+          <div className="ml-auto flex flex-wrap items-end gap-2">
+            <label>
+              <span className="erp-label">จ่ายจากบัญชี</span>
+              <select className={inputCls} value={payCode} onChange={(e) => setPayCode(e.target.value)}>
+                {PAY_ACCOUNTS.map(([c, l]) => <option key={c} value={c}>{l}</option>)}
+              </select>
+            </label>
+            <Button onClick={postMonth}>{monthPosted ? 'ลงบัญชีใหม่' : 'ลงบัญชี'}เดือน {oneMonth}</Button>
+            {monthPosted && <Button variant="secondary" onClick={unpostMonth}>ยกเลิกการลงบัญชี</Button>}
+          </div>
+        ) : (
+          <span className="ml-auto text-slate-500">เลือกเดือนเดียวเพื่อลงบัญชี</span>
+        )}
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+          <div className="text-sm text-slate-500">รวมทั้งหมด</div>
+          <div className="text-lg font-bold tabular-nums text-slate-900 dark:text-white">{baht(total)}</div>
+        </div>
+        {FLEET_DIVISIONS.map((d) => (
+          <div key={d} className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+            <div className="text-sm text-slate-500">ฝ่าย{d}</div>
+            <div className="text-lg font-bold tabular-nums text-slate-900 dark:text-white">{baht(byDivision.find((x) => x.key === d)?.amount || 0)}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
+        <table className="w-full text-left text-sm">
+          <thead className="erp-thead">
+            <tr>
+              <th className="py-3 px-4 whitespace-nowrap">ทะเบียนรถ</th>
+              {grid.months.map((m) => <th key={m} className="py-3 px-4 text-right whitespace-nowrap">{thaiMonth(m)}</th>)}
+              <th className="py-3 px-4 text-right whitespace-nowrap">รวม</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            {grid.rows.length === 0 ? (
+              <tr><td colSpan={grid.months.length + 2} className="erp-empty">ไม่มีข้อมูลในช่วงที่เลือก</td></tr>
+            ) : (
+              grid.rows.map((g) => (
+                <tr key={g.key} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                  <td className="py-3 px-4 font-semibold">{g.key}</td>
+                  {grid.months.map((m) => <td key={m} className="py-3 px-4 text-right tabular-nums">{g.byMonth[m] ? baht(g.byMonth[m]) : '-'}</td>)}
+                  <td className="py-3 px-4 text-right tabular-nums font-semibold">{baht(g.total)}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
+        <table className="w-full text-left text-sm">
+          <thead className="erp-thead">
+            <tr>
+              <th className="py-3 px-4 whitespace-nowrap">วันที่เติม</th>
+              <th className="py-3 px-4 whitespace-nowrap">ทะเบียนรถ</th>
+              <th className="py-3 px-4">ปั๊ม</th>
+              <th className="py-3 px-4">ฝ่าย</th>
+              <th className="py-3 px-4">หน้างาน</th>
+              <th className="py-3 px-4 whitespace-nowrap">เลขที่ใบกำกับ</th>
+              <th className="py-3 px-4">ผู้เบิก</th>
+              <th className="py-3 px-4 whitespace-nowrap">วันที่ชำระ</th>
+              <th className="py-3 px-4 text-right">ยอด</th>
+              <th className="py-3 px-4 text-right">จัดการ</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            {loading ? (
+              <tr><td colSpan={10} className="erp-empty">กำลังโหลดข้อมูล...</td></tr>
+            ) : inRange.length === 0 ? (
+              <tr><td colSpan={10} className="erp-empty">ไม่มีรายการในช่วงที่เลือก</td></tr>
+            ) : (
+              inRange.map((r) => (
+                <tr key={r.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                  <td className="py-3 px-4 whitespace-nowrap">{formatThaiDate(r.transaction_date)}</td>
+                  <td className="py-3 px-4 font-semibold whitespace-nowrap">{r.vehicle_plate}</td>
+                  <td className="py-3 px-4">{r.station_name || '-'}</td>
+                  <td className="py-3 px-4">{r.division || '-'}</td>
+                  <td className="py-3 px-4">{[r.site_name, r.projects?.project_name].filter(Boolean).join(' · ') || '-'}</td>
+                  <td className="py-3 px-4">{r.slip_no || '-'}{r.vat_claim && <span className="ml-1 text-sm font-semibold text-emerald-600">VAT</span>}</td>
+                  <td className="py-3 px-4">{r.driver_name || '-'}</td>
+                  <td className="py-3 px-4 whitespace-nowrap">{r.paid_date || <span className="text-amber-600">ยังไม่ชำระ</span>}</td>
+                  <td className="py-3 px-4 text-right tabular-nums font-semibold">{baht(r.amount)}</td>
+                  <td className="py-3 px-4 text-right whitespace-nowrap">
+                    <Button size="sm" variant="ghost" onClick={() => setEditing({ ...r, project_id: r.project_id || '', paid_date: r.paid_date || '', slip_no: r.slip_no || '', site_name: r.site_name || '' })}><Pencil className="h-4 w-4" /></Button>
+                    <Button size="sm" variant="ghost" onClick={() => remove(r)}><Trash2 className="h-4 w-4" /></Button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {editing && (
+        <FleetEntryModal
+          draft={editing}
+          plates={plates}
+          projects={projects}
+          canWrite={() => requireWrite(profile?.role, 'accounting')}
+          onClose={() => setEditing(null)}
+          onSaved={() => { setEditing(null); load() }}
+        />
+      )}
+    </div>
+  )
+}
+
+function FleetEntryModal({ draft, plates, projects, canWrite, onClose, onSaved }) {
+  const [f, setF] = useState(draft)
+  const [newPlate, setNewPlate] = useState('')
+  const [errors, setErrors] = useState([])
+  const [saving, setSaving] = useState(false)
+  const set = (patch) => setF((x) => ({ ...x, ...patch }))
+
+  const save = async () => {
+    if (!canWrite()) return
+    const plate = (newPlate.trim() || f.vehicle_plate || '').trim()
+    const errs = []
+    if (!f.transaction_date) errs.push('กรุณาระบุวันที่เติมน้ำมัน')
+    if (!plate) errs.push('กรุณาเลือกหรือเพิ่มป้ายทะเบียน')
+    if (!f.driver_name?.trim()) errs.push('กรุณาระบุผู้เบิก')
+    if (!(Number(f.amount) > 0)) errs.push('ยอดค่าน้ำมันต้องมากกว่า 0')
+    if (f.vat_claim && !f.slip_no?.trim()) errs.push('ขอคืนภาษีซื้อต้องมีเลขที่ใบกำกับ')
+    setErrors(errs)
+    if (errs.length) return
+    setSaving(true)
+    try {
+      if (newPlate.trim() && !plates.includes(plate)) {
+        const v = await supabase.from('fleet_vehicles').insert({ plate })
+        if (v.error) throw v.error
+      }
+      const row = {
+        transaction_date: f.transaction_date,
+        vehicle_plate: plate,
+        station_name: f.station_name?.trim() || null,
+        division: f.division || null,
+        project_id: f.project_id || null,
+        site_name: f.site_name?.trim() || null,
+        amount: Number(f.amount),
+        slip_no: f.slip_no?.trim() || null,
+        driver_name: f.driver_name.trim(),
+        paid_date: f.paid_date || null,
+        // only sent once touched, so saving still works before migration 115
+        ...('vat_claim' in f ? { vat_claim: Boolean(f.vat_claim) } : {}),
+      }
+      const res = f.id
+        ? await supabase.from('fleet_card_expenses').update(row).eq('id', f.id)
+        : await supabase.from('fleet_card_expenses').insert(row)
+      if (res.error) throw res.error
+      toast('บันทึกรายการฟีดการ์ดแล้ว', 'success')
+      onSaved()
+    } catch (err) {
+      setErrors([err?.code === '23505' ? 'เลขที่ใบกำกับนี้มีอยู่แล้ว' : errorMessage(err)])
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const field = (label, node, span = '') => (
+    <label className={span}>
+      <span className="erp-label">{label}</span>
+      {node}
+    </label>
+  )
+
+  return (
+    <Modal onClose={onClose} size="md" label="บันทึกเติมน้ำมัน">
+      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 px-5 py-4">
+        <Fuel className="h-5 w-5 text-[var(--primary)]" />
+        <h3 className="text-base font-bold text-slate-900 dark:text-white">{f.id ? 'แก้ไขรายการฟีดการ์ด' : 'บันทึกเติมน้ำมัน'}</h3>
+      </div>
+      <div className="grid grid-cols-1 gap-3 p-5 text-sm sm:grid-cols-2">
+        {field('วันที่เติมน้ำมัน *', <input type="date" className={inputCls} value={f.transaction_date} onChange={(e) => set({ transaction_date: e.target.value })} />)}
+        {field('ชื่อปั๊มน้ำมัน', <input className={inputCls} value={f.station_name || ''} onChange={(e) => set({ station_name: e.target.value })} />)}
+        {field(
+          'ป้ายทะเบียนรถ *',
+          <div className="flex gap-2">
+            <select className={inputCls} value={f.vehicle_plate} disabled={Boolean(newPlate.trim())} onChange={(e) => set({ vehicle_plate: e.target.value })}>
+              <option value="">-- เลือก --</option>
+              {[...new Set([...plates, draft.vehicle_plate].filter(Boolean))].map((p) => <option key={p}>{p}</option>)}
+            </select>
+            <input className={inputCls} placeholder="หรือเพิ่มทะเบียนใหม่" value={newPlate} onChange={(e) => setNewPlate(e.target.value)} />
+          </div>,
+          'sm:col-span-2'
+        )}
+        {field(
+          'ฝ่าย',
+          <select className={inputCls} value={f.division || ''} onChange={(e) => set({ division: e.target.value })}>
+            <option value="">-- ไม่ระบุ --</option>
+            {FLEET_DIVISIONS.map((d) => <option key={d}>{d}</option>)}
+          </select>
+        )}
+        {field('ยอดค่าน้ำมัน *', <CurrencyInput className="!h-10 !py-2 !text-sm" value={f.amount} showScaleHelper={false} onChange={(v) => set({ amount: v })} />)}
+        {field('ชื่องาน / หน้างาน (พิมพ์ได้)', <input className={inputCls} value={f.site_name} placeholder="เช่น หน้างานบ้านคุณ ก, ไปซื้อของ" onChange={(e) => set({ site_name: e.target.value })} />)}
+        {field('ผูกกับโครงการ (ถ้ามี)', <SearchableProjectSelect projects={projects} value={f.project_id} onChange={(v) => set({ project_id: v })} />)}
+        {field('เลขที่ใบกำกับ', <input className={inputCls} value={f.slip_no} onChange={(e) => set({ slip_no: e.target.value })} />)}
+        <label className="flex items-center gap-2 sm:col-span-2">
+          <input type="checkbox" checked={Boolean(f.vat_claim)} onChange={(e) => set({ vat_claim: e.target.checked })} />
+          ยอดนี้รวม VAT 7% และขอคืนภาษีซื้อได้ (มีใบกำกับเต็มรูป ไม่ใช่รถยนต์นั่ง)
+        </label>
+        {field('ผู้เบิก *', <input className={inputCls} value={f.driver_name || ''} onChange={(e) => set({ driver_name: e.target.value })} />)}
+        {field('วันที่ชำระรายการฟีดการ์ด', <input type="date" className={inputCls} value={f.paid_date} onChange={(e) => set({ paid_date: e.target.value })} />)}
+        {errors.map((e) => <p key={e} className="sm:col-span-2 font-semibold text-rose-600">{e}</p>)}
+      </div>
+      <div className="flex justify-end gap-2 border-t border-slate-200 dark:border-slate-800 px-5 py-3">
+        <Button variant="secondary" onClick={onClose}>ยกเลิก</Button>
+        <Button loading={saving} onClick={save}>บันทึก</Button>
+      </div>
+    </Modal>
+  )
+}

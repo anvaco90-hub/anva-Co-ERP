@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { supabase } from '../../lib/supabase'
 import Button from '../common/Button'
 import { COMPANY_BANKS, CASH_SOURCES } from '../../lib/companyAccounts'
 import { ACCEPT_ALL, MAX_SIZE, uploadPaymentSlip } from '../../lib/files'
@@ -8,7 +9,7 @@ import { baht } from '../../lib/projects'
 import Modal from '../common/Modal'
 
 const today = () => new Date().toISOString().split('T')[0]
-const inputCls = 'mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800'
+const inputCls = 'erp-field mt-1.5'
 
 export default function CreateTaxReceiptModal({ billing, onClose, onCreated }) {
   const [issueDate, setIssueDate] = useState(today())
@@ -19,9 +20,44 @@ export default function CreateTaxReceiptModal({ billing, onClose, onCreated }) {
   const [uploading, setUploading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [payMode, setPayMode] = useState('full') // 'full' | 'partial'
+  const [partAmount, setPartAmount] = useState('')
+  const [paid, setPaid] = useState({ total: 0, subtotal: 0, count: 0 })
+
+  // ใบเสร็จที่ออกไปแล้วของ BL นี้ (แบ่งจ่าย)
+  useEffect(() => {
+    let alive = true
+    supabase.from('tax_receipts').select('total_amount, subtotal').eq('billing_id', billing.id).neq('status', 'ยกเลิก')
+      .then(({ data, error: e }) => {
+        if (!alive) return
+        if (e) { setError('โหลดยอดที่รับชำระแล้วไม่สำเร็จ: ' + e.message); return }
+        const rows = data || []
+        setPaid({
+          total: rows.reduce((s, r) => s + Number(r.total_amount || 0), 0),
+          subtotal: rows.reduce((s, r) => s + Number(r.subtotal || 0), 0),
+          count: rows.length,
+        })
+      })
+    return () => { alive = false }
+  }, [billing.id])
+
+  const remaining = Math.max(0, Number(billing.total_amount || 0) - paid.total)
+  const partNum = Number(partAmount)
+  const partError = payMode === 'partial' && (!(partNum > 0) || partNum > remaining + 0.005)
+    ? `ระบุยอดรับชำระมากกว่า 0 และไม่เกินยอดคงเหลือ ${baht(remaining)}`
+    : ''
 
   const title = docTitles(effectiveVatPoint(billing)).inv
-  const amounts = useMemo(() => computeReceiptAmounts({ billing, whtRate }), [billing, whtRate])
+  const amounts = useMemo(
+    () => computeReceiptAmounts({
+      billing,
+      whtRate,
+      amount: payMode === 'partial' ? partAmount : null,
+      paidTotal: paid.total,
+      paidSubtotal: paid.subtotal,
+    }),
+    [billing, whtRate, payMode, partAmount, paid]
+  )
 
   const addSlips = async (files) => {
     setError('')
@@ -51,6 +87,7 @@ export default function CreateTaxReceiptModal({ billing, onClose, onCreated }) {
         receiveAccountCode: account,
         whtRate: Number(whtRate) || 0,
         slipKeys,
+        amount: payMode === 'partial' ? partNum : null,
       })
       onCreated?.(inv)
     } catch (e) {
@@ -62,7 +99,7 @@ export default function CreateTaxReceiptModal({ billing, onClose, onCreated }) {
   return (
     <Modal size="sm" className="space-y-3 p-5">
         <h3 className="text-base font-bold">สร้าง{title} — {billing.invoice_no}</h3>
-        <div className="grid grid-cols-2 gap-3 text-xs font-medium text-slate-600 dark:text-slate-300">
+        <div className="grid grid-cols-2 gap-4 text-sm font-medium text-slate-600 dark:text-slate-300">
           <label>วันที่ออกเอกสาร
             <input type="date" value={issueDate} onChange={(e) => setIssueDate(e.target.value)} className={inputCls} />
           </label>
@@ -84,6 +121,20 @@ export default function CreateTaxReceiptModal({ billing, onClose, onCreated }) {
           </label>
         </div>
 
+        <fieldset className="space-y-3 text-sm font-medium text-slate-600 dark:text-slate-300">
+          <legend className="mb-1">การรับชำระ{paid.count > 0 && ` (รับแล้ว ${paid.count} ครั้ง ${baht(paid.total)} · คงเหลือ ${baht(remaining)})`}</legend>
+          <div className="flex gap-4">
+            <label className="flex items-center gap-2"><input type="radio" className="h-4 w-4" name="payMode" checked={payMode === 'full'} onChange={() => setPayMode('full')} />{paid.count > 0 ? 'รับยอดคงเหลือทั้งหมด' : 'จ่ายเต็มจำนวน'}</label>
+            <label className="flex items-center gap-2"><input type="radio" className="h-4 w-4" name="payMode" checked={payMode === 'partial'} onChange={() => setPayMode('partial')} />แบ่งจ่าย</label>
+          </div>
+          {payMode === 'partial' && (
+            <label className="block">ยอดรับครั้งนี้ (รวม VAT)
+              <input type="number" min="0" step="0.01" max={remaining} value={partAmount} onChange={(e) => setPartAmount(e.target.value)} className={inputCls} placeholder={baht(remaining)} />
+            </label>
+          )}
+          {partError && partAmount !== '' && <p className="text-rose-600">{partError}</p>}
+        </fieldset>
+
         <div className="space-y-1 rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-800">
           <Row k="ยอดก่อน VAT" v={amounts.subtotal} />
           <Row k="VAT" v={amounts.vat_amount} />
@@ -92,10 +143,10 @@ export default function CreateTaxReceiptModal({ billing, onClose, onCreated }) {
           <Row k="ยอดรับสุทธิ" v={amounts.net_received} bold />
         </div>
 
-        <div className="text-xs font-medium text-slate-600 dark:text-slate-300">
+        <div className="text-sm font-medium text-slate-600 dark:text-slate-300">
           สลิปการโอน (อย่างน้อย 1 ไฟล์)
           <input type="file" multiple accept={ACCEPT_ALL} disabled={uploading}
-            onChange={(e) => { addSlips([...e.target.files]); e.target.value = '' }} className="mt-1 block w-full text-xs" />
+            onChange={(e) => { addSlips([...e.target.files]); e.target.value = '' }} className="mt-1 block w-full text-sm" />
           {uploading && <p className="mt-1 text-slate-500">กำลังอัปโหลด...</p>}
           {slipKeys.length > 0 && <p className="mt-1 text-emerald-700">แนบแล้ว {slipKeys.length} ไฟล์</p>}
         </div>
@@ -103,7 +154,7 @@ export default function CreateTaxReceiptModal({ billing, onClose, onCreated }) {
         {error && <p className="text-sm text-rose-600">{error}</p>}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>ปิด</Button>
-          <Button disabled={uploading || slipKeys.length === 0} loading={busy} onClick={submit}>สร้าง{title}</Button>
+          <Button disabled={uploading || slipKeys.length === 0 || Boolean(partError) || remaining <= 0} loading={busy} onClick={submit}>สร้าง{title}</Button>
         </div>
     </Modal>
   )

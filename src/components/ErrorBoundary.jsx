@@ -23,12 +23,12 @@ export default class ErrorBoundary extends React.Component {
               </div>
             <div>
               <h2 className="text-lg font-black text-white">เกิดข้อผิดพลาดในการโหลดหน้าเว็บ</h2>
-              <p className="text-xs text-slate-400 mt-1">
+              <p className="text-sm text-slate-400 mt-1">
                 ระบบตรวจพบข้อผิดพลาดที่ไม่คาดคิดในการประมวลผลหน้าจอนี้
               </p>
             </div>
             {this.state.error && (
-              <div className="rounded-xl bg-slate-950 border border-slate-800 p-3 text-left font-mono text-[11px] text-rose-300 max-h-36 overflow-y-auto break-all">
+              <div className="rounded-xl bg-slate-950 border border-slate-800 p-3 text-left font-mono text-xs text-rose-300 max-h-36 overflow-y-auto break-all">
                 {this.state.error.toString()}
               </div>
             )}
@@ -39,14 +39,14 @@ export default class ErrorBoundary extends React.Component {
                   this.setState({ hasError: false, error: null })
                   window.location.href = '/'
                 }}
-                className="rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 px-4 py-2 text-xs font-semibold transition cursor-pointer"
+                className="rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 px-4 py-2 text-sm font-semibold transition cursor-pointer"
               >
                  กลับหน้าหลัก
               </button>
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 px-4 py-2 text-xs font-semibold transition shadow-xs cursor-pointer"
+                className="rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 px-4 py-2 text-sm font-semibold transition shadow-xs cursor-pointer"
               >
                 โหลดหน้าเว็บใหม่
               </button>

@@ -36,10 +36,10 @@ export default function SearchableProjectSelect({
           <div className="flex items-center gap-2 min-w-0 pr-2">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
             <div className="min-w-0">
-              <span className="font-mono text-xs font-semibold text-emerald-950 dark:text-emerald-200 mr-1.5">
+              <span className="font-mono text-sm font-semibold text-emerald-950 dark:text-emerald-200 mr-1.5">
                 {selectedProject.project_code}
               </span>
-              <span className="text-xs sm:text-sm font-bold text-steel-900 dark:text-slate-100 truncate">
+              <span className="text-sm sm:text-sm font-bold text-steel-900 dark:text-slate-100 truncate">
                 {selectedProject.project_name}
               </span>
             </div>
@@ -52,7 +52,7 @@ export default function SearchableProjectSelect({
               setQuery('')
               setIsOpen(true)
             }}
-            className="rounded-lg bg-white dark:bg-slate-800 p-1 text-steel-500 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 border border-emerald-200 dark:border-emerald-800 transition shrink-0 cursor-pointer text-xs font-semibold px-2 py-1 flex items-center gap-1 shadow-2xs"
+            className="rounded-lg bg-white dark:bg-slate-800 p-1 text-steel-500 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 border border-emerald-200 dark:border-emerald-800 transition shrink-0 cursor-pointer text-sm font-semibold px-2 py-1 flex items-center gap-1 shadow-2xs"
             title="เปลี่ยนโครงการ"
           >
             <X className="h-3.5 w-3.5" />
@@ -74,7 +74,7 @@ export default function SearchableProjectSelect({
               setQuery(e.target.value)
               setIsOpen(true)
             }}
-            className={`w-full rounded-xl border pl-9 pr-8 py-2.5 text-xs sm:text-sm font-semibold text-steel-900 dark:text-slate-100 placeholder:text-steel-400 dark:placeholder:text-slate-500 focus:outline-none transition shadow-2xs ${
+            className={`w-full rounded-xl border pl-9 pr-8 py-2.5 text-sm sm:text-sm font-semibold text-steel-900 dark:text-slate-100 placeholder:text-steel-400 dark:placeholder:text-slate-500 focus:outline-none transition shadow-2xs ${
               error
                 ? 'border-rose-400 bg-rose-50/30 dark:bg-rose-950/20 focus:border-rose-600'
                 : 'border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:border-steel-900 dark:focus:border-amber-400'
@@ -93,13 +93,13 @@ export default function SearchableProjectSelect({
           {/* Dropdown ผลการค้นหา */}
           {isOpen && (
             <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-60 overflow-y-auto rounded-xl border border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl animate-in fade-in zoom-in-95 duration-150">
-              <div className="p-1.5 text-[10px] font-bold uppercase text-steel-400 dark:text-slate-400 border-b border-steel-100 dark:border-slate-800 bg-steel-50 dark:bg-slate-800/80 flex items-center justify-between">
+              <div className="p-1.5 text-xs font-bold uppercase text-steel-400 dark:text-slate-400 border-b border-steel-100 dark:border-slate-800 bg-steel-50 dark:bg-slate-800/80 flex items-center justify-between">
                 <span>เลือกโครงการ ({filtered.length} รายการ)</span>
                 {query && <span>ผลการค้นหา: "{query}"</span>}
               </div>
 
               {filtered.length === 0 ? (
-                <div className="p-4 text-center text-xs text-steel-400 dark:text-slate-400">
+                <div className="p-4 text-center text-sm text-steel-400 dark:text-slate-400">
                   ไม่พบโครงการที่ค้นหา
                 </div>
               ) : (
@@ -116,15 +116,15 @@ export default function SearchableProjectSelect({
                   >
                     <div className="min-w-0 pr-2">
                       <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-xs font-bold text-steel-700 dark:text-slate-300 bg-steel-100 dark:bg-slate-800 px-1.5 py-0.5 rounded group-hover:bg-steel-900 group-hover:text-white dark:group-hover:bg-amber-400 dark:group-hover:text-slate-950 transition">
+                        <span className="font-mono text-sm font-bold text-steel-700 dark:text-slate-300 bg-steel-100 dark:bg-slate-800 px-1.5 py-0.5 rounded group-hover:bg-steel-900 group-hover:text-white dark:group-hover:bg-amber-400 dark:group-hover:text-slate-950 transition">
                           {p.project_code}
                         </span>
-                        <span className="text-xs font-bold text-steel-900 dark:text-slate-100 truncate">
+                        <span className="text-sm font-bold text-steel-900 dark:text-slate-100 truncate">
                           {p.project_name}
                         </span>
                       </div>
                     </div>
-                    <span className="text-[11px] text-steel-400 dark:text-slate-400 font-semibold group-hover:text-steel-900 dark:group-hover:text-white shrink-0">
+                    <span className="text-xs text-steel-400 dark:text-slate-400 font-semibold group-hover:text-steel-900 dark:group-hover:text-white shrink-0">
                       เลือก ↵
                     </span>
                   </button>
@@ -135,7 +135,7 @@ export default function SearchableProjectSelect({
         </div>
       )}
 
-      {error && <p className="mt-1 text-xs text-rose-600 font-medium">{error}</p>}
+      {error && <p className="mt-1 text-sm text-rose-600 font-medium">{error}</p>}
     </div>
   )
 }

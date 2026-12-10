@@ -211,14 +211,14 @@ export default function PaymentPreparationPage() {
           <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
             เตรียมจ่ายเงินและขออนุมัติจ่าย
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-sm text-slate-500 dark:text-slate-400">
             รวมบิลค้างชำระจาก EXP (รายเดียว/หลายเจ้า) จ่ายตรงไม่มี VAT พร้อมระบบอนุมัติหลายคนและส่งออกไฟล์โอนธนาคาร
           </p>
         </div>
         <button
           type="button"
           onClick={() => requireWrite(profile?.role, 'accounting') && setShowCreateModal(true)}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 text-sm font-semibold text-white shadow-2xs transition cursor-pointer"
         >
           <Plus className="h-4 w-4" />
           <span>สร้างใหม่</span>
@@ -226,7 +226,7 @@ export default function PaymentPreparationPage() {
       </div>
 
       {tableMissing && (
-        <div className="rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/30 p-4 text-xs text-amber-900 dark:text-amber-200">
+        <div className="rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/30 p-4 text-sm text-amber-900 dark:text-amber-200">
           <strong>หมายเหตุฐานข้อมูล:</strong> ยังไม่พบตาราง <code>payment_preparations</code> บน Supabase โปรดรันไฟล์ Migration <code>064_payment_preparations.sql</code> ใน SQL Editor ก่อนบันทึกรายการจริง
         </div>
       )}
@@ -234,19 +234,19 @@ export default function PaymentPreparationPage() {
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
-          <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">ใบเตรียมจ่ายทั้งหมด</div>
+          <div className="text-sm font-semibold text-slate-500 dark:text-slate-400">ใบเตรียมจ่ายทั้งหมด</div>
           <div className="mt-1 text-xl font-bold tabular-nums text-slate-900 dark:text-white">{kpiSummary.totalCount} รายการ</div>
         </div>
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
-          <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">รออนุมัติจ่าย</div>
+          <div className="text-sm font-semibold text-slate-500 dark:text-slate-400">รออนุมัติจ่าย</div>
           <div className="mt-1 text-xl font-bold tabular-nums text-amber-600 dark:text-amber-400">{baht(kpiSummary.pendingAmt)} บาท</div>
         </div>
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
-          <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">อนุมัติแล้ว (รอโอน)</div>
+          <div className="text-sm font-semibold text-slate-500 dark:text-slate-400">อนุมัติแล้ว (รอโอน)</div>
           <div className="mt-1 text-xl font-bold tabular-nums text-[#1E88E5] dark:text-sky-400">{baht(kpiSummary.approvedAmt)} บาท</div>
         </div>
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
-          <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">โอนจ่ายสำเร็จแล้ว</div>
+          <div className="text-sm font-semibold text-slate-500 dark:text-slate-400">โอนจ่ายสำเร็จแล้ว</div>
           <div className="mt-1 text-xl font-bold tabular-nums text-[#68B92E] dark:text-emerald-400">{baht(kpiSummary.paidAmt)} บาท</div>
         </div>
       </div>
@@ -259,7 +259,7 @@ export default function PaymentPreparationPage() {
               key={opt.value}
               type="button"
               onClick={() => setStatusFilter(opt.value)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold border transition cursor-pointer ${
+              className={`rounded-lg px-3 py-1.5 text-sm font-semibold border transition cursor-pointer ${
                 statusFilter === opt.value
                   ? 'bg-[var(--primary)] text-white border-[#1E88E5]'
                   : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
@@ -276,14 +276,14 @@ export default function PaymentPreparationPage() {
             placeholder="ค้นหาเลข PAY, ผู้รับเงิน, สาเหตุ..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-slate-300 text-xs"
+            className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-slate-300 text-sm"
           />
         </div>
       </div>
 
       {/* Table */}
       <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
-        <table className="w-full text-left text-xs">
+        <table className="w-full text-left text-sm">
           <thead className="erp-thead">
             <tr>
               <th className="py-3 px-3 w-9 text-center">
@@ -337,7 +337,7 @@ export default function PaymentPreparationPage() {
                   <td className="py-3 px-3">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-semibold text-slate-800 dark:text-slate-100">{doc.recipient_name}</span>
-                      <span className="rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2 py-0.5 text-[10px] font-semibold">
+                      <span className="rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2 py-0.5 text-xs font-semibold">
                         {doc.mode === 'direct_payment'
                           ? 'จ่ายตรงไม่มี VAT'
                           : doc.batch_scope === 'multi_vendor'
@@ -345,13 +345,13 @@ export default function PaymentPreparationPage() {
                             : 'รวมบิลเจ้าเดียว'}
                       </span>
                     </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
+                    <div className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1">
                       {doc.request_reason} · อนุมัติ {(doc.approved_by_list || []).length}/{(doc.approvers || []).length || 1} คน
                     </div>
                   </td>
                   <td className="py-3 px-3 text-right font-bold tabular-nums text-slate-900">{baht(doc.net_amount)}</td>
                   <td className="py-3 px-3 text-center whitespace-nowrap">
-                    <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
                       doc.status === 'โอนจ่ายแล้ว'
                         ? 'bg-emerald-100 text-emerald-800'
                         : doc.status === 'อนุมัติแล้ว'
@@ -421,13 +421,13 @@ export default function PaymentPreparationPage() {
               <button
                 type="button"
                 onClick={() => setShowAllTotals((v) => !v)}
-                className="rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 cursor-pointer shrink-0"
+                className="rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-sm font-semibold text-slate-700 cursor-pointer shrink-0"
               >
                 {showAllTotals ? 'ซ่อนยอดรวมทั้งหมด' : 'แสดงยอดรวมทั้งหมด'}
               </button>
             </div>
             {showAllTotals && (
-              <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-2 flex flex-wrap justify-end gap-6 text-xs">
+              <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-2 flex flex-wrap justify-end gap-6 text-sm">
                 <div>จำนวนรายการ: <strong>{filteredPayDocs.length} รายการ</strong></div>
                 <div className="text-[#1E88E5]">ยอดจ่ายสุทธิรวมทั้งหมด: <strong className="tabular-nums">{baht(filteredPayDocs.reduce((s, d) => s + Number(d.net_amount || 0), 0))} บาท</strong></div>
               </div>

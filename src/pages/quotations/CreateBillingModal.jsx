@@ -39,7 +39,7 @@ export default function CreateBillingModal({ quotation, onClose }) {
         {done ? (
           <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{done}</p>
         ) : (
-          <div className="grid grid-cols-2 gap-3 text-xs font-medium text-slate-600 dark:text-slate-300">
+          <div className="grid grid-cols-2 gap-3 text-sm font-medium text-slate-600 dark:text-slate-300">
             <label>วันที่ออกใบวางบิล
               <input type="date" value={issueDate} onChange={(e) => setIssueDate(e.target.value)} className={inputCls} />
             </label>

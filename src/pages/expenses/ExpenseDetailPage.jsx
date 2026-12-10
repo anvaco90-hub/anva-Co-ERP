@@ -38,11 +38,11 @@ function FileList({ title, keys }) {
   if (keys.length === 0) return null
   return (
     <div>
-      <h3 className="text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">{title}</h3>
+      <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-1">{title}</h3>
       <div className="flex flex-wrap gap-2">
         {keys.map((k, i) => (
           <button key={k} type="button" onClick={() => open(k)}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 px-2 py-1 text-[11px] text-sky-700 dark:text-sky-400 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 px-2 py-1 text-xs text-sky-700 dark:text-sky-400 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
             <FileText className="h-3.5 w-3.5" /> ไฟล์ {i + 1}
           </button>
         ))}
@@ -69,7 +69,7 @@ export function ReasonDialog({ title, onClose, onConfirm }) {
   return (
     <Modal size="sm" label="title" className="space-y-3 p-5">
         <h3 className="text-base font-bold">{title}</h3>
-        <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">
+        <label className="block text-sm font-medium text-slate-600 dark:text-slate-300">
           เหตุผลการยกเลิก
           <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2}
             className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800" />
@@ -131,7 +131,7 @@ export default function ExpenseDetailPage() {
   if (error && !data) {
     return (
       <div className="space-y-3">
-        <Link to={backTo} className="text-xs text-sky-700 hover:underline">← กลับไปหน้ารายการ</Link>
+        <Link to={backTo} className="text-sm text-sky-700 hover:underline">← กลับไปหน้ารายการ</Link>
         <p role="alert" className="text-sm text-rose-600">{error}</p>
       </div>
     )
@@ -140,7 +140,7 @@ export default function ExpenseDetailPage() {
     return (
       <div className="p-12 text-center text-slate-400">
         <RefreshCw className="mx-auto h-5 w-5 animate-spin mb-2" aria-hidden="true" />
-        <p className="text-xs">กำลังโหลดเอกสาร...</p>
+        <p className="text-sm">กำลังโหลดเอกสาร...</p>
       </div>
     )
   }
@@ -165,17 +165,17 @@ export default function ExpenseDetailPage() {
             <ArrowLeft className="h-4 w-4" />
           </button>
           <div>
-            <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
               {e.expense_kind === 'internal' ? 'ค่าใช้จ่ายสำนักงาน' : 'บันทึกค่าใช้จ่าย'}
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="font-mono text-xl font-black text-slate-900 dark:text-white">{e.expense_no}</h1>
               <StatusBadge group={PAY_GROUP[payStatus] || 'draft'} label={payStatus} />
-              {e.is_legacy && <span className="rounded border border-slate-300 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 dark:border-slate-700 dark:text-slate-300">รูปแบบเดิม (อ่านอย่างเดียว)</span>}
+              {e.is_legacy && <span className="rounded border border-slate-300 px-1.5 py-0.5 text-xs font-bold text-slate-600 dark:border-slate-700 dark:text-slate-300">รูปแบบเดิม (อ่านอย่างเดียว)</span>}
             </div>
-            {cancelled && e.cancel_reason && <p className="mt-1 text-xs text-rose-600">เหตุผลที่ยกเลิก: {e.cancel_reason}</p>}
+            {cancelled && e.cancel_reason && <p className="mt-1 text-sm text-rose-600">เหตุผลที่ยกเลิก: {e.cancel_reason}</p>}
             {!e.is_legacy && !cancelled && readOnly && (
-              <p className="mt-1 text-xs text-amber-700">เอกสารนี้ยังไม่ได้ตั้งเจ้าหนี้ (บันทึกจากหน้าจอเดิม) แก้ไข/จ่าย/ยกเลิกผ่านหน้านี้ไม่ได้</p>
+              <p className="mt-1 text-sm text-amber-700">เอกสารนี้ยังไม่ได้ตั้งเจ้าหนี้ (บันทึกจากหน้าจอเดิม) แก้ไข/จ่าย/ยกเลิกผ่านหน้านี้ไม่ได้</p>
             )}
           </div>
         </div>
@@ -195,7 +195,7 @@ export default function ExpenseDetailPage() {
 
       {error && <p role="alert" className="text-sm text-rose-600">{error}</p>}
       {isPurchasing && e.po_id && (
-        <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
+        <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
           ฝ่ายจัดซื้อไม่มีสิทธิ์ดูข้อมูลการชำระเงิน ยอดชำระแล้ว/คงเหลือในหน้านี้จึงอาจไม่ถูกต้อง ดูสถานะการจ่ายได้ที่หน้า PO หรือสอบถามฝ่ายบัญชี
         </p>
       )}
@@ -203,7 +203,7 @@ export default function ExpenseDetailPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <section className={`${card} lg:col-span-2 space-y-3`}>
           <h2 className="text-sm font-bold text-slate-900 dark:text-white">ผู้จำหน่ายและโครงการ</h2>
-          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
             <div>
               <dt className="text-slate-500">ผู้จำหน่าย</dt>
               <dd className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">{party?.name || '-'}</dd>
@@ -245,7 +245,7 @@ export default function ExpenseDetailPage() {
 
         <section className={card}>
           <h2 className="text-sm font-bold text-slate-900 dark:text-white mb-3">ข้อมูลเอกสาร</h2>
-          <dl className="space-y-1.5 text-xs">
+          <dl className="space-y-1.5 text-sm">
             <Row k="วันที่" v={e.expense_date || '-'} />
             <Row k="ครบกำหนด" v={e.due_date || '-'} />
             <Row k="ประเภทราคา" v={taxTypeLabel(e.tax_type)} />
@@ -259,7 +259,7 @@ export default function ExpenseDetailPage() {
       <section className={`${card} space-y-3`}>
         <h2 className="text-sm font-bold text-slate-900 dark:text-white">รายการ ({items.length})</h2>
         <div className="overflow-x-auto">
-          <table className="w-full text-xs">
+          <table className="w-full text-sm">
             <thead className="erp-thead">
               <tr>
                 <th className="py-2 text-left">#</th>
@@ -292,18 +292,18 @@ export default function ExpenseDetailPage() {
         <section className={`${card} lg:col-span-2 space-y-3`}>
           {e.internal_note && (
             <div>
-              <h3 className="text-xs font-bold text-amber-800 dark:text-amber-300 mb-1">โน้ตภายใน</h3>
-              <p className="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-line">{e.internal_note}</p>
+              <h3 className="text-sm font-bold text-amber-800 dark:text-amber-300 mb-1">โน้ตภายใน</h3>
+              <p className="text-sm text-slate-600 dark:text-slate-300 whitespace-pre-line">{e.internal_note}</p>
             </div>
           )}
           <FileList title="ไฟล์แนบ" keys={attachments} />
           <FileList title="หลักฐานการเงิน" keys={evidence} />
           {!e.internal_note && attachments.length === 0 && evidence.length === 0 && (
-            <p className="text-xs text-slate-400">ไม่มีหมายเหตุหรือไฟล์แนบ</p>
+            <p className="text-sm text-slate-400">ไม่มีหมายเหตุหรือไฟล์แนบ</p>
           )}
         </section>
 
-        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-5 text-xs space-y-2 self-start shadow-2xs">
+        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-5 text-sm space-y-2 self-start shadow-2xs">
           {num(e.discount_amount) > 0 && <Row k="ส่วนลด" v={`- ${baht(e.discount_amount)}`} />}
           <Row k="ยอดก่อน VAT" v={baht(e.subtotal)} />
           <Row k={`VAT${e.tax_type === 'vat_exempt' ? '' : ` ${num(e.vat_rate ?? 7)}%`}`} v={baht(e.vat_amount)} />
@@ -323,12 +323,12 @@ export default function ExpenseDetailPage() {
             </Button>
           )}
         </div>
-        {e.po_id && <p className="text-[11px] text-slate-500">EXP นี้ผูกกับ PO — การจ่ายบันทึกผ่าน PO และยกเลิกรายการจ่ายได้ที่หน้า PO</p>}
+        {e.po_id && <p className="text-xs text-slate-500">EXP นี้ผูกกับ PO — การจ่ายบันทึกผ่าน PO และยกเลิกรายการจ่ายได้ที่หน้า PO</p>}
         {payments.length === 0 ? (
-          <p className="text-xs text-slate-400">ยังไม่มีการชำระเงิน</p>
+          <p className="text-sm text-slate-400">ยังไม่มีการชำระเงิน</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+            <table className="w-full text-sm">
               <thead className="erp-thead">
                 <tr>
                   <th className="py-2 text-left">เลข PV</th>

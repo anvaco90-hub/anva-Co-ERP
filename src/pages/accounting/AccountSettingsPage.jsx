@@ -39,7 +39,7 @@ const accOpt = (a) => ({
 })
 
 const inputCls =
-  'w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-xs bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100'
+  'w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100'
 const emptyPay = { kind: 'bank', display_name: '', bank_name: '', account_no: '', account_id: '' }
 
 const ROLE_GROUPS = [
@@ -241,7 +241,7 @@ export default function AccountSettingsPage() {
             <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
               ตั้งค่าบัญชีอัตโนมัติ &amp; บัญชีการเงิน
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
               กำหนดว่าเอกสารแต่ละประเภท (ขาย / ซื้อ / ภาษี / ค่าใช้จ่าย) จะลงผังบัญชี (COA) รหัสใดอัตโนมัติ และตั้งค่าบัญชีเงินสด/ธนาคารของบริษัท
             </p>
           </div>
@@ -249,7 +249,7 @@ export default function AccountSettingsPage() {
         <button
           type="button"
           onClick={() => requireWrite(profile?.role, 'accounting') && setShowCoa(true)}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 px-3.5 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-2xs cursor-pointer"
         >
           <BookOpen className="h-4 w-4 text-[#1E88E5]" />
           <span>เพิ่มรหัสใหม่ในผังบัญชี (COA)</span>
@@ -270,12 +270,12 @@ export default function AccountSettingsPage() {
               : 'border-emerald-300 bg-white hover:border-emerald-400 shadow-2xs'
           }`}
         >
-          <div className="flex items-center justify-between text-xs font-semibold text-emerald-700">
+          <div className="flex items-center justify-between text-sm font-semibold text-emerald-700">
             <span>บทบาทบัญชีที่ตั้งค่าแล้ว</span>
             <CheckCircle2 className="h-4 w-4 text-emerald-600" />
           </div>
           <div className="mt-1.5 text-2xl font-bold font-mono text-emerald-800 tabular-nums">
-            {configuredCount} <span className="text-xs font-normal text-slate-500">/ {ROLE_DEFS.length} บทบาท</span>
+            {configuredCount} <span className="text-sm font-normal text-slate-500">/ {ROLE_DEFS.length} บทบาท</span>
           </div>
         </button>
 
@@ -291,12 +291,12 @@ export default function AccountSettingsPage() {
               : 'border-amber-300 bg-white hover:border-amber-400 shadow-2xs'
           }`}
         >
-          <div className="flex items-center justify-between text-xs font-semibold text-amber-800">
+          <div className="flex items-center justify-between text-sm font-semibold text-amber-800">
             <span>ยังไม่ได้ตั้งค่า (ต้องตรวจสอบ)</span>
             <AlertCircle className="h-4 w-4 text-amber-600" />
           </div>
           <div className="mt-1.5 text-2xl font-bold font-mono text-amber-800 tabular-nums">
-            {missingCount} <span className="text-xs font-normal text-slate-500">รายการ</span>
+            {missingCount} <span className="text-sm font-normal text-slate-500">รายการ</span>
           </div>
         </button>
 
@@ -309,12 +309,12 @@ export default function AccountSettingsPage() {
               : 'border-sky-300 bg-white hover:border-sky-400 shadow-2xs'
           }`}
         >
-          <div className="flex items-center justify-between text-xs font-semibold text-sky-700">
+          <div className="flex items-center justify-between text-sm font-semibold text-sky-700">
             <span>บัญชีเงินสด / ธนาคารที่ใช้งาน</span>
             <Landmark className="h-4 w-4 text-sky-600" />
           </div>
           <div className="mt-1.5 text-2xl font-bold font-mono text-sky-800 tabular-nums">
-            {activePayCount} <span className="text-xs font-normal text-slate-500">/ {pays.length} บัญชี</span>
+            {activePayCount} <span className="text-sm font-normal text-slate-500">/ {pays.length} บัญชี</span>
           </div>
         </button>
       </div>
@@ -322,7 +322,7 @@ export default function AccountSettingsPage() {
       {/* Feedback Banner */}
       {msg.text && (
         <div
-          className={`px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between border ${
+          className={`px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-between border ${
             msg.type === 'success'
               ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
               : 'bg-rose-50 text-rose-800 border-rose-200'
@@ -336,7 +336,7 @@ export default function AccountSettingsPage() {
       )}
 
       {/* Main Sub-Tabs */}
-      <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 text-xs shadow-2xs">
+      <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 text-sm shadow-2xs">
         <button
           type="button"
           onClick={() => setMainTab('roles')}
@@ -361,7 +361,7 @@ export default function AccountSettingsPage() {
       {mainTab === 'roles' && (
         <div className="space-y-4">
           {/* Filter & Search Toolbar */}
-          <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3 text-sm">
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
@@ -393,13 +393,13 @@ export default function AccountSettingsPage() {
                 value={roleSearch}
                 onChange={(e) => setRoleSearch(e.target.value)}
                 placeholder="ค้นหาบทบาท หรือรหัสบัญชี..."
-                className="w-full rounded-xl border border-slate-200 pl-9 pr-3 py-1.5 text-xs"
+                className="w-full rounded-xl border border-slate-200 pl-9 pr-3 py-1.5 text-sm"
               />
             </div>
           </div>
 
           {visibleGroups.length === 0 ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-400">
+            <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-400">
               ไม่พบบทบาทบัญชีตามเงื่อนไขที่เลือก
             </div>
           ) : (
@@ -414,7 +414,7 @@ export default function AccountSettingsPage() {
                       </span>
                       <div>
                         <h2 className="text-sm font-bold text-slate-900">{group.title}</h2>
-                        <p className="text-[11px] text-slate-500">{group.desc}</p>
+                        <p className="text-xs text-slate-500">{group.desc}</p>
                       </div>
                     </div>
                   </div>
@@ -432,25 +432,25 @@ export default function AccountSettingsPage() {
                         >
                           <div className="space-y-1 min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-xs font-bold text-slate-900">{def.label}</span>
-                              <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${catCls}`}>
+                              <span className="text-sm font-bold text-slate-900">{def.label}</span>
+                              <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold ${catCls}`}>
                                 {def.category}
                               </span>
-                              <span className="inline-flex items-center text-[10px] font-mono font-semibold text-slate-600">
+                              <span className="inline-flex items-center text-xs font-mono font-semibold text-slate-600">
                                 แนะนำ: {def.defaultCode}
                               </span>
                               {!isConfigured && (
-                                <span className="inline-flex items-center rounded-md bg-amber-100 text-amber-800 px-2 py-0.5 text-[10px] font-bold">
+                                <span className="inline-flex items-center rounded-md bg-amber-100 text-amber-800 px-2 py-0.5 text-xs font-bold">
                                   ยังไม่ได้ตั้งค่า
                                 </span>
                               )}
                               {isDirty && (
-                                <span className="inline-flex items-center rounded-md bg-sky-100 text-sky-800 px-2 py-0.5 text-[10px] font-bold">
+                                <span className="inline-flex items-center rounded-md bg-sky-100 text-sky-800 px-2 py-0.5 text-xs font-bold">
                                   มีการแก้ไข (รอกดบันทึก)
                                 </span>
                               )}
                             </div>
-                            <p className="text-[11px] text-slate-500">{ROLE_HINTS[def.key]}</p>
+                            <p className="text-xs text-slate-500">{ROLE_HINTS[def.key]}</p>
                           </div>
 
                           <div className="flex items-center gap-2 w-full lg:w-[440px] shrink-0">
@@ -467,7 +467,7 @@ export default function AccountSettingsPage() {
                               type="button"
                               onClick={() => saveRole(def)}
                               disabled={busy === def.key || !draft[def.key] || draft[def.key] === roles[def.key]}
-                              className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-40 cursor-pointer shrink-0 transition"
+                              className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 text-sm font-semibold text-white disabled:opacity-40 cursor-pointer shrink-0 transition"
                             >
                               <Save className="h-3.5 w-3.5" />
                               <span>{busy === def.key ? 'กำลังบันทึก...' : 'บันทึก'}</span>
@@ -490,12 +490,12 @@ export default function AccountSettingsPage() {
           <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-bold text-sm text-slate-900">บัญชีเงินสด / ธนาคารของบริษัท</h2>
-              <p className="text-[11px] text-slate-500">ใช้เลือกช่องทางรับเงิน-จ่ายเงินในหน้าเอกสารขาย (INV/CN) และค่าใช้จ่าย (EXP/PAY)</p>
+              <p className="text-xs text-slate-500">ใช้เลือกช่องทางรับเงิน-จ่ายเงินในหน้าเอกสารขาย (INV/CN) และค่าใช้จ่าย (EXP/PAY)</p>
             </div>
             <button
               type="button"
               onClick={() => requireWrite(profile?.role, 'accounting') && setPayForm({ ...emptyPay })}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 text-sm font-semibold text-white cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               <span>เพิ่มบัญชีเงินสด / ธนาคาร</span>
@@ -503,7 +503,7 @@ export default function AccountSettingsPage() {
           </div>
 
           {payForm && (
-            <div className="p-4 border-b border-slate-200 bg-slate-50/80 grid grid-cols-1 md:grid-cols-5 gap-3 text-xs items-end">
+            <div className="p-4 border-b border-slate-200 bg-slate-50/80 grid grid-cols-1 md:grid-cols-5 gap-3 text-sm items-end">
               <div>
                 <label className="font-bold block mb-1 text-slate-700">ประเภท</label>
                 <select value={payForm.kind} onChange={setPay('kind')} className={inputCls}>
@@ -539,7 +539,7 @@ export default function AccountSettingsPage() {
           )}
 
           <div className="overflow-x-auto">
-            <table className="w-full table-auto text-xs text-left text-slate-600">
+            <table className="w-full table-auto text-sm text-left text-slate-600">
               <thead className="erp-thead whitespace-nowrap">
                 <tr>
                   <th className="px-4 py-3">ชื่อแสดง</th>

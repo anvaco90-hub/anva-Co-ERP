@@ -80,42 +80,42 @@ export default function IssueDetailModal({
                   {record.code}
                 </h3>
                 {isIssue ? (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/25 px-2 py-0.5 text-xs font-semibold text-amber-300 border border-amber-400/30">
+                  <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/25 px-2 py-0.5 text-sm font-semibold text-amber-300 border border-amber-400/30">
                     <ArrowUpFromLine className="h-3 w-3" />
                     <span>เบิกของ (Material Requisition)</span>
                   </span>
                 ) : isReturn ? (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/25 px-2 py-0.5 text-xs font-semibold text-emerald-300 border border-emerald-400/30">
+                  <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/25 px-2 py-0.5 text-sm font-semibold text-emerald-300 border border-emerald-400/30">
                     <RotateCcw className="h-3 w-3" />
                     <span>คืนของเข้าสโตร์ (Material Return)</span>
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-rose-500/25 px-2 py-0.5 text-xs font-semibold text-rose-300 border border-rose-400/30">
+                  <span className="inline-flex items-center gap-1 rounded-md bg-rose-500/25 px-2 py-0.5 text-sm font-semibold text-rose-300 border border-rose-400/30">
                     <TrendingDown className="h-3 w-3" />
                     <span>ตัดชำรุด/ปรับยอด (Stock Adjustment)</span>
                   </span>
                 )}
-                <span className="font-mono text-[10px] font-semibold text-sky-300">
+                <span className="font-mono text-xs font-semibold text-sky-300">
                   STORE VOUCHER
                 </span>
                 {isIssue && (
                   record.approvalStatus === 'รออนุมัติ' ? (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/20 px-2 py-0.5 text-[11px] font-semibold text-amber-300 border border-amber-400/40">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/20 px-2 py-0.5 text-xs font-semibold text-amber-300 border border-amber-400/40">
                       <Clock className="h-3 w-3" /> รออนุมัติ
                     </span>
                   ) : record.approvalStatus === 'ไม่อนุมัติ' ? (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-rose-500/20 px-2 py-0.5 text-[11px] font-semibold text-rose-300 border border-rose-400/40">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-rose-500/20 px-2 py-0.5 text-xs font-semibold text-rose-300 border border-rose-400/40">
                       <XCircle className="h-3 w-3" /> ไม่อนุมัติ
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/20 px-2 py-0.5 text-[11px] font-semibold text-emerald-300 border border-emerald-400/40">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/20 px-2 py-0.5 text-xs font-semibold text-emerald-300 border border-emerald-400/40">
                       <CheckCircle2 className="h-3 w-3" /> อนุมัติแล้ว
                     </span>
                   )
                 )}
               </div>
 
-              <div className="text-xs text-slate-400 mt-1.5 flex items-center gap-2 flex-wrap">
+              <div className="text-sm text-slate-400 mt-1.5 flex items-center gap-2 flex-wrap">
                 <span className="flex items-center gap-1">
                   <Calendar className="h-3.5 w-3.5 text-slate-400" />
                   <span>{record.dateTimeStr}</span>
@@ -158,7 +158,7 @@ export default function IssueDetailModal({
                   type="button"
                   disabled={approving}
                   onClick={() => onApprove && onApprove(record)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 text-xs font-semibold text-white transition cursor-pointer shadow-xs disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 text-sm font-semibold text-white transition cursor-pointer shadow-xs disabled:opacity-50"
                 >
                   <Check className="h-3.5 w-3.5" />
                   <span>{approving ? 'กำลังดำเนินการ...' : 'อนุมัติเบิก'}</span>
@@ -167,7 +167,7 @@ export default function IssueDetailModal({
                   type="button"
                   disabled={approving}
                   onClick={() => onReject && onReject(record)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-700 px-3 py-2 text-xs font-semibold text-white transition cursor-pointer shadow-xs disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-700 px-3 py-2 text-sm font-semibold text-white transition cursor-pointer shadow-xs disabled:opacity-50"
                 >
                   <XCircle className="h-3.5 w-3.5" />
                   <span>ไม่อนุมัติ</span>
@@ -177,7 +177,7 @@ export default function IssueDetailModal({
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 text-xs font-semibold text-white transition cursor-pointer shadow-xs"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 text-sm font-semibold text-white transition cursor-pointer shadow-xs"
               title="พิมพ์เอกสารใบเบิก-คืนพัสดุ (A4 Voucher)"
             >
               <Printer className="h-3.5 w-3.5 text-amber-400" />
@@ -195,16 +195,16 @@ export default function IssueDetailModal({
         </div>
 
         {/* 2. Quick Metrics Bar (แถบสรุปตัวเลข 4 ช่อง สมดุล อ่านง่าย ไม่ตัดคำ) */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 border-b border-steel-200 dark:border-slate-800 bg-steel-50/70 dark:bg-slate-800/60 p-3.5 text-xs gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 border-b border-steel-200 dark:border-slate-800 bg-steel-50/70 dark:bg-slate-800/60 p-3.5 text-sm gap-3">
           <div className="px-3 border-r border-steel-200 dark:border-slate-700">
-            <div className="text-[11px] text-steel-500 dark:text-slate-400 font-medium">ประเภทรายการ</div>
+            <div className="text-xs text-steel-500 dark:text-slate-400 font-medium">ประเภทรายการ</div>
             <div className="font-bold text-sm text-steel-900 dark:text-slate-100 mt-0.5">
               {isIssue ? 'เบิกไปใช้งาน' : isReturn ? 'รับคืนเข้าสโตร์' : 'ปรับยอดสต็อก'}
             </div>
           </div>
 
           <div className="px-3 border-r border-steel-200 dark:border-slate-700">
-            <div className="text-[11px] text-steel-500 dark:text-slate-400 font-medium">คลังจัดเก็บ / สโตร์</div>
+            <div className="text-xs text-steel-500 dark:text-slate-400 font-medium">คลังจัดเก็บ / สโตร์</div>
             <div className="font-bold text-sm text-steel-900 dark:text-slate-100 flex items-center gap-1.5 mt-0.5">
               <Warehouse className="h-3.5 w-3.5 text-amber-500 shrink-0" />
               <span>สโตร์หลัก (Main)</span>
@@ -212,14 +212,14 @@ export default function IssueDetailModal({
           </div>
 
           <div className="px-3 border-r border-steel-200 dark:border-slate-700">
-            <div className="text-[11px] text-steel-500 dark:text-slate-400 font-medium">จำนวนพัสดุในเอกสาร</div>
+            <div className="text-xs text-steel-500 dark:text-slate-400 font-medium">จำนวนพัสดุในเอกสาร</div>
             <div className="font-bold text-sm text-sky-700 dark:text-sky-400 font-mono mt-0.5">
               {record.items.length} รายการ
             </div>
           </div>
 
           <div className="px-3">
-            <div className="text-[11px] text-steel-500 dark:text-slate-400 font-medium">มูลค่ารวมทั้งสิ้น</div>
+            <div className="text-xs text-steel-500 dark:text-slate-400 font-medium">มูลค่ารวมทั้งสิ้น</div>
             <div
               className={`font-black text-sm font-mono mt-0.5 ${
                 isReturn
@@ -245,10 +245,10 @@ export default function IssueDetailModal({
                   <Briefcase className="h-5 w-5" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[11px] font-bold text-sky-700 dark:text-sky-400 uppercase tracking-wider flex items-center gap-2 flex-wrap">
+                  <div className="text-xs font-bold text-sky-700 dark:text-sky-400 uppercase tracking-wider flex items-center gap-2 flex-wrap">
                     <span>โครงการในระบบ (Project Assignment)</span>
                     {record.projectCode && (
-                      <span className="font-mono text-[10px] px-2 py-0.5 rounded-md bg-sky-100 dark:bg-sky-900/60 text-sky-800 dark:text-sky-300 font-bold border border-sky-300/50 dark:border-sky-700/50">
+                      <span className="font-mono text-xs px-2 py-0.5 rounded-md bg-sky-100 dark:bg-sky-900/60 text-sky-800 dark:text-sky-300 font-bold border border-sky-300/50 dark:border-sky-700/50">
                         {record.projectCode}
                       </span>
                     )}
@@ -269,8 +269,8 @@ export default function IssueDetailModal({
 
               {/* ป้ายกำกับปลายทางด้านขวา */}
               <div className="flex flex-wrap items-center gap-3 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-steel-200 dark:border-slate-700/60">
-                <div className="flex flex-col gap-1 text-xs">
-                  <span className="text-[11px] text-steel-500 dark:text-slate-400 font-medium">วัตถุประสงค์ปลายทาง:</span>
+                <div className="flex flex-col gap-1 text-sm">
+                  <span className="text-xs text-steel-500 dark:text-slate-400 font-medium">วัตถุประสงค์ปลายทาง:</span>
                   <div className="font-semibold text-steel-800 dark:text-slate-200">
                     {record.targetType === 'customer' ? (
                       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-bold">
@@ -293,9 +293,9 @@ export default function IssueDetailModal({
                 </div>
 
                 {record.targetLocation && (
-                  <div className="flex flex-col gap-1 text-xs pl-3 border-l border-steel-200 dark:border-slate-700">
-                    <span className="text-[11px] text-steel-500 dark:text-slate-400 font-medium">สถานที่ส่งมอบ/แผนก:</span>
-                    <div className="font-semibold text-steel-800 dark:text-slate-200 px-2.5 py-1 rounded-lg bg-steel-100 dark:bg-slate-800 text-xs">
+                  <div className="flex flex-col gap-1 text-sm pl-3 border-l border-steel-200 dark:border-slate-700">
+                    <span className="text-xs text-steel-500 dark:text-slate-400 font-medium">สถานที่ส่งมอบ/แผนก:</span>
+                    <div className="font-semibold text-steel-800 dark:text-slate-200 px-2.5 py-1 rounded-lg bg-steel-100 dark:bg-slate-800 text-sm">
                       {record.targetLocation}
                     </div>
                   </div>
@@ -306,17 +306,17 @@ export default function IssueDetailModal({
 
           {/* รายละเอียดและหมายเหตุการเบิก-คืน (Voucher Notes Card) */}
           <div className="rounded-2xl border border-steel-200 dark:border-slate-800 bg-white dark:bg-slate-800/40 p-4 sm:p-5 space-y-3 shadow-2xs">
-            <div className="flex items-center justify-between border-b border-steel-100 dark:border-slate-800 pb-2.5 text-xs font-bold text-steel-900 dark:text-slate-100 uppercase tracking-wider">
+            <div className="flex items-center justify-between border-b border-steel-100 dark:border-slate-800 pb-2.5 text-sm font-bold text-steel-900 dark:text-slate-100 uppercase tracking-wider">
               <div className="flex items-center gap-2">
                 <FileText className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                 <span>รายละเอียดและหมายเหตุ (Voucher Notes & Audit Trail)</span>
               </div>
-              <span className="text-[11px] text-steel-400 font-normal normal-case">
+              <span className="text-xs text-steel-400 font-normal normal-case">
                 บันทึกเมื่อ: <strong className="font-mono text-steel-700 dark:text-slate-200">{record.dateTimeStr}</strong>
               </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
               <div>
                 <span className="text-steel-400 dark:text-slate-400">ผู้ทำรายการ (Staff):</span>
                 <div className="font-bold text-steel-900 dark:text-slate-100 mt-1 flex items-center gap-1.5">
@@ -343,8 +343,8 @@ export default function IssueDetailModal({
             </div>
 
             <div className="pt-1">
-              <span className="text-steel-500 dark:text-slate-400 text-xs font-medium">หมายเหตุ / วัตถุประสงค์การเบิก-คืน:</span>
-              <div className="mt-1.5 p-3 rounded-xl border border-steel-200 dark:border-slate-700/80 bg-steel-50/80 dark:bg-slate-800/80 text-steel-800 dark:text-slate-200 text-xs leading-relaxed whitespace-pre-line font-medium min-h-[50px]">
+              <span className="text-steel-500 dark:text-slate-400 text-sm font-medium">หมายเหตุ / วัตถุประสงค์การเบิก-คืน:</span>
+              <div className="mt-1.5 p-3 rounded-xl border border-steel-200 dark:border-slate-700/80 bg-steel-50/80 dark:bg-slate-800/80 text-steel-800 dark:text-slate-200 text-sm leading-relaxed whitespace-pre-line font-medium min-h-[50px]">
                 {record.notes || record.reason || 'ไม่มีระบุหมายเหตุเพิ่มเติม'}
               </div>
             </div>
@@ -355,17 +355,17 @@ export default function IssueDetailModal({
             <div className="bg-steel-50/90 dark:bg-slate-800/90 px-4 py-3 border-b border-steel-200 dark:border-slate-800 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Package className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-                <h4 className="text-xs font-bold text-steel-900 dark:text-white uppercase tracking-wider">
+                <h4 className="text-sm font-bold text-steel-900 dark:text-white uppercase tracking-wider">
                   รายการพัสดุที่{isIssue ? 'เบิก' : isReturn ? 'คืนเข้าสโตร์' : 'ปรับยอด'} ({record.items.length} รายการ)
                 </h4>
               </div>
-              <span className="text-[11px] font-mono text-steel-500 dark:text-slate-400">
+              <span className="text-xs font-mono text-steel-500 dark:text-slate-400">
                 เอกสาร: <b>{record.code}</b>
               </span>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs divide-y divide-steel-200 dark:divide-slate-800">
+              <table className="w-full text-left text-sm divide-y divide-steel-200 dark:divide-slate-800">
                 <thead className="erp-thead">
                   <tr>
                     <th className="py-2.5 pl-4 pr-2 w-10 text-center">#</th>
@@ -380,7 +380,7 @@ export default function IssueDetailModal({
                 <tbody className="divide-y divide-steel-100 dark:divide-slate-800">
                   {record.items.map((it, idx) => (
                     <tr key={it.id || idx} className="hover:bg-steel-50/50 dark:hover:bg-slate-800/40 transition">
-                      <td className="py-2.5 pl-4 pr-2 text-center font-mono text-steel-400 text-[11px]">
+                      <td className="py-2.5 pl-4 pr-2 text-center font-mono text-steel-400 text-xs">
                         {idx + 1}
                       </td>
                       <td className="py-2.5 px-3 font-mono font-bold text-steel-700 dark:text-amber-400 whitespace-nowrap">
@@ -419,11 +419,11 @@ export default function IssueDetailModal({
 
             {/* สมการสต็อกสำหรับกรณีคืนของหรือปรับยอด */}
             {(isReturn || isAdjust) && record.qtyBefore !== undefined && (
-              <div className="border-t border-steel-200 dark:border-slate-800 bg-steel-50/60 dark:bg-slate-800/60 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="border-t border-steel-200 dark:border-slate-800 bg-steel-50/60 dark:bg-slate-800/60 p-3 flex flex-wrap items-center justify-between gap-2 text-sm">
                 <span className="font-bold text-steel-700 dark:text-slate-300">
                   สมการเปลี่ยนแปลงจำนวนสต็อกคงเหลือ:
                 </span>
-                <div className="flex items-center gap-2 font-mono text-xs">
+                <div className="flex items-center gap-2 font-mono text-sm">
                   <span className="rounded bg-white dark:bg-slate-700 px-2.5 py-1 border border-steel-200 dark:border-slate-600 font-semibold">
                     ยอดก่อนทำรายการ: <b>{formatIntQty(record.qtyBefore)}</b> {record.items[0]?.unit}
                   </span>
@@ -451,7 +451,7 @@ export default function IssueDetailModal({
         </div>
 
         {/* 4. Footer */}
-        <div className="flex items-center justify-between border-t border-steel-200 dark:border-slate-800 bg-steel-50 dark:bg-slate-900 px-6 py-3.5 text-xs">
+        <div className="flex items-center justify-between border-t border-steel-200 dark:border-slate-800 bg-steel-50 dark:bg-slate-900 px-6 py-3.5 text-sm">
           <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-bold">
             <CheckCircle2 className="h-4 w-4" />
             <span>สถานะ: ตัดยอดสต็อกและบันทึกประวัติสมบูรณ์ (Completed)</span>
@@ -471,26 +471,26 @@ export default function IssueDetailModal({
         <div
           ref={printReportRef}
           id="printable-report"
-          className="mx-auto max-w-[210mm] bg-white p-8 text-black font-sans leading-relaxed text-xs"
+          className="mx-auto max-w-[210mm] bg-white p-8 text-black font-sans leading-relaxed text-sm"
         >
           {/* หัวบริษัทและชื่อเอกสาร */}
           <div className="flex justify-between items-start border-b-2 border-black pb-4">
             <div>
               <h1 className="text-base font-bold">บริษัท แอนวา คอนสตรัคชั่น แอนด์ เอ็นจิเนียริ่ง จำกัด</h1>
-              <p className="text-xs text-neutral-600">ANVA CONSTRUCTION & ENGINEERING CO., LTD.</p>
-              <p className="text-[11px] text-neutral-500 mt-1">บริการออกแบบ ติดตั้ง และบำรุงรักษาระบบโซล่าเซลล์และงานวิศวกรรมครบวงจร</p>
-              <p className="text-[11px] text-neutral-500">เลขประจำตัวผู้เสียภาษีอากร: 0105562000000 · สำนักงานใหญ่</p>
+              <p className="text-sm text-neutral-600">ANVA CONSTRUCTION & ENGINEERING CO., LTD.</p>
+              <p className="text-xs text-neutral-500 mt-1">บริการออกแบบ ติดตั้ง และบำรุงรักษาระบบโซล่าเซลล์และงานวิศวกรรมครบวงจร</p>
+              <p className="text-xs text-neutral-500">เลขประจำตัวผู้เสียภาษีอากร: 0105562000000 · สำนักงานใหญ่</p>
             </div>
             <div className="text-right">
               <div className="rounded border-2 border-black bg-neutral-100 px-4 py-2 inline-block text-center">
                 <h2 className="text-sm font-black uppercase tracking-wider">
                   {isIssue ? 'ใบเบิกพัสดุ' : isReturn ? 'ใบรับคืนพัสดุเข้าสโตร์' : 'ใบปรับยอดสต็อก'}
                 </h2>
-                <p className="text-[10px] font-bold">
+                <p className="text-xs font-bold">
                   {isIssue ? 'MATERIAL REQUISITION SLIP' : isReturn ? 'MATERIAL RETURN SLIP' : 'STOCK ADJUSTMENT SLIP'}
                 </p>
               </div>
-              <div className="mt-2 text-xs space-y-0.5">
+              <div className="mt-2 text-sm space-y-0.5">
                 <div>เลขที่เอกสาร: <b className="font-mono text-sm">{record.code}</b></div>
                 <div>วันที่ทำรายการ: <b>{record.dateTimeStr}</b></div>
                 <div>คลังสินค้า: <b>สโตร์หลัก (Main Store)</b></div>
@@ -499,7 +499,7 @@ export default function IssueDetailModal({
           </div>
 
           {/* ข้อมูลโครงการ ปลายทาง และผู้ทำรายการ */}
-          <div className="my-4 grid grid-cols-2 gap-4 rounded border border-neutral-300 p-3.5 text-xs">
+          <div className="my-4 grid grid-cols-2 gap-4 rounded border border-neutral-300 p-3.5 text-sm">
             <div className="space-y-1.5">
               <span className="font-bold text-neutral-700 underline">ข้อมูลโครงการ / ปลายทางใช้งาน:</span>
               <div>
@@ -527,7 +527,7 @@ export default function IssueDetailModal({
           </div>
 
           {/* ตารางรายการพัสดุ A4 */}
-          <table className="w-full border-collapse text-xs my-4 border border-black">
+          <table className="w-full border-collapse text-sm my-4 border border-black">
             <thead>
               <tr className="bg-neutral-100 border-b border-black text-center font-bold">
                 <th className="border-r border-black p-2 w-10">ลำดับ</th>
@@ -566,7 +566,7 @@ export default function IssueDetailModal({
 
           {/* สมการสต็อกถ้าเป็นคืนของ */}
           {(isReturn || isAdjust) && record.qtyBefore !== undefined && (
-            <div className="rounded border border-neutral-300 p-2.5 my-3 bg-neutral-50 text-[11px] flex justify-between items-center font-mono">
+            <div className="rounded border border-neutral-300 p-2.5 my-3 bg-neutral-50 text-xs flex justify-between items-center font-mono">
               <span><b>สมการสต็อกคงเหลือ:</b> ยอดก่อนทำรายการ: {formatIntQty(record.qtyBefore)} {record.items[0]?.unit}</span>
               <span>{isReturn ? `+ รับคืน: ${formatIntQty(record.diffQty)}` : `- ปรับลด: ${formatIntQty(record.diffQty)}`} {record.items[0]?.unit}</span>
               <span>= <b>ยอดคงเหลือสุทธิ: {formatIntQty(record.qtyAfter)} {record.items[0]?.unit}</b></span>
@@ -574,13 +574,13 @@ export default function IssueDetailModal({
           )}
 
           {/* ช่องลงนาม 4 ฝ่าย มาตรฐานเอกสารองค์กร */}
-          <div className="grid grid-cols-4 gap-3 mt-12 pt-4 border-t border-neutral-300 text-center text-[11px]">
+          <div className="grid grid-cols-4 gap-3 mt-12 pt-4 border-t border-neutral-300 text-center text-xs">
             <div className="space-y-10">
               <div>ลงชื่อ.......................................................</div>
               <div>
                 <div>( {record.userName || '...................................................'} )</div>
                 <div className="text-neutral-500 font-bold mt-0.5">{isIssue ? 'ผู้ขอเบิกพัสดุ' : 'ผู้ส่งคืนพัสดุ'}</div>
-                <div className="text-[10px] text-neutral-400">วันที่ ...../...../.........</div>
+                <div className="text-xs text-neutral-400">วันที่ ...../...../.........</div>
               </div>
             </div>
 
@@ -589,7 +589,7 @@ export default function IssueDetailModal({
               <div>
                 <div>( ................................................... )</div>
                 <div className="text-neutral-500 font-bold mt-0.5">ผู้จ่ายพัสดุ / เจ้าหน้าที่สโตร์</div>
-                <div className="text-[10px] text-neutral-400">วันที่ ...../...../.........</div>
+                <div className="text-xs text-neutral-400">วันที่ ...../...../.........</div>
               </div>
             </div>
 
@@ -598,7 +598,7 @@ export default function IssueDetailModal({
               <div>
                 <div>( ................................................... )</div>
                 <div className="text-neutral-500 font-bold mt-0.5">ผู้รับพัสดุ / ผู้ตรวจรับ</div>
-                <div className="text-[10px] text-neutral-400">วันที่ ...../...../.........</div>
+                <div className="text-xs text-neutral-400">วันที่ ...../...../.........</div>
               </div>
             </div>
 
@@ -607,7 +607,7 @@ export default function IssueDetailModal({
               <div>
                 <div>( ................................................... )</div>
                 <div className="text-neutral-500 font-bold mt-0.5">ผู้จัดการโครงการ / ผู้อนุมัติ</div>
-                <div className="text-[10px] text-neutral-400">วันที่ ...../...../.........</div>
+                <div className="text-xs text-neutral-400">วันที่ ...../...../.........</div>
               </div>
             </div>
           </div>

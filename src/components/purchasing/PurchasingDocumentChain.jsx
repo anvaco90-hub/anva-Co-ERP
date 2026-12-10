@@ -32,8 +32,8 @@ export default function PurchasingDocumentChain({ pr = null, po = null, statusTe
     // the rows themselves are new objects on every parent render
   }, [pr?.id, po?.id, refreshKey])
 
-  if (error) return <p role="alert" className="text-xs text-rose-700 dark:text-rose-300">โหลดผังขั้นตอนไม่สำเร็จ: {error}</p>
-  if (!data) return <p className="text-xs text-slate-500 dark:text-slate-400">กำลังโหลดผังขั้นตอน...</p>
+  if (error) return <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">โหลดผังขั้นตอนไม่สำเร็จ: {error}</p>
+  if (!data) return <p className="text-sm text-slate-500 dark:text-slate-400">กำลังโหลดผังขั้นตอน...</p>
 
   const qtLink = data.quotation && (
     <Link

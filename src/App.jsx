@@ -49,6 +49,13 @@ import WithholdingTaxPage from './pages/accounting/WithholdingTaxPage'
 import PaymentPreparationPage from './pages/accounting/PaymentPreparationPage'
 import AssetManagementPage from './pages/accounting/AssetManagementPage'
 import JobCostReportPage from './pages/accounting/JobCostReportPage'
+import DailyLaborPage from './pages/accounting/DailyLaborPage'
+import FleetCardPage from './pages/accounting/FleetCardPage'
+import RetentionPage from './pages/accounting/RetentionPage'
+import PoTaxFilingPage from './pages/accounting/PoTaxFilingPage'
+import ApByPoPage from './pages/accounting/ApByPoPage'
+import SiteAllocationPage from './pages/accounting/SiteAllocationPage'
+import JobCostSheetPage from './pages/accounting/JobCostSheetPage'
 import ExpenseLayout from './pages/expenses/ExpenseLayout'
 import ExpenseModuleDashboardPage from './pages/expenses/ExpenseModuleDashboardPage'
 import TaxReportsPage from './pages/accounting/TaxReportsPage'
@@ -157,6 +164,13 @@ export default function App() {
           <Route path="payment-prep" element={<PaymentPreparationPage />} />
           <Route path="assets" element={<AssetManagementPage />} />
           <Route path="job-cost-report" element={<JobCostReportPage />} />
+          <Route path="daily-labor" element={<DailyLaborPage />} />
+          <Route path="fleet-card" element={<FleetCardPage />} />
+          <Route path="retention" element={<RetentionPage />} />
+          <Route path="po-tax-filing" element={<PoTaxFilingPage />} />
+          <Route path="ap-by-po" element={<ApByPoPage />} />
+          <Route path="site-allocation" element={<SiteAllocationPage />} />
+          <Route path="job-cost-sheet" element={<JobCostSheetPage />} />
           <Route path="tax-reports" element={<TaxReportsPage />} />
           <Route path="chart-of-accounts" element={<ChartOfAccountsPage />} />
           <Route path="account-settings" element={guard('/accounting/account-settings', <AccountSettingsPage />)} />

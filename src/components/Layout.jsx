@@ -48,8 +48,8 @@ export { getLocationBreadcrumb }
 const NAV_FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--sb-accent-line)]'
 const NAV_ACTIVE = 'bg-[var(--sb-accent-bg)] text-[var(--sb-accent-text)]'
 const NAV_IDLE = 'text-slate-300 hover:bg-white/[0.05] hover:text-[var(--sb-strong)]'
-const NAV_TOP = `group flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-xs font-semibold transition-colors duration-150 cursor-pointer ${NAV_FOCUS}`
-const NAV_CHILD = `group -ml-px flex h-8 items-center gap-2 rounded-r-lg border-l-2 pl-3 pr-2.5 text-xs transition-colors duration-150 ${NAV_FOCUS}`
+const NAV_TOP = `group flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-sm font-semibold transition-colors duration-150 cursor-pointer ${NAV_FOCUS}`
+const NAV_CHILD = `group -ml-px flex h-8 items-center gap-2 rounded-r-lg border-l-2 pl-3 pr-2.5 text-sm transition-colors duration-150 ${NAV_FOCUS}`
 const NAV_RAIL = `relative flex h-10 w-10 items-center justify-center rounded-xl transition-colors duration-150 cursor-pointer ${NAV_FOCUS}`
 const NAV_RAIL_ACTIVE = `${NAV_ACTIVE} ring-1 ring-inset ring-[color:var(--sb-accent-ring)]`
 const NAV_RAIL_IDLE = 'text-slate-400 hover:bg-white/[0.06] hover:text-[var(--sb-strong)]'
@@ -261,7 +261,7 @@ export default function Layout() {
             {isDark ? <Sun className="h-4 w-4 text-emerald-400" /> : <Moon className="h-4 w-4 text-slate-300" />}
           </button>
           <button
-            className="rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold text-[var(--sb-strong)] hover:bg-white/20 transition cursor-pointer"
+            className="rounded-lg bg-white/10 px-3 py-1.5 text-sm font-semibold text-[var(--sb-strong)] hover:bg-white/20 transition cursor-pointer"
             onClick={() => setOpen(!open)}
             aria-expanded={open}
           >
@@ -301,7 +301,7 @@ export default function Layout() {
                     PRO
                   </span>
                 </div>
-                <div className="text-[10px] text-slate-400 uppercase tracking-widest font-mono truncate">
+                <div className="text-xs text-slate-400 uppercase tracking-widest font-mono truncate">
                   Construction &amp; ERP
                 </div>
               </div>
@@ -325,7 +325,7 @@ export default function Layout() {
 
         {/* Navigation Section */}
         {isSidebarExpanded && (
-          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-3 mb-2">
+          <div className="text-xs font-bold uppercase tracking-wider text-slate-500 px-3 mb-2">
             เมนูระบบ (Navigation)
           </div>
         )}
@@ -459,7 +459,7 @@ export default function Layout() {
             <button
               type="button"
               onClick={toggleTheme}
-              className="w-full flex items-center justify-between rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] px-3 py-2 text-xs font-medium text-slate-300 transition-colors cursor-pointer"
+              className="w-full flex items-center justify-between rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] px-3 py-2 text-sm font-medium text-slate-300 transition-colors cursor-pointer"
               title="เปลี่ยนธีมหน้าจอ (กลางวัน / กลางคืน)"
             >
               <span className="flex items-center gap-2">
@@ -470,25 +470,25 @@ export default function Layout() {
                 )}
                 <span>{isDark ? 'โหมดกลางคืน (Dark)' : 'โหมดกลางวัน (Light)'}</span>
               </span>
-              <span className="text-[10px] font-semibold text-slate-400">
+              <span className="text-xs font-semibold text-slate-400">
                 {isDark ? 'สว่าง' : 'มืด'}
               </span>
             </button>
 
             <div className="rounded-xl bg-white/[0.04] border border-white/[0.07] p-3">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-700 text-white font-bold text-xs uppercase">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-700 text-white font-bold text-sm uppercase">
                   {profile.full_name?.charAt(0) || 'U'}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="font-semibold text-xs text-[var(--sb-strong)] truncate">{profile.full_name}</div>
-                  <div className="text-[10px] text-[var(--sb-accent-icon)] font-medium truncate">{ROLE_LABELS[profile.role]}</div>
+                  <div className="font-semibold text-sm text-[var(--sb-strong)] truncate">{profile.full_name}</div>
+                  <div className="text-xs text-[var(--sb-accent-icon)] font-medium truncate">{ROLE_LABELS[profile.role]}</div>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={signOut}
-                className="mt-2.5 w-full flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[11px] font-semibold text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                className="mt-2.5 w-full flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors cursor-pointer"
               >
                 <LogOut className="h-3 w-3" />
                 <span>ออกจากระบบ</span>
@@ -507,7 +507,7 @@ export default function Layout() {
             </button>
             <div
               title={`${profile.full_name} (${ROLE_LABELS[profile.role]})`}
-              className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-700 text-white font-bold text-xs uppercase"
+              className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-700 text-white font-bold text-sm uppercase"
             >
               {profile.full_name?.charAt(0) || 'U'}
             </div>
@@ -535,7 +535,7 @@ export default function Layout() {
                     type="button"
                     onClick={handleSmartBack}
                     disabled={isBackDisabled}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:bg-sky-50 focus-visible:text-sky-600 disabled:text-slate-300 dark:disabled:text-slate-600 disabled:bg-transparent disabled:cursor-not-allowed transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:bg-sky-50 focus-visible:text-sky-600 disabled:text-slate-300 dark:disabled:text-slate-600 disabled:bg-transparent disabled:cursor-not-allowed transition cursor-pointer"
                     title="ย้อนกลับไปหน้าก่อนหน้า"
                     aria-label="ย้อนกลับ"
                   >
@@ -546,7 +546,7 @@ export default function Layout() {
                     type="button"
                     onClick={handleSmartForward}
                     disabled={!canGoForward}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:bg-sky-50 focus-visible:text-sky-600 disabled:text-slate-300 dark:disabled:text-slate-600 disabled:bg-transparent disabled:cursor-not-allowed transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:bg-sky-50 focus-visible:text-sky-600 disabled:text-slate-300 dark:disabled:text-slate-600 disabled:bg-transparent disabled:cursor-not-allowed transition cursor-pointer"
                     title="ไปข้างหน้า"
                     aria-label="ถัดไป"
                   >
@@ -571,7 +571,7 @@ export default function Layout() {
 
                 {/* เส้นทางตำแหน่งปัจจุบัน (Breadcrumb: โมดูล > หน้าปัจจุบัน เน้นเฉพาะหน้าที่อยู่) */}
                 {location.pathname !== '/' ? (
-                  <nav aria-label="ตำแหน่งปัจจุบัน" className="flex items-center gap-1 text-xs min-w-0">
+                  <nav aria-label="ตำแหน่งปัจจุบัน" className="flex items-center gap-1 text-sm min-w-0">
                     {fromQtId && (
                       <>
                         <Link
@@ -602,7 +602,7 @@ export default function Layout() {
                     </span>
                   </nav>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 rounded-md bg-sky-50 border border-sky-200 px-2.5 py-0.5 text-xs font-bold text-sky-600">
+                  <span className="inline-flex items-center gap-1.5 rounded-md bg-sky-50 border border-sky-200 px-2.5 py-0.5 text-sm font-bold text-sky-600">
                     <LayoutDashboard className="h-3.5 w-3.5" />
                     <span>หน้าหลักแดชบอร์ด</span>
                   </span>
@@ -613,7 +613,7 @@ export default function Layout() {
                 {pendingHrLeaveCount > 0 && (
                   <Link
                     to="/hr?tab=approvals"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 px-2.5 py-1 text-xs font-semibold text-rose-800 dark:text-rose-200 shadow-2xs transition"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 px-2.5 py-1 text-sm font-semibold text-rose-800 dark:text-rose-200 shadow-2xs transition"
                     title="มีพนักงานยื่นคำขอลา รออนุมัติ คลิกเพื่อไปตรวจสอบ"
                   >
                     <BellRing className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
@@ -624,7 +624,7 @@ export default function Layout() {
                 {pendingIssueApprovalCount > 0 && (
                   <Link
                     to="/store/issues?tab=pending"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 px-2.5 py-1 text-xs font-semibold text-rose-800 dark:text-rose-200 shadow-2xs transition"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 px-2.5 py-1 text-sm font-semibold text-rose-800 dark:text-rose-200 shadow-2xs transition"
                     title="มีใบเบิกสินค้าจากคลังรออนุมัติ คลิกเพื่อไปตรวจสอบ"
                   >
                     <BellRing className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
@@ -635,14 +635,14 @@ export default function Layout() {
                 {fromQtId && (
                   <Link
                     to={`/quotations/${fromQtId}`}
-                    className="inline-flex items-center gap-1 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 dark:text-amber-300 transition"
+                    className="inline-flex items-center gap-1 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:text-amber-300 transition"
                     title="กลับไปยังใบเสนอราคางานขายต้นทาง"
                   >
                     <ArrowLeft className="h-3 w-3" />
                     <span>กลับ {fromQtNo || 'ใบเสนอราคา'}</span>
                   </Link>
                 )}
-                <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500 hidden sm:inline">
+                <span className="text-xs font-medium text-slate-400 dark:text-slate-500 hidden sm:inline">
                   ANVA &amp; CO. ERP
                 </span>
               </div>

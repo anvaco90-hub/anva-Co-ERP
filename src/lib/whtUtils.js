@@ -8,7 +8,35 @@ export const WHT_INCOME_TYPES = [
   { code: '40_5_RENT', label: 'ค่าเช่าอสังหาริมทรัพย์ / ยานพาหนะ', defaultRate: 5 },
   { code: '40_1_SALARY', label: 'เงินเดือน / ค่าจ้าง / โบนัส (40(1))', defaultRate: 3 },
   { code: '40_8_REWARD', label: 'รางวัล / ส่วนลด / ประโยชน์ใดๆ จากการส่งเสริมการขาย', defaultRate: 3 },
+  // ประเภทเงินได้ตามแบบหนังสือรับรอง 50 ทวิ (ข้อ 1-6); "(กรุณาระบุ)" = ให้ผู้ใช้พิมพ์รายละเอียดเอง
+  { code: '50T_1', label: '1. เงินเดือน ค่าจ้าง เบี้ยเลี้ยง โบนัส ฯลฯ ตามมาตรา 40 (1)' },
+  { code: '50T_2', label: '2. ค่าธรรมเนียม ค่านายหน้า ฯลฯ ตามมาตรา 40 (2)' },
+  { code: '50T_3', label: '3. ค่าแห่งลิขสิทธิ์ ฯลฯ ตามมาตรา 40 (3)' },
+  { code: '50T_4A', label: '4. (ก) ดอกเบี้ย ฯลฯ ตามมาตรา 40 (4) (ก)' },
+  { code: '50T_4B11', label: '4. (ข)(1.1) กิจการที่ต้องเสียภาษีเงินได้นิติบุคคลในอัตราร้อยละ 30 ของกำไรสุทธิ' },
+  { code: '50T_4B12', label: '4. (ข)(1.2) กิจการที่ต้องเสียภาษีเงินได้นิติบุคคลในอัตราร้อยละ 25 ของกำไรสุทธิ' },
+  { code: '50T_4B13', label: '4. (ข)(1.3) กิจการที่ต้องเสียภาษีเงินได้นิติบุคคลในอัตราอื่น ของกำไรสุทธิ (กรุณาระบุ)' },
+  { code: '50T_4B21', label: '4. (ข)(2.1) กำไรสุทธิของกิจการที่ได้รับยกเว้นภาษีเงินได้นิติบุคคล' },
+  { code: '50T_4B22', label: '4. (ข)(2.2) เงินปันผลหรือเงินส่วนแบ่งของกำไรที่ได้รับยกเว้น' },
+  { code: '50T_4B23', label: '4. (ข)(2.3) กำไรสุทธิส่วนที่ได้หักผลขาดทุนสุทธิยกมาไม่เกิน 5 ปี' },
+  { code: '50T_4B24', label: '4. (ข)(2.4) กำไรที่รับรู้ทางบัญชีโดยวิธีส่วนได้เสีย (equity method)' },
+  { code: '50T_4B25', label: '4. (ข)(2.5) อื่นๆ (กรุณาระบุ)' },
+  { code: '50T_5', label: '5. การจ่ายเงินได้ที่ต้องหักภาษี ณ ที่จ่าย ตามคำสั่งกรมสรรพากรที่ออกตามมาตรา 3 เตรส' },
+  { code: '50T_6', label: '6. อื่นๆ (กรุณาระบุ)' },
 ]
+
+const SPEC_MARK = '(กรุณาระบุ)'
+
+/** ประเภทเงินได้ที่ต้องให้ผู้ใช้ระบุรายละเอียดเอง */
+export function needsIncomeSpec(label = '') {
+  return String(label).includes(SPEC_MARK)
+}
+
+/** แทน "(กรุณาระบุ)" ด้วยข้อความที่ผู้ใช้พิมพ์ เช่น "6. อื่นๆ (ค่าซ่อมเครื่อง)"; ยังไม่พิมพ์ = คงป้ายเดิม */
+export function applyIncomeSpec(label = '', spec = '') {
+  const text = String(spec || '').trim()
+  return text && needsIncomeSpec(label) ? String(label).replace(SPEC_MARK, `(${text})`) : label
+}
 
 export const WHT_VAT_TYPE_OPTIONS = [
   { value: 'exclude', label: 'ไม่รวมภาษีมูลค่าเพิ่ม' },
@@ -121,4 +149,27 @@ export function computeWhtDocumentSummary(items = []) {
     whtTotal,
     netPayable,
   }
+}
+
+export const WHT_FILED = 'ยื่นภาษีแล้ว'
+
+/** ยื่นแล้ว = ล็อก (DB trigger 102 บังคับซ้ำ): แก้/ยกเลิก/ลบไม่ได้จนกว่าจะรีเซ็ตเป็น "รอยื่นภาษี" */
+export function isWhtFiled(row) {
+  return row?.status === WHT_FILED
+}
+
+/**
+ * ตัวกรองสถานะการยื่น: 'ALL' | 'PENDING' (ยังไม่ยื่น ไม่นับยกเลิก) | 'FILED'
+ * filedFrom/filedTo (YYYY-MM-DD) กรองตามวันที่ยื่น ใช้เมื่อมีค่าเท่านั้น
+ */
+export function matchesWhtFilingFilter(row, filter = 'ALL', { filedFrom = '', filedTo = '' } = {}) {
+  if (filter === 'PENDING' && (isWhtFiled(row) || row?.status === 'ยกเลิก')) return false
+  if (filter === 'FILED' && !isWhtFiled(row)) return false
+  if (filedFrom || filedTo) {
+    const d = String(row?.filed_at || '').slice(0, 10)
+    if (!d) return false
+    if (filedFrom && d < filedFrom) return false
+    if (filedTo && d > filedTo) return false
+  }
+  return true
 }

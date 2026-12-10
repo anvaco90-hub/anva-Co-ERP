@@ -2,14 +2,16 @@ import CurrencyInput from '../CurrencyInput'
 import { baht } from '../../lib/projects'
 import { resolveInstallments, validateInstallmentPlan } from '../../lib/salesDocuments'
 
-const selectCls =
-  'rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-2 py-1.5 text-xs text-slate-900 dark:text-slate-100 disabled:opacity-60'
+const selectCls = 'erp-field'
 
 /**
  * Presentational editor for QT payment plan + VAT point.
  * value = { plan: 'single'|'installments', rows: [{seq,label,amount_type,amount_value}], vatPoint: 'bl'|'inv' }
  */
-export default function InstallmentPlanEditor({ value, total, locked = false, onChange }) {
+export default function InstallmentPlanEditor({ value, total, locked = false, lockedSeqs = new Set(), onChange }) {
+  // locked = any live BL: plan type + VAT point frozen; rows in lockedSeqs frozen; later rows stay editable
+  const maxLockedSeq = Math.max(0, ...lockedSeqs)
+  const rowLocked = (r) => lockedSeqs.has(Number(r.seq))
   const { plan, rows = [], vatPoint } = value
   const set = (patch) => onChange({ ...value, ...patch })
   const setRows = (next) => set({ rows: next.map((r, i) => ({ ...r, seq: i + 1 })) })
@@ -25,10 +27,10 @@ export default function InstallmentPlanEditor({ value, total, locked = false, on
   }
 
   return (
-    <div className="space-y-3 text-xs text-slate-700 dark:text-slate-300">
+    <div className="space-y-4 text-sm text-slate-700 dark:text-slate-300">
       {locked && (
         <div className="rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-amber-800 dark:text-amber-300">
-          มีใบวางบิลแล้ว — แก้แผนงวดไม่ได้
+          มีใบวางบิลแล้ว — แก้ได้เฉพาะงวดที่ยังไม่วางบิล (งวดที่วางบิลแล้วล็อกไว้)
         </div>
       )}
 
@@ -54,7 +56,7 @@ export default function InstallmentPlanEditor({ value, total, locked = false, on
         <label className="flex items-center gap-1.5 sm:ml-auto">
           <span className="font-semibold">ออกใบกำกับภาษีที่:</span>
           <select
-            className={selectCls}
+            className={`${selectCls} !w-auto`}
             value={vatPoint}
             disabled={locked}
             onChange={(e) => set({ vatPoint: e.target.value })}
@@ -68,35 +70,35 @@ export default function InstallmentPlanEditor({ value, total, locked = false, on
       {plan === 'installments' && (
         <div className="space-y-2">
           {rows.map((r, i) => (
-            <div key={i} className="grid grid-cols-[2rem_1fr_auto_8rem_8rem_2rem] items-center gap-2">
+            <div key={i} className="grid grid-cols-[2rem_1fr_5rem_9rem_9rem_2rem] items-center gap-2">
               <span className="text-center font-mono text-slate-500">{r.seq}</span>
               <input
-                className="input text-xs"
+                className="erp-field"
                 value={r.label}
-                disabled={locked}
+                disabled={rowLocked(r)}
                 onChange={(e) => patchRow(i, { label: e.target.value })}
               />
               <select
                 className={selectCls}
                 value={r.amount_type}
-                disabled={locked}
+                disabled={rowLocked(r)}
                 onChange={(e) => patchRow(i, { amount_type: e.target.value })}
               >
                 <option value="percent">%</option>
                 <option value="amount">฿</option>
               </select>
-              <CurrencyInput
+              <CurrencyInput className="!h-10 !py-2 !text-sm"
                 value={r.amount_value}
-                disabled={locked}
+                disabled={rowLocked(r)}
                 showScaleHelper={false}
                 onChange={(v) => patchRow(i, { amount_value: v })}
               />
               <span className="text-right font-mono font-semibold">{baht(resolved[i]?.amount || 0)}</span>
               <button
                 type="button"
-                disabled={locked}
+                disabled={rowLocked(r) || Number(r.seq) < maxLockedSeq}
                 onClick={() => setRows(rows.filter((_, j) => j !== i))}
-                className="text-rose-600 dark:text-rose-400 disabled:opacity-40"
+                className="text-lg text-rose-600 dark:text-rose-400 disabled:opacity-40"
                 title="ลบงวด"
               >
                 ×
@@ -105,9 +107,8 @@ export default function InstallmentPlanEditor({ value, total, locked = false, on
           ))}
           <button
             type="button"
-            disabled={locked}
             onClick={addRow}
-            className="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 font-semibold disabled:opacity-40"
+            className="h-10 rounded-lg border border-slate-300 dark:border-slate-600 px-4 font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40"
           >
             + เพิ่มงวด
           </button>
