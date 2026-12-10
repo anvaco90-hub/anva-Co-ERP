@@ -1,4 +1,4 @@
--- 104: credit expense payment schedule + reminder channel.
+-- 123 (was 104): credit expense payment schedule + reminder channel.
 --   * expenses.pay_reminder: which reminder rule applies (cheque 14/7 days, transfer 7/3, contractor 3/0).
 --   * expense_payment_schedules: planned installments (due date + amount). Payments fill them in seq order;
 --     nothing here moves money or journals, so it is a plan only.

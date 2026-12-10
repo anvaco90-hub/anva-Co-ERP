@@ -1,5 +1,5 @@
 -- ==============================================================================
--- 103: BL paid in full or in parts (ใบวางบิลจ่ายเต็มหรือแบ่งจ่าย)
+-- 122 (was 103): BL paid in full or in parts (ใบวางบิลจ่ายเต็มหรือแบ่งจ่าย)
 --  - drop ux_inv_active_billing: a BL may now have several active receipts (INV)
 --  - create_tax_receipt(+ p_amount): amount incl. VAT for this receipt (null = whole remaining).
 --    VAT split pro rata; the receipt that settles the BL takes the exact remainder.

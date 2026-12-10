@@ -1,5 +1,5 @@
 -- ============================================================================
--- Migration 102: WHT filed date + lock (ภาษีหัก ณ ที่จ่ายที่ยื่นแล้ว)
+-- Migration 121 (was 102): WHT filed date + lock (ภาษีหัก ณ ที่จ่ายที่ยื่นแล้ว)
 --  - tax_records.filed_at / filed_by: stamped by trigger when status -> 'ยื่นภาษีแล้ว'
 --  - filed WHT rows are locked: no edits, no cancel, no delete.
 --    Unlock = set status back to 'รอยื่นภาษี' (clears filed_at); other columns must stay unchanged.
