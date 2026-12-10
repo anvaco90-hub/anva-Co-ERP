@@ -14,8 +14,10 @@ test('a PO payable is paid as its PO, carrying what was already paid', () => {
   assert.equal(props.hasGoodsReceipt, true)
 })
 
-test('no payable is paid as an expense, and an opening balance reduces accounts_payable', () => {
+test('no payable is paid as an expense, and an AP payment goes through pay_po_ap which reduces accounts_payable', () => {
   const read = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8')
   assert.doesNotMatch(read('pages/accounting/AccountingDashboard.jsx'), /docType="EXP"/)
-  assert.match(read('components/PaymentActionModal.jsx'), /docType === 'AP'\) \{[\s\S]{0,120}from\('accounts_payable'\)/)
+  assert.match(read('components/PaymentActionModal.jsx'), /rpc\('pay_po_ap'/)
+  const sql = readFileSync(new URL('../supabase/migrations/133_pay_po_ap.sql', import.meta.url), 'utf8')
+  assert.match(sql, /else\s+update accounts_payable\s+set paid_amount = v_new_paid/)
 })

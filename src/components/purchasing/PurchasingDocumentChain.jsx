@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ExternalLink } from 'lucide-react'
 import DocumentChain from '../common/DocumentChain'
@@ -19,15 +19,11 @@ export const ApLink = () => (
 export default function PurchasingDocumentChain({ pr = null, po = null, knownPos = null, statusText, actions = {}, refreshKey = '' }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
-  const loadedOnce = useRef(false)
 
   useEffect(() => {
     let alive = true
     setError('')
-    // the first load may use the shared stock list; a reload after a status change must read stock again
-    const fresh = loadedOnce.current
-    loadedOnce.current = true
-    loadDocumentChain({ pr, po, knownPos, fresh })
+    loadDocumentChain({ pr, po, knownPos })
       .then((d) => alive && setData(d))
       .catch((e) => alive && setError(e.message || String(e)))
     return () => {

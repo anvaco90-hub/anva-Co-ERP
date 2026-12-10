@@ -1,6 +1,4 @@
-import { ensureContactIdForEntity } from './contactsSync.js'
 import { inferPoTaxType, computePoTotals, round2 } from './tax.js'
-import { computeApBalance } from './goodsReceiptUtils.js'
 import { supabase as defaultSupabase } from './supabase.js'
 
 export const ADVANCE_DEPOSIT_ACCOUNT_CODE = '1170-01'
@@ -280,100 +278,73 @@ export async function ensureAdvanceDepositAccountId(client = defaultSupabase) {
   return data?.account_id || null
 }
 
-/**
- * Persist Withholding Tax (`WHT_3` / `WHT_53`) record into `tax_records` upon PO payment.
- */
-export async function recordPoPaymentWhtTax(
-  {
-    taxType,
-    paymentDate,
-    docNo,
-    voucherNo,
-    contactId = null,
-    vendorId = null,
-    vendorName = '',
-    vendorTaxId = '',
-    projectId = null,
-    baseAmount = 0,
-    whtRate = 0,
-    whtAmount = 0,
-    journalEntryId = null,
-  },
-  client = defaultSupabase
-) {
-  const roundedWht = round2(whtAmount)
-  if (roundedWht <= 0) return null
-
-  const resolvedContactId =
-    contactId ||
-    (await ensureContactIdForEntity(
-      {
-        id: vendorId || null,
-        vendor_name: vendorName || 'ผู้จำหน่าย/คู่ค้า',
-        tax_id: vendorTaxId || null,
-      },
-      'vendor',
-      client
-    ).catch(() => null))
-
-  const docDate = String(paymentDate || new Date().toISOString().slice(0, 10)).slice(0, 10)
-  const parts = docDate.split('-').map(Number)
-  const taxYear = parts[0] || new Date().getFullYear()
-  const taxMonth = parts[1] || new Date().getMonth() + 1
-
-  const { data: inserted, error } = await client
-    .from('tax_records')
-    .insert({
-      tax_type: taxType === 'WHT_3' ? 'WHT_3' : 'WHT_53',
-      tax_month: taxMonth,
-      tax_year: taxYear,
-      document_date: docDate,
-      document_no: voucherNo ? `${docNo} (${voucherNo})` : docNo,
-      vendor_tax_invoice_no: voucherNo || docNo,
-      contact_id: resolvedContactId || vendorId || null,
-      project_id: projectId || null,
-      base_amount: round2(baseAmount),
-      vat_amount: 0,
-      wht_rate: Number(whtRate) || 0,
-      wht_amount: roundedWht,
-      status: 'รอยื่นภาษี',
-      journal_entry_id: journalEntryId || null,
-    })
-    .select('id')
-    .maybeSingle()
-
-  // throws: the caller has already booked the JV and payment, so it must tell the user the WHT record is missing
-  if (error) throw error
-  return inserted?.id || null
+/** payment_stage value (CHECK-constrained column) from what the page knows: closing, first deposit, or a part payment. */
+export function computePayStage({ remainingAfter, alreadyPaid, paymentStage }) {
+  if (remainingAfter <= 0.05) return Number(alreadyPaid) > 0 ? 'remaining' : 'full'
+  return paymentStage === 'deposit' && Number(alreadyPaid) === 0 ? 'deposit' : 'installment'
 }
 
-/** Write a PO payment onto the PO's AP rows; each balance comes from that row's debt. Returns the first error, or null. */
-export async function syncPoApPayment(client, { poId, paidTotal }) {
-  const { data: rows, error } = await client.from('accounts_payable').select('id, total_debt').eq('po_id', poId)
-  let failed = error
-  for (const ap of rows || []) {
-    const { error: upErr } = await client
-      .from('accounts_payable')
-      .update({
-        paid_amount: paidTotal,
-        ...computeApBalance(Number(ap.total_debt) || 0, paidTotal),
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', ap.id)
-    failed = failed || upErr
+/**
+ * Arguments for the pay_po_ap RPC (migration 133). Pure: the same field rules the modal used for its payment_transactions row.
+ * The accounting plan (WHT, deposit) is computed by the browser and only validated by the database.
+ */
+export function buildPayPoApRequest({
+  docType, docId, docNo, amount, payDate, expectedPaid, totalPayable = 0, stage, method, fee = 0,
+  plan, codes, cashBankAccountCode, bank = {}, vendorBank = {}, ids = {}, vendor = {}, attachment = {}, notes = '',
+}) {
+  const wht = round2(plan?.whtForThisPayment || 0)
+  const attUrl = attachment.url || null
+  const transfer = method === 'transfer'
+  const cheque = method === 'cheque'
+  const cash = method === 'cash'
+  return {
+    p_doc_type: docType,
+    p_doc_id: docId,
+    p_amount: round2(amount),
+    p_pay_date: payDate,
+    p_expected_paid: round2(expectedPaid || 0),
+    p_payload: {
+      document_no: docNo,
+      total_payable: round2(totalPayable),
+      payment_stage: stage,
+      method_label: transfer ? 'โอนเงิน' : cheque ? 'เช็ค' : 'เงินสด',
+      payment_channel: transfer ? (bank.companyBank || 'โอนเงิน') : cheque ? 'เช็ค' : 'เงินสด',
+      company_bank_account: transfer ? bank.companyBank : null,
+      company_bank_code: transfer ? bank.companyBank : null,
+      vendor_bank_name: vendorBank.bank_name || null,
+      vendor_bank_account: vendorBank.bank_account_no || null,
+      vendor_promptpay_no: vendorBank.promptpay_no || null,
+      transfer_fee: round2(fee),
+      cheque_no: cheque ? bank.chequeNo : null,
+      cheque_bank: cheque ? bank.chequeBank : null,
+      cheque_date: cheque ? bank.chequeDate : null,
+      cheque_payee_name: cheque ? bank.chequePayeeName : null,
+      cash_source_account: cash ? bank.cashSource : null,
+      cash_voucher_no: cash ? bank.cashVoucherNo : null,
+      slip_reference_no: transfer
+        ? (bank.slipRef || attUrl || null)
+        : cash
+        ? (bank.cashVoucherNo || attUrl || null)
+        : (bank.chequeAttachmentNote || attUrl || null),
+      attachment_url: attUrl,
+      attachment_name: attachment.name || null,
+      wht_rate: wht > 0 ? plan.whtRate : 0,
+      wht_amount: wht,
+      wht_form_type: wht > 0 ? plan.whtTaxType : null,
+      tax_base_amount: round2(plan?.whtBaseForThisPayment || 0),
+      is_pre_receipt_deposit: Boolean(plan?.isPreReceiptDeposit),
+      deposit_to_clear: round2(plan?.depositToClear || 0),
+      notes: notes || null,
+      vendor_id: ids.vendorId || null,
+      contact_id: ids.contactId || null,
+      project_id: ids.projectId || null,
+      cash_bank_account_code: cashBankAccountCode,
+      ap_trade_code: codes?.ap_trade,
+      advance_deposit_code: codes?.advance_deposit,
+      wht_account_code: plan?.whtAccountCode || null,
+      wht_tax_type: plan?.whtTaxType || null,
+      vendor_name: vendor.name || null,
+      vendor_tax_id: vendor.taxId || null,
+    },
   }
-  return failed || null
-}
-
-/**
- * Compare-and-set of a document's paid total in ONE update (M1): true only when this call moved it from `from` to `to`.
- * Two payers reading the same total in the same instant cannot both win, so nobody pays the same balance twice.
- * `from` 0 also matches a NULL column. false = someone else changed it first (or RLS refused the update).
- */
-export async function claimPaidAmount(client, { table, col, id, from, to }) {
-  let q = client.from(table).update({ [col]: to }).eq('id', id)
-  q = Number(from) > 0 ? q.eq(col, from) : q.or(`${col}.eq.0,${col}.is.null`)
-  const { data, error } = await q.select('id')
-  if (error) throw error
-  return Array.isArray(data) && data.length === 1
 }
