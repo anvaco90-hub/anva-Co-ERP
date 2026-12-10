@@ -39,7 +39,8 @@ export function buildPurchaseItemsFromQuotation({
     const inv = invMap.get(key) || null
     const boqIt = boqMap.get(key) || null
 
-    const qty = Math.max(1, Number(qIt?.quantity) || 1)
+    // fractional quantities (0.5 m) stay as they are; only a missing or non-positive one falls back to 1
+    const qty = Number(qIt?.quantity) > 0 ? Number(qIt.quantity) : 1
     const rawUnit = Number(qIt?.unit_price) || 0
     const discPct = Number(qIt?.discount_percent) || 0
 

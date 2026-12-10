@@ -31,6 +31,7 @@ import ItemProjectUsageModal from '../../components/ItemProjectUsageModal'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import SearchableSelect from '../../components/SearchableSelect'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
+import { isRpcMissing } from '../../lib/rpcErrors'
 
 export const PAYMENT_TYPES = [
   { value: 'credit_30', label: 'เครดิตเทอม 30 วัน (วางบิล-จ่ายเช็ค/โอน)' },
@@ -690,7 +691,7 @@ export default function POForm() {
           updateSuccess = true
         } catch (rpcErr) {
           // fall back only when the RPC is missing; a business error (e.g. qty below received) must reach the user, not hit the FK on delete
-          const rpcMissing = rpcErr?.code === 'PGRST202' || /Could not find the function/i.test(rpcErr?.message || '')
+          const rpcMissing = isRpcMissing(rpcErr)
           if (!rpcMissing) throw rpcErr
           console.warn('RPC update_purchase_order missing, falling back to direct table update:', rpcErr)
           // Fallback อัปเดตรายการตรง

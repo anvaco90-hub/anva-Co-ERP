@@ -1,6 +1,7 @@
 import { supabase as defaultSupabase } from './supabase.js'
 import { computeGrnFinancials, resolvePoReceiveUnitCost } from './goodsReceiptUtils.js'
 import { inferPoTaxType, round2 } from './tax.js'
+import { isCancelledStatus } from './projectFinancials.js'
 
 function generateJvNo(docDate) {
   const ym = String(docDate || new Date().toISOString().slice(0, 10))
@@ -428,6 +429,25 @@ export async function executePoGoodsReceipt({
   if (!po?.id) throw new Error('ไม่พบข้อมูลใบสั่งซื้อ (PO)')
   if (!receiveItems || receiveItems.length === 0) {
     throw new Error('กรุณาระบุจำนวนที่ต้องการรับของอย่างน้อย 1 รายการ')
+  }
+
+  // the page's PO may be stale and the RPC does not check status or quantity: read both fresh before stock moves
+  {
+    const [{ data: freshPo, error: poErr }, { data: freshItems, error: itemsErr }] = await Promise.all([
+      client.from('purchase_orders').select('status').eq('id', po.id).maybeSingle(),
+      client.from('purchase_order_items').select('id, item_name, quantity, qty_received').eq('po_id', po.id),
+    ])
+    if (poErr || itemsErr) throw new Error(`ตรวจสถานะใบสั่งซื้อไม่สำเร็จ: ${(poErr || itemsErr).message} — ยังไม่ได้รับของ`)
+    if (freshPo && isCancelledStatus(freshPo.status)) throw new Error('ใบสั่งซื้อนี้ถูกยกเลิกแล้ว รับของไม่ได้')
+    const byId = new Map((freshItems || []).map((it) => [it.id, it]))
+    for (const r of receiveItems) {
+      const row = byId.get(r.po_item_id)
+      if (!row) continue
+      const remain = Math.max(0, Number(row.quantity || 0) - Number(row.qty_received || 0))
+      if (Number(r.qty_received || 0) > remain + 0.0001) {
+        throw new Error(`รับ "${row.item_name || r.item_name}" เกินจำนวนคงเหลือ (รับ ${r.qty_received} คงเหลือ ${remain}) อาจมีการรับของไปแล้ว กรุณาโหลดหน้าใหม่ — ยังไม่ได้รับของ`)
+      }
+    }
   }
 
   // RPC confirm_goods_receipt เป็น transaction เดียว (เลขเอกสารจาก DB) ถ้าล้มให้แจ้ง error ห้ามเขียนตารางตรงจาก client

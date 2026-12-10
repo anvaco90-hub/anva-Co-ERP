@@ -312,7 +312,13 @@ export default function ReceiptsList() {
     setSuccess('')
 
     try {
-      const it = selectedItem || {}
+      // the list may be stale (an issue or receipt since it loaded): read the row now, and write back only if it is unchanged
+      const { data: it, error: readErr } = await supabase
+        .from('inventory_items')
+        .select('qty_on_hand, avg_unit_cost')
+        .eq('id', selectedItemId)
+        .single()
+      if (readErr || !it) throw new Error(`อ่านยอดสต็อกปัจจุบันไม่สำเร็จ: ${readErr?.message || 'ไม่พบวัสดุ'}`)
       const curQty = Number(it.qty_on_hand || 0)
       const curAvg = Number(it.avg_unit_cost || 0)
       const newQty = curQty + quantity
@@ -331,13 +337,13 @@ export default function ReceiptsList() {
       if (lotErr) throw lotErr
 
       // 2. อัปเดตสต็อกคงเหลือ (ล้มแล้วลบล็อตที่เพิ่งสร้าง ไม่ให้ล็อตกับยอดคงเหลือไม่ตรงกัน)
-      const { error: updErr } = await supabase.from('inventory_items').update({
+      const { data: updRows, error: updErr } = await supabase.from('inventory_items').update({
         qty_on_hand: newQty,
         avg_unit_cost: newAvg,
-      }).eq('id', selectedItemId)
-      if (updErr) {
+      }).eq('id', selectedItemId).eq('qty_on_hand', curQty).select('id')
+      if (updErr || !updRows?.length) {
         if (lotRow?.id) await supabase.from('stock_lots').delete().eq('id', lotRow.id)
-        throw updErr
+        throw updErr || new Error('ยอดสต็อกเปลี่ยนระหว่างบันทึก (มีการเบิก/รับของ) กรุณาลองใหม่ — ยังไม่ได้รับเข้า')
       }
 
       setSuccess(`รับเข้า "${selectedItem?.item_name}" จำนวน ${quantity} ${selectedItem?.unit || ''} (ราคา @${baht(price)} บ.) เรียบร้อย (เพิ่มสต็อกเท่านั้น ไม่ได้ลงบัญชี)`)

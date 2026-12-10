@@ -48,15 +48,24 @@ Read-only audit, then client-side fixes (see Closed). Open items:
 | M2 | `generate_journal_entry_no` | Max + 1 is not atomic; a same-instant clash is rejected by the unique `entry_no` (no double posting). Random number is the fallback if the RPC fails. | Use a sequence table like `next_monthly_doc_no` if clashes show up. |
 | M3 | `pay_expense`, `pay_payment_preparation`, receipts, `confirm_stock_issue`, `_finalize_stock_issue_posting` | JVs from RPCs are left 'รอดำเนินการ' (the stock helper inserts 'อนุมัติแล้ว' inside one transaction, which is safe). Assumed to be an approval workflow. | Owner confirms the pending JVs are approved somewhere. |
 
+| M4 | `confirm_goods_receipt` (042) | No DB check of quantity cap, PO status or row lock. The client now checks (see Closed) but another caller could still over-receive. | Add checks in migration 102; owner approval first. |
+| M5 | `create_billing_note` (053) | Trusts client header amounts when `quotation_id` is given. The client now checks subtotal + VAT = total, the DB does not. | Add the check in migration 102; owner approval first. |
+| M6 | Project budget | PO `grand_total` and EXP total include VAT. PO cost and store-issue cost may be counted twice in the material category. `poPaidTotal` reads `purchase_orders.paid_amount`, which does not exist (dead field). | Owner states the intended cost rules first. Not changed. |
+| M7 | `ReceiptsList.jsx` direct stock-in | Posts no JV (the message says so). | Design decision: keep, or route through a posting RPC. |
+| M8 | `ensureGrnAccountingAndAp` (client) | Second writer of the `accounts_payable` row next to the DB function. | Remove once the DB side is the only writer. |
+| M11 | `cancel_purchase_order` (006), PO payments | Cancelling a received PO left stock, GR journal and AP behind, and there was no way to cancel a PO/AP payment. Owner chose: cancel and reverse; block if stock was issued or a payment is still active; add a cancel-payment flow. | Written in `supabase/migrations/102_cancel_po_with_reversal.sql` (`cancel_po_payment`, patched `cancel_purchase_order`) and `PODetail.jsx`. NOT applied to the DB, NOT run anywhere. Needs owner approval to apply, then reload the schema. |
+| M12 | `update_purchase_order` (006/073) | Edit after receipt changes quantity; the AP row and GR journal are not resynced. | Check how 073 sets totals; decide if edits after receipt are allowed. |
+| M13 | `buildPurchaseItemsFromQuotation` (BOQ material cost) | `Math.max(1, boq.quantity)` as divisor: a BOQ quantity below 1 gives a too-low unit cost. Minor. | Use the quantity when > 0. |
+
 Intended, do not flag: input VAT is booked for an expense even without a vendor tax invoice number (owner confirmed 2026-12-09).
 
-Not audited: full body of `confirm_goods_receipt` / `create_purchase_order`, `salesBilling.js`, `salesDocumentsApi.js`, `tax.js`, `purchasingPricing.js`, project budget. Payroll is separate from accounting by design.
+Audited with no money bug found: `tax.js`, `salesBilling.js`, `salesFlowUtils.js` invoice payload, `create_purchase_order` (031: totals from items, VAT added elsewhere). Not audited: `confirm_goods_receipt` live body beyond 042, project budget details. Payroll is separate from accounting by design.
 
 ## Not verified in a browser with real writes
 
 Save PR from QT, link a PR to a QT by editing it, the "no PR" warning on PO save, paying a partly received PO, PO save with a new typed vendor. The browser checks on 2026-12-09 blocked all writes.
 
-Also not run since the money-path fixes (unit tests and build pass): PO/AP payment and receive-payment, depreciation posting, employee-advance reimbursement, legacy BL credit note, and the failure paths of each (insert fails, rollback works). Check that each JV ends 'อนุมัติแล้ว' and numbers look like `PAY2026120001`.
+Also not run since the money-path fixes (unit tests and build pass): direct stock-in, goods receipt guard, installment billing and plan save, PO/AP payment and receive-payment, depreciation posting, employee-advance reimbursement, legacy BL credit note, and the failure paths of each (insert fails, rollback works). Check that each JV ends 'อนุมัติแล้ว' and numbers look like `PAY2026120001`.
 
 ## Closed
 
@@ -74,3 +83,9 @@ Also not run since the money-path fixes (unit tests and build pass): PO/AP payme
 | PO/AP payment used a stale `alreadyPaid` prop; now re-read before posting (lock still open, see M1) | 2026-12-09 |
 | Random 4-digit JV/voucher numbers (`PAY`, `RC`, `PV-REIMB`, `DEP`) clashed often; now DB-generated (`src/lib/journalNo.js`) | 2026-12-09 |
 | Legacy BL credit note: `credit_notes` insert errors were swallowed and there was no cap; CN row is now inserted first and required, capped by BL total minus active CNs | 2026-12-09 |
+| Direct stock-in lost update: now reads fresh stock and updates with a compare-and-set; on a changed qty the new lot is deleted and the save is refused (`ReceiptsList.jsx`) | 2026-12-09 |
+| Goods receipt over-receipt and cancelled PO: client reads fresh PO status and remaining qty before the RPC and refuses; fully received lines are skipped and capped (`goodsReceiptAccounting.js`, `goodsReceiptUtils.js`; DB side still open, M4) | 2026-12-09 |
+| Billing note from an installment with inconsistent amounts: refused unless total > 0 and subtotal + VAT = total within 0.01 (`createBillingForInstallment`; DB side still open, M5) | 2026-12-09 |
+| Fractional quotation quantity was raised to 1 by `Math.max(1, qty)` in `buildPurchaseItemsFromQuotation`; now kept | 2026-12-09 |
+| `saveInstallmentPlan` deleted old rows before inserting; on insert failure the old rows are now restored | 2026-12-09 |
+| PO cancel (`PODetail`, `PurchasingHub`) and delete (`PurchasingHub`) fell back to a direct table write on ANY RPC error; now only when the RPC is missing (`isRpcMissing`, `src/lib/rpcErrors.js`), other errors are shown | 2026-12-09 |

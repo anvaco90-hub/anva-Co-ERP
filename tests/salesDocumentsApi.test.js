@@ -455,3 +455,31 @@ describe('minor fixes', () => {
     })
   })
 })
+
+describe('saveInstallmentPlan restore', () => {
+  it('puts the old rows back when the new insert fails', async () => {
+    const old = [{ quotation_id: 'q1', seq: 1, label: 'old', amount_type: 'percent', amount_value: 100 }]
+    let inserts = 0
+    const c = fakeClient({ sales_invoices: { data: [], error: null }, quotations: { data: [{ id: 'q1', grand_total: 100, subtotal: 100, vat_amount: 0 }], error: null }, quotation_installments: { data: old, error: null } })
+    const realFrom = c.from.bind(c)
+    c.from = (table) => {
+      const b = realFrom(table)
+      if (table === 'quotation_installments') {
+        const ins = b.insert
+        b.insert = (v) => {
+          ins(v)
+          inserts += 1
+          return inserts === 1 ? Promise.resolve({ data: null, error: new Error('insert boom') }) : b
+        }
+      }
+      return b
+    }
+    await assert.rejects(
+      saveInstallmentPlan('q1', { plan: 'installments', rows: [{ seq: 1, label: 'new', amount_type: 'percent', amount_value: 100 }], vatPoint: 'inv' }, c),
+      /insert boom/
+    )
+    assert.equal(inserts, 2)
+    const restored = c.calls.filter((x) => x.table === 'quotation_installments' && x.inserted).pop()
+    assert.deepEqual(restored.inserted, old)
+  })
+})

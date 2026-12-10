@@ -104,6 +104,10 @@ export async function createBillingForInstallment(
 
   const payload = buildSalesInvoicePayload({ quotation, customerId, contactId, invoiceNo: null, issueDate, dueDays, customerPoNo })
   const amounts = buildBillingAmounts({ quotation, installmentAmount: installment.amount })
+  // create_billing_note trusts these amounts (no check in the DB): never send a BL whose parts do not add up
+  if (!(amounts.total_amount > 0) || Math.abs(amounts.subtotal + amounts.vat_amount - amounts.total_amount) > 0.01) {
+    throw new Error('ยอดใบวางบิลไม่ถูกต้อง (ยอดก่อนภาษี + ภาษี ไม่เท่ากับยอดรวม) ยังไม่ได้ออกใบวางบิล')
+  }
   const header = {
     quotation_id: quotation.id,
     installment_id: installment.id || null,
@@ -363,19 +367,29 @@ export async function saveInstallmentPlan(quotationId, { plan, rows = [], vatPoi
   const check = validateInstallmentPlan({ plan, rows, total: quotation ? quotationBillingTotal(quotation) : 0 })
   if (!check.ok) throw new Error(check.errors.join(', '))
 
+  // delete then insert is not atomic: keep the old rows so a failed insert can put them back
+  const { data: oldRows } = await client.from('quotation_installments').select('*').eq('quotation_id', quotationId)
   unwrap(await client.from('quotation_installments').delete().eq('quotation_id', quotationId))
   if (plan === 'installments' && rows.length) {
-    unwrap(
-      await client.from('quotation_installments').insert(
-        rows.map((r) => ({
-          quotation_id: quotationId,
-          seq: r.seq,
-          label: r.label,
-          amount_type: r.amount_type,
-          amount_value: r.amount_value,
-        }))
+    try {
+      unwrap(
+        await client.from('quotation_installments').insert(
+          rows.map((r) => ({
+            quotation_id: quotationId,
+            seq: r.seq,
+            label: r.label,
+            amount_type: r.amount_type,
+            amount_value: r.amount_value,
+          }))
+        )
       )
-    )
+    } catch (err) {
+      if (oldRows?.length) {
+        const { error: restoreErr } = await client.from('quotation_installments').insert(oldRows)
+        if (restoreErr) throw new Error(`บันทึกงวดไม่สำเร็จ (${err?.message || err}) และกู้งวดเดิมไม่สำเร็จ: ${restoreErr.message}`)
+      }
+      throw err
+    }
   }
   unwrap(await client.from('quotations').update({ payment_plan: plan, vat_point: vatPoint }).eq('id', quotationId))
 }

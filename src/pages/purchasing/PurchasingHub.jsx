@@ -21,6 +21,7 @@ import SearchableSelect from '../../components/SearchableSelect'
 import Pagination from '../../components/Pagination'
 import TableSortFilter from '../../components/TableSortFilter'
 import Button from '../../components/common/Button'
+import { isRpcMissing } from '../../lib/rpcErrors'
 import StatusBadge from '../../components/common/StatusBadge'
 import ListToolbar from '../../components/common/ListToolbar'
 import SkeletonTable from '../../components/common/SkeletonTable'
@@ -261,6 +262,7 @@ export default function PurchasingHub() {
         supabase
           .from('goods_receipts')
           .select('id, grn_no, received_date, po_id, purchase_orders(id, po_no, total_amount, grand_total, order_date, vendors(vendor_name), custom_vendor_name, projects(project_code, project_name), custom_project_name, customer_name), goods_receipt_items(id, qty_received, unit_cost, po_item_id, purchase_order_items(id, item_name, unit, unit_price))')
+          .or('accounting_status.is.null,accounting_status.neq.ยกเลิก') // cancelled receipts (PO cancel reversal, 102) stay out of the list
           .order('received_date', { ascending: false }),
       ])
 
@@ -454,8 +456,9 @@ export default function PurchasingHub() {
         p_po_id: poToDelete.id,
         p_reason: 'ลบจากหน้ารายการจัดซื้อ',
       })
+      if (rpcErr && !isRpcMissing(rpcErr)) throw rpcErr
       if (rpcErr) {
-        // Fallback delete
+        // Fallback delete (RPC missing only)
         const { error: directErr } = await supabase.from('purchase_orders').delete().eq('id', poToDelete.id)
         if (directErr) throw directErr
       }
@@ -478,6 +481,7 @@ export default function PurchasingHub() {
         p_po_id: poToCancel.id,
         p_reason: cancelListReason.trim(),
       })
+      if (rpcErr && !isRpcMissing(rpcErr)) throw rpcErr
       if (rpcErr) {
         const remarksWithReason = [poToCancel.remarks, `[ยกเลิกเมื่อ ${new Date().toLocaleString('th-TH')}]: ${cancelListReason.trim()}`].filter(Boolean).join(' | ')
         const { error: updErr } = await supabase.from('purchase_orders').update({
@@ -3000,7 +3004,7 @@ export default function PurchasingHub() {
                     </Link>
                   )}
 
-                  {canCreate && po.status !== 'cancelled' && po.status !== 'received' && (
+                  {canCreate && po.status !== 'cancelled' && (
                     <button
                       type="button"
                       onClick={() => {

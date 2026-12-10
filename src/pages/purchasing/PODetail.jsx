@@ -1,5 +1,5 @@
 import { toast } from '../../lib/toast'
-import { confirmDialog, confirmDanger } from '../../lib/confirmDialog'
+import { confirmDialog, confirmDanger, promptDialog } from '../../lib/confirmDialog'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
@@ -70,6 +70,7 @@ import {
 import { uploadQuotationFile, openFile } from '../../lib/files'
 import R2Image from '../../components/R2Image'
 import Modal from '../../components/common/Modal'
+import { isRpcMissing } from '../../lib/rpcErrors'
 
 // ฟังก์ชันระบุหมวดหมู่วัสดุและสีสันสไตล์ไทวัสดุ & วิศวกรรมโซลาร์เซลล์
 function getMaterialCategory(itemName = '') {
@@ -142,6 +143,7 @@ export default function PODetail() {
   const [autoDeliverToQuotation, setAutoDeliverToQuotation] = useState(true)
   const [items, setItems] = useState([])
   const [grns, setGrns] = useState([])
+  const [payments, setPayments] = useState([])
   const [pr, setPr] = useState(null)
   const [qty, setQty] = useState({})
   const [selectedUsageItem, setSelectedUsageItem] = useState(null)
@@ -203,7 +205,7 @@ export default function PODetail() {
           .select('*, vendors(id, vendor_code, vendor_name, tax_id, contact_person, phone, address), projects(id, project_code, project_name)')
           .eq('id', id).single(),
         supabase.from('purchase_order_items').select('*').eq('po_id', id).order('item_name'),
-        supabase.from('goods_receipts').select('id, grn_no, received_date').eq('po_id', id).order('received_date', { ascending: false }),
+        supabase.from('goods_receipts').select('id, grn_no, received_date, accounting_status').eq('po_id', id).order('received_date', { ascending: false }),
       ])
 
       let poData = a.data
@@ -244,6 +246,15 @@ export default function PODetail() {
 
       setItems(computedItems)
       setGrns(c.data ?? [])
+      // PO payments: written against the PO, or against its AP rows
+      const { data: apRows } = await supabase.from('accounts_payable').select('id').eq('po_id', id)
+      const apIds = (apRows || []).map((r) => r.id)
+      const { data: payRows } = await supabase
+        .from('payment_transactions')
+        .select('id, transaction_no, payment_date, amount_paid, amount, status, document_type, document_id')
+        .or(`and(document_type.eq.PO,document_id.eq.${id})${apIds.length ? `,and(document_type.eq.AP,document_id.in.(${apIds.join(',')}))` : ''}`)
+        .order('payment_date', { ascending: false })
+      setPayments(payRows || [])
       setQty(Object.fromEntries(computedItems.map((i) => [i.id, String(Math.max(0, Number(i.quantity) - Number(i.qty_received)))])))
     } catch (err) {
       console.error('Error loading PO details:', err)
@@ -349,8 +360,10 @@ export default function PODetail() {
         p_reason: cancelReason.trim(),
       })
 
+      // a business error (no permission, already cancelled) must reach the user; fall back only when the RPC is missing
+      if (rpcErr && !isRpcMissing(rpcErr)) throw rpcErr
       if (rpcErr) {
-        console.warn('cancel_purchase_order RPC failed, running direct fallback:', rpcErr)
+        console.warn('cancel_purchase_order RPC missing, running direct fallback:', rpcErr)
         // 2. Direct Fallback
         const remarksWithReason = [po.remarks, `[ยกเลิกเมื่อ ${new Date().toLocaleString('th-TH')}]: ${cancelReason.trim()}`].filter(Boolean).join(' | ')
         const { error: updErr } = await supabase.from('purchase_orders').update({
@@ -379,6 +392,15 @@ export default function PODetail() {
     } finally {
       setCancelling(false)
     }
+  }
+
+  async function cancelPoPayment(pay) {
+    const reason = await promptDialog(`ยกเลิกการจ่าย ${pay.transaction_no || ''} ฿${baht(Number(pay.amount_paid) || Number(pay.amount) || 0)} — กลับรายการบัญชี ภาษีหัก ณ ที่จ่าย และยอดจ่ายใน PO/เจ้าหนี้`, { title: 'ยกเลิกการจ่ายเงิน', danger: true, placeholder: 'เหตุผลการยกเลิก' })
+    if (!reason?.trim()) return
+    const { error: err } = await supabase.rpc('cancel_po_payment', { p_payment_id: pay.id, p_reason: reason.trim() })
+    if (err) return setError(err.message)
+    setDone('ยกเลิกการจ่ายเงินเรียบร้อยแล้ว')
+    load()
   }
 
   async function removePo() {
@@ -631,7 +653,7 @@ export default function PODetail() {
                         <span>{viewStyle === 'portal' ? 'สลับเป็นแบบฟอร์ม A4' : 'สลับเป็นมุมมองระบบ'}</span>
                       </button>
 
-                      {can(profile.role, 'purchasing') && !isFullyReceived && po.status !== 'cancelled' && (
+                      {can(profile.role, 'purchasing') && po.status !== 'cancelled' && (
                         <>
                           <div className="my-1 border-t border-slate-100 dark:border-slate-700" />
                           <button
@@ -1423,9 +1445,15 @@ export default function PODetail() {
                           <span className="text-slate-600">วันที่รับเข้าสโตร์: <b>{g.received_date}</b></span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-md text-xs font-bold border border-emerald-300">
-                            ลงบัญชีสมุดรายวันแล้ว
-                          </span>
+                          {g.accounting_status === 'ยกเลิก' ? (
+                            <span className="text-rose-700 bg-rose-100 px-2.5 py-0.5 rounded-md text-xs font-bold border border-rose-300">
+                              ยกเลิกแล้ว (กลับรายการสต็อกและบัญชี)
+                            </span>
+                          ) : (
+                            <span className="text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-md text-xs font-bold border border-emerald-300">
+                              ลงบัญชีสมุดรายวันแล้ว
+                            </span>
+                          )}
                           <Link to="/store?tab=receipts" className="text-sky-700 hover:underline font-semibold">
                             ดูในสโตร์ →
                           </Link>
@@ -1435,6 +1463,30 @@ export default function PODetail() {
                   ) : (
                     <div className="p-8 text-center text-slate-400 text-xs bg-slate-50 rounded-2xl border border-slate-200">
                       ยังไม่มีประวัติการรับของเข้าสโตร์สำหรับใบสั่งซื้อนี้
+                    </div>
+                  )}
+                  {payments.length > 0 && (
+                    <div className="space-y-2 pt-2">
+                      <div className="text-[11px] font-bold uppercase text-slate-400">รายการจ่ายเงิน</div>
+                      {payments.map((pay) => {
+                        const isCancelledPay = pay.status === 'cancelled'
+                        return (
+                          <div key={pay.id} className="flex flex-wrap items-center justify-between gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs">
+                            <div className="flex items-center gap-3">
+                              <span className="font-mono font-bold text-sm text-slate-800">{pay.transaction_no || '-'}</span>
+                              <span className="text-slate-600">{pay.payment_date}</span>
+                              <b>฿{baht(Number(pay.amount_paid) || Number(pay.amount) || 0)}</b>
+                            </div>
+                            {isCancelledPay ? (
+                              <span className="text-rose-700 bg-rose-100 px-2.5 py-0.5 rounded-md font-bold border border-rose-300">ยกเลิกแล้ว</span>
+                            ) : can(profile.role, 'accounting') && (
+                              <button type="button" onClick={() => cancelPoPayment(pay)} className="text-rose-700 font-semibold hover:underline cursor-pointer">
+                                ยกเลิกการจ่าย
+                              </button>
+                            )}
+                          </div>
+                        )
+                      })}
                     </div>
                   )}
                 </div>
@@ -1680,6 +1732,9 @@ export default function PODetail() {
                   <li>สถานะของใบสั่งซื้อนี้จะเปลี่ยนเป็น <strong>"ยกเลิก (Cancelled)"</strong></li>
                   <li>หากมีใบขอซื้อ (PR) เชื่อมอยู่ ระบบจะปลดล็อค PR ให้สามารถนำไปเปิดจัดซื้อใหม่ได้</li>
                   <li>ไม่สามารถรับของเข้าสโตร์หรือจ่ายเงินในใบสั่งซื้อนี้ได้อีกต่อไป</li>
+                  {grns.some((g) => g.accounting_status !== 'ยกเลิก') && (
+                    <li>ใบรับของที่มีอยู่จะถูก<strong>กลับรายการ</strong>: ตัดสต็อกออก ยกเลิกภาษีซื้อ กลับ JV และปิดเจ้าหนี้ (ทำไม่ได้ถ้าของถูกเบิกแล้ว หรือมีการจ่ายเงินที่ยังไม่ยกเลิก)</li>
+                  )}
                 </ul>
               </div>
 

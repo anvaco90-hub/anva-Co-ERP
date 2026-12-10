@@ -31,3 +31,14 @@ test('picking a catalog item keeps a typed price and replaces only an auto-fille
   assert.deepEqual(priceAfterPick({ price: '301', autoCost: 280.37 }, 100), { price: '301', autoCost: undefined })
   assert.deepEqual(priceAfterPick({ price: '' }, 0), { price: '', autoCost: undefined })
 })
+
+test('a fractional quotation quantity is kept when building PR/PO lines', () => {
+  const rows = buildPurchaseItemsFromQuotation({
+    quotationItems: [
+      { item_name: 'สายไฟ', quantity: 0.5, unit_price: 100 },
+      { item_name: 'ท่อ', quantity: 0, unit_price: 100 },
+    ],
+  })
+  assert.equal(rows[0].quantity, '0.5')
+  assert.equal(rows[1].quantity, '1')
+})

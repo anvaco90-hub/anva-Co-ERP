@@ -31,11 +31,11 @@ export function resolvePoReceiveUnitCost({
  */
 export function buildReceivePayloadItems({ po, poItems = [], receiveQtyMap = {} }) {
   return (poItems || [])
-    .filter((it) => Number(receiveQtyMap[it.id] || 0) > 0)
+    .filter((it) => Number(receiveQtyMap[it.id] || 0) > 0 && Number(it.quantity || 0) - Number(it.qty_received || 0) > 0)
     .map((it) => {
       const qtyNum = Number(receiveQtyMap[it.id]) || 0
       const remain = Math.max(0, Number(it.quantity || 0) - Number(it.qty_received || 0))
-      const actualQty = Math.min(qtyNum, remain > 0 ? remain : qtyNum)
+      const actualQty = Math.min(qtyNum, remain)
       const rawPrice = Number(it.unit_price) || 0
       const unitCost = resolvePoReceiveUnitCost({
         rawUnitPrice: rawPrice,
