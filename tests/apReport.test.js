@@ -21,3 +21,8 @@ test('groups by vendor and totals', () => {
   assert.deepEqual(g.map((x) => [x.label, x.remaining]), [['A', 110], ['B', 0]])
   assert.deepEqual(apTotals(g), { total: 180, paid: 70, remaining: 110, overdue: 0 })
 })
+
+test('po view carries the PO status so unreceived POs can be labelled', () => {
+  const g = groupAp([{ id: 9, ...v('a', 'A'), purchase_orders: { id: 'p9', po_no: 'PO9', status: 'open' }, total_debt: 10, paid_amount: 0, remaining_amount: 10 }], { by: 'po' })
+  assert.equal(g[0].poStatus, 'open')
+})

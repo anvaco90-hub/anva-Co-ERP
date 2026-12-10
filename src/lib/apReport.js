@@ -19,6 +19,7 @@ export function groupAp(list = [], { by = 'po', asOf = '' } = {}) {
       key,
       label: by === 'vendor' ? apVendorName(ap) : (po?.po_no || ap.po_no || ap.invoice_no || '-'),
       po_id: by === 'po' ? (po?.id || ap.po_id || null) : null,
+      poStatus: by === 'po' ? (po?.status || '') : '',
       vendor: apVendorName(ap),
       project: po?.projects?.project_code || 'ส่วนกลาง',
       count: 0, total: 0, paid: 0, remaining: 0, overdue: 0,

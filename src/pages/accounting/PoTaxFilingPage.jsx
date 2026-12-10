@@ -9,7 +9,7 @@ import { localToday } from '../../lib/dates'
 import { formatThaiDate, exportToCSV } from '../../lib/accounting'
 import { requireWrite, errorMessage } from '../../lib/permissions'
 import { useAuth } from '../../context/AuthContext'
-import { filterPoFiling, filingTotals } from '../../lib/poTaxFiling'
+import { filterPoFiling, filingTotals, poBeforeVat } from '../../lib/poTaxFiling'
 import Button from '../../components/common/Button'
 
 const inputCls = 'erp-field'
@@ -30,7 +30,7 @@ export default function PoTaxFilingPage() {
     const res = await fetchAll(() =>
       supabase
         .from('purchase_orders')
-        .select('id, po_no, order_date, status, subtotal, vat_amount, total_amount, vendor_tax_invoice_no, tax_invoice_date, custom_vendor_name, tax_filing_month, tax_filed_at, vendors(vendor_name, tax_id), projects(project_code, project_name)')
+        .select('id, po_no, order_date, status, tax_type, vat_rate, vat_amount, total_amount, vendor_tax_invoice_no, tax_invoice_date, custom_vendor_name, tax_filing_month, tax_filed_at, vendors(vendor_name, tax_id), projects(project_code, project_name)')
     )
     if (res.error) toast(`โหลดใบ PO ไม่สำเร็จ (รัน migration 108 แล้วหรือยัง): ${res.error.message}`, 'error')
     setPos((res.data || []).sort((a, b) => String(b.order_date).localeCompare(String(a.order_date))))
@@ -60,7 +60,7 @@ export default function PoTaxFilingPage() {
     exportToCSV(
       `ภาษีซื้อจากใบ PO ${view === 'filed' ? month : view}.csv`,
       ['เดือนที่ยื่น', 'เลขที่ PO', 'วันที่ PO', 'ผู้ขาย', 'เลขผู้เสียภาษี', 'เลขที่ใบกำกับ', 'วันที่ใบกำกับ', 'มูลค่าก่อน VAT', 'VAT'],
-      list.map((p) => [p.tax_filing_month || '', p.po_no, p.order_date, vendorOf(p), p.vendors?.tax_id || '', p.vendor_tax_invoice_no || '', p.tax_invoice_date || '', p.subtotal || 0, p.vat_amount || 0])
+      list.map((p) => [p.tax_filing_month || '', p.po_no, p.order_date, vendorOf(p), p.vendors?.tax_id || '', p.vendor_tax_invoice_no || '', p.tax_invoice_date || '', poBeforeVat(p), p.vat_amount || 0])
     )
 
   return (
@@ -135,7 +135,7 @@ export default function PoTaxFilingPage() {
                   <td className="py-3 px-4">{vendorOf(p)}</td>
                   <td className="py-3 px-4">{p.projects?.project_name || '-'}</td>
                   <td className="py-3 px-4">{p.vendor_tax_invoice_no || <span className="text-amber-600">ยังไม่มี</span>}</td>
-                  <td className="py-3 px-4 text-right tabular-nums">{baht(p.subtotal)}</td>
+                  <td className="py-3 px-4 text-right tabular-nums">{baht(poBeforeVat(p))}</td>
                   <td className="py-3 px-4 text-right tabular-nums font-semibold">{baht(p.vat_amount)}</td>
                   <td className="py-3 px-4 whitespace-nowrap">
                     {p.tax_filing_month ? (

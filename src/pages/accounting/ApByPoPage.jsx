@@ -23,7 +23,7 @@ export default function ApByPoPage() {
     fetchAll(() =>
       supabase
         .from('accounts_payable')
-        .select('*, vendors(id, vendor_name), purchase_orders(id, po_no, projects(project_code, project_name))')
+        .select('*, vendors(id, vendor_name), purchase_orders(id, po_no, status, projects(project_code, project_name))')
     ).then((res) => {
       if (res.error) toast(`โหลดเจ้าหนี้ไม่สำเร็จ: ${res.error.message}`, 'error')
       setAps(res.data || [])
@@ -101,6 +101,7 @@ export default function ApByPoPage() {
                 <tr key={g.key} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                   <td className="py-3 px-4 font-semibold">
                     {g.po_id ? <Link to={`/purchasing/po/${g.po_id}`} className="hover:underline">{g.label}</Link> : g.label}
+                    {g.poStatus === 'open' && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800" title="ตั้งหนี้ตามใบสั่งซื้อแล้ว แต่ยังไม่ได้รับของ">ยังไม่รับของ</span>}
                   </td>
                   {by === 'po' && <td className="py-3 px-4">{g.vendor}</td>}
                   {by === 'po' && <td className="py-3 px-4">{g.project}</td>}
