@@ -42,3 +42,11 @@ test('a fractional quotation quantity is kept when building PR/PO lines', () => 
   assert.equal(rows[0].quantity, '0.5')
   assert.equal(rows[1].quantity, '1')
 })
+
+test('BOQ unit cost divides the total by a fractional BOQ quantity instead of 1', () => {
+  const [row] = buildPurchaseItemsFromQuotation({
+    quotationItems: [{ item_name: 'ท่อ', quantity: 1, unit_price: 500 }],
+    boqItems: [{ item_name: 'ท่อ', quantity: 0.5, total_material_cost: 100 }],
+  })
+  assert.equal(row.price, '200')
+})

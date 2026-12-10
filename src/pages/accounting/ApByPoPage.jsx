@@ -42,7 +42,7 @@ export default function ApByPoPage() {
 
   const exportReport = () =>
     exportToCSV(
-      `เจ้าหนี้${by === 'po' ? 'ตามใบ PO' : 'ตามผู้ขาย'} ${asOf}.csv`,
+      `เจ้าหนี้${by === 'po' ? 'ตามใบ PO' : 'ตามผู้ขาย'} ${asOf}`,
       [by === 'po' ? 'เลขที่ PO' : 'ผู้ขาย/ผู้รับเหมา', ...(by === 'po' ? ['ผู้ขาย', 'หน้างาน'] : []), 'จำนวนรายการ', 'ยอดหนี้', 'จ่ายแล้ว', 'คงค้าง', 'เกินกำหนด'],
       rows.map((g) => [g.label, ...(by === 'po' ? [g.vendor, g.project] : []), g.count, g.total, g.paid, g.remaining, g.overdue])
     )

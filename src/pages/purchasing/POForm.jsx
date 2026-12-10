@@ -1774,6 +1774,7 @@ export default function POForm() {
                     className="input text-sm bg-white dark:bg-slate-900"
                     value={taxType}
                     onChange={(e) => setTaxType(e.target.value)}
+                    disabled={hasReceived}
                   >
                     <option value="vat_excluded">ราคาแยกภาษีมูลค่าเพิ่ม +7% (VAT Excluded)</option>
                     <option value="vat_included">ราคารวมภาษีมูลค่าเพิ่ม 7% แล้ว (VAT Included)</option>
@@ -1789,6 +1790,7 @@ export default function POForm() {
                     className="input text-sm bg-white dark:bg-slate-900"
                     value={whtRate}
                     onChange={(e) => setWhtRate(e.target.value)}
+                    disabled={hasReceived}
                   >
                     {WHT_RATES.map((wr) => (
                       <option key={wr.value} value={wr.value}>{wr.label}</option>
@@ -1845,7 +1847,7 @@ export default function POForm() {
         )}
         {hasReceived && (
           <p className="text-sm text-slate-500">
-            * รายการที่ตรวจรับของเข้าสโตร์แล้ว แก้ได้เฉพาะจำนวน (ห้ามต่ำกว่าที่รับแล้ว) เพื่อให้สต็อกถูกต้อง
+            * รายการที่ตรวจรับของเข้าสโตร์แล้ว แก้ได้เฉพาะจำนวน (ห้ามต่ำกว่าที่รับแล้ว) เพื่อให้สต็อกถูกต้อง และแก้ผู้ขาย ประเภท VAT และ WHT ไม่ได้ เพราะบัญชีและเจ้าหนี้ลงไปแล้ว
           </p>
         )}
       </div>

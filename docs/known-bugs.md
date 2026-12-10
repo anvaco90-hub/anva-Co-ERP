@@ -1,6 +1,6 @@
 # Known open bugs and follow-ups
 
-Last updated: 2026-12-09 (money-path audit added). Move an item to "Closed" when it is fixed. Data in the live DB is mock; check flows, not real-world follow-ups.
+Last updated: 2026-12-10 (M11, M12, M13 closed). Move an item to "Closed" when it is fixed. Data in the live DB is mock; check flows, not real-world follow-ups.
 
 ## Blockers before deploy
 
@@ -33,7 +33,7 @@ Last updated: 2026-12-09 (money-path audit added). Move an item to "Closed" when
 
 | # | Item | Why it is open |
 |---|------|----------------|
-| D1 | QT to PR/PO link is saved in two steps (PR RPC, then a link update). | An atomic link needs an RPC change (new migration, next free number is 102). |
+| D1 | QT to PR/PO link is saved in two steps (PR RPC, then a link update). | An atomic link needs an RPC change (new migration, next free number is 127). |
 | D2 | QT to PR/PO is also matched by `notes ilike` and PR id (`buildQuotationPrQuerySpecs`, `buildQuotationPoQuerySpecs`). | Dropping the notes match needs a backfill of `quotation_id` on old rows. |
 | D3 | Rows in `accounts_payable` written by the old payment code may still have `remaining_amount` above `total_debt`. | Fixed in code on 2026-12-09; old rows are not repaired. The reset on 2026-12-09 probably removed them. |
 | D4 | Supabase Storage attachments were not deleted by the reset. | Delete by hand in the Storage page if wanted. |
@@ -44,18 +44,15 @@ Read-only audit, then client-side fixes (see Closed). Open items:
 
 | # | Where | Problem | Next step |
 |---|-------|---------|-----------|
-| M1 | `PaymentActionModal.jsx` (PO/AP payment) | Paid-so-far is re-read before posting, but there is no row lock. Two users saving in the same instant can still pay twice. | New RPC like `pay_expense` (lock row, sum `payment_transactions`). Needs migration 102 and owner approval before any DB write. |
+| M1 | `PaymentActionModal.jsx` (PO/AP payment) | Paid-so-far is re-read before posting, but there is no row lock. Two users saving in the same instant can still pay twice. | New RPC like `pay_expense` (lock row, sum `payment_transactions`). Needs a new migration (next free number is 127) and owner approval before any DB write. |
 | M2 | `generate_journal_entry_no` | Max + 1 is not atomic; a same-instant clash is rejected by the unique `entry_no` (no double posting). Random number is the fallback if the RPC fails. | Use a sequence table like `next_monthly_doc_no` if clashes show up. |
 | M3 | `pay_expense`, `pay_payment_preparation`, receipts, `confirm_stock_issue`, `_finalize_stock_issue_posting` | JVs from RPCs are left 'รอดำเนินการ' (the stock helper inserts 'อนุมัติแล้ว' inside one transaction, which is safe). Assumed to be an approval workflow. | Owner confirms the pending JVs are approved somewhere. |
 
-| M4 | `confirm_goods_receipt` (042) | No DB check of quantity cap, PO status or row lock. The client now checks (see Closed) but another caller could still over-receive. | Add checks in migration 102; owner approval first. |
-| M5 | `create_billing_note` (053) | Trusts client header amounts when `quotation_id` is given. The client now checks subtotal + VAT = total, the DB does not. | Add the check in migration 102; owner approval first. |
+| M4 | `confirm_goods_receipt` (042) | No DB check of quantity cap, PO status or row lock. The client now checks (see Closed) but another caller could still over-receive. | Add checks in a new migration (next free number is 127); owner approval first. |
+| M5 | `create_billing_note` (053) | Trusts client header amounts when `quotation_id` is given. The client now checks subtotal + VAT = total, the DB does not. | Add the check in a new migration (next free number is 127); owner approval first. |
 | M6 | Project budget | PO `grand_total` and EXP total include VAT. PO cost and store-issue cost may be counted twice in the material category. `poPaidTotal` reads `purchase_orders.paid_amount`, which does not exist (dead field). | Owner states the intended cost rules first. Not changed. |
 | M7 | `ReceiptsList.jsx` direct stock-in | Posts no JV (the message says so). | Design decision: keep, or route through a posting RPC. |
 | M8 | `ensureGrnAccountingAndAp` (client) | Second writer of the `accounts_payable` row next to the DB function. | Remove once the DB side is the only writer. |
-| M11 | `cancel_purchase_order` (006), PO payments | Cancelling a received PO left stock, GR journal and AP behind, and there was no way to cancel a PO/AP payment. Owner chose: cancel and reverse; block if stock was issued or a payment is still active; add a cancel-payment flow. | Written in `supabase/migrations/102_cancel_po_with_reversal.sql` (`cancel_po_payment`, patched `cancel_purchase_order`) and `PODetail.jsx`. NOT applied to the DB, NOT run anywhere. Needs owner approval to apply, then reload the schema. |
-| M12 | `update_purchase_order` (006/073) | Edit after receipt changes quantity; the AP row and GR journal are not resynced. | Check how 073 sets totals; decide if edits after receipt are allowed. |
-| M13 | `buildPurchaseItemsFromQuotation` (BOQ material cost) | `Math.max(1, boq.quantity)` as divisor: a BOQ quantity below 1 gives a too-low unit cost. Minor. | Use the quantity when > 0. |
 
 Intended, do not flag: input VAT is booked for an expense even without a vendor tax invoice number (owner confirmed 2026-12-09).
 
@@ -71,6 +68,9 @@ Also not run since the money-path fixes (unit tests and build pass): direct stoc
 
 | Item | Closed |
 |------|--------|
+| M11 PO cancel with reversal and PO/AP payment cancel: migrations 102 (cancel_po_payment, patched cancel_purchase_order), 103 (goods_receipts.accounting_status), 104 (reset qty_received on cancel); run on the live DB and tested in the browser on QA-TEST data. Follow-ups 124 (cancelled AP rows carry zero balance) and 125 (a PO with a filed input VAT month cannot be cancelled) | 2026-12-10 |
+| M12 PO edit after receipt: migration 126 locks vendor, tax_type, vat_rate and wht_rate once a live goods receipt exists (quantity edits stay allowed, price and name are already locked by `update_purchase_order`); the PO form disables the VAT and WHT selects. Trigger tested by SQL; form checked read-only in the browser | 2026-12-10 |
+| M13 BOQ unit cost: total material cost is now divided by the real BOQ quantity when > 0 (`purchasingPricing.js`), with a test | 2026-12-10 |
 | Stock lots posted twice and issue/adjust without a journal (client helpers deleted; DB RPCs own lots and journals; migration 091) | 2026-12-08 |
 | GR journals skipped when `1140-01` was missing (migration 082, 083) | 2026-12-07 |
 | AP `remaining_amount` above `total_debt` after paying a partly received PO (`syncPoApPayment`) | 2026-12-09 |

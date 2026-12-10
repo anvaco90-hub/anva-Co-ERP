@@ -60,7 +60,7 @@ export function buildPurchaseItemsFromQuotation({
       ? round2(
           Number(boqIt.material_unit_cost || 0) ||
             (Number(boqIt.total_material_cost || 0) > 0
-              ? Number(boqIt.total_material_cost) / Math.max(1, Number(boqIt.quantity || 1))
+              ? Number(boqIt.total_material_cost) / (Number(boqIt.quantity) > 0 ? Number(boqIt.quantity) : 1)
               : 0)
         )
       : 0

@@ -58,7 +58,7 @@ export default function PoTaxFilingPage() {
 
   const exportReport = () =>
     exportToCSV(
-      `ภาษีซื้อจากใบ PO ${view === 'filed' ? month : view}.csv`,
+      `ภาษีซื้อจากใบ PO ${view === 'filed' ? month : view}`,
       ['เดือนที่ยื่น', 'เลขที่ PO', 'วันที่ PO', 'ผู้ขาย', 'เลขผู้เสียภาษี', 'เลขที่ใบกำกับ', 'วันที่ใบกำกับ', 'มูลค่าก่อน VAT', 'VAT'],
       list.map((p) => [p.tax_filing_month || '', p.po_no, p.order_date, vendorOf(p), p.vendors?.tax_id || '', p.vendor_tax_invoice_no || '', p.tax_invoice_date || '', poBeforeVat(p), p.vat_amount || 0])
     )
