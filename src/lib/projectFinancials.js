@@ -146,12 +146,15 @@ export function resolveProjectContractInfo(project, quotations = [], boqs = []) 
 /**
  * Compute warehouse material issue cost minus returns (`stock_adjustments` where qty_after > qty_before).
  */
-export function calculateStoreMaterialNetCost(stockIssues = [], stockAdjustments = []) {
+export function calculateStoreMaterialNetCost(stockIssues = [], stockAdjustments = [], poBoughtItemIds = new Set()) {
+  // items bought on this project's POs are already counted at PO cost: counting their store issue again would double them
+  const isPoBought = (id) => id != null && poBoughtItemIds.has(id)
   let issuedTotal = 0
   for (const iss of stockIssues || []) {
     if (!iss || isCancelledStatus(iss.status)) continue
     if (iss.approval_status === 'รออนุมัติ' || iss.approval_status === 'ไม่อนุมัติ') continue
     for (const line of iss.stock_issue_items || []) {
+      if (isPoBought(line?.item_id ?? line?.inventory_items?.id)) continue
       const unitCost =
         Number(line?.unit_cost) > 0
           ? Number(line.unit_cost)
@@ -163,6 +166,7 @@ export function calculateStoreMaterialNetCost(stockIssues = [], stockAdjustments
   let returnedTotal = 0
   for (const adj of stockAdjustments || []) {
     if (!adj) continue
+    if (isPoBought(adj.item_id ?? adj.inventory_items?.id)) continue
     const diff = Number(adj.qty_after || 0) - Number(adj.qty_before || 0)
     if (diff > 0) {
       const unitCost =
@@ -191,6 +195,7 @@ export function computeProjectFinancialSummary({
   project,
   budgetItems = [],
   purchaseOrders = [],
+  purchaseOrderItems = [],
   expenses = [],
   stockIssues = [],
   stockAdjustments = [],
@@ -209,13 +214,14 @@ export function computeProjectFinancialSummary({
       0
     )
   )
-  const poPaidTotal = round2(
-    activePOs.reduce((sum, po) => sum + Number(po?.paid_amount || 0), 0)
-  )
   const expTotalSpent = round2(
     activeExpenses.reduce((sum, exp) => sum + Number(exp?.total_amount || 0), 0)
   )
-  const storeMetrics = calculateStoreMaterialNetCost(stockIssues, stockAdjustments)
+  const activePoIds = new Set(activePOs.map((po) => po.id))
+  const poBoughtItemIds = new Set(
+    (purchaseOrderItems || []).filter((it) => it?.item_id && activePoIds.has(it.po_id)).map((it) => it.item_id)
+  )
+  const storeMetrics = calculateStoreMaterialNetCost(stockIssues, stockAdjustments, poBoughtItemIds)
 
   const allocatedBudget = round2(
     (budgetItems || []).reduce((sum, item) => sum + Number(item?.budgeted_amount || 0), 0)
@@ -325,7 +331,6 @@ export function computeProjectFinancialSummary({
     budgetFromItemsOnly: explicitBudget <= 0 && allocatedBudget > 0,
     allocatedBudget,
     poTotalSpent,
-    poPaidTotal,
     expTotalSpent,
     storeIssuedTotal: storeMetrics.issuedTotal,
     storeReturnedTotal: storeMetrics.returnedTotal,

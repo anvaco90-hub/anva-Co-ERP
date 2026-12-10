@@ -8,16 +8,10 @@ export function computeProcurementFlow({
   po = null,
   linkedPos = [],
   items = [],
-  grns = [],
 }) {
   if (mode === 'po' && po) {
     const isCancelled = po.status === 'cancelled'
-    const prNo = pr?.pr_no || po.pr?.pr_no || null
-    const prId = pr?.id || po.pr_id || null
-    const hasPr = Boolean(prNo || prId)
-
     const poItems = items.length > 0 ? items : po.purchase_order_items || []
-    const totalOrdered = poItems.reduce((s, i) => s + Number(i.quantity || 0), 0)
     const totalReceived = poItems.reduce((s, i) => s + Number(i.qty_received || 0), 0)
 
     const isFullyReceived =
@@ -46,18 +40,10 @@ export function computeProcurementFlow({
 
     return {
       isCancelled,
-      hasPr,
-      prNo,
-      prId,
-      totalOrdered,
-      totalReceived,
-      isFullyReceived,
-      isPartialReceived,
       isComplete,
       currentStep,
       currentStepLabel,
       statusBadgeText,
-      grnCount: grns?.length || 0,
       stepStates: {
         s1: isCancelled ? 'cancelled' : 'done',
         s2: isCancelled ? 'cancelled' : 'done',
@@ -112,9 +98,7 @@ export function computeProcurementFlow({
   return {
     isCancelled,
     activePos,
-    hasActivePo,
     allReceived,
-    someReceived,
     isComplete,
     currentStep,
     currentStepLabel,

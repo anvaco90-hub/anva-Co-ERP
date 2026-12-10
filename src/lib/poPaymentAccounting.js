@@ -364,3 +364,16 @@ export async function syncPoApPayment(client, { poId, paidTotal }) {
   }
   return failed || null
 }
+
+/**
+ * Compare-and-set of a document's paid total in ONE update (M1): true only when this call moved it from `from` to `to`.
+ * Two payers reading the same total in the same instant cannot both win, so nobody pays the same balance twice.
+ * `from` 0 also matches a NULL column. false = someone else changed it first (or RLS refused the update).
+ */
+export async function claimPaidAmount(client, { table, col, id, from, to }) {
+  let q = client.from(table).update({ [col]: to }).eq('id', id)
+  q = Number(from) > 0 ? q.eq(col, from) : q.or(`${col}.eq.0,${col}.is.null`)
+  const { data, error } = await q.select('id')
+  if (error) throw error
+  return Array.isArray(data) && data.length === 1
+}

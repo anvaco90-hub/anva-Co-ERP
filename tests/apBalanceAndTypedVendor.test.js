@@ -61,3 +61,34 @@ test('a duplicate vendor code is retried with a new code instead of failing the 
   assert.equal(seen.length, 2)
   assert.notEqual(seen[0], seen[1])
 })
+
+const casClient = (rows, log) => ({
+  from: (table) => ({
+    update: (payload) => {
+      const q = { table, payload, filters: [] }
+      const chain = {
+        eq: (c, v) => { q.filters.push(`${c}=${v}`); return chain },
+        or: (expr) => { q.filters.push(`or:${expr}`); return chain },
+        select: async () => { log.push(q); return { data: rows, error: null } },
+      }
+      return chain
+    },
+  }),
+})
+
+test('claimPaidAmount wins only when exactly one row moved from the expected total', async () => {
+  const { claimPaidAmount } = await import('../src/lib/poPaymentAccounting.js')
+  const log = []
+  assert.equal(await claimPaidAmount(casClient([{ id: 'po1' }], log), { table: 'purchase_orders', col: 'deposit_paid_amount', id: 'po1', from: 500, to: 800 }), true)
+  assert.deepEqual(log[0].payload, { deposit_paid_amount: 800 })
+  assert.deepEqual(log[0].filters, ['id=po1', 'deposit_paid_amount=500'])
+  // someone else paid first: the update matched no row
+  assert.equal(await claimPaidAmount(casClient([], []), { table: 'purchase_orders', col: 'deposit_paid_amount', id: 'po1', from: 500, to: 800 }), false)
+})
+
+test('claimPaidAmount treats a zero total as zero or NULL', async () => {
+  const { claimPaidAmount } = await import('../src/lib/poPaymentAccounting.js')
+  const log = []
+  await claimPaidAmount(casClient([{ id: 'ap1' }], log), { table: 'accounts_payable', col: 'paid_amount', id: 'ap1', from: 0, to: 100 })
+  assert.deepEqual(log[0].filters, ['id=ap1', 'or:paid_amount.eq.0,paid_amount.is.null'])
+})

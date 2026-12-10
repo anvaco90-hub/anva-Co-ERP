@@ -202,7 +202,6 @@ test('Project Financials: computeProjectFinancialSummary cross-department aggreg
 
   // PO active = 400,000
   assert.equal(summary.poTotalSpent, 400000)
-  assert.equal(summary.poPaidTotal, 250000)
 
   // EXP active = 70,000
   assert.equal(summary.expTotalSpent, 70000)
@@ -268,4 +267,32 @@ test('Accounting & AP: computePoPaymentAccountingPlan maintains Debit == Credit 
   assert.equal(paymentPlanWithWht.totalDebit, 100000)
   assert.equal(paymentPlanWithWht.whtForThisPayment, 3000)
   assert.equal(paymentPlanWithWht.whtTaxType, 'WHT_53')
+})
+
+test('Project Financials: store issue of an item bought on the project PO is not counted twice', () => {
+  const summary = computeProjectFinancialSummary({
+    project: { id: 'p1' },
+    purchaseOrders: [
+      { id: 'po1', status: 'received', grand_total: 1000 },
+      { id: 'po2', status: 'cancelled', grand_total: 500 }, // its item does not exempt a store issue
+    ],
+    purchaseOrderItems: [
+      { po_id: 'po1', item_id: 'itemA' },
+      { po_id: 'po2', item_id: 'itemC' },
+    ],
+    stockIssues: [
+      {
+        id: 'iss-1',
+        status: 'completed',
+        stock_issue_items: [
+          { quantity: 2, unit_cost: 100, inventory_items: { id: 'itemA' } }, // bought on po1: skipped
+          { quantity: 3, unit_cost: 100, inventory_items: { id: 'itemB' } }, // from other stock: counted
+          { quantity: 1, unit_cost: 50, inventory_items: { id: 'itemC' } }, // only on a cancelled PO: counted
+        ],
+      },
+    ],
+    stockAdjustments: [{ qty_before: 0, qty_after: 1, unit_cost: 100, inventory_items: { id: 'itemA' } }], // return of itemA: skipped
+  })
+  assert.equal(summary.netStoreDelta, 350)
+  assert.equal(summary.totalActualSpent, 1350)
 })

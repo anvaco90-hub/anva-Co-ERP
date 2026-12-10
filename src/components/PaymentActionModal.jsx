@@ -16,6 +16,7 @@ import {
   fetchPoPaymentContext,
   recordPoPaymentWhtTax,
   resolvePoRoleCodes,
+  claimPaidAmount,
   syncPoApPayment,
 } from '../lib/poPaymentAccounting'
 import { getRoleCodes, invalidateRoleCodes } from '../lib/accountRoles'
@@ -383,15 +384,26 @@ function PaymentActionModalInner({
     setSaving(true)
     setError('')
 
+    // M1: claim = the paid total taken below; it is given back in the catch unless the payment row was saved (paymentSaved)
+    let claim = null
+    let paymentSaved = false
     try {
       // alreadyPaid comes from the page that opened this modal: re-read it so a payment made meanwhile
-      // (another user / tab) is not paid again or overwritten. shortcut: no row lock, a tight race remains; upgrade = pay RPC like pay_expense
+      // M1: the paid total is claimed below with one compare-and-set UPDATE, so a second payer in the same instant is refused before any JV exists
       if (type === 'disburse' && (docType === 'PO' || docType === 'AP') && docId) {
         const [table, col] = docType === 'PO' ? ['purchase_orders', 'deposit_paid_amount'] : ['accounts_payable', 'paid_amount']
         const { data: fresh, error: freshErr } = await supabase.from(table).select(col).eq('id', docId).maybeSingle()
         if (freshErr) throw new Error(`ตรวจยอดที่จ่ายแล้วไม่สำเร็จ: ${freshErr.message} — ยังไม่ได้บันทึกการจ่ายเงิน`)
         if (fresh && Math.abs(Number(fresh[col] || 0) - Number(alreadyPaid || 0)) > 0.005) {
           throw new Error(`ยอดที่จ่ายแล้วของเอกสารนี้เปลี่ยนไป (หน้านี้ ${baht(alreadyPaid)} ปัจจุบัน ${baht(fresh[col])}) อาจมีคนจ่ายไปแล้ว กรุณาปิดแล้วเปิดใหม่ — ยังไม่ได้บันทึกการจ่ายเงิน`)
+        }
+        if (fresh) {
+          const from = Number(fresh[col] || 0)
+          const to = Math.round((from + numericPay) * 100) / 100
+          if (!(await claimPaidAmount(supabase, { table, col, id: docId, from, to }))) {
+            throw new Error('จองยอดจ่ายของเอกสารนี้ไม่สำเร็จ (มีคนจ่ายไปพร้อมกัน หรือไม่มีสิทธิ์แก้เอกสาร) กรุณาปิดแล้วเปิดใหม่ — ยังไม่ได้บันทึกการจ่ายเงิน')
+          }
+          claim = { table, col, from, to }
         }
       }
       const todayStr = payDate || localToday()
@@ -721,6 +733,7 @@ function PaymentActionModalInner({
         )
       }
 
+      paymentSaved = true
       // 4.1 อนุมัติ JV เป็นขั้นสุดท้ายหลังรายการจ่ายบันทึกแล้ว (ถ้าพลาด JV ยังรออนุมัติ แก้ได้จากหน้าสมุดรายวัน ห้ามจ่ายซ้ำ)
       const { error: approveErr } = await supabase.from('journal_entries').update({ accounting_status: 'อนุมัติแล้ว' }).eq('id', currentJvId)
       if (approveErr) toast(`บันทึก ${voucherNo} แล้ว แต่อนุมัติรายการบัญชี ${jvNo} ไม่สำเร็จ: ${approveErr.message} (ห้ามจ่ายซ้ำ ให้อนุมัติ JV เอง)`, 'error')
@@ -864,7 +877,12 @@ function PaymentActionModalInner({
       onClose()
     } catch (err) {
       console.error('Payment execution error:', err)
-      setError(err.message || 'บันทึกการจ่ายเงินไม่สำเร็จ')
+      let undoNote = ''
+      if (claim && !paymentSaved) {
+        const undone = await claimPaidAmount(supabase, { table: claim.table, col: claim.col, id: docId, from: claim.to, to: claim.from }).catch(() => false)
+        if (!undone) undoNote = ' — คืนยอดจ่ายที่จองไว้ไม่สำเร็จ ตรวจยอดจ่ายของเอกสารนี้ก่อนจ่ายอีก'
+      }
+      setError((err.message || 'บันทึกการจ่ายเงินไม่สำเร็จ') + undoNote)
     } finally {
       setSaving(false)
     }

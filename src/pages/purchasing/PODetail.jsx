@@ -233,10 +233,6 @@ export default function PODetail() {
         }
         const lineTotal = Number(it.total_amount) || (qtyVal * unitPrice)
 
-        if (Number(it.unit_price) === 0 && unitPrice > 0) {
-          supabase.from('purchase_order_items').update({ unit_price: unitPrice, total_amount: lineTotal }).eq('id', it.id).then(() => { })
-        }
-
         return {
           ...it,
           unit_price: unitPrice,

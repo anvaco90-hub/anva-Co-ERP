@@ -401,6 +401,7 @@ export default function PRDetail() {
               return (
                 <PurchasingDocumentChain
                   pr={pr}
+                  knownPos={pos}
                   statusText={flow.statusBadgeText}
                   refreshKey={`${pr.status}|${pos.map((p) => `${p.id}:${p.status}`).join(',')}`}
                   actions={{

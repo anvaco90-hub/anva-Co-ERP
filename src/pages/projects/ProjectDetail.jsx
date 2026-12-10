@@ -153,7 +153,7 @@ export default function ProjectDetail() {
             "purchase_requisitions"
           ),
           safeListQuery(
-            supabase.from("purchase_orders").select("*").eq("project_id", id).order("order_date", { ascending: false }),
+            supabase.from("purchase_orders").select("*, purchase_order_items(po_id, item_id)").eq("project_id", id).order("order_date", { ascending: false }),
             "purchase_orders"
           ),
           safeListQuery(
@@ -263,6 +263,7 @@ export default function ProjectDetail() {
         project,
         budgetItems: items,
         purchaseOrders,
+        purchaseOrderItems: purchaseOrders.flatMap((po) => po.purchase_order_items || []),
         expenses,
         stockIssues,
         stockAdjustments,

@@ -20,7 +20,6 @@ import {
   keepQuotationOnProjectChange,
   stripQuotationNoteTag,
 } from '../../lib/prQuotationLink'
-import { toast } from '../../lib/toast'
 import ItemsEditor from './ItemsEditor'
 import { FieldError } from '../../components/FieldError'
 import SearchableSelect from '../../components/SearchableSelect'
@@ -105,14 +104,14 @@ export default function PRForm() {
     setVatIncluded(mode === 'with_vat' && Boolean(syncData.hasVat))
   }
 
+  // lists for the pickers: load once per mount, not on every ?params change
+  // shortcut: the ?project= preset is read at mount only, upgrade if this page is reused across different presets without remount
   useEffect(() => {
     supabase.from('projects').select('id, project_code, project_name').order('project_code').then(({ data }) => setProjects(data ?? []))
     fetchUnifiedCustomers().then((data) => setCustomers(data ?? []))
     fetchUnifiedVendors().then((data) => setVendors(data ?? []))
 
-    // ?project= มาจากปุ่ม "+ PR" หน้าโครงการ
     const presetProject = !id && !params.get('quotation_id') ? params.get('project') : null
-    if (presetProject) setProjectId(presetProject)
     fetchAll(() => supabase.from('quotations').select('id, quotation_no, customer_name, project_id, status, customer_po_no').order('quotation_no', { ascending: false })).then(({ data }) => {
       setQuotations(data ?? [])
       const picked = presetProject ? autoPickQuotation(data, presetProject) : null
@@ -121,6 +120,12 @@ export default function PRForm() {
         setSalesQuotationNo(picked.quotation_no || '')
       }
     })
+  }, [])
+
+  useEffect(() => {
+    // ?project= มาจากปุ่ม "+ PR" หน้าโครงการ
+    const presetProject = !id && !params.get('quotation_id') ? params.get('project') : null
+    if (presetProject) setProjectId(presetProject)
 
     // โหลดรายการจากใบเสนอราคาขายถ้ามีการส่งต่อมา (Quotation -> PR)
     const qId = params.get('quotation_id')
@@ -143,17 +148,30 @@ export default function PRForm() {
         setSalesQuotationId(qt?.id || '')
         setSalesQuotationNo(qt?.quotation_no || '')
 
-        let boqItems = []
-        if (qt?.boq_id) {
-          const { data: bi } = await supabase.from('boq_items').select('*').eq('boq_id', qt.boq_id)
-          if (bi) boqItems = bi
-        } else if (qt?.ref_no) {
-          const { data: bHead } = await supabase.from('boqs').select('id').eq('boq_no', qt.ref_no).maybeSingle()
-          if (bHead?.id) {
-            const { data: bi } = await supabase.from('boq_items').select('*').eq('boq_id', bHead.id)
-            if (bi) boqItems = bi
+        const loadBoqItems = async () => {
+          if (qt?.boq_id) {
+            const { data: bi } = await supabase.from('boq_items').select('*').eq('boq_id', qt.boq_id)
+            return bi || []
+          }
+          if (qt?.ref_no) {
+            const { data: bHead } = await supabase.from('boqs').select('id').eq('boq_no', qt.ref_no).maybeSingle()
+            if (bHead?.id) {
+              const { data: bi } = await supabase.from('boq_items').select('*').eq('boq_id', bHead.id)
+              return bi || []
+            }
+          }
+          return []
+        }
+        const loadLinkedDocs = async () => {
+          if (!qt?.id) return { prs: [], pos: [], issues: [] }
+          try {
+            return await fetchQuotationLinkedDocs(qt)
+          } catch (e) {
+            console.warn('PRForm check linked docs notice:', e)
+            return { prs: [], pos: [], issues: [] }
           }
         }
+        const [boqItems, linkedDocs] = await Promise.all([loadBoqItems(), loadLinkedDocs()])
 
         const qItems = itemsRes.data || []
         const qTaxType = inferQuotationTaxType(qt)
@@ -185,14 +203,6 @@ export default function PRForm() {
         }
 
         const invData = invRes.data || []
-        let linkedDocs = { prs: [], pos: [], issues: [] }
-        if (qt?.id) {
-          try {
-            linkedDocs = await fetchQuotationLinkedDocs(qt)
-          } catch (e) {
-            console.warn('PRForm check linked docs notice:', e)
-          }
-        }
         const { alreadyIssuedQtyByItemId, shortfallItems, orderedItems, prCoverage } = computeQuotationShortfall({
           quotation: qt,
           items: qItems,
@@ -336,56 +346,23 @@ export default function PRForm() {
 
       const savedNotes = joinPrNotes(notes, vatIncluded)
       const p_items = items.map((i) => ({ id: i.id, item_name: i.item_name, quantity: Number(i.quantity), unit: i.unit, estimated_price: Number(i.price) || 0 }))
-      const { data, error } = id
-        ? await supabase.rpc('update_purchase_requisition', { p_pr_id: id, p_project_id: finalProjectId, p_notes: savedNotes || null, p_items })
-        : await supabase.rpc('create_purchase_requisition', { p_project_id: finalProjectId, p_notes: savedNotes || null, p_items })
-
-      if (error) throw error
-
-      const targetPrId = id || data
-      if (targetPrId) {
-        let prPayload = {
+      // one RPC (migration 131): the PR and its quotation / customer / vendor fields are saved in one transaction
+      const { data, error } = await supabase.rpc('save_purchase_requisition', {
+        p_pr_id: id || null,
+        p_project_id: finalProjectId,
+        p_notes: savedNotes || null,
+        p_items,
+        p_extra: {
           customer_name: customerName.trim() || null,
           custom_project_name: finalCustomProjectName || null,
           suggested_vendor: suggestedVendor.trim() || null,
           quotation_id: selectedQuotationId || null,
           sales_quotation_no: salesQuotationNo || null,
-          notes: savedNotes || null,
-        }
-        let saveError = ''
-        for (let attempt = 0; attempt < 4; attempt++) {
-          const updRes = await supabase.from('purchase_requisitions').update(prPayload).eq('id', targetPrId)
-          saveError = updRes.error?.message || ''
-          if (!updRes.error) break
-          const msg = updRes.error.message || ''
-          if (!msg.includes('does not exist') && !msg.includes('Could not find')) break
+        },
+      })
+      if (error) throw error
 
-          if (msg.includes('quotation_id')) {
-            delete prPayload.quotation_id
-            continue
-          }
-          if (msg.includes('sales_quotation_no')) {
-            delete prPayload.sales_quotation_no
-            continue
-          }
-          delete prPayload.customer_name
-          delete prPayload.custom_project_name
-          delete prPayload.suggested_vendor
-          const tags = [
-            customerName.trim() ? `[ลูกค้า: ${customerName.trim()}]` : '',
-            finalCustomProjectName ? `[โครงการ: ${finalCustomProjectName}]` : '',
-            suggestedVendor.trim() ? `[ร้านค้าแนะนำ: ${suggestedVendor.trim()}]` : '',
-          ].filter(Boolean).join(' ')
-          prPayload.notes = (savedNotes ? `${savedNotes}\n${tags}` : tags) || null
-        }
-        // PR ถูกสร้างแล้ว: แจ้งแล้วพาไปหน้า PR ต่อ ถ้าค้างที่ฟอร์ม การกดบันทึกซ้ำจะได้ PR ใบที่สอง
-        if (saveError || (selectedQuotationId && !('quotation_id' in prPayload))) {
-          toast(
-            `บันทึก PR แล้ว แต่${selectedQuotationId ? 'ผูกใบเสนอราคา' : 'บันทึกข้อมูลลูกค้า/โครงการ'}ไม่สำเร็จ: ${saveError || 'ฐานข้อมูลไม่มีคอลัมน์ quotation_id'}`,
-            'error'
-          )
-        }
-      }
+      const targetPrId = id || data
 
       navigate(`/purchasing/pr/${targetPrId}`)
     } catch (err) {

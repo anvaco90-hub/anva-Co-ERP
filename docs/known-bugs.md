@@ -1,6 +1,6 @@
 # Known open bugs and follow-ups
 
-Last updated: 2026-12-10 (M11, M12, M13 closed). Move an item to "Closed" when it is fixed. Data in the live DB is mock; check flows, not real-world follow-ups.
+Last updated: 2026-12-10 (O1-O4, P1-P7, M1, M2, M3, M4, M6, M7, M8, M5, M11, M12, M13, D1-PR closed). Move an item to "Closed" when it is fixed. Data in the live DB is mock; check flows, not real-world follow-ups.
 
 ## Blockers before deploy
 
@@ -12,31 +12,20 @@ Last updated: 2026-12-10 (M11, M12, M13 closed). Move an item to "Closed" when i
 
 | # | Where | Problem | Impact | Suggested fix |
 |---|-------|---------|--------|---------------|
-| O1 | `src/pages/purchasing/PODetail.jsx` (load) | Opening a PO whose item `unit_price` is 0 writes a corrected `unit_price` / `total_amount` to the DB. A read changes data, and it is skipped for roles without write access. | Data changes on view; other pages read the stored value. | Compute the fallback price in the load path only, or fix it once on save. Check GR and AP readers first. |
-| O2 | GR VAT (accounting) | No input VAT tax record for RI2026-0001/0002/0004/0003, and stock cost still includes VAT. These rows may be gone after the 2026-12-09 reset. | VAT and stock valuation figures. | Re-check after the reset; if the rows are gone, close it. |
-| O3 | `src/pages/hr/HRDashboard.jsx` | The merge on 2026-12-09 kept our permission model and dropped the other branch's role switcher (Admin HR / Manager / Employee) and the Self-Service tab. | Employees lose the self-service view. | Owner confirms whether Self-Service was meant to stay. |
-| O4 | `src/pages/accounting/*` (merge) | Merge kept removal of legacy approve/pay buttons, bulk status change, discount field and editable doc number (our branch removed them on purpose). | None if intended. | Owner confirms. |
 
 ## Performance and cleanup (low)
 
 | # | Where | Problem |
 |---|-------|---------|
-| P1 | `src/pages/purchasing/PRForm.jsx` | Loads the whole `quotations` table on every mount and on every `params` change. Move to a mount-only effect or load on open. |
-| P2 | `src/lib/documentChainData.js` | `fetchAll` of `inventory_items` on every PR/PO view that has a QT. Cache it; an id-only filter is not safe because stock check also matches by name. |
-| P3 | `src/lib/documentChainData.js` | No-QT branch queries `purchase_orders` by `pr_id`, which `PRDetail` already has. Pass `pos` in. |
-| P4 | `src/pages/purchasing/PRForm.jsx` | BOQ lookup and `fetchQuotationLinkedDocs` run one after the other; run them with `Promise.all`. Shortfall is computed twice on QT load. |
-| P5 | `src/lib/salesBilling.js` `fetchQuotationLinkedDocs` | Item queries are sequential. |
-| P6 | `src/pages/purchasing/PRForm.jsx` | Toast wording when saving the QT link fails is imprecise. |
-| P7 | `src/lib/salesFlowUtils.js` `computeQuotationWorkflow`, `src/lib/purchasingFlow.js` | Dead fields (`step4*`, `latestPR`, `latestPO` and others) left from the old chart. |
 
 ## Design debt (needs a migration or backfill)
 
 | # | Item | Why it is open |
 |---|------|----------------|
-| D1 | QT to PR/PO link is saved in two steps (PR RPC, then a link update). | An atomic link needs an RPC change (new migration, next free number is 127). |
-| D2 | QT to PR/PO is also matched by `notes ilike` and PR id (`buildQuotationPrQuerySpecs`, `buildQuotationPoQuerySpecs`). | Dropping the notes match needs a backfill of `quotation_id` on old rows. |
-| D3 | Rows in `accounts_payable` written by the old payment code may still have `remaining_amount` above `total_debt`. | Fixed in code on 2026-12-09; old rows are not repaired. The reset on 2026-12-09 probably removed them. |
-| D4 | Supabase Storage attachments were not deleted by the reset. | Delete by hand in the Storage page if wanted. |
+| D1 | QT to PO link is saved in two steps (PO RPC, then `applyExtraFields` update). | PR side closed 2026-12-10: migration 131 `save_purchase_requisition` saves PR + customer/project/QT link in one transaction; `PRForm.jsx` calls it. Tested in browser (create + edit keep QT link, customer, project). PO side (`POForm.jsx`, ~30 extra fields, direct-insert fallback) is NOT done; do it as its own task. Next free migration number is 132. |
+| D2 | QT to PR/PO is also matched by `notes ilike` and PR id (`buildQuotationPrQuerySpecs`, `buildQuotationPoQuerySpecs`). | Dropping the notes match needs a backfill of `quotation_id` on old rows. Checked 2026-12-10: still open. `notes.ilike` is still in `buildQuotationPrQuerySpecs` / `buildQuotationPoQuerySpecs` (`salesFlowUtils.js`). Needs a DB check of PR/PO rows with `quotation_id` null before the notes match can go. |
+| D3 | Rows in `accounts_payable` written by the old payment code may still have `remaining_amount` above `total_debt`. | Fixed in code on 2026-12-09; old rows are not repaired. The reset on 2026-12-09 probably removed them. Checked 2026-12-10: DB not queried. Run: `select ap_no, total_debt, remaining_amount from accounts_payable where remaining_amount > total_debt + 0.01 and status <> 'cancelled';` and close this if it returns no rows. |
+| D4 | Supabase Storage attachments were not deleted by the reset. | Delete by hand in the Storage page if wanted. Checked 2026-12-10: still open, by hand only (Storage page); nothing in code can do it. |
 
 ## Money-path audit 2026-12-09
 
@@ -44,15 +33,7 @@ Read-only audit, then client-side fixes (see Closed). Open items:
 
 | # | Where | Problem | Next step |
 |---|-------|---------|-----------|
-| M1 | `PaymentActionModal.jsx` (PO/AP payment) | Paid-so-far is re-read before posting, but there is no row lock. Two users saving in the same instant can still pay twice. | New RPC like `pay_expense` (lock row, sum `payment_transactions`). Needs a new migration (next free number is 127) and owner approval before any DB write. |
-| M2 | `generate_journal_entry_no` | Max + 1 is not atomic; a same-instant clash is rejected by the unique `entry_no` (no double posting). Random number is the fallback if the RPC fails. | Use a sequence table like `next_monthly_doc_no` if clashes show up. |
-| M3 | `pay_expense`, `pay_payment_preparation`, receipts, `confirm_stock_issue`, `_finalize_stock_issue_posting` | JVs from RPCs are left 'รอดำเนินการ' (the stock helper inserts 'อนุมัติแล้ว' inside one transaction, which is safe). Assumed to be an approval workflow. | Owner confirms the pending JVs are approved somewhere. |
 
-| M4 | `confirm_goods_receipt` (042) | No DB check of quantity cap, PO status or row lock. The client now checks (see Closed) but another caller could still over-receive. | Add checks in a new migration (next free number is 127); owner approval first. |
-| M5 | `create_billing_note` (053) | Trusts client header amounts when `quotation_id` is given. The client now checks subtotal + VAT = total, the DB does not. | Add the check in a new migration (next free number is 127); owner approval first. |
-| M6 | Project budget | PO `grand_total` and EXP total include VAT. PO cost and store-issue cost may be counted twice in the material category. `poPaidTotal` reads `purchase_orders.paid_amount`, which does not exist (dead field). | Owner states the intended cost rules first. Not changed. |
-| M7 | `ReceiptsList.jsx` direct stock-in | Posts no JV (the message says so). | Design decision: keep, or route through a posting RPC. |
-| M8 | `ensureGrnAccountingAndAp` (client) | Second writer of the `accounts_payable` row next to the DB function. | Remove once the DB side is the only writer. |
 
 Intended, do not flag: input VAT is booked for an expense even without a vendor tax invoice number (owner confirmed 2026-12-09).
 
@@ -68,9 +49,28 @@ Also not run since the money-path fixes (unit tests and build pass): direct stoc
 
 | Item | Closed |
 |------|--------|
+| M1 PO/AP payment race: `PaymentActionModal` claims the paid total with one compare-and-set UPDATE (`claimPaidAmount`, `poPaymentAccounting.js`) before any JV is written; a second payer in the same instant gets 0 rows and stops, and the claim is given back if a step fails before the payment row is saved. Not a DB row lock or RPC (the WHT / deposit logic stays in the client). Checked in the browser on PO2026-0003 (pay, then cancel); the tight race itself and `docType` AP were not exercised. `receive` (AR) and INV payments are unchanged | 2026-12-10 |
+| M5 `create_billing_note` DB check: migration 128 refuses a BL (with quotation_id) whose subtotal or VAT is negative or whose subtotal + VAT differs from the total by more than 0.01. Tested by rollback SQL (mismatch and negative refused, a consistent BL created) | 2026-12-10 |
+| M4 `confirm_goods_receipt` DB guard: migration 127 locks the PO row and refuses a cancelled PO, a line not on the PO, and received + this receipt above the ordered quantity. Tested by rollback SQL (4 refusals, no receipt created); the normal receive path was not re-run after 127 | 2026-12-10 |
 | M11 PO cancel with reversal and PO/AP payment cancel: migrations 102 (cancel_po_payment, patched cancel_purchase_order), 103 (goods_receipts.accounting_status), 104 (reset qty_received on cancel); run on the live DB and tested in the browser on QA-TEST data. Follow-ups 124 (cancelled AP rows carry zero balance) and 125 (a PO with a filed input VAT month cannot be cancelled) | 2026-12-10 |
 | M12 PO edit after receipt: migration 126 locks vendor, tax_type, vat_rate and wht_rate once a live goods receipt exists (quantity edits stay allowed, price and name are already locked by `update_purchase_order`); the PO form disables the VAT and WHT selects. Trigger tested by SQL; form checked read-only in the browser | 2026-12-10 |
 | M13 BOQ unit cost: total material cost is now divided by the real BOQ quantity when > 0 (`purchasingPricing.js`), with a test | 2026-12-10 |
+| M8 `ensureGrnAccountingAndAp` (client second writer of `accounts_payable`, JV and INPUT_VAT) removed with its helpers and 6 tests. `confirm_goods_receipt` already posts all three through `post_goods_receipt_accounting_and_ap` in one transaction. It also had a real bug: it counted cancelled payments, so after the DB set paid correctly it wrote the cancelled amount back. Not run in a browser or against the DB after the change | 2026-12-10 |
+| M2 `generate_journal_entry_no` is atomic: migration 129 bumps a per-prefix-per-month counter row (`journal_no_sequences`) with one upsert, never below the highest existing `entry_no`. Checked in SQL (consecutive numbers, new month restarts at 0001, rolled back). Two simultaneous sessions and a posting through the web were not run | 2026-12-10 |
+| M7 `ReceiptsList.jsx` direct stock-in posts no JV: owner decided to keep it (intended). The success message already says "เพิ่มสต็อกเท่านั้น ไม่ได้ลงบัญชี". Effect to remember: stock value can exceed the 1140-01 balance by the sum of direct stock-ins. No code change | 2026-12-10 |
+| M3 Payment and receipt JVs: migration 130 makes `pay_expense`, `pay_payment_preparation`, `create_tax_receipt` and `create_cash_tax_receipt` approve their own JV after the lines are in (confirm_stock_issue already did; EXP JV from `expense_post_journal` still goes through manual approval). Checked on the web for `pay_expense` only (EXP2026120004, PV2026120004: JV2026120021 came out 'อนุมัติแล้ว', cancelling the payment made a reversing JV2026120022 which is still 'รอดำเนินการ' as before). The other 3 functions were patched (no error from 130) but not run. Old pending JVs were not backfilled | 2026-12-10 |
+| M6 Project budget: owner kept VAT inside PO and EXP totals. `poPaidTotal` removed (read a `purchase_orders.paid_amount` column that does not exist; nothing used it). Double count fixed with the owner's rule 3: PO cost counts in full, and a store issue or return counts only for items that are not on an active PO of this project (`purchase_order_items.item_id`, set at first receipt; `ProjectDetail.jsx` embeds it in the PO query). Test added. Limits: an item bought on a project PO and also issued from older stock is not counted at all; the "เบิก / คืน / สุทธิ" line on the project page now shows only the counted part. Not opened in a browser | 2026-12-10 |
+| O1 `PODetail.jsx` no longer writes a corrected `unit_price` / `total_amount` when a PO is opened; the fallback price is computed in memory only (GR already computes its own fallback cost; `POForm` always saves real prices) | 2026-12-10 |
+| O2 GR VAT: checked in the DB. RI2026-0001 (live) has its INPUT_VAT row; RI2026-0002 and RI2026-0003 are cancelled receipts (no tax row expected); RI2026-0004 is gone after the reset | 2026-12-10 |
+| O3 HR Self-Service tab: owner says leave requests and LINE notification already exist elsewhere, so the dropped tab is accepted. Nothing changed | 2026-12-10 |
+| O4 Accounting merge: treated as intended (owner delegated the call). Facts: the doc-number field on `ExpensesPage` is still there (empty = auto number) and the GL approve button is still there; no discount field or bulk status change was found in `ExpensesPage`. Not diffed button by button across the 30 changed files | 2026-12-10 |
+| P1 `PRForm.jsx`: projects / customers / vendors / quotations lists load once per mount, not on every `params` change (the ?project= preset is read at mount) | 2026-12-10 |
+| P2 `documentChainData.js`: the stock list is shared for 20 s between chains opened close together; a reload caused by a status change (`PurchasingDocumentChain`, second load onward) skips the cache so stock is never stale after a receipt. Measured in the browser: PR page then PO page = 3 `inventory_items` reads instead of 4. The bigger cost is that each page loads the chain twice on open (`refreshKey` changes once the PR/PO list arrives); not changed | 2026-12-10 |
+| P3 `documentChainData.js`: `loadDocumentChain` takes `knownPos`; `PRDetail` passes its POs so the no-QT branch no longer queries `purchase_orders` (test added) | 2026-12-10 |
+| P4 `PRForm.jsx`: BOQ lookup and `fetchQuotationLinkedDocs` run together. The shortfall is still computed twice in memory (cheap, left as is) | 2026-12-10 |
+| P5 `salesBilling.js` `fetchQuotationLinkedDocs`: PR items, PO items, issue items and tax receipts are read in parallel | 2026-12-10 |
+| P6 `PRForm.jsx`: the toast now says what failed (extra data save error shown as is, or the missing `quotation_id` column) | 2026-12-10 |
+| P7 Unused return fields removed from `computeQuotationWorkflow` (isApproved, canOpenPr, activeInvoices, latestPR, latestPO, hasCreditNote, totalBilled, totalPaid) and `computeProcurementFlow` (hasPr, prNo, prId, totalOrdered, totalReceived, isFullyReceived, isPartialReceived, grnCount, hasActivePo, someReceived); the `grns` argument is gone (PODetail still passes it, ignored) | 2026-12-10 |
 | Stock lots posted twice and issue/adjust without a journal (client helpers deleted; DB RPCs own lots and journals; migration 091) | 2026-12-08 |
 | GR journals skipped when `1140-01` was missing (migration 082, 083) | 2026-12-07 |
 | AP `remaining_amount` above `total_debt` after paying a partly received PO (`syncPoApPayment`) | 2026-12-09 |

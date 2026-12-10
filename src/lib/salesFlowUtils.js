@@ -274,12 +274,6 @@ export function computeQuotationWorkflow({
     }, 0)
   )
   const latestInvoice = activeInvoices[0] || null
-  const hasCreditNote = Boolean(
-    latestInvoice &&
-      ((latestInvoice.notes && latestInvoice.notes.includes('ออกใบลดหนี้')) ||
-        latestInvoice.status === 'ลดหนี้ครบถ้วน' ||
-        latestInvoice.has_credit_note)
-  )
 
   let step5State = 'pending'
   let step5Badge = 'ปลายทางโครงการ'
@@ -309,21 +303,13 @@ export function computeQuotationWorkflow({
   }
 
   return {
-    isApproved,
-    canOpenPr: isApproved,
     activePRs,
     activePOs,
-    activeInvoices,
     activeIssues,
-    latestPR: activePRs[0] || null,
-    latestPO: activePOs[0] || null,
     latestInvoice,
-    hasCreditNote,
     latestIssue: activeIssues[0] || null,
     receivedPoCount,
     partialPoCount,
-    totalBilled,
-    totalPaid,
     totalRemaining,
     step4State,
     step4Badge,
