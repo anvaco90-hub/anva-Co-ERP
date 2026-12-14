@@ -276,7 +276,7 @@ function RetentionModal({ draft, projects, canWrite, onClose, onSaved }) {
           {field('ชื่อช่าง / บริษัท *', <input className={inputCls} value={f.contractor_name} onChange={(e) => set({ contractor_name: e.target.value })} />)}
           {field('ประเภทช่าง', <select className={inputCls} value={f.trade_type} onChange={(e) => set({ trade_type: e.target.value })}>{TRADES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>)}
           {field('หน้างาน', <SearchableProjectSelect projects={projects} value={f.project_id} onChange={(v) => set({ project_id: v })} />)}
-          {field('รายละเอียดงานที่ทำ', <textarea rows={2} className={inputCls} value={f.work_detail || ''} onChange={(e) => set({ work_detail: e.target.value })} />, 'sm:col-span-3')}
+          <CollapsibleDetailField className="sm:col-span-3" value={f.work_detail || ''} onChange={(v) => set({ work_detail: v })} addLabel="เพิ่มรายละเอียดงานที่ทำ" editLabel="รายละเอียดงานที่ทำ" />
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

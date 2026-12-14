@@ -108,6 +108,21 @@ describe('Sales documents under งานขายและเสนอราค
     }
   })
 
+  it('accounting is split into three sidebar modules; only the owning one is active', () => {
+    const sections = ['/accounting', '/finance-reports', '/site-work'].map((k) => NAV_ITEMS.find((i) => i.path === k))
+    const paths = sections.flatMap((s) => s.children.map((c) => c.path))
+    assert.equal(paths.length, 15)
+    assert.equal(new Set(paths).size, 15)
+    const active = (url) => sections.filter((s) => isNavSectionActive(s, url, '')).map((s) => s.path)
+    assert.deepEqual(active('/accounting/journals'), ['/accounting'])
+    assert.deepEqual(active('/accounting/ar-aging'), ['/finance-reports'])
+    assert.deepEqual(active('/accounting/fleet-card'), ['/site-work'])
+    assert.equal(getLocationBreadcrumb('/accounting/fleet-card', '').module, 'งานหน้างาน')
+    assert.equal(getLocationBreadcrumb('/accounting/job-cost-sheet', '').module, 'รายงานการเงิน')
+    assert.equal(getLocationBreadcrumb('/accounting/ap-by-po', '').feature, 'เจ้าหนี้ตาม PO / ผู้รับเหมา')
+    assert.equal(getLocationBreadcrumb('/accounting/ap-aging', '').feature, 'รายงานเจ้าหนี้ (AP Aging)')
+  })
+
   it('maps old accounting URLs to the new sales URLs', () => {
     assert.equal(legacySalesDocRedirect('/accounting/tax-invoices/abc'), '/sales/receipts/abc')
     assert.equal(legacySalesDocRedirect('/accounting/billing'), '/sales/billing')
@@ -128,17 +143,17 @@ describe('Sales documents under งานขายและเสนอราค
 
   it('breadcrumbs accurately reflect Accounting, Expenses, and HR sub-features', () => {
     assert.deepEqual(getLocationBreadcrumb('/accounting/assets', ''), {
-      module: 'บัญชีและรายงาน',
+      module: 'บัญชีและภาษี',
       feature: 'สินทรัพย์ถาวรและค่าเสื่อมราคา',
       modulePath: '/accounting',
     })
     assert.deepEqual(getLocationBreadcrumb('/accounting/job-cost-report', ''), {
-      module: 'บัญชีและรายงาน',
+      module: 'รายงานการเงิน',
       feature: 'ต้นทุนงาน (รายเดือน)',
-      modulePath: '/accounting',
+      modulePath: '/accounting/ar-aging',
     })
     assert.deepEqual(getLocationBreadcrumb('/accounting/withholding-tax', ''), {
-      module: 'บัญชีและรายงาน',
+      module: 'บัญชีและภาษี',
       feature: 'หัก ณ ที่จ่าย (WT)',
       modulePath: '/accounting',
     })
