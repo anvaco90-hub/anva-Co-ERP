@@ -28,16 +28,16 @@ export default function POList() {
   return (
     <div>
       {can(profile.role, 'purchasing') && <Link to="/purchasing/po/new" className="btn-primary">+ สร้างใบสั่งซื้อ (ไม่ผ่าน PR)</Link>}
-      {!rows ? <p className="mt-4 text-steel-500">กำลังโหลด...</p> : rows.length === 0 ? (
-        <p className="mt-4 rounded-lg bg-white p-5 text-steel-500">ยังไม่มีใบสั่งซื้อ</p>
+      {!rows ? <p className="mt-4 text-slate-500 dark:text-slate-400">กำลังโหลด...</p> : rows.length === 0 ? (
+        <p className="mt-4 rounded-lg bg-white p-5 text-slate-500 dark:text-slate-400 dark:bg-slate-900">ยังไม่มีใบสั่งซื้อ</p>
       ) : (
         <ul className="mt-4 space-y-2">
           {rows.map((r) => (
             <li key={r.id}>
-              <Link to={`/purchasing/po/${r.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white p-4 hover:shadow-md">
+              <Link to={`/purchasing/po/${r.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white p-4 hover:shadow-md dark:bg-slate-900">
                 <div>
                   <div className="font-semibold">{r.po_no}</div>
-                  <div className="text-sm text-steel-500">{r.vendors?.vendor_name} · {r.projects?.project_code} · {r.order_date}</div>
+                  <div className="text-sm text-slate-500 dark:text-slate-400">{r.vendors?.vendor_name} · {r.projects?.project_code} · {r.order_date}</div>
                 </div>
                 <div className="flex items-center gap-3"><b>{baht(r.total_amount)}</b><Badge map={PO_STATUS} status={r.status} /></div>
               </Link>

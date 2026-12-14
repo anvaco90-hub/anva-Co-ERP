@@ -194,6 +194,10 @@ export default function Layout() {
         return <Boxes className="h-4 w-4 shrink-0" />
       case '/accounting':
         return <Calculator className="h-4 w-4 shrink-0" />
+      case '/finance-reports':
+        return <FileSpreadsheet className="h-4 w-4 shrink-0" />
+      case '/site-work':
+        return <ClipboardList className="h-4 w-4 shrink-0" />
       case '/hr':
         return <UserCheck className="h-4 w-4 shrink-0" />
       default:

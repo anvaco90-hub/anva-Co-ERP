@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Download } from 'lucide-react'
+import { Link, useOutletContext } from 'react-router-dom'
+import { ClipboardList, Download, Search } from 'lucide-react'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { toast } from '../../lib/toast'
 import { baht } from '../../lib/projects'
@@ -8,6 +8,9 @@ import { localToday } from '../../lib/dates'
 import { exportToCSV } from '../../lib/accounting'
 import { groupAp, apTotals } from '../../lib/apReport'
 import Button from '../../components/common/Button'
+import PageHeader from '../../components/common/PageHeader'
+import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
+import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
 
 const VIEWS = [['po', 'ตามใบ PO'], ['vendor', 'ตามผู้ขาย / ผู้รับเหมา']]
 
@@ -18,6 +21,10 @@ export default function ApByPoPage() {
   const [by, setBy] = useState('po')
   const [onlyOpen, setOnlyOpen] = useState(true)
   const [q, setQ] = useState('')
+  const outletCtx = useOutletContext() || {}
+  const [localDateFilter, setLocalDateFilter] = useState(createDefaultAccountingDateFilter)
+  const dateFilter = outletCtx.dateFilter || localDateFilter
+  const setDateFilter = outletCtx.setDateFilter || setLocalDateFilter
   const asOf = localToday()
 
   useEffect(() => {
@@ -36,21 +43,23 @@ export default function ApByPoPage() {
     })
   }, [])
 
+  const dated = useMemo(() => aps.filter((a) => matchesAccountingDateFilter(a.created_at || a.due_date, dateFilter)), [aps, dateFilter])
+
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase()
-    return groupAp(aps, { by, asOf, receivedPoIds }).filter((g) =>
+    return groupAp(dated, { by, asOf, receivedPoIds }).filter((g) =>
       (!onlyOpen || g.remaining > 0.01) &&
       (!s || [g.label, g.vendor, g.project].some((x) => String(x).toLowerCase().includes(s)))
     )
-  }, [aps, by, asOf, onlyOpen, q, receivedPoIds])
+  }, [dated, by, asOf, onlyOpen, q, receivedPoIds])
   const totals = apTotals(rows)
   // what the totals leave out, for the rows the search matches (same filter as the table; paid-up POs have nothing to leave out)
   const awaiting = useMemo(() => {
     const s = q.trim().toLowerCase()
-    const g = groupAp(aps, { by: 'po', asOf, receivedPoIds }).filter((x) =>
+    const g = groupAp(dated, { by: 'po', asOf, receivedPoIds }).filter((x) =>
       x.awaiting && x.remaining > 0.01 && (!s || [x.label, x.vendor, x.project].some((v) => String(v).toLowerCase().includes(s))))
     return { count: g.length, remaining: g.reduce((sum, x) => sum + x.remaining, 0) }
-  }, [aps, asOf, q, receivedPoIds])
+  }, [dated, asOf, q, receivedPoIds])
 
   const exportReport = () =>
     exportToCSV(
@@ -62,33 +71,44 @@ export default function ApByPoPage() {
   const cols = by === 'po' ? 8 : 6
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">รายงานเจ้าหนี้ตาม PO / ผู้รับเหมา</h1>
-          <p className="text-sm text-slate-500">ยอดหนี้ จ่ายแล้ว คงค้าง และเกินกำหนด ณ วันที่ {asOf}</p>
-        </div>
-        <Button variant="secondary" icon={<Download className="h-4 w-4" />} onClick={exportReport} disabled={!rows.length}>ส่งออกรายงาน</Button>
+      <PageHeader
+        icon={ClipboardList}
+        title="เจ้าหนี้ตาม PO / ผู้รับเหมา"
+        subtitle={`ยอดหนี้ จ่ายแล้ว คงค้าง และเกินกำหนด ณ วันที่ ${asOf}`}
+        actions={<Button variant="secondary" icon={<Download className="h-4 w-4" />} onClick={exportReport} disabled={!rows.length}>ส่งออกรายงาน</Button>}
+      />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          ['ยอดหนี้', totals.total, 'text-slate-900 dark:text-slate-100'],
+          ['จ่ายแล้ว', totals.paid, 'text-emerald-600'],
+          ['คงค้าง', totals.remaining, 'text-slate-900 dark:text-slate-100'],
+          ['เกินกำหนด', totals.overdue, 'text-rose-600'],
+        ].map(([label, v, tone]) => (
+          <div key={label} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="text-xs text-slate-500">{label}</div>
+            <div className={`text-lg font-bold tabular-nums ${tone}`}>{baht(v)}</div>
+          </div>
+        ))}
       </div>
 
-      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-sm">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="flex gap-1">
           {VIEWS.map(([v, l]) => (
             <Button key={v} variant={by === v ? 'primary' : 'secondary'} onClick={() => setBy(v)}>{l}</Button>
           ))}
         </div>
-        <label>
-          <span className="erp-label">ค้นหา</span>
-          <input className="erp-field" value={q} onChange={(e) => setQ(e.target.value)} placeholder="เลขที่ PO / ผู้ขาย / หน้างาน" />
-        </label>
-        <label className="flex items-center gap-2 pb-2">
-          <input type="checkbox" checked={onlyOpen} onChange={(e) => setOnlyOpen(e.target.checked)} /> เฉพาะที่ยังค้างจ่าย
-        </label>
-        <div className="ml-auto text-right tabular-nums">
-          <div>ยอดหนี้ {baht(totals.total)} · จ่ายแล้ว {baht(totals.paid)}</div>
-          <div className="font-bold">คงค้าง {baht(totals.remaining)} <span className="text-rose-600">· เกินกำหนด {baht(totals.overdue)}</span></div>
-          {awaiting.count > 0 && <div className="text-xs text-amber-700">ไม่รวม {awaiting.count} PO ที่ยังไม่รับของ (คงเหลือ {baht(awaiting.remaining)})</div>}
+        <div className="relative min-w-[220px] flex-1 max-w-md">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input className="erp-field pl-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาเลขที่ PO / ผู้ขาย / หน้างาน" />
         </div>
+        <label className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
+          <input type="checkbox" checked={onlyOpen} onChange={(e) => setOnlyOpen(e.target.checked)} /> เฉพาะที่ยังคงค้าง
+        </label>
+        {awaiting.count > 0 && <div className="ml-auto text-xs text-amber-700">ไม่รวม {awaiting.count} PO ที่ยังไม่รับของ (คงเหลือ {baht(awaiting.remaining)})</div>}
       </div>
+
+      <AccountingDateFilter value={dateFilter} onChange={setDateFilter} dateLabel="วันที่เอกสาร" />
 
       <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
         <table className="w-full text-left text-sm">
@@ -97,7 +117,7 @@ export default function ApByPoPage() {
               <th className="py-3 px-4">{by === 'po' ? 'เลขที่ PO' : 'ผู้ขาย / ผู้รับเหมา'}</th>
               {by === 'po' && <th className="py-3 px-4">ผู้ขาย</th>}
               {by === 'po' && <th className="py-3 px-4">หน้างาน</th>}
-              <th className="py-3 px-4 text-right">รายการ</th>
+              <th className="py-3 px-4 text-right">จำนวนรายการ</th>
               <th className="py-3 px-4 text-right">ยอดหนี้</th>
               <th className="py-3 px-4 text-right">จ่ายแล้ว</th>
               <th className="py-3 px-4 text-right">คงค้าง</th>
@@ -108,7 +128,7 @@ export default function ApByPoPage() {
             {loading ? (
               <tr><td colSpan={cols} className="erp-empty">กำลังโหลดข้อมูล...</td></tr>
             ) : rows.length === 0 ? (
-              <tr><td colSpan={cols} className="erp-empty">ไม่มีเจ้าหนี้ในมุมมองนี้</td></tr>
+              <tr><td colSpan={cols} className="erp-empty">ไม่มีรายการเจ้าหนี้</td></tr>
             ) : (
               rows.map((g) => (
                 <tr key={g.key} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">

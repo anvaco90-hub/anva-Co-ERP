@@ -75,9 +75,9 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
       <Modal onClose={onClose} size="lg" className="flex max-h-[95vh] flex-col overflow-hidden">
           
           {/* Header */}
-          <div className="flex flex-wrap items-center justify-between border-b border-steel-200 bg-steel-900 px-6 py-4 text-white gap-3">
+          <div className="flex flex-wrap items-center justify-between border-b border-slate-200 bg-slate-900 px-6 py-4 text-white gap-3 dark:border-slate-700">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="rounded-xl bg-white/10 p-2.5 text-hivis">
+              <div className="rounded-xl bg-white/10 p-2.5 text-hivis dark:bg-slate-900">
                 {contact.entity_type === 'individual' ? <User className="h-6 w-6" /> : <Building2 className="h-6 w-6" />}
               </div>
               <div className="min-w-0">
@@ -101,8 +101,8 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
                     </span>
                   )}
                 </div>
-                <div className="text-sm text-steel-400 mt-0.5 flex items-center gap-2">
-                  <span>เลขผู้เสียภาษี: <b className="font-mono text-steel-200">{taxId}</b></span>
+                <div className="text-sm text-slate-400 mt-0.5 flex items-center gap-2 dark:text-slate-500">
+                  <span>เลขผู้เสียภาษี: <b className="font-mono text-slate-200">{taxId}</b></span>
                   <span>·</span>
                   <span>{branchText}</span>
                 </div>
@@ -133,7 +133,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg p-1 text-steel-400 hover:bg-white/10 hover:text-white transition cursor-pointer"
+                className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white transition cursor-pointer dark:text-slate-500"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -141,34 +141,34 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
           </div>
 
           {/* Quick Metrics Bar */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 border-b border-steel-200 bg-steel-50/70 p-3 text-sm gap-2">
-            <div className="px-3 border-r border-steel-200">
-              <div className="text-xs text-steel-500">ใบเสนอราคาที่ออก (QT)</div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 border-b border-slate-200 bg-slate-50/70 p-3 text-sm gap-2 dark:bg-slate-800/60 dark:border-slate-700">
+            <div className="px-3 border-r border-slate-200 dark:border-slate-700">
+              <div className="text-xs text-slate-500 dark:text-slate-400">ใบเสนอราคาที่ออก (QT)</div>
               <div className="font-bold text-sm text-sky-800">{quotations.length} ใบ</div>
             </div>
-            <div className="px-3 border-r border-steel-200">
-              <div className="text-xs text-steel-500">มูลค่าเสนอราคารวม</div>
+            <div className="px-3 border-r border-slate-200 dark:border-slate-700">
+              <div className="text-xs text-slate-500 dark:text-slate-400">มูลค่าเสนอราคารวม</div>
               <div className="font-bold text-sm text-sky-900">{baht(totalQuotationValue)} บ.</div>
             </div>
-            <div className="px-3 border-r border-steel-200">
-              <div className="text-xs text-steel-500">ใบสั่งซื้อที่สั่ง (PO)</div>
+            <div className="px-3 border-r border-slate-200 dark:border-slate-700">
+              <div className="text-xs text-slate-500 dark:text-slate-400">ใบสั่งซื้อที่สั่ง (PO)</div>
               <div className="font-bold text-sm text-emerald-800">{pos.length} ใบ</div>
             </div>
             <div className="px-3">
-              <div className="text-xs text-steel-500">มูลค่าสั่งซื้อรวม</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400">มูลค่าสั่งซื้อรวม</div>
               <div className="font-bold text-sm text-emerald-900">{baht(totalPoValue)} บ.</div>
             </div>
           </div>
 
           {/* Tab Navigation */}
-          <div className="border-b border-steel-200 px-6 pt-3 bg-white flex items-center gap-4 text-sm font-bold">
+          <div className="border-b border-slate-200 px-6 pt-3 bg-white flex items-center gap-4 text-sm font-bold dark:bg-slate-900 dark:border-slate-700">
             <button
               type="button"
               onClick={() => setActiveTab('overview')}
               className={`pb-2.5 transition border-b-2 cursor-pointer ${
                 activeTab === 'overview'
                   ? 'border-sky-700 text-sky-900'
-                  : 'border-transparent text-steel-500 hover:text-steel-800'
+                  : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400'
               }`}
             >
               ข้อมูลทั่วไป & ที่อยู่ติดต่อ
@@ -179,7 +179,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
               className={`pb-2.5 transition border-b-2 cursor-pointer flex items-center gap-1.5 ${
                 activeTab === 'quotations'
                   ? 'border-sky-700 text-sky-900'
-                  : 'border-transparent text-steel-500 hover:text-steel-800'
+                  : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400'
               }`}
             >
               <span>ประวัติใบเสนอราคา (Quotations)</span>
@@ -191,7 +191,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
               className={`pb-2.5 transition border-b-2 cursor-pointer flex items-center gap-1.5 ${
                 activeTab === 'pos'
                   ? 'border-sky-700 text-sky-900'
-                  : 'border-transparent text-steel-500 hover:text-steel-800'
+                  : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400'
               }`}
             >
               <span>ประวัติใบสั่งซื้อ (Purchase Orders)</span>
@@ -207,59 +207,59 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
                 {/* ที่อยู่และช่องทางติดต่อ */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {/* กล่องที่อยู่ */}
-                  <div className="rounded-xl border border-steel-200 p-4 space-y-3 bg-white">
-                    <div className="font-bold text-sm uppercase tracking-wider text-steel-700 flex items-center gap-1.5 border-b border-steel-100 pb-2">
+                  <div className="rounded-xl border border-slate-200 p-4 space-y-3 bg-white dark:bg-slate-900 dark:border-slate-700">
+                    <div className="font-bold text-sm uppercase tracking-wider text-slate-700 flex items-center gap-1.5 border-b border-slate-100 pb-2 dark:text-slate-300 dark:border-slate-700">
                       <MapPin className="h-4 w-4 text-rose-500" />
                       <span>ข้อมูลที่อยู่ (Address)</span>
                     </div>
 
                     <div>
-                      <div className="text-xs font-semibold text-steel-500">ที่อยู่จดทะเบียนตาม ภ.พ.20:</div>
-                      <div className="text-steel-800 mt-0.5 leading-relaxed font-medium">
+                      <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">ที่อยู่จดทะเบียนตาม ภ.พ.20:</div>
+                      <div className="text-slate-800 mt-0.5 leading-relaxed font-medium dark:text-slate-200">
                         {contact.registered_address || contact.address || '-'}
                       </div>
                     </div>
 
                     <div>
-                      <div className="text-xs font-semibold text-steel-500">ที่อยู่จัดส่งสินค้า / วางบิล:</div>
-                      <div className="text-steel-800 mt-0.5 leading-relaxed font-medium">
+                      <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">ที่อยู่จัดส่งสินค้า / วางบิล:</div>
+                      <div className="text-slate-800 mt-0.5 leading-relaxed font-medium dark:text-slate-200">
                         {contact.shipping_address || contact.registered_address || contact.address || '-'}
                       </div>
                     </div>
                   </div>
 
                   {/* กล่องบุคคลผู้ประสานงาน */}
-                  <div className="rounded-xl border border-steel-200 p-4 space-y-3 bg-white">
-                    <div className="font-bold text-sm uppercase tracking-wider text-steel-700 flex items-center gap-1.5 border-b border-steel-100 pb-2">
+                  <div className="rounded-xl border border-slate-200 p-4 space-y-3 bg-white dark:bg-slate-900 dark:border-slate-700">
+                    <div className="font-bold text-sm uppercase tracking-wider text-slate-700 flex items-center gap-1.5 border-b border-slate-100 pb-2 dark:text-slate-300 dark:border-slate-700">
                       <User className="h-4 w-4 text-sky-500" />
                       <span>บุคคลผู้ประสานงาน (Contact Person)</span>
                     </div>
 
                     <div className="space-y-2">
                       <div>
-                        <div className="text-xs font-semibold text-steel-500">ชื่อผู้ติดต่อหลัก:</div>
-                        <div className="text-steel-900 font-bold mt-0.5">
+                        <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">ชื่อผู้ติดต่อหลัก:</div>
+                        <div className="text-slate-900 font-bold mt-0.5 dark:text-slate-100">
                           {contact.contact_person_name || contact.contact_person || '-'}
                         </div>
                       </div>
 
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <div className="text-xs font-semibold text-steel-500">เบอร์มือถือ:</div>
-                          <div className="text-steel-800 font-medium">
+                          <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">เบอร์มือถือ:</div>
+                          <div className="text-slate-800 font-medium dark:text-slate-200">
                             {contact.contact_person_mobile || contact.phone || '-'}
                           </div>
                         </div>
                         <div>
-                          <div className="text-xs font-semibold text-steel-500">เบอร์สำนักงาน:</div>
-                          <div className="text-steel-800 font-medium">
+                          <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">เบอร์สำนักงาน:</div>
+                          <div className="text-slate-800 font-medium dark:text-slate-200">
                             {contact.office_phone || '-'}
                           </div>
                         </div>
                       </div>
 
                       <div>
-                        <div className="text-xs font-semibold text-steel-500">อีเมลส่งเอกสาร:</div>
+                        <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">อีเมลส่งเอกสาร:</div>
                         <div className="text-sky-700 font-medium">
                           {contact.contact_person_email || contact.email || '-'}
                         </div>
@@ -271,8 +271,8 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
                 {/* บัญชีธนาคาร & เงื่อนไขทางการเงิน */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {/* บัญชีธนาคาร */}
-                  <div className="rounded-xl border border-steel-200 p-4 space-y-3 bg-white">
-                    <div className="font-bold text-sm uppercase tracking-wider text-steel-700 flex items-center gap-1.5 border-b border-steel-100 pb-2">
+                  <div className="rounded-xl border border-slate-200 p-4 space-y-3 bg-white dark:bg-slate-900 dark:border-slate-700">
+                    <div className="font-bold text-sm uppercase tracking-wider text-slate-700 flex items-center gap-1.5 border-b border-slate-100 pb-2 dark:text-slate-300 dark:border-slate-700">
                       <CreditCard className="h-4 w-4 text-emerald-600" />
                       <span>บัญชีธนาคารสำหรับโอนจ่าย (Bank Details)</span>
                     </div>
@@ -288,29 +288,29 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
                         </div>
                       </div>
                     ) : (
-                      <div className="text-sm text-steel-400 py-3 text-center">
+                      <div className="text-sm text-slate-400 py-3 text-center dark:text-slate-500">
                         ยังไม่มีข้อมูลบัญชีธนาคาร
                       </div>
                     )}
                   </div>
 
                   {/* เงื่อนไขทางการเงิน */}
-                  <div className="rounded-xl border border-steel-200 p-4 space-y-3 bg-white">
-                    <div className="font-bold text-sm uppercase tracking-wider text-steel-700 flex items-center gap-1.5 border-b border-steel-100 pb-2">
+                  <div className="rounded-xl border border-slate-200 p-4 space-y-3 bg-white dark:bg-slate-900 dark:border-slate-700">
+                    <div className="font-bold text-sm uppercase tracking-wider text-slate-700 flex items-center gap-1.5 border-b border-slate-100 pb-2 dark:text-slate-300 dark:border-slate-700">
                       <Clock className="h-4 w-4 text-amber-500" />
                       <span>เงื่อนไขทางการเงิน & บันทึกภายใน</span>
                     </div>
 
                     <div>
-                      <div className="text-xs font-semibold text-steel-500">เครดิตเทอมการค้า:</div>
-                      <div className="text-steel-900 font-bold mt-0.5">
+                      <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">เครดิตเทอมการค้า:</div>
+                      <div className="text-slate-900 font-bold mt-0.5 dark:text-slate-100">
                         {contact.credit_days ? `${contact.credit_days} วัน` : 'เงินสด / ชำระทันที'}
                       </div>
                     </div>
 
                     <div>
-                      <div className="text-xs font-semibold text-steel-500">บันทึกข้อความภายใน:</div>
-                      <div className="text-steel-700 italic mt-0.5">
+                      <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">บันทึกข้อความภายใน:</div>
+                      <div className="text-slate-700 italic mt-0.5 dark:text-slate-300">
                         {contact.notes || '-'}
                       </div>
                     </div>
@@ -324,7 +324,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
             {activeTab === 'quotations' && (
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <h4 className="font-bold text-sm uppercase text-steel-700">
+                  <h4 className="font-bold text-sm uppercase text-slate-700 dark:text-slate-300">
                     รายการใบเสนอราคาที่เคยทำไว้กับลูกค้ารายนี้ ({quotations.length} รายการ)
                   </h4>
                   <Link
@@ -336,13 +336,13 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
                 </div>
 
                 {quotations.length === 0 ? (
-                  <div className="py-12 text-center text-sm text-steel-400 border border-dashed rounded-xl">
-                    <FileText className="mx-auto h-8 w-8 text-steel-300 mb-2" />
+                  <div className="py-12 text-center text-sm text-slate-400 border border-dashed rounded-xl dark:text-slate-500">
+                    <FileText className="mx-auto h-8 w-8 text-slate-300 mb-2" />
                     <p>ยังไม่มีประวัติใบเสนอราคากับคู่ค้ารายนี้</p>
                   </div>
                 ) : (
-                  <div className="overflow-x-auto rounded-xl border border-steel-200">
-                    <table className="w-full text-left text-sm divide-y divide-steel-200">
+                  <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
+                    <table className="w-full text-left text-sm divide-y divide-slate-200 dark:divide-slate-800">
                       <thead className="erp-thead">
                         <tr>
                           <th className="py-2.5 px-3">เลขที่ใบเสนอราคา</th>
@@ -353,7 +353,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
                           <th className="py-2.5 px-3 text-right">ลิงก์</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-steel-100 bg-white">
+                      <tbody className="divide-y divide-slate-100 bg-white dark:bg-slate-900 dark:divide-slate-800">
                         {quotations.map((q) => {
                           const approval = getCustomerApprovalDisplay(q)
                           return (
@@ -368,9 +368,9 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
                                 </div>
                               )}
                             </td>
-                            <td className="py-2.5 px-3 text-steel-600">{formatThaiDate(q.issue_date)}</td>
-                            <td className="py-2.5 px-3 text-steel-600">{q.valid_until ? formatThaiDate(q.valid_until) : '-'}</td>
-                            <td className="py-2.5 px-3 text-right font-bold text-steel-900">
+                            <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">{formatThaiDate(q.issue_date)}</td>
+                            <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">{q.valid_until ? formatThaiDate(q.valid_until) : '-'}</td>
+                            <td className="py-2.5 px-3 text-right font-bold text-slate-900 dark:text-slate-100">
                               {baht(q.grand_total || q.total_amount)}
                             </td>
                             <td className="py-2.5 px-3 text-center">
@@ -379,7 +379,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
                                   ? 'bg-emerald-100 text-emerald-800'
                                   : q.status === 'sent'
                                   ? 'bg-sky-100 text-sky-800'
-                                  : 'bg-steel-100 text-steel-700'
+                                  : 'bg-slate-100 text-slate-700 dark:text-slate-300 dark:bg-slate-800'
                               }`}>
                                 {q.status === 'approved' ? 'อนุมัติแล้ว' : q.status === 'sent' ? 'ส่งให้ลูกค้าแล้ว' : 'ฉบับร่าง'}
                               </span>
@@ -407,7 +407,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
             {activeTab === 'pos' && (
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <h4 className="font-bold text-sm uppercase text-steel-700">
+                  <h4 className="font-bold text-sm uppercase text-slate-700 dark:text-slate-300">
                     รายการใบสั่งซื้อที่เคยสั่งกับร้านค้ารายนี้ ({pos.length} รายการ)
                   </h4>
                   <Link
@@ -419,13 +419,13 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
                 </div>
 
                 {pos.length === 0 ? (
-                  <div className="py-12 text-center text-sm text-steel-400 border border-dashed rounded-xl">
-                    <Package className="mx-auto h-8 w-8 text-steel-300 mb-2" />
+                  <div className="py-12 text-center text-sm text-slate-400 border border-dashed rounded-xl dark:text-slate-500">
+                    <Package className="mx-auto h-8 w-8 text-slate-300 mb-2" />
                     <p>ยังไม่มีประวัติใบสั่งซื้อกับคู่ค้ารายนี้</p>
                   </div>
                 ) : (
-                  <div className="overflow-x-auto rounded-xl border border-steel-200">
-                    <table className="w-full text-left text-sm divide-y divide-steel-200">
+                  <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
+                    <table className="w-full text-left text-sm divide-y divide-slate-200 dark:divide-slate-800">
                       <thead className="erp-thead">
                         <tr>
                           <th className="py-2.5 px-3">เลขที่ PO</th>
@@ -436,7 +436,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
                           <th className="py-2.5 px-3 text-right">ลิงก์</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-steel-100 bg-white">
+                      <tbody className="divide-y divide-slate-100 bg-white dark:bg-slate-900 dark:divide-slate-800">
                         {pos.map((p) => (
                           <tr key={p.id} className="hover:bg-slate-50">
                             <td className="py-2.5 px-3 font-bold text-emerald-700 font-mono">
@@ -444,9 +444,9 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
                                 {p.po_no}
                               </Link>
                             </td>
-                            <td className="py-2.5 px-3 text-steel-600">{formatThaiDate(p.order_date)}</td>
-                            <td className="py-2.5 px-3 text-steel-600">{p.expected_delivery_date ? formatThaiDate(p.expected_delivery_date) : '-'}</td>
-                            <td className="py-2.5 px-3 text-right font-bold text-steel-900">
+                            <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">{formatThaiDate(p.order_date)}</td>
+                            <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">{p.expected_delivery_date ? formatThaiDate(p.expected_delivery_date) : '-'}</td>
+                            <td className="py-2.5 px-3 text-right font-bold text-slate-900 dark:text-slate-100">
                               {baht(p.total_amount)}
                             </td>
                             <td className="py-2.5 px-3 text-center">
@@ -480,8 +480,8 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
           </div>
 
           {/* Footer */}
-          <div className="flex items-center justify-between border-t border-steel-200 bg-steel-50 px-6 py-3 text-sm">
-            <span className="text-steel-500">
+          <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-6 py-3 text-sm dark:bg-slate-800/60 dark:border-slate-700">
+            <span className="text-slate-500 dark:text-slate-400">
               สถานะ: <b className={contact.is_active !== false ? 'text-emerald-700' : 'text-rose-700'}>
                 {contact.is_active !== false ? 'ใช้งานอยู่ (Active)' : 'ระงับ/ปิดการใช้งาน'}
               </b>
@@ -489,7 +489,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-steel-300 bg-white px-4 py-1.5 text-sm font-semibold text-steel-700 hover:bg-steel-100 transition cursor-pointer"
+              className="rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 transition cursor-pointer dark:text-slate-300 dark:bg-slate-900 dark:border-slate-700"
             >
               ปิดหน้าต่าง
             </button>

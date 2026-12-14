@@ -8,13 +8,16 @@ import SearchableSelect from '../../components/SearchableSelect'
 import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
 import Modal from '../../components/common/Modal'
+import PageHeader from '../../components/common/PageHeader'
+import Button from '../../components/common/Button'
+import StatusBadge from '../../components/common/StatusBadge'
 
 export const ACCOUNT_CATEGORIES = [
-  { id: 'Asset', name: '1. สินทรัพย์ (Assets)', codePrefix: '1', badgeCls: 'bg-sky-100 text-sky-800 border-sky-300' },
-  { id: 'Liability', name: '2. หนี้สิน (Liabilities)', codePrefix: '2', badgeCls: 'bg-rose-100 text-rose-800 border-rose-300' },
-  { id: 'Equity', name: '3. ส่วนของเจ้าของ / ทุน (Equity)', codePrefix: '3', badgeCls: 'bg-purple-100 text-purple-800 border-purple-300' },
-  { id: 'Revenue', name: '4. รายได้ (Revenue)', codePrefix: '4', badgeCls: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
-  { id: 'Expense', name: '5. ค่าใช้จ่ายและต้นทุน (Expenses)', codePrefix: '5', badgeCls: 'bg-amber-100 text-amber-800 border-amber-300' },
+  { id: 'Asset', name: '1. สินทรัพย์', codePrefix: '1', badgeCls: 'bg-sky-100 text-sky-800 border-sky-300' },
+  { id: 'Liability', name: '2. หนี้สิน', codePrefix: '2', badgeCls: 'bg-rose-100 text-rose-800 border-rose-300' },
+  { id: 'Equity', name: '3. ส่วนของเจ้าของ', codePrefix: '3', badgeCls: 'bg-purple-100 text-purple-800 border-purple-300' },
+  { id: 'Revenue', name: '4. รายได้', codePrefix: '4', badgeCls: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
+  { id: 'Expense', name: '5. ค่าใช้จ่ายและต้นทุน', codePrefix: '5', badgeCls: 'bg-amber-100 text-amber-800 border-amber-300' },
 ]
 
 export default function ChartOfAccountsPage() {
@@ -88,41 +91,30 @@ export default function ChartOfAccountsPage() {
   }, [filteredAccounts])
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-steel-200 shadow-sm">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-100 text-sky-700">
-              <BookOpen className="h-4 w-4" />
-            </span>
-            <h1 className="text-xl font-bold text-ink">
-              ผังบัญชี (Chart of Accounts Management)
-            </h1>
-          </div>
-          <p className="text-sm text-steel-500 mt-1">
-            จัดโครงสร้างบัญชี 5 หมวดมาตรฐานธุรกิจก่อสร้างและพัฒนาอสังหาริมทรัพย์ไทย เพื่อรองรับงบการเงิน
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => requireWrite(profile?.role, 'accounting') && setShowOpeningModal(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-amber-500 text-slate-950 rounded-lg text-sm font-semibold hover:bg-amber-600 shadow transition cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            <span>ตั้งยอดยกมาต้นงวด</span>
-          </button>
-          <button
-            onClick={() => requireWrite(profile?.role, 'accounting') && setModalAccount({})}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-[var(--primary)] text-white rounded-lg text-sm font-semibold hover:bg-[var(--primary-hover)] shadow transition cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            เพิ่มผังบัญชีใหม่ (New Account)
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        icon={BookOpen}
+        title="ผังบัญชี"
+        subtitle="จัดโครงสร้างบัญชี 5 หมวดมาตรฐาน เพื่อใช้ลงบัญชีและออกงบการเงิน"
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              icon={<Plus className="h-4 w-4" />}
+              onClick={() => requireWrite(profile?.role, 'accounting') && setShowOpeningModal(true)}
+            >
+              ตั้งยอดยกมาต้นงวด
+            </Button>
+            <Button
+              icon={<Plus className="h-4 w-4" />}
+              onClick={() => requireWrite(profile?.role, 'accounting') && setModalAccount({})}
+            >
+              เพิ่มบัญชี
+            </Button>
+          </>
+        }
+      />
 
       {toastMsg.text && (
         <div
@@ -144,11 +136,11 @@ export default function ChartOfAccountsPage() {
             <div
               key={cat.id}
               onClick={() => toggleCategory(cat.id)}
-              className="p-3 bg-white rounded-xl border border-steel-200 hover:border-sky-300 transition cursor-pointer shadow-sm"
+              className="cursor-pointer rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition hover:border-sky-300 dark:border-slate-800 dark:bg-slate-900"
             >
-              <div className="text-xs text-steel-500 font-medium truncate">{cat.name}</div>
+              <div className="text-xs text-slate-500 font-medium truncate dark:text-slate-400">{cat.name}</div>
               <div className="flex items-center justify-between mt-1">
-                <span className="text-base font-bold text-ink font-mono">{count} บัญชี</span>
+                <span className="text-base font-bold text-slate-900 font-mono dark:text-slate-100">{count} บัญชี</span>
                 <span className={`text-xs font-bold px-1.5 py-0.5 rounded border ${cat.badgeCls}`}>
                   หมวด {cat.codePrefix}
                 </span>
@@ -159,32 +151,34 @@ export default function ChartOfAccountsPage() {
       </div>
 
       {/* Search Toolbar */}
-      <div className="flex items-center justify-between gap-3 bg-white p-3 rounded-xl border border-steel-200 shadow-sm">
-        <div className="relative min-w-[280px]">
-          <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-steel-400" />
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="relative min-w-[220px] flex-1 max-w-md">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
           <input
             type="text"
-            placeholder="ค้นหารหัสบัญชี เช่น 1110, ชื่อภาษาไทย หรือ English..."
+            placeholder="ค้นหารหัสหรือชื่อบัญชี..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-8 pr-3 py-1.5 text-sm border border-steel-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-500"
+            className="erp-field pl-9"
           />
         </div>
 
-        <button
+        <Button
+          variant="ghost"
+          className="ml-auto"
           onClick={loadData}
           disabled={loading}
-          className="p-1.5 text-steel-500 hover:text-sky-700 rounded-lg border border-steel-200 hover:bg-steel-50 transition"
-          title="รีเฟรชข้อมูล"
+          tooltip="รีเฟรชข้อมูล"
+          icon={<RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />}
         >
-          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-        </button>
+          รีเฟรช
+        </Button>
       </div>
 
       {/* Grouped Accordions by Category */}
       <div className="space-y-4">
         {loading ? (
-          <div className="p-12 text-center text-steel-400 bg-white rounded-xl border border-steel-200">
+          <div className="erp-empty rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
             กำลังโหลดผังบัญชี...
           </div>
         ) : (
@@ -195,26 +189,26 @@ export default function ChartOfAccountsPage() {
             return (
               <div
                 key={cat.id}
-                className="rounded-xl border border-steel-200 bg-white shadow-sm overflow-hidden transition"
+                className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition dark:border-slate-800 dark:bg-slate-900"
               >
                 {/* Category Accordion Header */}
                 <div
                   onClick={() => toggleCategory(cat.id)}
-                  className="p-3.5 bg-steel-50/80 hover:bg-steel-100/60 border-b border-steel-200 flex items-center justify-between cursor-pointer select-none transition"
+                  className="p-3.5 bg-slate-50/80 hover:bg-slate-100/60 border-b border-slate-200 flex items-center justify-between cursor-pointer select-none transition dark:bg-slate-800/60 dark:border-slate-700"
                 >
                   <div className="flex items-center gap-2">
                     {isCollapsed ? (
-                      <ChevronRight className="h-4 w-4 text-steel-500" />
+                      <ChevronRight className="h-4 w-4 text-slate-500 dark:text-slate-400" />
                     ) : (
-                      <ChevronDown className="h-4 w-4 text-steel-500" />
+                      <ChevronDown className="h-4 w-4 text-slate-500 dark:text-slate-400" />
                     )}
-                    <span className="font-bold text-ink text-sm sm:text-sm">{cat.name}</span>
+                    <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{cat.name}</span>
                     <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${cat.badgeCls}`}>
                       {list.length} บัญชี
                     </span>
                   </div>
 
-                  <span className="text-xs text-steel-500">
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
                     {isCollapsed ? 'คลิกเพื่อขยาย' : 'คลิกเพื่อย่อ'}
                   </span>
                 </div>
@@ -222,21 +216,21 @@ export default function ChartOfAccountsPage() {
                 {/* Account Rows Table */}
                 {!isCollapsed && (
                   <div className="overflow-x-auto">
-                    <table className="table-auto w-full text-left text-sm text-steel-600">
+                    <table className="table-auto w-full text-left text-sm text-slate-600 dark:text-slate-400">
                       <thead className="erp-thead">
                         <tr>
                           <th className="w-28 px-4 py-2.5 whitespace-nowrap">รหัสบัญชี</th>
-                          <th className="px-4 py-2.5 min-w-[180px]">ชื่อบัญชีภาษาไทย</th>
-                          <th className="px-4 py-2.5 min-w-[180px]">ชื่อภาษาอังกฤษ (English)</th>
-                          <th className="px-4 py-2.5 text-center whitespace-nowrap">ประเภทระบบ</th>
+                          <th className="px-4 py-2.5 min-w-[180px]">ชื่อบัญชี</th>
+                          <th className="px-4 py-2.5 min-w-[180px]">ชื่อภาษาอังกฤษ</th>
+                          <th className="px-4 py-2.5 text-center whitespace-nowrap">ประเภท</th>
                           <th className="px-4 py-2.5 text-center whitespace-nowrap">สถานะ</th>
                           <th className="px-4 py-2.5 text-center whitespace-nowrap">จัดการ</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-steel-100">
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                         {list.length === 0 ? (
                           <tr>
-                            <td colSpan="6" className="text-center py-6 text-steel-400">
+                            <td colSpan="6" className="erp-empty">
                               ไม่พบรายการบัญชีในหมวดนี้
                             </td>
                           </tr>
@@ -245,37 +239,29 @@ export default function ChartOfAccountsPage() {
                               <tr
                                 key={acc.id}
                                 onClick={() => setSelectedAccount(acc)}
-                                className="hover:bg-sky-50/50 transition cursor-pointer"
+                                className="cursor-pointer transition hover:bg-slate-50 dark:hover:bg-slate-800/50"
                                 title="คลิกเพื่อดูรายละเอียดบัญชี"
                               >
                                 <td className="px-4 py-2.5 font-mono font-bold text-sky-800 whitespace-nowrap">
                                   {acc.account_code}
                                 </td>
-                                <td className="px-4 py-2.5 font-semibold text-ink min-w-[180px]">
+                                <td className="px-4 py-2.5 font-semibold text-slate-900 min-w-[180px] dark:text-slate-100">
                                   {acc.account_name_th}
                                 </td>
-                                <td className="px-4 py-2.5 font-mono text-steel-500 text-xs min-w-[180px]">
+                                <td className="px-4 py-2.5 font-mono text-slate-500 text-xs min-w-[180px] dark:text-slate-400">
                                   {acc.account_name_en || '-'}
                                 </td>
                                 <td className="px-4 py-2.5 text-center whitespace-nowrap">
                                   {acc.is_system_default ? (
-                                    <span className="inline-flex items-center gap-1 text-xs font-bold bg-steel-100 text-steel-700 px-2.5 py-0.5 rounded-md">
-                                      <Lock className="h-3 w-3 text-steel-500" /> ค่าเริ่มต้นระบบ
+                                    <span className="inline-flex items-center gap-1 text-xs font-bold bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-md dark:text-slate-300 dark:bg-slate-800">
+                                      <Lock className="h-3 w-3 text-slate-500 dark:text-slate-400" /> ค่าเริ่มต้นระบบ
                                     </span>
                                   ) : (
                                     <span className="text-xs text-sky-700 font-medium">บัญชีทั่วไป</span>
                                   )}
                                 </td>
                                 <td className="px-4 py-2.5 text-center whitespace-nowrap">
-                                  {acc.is_active ? (
-                                    <span className="bg-emerald-100 text-emerald-800 text-xs px-2.5 py-0.5 rounded-md font-bold">
-                                      ใช้งานปกติ
-                                    </span>
-                                  ) : (
-                                    <span className="bg-steel-100 text-steel-500 text-xs px-2.5 py-0.5 rounded-md font-medium">
-                                      ปิดการใช้งาน
-                                    </span>
-                                  )}
+                                  <StatusBadge group={acc.is_active ? 'success' : 'draft'} label={acc.is_active ? 'ใช้งาน' : 'ปิดใช้งาน'} />
                                 </td>
                                 <td className="px-4 py-2.5 text-center whitespace-nowrap">
                                   <button
@@ -305,31 +291,31 @@ export default function ChartOfAccountsPage() {
       {/* Account Detail Modal */}
       {selectedAccount && (
         <Modal onClose={() => setSelectedAccount(null)} size="sm" dismissOnBackdrop className="overflow-hidden">
-            <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3.5">
-              <h3 className="text-sm font-bold text-slate-900">
+            <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3.5 dark:bg-slate-800/60 dark:border-slate-700">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                 รายละเอียดผังบัญชี: {selectedAccount.account_code}
               </h3>
               <button
                 type="button"
                 onClick={() => setSelectedAccount(null)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 cursor-pointer"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 cursor-pointer dark:text-slate-500"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <div className="p-5 space-y-3 text-sm">
-              <div><span className="text-slate-400 block">รหัสบัญชี</span><span className="font-mono font-bold text-sky-800 text-sm">{selectedAccount.account_code}</span></div>
-              <div><span className="text-slate-400 block">ชื่อบัญชี (ภาษาไทย)</span><span className="font-semibold text-slate-900">{selectedAccount.account_name_th}</span></div>
-              <div><span className="text-slate-400 block">ชื่อบัญชี (English)</span><span className="font-mono text-slate-700">{selectedAccount.account_name_en || '-'}</span></div>
+              <div><span className="text-slate-400 block dark:text-slate-500">รหัสบัญชี</span><span className="font-mono font-bold text-sky-800 text-sm">{selectedAccount.account_code}</span></div>
+              <div><span className="text-slate-400 block dark:text-slate-500">ชื่อบัญชี</span><span className="font-semibold text-slate-900 dark:text-slate-100">{selectedAccount.account_name_th}</span></div>
+              <div><span className="text-slate-400 block dark:text-slate-500">ชื่อภาษาอังกฤษ</span><span className="font-mono text-slate-700 dark:text-slate-300">{selectedAccount.account_name_en || '-'}</span></div>
               <div className="grid grid-cols-2 gap-3 pt-1">
-                <div><span className="text-slate-400 block">หมวดบัญชี</span><span className="font-semibold text-slate-800">{selectedAccount.account_category || '-'}</span></div>
-                <div><span className="text-slate-400 block">สถานะ</span><span className="font-semibold text-slate-800">{selectedAccount.is_active ? 'ใช้งานปกติ' : 'ปิดการใช้งาน'}</span></div>
+                <div><span className="text-slate-400 block dark:text-slate-500">หมวดบัญชี</span><span className="font-semibold text-slate-800 dark:text-slate-200">{selectedAccount.account_category || '-'}</span></div>
+                <div><span className="text-slate-400 block dark:text-slate-500">สถานะ</span><span className="font-semibold text-slate-800 dark:text-slate-200">{selectedAccount.is_active ? 'ใช้งาน' : 'ปิดใช้งาน'}</span></div>
               </div>
               {selectedAccount.description && (
-                <div><span className="text-slate-400 block">หมายเหตุ</span><span className="text-slate-700">{selectedAccount.description}</span></div>
+                <div><span className="text-slate-400 block dark:text-slate-500">หมายเหตุ</span><span className="text-slate-700 dark:text-slate-300">{selectedAccount.description}</span></div>
               )}
             </div>
-            <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3">
+            <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 dark:bg-slate-800/60 dark:border-slate-700">
               <button
                 type="button"
                 onClick={() => {
@@ -344,7 +330,7 @@ export default function ChartOfAccountsPage() {
               <button
                 type="button"
                 onClick={() => setSelectedAccount(null)}
-                className="rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                className="rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer dark:text-slate-300 dark:bg-slate-900 dark:border-slate-700"
               >
                 ปิดหน้าต่าง
               </button>
@@ -464,13 +450,13 @@ function CoaOpeningBalanceModal({ accounts, onClose, onSuccess }) {
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
           <div>
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-              ตั้งยอดยกมาต้นงวด (Opening Balance)
+              ตั้งยอดยกมาต้นงวด
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               บันทึกยอดเงินสด ธนาคาร หรือบัญชีทุนยกมาจากงวดก่อนลงสมุดรายวันอัตโนมัติ
             </p>
           </div>
-          <button type="button" onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer">
+          <button type="button" onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer dark:text-slate-500">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -480,17 +466,17 @@ function CoaOpeningBalanceModal({ accounts, onClose, onSuccess }) {
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">วันที่ยกยอด *</label>
+              <label className="erp-label">วันที่ยกยอด *</label>
               <input
                 type="date"
                 required
                 value={entryDate}
                 onChange={(e) => setEntryDate(e.target.value)}
-                className="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-900"
+                className="erp-field"
               />
             </div>
             <div>
-              <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">จำนวนเงินยกมา (บาท) *</label>
+              <label className="erp-label">จำนวนเงินยกมา (บาท) *</label>
               <input
                 type="number"
                 step="0.01"
@@ -499,13 +485,13 @@ function CoaOpeningBalanceModal({ accounts, onClose, onSuccess }) {
                 placeholder="0.00"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                className="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-900 font-bold"
+                className="erp-field"
               />
             </div>
           </div>
 
           <div>
-            <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+            <label className="erp-label">
               บัญชีฝั่งเดบิต (Dr.) — เช่น เงินสด / ธนาคาร / สินทรัพย์ *
             </label>
             <SearchableSelect
@@ -516,7 +502,7 @@ function CoaOpeningBalanceModal({ accounts, onClose, onSuccess }) {
           </div>
 
           <div>
-            <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+            <label className="erp-label">
               บัญชีฝั่งเครดิต (Cr.) — เช่น ทุนจดทะเบียน / กำไรสะสม *
             </label>
             <SearchableSelect
@@ -527,18 +513,18 @@ function CoaOpeningBalanceModal({ accounts, onClose, onSuccess }) {
           </div>
 
           <div>
-            <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">คำอธิบายรายการ</label>
+            <label className="erp-label">คำอธิบายรายการ</label>
             <input
               type="text"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-900"
+              className="erp-field"
             />
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-          <button type="button" onClick={onClose} className="px-3.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 cursor-pointer">
+        <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-700">
+          <button type="button" onClick={onClose} className="px-3.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 cursor-pointer dark:text-slate-400 dark:border-slate-700">
             ยกเลิก
           </button>
           <button
@@ -609,21 +595,21 @@ export function AccountFormModal({ account, onClose, onSuccess }) {
 
   return (
     <Modal size="sm" className="p-6 zoom-in">
-        <div className="flex items-center justify-between border-b border-steel-200 pb-3">
+        <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-700">
           <div className="flex items-center gap-2">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-100 text-sky-800 font-bold">
               <BookOpen className="h-5 w-5" />
             </span>
             <div>
-              <h3 className="font-bold text-ink text-base">
-                {isEdit ? 'แก้ไขผังบัญชี (Edit Account)' : 'เพิ่มผังบัญชีใหม่ (New Account)'}
+              <h3 className="font-bold text-slate-900 text-base dark:text-slate-100">
+                {isEdit ? 'แก้ไขบัญชี' : 'เพิ่มบัญชี'}
               </h3>
-              <p className="text-sm text-steel-500">
+              <p className="text-sm text-slate-500 dark:text-slate-400">
                 {isEdit ? `รหัสบัญชี: ${account.account_code}` : 'กำหนดรหัสและชื่อบัญชีตามหมวดมาตรฐาน'}
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="text-steel-400 hover:text-steel-600 text-sm"></button>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 text-sm dark:text-slate-500"></button>
         </div>
 
         {error && (
@@ -634,11 +620,11 @@ export function AccountFormModal({ account, onClose, onSuccess }) {
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-3.5 text-sm">
           <div>
-            <label className="font-bold text-steel-700 block mb-1">หมวดหมู่บัญชี (Category) *</label>
+            <label className="erp-label">หมวดบัญชี *</label>
             <select
               value={accountCategory}
               onChange={(e) => setAccountCategory(e.target.value)}
-              className="w-full px-3 py-2 border border-steel-300 rounded-lg text-ink focus:ring-1 focus:ring-sky-500 bg-white font-semibold"
+              className="erp-field"
             >
               {ACCOUNT_CATEGORIES.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -649,57 +635,57 @@ export function AccountFormModal({ account, onClose, onSuccess }) {
           </div>
 
           <div>
-            <label className="font-bold text-steel-700 block mb-1">รหัสบัญชี (Account Code) *</label>
+            <label className="erp-label">รหัสบัญชี *</label>
             <input
               type="text"
               required
               placeholder="เช่น 5140-02"
               value={accountCode}
               onChange={(e) => setAccountCode(e.target.value)}
-              className="w-full px-3 py-2 border border-steel-300 rounded-lg font-mono font-bold text-ink focus:ring-1 focus:ring-sky-500"
+              className="erp-field"
             />
           </div>
 
           <div>
-            <label className="font-bold text-steel-700 block mb-1">ชื่อบัญชีภาษาไทย *</label>
+            <label className="erp-label">ชื่อบัญชีภาษาไทย *</label>
             <input
               type="text"
               required
               placeholder="เช่น ต้นทุนค่าเช่าเครื่องกำเนิดไฟฟ้าโครงการ"
               value={accountNameTh}
               onChange={(e) => setAccountNameTh(e.target.value)}
-              className="w-full px-3 py-2 border border-steel-300 rounded-lg text-ink focus:ring-1 focus:ring-sky-500"
+              className="erp-field"
             />
           </div>
 
           <div>
-            <label className="font-bold text-steel-700 block mb-1">ชื่อบัญชีภาษาอังกฤษ (English Name)</label>
+            <label className="erp-label">ชื่อภาษาอังกฤษ</label>
             <input
               type="text"
               placeholder="e.g. Generator Rental Cost"
               value={accountNameEn}
               onChange={(e) => setAccountNameEn(e.target.value)}
-              className="w-full px-3 py-2 border border-steel-300 rounded-lg text-ink focus:ring-1 focus:ring-sky-500"
+              className="erp-field"
             />
           </div>
 
           <div className="pt-2">
-            <label className="flex items-center gap-2 cursor-pointer font-bold text-steel-700">
+            <label className="flex items-center gap-2 cursor-pointer font-bold text-slate-700 dark:text-slate-300">
               <input
                 type="checkbox"
                 checked={isActive}
                 onChange={(e) => setIsActive(e.target.checked)}
-                className="h-4 w-4 rounded border-steel-300 text-sky-600 focus:ring-sky-500"
+                className="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 dark:border-slate-700"
               />
-              <span>เปิดใช้งานบัญชีนี้ (Active Account)</span>
+              <span>เปิดใช้งานบัญชีนี้</span>
             </label>
           </div>
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-steel-200">
+          <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-700">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 border border-steel-300 text-steel-600 rounded-lg hover:bg-steel-50 font-medium"
+              className="px-4 py-2 border border-slate-300 text-slate-600 rounded-lg hover:bg-slate-50 font-medium dark:text-slate-400 dark:border-slate-700"
             >
               ยกเลิก
             </button>
@@ -708,7 +694,7 @@ export function AccountFormModal({ account, onClose, onSuccess }) {
               disabled={saving}
               className="px-5 py-2 bg-[var(--primary)] text-white rounded-lg hover:bg-[var(--primary-hover)] font-semibold shadow flex items-center gap-1.5 disabled:opacity-50"
             >
-              {saving ? 'กำลังบันทึก...' : ' บันทึกผังบัญชี'}
+              {saving ? 'กำลังบันทึก...' : 'บันทึก'}
             </button>
           </div>
         </form>

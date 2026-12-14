@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Download, Lock, Undo2 } from 'lucide-react'
+import { Link, useOutletContext } from 'react-router-dom'
+import { Calendar, Download, FileCheck2, Lock, Search, Undo2 } from 'lucide-react'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { toast } from '../../lib/toast'
 import { confirmDialog } from '../../lib/confirmDialog'
@@ -11,6 +11,9 @@ import { requireWrite, errorMessage } from '../../lib/permissions'
 import { useAuth } from '../../context/AuthContext'
 import { filterPoFiling, filingTotals, poBeforeVat } from '../../lib/poTaxFiling'
 import Button from '../../components/common/Button'
+import PageHeader from '../../components/common/PageHeader'
+import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
+import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
 
 const inputCls = 'erp-field'
 const VIEWS = [['unfiled', 'ยังไม่ยื่น'], ['filed', 'ยื่นแล้ว'], ['all', 'ทั้งหมด']]
@@ -24,6 +27,11 @@ export default function PoTaxFilingPage() {
   const [month, setMonth] = useState(() => localToday().slice(0, 7))
   const [selected, setSelected] = useState([])
   const [busy, setBusy] = useState(false)
+  const [q, setQ] = useState('')
+  const outletCtx = useOutletContext() || {}
+  const [localDateFilter, setLocalDateFilter] = useState(createDefaultAccountingDateFilter)
+  const dateFilter = outletCtx.dateFilter || localDateFilter
+  const setDateFilter = outletCtx.setDateFilter || setLocalDateFilter
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -41,8 +49,16 @@ export default function PoTaxFilingPage() {
 
   // 'filed' narrows to the chosen month = the filing report for that month
   const list = useMemo(() => filterPoFiling(pos, { view, month: view === 'filed' ? month : '' }), [pos, view, month])
-  const totals = filingTotals(list)
-  const allChecked = list.length > 0 && list.every((p) => selected.includes(p.id))
+  const shown = useMemo(() => {
+    const t = q.trim().toLowerCase()
+    return list.filter((p) =>
+      (!t || [p.po_no, vendorOf(p), p.vendor_tax_invoice_no, p.projects?.project_code, p.projects?.project_name].some((v) => String(v || '').toLowerCase().includes(t)))
+      && matchesAccountingDateFilter(p.tax_invoice_date || p.order_date, dateFilter))
+  }, [list, q, dateFilter])
+  const totals = filingTotals(shown)
+  // only rows still visible can be filed, so a search never files hidden POs
+  const picked = selected.filter((id) => shown.some((p) => p.id === id))
+  const allChecked = shown.length > 0 && shown.every((p) => selected.includes(p.id))
 
   const setFiling = async (ids, m) => {
     if (!requireWrite(profile?.role, 'accounting') || !ids.length) return
@@ -65,31 +81,30 @@ export default function PoTaxFilingPage() {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">ยื่นภาษีซื้อจากใบ PO</h1>
-          <p className="text-sm text-slate-500">เลือกใบ PO ที่มี VAT เพื่อยื่นภาษีในเดือนที่ต้องการ ยกเลิกได้ภายหลัง</p>
-        </div>
-        <Button variant="secondary" icon={<Download className="h-4 w-4" />} onClick={exportReport} disabled={!list.length}>ส่งออกรายงาน</Button>
-      </div>
+      <PageHeader
+        icon={FileCheck2}
+        title="ยื่นภาษีซื้อจากใบ PO"
+        subtitle="เลือกใบ PO ที่มี VAT เพื่อยื่นภาษีในเดือนที่ต้องการ ยกเลิกได้ภายหลัง"
+        actions={<Button variant="secondary" icon={<Download className="h-4 w-4" />} onClick={exportReport} disabled={!list.length}>ส่งออกรายงาน</Button>}
+      />
 
-      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-sm">
+      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="flex gap-1">
           {VIEWS.map(([v, l]) => (
             <Button key={v} variant={view === v ? 'primary' : 'secondary'} onClick={() => { setView(v); setSelected([]) }}>{l}</Button>
           ))}
         </div>
         <label>
-          <span className="erp-label">เดือนที่ยื่นภาษี</span>
+          <span className="erp-label inline-flex items-center gap-1"><Calendar className="h-3.5 w-3.5" /> เดือนที่ยื่นภาษี</span>
           <input type="month" className={inputCls} value={month} onChange={(e) => setMonth(e.target.value)} />
         </label>
         {view !== 'filed' ? (
-          <Button loading={busy} disabled={!selected.length || !month} icon={<Lock className="h-4 w-4" />} onClick={() => setFiling(selected, month)}>
-            ยื่นภาษีเดือนนี้ ({selected.length})
+          <Button loading={busy} disabled={!picked.length || !month} icon={<Lock className="h-4 w-4" />} onClick={() => setFiling(picked, month)}>
+            ยื่นภาษีเดือนนี้ ({picked.length})
           </Button>
         ) : (
-          <Button variant="danger" loading={busy} disabled={!selected.length} icon={<Undo2 className="h-4 w-4" />} onClick={() => setFiling(selected, null)}>
-            ยกเลิกการยื่น ({selected.length})
+          <Button variant="danger" loading={busy} disabled={!picked.length} icon={<Undo2 className="h-4 w-4" />} onClick={() => setFiling(picked, null)}>
+            ยกเลิกการยื่น ({picked.length})
           </Button>
         )}
         <div className="ml-auto text-right tabular-nums">
@@ -98,12 +113,22 @@ export default function PoTaxFilingPage() {
         </div>
       </div>
 
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="relative min-w-[220px] flex-1 max-w-md">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input className="erp-field pl-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาเลขที่ PO ผู้ขาย ใบกำกับ หน้างาน..." />
+          </div>
+        </div>
+        <AccountingDateFilter value={dateFilter} onChange={setDateFilter} dateLabel="วันที่ใบกำกับ" />
+      </div>
+
       <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
         <table className="w-full text-left text-sm">
           <thead className="erp-thead">
             <tr>
               <th className="py-3 px-4 w-9 text-center">
-                <input type="checkbox" checked={allChecked} onChange={() => setSelected(allChecked ? [] : list.map((p) => p.id))} />
+                <input type="checkbox" checked={allChecked} onChange={() => setSelected(allChecked ? [] : shown.map((p) => p.id))} />
               </th>
               <th className="py-3 px-4 whitespace-nowrap">เลขที่ PO</th>
               <th className="py-3 px-4 whitespace-nowrap">วันที่</th>
@@ -118,10 +143,10 @@ export default function PoTaxFilingPage() {
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {loading ? (
               <tr><td colSpan={9} className="erp-empty">กำลังโหลดข้อมูล...</td></tr>
-            ) : list.length === 0 ? (
+            ) : shown.length === 0 ? (
               <tr><td colSpan={9} className="erp-empty">ไม่มีใบ PO ในมุมมองนี้</td></tr>
             ) : (
-              list.map((p) => (
+              shown.map((p) => (
                 <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                   <td className="py-3 px-4 text-center">
                     <input

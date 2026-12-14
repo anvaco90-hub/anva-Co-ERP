@@ -53,24 +53,44 @@ export const NAV_ITEMS = [
   },
   {
     path: '/accounting',
-    label: 'บัญชีและรายงาน',
+    label: 'บัญชีและภาษี',
     roles: ALL_ROLES,
+    // both accounting sections share the /accounting URL prefix: highlight only the one whose child is open
+    matchChildrenOnly: true,
     children: [
       { path: '/accounting/journals', label: 'สมุดรายวัน & ตรวจสอบบัญชี', roles: ALL_ROLES },
-      { path: '/accounting/dashboard', label: 'ศูนย์รวมบัญชี (Fleet / ประกันผลงาน)', roles: ALL_ROLES },
+      { path: '/accounting/tax-reports', label: 'ระบบภาษีครบวงจร (ภ.พ.30/WHT)', roles: ALL_ROLES },
+      { path: '/accounting/po-tax-filing', label: 'ยื่นภาษีซื้อจากใบ PO', roles: ALL_ROLES },
+      { path: '/accounting/chart-of-accounts', label: 'ผังบัญชี (Chart of Accounts)', roles: ALL_ROLES },
+      { path: '/accounting/account-settings', label: 'ตั้งค่าบัญชี', roles: ALL_ROLES },
+    ],
+  },
+  {
+    // section key only (not a route): its pages keep their /accounting/... URLs
+    path: '/finance-reports',
+    label: 'รายงานการเงิน',
+    roles: ALL_ROLES,
+    matchChildrenOnly: true,
+    children: [
       { path: '/accounting/ar-aging', label: 'รายงานลูกหนี้ (AR Aging)', roles: ALL_ROLES },
       { path: '/accounting/ap-aging', label: 'รายงานเจ้าหนี้ (AP Aging)', roles: ALL_ROLES },
+      { path: '/accounting/ap-by-po', label: 'เจ้าหนี้ตาม PO / ผู้รับเหมา', roles: ALL_ROLES },
       { path: '/accounting/job-cost-report', label: 'รายงานต้นทุนงาน (รายเดือน)', roles: ALL_ROLES },
       { path: '/accounting/job-cost-sheet', label: 'ต้นทุนงาน (รายโครงการ)', roles: ALL_ROLES },
+    ],
+  },
+  {
+    // section key only (not a route): its pages keep their /accounting/... URLs
+    path: '/site-work',
+    label: 'งานหน้างาน',
+    roles: ALL_ROLES,
+    matchChildrenOnly: true,
+    children: [
+      { path: '/accounting/dashboard', label: 'ศูนย์รวมบัญชี (Fleet / ประกันผลงาน)', roles: ALL_ROLES },
       { path: '/accounting/daily-labor', label: 'ค่าแรงรายวัน / ชั่วคราว', roles: ALL_ROLES },
       { path: '/accounting/fleet-card', label: 'ฟีดการ์ด (ค่าน้ำมัน)', roles: ALL_ROLES },
       { path: '/accounting/retention', label: 'ค่าประกันงาน', roles: ALL_ROLES },
-      { path: '/accounting/po-tax-filing', label: 'ยื่นภาษีซื้อจากใบ PO', roles: ALL_ROLES },
-      { path: '/accounting/ap-by-po', label: 'เจ้าหนี้ตาม PO / ผู้รับเหมา', roles: ALL_ROLES },
       { path: '/accounting/site-allocation', label: 'ลงหน้างาน & ปันส่วนค่าใช้จ่ายออฟฟิศ', roles: ALL_ROLES },
-      { path: '/accounting/tax-reports', label: 'ระบบภาษีครบวงจร (ภ.พ.30/WHT)', roles: ALL_ROLES },
-      { path: '/accounting/chart-of-accounts', label: 'ผังบัญชี (Chart of Accounts)', roles: ALL_ROLES },
-      { path: '/accounting/account-settings', label: 'ตั้งค่าบัญชี', roles: ALL_ROLES },
     ],
   },
   { path: '/hr', label: 'บุคลากร', roles: ['admin', 'management'] },

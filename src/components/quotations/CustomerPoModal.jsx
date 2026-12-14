@@ -155,7 +155,7 @@ export default function CustomerPoModal({
   return (
     <Modal onClose={onClose} size="sm" className="overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-steel-200 dark:border-slate-800 bg-slate-900 px-5 py-4 text-white">
+        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-slate-900 px-5 py-4 text-white">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 shrink-0">
               <FileCheck2 className="h-5 w-5" />
@@ -175,7 +175,7 @@ export default function CustomerPoModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition cursor-pointer dark:text-slate-500"
           >
             <X className="h-4 w-4" />
           </button>
@@ -195,7 +195,7 @@ export default function CustomerPoModal({
 
           {/* เลือกรูปแบบการอนุมัติ */}
           <div className="space-y-2">
-            <label className="block text-sm font-bold text-steel-700 dark:text-slate-300">
+            <label className="block text-sm font-bold text-slate-700 dark:text-slate-300">
               รูปแบบเอกสารที่ลูกค้ายืนยัน *
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -205,7 +205,7 @@ export default function CustomerPoModal({
                 className={`rounded-xl border p-2.5 text-left transition cursor-pointer ${
                   approvalMode === 'signed_qt'
                     ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-950 dark:text-emerald-200 ring-2 ring-emerald-500/20'
-                    : 'border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-steel-700 dark:text-slate-300 hover:bg-slate-50'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50'
                 }`}
               >
                 <div className="font-bold text-sm">เซ็นรับใบเสนอราคาโดยตรง</div>
@@ -220,7 +220,7 @@ export default function CustomerPoModal({
                 className={`rounded-xl border p-2.5 text-left transition cursor-pointer ${
                   approvalMode === 'customer_po'
                     ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-950 dark:text-emerald-200 ring-2 ring-emerald-500/20'
-                    : 'border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-steel-700 dark:text-slate-300 hover:bg-slate-50'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50'
                 }`}
               >
                 <div className="font-bold text-sm">ลูกค้าออกใบ PO แยก</div>
@@ -233,7 +233,7 @@ export default function CustomerPoModal({
 
           {/* 1. เลขที่เอกสารอ้างอิง */}
           <div>
-            <label className="block text-sm font-bold text-steel-700 dark:text-slate-300 mb-1">
+            <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
               {approvalMode === 'signed_qt'
                 ? 'เลขที่ใบเสนอราคาที่อนุมัติ (อ้างอิงอัตโนมัติ)'
                 : 'เลขที่ใบสั่งซื้อของลูกค้า (Customer PO No.) *'}
@@ -252,7 +252,7 @@ export default function CustomerPoModal({
                 placeholder="เช่น PO-CUST-2026-0089"
                 value={customPoNo}
                 onChange={(e) => setCustomPoNo(e.target.value)}
-                className="w-full rounded-xl border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-mono font-bold text-steel-900 dark:text-white focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
+                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-mono font-bold text-slate-900 dark:text-white focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
               />
             )}
           </div>
@@ -260,18 +260,18 @@ export default function CustomerPoModal({
           {/* 2. วันที่อนุมัติและผู้มีอำนาจลงนาม */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-bold text-steel-700 dark:text-slate-300 mb-1">
+              <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
                 วันที่ลูกค้าอนุมัติ / เซ็นรับ
               </label>
               <input
                 type="date"
                 value={customerPoDate}
                 onChange={(e) => setCustomerPoDate(e.target.value)}
-                className="w-full rounded-xl border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-mono text-steel-900 dark:text-white focus:outline-none focus:border-emerald-600"
+                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:border-emerald-600"
               />
             </div>
             <div>
-              <label className="block text-sm font-bold text-steel-700 dark:text-slate-300 mb-1">
+              <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
                 ผู้ลงนาม / ผู้อนุมัติฝั่งลูกค้า
               </label>
               <input
@@ -279,18 +279,18 @@ export default function CustomerPoModal({
                 placeholder="เช่น คุณวิชัย (กรรมการผู้จัดการ)"
                 value={customerSignerName}
                 onChange={(e) => setCustomerSignerName(e.target.value)}
-                className="w-full rounded-xl border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-steel-900 dark:text-white focus:outline-none focus:border-emerald-600"
+                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-emerald-600"
               />
             </div>
           </div>
 
           {/* 3. แนบไฟล์หลักฐาน */}
           <div>
-            <label className="block text-sm font-bold text-steel-700 dark:text-slate-300 mb-1">
+            <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
               แนบหลักฐานใบเสนอราคาที่ลูกค้าเซ็นรับ หรือใบสั่งซื้อลูกค้า (PDF / รูปภาพ)
             </label>
             <div className="flex items-center gap-2 flex-wrap">
-              <label className="inline-flex items-center gap-1.5 rounded-xl border border-steel-300 dark:border-slate-700 bg-steel-50 dark:bg-slate-800 hover:bg-steel-100 dark:hover:bg-slate-700 px-3 py-2 text-sm font-semibold text-steel-700 dark:text-slate-200 cursor-pointer transition">
+              <label className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 px-3 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 cursor-pointer transition">
                 <Upload className="h-3.5 w-3.5" />
                 <span>{uploading ? 'กำลังอัปโหลด...' : 'เลือกไฟล์อัปโหลด...'}</span>
                 <input
@@ -318,7 +318,7 @@ export default function CustomerPoModal({
                   </button>
                 )
               ) : (
-                <span className="text-xs text-steel-400">ยังไม่มีไฟล์แนบ (ไม่บังคับ)</span>
+                <span className="text-xs text-slate-400 dark:text-slate-500">ยังไม่มีไฟล์แนบ (ไม่บังคับ)</span>
               )}
             </div>
           </div>
@@ -330,7 +330,7 @@ export default function CustomerPoModal({
                 type="checkbox"
                 checked={autoDeductStock}
                 onChange={(e) => setAutoDeductStock(e.target.checked)}
-                className="mt-0.5 rounded border-steel-300 text-emerald-700 focus:ring-emerald-500"
+                className="mt-0.5 rounded border-slate-300 text-emerald-700 focus:ring-emerald-500 dark:border-slate-700"
               />
               <div>
                 <div className="font-bold flex items-center gap-1.5 text-emerald-900 dark:text-emerald-300">
@@ -345,12 +345,12 @@ export default function CustomerPoModal({
           )}
 
           {/* Buttons */}
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-steel-100 dark:border-slate-800">
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
             <button
               type="button"
               onClick={onClose}
               disabled={busy}
-              className="rounded-lg border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-sm font-semibold text-steel-700 dark:text-slate-200 hover:bg-steel-50 dark:hover:bg-slate-700 transition cursor-pointer"
+              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer"
             >
               ยกเลิก
             </button>

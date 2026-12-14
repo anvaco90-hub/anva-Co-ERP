@@ -54,7 +54,7 @@ export function isNavChildActive(subPath, pathname = '/', search = '') {
 
 export function isNavSectionActive(item, pathname = '/', search = '') {
   if (!item) return false
-  if (matchesBasePath(item.path, pathname)) return true
+  if (!item.matchChildrenOnly && matchesBasePath(item.path, pathname)) return true
   return (item.children || []).some((child) => isNavChildActive(child.path, pathname, search))
 }
 
@@ -173,65 +173,65 @@ export function getLocationBreadcrumb(pathname = '/', search = '') {
   if (pathname.startsWith('/accounting/internal-expenses')) {
     return { module: 'ค่าใช้จ่าย', feature: 'ค่าใช้จ่ายสำนักงานและดำเนินงาน (OPEX)', modulePath: '/expenses' }
   }
-  if (pathname.startsWith('/accounting/ap')) {
-    return { module: 'บัญชีและรายงาน', feature: 'รายงานเจ้าหนี้ (AP Aging)', modulePath: '/accounting' }
+  if (pathname.startsWith('/accounting/ap-aging')) {
+    return { module: 'รายงานการเงิน', feature: 'รายงานเจ้าหนี้ (AP Aging)', modulePath: '/accounting/ar-aging' }
   }
-  if (pathname.startsWith('/accounting/ar')) {
-    return { module: 'บัญชีและรายงาน', feature: 'รายงานลูกหนี้ (AR Aging)', modulePath: '/accounting' }
+  if (pathname.startsWith('/accounting/ar-aging')) {
+    return { module: 'รายงานการเงิน', feature: 'รายงานลูกหนี้ (AR Aging)', modulePath: '/accounting/ar-aging' }
   }
   if (pathname.startsWith('/accounting/gl') || pathname.startsWith('/accounting/journal')) {
-    return { module: 'บัญชีและรายงาน', feature: 'สมุดรายวันทั่วไป (GL)', modulePath: '/accounting' }
+    return { module: 'บัญชีและภาษี', feature: 'สมุดรายวันทั่วไป (GL)', modulePath: '/accounting' }
   }
   if (pathname.startsWith('/accounting/job-cost-sheet')) {
-    return { module: 'บัญชีและรายงาน', feature: 'ต้นทุนงาน (รายโครงการ)', modulePath: '/accounting' }
+    return { module: 'รายงานการเงิน', feature: 'ต้นทุนงาน (รายโครงการ)', modulePath: '/accounting/ar-aging' }
   }
   if (pathname.startsWith('/accounting/site-allocation')) {
-    return { module: 'บัญชีและรายงาน', feature: 'ลงหน้างาน & ปันส่วนค่าใช้จ่ายออฟฟิศ', modulePath: '/accounting' }
+    return { module: 'งานหน้างาน', feature: 'ลงหน้างาน & ปันส่วนค่าใช้จ่ายออฟฟิศ', modulePath: '/accounting/dashboard' }
   }
   if (pathname.startsWith('/accounting/ap-by-po')) {
-    return { module: 'บัญชีและรายงาน', feature: 'เจ้าหนี้ตาม PO / ผู้รับเหมา', modulePath: '/accounting' }
+    return { module: 'รายงานการเงิน', feature: 'เจ้าหนี้ตาม PO / ผู้รับเหมา', modulePath: '/accounting/ar-aging' }
   }
   if (pathname.startsWith('/accounting/po-tax-filing')) {
-    return { module: 'บัญชีและรายงาน', feature: 'ยื่นภาษีซื้อจากใบ PO', modulePath: '/accounting' }
+    return { module: 'บัญชีและภาษี', feature: 'ยื่นภาษีซื้อจากใบ PO', modulePath: '/accounting' }
   }
   if (pathname.startsWith('/accounting/retention')) {
-    return { module: 'บัญชีและรายงาน', feature: 'ค่าประกันงาน', modulePath: '/accounting' }
+    return { module: 'งานหน้างาน', feature: 'ค่าประกันงาน', modulePath: '/accounting/dashboard' }
   }
   if (pathname.startsWith('/accounting/fleet-card')) {
-    return { module: 'บัญชีและรายงาน', feature: 'ฟีดการ์ด (ค่าน้ำมัน)', modulePath: '/accounting' }
+    return { module: 'งานหน้างาน', feature: 'ฟีดการ์ด (ค่าน้ำมัน)', modulePath: '/accounting/dashboard' }
   }
   if (pathname.startsWith('/accounting/daily-labor')) {
-    return { module: 'บัญชีและรายงาน', feature: 'ค่าแรงรายวัน / ชั่วคราว', modulePath: '/accounting' }
+    return { module: 'งานหน้างาน', feature: 'ค่าแรงรายวัน / ชั่วคราว', modulePath: '/accounting/dashboard' }
   }
   if (pathname.startsWith('/accounting/job-cost-report')) {
-    return { module: 'บัญชีและรายงาน', feature: 'ต้นทุนงาน (รายเดือน)', modulePath: '/accounting' }
+    return { module: 'รายงานการเงิน', feature: 'ต้นทุนงาน (รายเดือน)', modulePath: '/accounting/ar-aging' }
   }
   if (pathname.startsWith('/accounting/withholding-tax')) {
-    return { module: 'บัญชีและรายงาน', feature: 'หัก ณ ที่จ่าย (WT)', modulePath: '/accounting' }
+    return { module: 'บัญชีและภาษี', feature: 'หัก ณ ที่จ่าย (WT)', modulePath: '/accounting' }
   }
   if (pathname.startsWith('/accounting/payment-prep')) {
-    return { module: 'บัญชีและรายงาน', feature: 'เตรียมจ่ายเงิน (PAY)', modulePath: '/accounting' }
+    return { module: 'บัญชีและภาษี', feature: 'เตรียมจ่ายเงิน (PAY)', modulePath: '/accounting' }
   }
   if (pathname.startsWith('/accounting/assets')) {
-    return { module: 'บัญชีและรายงาน', feature: 'สินทรัพย์ถาวรและค่าเสื่อมราคา', modulePath: '/accounting' }
+    return { module: 'บัญชีและภาษี', feature: 'สินทรัพย์ถาวรและค่าเสื่อมราคา', modulePath: '/accounting' }
   }
   if (pathname.startsWith('/accounting/tax-reports')) {
-    return { module: 'บัญชีและรายงาน', feature: 'ระบบภาษีครบวงจร (ภ.พ.30/WHT)', modulePath: '/accounting' }
+    return { module: 'บัญชีและภาษี', feature: 'ระบบภาษีครบวงจร (ภ.พ.30/WHT)', modulePath: '/accounting' }
   }
   if (pathname.startsWith('/accounting/chart-of-accounts')) {
-    return { module: 'บัญชีและรายงาน', feature: 'ผังบัญชี (Chart of Accounts)', modulePath: '/accounting' }
+    return { module: 'บัญชีและภาษี', feature: 'ผังบัญชี (Chart of Accounts)', modulePath: '/accounting' }
   }
   if (pathname.startsWith('/accounting/account-settings')) {
-    return { module: 'บัญชีและรายงาน', feature: 'ตั้งค่าบัญชี', modulePath: '/accounting' }
+    return { module: 'บัญชีและภาษี', feature: 'ตั้งค่าบัญชี', modulePath: '/accounting' }
   }
   if (pathname.startsWith('/accounting/dashboard')) {
-    return { module: 'บัญชีและรายงาน', feature: 'ศูนย์รวมบัญชี (Fleet / ประกันผลงาน)', modulePath: '/accounting' }
+    return { module: 'งานหน้างาน', feature: 'ศูนย์รวมบัญชี (Fleet / ประกันผลงาน)', modulePath: '/accounting/dashboard' }
   }
   if (pathname.startsWith('/accounting/reports')) {
-    return { module: 'บัญชีและรายงาน', feature: 'งบการเงิน & รายงาน', modulePath: '/accounting' }
+    return { module: 'บัญชีและภาษี', feature: 'งบการเงิน & รายงาน', modulePath: '/accounting' }
   }
   if (pathname.startsWith('/accounting')) {
-    return { module: 'บัญชีและรายงาน', feature: 'ภาพรวมระบบบัญชี', modulePath: '/accounting' }
+    return { module: 'บัญชีและภาษี', feature: 'ภาพรวมระบบบัญชี', modulePath: '/accounting' }
   }
 
   if (pathname.startsWith('/expenses/withholding-tax')) {

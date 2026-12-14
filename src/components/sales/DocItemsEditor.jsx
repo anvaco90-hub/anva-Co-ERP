@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { FieldError, fieldErrorClass } from '../FieldError'
 import SearchableItemSelect from '../SearchableItemSelect'
@@ -11,8 +12,14 @@ const th = 'py-2.5 px-2 border-r border-slate-200/70 dark:border-slate-700/60 wh
 /** Line items table of a BL / INV. errors use keys `items.<i>.<field>` (validateSalesDocForm). */
 export default function DocItemsEditor({ items = [], onChange, readOnly = false, errors = {}, catalogItems = [] }) {
   const update = (i, field, value) => onChange(items.map((it, j) => (j === i ? { ...it, [field]: value } : it)))
-  const remove = (i) => onChange(items.filter((_, j) => j !== i))
+  const remove = (i) => {
+    setOpenDetail((s) => new Set([...s].filter((j) => j !== i).map((j) => (j > i ? j - 1 : j))))
+    onChange(items.filter((_, j) => j !== i))
+  }
   const err = (i, f) => errors[`items.${i}.${f}`]
+  // line detail stays hidden behind "+ รายละเอียด" until opened or filled (row index, like the table keys)
+  const [openDetail, setOpenDetail] = useState(() => new Set())
+  const showDetail = (it, i) => Boolean(it.description) || openDetail.has(i)
 
   const addFromCatalog = (invId) => {
     const found = catalogItems.find((x) => x.id === invId)
@@ -95,13 +102,21 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
                         />
                       </div>
                       <FieldError error={err(i, 'item_name')} />
-                      <input
-                        aria-label={`รายละเอียดรายการที่ ${i + 1}`}
-                        value={it.description || ''}
-                        onChange={(e) => update(i, 'description', e.target.value)}
-                        placeholder="รายละเอียด (ถ้ามี)"
-                        className={`${cell} text-xs`}
-                      />
+                      {showDetail(it, i) ? (
+                        <input
+                          aria-label={`รายละเอียดรายการที่ ${i + 1}`}
+                          autoFocus={!it.description}
+                          value={it.description || ''}
+                          onChange={(e) => update(i, 'description', e.target.value)}
+                          placeholder="รายละเอียด (ถ้ามี)"
+                          className={`${cell} text-xs`}
+                        />
+                      ) : (
+                        <button type="button" onClick={() => setOpenDetail((s) => new Set(s).add(i))} className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-emerald-700 dark:text-slate-400 dark:hover:text-emerald-400 cursor-pointer">
+                          <Plus className="h-3 w-3" />
+                          <span>รายละเอียด</span>
+                        </button>
+                      )}
                     </td>
                     <td className="py-2 px-2">
                       <input

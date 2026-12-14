@@ -6,6 +6,7 @@ import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import CurrencyInput from '../../components/CurrencyInput'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import DocItemsEditor from '../../components/sales/DocItemsEditor'
+import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import { useAuth } from '../../context/AuthContext'
 import { ACCEPT_ALL, openFile, uploadFile } from '../../lib/files'
 import { ensureLegacyVendorId, ensureVendorByName, fetchUnifiedVendors } from '../../lib/contactsSync'
@@ -478,9 +479,7 @@ export default function ExpenseFormPage() {
             </select>
           </Field>
         </div>
-        <Field id="desc" title="รายละเอียด">
-          <textarea id="desc" rows={2} value={form.description} onChange={(e) => set({ description: e.target.value })} className={input} placeholder="ว่าง = ใช้ชื่อรายการแรก" />
-        </Field>
+        <CollapsibleDetailField value={form.description} onChange={(v) => set({ description: v })} addLabel="เพิ่มรายละเอียด" editLabel="รายละเอียด" placeholder="ว่าง = ใช้ชื่อรายการแรก" />
       </Section>
 
       <Section title="รายการ">
@@ -590,9 +589,7 @@ export default function ExpenseFormPage() {
       </Section>
 
       <Section title="หมายเหตุและไฟล์แนบ">
-        <Field id="internalnote" title="โน้ตภายใน (ไม่แสดงในเอกสาร)">
-          <textarea id="internalnote" rows={2} value={form.internalNote} onChange={(e) => set({ internalNote: e.target.value })} className={input} />
-        </Field>
+        <CollapsibleDetailField value={form.internalNote} onChange={(v) => set({ internalNote: v })} addLabel="เพิ่มโน้ตภายใน" editLabel="โน้ตภายใน (ไม่แสดงในเอกสาร)" />
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <FileSlot
             id="attachments" title="ไฟล์แนบทั่วไป" keys={form.attachmentKeys} uploading={uploading} error={errors.attachmentKeys}

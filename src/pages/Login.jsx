@@ -23,12 +23,12 @@ export default function Login() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-steel-900 p-4">
+    <div className="flex min-h-screen items-center justify-center bg-slate-900 p-4">
       < Snowfall
         fullScreen
         shapes={[Snowflake]}
       />
-      <div className="w-full max-w-sm rounded-lg border-t-8 border-hivis bg-white p-6">
+      <div className="w-full max-w-sm rounded-lg border-t-8 border-hivis bg-white p-6 dark:bg-slate-900">
         <h1 className="text-xl font-bold">เข้าสู่ระบบ ERP ก่อสร้าง</h1>
         <div className="mt-5 space-y-3">
           <label className="block text-sm">

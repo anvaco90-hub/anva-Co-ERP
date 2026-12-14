@@ -1409,8 +1409,7 @@ export default function AssetManagementPage() {
                         <input type="text" required value={assetName} onChange={(e) => setAssetName(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
                       </div>
                       <div className="sm:col-span-2">
-                        <label className="block font-semibold text-slate-700 mb-1">รายละเอียดสินทรัพย์</label>
-                        <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
+                        <CollapsibleDetailField value={description} onChange={setDescription} addLabel="เพิ่มรายละเอียดสินทรัพย์" editLabel="รายละเอียดสินทรัพย์" />
                       </div>
                       <div>
                         <label className="block font-semibold text-slate-700 mb-1">เลขที่เอกสารอ้างอิง</label>
