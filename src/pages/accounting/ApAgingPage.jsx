@@ -13,6 +13,8 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
+import { isApAwaitingReceipt } from '../../lib/apLedger'
+import { apAwaitingSummary } from '../../lib/apReport'
 import Modal from '../../components/common/Modal'
 
 export default function ApAgingPage() {
@@ -32,6 +34,7 @@ export default function ApAgingPage() {
 
   // Data
   const [apList, setApList] = useState([])
+  const [receivedPoIds, setReceivedPoIds] = useState(null) // null until loaded or when it cannot be read: nothing is held back
   const [vendors, setVendors] = useState([])
   const [loading, setLoading] = useState(true)
   const [toastMsg, setToastMsg] = useState({ text: '', type: '' })
@@ -41,13 +44,14 @@ export default function ApAgingPage() {
   const loadData = async () => {
     setLoading(true)
     try {
-      const [apRes, vndRes] = await Promise.all([
+      const [apRes, vndRes, grRes] = await Promise.all([
         fetchAll(() => supabase
           .from('accounts_payable')
           .select('*, vendors(id, vendor_code, vendor_name, tax_id), purchase_orders(id, po_no, project_id, projects(id, project_code, project_name))')
           .order('created_at', { ascending: false })),
         fetchUnifiedVendors().catch(() => []),
-      ]).then(([rawApRes, unifiedVnds]) => {
+        fetchAll(() => supabase.from('goods_receipts').select('po_id').not('po_id', 'is', null)),
+      ]).then(([rawApRes, unifiedVnds, rawGrRes]) => {
         const vndList = unifiedVnds || []
         const vndMap = buildEntityLookupMap(vndList)
         const enriched = (rawApRes?.data || []).map((ap) => {
@@ -64,10 +68,12 @@ export default function ApAgingPage() {
         return [
           { ...rawApRes, data: enriched },
           { data: vndList, error: null },
+          rawGrRes,
         ]
       })
 
       setApList(apRes.data || [])
+      setReceivedPoIds(grRes?.error ? null : new Set((grRes?.data || []).map((g) => g.po_id)))
       setVendors(vndRes.data || [])
     } catch (err) {
       console.error('Error loading AP aging data:', err)
@@ -85,6 +91,7 @@ export default function ApAgingPage() {
   const agingRows = useMemo(() => {
     return apList
       .filter((ap) => {
+        if (isApAwaitingReceipt(ap, receivedPoIds)) return false // a PO with no receipt is a commitment, not an aged payable (same rule as the dashboard)
         const remaining = Number(ap.remaining_amount ?? ap.total_debt ?? 0)
         if (remaining <= 0.01) return false // Already fully paid
         const docDate = ap.created_at ? ap.created_at.slice(0, 10) : ap.due_date
@@ -129,7 +136,8 @@ export default function ApAgingPage() {
           over90: bucket === 'over90' ? remaining : 0,
         }
       })
-  }, [apList, selectedVendorId, searchQuery, agingMethod, asOfDate, dateFilter])
+  }, [apList, selectedVendorId, searchQuery, agingMethod, asOfDate, dateFilter, receivedPoIds])
+  const awaiting = useMemo(() => apAwaitingSummary(apList, receivedPoIds), [apList, receivedPoIds])
 
   // Aggregate totals
   const totals = useMemo(() => {
@@ -223,6 +231,12 @@ export default function ApAgingPage() {
       {toastMsg.text && (
         <div className="p-3 rounded-lg text-sm font-semibold bg-rose-50 text-rose-800 border border-rose-200">
           {toastMsg.text}
+        </div>
+      )}
+
+      {awaiting.count > 0 && (
+        <div className="px-3 py-2 rounded-lg text-sm bg-amber-50 text-amber-800 border border-amber-200">
+          ไม่รวมเจ้าหนี้ของ {awaiting.count} PO ที่ยังไม่รับของ (ทั้งระบบ คงเหลือ {formatBaht(awaiting.remaining)}) เพราะยังไม่ถึงกำหนดชำระ
         </div>
       )}
 

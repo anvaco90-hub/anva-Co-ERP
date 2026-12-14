@@ -322,7 +322,7 @@ export function computeQuotationWorkflow({
 
 /**
  * Build schema-safe PostgREST select/filter specs for loading `purchase_orders` linked strictly to a quotation
- * (by QT ID, sales_quotation_no, `[QT ขาย: ...]` notes, or PRs already matched to this quotation).
+ * (by QT ID, sales_quotation_no, or PRs already matched to this quotation; the notes match is only in the fallback for databases without quotation_id).
  * Never matches by `project_id` or vendor `quotation_no` so sibling quotations in the same project never leak POs.
  */
 export function buildQuotationPoQuerySpecs(quotation, matchedPrIds = []) {
@@ -332,10 +332,7 @@ export function buildQuotationPoQuerySpecs(quotation, matchedPrIds = []) {
 
   const primaryOrParts = []
   if (qId) primaryOrParts.push(`quotation_id.eq.${qId}`)
-  if (qNo) {
-    primaryOrParts.push(`sales_quotation_no.eq.${qNo}`)
-    primaryOrParts.push(`notes.ilike.%${qNo}%`)
-  }
+  if (qNo) primaryOrParts.push(`sales_quotation_no.eq.${qNo}`)
   for (const prId of uniquePrIds) {
     primaryOrParts.push(`pr_id.eq.${prId}`)
   }
@@ -364,10 +361,7 @@ export function buildQuotationPrQuerySpecs(quotation) {
 
   const primaryOrParts = []
   if (qId) primaryOrParts.push(`quotation_id.eq.${qId}`)
-  if (qNo) {
-    primaryOrParts.push(`sales_quotation_no.eq.${qNo}`)
-    primaryOrParts.push(`notes.ilike.%${qNo}%`)
-  }
+  if (qNo) primaryOrParts.push(`sales_quotation_no.eq.${qNo}`)
 
   const fallbackOrParts = []
   if (qNo) fallbackOrParts.push(`notes.ilike.%${qNo}%`)

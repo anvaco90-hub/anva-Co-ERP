@@ -477,3 +477,14 @@ describe('Credit note modes: qty / price / vat', () => {
     assert.equal(over.totalAmount, 0)
   })
 })
+
+describe('T6', () => { it('price cut above the invoice base caps VAT with the base (T6)', () => {
+  const res = calculateCreditNoteAmounts({
+    mode: 'price',
+    invoice: { subtotal: 1000, vat_rate: 7, vat_amount: 70, total_amount: 1070 },
+    items: [{ quantity: 1, unit_price: 1000000, new_unit_price: 0 }],
+  })
+  assert.equal(res.subtotal, 1000)
+  assert.equal(res.vatAmount, 70)
+  assert.equal(res.totalAmount, 1070)
+})})

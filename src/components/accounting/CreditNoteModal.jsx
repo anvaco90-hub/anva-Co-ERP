@@ -180,7 +180,8 @@ export default function CreditNoteModal({
     }
     checkCn()
 
-    if (inv?.quotation_id) {
+    // an INV is credited against its own lines, not the whole QT (an installment INV bills only part of it)
+    if (inv?.quotation_id && !taxReceipt) {
       setLoadingItems(true)
       supabase
         .from('quotation_items')
@@ -217,7 +218,7 @@ export default function CreditNoteModal({
         })
         .finally(() => setLoadingItems(false))
     } else if (taxReceipt) {
-      // INV without a QT: its own items, else its BL's (fetchDocItems falls back to one line of the subtotal)
+      // INV: its own items, else its BL's (fetchDocItems falls back to one line of the subtotal)
       setLoadingItems(true)
       fetchDocItems('INV', taxReceipt)
         .then((rows) =>

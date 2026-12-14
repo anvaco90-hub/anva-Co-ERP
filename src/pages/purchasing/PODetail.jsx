@@ -499,7 +499,7 @@ export default function PODetail() {
                       title="โมดูลจัดซื้อไม่ยุ่งเกี่ยวกับการจ่ายเงิน · การชำระเงินดำเนินการที่ฝ่ายบัญชี (เจ้าหนี้ AP)"
                     >
                       <Building2 className="h-3 w-3 text-slate-500" />
-                      <span>AP: {po.payment_status === 'ชำระครบแล้ว' ? 'ชำระครบแล้ว' : 'ตั้งหนี้รอชำระ'} →</span>
+                      <span>AP: {['ชำระครบแล้ว', 'จ่ายมัดจำแล้ว'].includes(po.payment_status) ? po.payment_status : 'ตั้งหนี้รอชำระ'} →</span>
                     </Link>
                   )}
 

@@ -15,11 +15,13 @@ import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
 import Modal from '../../components/common/Modal'
 import StatusBadge from '../../components/common/StatusBadge'
+import { apKpiTotals, isApAwaitingReceipt } from '../../lib/apLedger'
 
 export default function AccountingDashboard() {
   const { profile } = useAuth()
   const [activeTab, setActiveTab] = useState('expenses') // 'expenses' | 'ap' | 'gl' | 'retention' | 'fleet'
   const [apList, setApList] = useState([])
+  const [receivedPoIds, setReceivedPoIds] = useState(null) // Set of PO ids that have a goods receipt
   const [retentionList, setRetentionList] = useState([])
   const [fleetList, setFleetList] = useState([])
   const [expensesList, setExpensesList] = useState([])
@@ -38,8 +40,9 @@ export default function AccountingDashboard() {
   const loadData = async () => {
     setLoading(true)
     try {
-      const [apRes, retRes, fltRes, expRes, prjRes, vndRes] = await Promise.all([
+      const [apRes, grRes, retRes, fltRes, expRes, prjRes, vndRes] = await Promise.all([
         fetchAll(() => supabase.from('accounts_payable').select('*').order('created_at', { ascending: false })),
+        fetchAll(() => supabase.from('goods_receipts').select('po_id').not('po_id', 'is', null)),
         supabase.from('retention_guarantees').select('*, projects(project_code, project_name)').order('created_at', { ascending: false }),
         supabase.from('fleet_card_expenses').select('*, projects(project_code, project_name)').order('transaction_date', { ascending: false }).order('created_at', { ascending: false }),
         fetchAll(() => supabase
@@ -52,6 +55,8 @@ export default function AccountingDashboard() {
       ])
 
       setApList(apRes.data || [])
+      // if the receipts cannot be read, keep null so no AP row is left out of the totals
+      setReceivedPoIds(grRes.error ? null : new Set((grRes.data || []).map((g) => g.po_id)))
       setRetentionList(retRes.data || [])
       setFleetList(fltRes.data || [])
       setExpensesList((await withPayState(expRes.data)).rows)
@@ -104,8 +109,7 @@ export default function AccountingDashboard() {
   })
 
   // Calculations for KPI Cards
-  const totalApDebt = apList.reduce((sum, item) => sum + Number(item.total_debt || 0), 0)
-  const totalApRemaining = apList.reduce((sum, item) => sum + Number(item.remaining_amount || 0), 0)
+  const { debt: totalApDebt, remaining: totalApRemaining } = apKpiTotals(apList, receivedPoIds)
   const totalExpenses = expensesList.filter((item) => !isCancelledStatus(item.status)).reduce((sum, item) => sum + Number(item.total_amount || 0), 0)
   const totalRetention = retentionList.reduce((sum, item) => sum + Number(item.retention_amount || 0), 0)
   const totalFuel = fleetList.reduce((sum, item) => sum + Number(item.amount || 0), 0)
@@ -439,7 +443,11 @@ export default function AccountingDashboard() {
                     >
                       <td className="px-3 py-2.5 font-mono font-bold text-ink text-sm whitespace-nowrap">{item.due_date}</td>
                       <td className="px-3 py-2.5 font-semibold text-ink min-w-[140px]">{item.vendor_name}</td>
-                      <td className="px-3 py-2.5 text-sm font-mono text-steel-500 whitespace-nowrap">{item.invoice_no || item.po_no || '-'}</td>
+                      <td className="px-3 py-2.5 text-sm font-mono text-steel-500 whitespace-nowrap">{item.invoice_no || item.po_no || '-'}
+                        {isApAwaitingReceipt(item, receivedPoIds) && (
+                          <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-xs font-sans" title="ยังไม่รับของ: ไม่นับในยอดหนี้ AP รวม">ยังไม่รับของ</span>
+                        )}
+                      </td>
                       <td className="px-3 py-2.5 text-right font-sans tabular-nums text-ink whitespace-nowrap">{baht(item.total_debt)}</td>
                       <td className="px-3 py-2.5 text-right font-sans tabular-nums text-emerald-600 whitespace-nowrap">{baht(item.paid_amount || 0)}</td>
                       <td className="px-3 py-2.5 text-right font-sans tabular-nums font-bold text-rose-600 whitespace-nowrap">{baht(item.remaining_amount)}</td>

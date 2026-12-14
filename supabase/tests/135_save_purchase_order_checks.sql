@@ -16,8 +16,8 @@ begin
 
   -- 1 direct PO: header, items and extra fields land together
   begin
-    v_id := public.save_purchase_order(null, null, null, v_vendor,
-      '[{"item_name":"ZZ a","quantity":2,"unit":"ชิ้น","unit_price":100}]'::jsonb, v_extra);
+    v_id := (public.save_purchase_order(null, null, null, v_vendor,
+      '[{"item_name":"ZZ a","quantity":2,"unit":"ชิ้น","unit_price":100}]'::jsonb, v_extra)->>'id')::uuid;
     select * into v_row from purchase_orders where id = v_id;
     select count(*) into v_n from purchase_order_items where po_id = v_id;
     v_out := v_out || format(E'\n1 direct: po_no=%s items=%s total=%s grand=%s buyer=%s %s', v_row.po_no, v_n, v_row.total_amount, v_row.grand_total, v_row.buyer_name,

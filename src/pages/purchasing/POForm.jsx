@@ -599,9 +599,6 @@ export default function POForm() {
       }
 
       // balances only: posted JVs / payments stay untouched, the shortfall is paid later with its own JV
-      const paidSoFar = Number(po?.deposit_paid_amount || 0)
-      const rawRemaining = Math.round((netAmount - paidSoFar) * 100) / 100
-      const hadPayment = Boolean(id) && paidSoFar > 0 && ['ชำระครบแล้ว', 'จ่ายมัดจำแล้ว'].includes(po?.payment_status)
       const poPayStatusAfterEdit = sendToAccounting ? 'รอชำระเงิน' : (po?.payment_status || 'รอชำระเงิน')
 
       const extraFields = {
@@ -640,7 +637,7 @@ export default function POForm() {
       }
 
       // one RPC saves the PO, its items, the extra fields and (edit of a paid PO) the payment state and AP row in one transaction (migrations 135, 136)
-      const { data: savedId, error: saveErr } = await supabase.rpc('save_purchase_order', {
+      const { data: saved, error: saveErr } = await supabase.rpc('save_purchase_order', {
         p_po_id: id || null,
         p_pr_id: id || !selectedPrId || selectedPrId === 'DIRECT_PO' ? null : selectedPrId,
         p_project_id: finalProjectId || pr?.project_id || null,
@@ -649,11 +646,14 @@ export default function POForm() {
         p_extra: extraFields,
       })
       if (saveErr) throw saveErr
+      const savedId = saved?.id
 
       if (id) {
-        if (hadPayment) {
-          if (rawRemaining > 0.05) toast(`ยอดใบสั่งซื้อเพิ่มขึ้น: ค้างจ่ายเพิ่ม ${rawRemaining.toLocaleString('th-TH', { minimumFractionDigits: 2 })} บาท สถานะเปลี่ยนเป็น "จ่ายมัดจำแล้ว"`, 'info')
-          else if (rawRemaining < -0.05) toast(`ยอดใบสั่งซื้อลดลง: จ่ายเกินไป ${Math.abs(rawRemaining).toLocaleString('th-TH', { minimumFractionDigits: 2 })} บาท ต้องขอคืนจากผู้ขายและบันทึกบัญชีเอง`, 'error')
+        // the numbers come from the database under the PO row lock, not from what this page read when it opened
+        if (saved?.had_payment) {
+          const owed = Number(saved.owed)
+          if (owed > 0.05) toast(`ยอดใบสั่งซื้อเพิ่มขึ้น: ค้างจ่ายเพิ่ม ${owed.toLocaleString('th-TH', { minimumFractionDigits: 2 })} บาท สถานะเปลี่ยนเป็น "จ่ายมัดจำแล้ว"`, 'info')
+          else if (owed < -0.05) toast(`ยอดใบสั่งซื้อลดลง: จ่ายเกินไป ${Math.abs(owed).toLocaleString('th-TH', { minimumFractionDigits: 2 })} บาท ต้องขอคืนจากผู้ขายและบันทึกบัญชีเอง`, 'error')
         }
         navigate(`/purchasing/po/${id}`)
       } else {

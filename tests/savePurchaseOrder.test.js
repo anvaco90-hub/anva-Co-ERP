@@ -24,7 +24,7 @@ test('save_purchase_order sets every extra field POForm sends', () => {
 test('POForm leaves the payment state and AP re-sync of an edited PO to the RPC (136)', () => {
   const src = read('src/pages/purchasing/POForm.jsx')
   assert.doesNotMatch(src, /from\('accounts_payable'\)\s*\.(update|insert|delete|upsert)/)
-  const sql = read('supabase/migrations/138_save_purchase_order_single_update.sql')
+  const sql = read('supabase/migrations/139_save_purchase_order_returns_state.sql')
   assert.match(sql, /select \* into v_po from purchase_orders where id = p_po_id for update/)
   assert.match(sql, /update accounts_payable set/)
   // one write of the PO row for the extra fields: remaining_amount and payment_status are set inside it, not by later updates
@@ -36,5 +36,15 @@ test('a direct PO number always comes from next_doc_no: no random fallback in th
   const sql = read('supabase/migrations/137_save_purchase_order_no_random_number.sql')
   assert.match(sql, /v_po_no := public\.next_doc_no\('PO'\);/)
   assert.doesNotMatch(sql.split('begin;')[1], /random\(\)/)
-  assert.doesNotMatch(read('supabase/migrations/138_save_purchase_order_single_update.sql').split('begin;')[1], /random\(\)/)
+  assert.doesNotMatch(read('supabase/migrations/139_save_purchase_order_returns_state.sql').split('begin;')[1], /random\(\)/)
+})
+
+test('save_purchase_order returns the state the form needs and POForm builds its warning from it (139)', () => {
+  const sql = read('supabase/migrations/139_save_purchase_order_returns_state.sql')
+  assert.match(sql, /returns jsonb/)
+  assert.match(sql, /drop function if exists public\.save_purchase_order/)
+  assert.match(sql, /jsonb_build_object\('id', v_id, 'had_payment', v_had_payment, 'paid', v_paid, 'owed', v_remaining\)/)
+  const src = read('src/pages/purchasing/POForm.jsx')
+  assert.match(src, /saved\?\.had_payment/)
+  assert.doesNotMatch(src, /rawRemaining|paidSoFar/)
 })

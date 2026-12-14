@@ -13,6 +13,7 @@ const VIEWS = [['po', 'ตามใบ PO'], ['vendor', 'ตามผู้ข�
 
 export default function ApByPoPage() {
   const [aps, setAps] = useState([])
+  const [receivedPoIds, setReceivedPoIds] = useState(null) // null until loaded or when it cannot be read: nothing is held back
   const [loading, setLoading] = useState(true)
   const [by, setBy] = useState('po')
   const [onlyOpen, setOnlyOpen] = useState(true)
@@ -20,31 +21,42 @@ export default function ApByPoPage() {
   const asOf = localToday()
 
   useEffect(() => {
-    fetchAll(() =>
-      supabase
-        .from('accounts_payable')
-        .select('*, vendors(id, vendor_name), purchase_orders(id, po_no, status, projects(project_code, project_name))')
-    ).then((res) => {
+    Promise.all([
+      fetchAll(() =>
+        supabase
+          .from('accounts_payable')
+          .select('*, vendors(id, vendor_name), purchase_orders(id, po_no, status, projects(project_code, project_name))')
+      ),
+      fetchAll(() => supabase.from('goods_receipts').select('po_id').not('po_id', 'is', null)),
+    ]).then(([res, grRes]) => {
       if (res.error) toast(`โหลดเจ้าหนี้ไม่สำเร็จ: ${res.error.message}`, 'error')
       setAps(res.data || [])
+      setReceivedPoIds(grRes.error ? null : new Set((grRes.data || []).map((g) => g.po_id)))
       setLoading(false)
     })
   }, [])
 
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase()
-    return groupAp(aps, { by, asOf }).filter((g) =>
+    return groupAp(aps, { by, asOf, receivedPoIds }).filter((g) =>
       (!onlyOpen || g.remaining > 0.01) &&
       (!s || [g.label, g.vendor, g.project].some((x) => String(x).toLowerCase().includes(s)))
     )
-  }, [aps, by, asOf, onlyOpen, q])
+  }, [aps, by, asOf, onlyOpen, q, receivedPoIds])
   const totals = apTotals(rows)
+  // what the totals leave out, for the rows the search matches (same filter as the table; paid-up POs have nothing to leave out)
+  const awaiting = useMemo(() => {
+    const s = q.trim().toLowerCase()
+    const g = groupAp(aps, { by: 'po', asOf, receivedPoIds }).filter((x) =>
+      x.awaiting && x.remaining > 0.01 && (!s || [x.label, x.vendor, x.project].some((v) => String(v).toLowerCase().includes(s))))
+    return { count: g.length, remaining: g.reduce((sum, x) => sum + x.remaining, 0) }
+  }, [aps, asOf, q, receivedPoIds])
 
   const exportReport = () =>
     exportToCSV(
       `เจ้าหนี้${by === 'po' ? 'ตามใบ PO' : 'ตามผู้ขาย'} ${asOf}`,
-      [by === 'po' ? 'เลขที่ PO' : 'ผู้ขาย/ผู้รับเหมา', ...(by === 'po' ? ['ผู้ขาย', 'หน้างาน'] : []), 'จำนวนรายการ', 'ยอดหนี้', 'จ่ายแล้ว', 'คงค้าง', 'เกินกำหนด'],
-      rows.map((g) => [g.label, ...(by === 'po' ? [g.vendor, g.project] : []), g.count, g.total, g.paid, g.remaining, g.overdue])
+      [by === 'po' ? 'เลขที่ PO' : 'ผู้ขาย/ผู้รับเหมา', ...(by === 'po' ? ['ผู้ขาย', 'หน้างาน'] : []), 'จำนวนรายการ', 'ยอดหนี้', 'จ่ายแล้ว', 'คงค้าง', 'เกินกำหนด', ...(by === 'po' ? ['หมายเหตุ'] : [])],
+      rows.map((g) => [g.label, ...(by === 'po' ? [g.vendor, g.project] : []), g.count, g.total, g.paid, g.remaining, g.overdue, ...(by === 'po' ? [g.awaiting ? 'ยังไม่รับของ (ไม่นับในยอดรวม)' : ''] : [])])
     )
 
   const cols = by === 'po' ? 8 : 6
@@ -74,6 +86,7 @@ export default function ApByPoPage() {
         <div className="ml-auto text-right tabular-nums">
           <div>ยอดหนี้ {baht(totals.total)} · จ่ายแล้ว {baht(totals.paid)}</div>
           <div className="font-bold">คงค้าง {baht(totals.remaining)} <span className="text-rose-600">· เกินกำหนด {baht(totals.overdue)}</span></div>
+          {awaiting.count > 0 && <div className="text-xs text-amber-700">ไม่รวม {awaiting.count} PO ที่ยังไม่รับของ (คงเหลือ {baht(awaiting.remaining)})</div>}
         </div>
       </div>
 
@@ -101,7 +114,7 @@ export default function ApByPoPage() {
                 <tr key={g.key} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                   <td className="py-3 px-4 font-semibold">
                     {g.po_id ? <Link to={`/purchasing/po/${g.po_id}`} className="hover:underline">{g.label}</Link> : g.label}
-                    {g.poStatus === 'open' && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800" title="ตั้งหนี้ตามใบสั่งซื้อแล้ว แต่ยังไม่ได้รับของ">ยังไม่รับของ</span>}
+                    {g.awaiting && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800" title="ตั้งหนี้ตามใบสั่งซื้อแล้ว แต่ยังไม่ได้รับของ: ไม่นับในยอดรวม">ยังไม่รับของ</span>}
                   </td>
                   {by === 'po' && <td className="py-3 px-4">{g.vendor}</td>}
                   {by === 'po' && <td className="py-3 px-4">{g.project}</td>}

@@ -1258,9 +1258,16 @@ export default function ReceiptsList() {
 
                     {/* สถานะบัญชี */}
                     <td className="py-3 px-3 text-center whitespace-nowrap">
-                      <span className="bg-emerald-50 text-emerald-800 px-2.5 py-0.5 rounded-md text-xs font-bold border border-emerald-200">
-                        ลงบัญชีแล้ว (RI)
-                      </span>
+                      {/* only a lot made by a PO receipt has a journal; direct stock-in and adjustments post none (M7) */}
+                      {r.grn_item_id ? (
+                        <span className="bg-emerald-50 text-emerald-800 px-2.5 py-0.5 rounded-md text-xs font-bold border border-emerald-200">
+                          ลงบัญชีแล้ว (RI)
+                        </span>
+                      ) : (
+                        <span className="bg-slate-50 text-slate-600 px-2.5 py-0.5 rounded-md text-xs font-bold border border-slate-200">
+                          ไม่ลงบัญชี
+                        </span>
+                      )}
                     </td>
 
                     {/* ปุ่มดูรายละเอียด */}

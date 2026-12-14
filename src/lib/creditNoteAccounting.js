@@ -182,8 +182,12 @@ export function calculateCreditNoteAmounts({
     }
   }
 
-  // Cap at invoice totals
+  // Cap at invoice totals; VAT follows the capped base so the total cannot exceed the invoice
+  const uncapped = subtotal
   subtotal = Math.min(invSubtotal, Math.max(0, subtotal))
+  if (uncapped > invSubtotal && mode !== 'vat') {
+    vatAmount = invVatRate > 0 ? Math.min(invVatAmount || Infinity, round2((subtotal * invVatRate) / 100)) : 0
+  }
   vatAmount = Math.max(0, vatAmount)
   totalAmount = round2(subtotal + vatAmount)
 
