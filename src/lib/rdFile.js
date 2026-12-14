@@ -1,9 +1,13 @@
-// ภ.ง.ด.3 / 3ก / 53: the Revenue Department "FORMAT กลาง" v2.0 (16/06/2568) text file, and the
-// sequence numbers it shares with the attachment sheet and 50 ทวิ. Rows come from resolveWhtRow.
+// ภ.ง.ด.1 / 1ก / 3 / 3ก / 53: the Revenue Department "FORMAT กลาง" v2.0 (16/06/2568) text file, and the
+// sequence numbers it shares with the attachment sheet and 50 ทวิ. Rows come from resolveWhtRow,
+// or from payrollTaxRows for ภ.ง.ด.1 / 1ก.
 import { normalizeTaxId } from './companyProfile.js'
-import { whtRowsForOutput } from './whtPayee.js'
+import { whtRowsForOutput, isValidTaxId } from './whtPayee.js'
 
+// forms filed from tax_records
 export const RD_FORMS = { WHT_3: 'PND3', WHT_3K: 'PND3A', WHT_53: 'PND53' }
+// forms filed from paid payroll; manual WHT_1 documents are not part of them, so nothing is counted twice
+export const PAYROLL_FORMS = { WHT_1: 'PND1', WHT_1K: 'PND1A' }
 
 const PROVINCES = ('กรุงเทพมหานคร กระบี่ กาญจนบุรี กาฬสินธุ์ กำแพงเพชร ขอนแก่น จันทบุรี ฉะเชิงเทรา ชลบุรี ชัยนาท ชัยภูมิ ชุมพร เชียงราย เชียงใหม่ ตรัง ตราด ตาก '
   + 'นครนายก นครปฐม นครพนม นครราชสีมา นครศรีธรรมราช นครสวรรค์ นนทบุรี นราธิวาส น่าน บึงกาฬ บุรีรัมย์ ปทุมธานี ประจวบคีรีขันธ์ ปราจีนบุรี ปัตตานี '
@@ -133,20 +137,54 @@ const thaiDate = (iso) => {
 }
 
 const ADDRESS_FIELDS = [['building', 40], ['room', 20], ['floor', 20], ['village', 100], ['addNo', 20], ['moo', 20], ['soi', 100], ['street', 100], ['tambon', 50], ['amphur', 50], ['province', 50], ['postal', 5]]
-const PND3_REQUIRED = [['amphur', 'อำเภอ/เขต'], ['province', 'จังหวัด'], ['postal', 'รหัสไปรษณีย์']]
+const ADDRESS_REQUIRED = [['amphur', 'อำเภอ/เขต'], ['province', 'จังหวัด'], ['postal', 'รหัสไปรษณีย์']]
+
+/**
+ * One line per employee of a month (WHT_1) or a year (WHT_1K) from paid payroll, employees with no tax
+ * included. Same shape as resolveWhtRow, so the sheet takes them too.
+ */
+export function payrollTaxRows(rows, { form, year, month }) {
+  const annual = form === 'WHT_1K'
+  const prefix = annual ? `${year}-` : `${year}-${String(month).padStart(2, '0')}-`
+  const people = new Map()
+  for (const r of rows.filter((p) => String(p.pay_date).startsWith(prefix))) {
+    const key = r.emp_id || r.emp_name
+    const line = people.get(key) || {
+      id: key, unlinked: !r.emp_id, form, name: squash(r.emp_name), taxId: normalizeTaxId(r.id_card_no), address: squash(r.address),
+      date: '', base: 0, wht: 0, rate: 0, condition: 1, incomeType: 'เงินเดือน ค่าจ้าง โบนัส 40(1)', status: '',
+    }
+    // the annual return carries the year end, the monthly one the last payment
+    line.date = annual ? `${year}-12-31` : [line.date, r.pay_date].sort()[1]
+    line.base = (satang(line.base) + satang(r.gross_pay)) / 100
+    line.wht = (satang(line.wht) + satang(r.wht_amount)) / 100
+    people.set(key, line)
+  }
+  return [...people.values()].sort((a, b) => a.name.localeCompare(b.name, 'th')).map((line) => ({
+    ...line,
+    documentNo: line.name,
+    // a deleted employee leaves paid payroll with no record to take these from
+    missing: line.unlinked
+      ? ['ไม่พบในทะเบียนพนักงาน']
+      : [!line.name && 'ชื่อ', !isValidTaxId(line.taxId) && 'เลขบัตรประชาชน', !line.address && 'ที่อยู่'].filter(Boolean),
+  }))
+}
 
 /**
  * The upload file of one form and period. Throws with every payee that cannot be written.
  * `changes` lists names and addresses that lost or swapped a banned character.
- * shortcut: sender role 1, มาตรา 3 เตรส only, branch type V, filing by internet; make them inputs if an accountant says otherwise.
+ * shortcut: sender role 1, มาตรา 3 เตรส only, branch type V, filing by file deposit,
+ * PND1 lines are 40(1), withheld from the payee, rate 0.00; make them inputs if an accountant says otherwise.
  */
 export function buildRdFile({ form, rows, company, year, month, userId, formType = '0', sendNo = '0' }) {
-  const taxType = RD_FORMS[form]
-  if (!taxType) throw new Error('ไฟล์ยื่นแบบมีเฉพาะ ภ.ง.ด.3, 3ก และ 53 เลือกแบบก่อนส่งออก')
+  const payroll = Boolean(PAYROLL_FORMS[form])
+  const taxType = RD_FORMS[form] || PAYROLL_FORMS[form]
+  if (!taxType) throw new Error('แบบนี้ยังไม่มีไฟล์ยื่นแบบ')
   const nid = normalizeTaxId(company?.taxId)
   if (!company?.name || nid.length !== 13) throw new Error('ข้อมูลบริษัทผู้จ่ายไม่ครบ กรอกที่ ตั้งค่าบัญชี > ข้อมูลบริษัท')
   if (!squash(userId)) throw new Error('กรุณาระบุรหัสลงทะเบียน (User ID) ของกรมสรรพากร')
-  const lines = pndLines(rows.filter((r) => r.form === form))
+  const own = rows.filter((r) => r.form === form)
+  // PND1 takes one payment per line, the others up to three
+  const lines = payroll ? own.map((r, i) => ({ seq: i + 1, rows: [r] })) : pndLines(own)
   if (!lines.length) throw new Error('ไม่มีรายการสำหรับส่งออก')
 
   const problems = new Map() // payee and reason to the documents it stops
@@ -165,12 +203,23 @@ export function buildRdFile({ form, rows, company, year, month, userId, formType
     const missing = [
       ...new Set(items.flatMap((r) => r.missing || [])),
       !name.title && 'คำนำหน้าชื่อ (เช่น บริษัท, ห้างหุ้นส่วนจำกัด)',
-      ...(form === 'WHT_53' || !payee.address ? [] : PND3_REQUIRED.filter(([k]) => !address[k]).map(([, label]) => label)),
+      payroll && !name.last && 'นามสกุล',
+      ...(form === 'WHT_53' || !payee.address ? [] : ADDRESS_REQUIRED.filter(([k]) => !address[k]).map(([, label]) => label)),
       items.some((r) => ![1, 2, 3].includes(r.condition)) && 'เงื่อนไขการหักต้องเป็น 1-3',
     ].filter(Boolean)
     if (missing.length) {
       const reason = `${payee.name} (${missing.join(', ')})`
-      problems.set(reason, [...(problems.get(reason) || []), ...items.map((r) => r.documentNo)])
+      problems.set(reason, [...(problems.get(reason) || []), ...(payroll ? [] : items.map((r) => r.documentNo))])
+    }
+
+    const head = [
+      'D', String(seq), branch, payee.taxId, '0000000000', name.title,
+      written(payee.documentNo, name.first, 100), written(payee.documentNo, name.last, 80),
+    ]
+    // ADD_NO is wider on PND1
+    const where = ADDRESS_FIELDS.map(([key, max]) => written(payee.documentNo, address[key], payroll && key === 'addNo' ? 40 : max))
+    if (payroll) {
+      return [...head, thaiDate(payee.date), money(0), money(satang(payee.base)), money(satang(payee.wht)), '1', '1', ...where]
     }
 
     const payments = [0, 1, 2].flatMap((i) => {
@@ -179,19 +228,14 @@ export function buildRdFile({ form, rows, company, year, month, userId, formType
         ? [thaiDate(r.date), money(satang(r.rate)), money(satang(r.base)), money(satang(r.wht)), clean(String(r.incomeType).replace(/ \/ /g, ' - ')), String(r.condition)]
         : ['00000000', '0.00', '0.00', '0.00', '', '']
     })
-    return [
-      'D', String(seq), branch, payee.taxId, '0000000000', name.title,
-      written(payee.documentNo, name.first, 100), written(payee.documentNo, name.last, 80),
-      ...payments,
-      ...ADDRESS_FIELDS.map(([key, max]) => written(payee.documentNo, address[key], max)),
-    ]
+    return [...head, ...payments, ...where]
   })
   if (problems.size) {
-    throw new Error(`ข้อมูลผู้รับเงินไม่ครบ: ${[...problems].map(([reason, docs]) => `${[...new Set(docs)].join(', ')} ${reason}`).join('; ')}`)
+    throw new Error(`ข้อมูลผู้รับเงินไม่ครบ: ${[...problems].map(([reason, docs]) => [[...new Set(docs)].join(', '), reason].filter(Boolean).join(' ')).join('; ')}`)
   }
 
   const items = lines.flatMap((l) => l.rows)
-  const annual = form === 'WHT_3K'
+  const annual = form === 'WHT_3K' || form === 'WHT_1K'
   const mm = annual ? '00' : String(month).padStart(2, '0')
   const yyyy = String(Number(year) + 543)
   const filing = String(formType || 0).padStart(2, '0')
@@ -199,9 +243,12 @@ export function buildRdFile({ form, rows, company, year, month, userId, formType
   const tax = money(total(items, 'wht'))
   const header = [
     'H', '0000', nid, branch, '1', taxType, nid, branch,
-    branch === '000000' ? 'สำนักงานใหญ่' : '',
-    '1', '0', '0', '0', mm, yyyy, 'V', filing,
-    String(lines.length), money(total(items, 'base')), tax, '0.00', tax, '0.00', squash(userId), '2',
+    // the PND1 spec asks for head office when returns are not split by department
+    payroll || branch === '000000' ? 'สำนักงานใหญ่' : '',
+    // PND3 / 53 carry three section flags before LTO, PND1 does not
+    ...(payroll ? [] : ['1', '0', '0']), '0', mm, yyyy, 'V', filing,
+    // sender 0000 is a file deposit: channel 1, no transfer amount
+    String(lines.length), money(total(items, 'base')), tax, '0.00', tax, '0.00', squash(userId), '1',
   ]
   return {
     fileName: `${taxType}_${nid}_${branch}_${yyyy}_${mm}_${filing}_${send}.txt`,

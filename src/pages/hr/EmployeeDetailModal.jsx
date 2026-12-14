@@ -11,6 +11,8 @@ import {
   generateEmpCodeForDepartment,
   findEmployeeHeldAssets,
 } from '../../lib/hrUtils'
+import { normalizeTaxId } from '../../lib/companyProfile'
+import { isValidTaxId } from '../../lib/whtPayee'
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
 import { X, Save, Upload, FileText, Trash2, ExternalLink, UserCheck, Camera, User, Calendar, Building2, AlertCircle, History, ChevronDown, Search, Filter, HeartPulse, Clock, CheckCircle2, XCircle } from 'lucide-react'
@@ -47,6 +49,8 @@ export default function EmployeeDetailModal({
     salary: employee?.salary ?? '',
     phone: employee?.phone || '',
     email: employee?.email || '',
+    id_card_no: employee?.id_card_no || '',
+    address: employee?.address || '',
     start_date: employee?.start_date || new Date().toISOString().slice(0, 10),
     status: employee?.status || 'active',
     avatar_url: employee?.avatar_url || '',
@@ -127,6 +131,11 @@ export default function EmployeeDetailModal({
     if (!form.emp_code.trim() || !form.full_name.trim()) {
       return setError('กรุณากรอกรหัสพนักงานและชื่อ-นามสกุล')
     }
+    const idCard = normalizeTaxId(form.id_card_no)
+    if (form.id_card_no.trim() && !isValidTaxId(idCard)) {
+      return setError('เลขบัตรประชาชนต้องเป็นตัวเลข 13 หลัก')
+    }
+    const address = form.address.trim()
     setSaving(true)
     setError('')
     try {
@@ -150,6 +159,9 @@ export default function EmployeeDetailModal({
         sick_leave_quota: form.sick_leave_quota === '' || form.sick_leave_quota === null ? 0 : Number(form.sick_leave_quota),
         personal_leave_quota: form.personal_leave_quota === '' || form.personal_leave_quota === null ? 0 : Number(form.personal_leave_quota),
         manager_id: form.manager_id || null,
+        id_card_no: idCard || null,
+        // sent only when there is something to write, so saving still works before migration 150
+        ...(address || (employee && 'address' in employee) ? { address: address || null } : {}),
       }
 
       const runSave = async (payload) => {
@@ -161,7 +173,9 @@ export default function EmployeeDetailModal({
 
       const hasExtendedCols = !isNew && 'annual_leave_quota' in employee
       let res = await runSave(hasExtendedCols || isNew ? extPayload : basePayload)
-      if (res.error && /column .* does not exist/i.test(res.error.message || '')) {
+      if (res.error && /column .* does not exist|Could not find the .* column/i.test(res.error.message || '')) {
+        // the fallback would drop the address without saying so
+        if (address) throw new Error('ยังบันทึกที่อยู่ไม่ได้ ต้องรัน migration 150 ก่อน')
         res = await runSave(basePayload)
       }
       if (res.error) throw res.error
@@ -358,6 +372,32 @@ export default function EmployeeDetailModal({
                 />
               </div>
             </div>
+          </div>
+
+          {/* ภ.ง.ด.1 / 1ก */}
+          <div className="rounded-xl border border-slate-200 p-4 space-y-3">
+            <h4 className="font-bold text-slate-800 border-b border-slate-100 pb-2">ข้อมูลยื่นภาษี (ภ.ง.ด.1 / 1ก)</h4>
+            <label className="block font-semibold text-slate-700">เลขบัตรประชาชน (13 หลัก)
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={17}
+                disabled={!canEdit}
+                value={form.id_card_no}
+                onChange={(e) => setForm({ ...form, id_card_no: e.target.value })}
+                className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono font-normal"
+              />
+            </label>
+            <label className="block font-semibold text-slate-700">ที่อยู่
+              <textarea
+                rows={2}
+                disabled={!canEdit}
+                value={form.address}
+                onChange={(e) => setForm({ ...form, address: e.target.value })}
+                placeholder="เช่น 12 ม.3 ต.สุเทพ อ.เมือง จ.เชียงใหม่ 50200"
+                className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 font-normal resize-none"
+              />
+            </label>
           </div>
 
           {/* Section 2: Contact, Employment & Salary */}

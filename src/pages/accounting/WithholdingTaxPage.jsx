@@ -10,9 +10,10 @@ import { supabase } from '../../lib/supabase'
 import { fetchUnifiedVendors, buildEntityLookupMap } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
 import { formatThaiDate } from '../../lib/accounting'
-import { RD_FORMS, pndLines, pndSeqOf, returnRows } from '../../lib/rdFile'
+import { RD_FORMS, PAYROLL_FORMS, pndLines, pndSeqOf, returnRows } from '../../lib/rdFile'
 import { buildPndSheetHtml } from '../../lib/pndSheet'
 import RdExportModal from './RdExportModal'
+import PayrollTaxPanel from './PayrollTaxPanel'
 import Pagination from '../../components/Pagination'
 import RowActionMenu from '../../components/common/RowActionMenu'
 import StatusPillMenu from '../../components/common/StatusPillMenu'
@@ -204,7 +205,7 @@ export default function WithholdingTaxPage() {
 
   const needsOneForm = () => {
     if (RD_FORMS[formFilter]) return false
-    toast('เลือกแบบ ภ.ง.ด.3, 3ก หรือ 53 ก่อน')
+    toast('เลือกแบบก่อน: ภ.ง.ด.1, 1ก, 3, 3ก หรือ 53')
     return true
   }
 
@@ -303,6 +304,8 @@ export default function WithholdingTaxPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {/* ภ.ง.ด.1 / 1ก have their own buttons on the payroll panel */}
+          {!PAYROLL_FORMS[formFilter] && (<>
           <button
             type="button"
             onClick={handlePrintSheet}
@@ -319,6 +322,7 @@ export default function WithholdingTaxPage() {
             <Send className="h-4 w-4 text-[#1E88E5]" />
             <span>ยื่นแบบภาษีออนไลน์</span>
           </button>
+          </>)}
           <button
             type="button"
             onClick={() => requireWrite(profile?.role, 'accounting') && setShowCreateModal(true)}
@@ -443,6 +447,13 @@ export default function WithholdingTaxPage() {
             </button>
           </div>
         </div>
+      )}
+
+      {PAYROLL_FORMS[formFilter] && (
+        <>
+          <PayrollTaxPanel form={formFilter} year={selectedYear} month={selectedMonth} company={company} />
+          <p className="text-sm text-slate-500 dark:text-slate-400">ตารางด้านล่างเป็นเอกสารที่สร้างเอง ไม่รวมในไฟล์และใบแนบของเงินเดือน</p>
+        </>
       )}
 
       {/* Table */}

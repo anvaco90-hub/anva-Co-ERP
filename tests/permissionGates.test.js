@@ -155,6 +155,8 @@ const SITES = [
   ['accounting/InternalExpensesPage', 'const handleDeleteCustomCategory = async', 'expenses', 'guard'],
   ['accounting/JournalEntriesPage', 'const handleApproveEntry = async', 'accounting', 'guard'],
   ['accounting/JournalEntriesPage', 'setShowManualModal(true)', 'accounting', 'wrap'],
+  ['accounting/PayrollTaxPanel', 'const markFiled = async', 'accounting', 'guard'],
+  ['accounting/PayrollTaxPanel', 'const unmarkFiled = async', 'accounting', 'guard'],
   ['accounting/PaymentPreparationPage', 'setShowCreateModal(true)', 'accounting', 'wrap'],
   ['accounting/PaymentPreparationPage', 'setApprovingDoc(doc)', 'accounting', 'wrap'],
   ['accounting/PaymentPreparationPage', 'setPayingDoc(doc)', 'accounting', 'wrap'],

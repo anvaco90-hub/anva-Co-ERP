@@ -1,29 +1,31 @@
-// แบบสรุปและใบแนบ ภ.ง.ด.3 / 3ก / 53 for checking or manual keying; not a copy of the official form.
+// แบบสรุปและใบแนบ ภ.ง.ด.1 / 1ก / 3 / 3ก / 53 for checking or manual keying; not a copy of the official form.
 // Line numbers come from pndLines, the same ones the upload file and 50 ทวิ use.
 import { formatThaiDate, formatBaht } from './accounting.js'
 import { normalizeTaxId } from './companyProfile.js'
 import { escHtml } from './printElement.js'
-import { pndLines, RD_FORMS } from './rdFile.js'
+import { pndLines, RD_FORMS, PAYROLL_FORMS } from './rdFile.js'
 
-const TITLES = { WHT_3: 'ภ.ง.ด.3', WHT_3K: 'ภ.ง.ด.3ก', WHT_53: 'ภ.ง.ด.53' }
+const TITLES = { WHT_1: 'ภ.ง.ด.1', WHT_1K: 'ภ.ง.ด.1ก', WHT_3: 'ภ.ง.ด.3', WHT_3K: 'ภ.ง.ด.3ก', WHT_53: 'ภ.ง.ด.53' }
 const MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม']
 const money = (n) => formatBaht(n, false)
 const sum = (rows, key) => rows.reduce((s, r) => s + Math.round(r[key] * 100), 0) / 100
 
 export function buildPndSheetHtml({ form, rows, company, year, month }) {
-  if (!RD_FORMS[form]) throw new Error('ใบแนบมีเฉพาะ ภ.ง.ด.3, 3ก และ 53 เลือกแบบก่อนพิมพ์')
+  const payroll = Boolean(PAYROLL_FORMS[form])
+  if (!payroll && !RD_FORMS[form]) throw new Error('แบบนี้ยังไม่มีใบแนบ')
   if (!company?.name || normalizeTaxId(company.taxId).length !== 13) throw new Error('ข้อมูลบริษัทผู้จ่ายไม่ครบ กรอกที่ ตั้งค่าบัญชี > ข้อมูลบริษัท')
-  const lines = pndLines(rows.filter((r) => r.form === form))
+  const own = rows.filter((r) => r.form === form)
+  const lines = payroll ? own.map((r, i) => ({ seq: i + 1, rows: [r] })) : pndLines(own)
   if (!lines.length) throw new Error('ไม่มีรายการสำหรับพิมพ์')
   const items = lines.flatMap((l) => l.rows)
   const missing = items.filter((r) => r.missing?.length)
   if (missing.length) throw new Error(`ข้อมูลผู้รับเงินไม่ครบ: ${missing.map((r) => `${r.documentNo} (${r.missing.join(', ')})`).join('; ')}`)
 
-  const period = `${form === 'WHT_3K' ? 'ปีภาษี' : `${MONTHS[month - 1]}`} พ.ศ. ${Number(year) + 543}`
+  const period = `${form === 'WHT_3K' || form === 'WHT_1K' ? 'ปีภาษี' : `${MONTHS[month - 1]}`} พ.ศ. ${Number(year) + 543}`
   const body = lines.map(({ seq, rows: list }) => list.map((r, i) => `<tr>${i ? '' : `
     <td rowspan="${list.length}" class="mid" data-seq="${seq}">${seq}</td>
     <td rowspan="${list.length}">${escHtml(r.name)}<div class="sub">${escHtml(r.taxId)}</div><div class="sub">${escHtml(r.address)}</div></td>`}
-    <td class="mid">${escHtml(formatThaiDate(r.date))}</td><td>${escHtml(r.incomeType)}</td><td class="num">${r.rate}</td><td class="num">${money(r.base)}</td><td class="num">${money(r.wht)}</td><td class="mid">${r.condition}</td></tr>`).join('')).join('')
+    <td class="mid">${escHtml(formatThaiDate(r.date))}</td><td>${escHtml(r.incomeType)}</td><td class="num">${r.rate || '-'}</td><td class="num">${money(r.base)}</td><td class="num">${money(r.wht)}</td><td class="mid">${r.condition}</td></tr>`).join('')).join('')
 
   return `<!DOCTYPE html>
 <html lang="th"><head><meta charset="utf-8"/>

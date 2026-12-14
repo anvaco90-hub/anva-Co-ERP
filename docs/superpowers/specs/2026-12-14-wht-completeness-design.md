@@ -123,5 +123,14 @@ Each phase ends with tests, a build, and a browser check.
 - Source: RD "FORMAT" v2.0 (16/06/2568) for PND 3/3 Kor and PND 53, https://www.rd.go.th/63724.html.
 - `src/lib/rdFile.js` writes the file and numbers the attachment lines; the sheet (`pndSheet.js`) and 50 tawi use the same numbering.
 - Addresses are parsed from the one-line text (approach chosen by the user: no new contact fields).
-- Assumed, to confirm with the accountant: sender role 1, section 3 tredecim only, branch type V, filing channel 2 (internet), sender ID 0000, and the replacement of banned characters ("/" to "-").
+- Assumed, to confirm with the accountant: sender role 1, section 3 tredecim only, branch type V, filing channel 1 (file deposit), sender ID 0000, and the replacement of banned characters ("/" to "-").
 - Not yet test-imported into any Revenue Department program.
+
+## Phase 4 as built
+
+- Migration 150: `employees.address`, `payroll_tax_rows(year)` (admin, accounting, management), `tax_filings`.
+- PND 1 / 1 Kor come from paid payroll only; manual WHT_1 documents are excluded (user decision).
+- The monthly PND 1 lists every paid employee, including those with no tax (user decision).
+- Employee ID card number and address are entered on the employee form.
+- Assumed, to confirm with the accountant: income type 1 (40(1)), condition 1, tax rate field 0.00.
+- Not included: 50 tawi for employees.

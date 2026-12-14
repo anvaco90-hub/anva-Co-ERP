@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { parseThaiAddress, splitPayeeName, pndLines, pndSeqOf, buildRdFile, returnRows } from '../src/lib/rdFile.js'
+import { parseThaiAddress, splitPayeeName, pndLines, pndSeqOf, buildRdFile, returnRows, payrollTaxRows } from '../src/lib/rdFile.js'
 
 const company = { name: 'บริษัท เอ จำกัด', taxId: '0105566000001', branchCode: '00000' }
 const row = (over = {}) => ({
@@ -55,7 +55,7 @@ test('PND53 file: header, detail, file name and no BOM', () => {
   assert.ok(file.content.startsWith('H|'))
   assert.ok(file.content.endsWith('\r\n'))
   const [h, d] = fields(file)
-  assert.deepEqual(h, ['H', '0000', '0105566000001', '000000', '1', 'PND53', '0105566000001', '000000', 'สำนักงานใหญ่', '1', '0', '0', '0', '12', '2569', 'V', '00', '1', '100.00', '3.00', '0.00', '3.00', '0.00', 'USER1', '2'])
+  assert.deepEqual(h, ['H', '0000', '0105566000001', '000000', '1', 'PND53', '0105566000001', '000000', 'สำนักงานใหญ่', '1', '0', '0', '0', '12', '2569', 'V', '00', '1', '100.00', '3.00', '0.00', '3.00', '0.00', 'USER1', '1'])
   assert.equal(d.length, 38)
   assert.deepEqual(d.slice(0, 14), ['D', '1', '000000', '0105566012345', '0000000000', 'บริษัท', 'ข จำกัด', '', '01122569', '3.00', '100.00', '3.00', 'ค่าบริการ - ค่าจ้างทำของ', '1'])
   assert.deepEqual(d.slice(14, 20), ['00000000', '0.00', '0.00', '0.00', '', ''])
@@ -95,7 +95,7 @@ test('the file stops when a payee, the company or the registration code is incom
   assert.throws(() => build([row({ condition: 4 })]), /เงื่อนไข/)
   assert.throws(() => build([row()], { userId: ' ' }), /รหัสลงทะเบียน/)
   assert.throws(() => build([row()], { company: { name: '', taxId: '' } }), /ข้อมูลบริษัท/)
-  assert.throws(() => build([row()], { form: 'WHT_1' }), /ภ\.ง\.ด\.3, 3ก และ 53/)
+  assert.throws(() => build([row()], { form: 'WHT_2' }), /ยังไม่มีไฟล์ยื่นแบบ/)
   assert.throws(() => build([]), /ไม่มีรายการ/)
 })
 
@@ -110,4 +110,50 @@ test('one return holds every row of its form and period, filed or not', () => {
   const ids = (form) => returnRows(all, { form, year: 2026, month: 12 }).map((r) => r.id)
   assert.deepEqual(ids('WHT_53'), ['a', 'b'])
   assert.deepEqual(ids('WHT_3K'), ['e'])
+})
+
+const pay = (over = {}) => ({ emp_id: 'e1', emp_name: 'นายสมชาย ใจดี', id_card_no: '1-1017-00000-00-1', address: '12 ต.สุเทพ อ.เมือง จ.เชียงใหม่ 50200', pay_date: '2026-12-15', gross_pay: 15000, wht_amount: 100, ...over })
+const salaries = [
+  pay(), pay({ pay_date: '2026-12-31', gross_pay: 15000, wht_amount: 150.5 }),
+  pay({ pay_date: '2026-11-30', gross_pay: 20000, wht_amount: 200 }),
+  pay({ emp_id: 'e2', emp_name: 'นางสาวกานดา ดีใจ', id_card_no: '1101700000002', gross_pay: 9000, wht_amount: 0 }),
+  pay({ pay_date: '2025-12-31' }),
+]
+
+test('payroll lines: one per employee and period, zero tax included', () => {
+  const month = payrollTaxRows(salaries, { form: 'WHT_1', year: 2026, month: 12 })
+  assert.deepEqual(month.map((r) => [r.name, r.taxId, r.date, r.base, r.wht]), [
+    ['นางสาวกานดา ดีใจ', '1101700000002', '2026-12-15', 9000, 0],
+    ['นายสมชาย ใจดี', '1101700000001', '2026-12-31', 30000, 250.5],
+  ])
+  const year = payrollTaxRows(salaries, { form: 'WHT_1K', year: 2026 })
+  assert.deepEqual(year.map((r) => [r.date, r.base, r.wht]), [['2026-12-31', 9000, 0], ['2026-12-31', 50000, 450.5]])
+})
+
+test('PND1 file: 22 header fields, 26 detail fields, income code 1', () => {
+  const rows = payrollTaxRows(salaries, { form: 'WHT_1', year: 2026, month: 12 })
+  const file = build(rows, { form: 'WHT_1' })
+  assert.equal(file.fileName, 'PND1_0105566000001_000000_2569_12_00_00.txt')
+  const [h, , d] = fields(file)
+  assert.deepEqual(h, ['H', '0000', '0105566000001', '000000', '1', 'PND1', '0105566000001', '000000', 'สำนักงานใหญ่', '0', '12', '2569', 'V', '00', '2', '39000.00', '250.50', '0.00', '250.50', '0.00', 'USER1', '1'])
+  assert.equal(d.length, 26)
+  assert.deepEqual(d.slice(0, 14), ['D', '2', '000000', '1101700000001', '0000000000', 'นาย', 'สมชาย', 'ใจดี', '31122569', '0.00', '30000.00', '250.50', '1', '1'])
+  assert.deepEqual(d.slice(18), ['12', '', '', '', 'สุเทพ', 'เมือง', 'เชียงใหม่', '50200'])
+})
+
+test('PND1 annual file uses month 00 and the last day of the year', () => {
+  const file = build(payrollTaxRows(salaries, { form: 'WHT_1K', year: 2026 }), { form: 'WHT_1K' })
+  assert.equal(file.fileName, 'PND1A_0105566000001_000000_2569_00_00_00.txt')
+  const [h, d] = fields(file)
+  assert.deepEqual([h[5], h[10], d[8]], ['PND1A', '00', '31122569'])
+})
+
+test('PND1 stops on a missing id card, surname or district', () => {
+  const rows = payrollTaxRows([pay({ emp_name: 'สมชาย', id_card_no: null, address: '12 ถนนกลาง' })], { form: 'WHT_1', year: 2026, month: 12 })
+  assert.throws(() => build(rows, { form: 'WHT_1' }), /สมชาย \(เลขบัตรประชาชน, นามสกุล, อำเภอ\/เขต, จังหวัด, รหัสไปรษณีย์\)/)
+})
+
+test('paid payroll with no employee record says so, not which field to fill', () => {
+  const [line] = payrollTaxRows([pay({ emp_id: null, id_card_no: null, address: null })], { form: 'WHT_1', year: 2026, month: 12 })
+  assert.deepEqual(line.missing, ['ไม่พบในทะเบียนพนักงาน'])
 })

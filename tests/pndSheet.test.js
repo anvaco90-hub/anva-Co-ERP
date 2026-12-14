@@ -19,3 +19,10 @@ test('incomplete payees stop the print', () => {
   assert.throws(() => build([{ ...row, missing: ['ที่อยู่'] }]), /WT1.*ที่อยู่/)
   assert.throws(() => build([]), /ไม่มีรายการ/)
 })
+
+test('the payroll sheet numbers one line per employee', () => {
+  const lines = [{ ...row, id: 'e1', form: 'WHT_1K', rate: 0, wht: 0 }, { ...row, id: 'e2', form: 'WHT_1K', rate: 0 }]
+  const html = buildPndSheetHtml({ form: 'WHT_1K', rows: lines, company, year: 2026 })
+  assert.deepEqual([...html.matchAll(/data-seq="(\d+)"/g)].map((m) => m[1]), ['1', '2'])
+  assert.match(html, /ภ\.ง\.ด\.1ก · ปีภาษี พ\.ศ\. 2569/)
+})
