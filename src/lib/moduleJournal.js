@@ -140,6 +140,7 @@ export const isCompanyName = (name = '') => /บริษัท|บจก|หจ
  * Contractor retention: one JV recognising the work, then one JV per payment.
  * WHT is withheld when paying, so it is credited and reported in each payment's month:
  * balances are held gross of WHT, and a payment of net cash N clears N + its WHT share (WHT / net total).
+ * The share is rounded on the running total per kind, so paying in parts clears both balances to the satang.
  */
 export const retentionPrefix = (id) => `RET:${id}:`
 export function retentionEntries(r, calc, payments = [], payCode, recogDate) {
@@ -158,6 +159,19 @@ export function retentionEntries(r, calc, payments = [], payCode, recogDate) {
   ].filter((l) => l.debit || l.credit)
   const base = { project_id: r.project_id || null }
   const docNo = r.retention_no || who
+  const retentionWht = r2(retentionGross - calc.retention)
+  const pools = {
+    work: { cash: calc.workPayable, wht: r2(calc.wht - retentionWht), paid: 0 },
+    retention: { cash: calc.retention, wht: retentionWht, paid: 0 },
+  }
+  const whtOf = new Map()
+  for (const p of [...payments].sort((a, b) => String(a.pay_date).localeCompare(String(b.pay_date)) || String(a.id).localeCompare(String(b.id)))) {
+    const pool = pools[p.kind === 'retention' ? 'retention' : 'work']
+    const upTo = () => (pool.cash > 0 ? r2((pool.paid * pool.wht) / pool.cash) : 0)
+    const before = upTo()
+    pool.paid = r2(pool.paid + r2(p.amount))
+    whtOf.set(p, r2(upTo() - before))
+  }
   return [
     {
       ...base,
@@ -171,7 +185,7 @@ export function retentionEntries(r, calc, payments = [], payCode, recogDate) {
       const held = p.kind === 'retention'
       const desc = `${held ? 'จ่ายคืนเงินประกันผลงาน' : 'จ่ายค่างาน'} ${who}`
       const cash = r2(p.amount)
-      const wht = r2(cash * k)
+      const wht = whtOf.get(p)
       return {
         ...base,
         key: `${retentionPrefix(r.id)}pay:${p.id || i}`,

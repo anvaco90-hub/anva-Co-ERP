@@ -85,6 +85,7 @@ export default function DailyLaborPage() {
   const openEdit = (sheet) =>
     setEditing({
       ...sheet,
+      lead_name: sheet.lead_name || '', // saved as null when empty; save() calls .trim()
       lines: [...(sheet.daily_labor_lines || [])]
         .sort((a, b) => a.seq - b.seq)
         .map((l) => ({ ...l, project_id: l.project_id || '', days: l.days ?? '', note: l.note || '' })),

@@ -87,3 +87,15 @@ test('labor: list-page net equals the JV pay credit, across projects and mixed l
   const tax = laborEntries(sheet, lines, '1110-02', '2026-12-10').flatMap((e) => e.tax)
   assert.deepEqual(tax.map((t) => [t.party_name, t.base, t.wht]), [['ก', 999.99, 30]]) // one record per person
 })
+
+test('retention: split payments leave no satang behind and withhold exactly the contract WHT', () => {
+  const calc = calcRetention({ contract_amount: 17748.98, vat_enabled: true, wht_enabled: true, retention_rate: 10, retention_amount: '' })
+  const pays = [['work', 12179.35], ['work', 2747.86], ['work', 1756.83], ['retention', 591.63], ['retention', 591.63], ['retention', 591.64]]
+    .map(([kind, amount], i) => ({ id: String(i), kind, amount, pay_date: `2026-12-0${i + 1}` }))
+  const es = retentionEntries({ id: 'r', contractor_name: 'ก' }, calc, pays, '1110-02', '2026-12-01')
+  const bal = (code) => Math.round(es.flatMap((e) => e.lines).filter((l) => l.code === code).reduce((s, l) => s + l.credit - l.debit, 0) * 100) / 100 || 0 // -0 is 0
+  assert.ok(es.every((e) => Math.abs(e.lines.reduce((s, l) => s + l.debit - l.credit, 0)) < 0.001))
+  assert.equal(bal('2140-01'), 0)
+  assert.equal(bal('2110-02'), 0)
+  assert.equal(bal('2120-01'), calc.wht)
+})
