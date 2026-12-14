@@ -1,7 +1,7 @@
 import { getFileUrl } from '../../lib/files'
 import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { toast } from '../../lib/toast'
-import { confirmDialog } from '../../lib/confirmDialog'
+import { confirmDialog, confirmDanger } from '../../lib/confirmDialog'
 import { resolveWhtRow, whtRowsForOutput, whtDocKey, siblingIds } from '../../lib/whtPayee'
 import { groupCertificates, build50TawiPages, wrap50Tawi } from '../../lib/wht50Tawi'
 import WhtPayeeModal from './WhtPayeeModal'
@@ -181,10 +181,16 @@ export default function WithholdingTaxPage() {
       return
     }
     if (isWhtFiled(row) && !(await confirmDialog(`ปลดล็อก ${row.document_no} กลับเป็น "รอยื่นภาษี"?\nวันที่ยื่นเดิมจะถูกล้าง ใช้เมื่อต้องยื่นแบบเพิ่มเติม/แก้ไขเท่านั้น`))) return
+    const ids = siblingIds(records, row)
+    // here and not on the menu item, so the status pill asks too
+    if (nextStatus === 'ยกเลิก' && row.status !== 'ยกเลิก' && !(await confirmDanger(
+      `ยกเลิกเอกสาร ${row.document_no} (${row.resolved_name}) จำนวน ${ids.length} รายการ?\nรายการที่ยกเลิกจะไม่นับในยอดภาษีและพิมพ์ 50 ทวิไม่ได้ รายการบัญชีไม่เปลี่ยนตาม`,
+      { title: 'ยืนยันการยกเลิกเอกสาร', confirmLabel: 'ยกเลิกเอกสาร', cancelLabel: 'ไม่ยกเลิก' }
+    ))) return
     const { error: stErr } = await supabase
       .from('tax_records')
       .update({ status: nextStatus === '__RESET__' ? 'รอยื่นภาษี' : nextStatus })
-      .in('id', siblingIds(records, row))
+      .in('id', ids)
     if (stErr) { toast(`เปลี่ยนสถานะไม่สำเร็จ: ${stErr.message}`); return }
     await loadData()
   }
@@ -262,7 +268,7 @@ export default function WithholdingTaxPage() {
             หัก ณ ที่จ่ายและหนังสือรับรอง 50 ทวิ
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            ออกหนังสือรับรอง 50 ทวิ (ภ.ง.ด.3 / ภ.ง.ด.53) ประทับลายเซ็นอิเล็กทรอนิกส์ และส่งออกไฟล์ยื่นแบบภาษีออนไลน์
+            ออกหนังสือรับรอง 50 ทวิ (ภ.ง.ด. ทุกแบบ) ประทับลายเซ็นอิเล็กทรอนิกส์ และส่งออกไฟล์ยื่นแบบภาษีออนไลน์
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

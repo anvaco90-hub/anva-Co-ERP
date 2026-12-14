@@ -489,7 +489,7 @@ export default function TaxReportsPage() {
                 : 'bg-white text-slate-700 hover:border-sky-400 hover:text-sky-700 hover:bg-sky-50/40 border-slate-300 dark:text-slate-300 dark:bg-slate-900 dark:border-slate-700'
             }`}
           >
-            หัก ณ ที่จ่าย (ภ.ง.ด.3/53)
+            หัก ณ ที่จ่าย (ภ.ง.ด.)
           </button>
           <button
             type="button"
