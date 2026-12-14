@@ -602,9 +602,7 @@ export default function POForm() {
       const paidSoFar = Number(po?.deposit_paid_amount || 0)
       const rawRemaining = Math.round((netAmount - paidSoFar) * 100) / 100
       const hadPayment = Boolean(id) && paidSoFar > 0 && ['ชำระครบแล้ว', 'จ่ายมัดจำแล้ว'].includes(po?.payment_status)
-      const poPayStatusAfterEdit = hadPayment
-        ? (rawRemaining > 0.05 ? 'จ่ายมัดจำแล้ว' : 'ชำระครบแล้ว')
-        : sendToAccounting ? 'รอชำระเงิน' : (po?.payment_status || 'รอชำระเงิน')
+      const poPayStatusAfterEdit = sendToAccounting ? 'รอชำระเงิน' : (po?.payment_status || 'รอชำระเงิน')
 
       const extraFields = {
         buyer_name: buyerName,
@@ -614,8 +612,8 @@ export default function POForm() {
         deposit_amount: calcDepositAmount,
         remaining_amount: Math.max(0, Math.round((netAmount - Number(po?.deposit_paid_amount || 0)) * 100) / 100),
         payment_channel_requested: paymentChannelRequested,
-        // keep the existing status on edit (forcing 'รอชำระเงิน' reopened paid POs), but a paid PO whose new total
-        // exceeds what was paid goes back to partial so the difference is payable through the normal payment flow
+        // keep the existing status on edit (forcing 'รอชำระเงิน' reopened paid POs); for a PO that already has a payment the
+        // database decides (partial when the new total exceeds what was paid, migrations 136 / 138) and ignores this value
         payment_status: poPayStatusAfterEdit,
         quotation_id: salesQuotationId || null,
         sales_quotation_no: salesQuotationNo || null,
@@ -641,7 +639,7 @@ export default function POForm() {
         custom_vendor_name: finalCustomVendorName || null,
       }
 
-      // one RPC saves the PO, its items and the extra fields (quotation link, tax, payment terms) in one transaction (migration 135)
+      // one RPC saves the PO, its items, the extra fields and (edit of a paid PO) the payment state and AP row in one transaction (migrations 135, 136)
       const { data: savedId, error: saveErr } = await supabase.rpc('save_purchase_order', {
         p_po_id: id || null,
         p_pr_id: id || !selectedPrId || selectedPrId === 'DIRECT_PO' ? null : selectedPrId,
@@ -654,36 +652,6 @@ export default function POForm() {
 
       if (id) {
         if (hadPayment) {
-          // The goods-receipt flow keeps ONE AP row per PO (earliest by created_at, see post_goods_receipt_accounting_and_ap)
-          // and its debt is the value received so far. Touch only that row, scaled by the received share of the new total.
-          // RLS: accounting roles only, others are skipped.
-          const receivedValue = items.reduce((s, it) => s + Math.min(Number(it.received) || 0, Number(it.quantity) || 0) * (Number(it.price ?? it.unit_price) || 0), 0)
-          const receivedShare = subtotal > 0 ? Math.min(1, receivedValue / subtotal) : 0
-          const apDebt = Math.round(netAmount * receivedShare * 100) / 100
-          if (apDebt > 0) {
-            const { data: apRow, error: apFindErr } = await supabase
-              .from('accounts_payable')
-              .select('id')
-              .eq('po_id', id)
-              .order('created_at', { ascending: true })
-              .limit(1)
-              .maybeSingle()
-            if (apFindErr) console.warn('AP sync skipped:', apFindErr.message)
-            else if (apRow) {
-              const apRemaining = Math.max(0, Math.round((apDebt - paidSoFar) * 100) / 100)
-              const { error: apErr } = await supabase
-                .from('accounts_payable')
-                .update({
-                  total_debt: apDebt,
-                  paid_amount: paidSoFar,
-                  remaining_amount: apRemaining,
-                  status: apRemaining <= 0.05 ? 'paid' : 'partial',
-                  updated_at: new Date().toISOString(),
-                })
-                .eq('id', apRow.id)
-              if (apErr) console.warn('AP sync skipped:', apErr.message)
-            }
-          }
           if (rawRemaining > 0.05) toast(`ยอดใบสั่งซื้อเพิ่มขึ้น: ค้างจ่ายเพิ่ม ${rawRemaining.toLocaleString('th-TH', { minimumFractionDigits: 2 })} บาท สถานะเปลี่ยนเป็น "จ่ายมัดจำแล้ว"`, 'info')
           else if (rawRemaining < -0.05) toast(`ยอดใบสั่งซื้อลดลง: จ่ายเกินไป ${Math.abs(rawRemaining).toLocaleString('th-TH', { minimumFractionDigits: 2 })} บาท ต้องขอคืนจากผู้ขายและบันทึกบัญชีเอง`, 'error')
         }

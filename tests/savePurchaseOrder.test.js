@@ -20,3 +20,21 @@ test('save_purchase_order sets every extra field POForm sends', () => {
   assert.ok(sent.length >= 28)
   for (const col of sent) assert.match(sql, new RegExp(`\\b${col} = r\\.${col}\\b`), `${col} missing in 135`)
 })
+
+test('POForm leaves the payment state and AP re-sync of an edited PO to the RPC (136)', () => {
+  const src = read('src/pages/purchasing/POForm.jsx')
+  assert.doesNotMatch(src, /from\('accounts_payable'\)\s*\.(update|insert|delete|upsert)/)
+  const sql = read('supabase/migrations/138_save_purchase_order_single_update.sql')
+  assert.match(sql, /select \* into v_po from purchase_orders where id = p_po_id for update/)
+  assert.match(sql, /update accounts_payable set/)
+  // one write of the PO row for the extra fields: remaining_amount and payment_status are set inside it, not by later updates
+  assert.equal(sql.split('update public.purchase_orders po set').length, 2)
+  assert.doesNotMatch(sql, /update purchase_orders set (remaining_amount|payment_status)/)
+})
+
+test('a direct PO number always comes from next_doc_no: no random fallback in the live function body (137)', () => {
+  const sql = read('supabase/migrations/137_save_purchase_order_no_random_number.sql')
+  assert.match(sql, /v_po_no := public\.next_doc_no\('PO'\);/)
+  assert.doesNotMatch(sql.split('begin;')[1], /random\(\)/)
+  assert.doesNotMatch(read('supabase/migrations/138_save_purchase_order_single_update.sql').split('begin;')[1], /random\(\)/)
+})
