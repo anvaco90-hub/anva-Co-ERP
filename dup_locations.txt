@@ -1,0 +1,265 @@
+﻿=== chart_of_accounts (x6) ===
+  Line 48: supabase\migrations\003_accounting_module.sql
+  Line 16: supabase\migrations\003_purchasing.sql
+  Line 52: supabase\migrations\011_accounting_schema_ddl.sql
+  Line 313: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 108: supabase\migrations\015_five_accounting_reports_simulation.sql
+  Line 449: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== contacts (x6) ===
+  Line 18: supabase\migrations\003_accounting_module.sql
+  Line 24: supabase\migrations\011_accounting_schema_ddl.sql
+  Line 99: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 21: supabase\migrations\015_five_accounting_reports_simulation.sql
+  Line 143: supabase\migrations\016_complete_system_crud_fix.sql
+  Line 8: supabase\migrations\029_unified_contacts_module.sql
+
+=== journal_entries (x6) ===
+  Line 127: supabase\migrations\003_accounting_module.sql
+  Line 30: supabase\migrations\003_purchasing.sql
+  Line 86: supabase\migrations\011_accounting_schema_ddl.sql
+  Line 347: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 312: supabase\migrations\015_five_accounting_reports_simulation.sql
+  Line 468: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== journal_entry_lines (x6) ===
+  Line 148: supabase\migrations\003_accounting_module.sql
+  Line 41: supabase\migrations\003_purchasing.sql
+  Line 115: supabase\migrations\011_accounting_schema_ddl.sql
+  Line 370: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 330: supabase\migrations\015_five_accounting_reports_simulation.sql
+  Line 489: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== accounts_payable (x5) ===
+  Line 44: supabase\migrations\010_complete_enterprise_seed.sql
+  Line 261: supabase\migrations\011_accounting_schema_ddl.sql
+  Line 518: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 206: supabase\migrations\015_five_accounting_reports_simulation.sql
+  Line 532: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== customers (x5) ===
+  Line 8: supabase\migrations\008_quotations.sql
+  Line 9: supabase\migrations\009_clean_and_seed_realistic_data.sql
+  Line 83: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 82: supabase\migrations\015_five_accounting_reports_simulation.sql
+  Line 115: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== expenses (x5) ===
+  Line 292: supabase\migrations\003_accounting_module.sql
+  Line 207: supabase\migrations\011_accounting_schema_ddl.sql
+  Line 457: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 262: supabase\migrations\015_five_accounting_reports_simulation.sql
+  Line 556: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== sales_invoices (x5) ===
+  Line 261: supabase\migrations\003_accounting_module.sql
+  Line 159: supabase\migrations\011_accounting_schema_ddl.sql
+  Line 409: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 169: supabase\migrations\015_five_accounting_reports_simulation.sql
+  Line 500: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== tax_records (x5) ===
+  Line 235: supabase\migrations\003_accounting_module.sql
+  Line 135: supabase\migrations\011_accounting_schema_ddl.sql
+  Line 386: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 240: supabase\migrations\015_five_accounting_reports_simulation.sql
+  Line 641: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== fleet_card_expenses (x4) ===
+  Line 113: supabase\migrations\010_complete_enterprise_seed.sql
+  Line 326: supabase\migrations\011_accounting_schema_ddl.sql
+  Line 616: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 678: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== payment_transactions (x4) ===
+  Line 539: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 51: supabase\migrations\014_purchasing_accounting_workflow.sql
+  Line 345: supabase\migrations\015_five_accounting_reports_simulation.sql
+  Line 603: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== projects (x4) ===
+  Line 31: supabase\migrations\001_auth_and_projects.sql
+  Line 28: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 134: supabase\migrations\015_five_accounting_reports_simulation.sql
+  Line 34: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== quotation_items (x4) ===
+  Line 66: supabase\migrations\008_quotations.sql
+  Line 59: supabase\migrations\009_clean_and_seed_realistic_data.sql
+  Line 165: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 220: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== quotations (x4) ===
+  Line 31: supabase\migrations\008_quotations.sql
+  Line 24: supabase\migrations\009_clean_and_seed_realistic_data.sql
+  Line 127: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 169: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== retention_guarantees (x4) ===
+  Line 82: supabase\migrations\010_complete_enterprise_seed.sql
+  Line 297: supabase\migrations\011_accounting_schema_ddl.sql
+  Line 587: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 661: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== vendors (x4) ===
+  Line 49: supabase\migrations\003_purchasing.sql
+  Line 72: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 55: supabase\migrations\015_five_accounting_reports_simulation.sql
+  Line 84: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== attendance_records (x3) ===
+  Line 177: supabase\migrations\010_complete_enterprise_seed.sql
+  Line 664: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 707: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== company_assets (x3) ===
+  Line 238: supabase\migrations\010_complete_enterprise_seed.sql
+  Line 692: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 732: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== daily_labor_lines (x3) ===
+  Line 576: supabase\combined_102_120.sql
+  Line 69: supabase\combined_105_123.sql
+  Line 21: supabase\migrations\105_daily_labor.sql
+
+=== daily_labor_sheets (x3) ===
+  Line 563: supabase\combined_102_120.sql
+  Line 56: supabase\combined_105_123.sql
+  Line 8: supabase\migrations\105_daily_labor.sql
+
+=== delivery_notes (x3) ===
+  Line 804: supabase\combined_102_120.sql
+  Line 297: supabase\combined_105_123.sql
+  Line 10: supabase\migrations\111_delivery_notes.sql
+
+=== employees (x3) ===
+  Line 144: supabase\migrations\010_complete_enterprise_seed.sql
+  Line 642: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 694: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== expense_payment_schedules (x3) ===
+  Line 532: supabase\combined_102_120.sql
+  Line 1063: supabase\combined_105_123.sql
+  Line 13: supabase\migrations\123_expense_payment_schedule.sql
+
+=== fleet_vehicles (x3) ===
+  Line 625: supabase\combined_102_120.sql
+  Line 118: supabase\combined_105_123.sql
+  Line 17: supabase\migrations\106_fleet_card_fields.sql
+
+=== goods_receipt_items (x3) ===
+  Line 124: supabase\migrations\003_purchasing.sql
+  Line 273: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 395: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== goods_receipts (x3) ===
+  Line 115: supabase\migrations\003_purchasing.sql
+  Line 257: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 385: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== inventory_items (x3) ===
+  Line 60: supabase\migrations\003_purchasing.sql
+  Line 53: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 355: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== item_categories (x3) ===
+  Line 9: supabase\migrations\005_main_store_and_audit.sql
+  Line 42: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 347: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== leave_requests (x3) ===
+  Line 208: supabase\migrations\010_complete_enterprise_seed.sql
+  Line 677: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 718: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== purchase_order_items (x3) ===
+  Line 104: supabase\migrations\003_purchasing.sql
+  Line 245: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 321: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== purchase_orders (x3) ===
+  Line 94: supabase\migrations\003_purchasing.sql
+  Line 200: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 282: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== purchase_requisition_items (x3) ===
+  Line 85: supabase\migrations\003_purchasing.sql
+  Line 190: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 272: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== purchase_requisitions (x3) ===
+  Line 76: supabase\migrations\003_purchasing.sql
+  Line 179: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 258: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== retention_payments (x3) ===
+  Line 664: supabase\combined_102_120.sql
+  Line 157: supabase\combined_105_123.sql
+  Line 18: supabase\migrations\107_retention_payments.sql
+
+=== site_staff (x3) ===
+  Line 734: supabase\combined_102_120.sql
+  Line 227: supabase\combined_105_123.sql
+  Line 8: supabase\migrations\109_staff_site_logs.sql
+
+=== staff_salaries (x3) ===
+  Line 839: supabase\combined_102_120.sql
+  Line 332: supabase\combined_105_123.sql
+  Line 6: supabase\migrations\112_staff_salaries.sql
+
+=== staff_site_logs (x3) ===
+  Line 742: supabase\combined_102_120.sql
+  Line 235: supabase\combined_105_123.sql
+  Line 16: supabase\migrations\109_staff_site_logs.sql
+
+=== stock_issue_items (x3) ===
+  Line 13: supabase\migrations\004_store.sql
+  Line 304: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 426: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== stock_issues (x3) ===
+  Line 4: supabase\migrations\004_store.sql
+  Line 294: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 416: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== stock_lots (x3) ===
+  Line 38: supabase\migrations\005_main_store_and_audit.sql
+  Line 281: supabase\migrations\013_full_realistic_simulation_seed.sql
+  Line 402: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== boq_items (x2) ===
+  Line 36: supabase\migrations\025_boq_and_sales_flow.sql
+  Line 107: supabase\migrations\027_realistic_sales_and_purchasing_seed.sql
+
+=== boqs (x2) ===
+  Line 15: supabase\migrations\025_boq_and_sales_flow.sql
+  Line 88: supabase\migrations\027_realistic_sales_and_purchasing_seed.sql
+
+=== doc_sequences (x2) ===
+  Line 8: supabase\migrations\003_purchasing.sql
+  Line 235: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== inventory_stock (x2) ===
+  Line 67: supabase\migrations\003_purchasing.sql
+  Line 376: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== policy_backup_080 (x2) ===
+  Line 110: supabase\combined_080_081.sql
+  Line 106: supabase\migrations\080_module_permissions.sql
+
+=== profiles (x2) ===
+  Line 4: supabase\migrations\001_auth_and_projects.sql
+  Line 24: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== project_budget_items (x2) ===
+  Line 8: supabase\migrations\002_project_budget.sql
+  Line 59: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== purchase_audit_log (x2) ===
+  Line 353: supabase\migrations\005_main_store_and_audit.sql
+  Line 333: supabase\migrations\016_complete_system_crud_fix.sql
+
+=== stock_adjustments (x2) ===
+  Line 66: supabase\migrations\005_main_store_and_audit.sql
+  Line 434: supabase\migrations\016_complete_system_crud_fix.sql
+

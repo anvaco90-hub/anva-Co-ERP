@@ -1,4 +1,4 @@
--- ==============================================================================
+﻿-- ==============================================================================
 -- ANVA & CO., LTD. (anva-Co-ERP) - Accounting Module (Phase 3 / General Ledger)
 -- Inspired by FlowAccount: Double-Entry Bookkeeping & Single Entry of Truth
 -- Migration: 003_accounting_module.sql
@@ -15,21 +15,6 @@ $$;
 -- ------------------------------------------------------------------------------
 -- 1) Master Contacts Table (Unified Customer / Vendor Directory)
 -- ------------------------------------------------------------------------------
-create table if not exists contacts (
-  id uuid primary key default gen_random_uuid(),
-  contact_code text unique not null,
-  contact_type text not null default 'both' check (contact_type in ('customer', 'vendor', 'both')),
-  company_name text not null,
-  branch_code text default '00000',
-  tax_id text,
-  contact_person text,
-  phone text,
-  email text,
-  address text,
-  is_active boolean default true,
-  created_at timestamptz default now(),
-  updated_at timestamptz default now()
-);
 
 -- Sync initial contacts from customers & vendors if they exist
 insert into contacts (contact_code, contact_type, company_name, tax_id, phone, address)
@@ -45,17 +30,6 @@ on conflict (contact_code) do nothing;
 -- ------------------------------------------------------------------------------
 -- 2) Chart of Accounts (ผังบัญชีมาตรฐานธุรกิจ SME ไทย)
 -- ------------------------------------------------------------------------------
-create table if not exists chart_of_accounts (
-  id uuid primary key default gen_random_uuid(),
-  account_code text unique not null,
-  account_name_th text not null,
-  account_name_en text,
-  account_category text not null check (account_category in ('Asset', 'Liability', 'Equity', 'Revenue', 'Expense')),
-  is_system_default boolean default false,
-  is_active boolean default true,
-  created_at timestamptz default now(),
-  updated_at timestamptz default now()
-);
 
 -- Upgrade existing columns if chart_of_accounts was created previously
 alter table chart_of_accounts add column if not exists account_name_th text;
@@ -124,37 +98,11 @@ on conflict (account_code) do update set
 -- ------------------------------------------------------------------------------
 -- 3) General Ledger: journal_entries & journal_entry_lines
 -- ------------------------------------------------------------------------------
-create table if not exists journal_entries (
-  id uuid primary key default gen_random_uuid(),
-  entry_no text unique not null,
-  entry_date date not null default current_date,
-  reference_type text not null check (reference_type in ('INV', 'RC', 'RI', 'EXP', 'PAY', 'MANUAL')),
-  reference_id uuid,
-  project_id uuid references projects(id) on delete set null,
-  description text,
-  accounting_status text not null default 'รอดำเนินการ' check (accounting_status in ('รอดำเนินการ', 'อนุมัติแล้ว', 'ยกเลิก')),
-  created_by uuid references profiles(id) default auth.uid(),
-  approved_by uuid references profiles(id),
-  approved_at timestamptz,
-  created_at timestamptz default now(),
-  updated_at timestamptz default now()
-);
 
 -- Indexing for high-speed General Ledger lookups
 create index if not exists idx_journal_entries_date on journal_entries (entry_date desc);
 create index if not exists idx_journal_entries_ref on journal_entries (reference_type, reference_id);
 create index if not exists idx_journal_entries_status on journal_entries (accounting_status);
-
-create table if not exists journal_entry_lines (
-  id uuid primary key default gen_random_uuid(),
-  journal_entry_id uuid not null references journal_entries(id) on delete cascade,
-  account_id uuid not null references chart_of_accounts(id) on delete restrict,
-  contact_id uuid,
-  debit numeric(15,2) not null default 0 check (debit >= 0),
-  credit numeric(15,2) not null default 0 check (credit >= 0),
-  line_description text,
-  created_at timestamptz default now()
-);
 
 create index if not exists idx_journal_lines_entry on journal_entry_lines (journal_entry_id);
 create index if not exists idx_journal_lines_account on journal_entry_lines (account_id);
@@ -232,25 +180,6 @@ create trigger trg_prevent_approved_lines_mod
 -- ------------------------------------------------------------------------------
 -- 5) Tax Records Table (VAT & Withholding Tax Compliance - ภ.พ.30, ภ.ง.ด.3, ภ.ง.ด.53)
 -- ------------------------------------------------------------------------------
-create table if not exists tax_records (
-  id uuid primary key default gen_random_uuid(),
-  tax_type text not null check (tax_type in ('OUTPUT_VAT', 'INPUT_VAT', 'WHT_3', 'WHT_53')),
-  tax_month int not null check (tax_month between 1 and 12),
-  tax_year int not null check (tax_year >= 2000),
-  document_date date not null,
-  document_no text not null,
-  vendor_tax_invoice_no text,
-  contact_id uuid,
-  project_id uuid references projects(id) on delete set null,
-  base_amount numeric(15,2) not null default 0,
-  vat_amount numeric(15,2) not null default 0,
-  wht_rate numeric(5,2) default 0,
-  wht_amount numeric(15,2) not null default 0,
-  status text not null default 'รอยื่นภาษี' check (status in ('รอยื่นภาษี', 'ยื่นภาษีแล้ว', 'ยกเลิก')),
-  journal_entry_id uuid references journal_entries(id) on delete set null,
-  created_at timestamptz default now(),
-  updated_at timestamptz default now()
-);
 
 create index if not exists idx_tax_records_period on tax_records (tax_year, tax_month, tax_type);
 create index if not exists idx_tax_records_doc on tax_records (document_no);
@@ -258,66 +187,10 @@ create index if not exists idx_tax_records_doc on tax_records (document_no);
 -- ------------------------------------------------------------------------------
 -- 6) Supporting Transaction Tables: sales_invoices & expenses (If not present)
 -- ------------------------------------------------------------------------------
-create table if not exists sales_invoices (
-  id uuid primary key default gen_random_uuid(),
-  invoice_no text unique not null,
-  quotation_id uuid references quotations(id) on delete set null,
-  customer_id uuid references customers(id) on delete set null,
-  contact_id uuid references contacts(id) on delete set null,
-  project_id uuid references projects(id) on delete set null,
-  issue_date date not null default current_date,
-  due_date date not null default current_date + interval '30 days',
-  currency text default 'THB',
-  subtotal numeric(15,2) not null default 0,
-  discount_amount numeric(15,2) default 0,
-  vat_rate numeric(5,2) default 7.00,
-  vat_amount numeric(15,2) not null default 0,
-  wht_rate numeric(5,2) default 0,
-  wht_amount numeric(15,2) not null default 0,
-  total_amount numeric(15,2) not null default 0,
-  status text not null default 'ฉบับร่าง' check (status in ('ฉบับร่าง', 'รอเก็บเงิน', 'เก็บเงินแล้ว', 'ยกเลิก')),
-  paid_amount numeric(15,2) default 0,
-  remaining_amount numeric(15,2) default 0,
-  is_opening_balance boolean default false,
-  notes text,
-  created_by uuid references profiles(id) default auth.uid(),
-  created_at timestamptz default now(),
-  updated_at timestamptz default now()
-);
 
 alter table sales_invoices add column if not exists paid_amount numeric(15,2) default 0;
 alter table sales_invoices add column if not exists remaining_amount numeric(15,2) default 0;
 alter table sales_invoices add column if not exists is_opening_balance boolean default false;
-
-create table if not exists expenses (
-  id uuid primary key default gen_random_uuid(),
-  expense_no text unique not null,
-  vendor_id uuid references vendors(id) on delete set null,
-  contact_id uuid references contacts(id) on delete set null,
-  project_id uuid references projects(id) on delete set null,
-  expense_date date not null default current_date,
-  due_date date,
-  expense_category text default 'งานก่อสร้างและดำเนินงาน',
-  account_code text default '5110-01',
-  description text not null,
-  payment_method text default 'โอนเงิน',
-  subtotal numeric(15,2) not null default 0,
-  vat_rate numeric(5,2) default 7.00,
-  vat_amount numeric(15,2) not null default 0,
-  wht_rate numeric(5,2) default 0,
-  wht_amount numeric(15,2) not null default 0,
-  total_amount numeric(15,2) not null default 0,
-  vendor_tax_invoice_no text,
-  tax_invoice_date date,
-  is_asset boolean default false,
-  accounting_status text default 'รอดำเนินการ' check (accounting_status in ('รอดำเนินการ', 'อนุมัติแล้ว', 'ยกเลิก')),
-  status text not null default 'รอดำเนินการ' check (status in ('รอดำเนินการ', 'อนุมัติแล้ว', 'จ่ายเงินแล้ว', 'ยกเลิก')),
-  approved_by uuid references profiles(id),
-  approved_at timestamptz,
-  created_by uuid references profiles(id) default auth.uid(),
-  created_at timestamptz default now(),
-  updated_at timestamptz default now()
-);
 
 alter table expenses add column if not exists vendor_tax_invoice_no text;
 alter table expenses add column if not exists tax_invoice_date date;
@@ -859,4 +732,5 @@ create policy "write_expenses" on expenses for all using (get_my_role() in ('adm
 -- 13) Reload Schema Cache
 -- ------------------------------------------------------------------------------
 notify pgrst, 'reload schema';
+
 

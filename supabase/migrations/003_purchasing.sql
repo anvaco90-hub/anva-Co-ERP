@@ -1,24 +1,11 @@
--- ขั้นที่ 3: โมดูลจัดซื้อ (PR -> PO -> รับของเข้าสโตร์ + ลงบัญชีอัตโนมัติ)
+﻿-- ขั้นที่ 3: โมดูลจัดซื้อ (PR -> PO -> รับของเข้าสโตร์ + ลงบัญชีอัตโนมัติ)
 -- รันใน SQL Editor (โปรเจกต์ dev ก่อน แล้วค่อยโปรเจกต์จริง)
 -- หลักการ: ตารางเอกสาร/สต็อก/บัญชี "ไม่มี policy เขียน" — เขียนได้ผ่านฟังก์ชัน RPC เท่านั้น
 
 ------------------------------------------------------------
 -- 1) ตารางพื้นฐาน
 ------------------------------------------------------------
-create table doc_sequences (
-  prefix text not null,
-  doc_year int not null,
-  last_no int not null default 0,
-  primary key (prefix, doc_year)
-);
 alter table doc_sequences enable row level security;  -- ไม่มี policy = client เข้าไม่ได้
-
-create table chart_of_accounts (
-  id uuid primary key default gen_random_uuid(),
-  account_code text unique not null,
-  account_name text not null,
-  account_type text not null check (account_type in ('asset','liability','equity','revenue','expense'))
-);
 -- ผังบัญชีตั้งต้น (ขั้นที่ 5 จะทำหน้าจัดการเพิ่มเติม)
 insert into chart_of_accounts (account_code, account_name, account_type) values
   ('1110','เงินสด/เงินฝากธนาคาร','asset'),
@@ -27,107 +14,7 @@ insert into chart_of_accounts (account_code, account_name, account_type) values
   ('5100','ต้นทุนวัสดุ','expense'),
   ('5200','ต้นทุนแรงงาน','expense');
 
-create table journal_entries (
-  id uuid primary key default gen_random_uuid(),
-  entry_no text unique not null,
-  entry_date date not null,
-  description text,
-  project_id uuid references projects(id),
-  source_module text default 'manual' check (source_module in ('manual','purchasing','store','hr')),
-  source_ref text,
-  created_by uuid references profiles(id),
-  created_at timestamptz default now()
-);
-create table journal_entry_lines (
-  id uuid primary key default gen_random_uuid(),
-  journal_entry_id uuid references journal_entries(id) on delete cascade,
-  account_id uuid references chart_of_accounts(id),
-  debit numeric(15,2) default 0,
-  credit numeric(15,2) default 0
-);
-
-create table vendors (
-  id uuid primary key default gen_random_uuid(),
-  vendor_code text unique not null,
-  vendor_name text not null,
-  contact_person text,
-  phone text,
-  tax_id text,
-  address text
-);
-
 create sequence inventory_item_code_seq;
-create table inventory_items (
-  id uuid primary key default gen_random_uuid(),
-  item_code text unique not null,
-  item_name text not null,
-  unit text,
-  reorder_point numeric(12,2) default 0
-);
-create table inventory_stock (
-  id uuid primary key default gen_random_uuid(),
-  item_id uuid not null references inventory_items(id),
-  project_id uuid not null references projects(id),
-  qty_on_hand numeric(12,2) not null default 0,
-  avg_unit_cost numeric(15,2) not null default 0,
-  unique (item_id, project_id)
-);
-
-create table purchase_requisitions (
-  id uuid primary key default gen_random_uuid(),
-  pr_no text unique not null,
-  project_id uuid not null references projects(id),
-  requested_by uuid references profiles(id),
-  request_date date not null,
-  status text not null default 'pending' check (status in ('pending','ordered','cancelled')),
-  notes text
-);
-create table purchase_requisition_items (
-  id uuid primary key default gen_random_uuid(),
-  pr_id uuid not null references purchase_requisitions(id) on delete cascade,
-  item_name text not null,
-  quantity numeric(12,2) not null check (quantity > 0),
-  unit text,
-  estimated_price numeric(15,2) default 0
-);
-
-create table purchase_orders (
-  id uuid primary key default gen_random_uuid(),
-  po_no text unique not null,
-  pr_id uuid references purchase_requisitions(id),
-  project_id uuid not null references projects(id),
-  vendor_id uuid not null references vendors(id),
-  order_date date not null,
-  total_amount numeric(15,2) default 0,
-  status text not null default 'open' check (status in ('open','partial','received','cancelled'))
-);
-create table purchase_order_items (
-  id uuid primary key default gen_random_uuid(),
-  po_id uuid not null references purchase_orders(id) on delete cascade,
-  item_id uuid references inventory_items(id),  -- ผูกกับสินค้าคงคลังตอนรับของครั้งแรก
-  item_name text not null,
-  quantity numeric(12,2) not null check (quantity > 0),
-  unit text,
-  unit_price numeric(15,2) not null check (unit_price >= 0),
-  qty_received numeric(12,2) not null default 0
-);
-
-create table goods_receipts (
-  id uuid primary key default gen_random_uuid(),
-  grn_no text unique not null,
-  po_id uuid not null references purchase_orders(id),
-  received_date date not null,
-  received_by uuid references profiles(id),
-  journal_entry_id uuid references journal_entries(id),
-  attachments jsonb default '[]'  -- ขั้นที่ 7: [{r2Key, name, contentType}]
-);
-create table goods_receipt_items (
-  id uuid primary key default gen_random_uuid(),
-  grn_id uuid not null references goods_receipts(id) on delete cascade,
-  po_item_id uuid not null references purchase_order_items(id),
-  qty_received numeric(12,2) not null,
-  unit_cost numeric(15,2) not null
-);
 
 create index on purchase_requisition_items (pr_id);
 create index on purchase_order_items (po_id);
@@ -354,3 +241,5 @@ revoke all on function confirm_goods_receipt(uuid, jsonb) from public, anon;
 grant execute on function create_purchase_requisition(uuid, text, jsonb) to authenticated;
 grant execute on function create_purchase_order(uuid, uuid, uuid, jsonb) to authenticated;
 grant execute on function confirm_goods_receipt(uuid, jsonb) to authenticated;
+
+

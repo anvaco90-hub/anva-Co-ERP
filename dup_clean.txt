@@ -1,0 +1,54 @@
+﻿
+Count Name                      
+----- ----                      
+    6 chart_of_accounts         
+    6 contacts                  
+    6 journal_entries           
+    6 journal_entry_lines       
+    5 accounts_payable          
+    5 customers                 
+    5 expenses                  
+    5 sales_invoices            
+    5 tax_records               
+    4 fleet_card_expenses       
+    4 payment_transactions      
+    4 projects                  
+    4 quotation_items           
+    4 quotations                
+    4 retention_guarantees      
+    4 vendors                   
+    3 attendance_records        
+    3 company_assets            
+    3 daily_labor_lines         
+    3 daily_labor_sheets        
+    3 delivery_notes            
+    3 employees                 
+    3 expense_payment_schedules 
+    3 fleet_vehicles            
+    3 goods_receipt_items       
+    3 goods_receipts            
+    3 inventory_items           
+    3 item_categories           
+    3 leave_requests            
+    3 purchase_order_items      
+    3 purchase_orders           
+    3 purchase_requisition_items
+    3 purchase_requisitions     
+    3 retention_payments        
+    3 site_staff                
+    3 staff_salaries            
+    3 staff_site_logs           
+    3 stock_issue_items         
+    3 stock_issues              
+    3 stock_lots                
+    2 boq_items                 
+    2 boqs                      
+    2 doc_sequences             
+    2 inventory_stock           
+    2 policy_backup_080         
+    2 profiles                  
+    2 project_budget_items      
+    2 purchase_audit_log        
+    2 stock_adjustments         
+
+

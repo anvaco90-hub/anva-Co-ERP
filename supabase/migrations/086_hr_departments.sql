@@ -1,16 +1,8 @@
--- ============================================================
+﻿-- ============================================================
 -- Migration 086: HR Departments Registry (หมวดหมู่แผนกและรหัสแผนก)
 -- ============================================================
 
 begin;
-
-CREATE TABLE IF NOT EXISTS public.hr_departments (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  dept_code text UNIQUE NOT NULL,
-  dept_name text NOT NULL,
-  is_active boolean NOT NULL DEFAULT true,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
 
 INSERT INTO public.hr_departments (dept_code, dept_name) VALUES
   ('ENG', 'วิศวกรรมและโครงการ'),
@@ -35,3 +27,4 @@ REVOKE ALL ON public.hr_departments FROM anon;
 commit;
 
 notify pgrst, 'reload schema';
+

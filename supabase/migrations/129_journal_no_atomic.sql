@@ -1,4 +1,4 @@
--- 129: generate_journal_entry_no is atomic (known-bugs M2).
+﻿-- 129: generate_journal_entry_no is atomic (known-bugs M2).
 -- Before: max(entry_no) + 1 read from journal_entries, so two callers in the same instant got the same number
 -- (the unique entry_no then rejected the second insert). Client callers (journalNo.js) call the RPC in one request
 -- and insert in another, so an advisory lock would not help them.
@@ -8,13 +8,6 @@
 -- Idempotent: safe to run twice.
 
 begin;
-
-create table if not exists public.journal_no_sequences (
-  prefix text not null,
-  ym text not null,
-  last_no int not null default 0,
-  primary key (prefix, ym)
-);
 
 -- only the SECURITY DEFINER function below touches it
 alter table public.journal_no_sequences enable row level security;
@@ -50,3 +43,4 @@ grant execute on function public.generate_journal_entry_no(date, text) to authen
 commit;
 
 notify pgrst, 'reload schema';
+

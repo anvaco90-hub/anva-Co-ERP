@@ -1,17 +1,10 @@
--- ==============================================================================
+﻿-- ==============================================================================
 -- Migration 029: Unified Contacts Module (Customers & Vendors / Multi-Role)
 -- ==============================================================================
 -- สถาปัตยกรรมข้อมูลคู่ค้าแบบรวมศูนย์ (FlowAccount Multi-Role Architecture)
 -- ตารางเดียวรองรับทั้ง ลูกค้า (is_customer) และ ผู้จำหน่าย/ร้านค้า (is_vendor)
 
 -- 1. สร้าง/ปรับปรุงตารางหลัก contacts
-CREATE TABLE IF NOT EXISTS public.contacts (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  contact_code text UNIQUE,
-  contact_type text DEFAULT 'both',
-  created_at timestamptz DEFAULT now(),
-  updated_at timestamptz DEFAULT now()
-);
 
 -- เพิ่มฟิลด์ Identity & Role
 ALTER TABLE public.contacts ADD COLUMN IF NOT EXISTS contact_code text;
@@ -54,32 +47,8 @@ ALTER TABLE public.contacts ADD COLUMN IF NOT EXISTS bank_account_name text;
 ALTER TABLE public.contacts ADD COLUMN IF NOT EXISTS promptpay_no text;
 
 -- 2. สร้างตารางบัญชีธนาคารของคู่ค้า (contact_bank_accounts)
-CREATE TABLE IF NOT EXISTS public.contact_bank_accounts (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  contact_id uuid NOT NULL REFERENCES public.contacts(id) ON DELETE CASCADE,
-  bank_name text NOT NULL,
-  account_name text NOT NULL,
-  account_number text NOT NULL,
-  branch_name text,
-  account_type text DEFAULT 'savings',
-  qr_code_url text,
-  is_international boolean DEFAULT false,
-  swift_code text,
-  bank_address text,
-  is_default boolean DEFAULT false,
-  created_at timestamptz DEFAULT now()
-);
 
 -- 3. สร้างตารางไฟล์แนบประจำตัวคู่ค้า (contact_attachments)
-CREATE TABLE IF NOT EXISTS public.contact_attachments (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  contact_id uuid NOT NULL REFERENCES public.contacts(id) ON DELETE CASCADE,
-  file_name text NOT NULL,
-  file_url text NOT NULL,
-  file_type text DEFAULT 'document',
-  file_size text,
-  created_at timestamptz DEFAULT now()
-);
 
 -- 4. อัปเดตและเชื่อมต่อข้อมูลเดิม (Sync Customers & Vendors into Contacts)
 DO $$
@@ -191,4 +160,5 @@ CREATE POLICY "read_contact_attachments" ON public.contact_attachments
 DROP POLICY IF EXISTS "write_contact_attachments" ON public.contact_attachments;
 CREATE POLICY "write_contact_attachments" ON public.contact_attachments
   FOR ALL TO authenticated USING (true) WITH CHECK (true);
+
 

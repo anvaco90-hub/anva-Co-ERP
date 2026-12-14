@@ -1,4 +1,4 @@
--- Combined migrations 102-120, for one paste into the SQL Editor of the project the app uses.
+﻿-- Combined migrations 102-120, for one paste into the SQL Editor of the project the app uses.
 -- One transaction: any error rolls back everything. Each file's own begin/commit is removed.
 -- Not a migration itself (kept outside migrations/). Run once; every step is idempotent (if not exists / or replace).
 begin;
@@ -528,17 +528,6 @@ alter table public.expenses add column if not exists pay_reminder text;
 alter table public.expenses drop constraint if exists expenses_pay_reminder_check;
 alter table public.expenses add constraint expenses_pay_reminder_check
   check (pay_reminder is null or pay_reminder in ('cheque', 'transfer', 'contractor'));
-
-create table if not exists public.expense_payment_schedules (
-  id uuid primary key default gen_random_uuid(),
-  expense_id uuid not null references public.expenses(id) on delete cascade,
-  seq int not null,
-  due_date date not null,
-  amount numeric(15,2) not null check (amount > 0),
-  note text,
-  created_at timestamptz not null default now(),
-  unique (expense_id, seq)
-);
 create index if not exists ix_expense_payment_schedules_due on public.expense_payment_schedules (due_date);
 
 alter table public.expense_payment_schedules enable row level security;
@@ -559,35 +548,6 @@ grant select, insert, update, delete on public.expense_payment_schedules to auth
 --   daily_labor_lines: worker x site x date range x daily rate. A worker moving sites gets one line per site.
 -- A plan/record only: no journal here. Paying it still goes through expenses / payment preparation.
 -- RLS follows 080: read for any signed-in role, write for can_write('expenses').
-
-create table if not exists public.daily_labor_sheets (
-  id uuid primary key default gen_random_uuid(),
-  title text not null,
-  lead_name text,
-  lead_bank_name text,
-  lead_bank_account_no text,
-  notes text,
-  status text not null default 'ร่าง' check (status in ('ร่าง', 'จ่ายแล้ว', 'ยกเลิก')),
-  created_by uuid default auth.uid(),
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
-);
-
-create table if not exists public.daily_labor_lines (
-  id uuid primary key default gen_random_uuid(),
-  sheet_id uuid not null references public.daily_labor_sheets(id) on delete cascade,
-  seq int not null,
-  worker_name text not null,
-  project_id uuid references public.projects(id) on delete set null,
-  start_date date not null,
-  end_date date not null,
-  days numeric(6,2),                -- null = whole range; typed when days off are excluded
-  daily_rate numeric(15,2) not null check (daily_rate > 0),
-  amount numeric(15,2) not null,
-  pay_via_lead boolean not null default false,
-  note text,
-  check (end_date >= start_date)
-);
 create index if not exists ix_daily_labor_lines_sheet on public.daily_labor_lines (sheet_id);
 create index if not exists ix_daily_labor_lines_project on public.daily_labor_lines (project_id);
 
@@ -621,13 +581,6 @@ alter table public.fleet_card_expenses drop constraint if exists fleet_card_expe
 alter table public.fleet_card_expenses add constraint fleet_card_expenses_division_check
   check (division is null or division in ('โยธา', 'โซล่าเซลล์', 'ออฟฟิศ'));
 create index if not exists ix_fleet_card_expenses_date on public.fleet_card_expenses (transaction_date);
-
-create table if not exists public.fleet_vehicles (
-  id uuid primary key default gen_random_uuid(),
-  plate text not null unique,
-  note text,
-  created_at timestamptz not null default now()
-);
 insert into public.fleet_vehicles (plate)
   select distinct trim(vehicle_plate) from public.fleet_card_expenses
   where coalesce(trim(vehicle_plate), '') <> ''
@@ -660,16 +613,6 @@ alter table public.retention_guarantees add column if not exists total_amount nu
 alter table public.retention_guarantees add column if not exists bank_name text;
 alter table public.retention_guarantees add column if not exists bank_account_no text;
 alter table public.retention_guarantees add column if not exists notes text;
-
-create table if not exists public.retention_payments (
-  id uuid primary key default gen_random_uuid(),
-  retention_id uuid not null references public.retention_guarantees(id) on delete cascade,
-  kind text not null default 'work' check (kind in ('work', 'retention')),
-  pay_date date not null,
-  amount numeric(15,2) not null check (amount > 0),
-  note text,
-  created_at timestamptz not null default now()
-);
 create index if not exists ix_retention_payments_retention on public.retention_payments (retention_id);
 
 alter table public.retention_payments enable row level security;
@@ -730,24 +673,6 @@ grant execute on function public.set_po_tax_filing(uuid[], text) to authenticate
 --     Kept apart from HR employees: HR tables are closed to accounting by 080.
 --   staff_site_logs: days per person per month per site (project_id null = office).
 -- RLS: read for any signed-in role, write for can_write('accounting').
-
-create table if not exists public.site_staff (
-  id uuid primary key default gen_random_uuid(),
-  name text not null unique,
-  division text not null default 'โยธา' check (division in ('โยธา', 'โซล่าเซลล์', 'ออฟฟิศ')),
-  active boolean not null default true,
-  created_at timestamptz not null default now()
-);
-
-create table if not exists public.staff_site_logs (
-  id uuid primary key default gen_random_uuid(),
-  staff_id uuid not null references public.site_staff(id) on delete cascade,
-  month text not null check (month ~ '^\d{4}-(0[1-9]|1[0-2])$'),
-  project_id uuid references public.projects(id) on delete set null,
-  days numeric(5,1) not null check (days > 0 and days <= 31),
-  note text,
-  created_at timestamptz not null default now()
-);
 create index if not exists ix_staff_site_logs_month on public.staff_site_logs (month);
 create index if not exists ix_staff_site_logs_staff on public.staff_site_logs (staff_id);
 
@@ -800,23 +725,6 @@ grant execute on function public.set_project_extension(uuid, date) to authentica
 -- RLS: read for any signed-in role, write for can_write('sales_docs').
 
 create sequence if not exists public.delivery_note_seq;
-
-create table if not exists public.delivery_notes (
-  id uuid primary key default gen_random_uuid(),
-  dn_no text not null unique default ('DN-' || to_char(now(), 'YYMM') || '-' || lpad(nextval('public.delivery_note_seq')::text, 4, '0')),
-  quotation_id uuid not null references public.quotations(id) on delete restrict,
-  project_id uuid references public.projects(id) on delete set null,
-  delivery_date date not null default current_date,
-  customer_name text,
-  delivery_address text,
-  receiver_name text,
-  items jsonb not null default '[]'::jsonb check (jsonb_typeof(items) = 'array'),
-  notes text,
-  status text not null default 'ออกแล้ว' check (status in ('ออกแล้ว', 'ยกเลิก')),
-  cancel_reason text,
-  created_by uuid default auth.uid(),
-  created_at timestamptz not null default now()
-);
 create index if not exists ix_delivery_notes_quotation on public.delivery_notes (quotation_id);
 
 alter table public.delivery_notes enable row level security;
@@ -835,15 +743,6 @@ grant usage on sequence public.delivery_note_seq to authenticated;
 -- Migration 112: monthly salary per site_staff person, for office salary allocation by site days.
 --   staff_salaries: one amount per person per month.
 -- RLS: salaries are sensitive, so read and write both need can_write('accounting').
-
-create table if not exists public.staff_salaries (
-  id uuid primary key default gen_random_uuid(),
-  staff_id uuid not null references public.site_staff(id) on delete cascade,
-  month text not null check (month ~ '^\d{4}-(0[1-9]|1[0-2])$'),
-  amount numeric(15,2) not null check (amount >= 0),
-  created_at timestamptz not null default now(),
-  unique (staff_id, month)
-);
 
 alter table public.staff_salaries enable row level security;
 drop policy if exists staff_salaries_all on public.staff_salaries;
@@ -1084,3 +983,4 @@ alter table public.expenses add column if not exists billing_date date;
 commit;
 
 notify pgrst, 'reload schema';
+

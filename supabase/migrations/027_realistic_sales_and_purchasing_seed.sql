@@ -1,4 +1,4 @@
--- ============================================================================
+﻿-- ============================================================================
 -- MIGRATION 027: REALISTIC SALES & PURCHASING SIMULATION SEED DATA (BULLETPROOF)
 -- จำลองข้อมูลครบวงจร: ใบเสนอราคา (Quotation) -> ลูกค้าเซ็น PO -> ขอซื้อ (PR) -> สั่งซื้อ (PO) -> กำหนดส่ง (Due Date) -> ตรวจรับ (GR)
 -- ============================================================================
@@ -85,42 +85,6 @@ ALTER TABLE public.goods_receipt_items ADD COLUMN IF NOT EXISTS po_item_id uuid;
 ALTER TABLE public.goods_receipt_items ADD COLUMN IF NOT EXISTS unit_cost numeric(15,2) default 0;
 
 -- 6. boqs and boq_items (ตาราง BOQ สำหรับจำลองข้อมูล)
-CREATE TABLE IF NOT EXISTS public.boqs (
-  id uuid primary key default gen_random_uuid(),
-  boq_no text unique not null,
-  title text not null,
-  project_id uuid,
-  customer_name text,
-  system_size_kwp numeric(10,2) default 0,
-  status text not null default 'draft',
-  total_material_cost numeric(15,2) default 0,
-  total_labor_cost numeric(15,2) default 0,
-  total_cost numeric(15,2) default 0,
-  markup_percent numeric(5,2) default 15.00,
-  markup_amount numeric(15,2) default 0,
-  grand_total numeric(15,2) default 0,
-  notes text,
-  created_by uuid,
-  created_at timestamptz default now()
-);
-
-CREATE TABLE IF NOT EXISTS public.boq_items (
-  id uuid primary key default gen_random_uuid(),
-  boq_id uuid not null references public.boqs(id) on delete cascade,
-  category text not null default 'แผงโซล่าเซลล์',
-  item_code text,
-  item_name text not null,
-  description text,
-  quantity numeric(12,2) not null default 1,
-  unit text default 'ชุด',
-  material_unit_cost numeric(15,2) default 0,
-  labor_unit_cost numeric(15,2) default 0,
-  total_material_cost numeric(15,2) default 0,
-  total_labor_cost numeric(15,2) default 0,
-  total_amount numeric(15,2) default 0,
-  sort_order int default 0,
-  created_at timestamptz default now()
-);
 
 -- ============================================================================
 -- เฟสที่ 2 (DML Phase): ป้อนข้อมูลจำลองครบวงจร (จัดซื้อ + ใบเสนอราคา + ลูกค้าเซ็น PO + BOQ)
@@ -458,3 +422,4 @@ BEGIN
 
   RAISE NOTICE 'Migration 027 executed successfully: Seeded realistic Quotations, Customer PO sign, PRs, POs with Due Dates, and BOQ.';
 END $$;
+

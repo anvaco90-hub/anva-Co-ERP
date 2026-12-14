@@ -1,4 +1,4 @@
--- Sales billing documents (QT -> BL -> INV -> CN): schema. Idempotent.
+﻿-- Sales billing documents (QT -> BL -> INV -> CN): schema. Idempotent.
 
 -- quotations
 alter table public.quotations
@@ -21,16 +21,6 @@ alter table public.quotations drop constraint if exists quotations_vat_point_che
 alter table public.quotations add constraint quotations_vat_point_check check (vat_point in ('bl','inv'));
 
 -- quotation_installments
-create table if not exists public.quotation_installments (
-  id uuid primary key default gen_random_uuid(),
-  quotation_id uuid not null references public.quotations(id) on delete cascade,
-  seq int not null,
-  label text,
-  amount_type text not null check (amount_type in ('percent','amount')),
-  amount_value numeric(15,2) not null,
-  created_at timestamptz default now(),
-  unique (quotation_id, seq)
-);
 
 -- sales_invoices (= BL)
 alter table public.sales_invoices
@@ -52,32 +42,6 @@ create unique index if not exists ux_bl_active_installment
   where status <> 'ยกเลิก' and installment_seq is not null;
 
 -- tax_receipts (= INV)
-create table if not exists public.tax_receipts (
-  id uuid primary key default gen_random_uuid(),
-  receipt_no text unique not null,
-  billing_id uuid not null references public.sales_invoices(id),
-  quotation_id uuid references public.quotations(id) on delete set null,
-  customer_id uuid references public.customers(id) on delete set null,
-  contact_id uuid references public.contacts(id) on delete set null,
-  project_id uuid references public.projects(id) on delete set null,
-  issue_date date not null default current_date,
-  received_date date not null default current_date,
-  receive_account_code text,
-  subtotal numeric(15,2) not null default 0,
-  vat_rate numeric(5,2) not null default 7,
-  vat_amount numeric(15,2) not null default 0,
-  total_amount numeric(15,2) not null default 0,
-  wht_rate numeric(5,2) not null default 0,
-  wht_amount numeric(15,2) not null default 0,
-  net_received numeric(15,2) not null default 0,
-  slip_keys jsonb not null default '[]'::jsonb,
-  status text not null default 'ออกแล้ว' check (status in ('ออกแล้ว','ยกเลิก')),
-  journal_entry_id uuid references public.journal_entries(id) on delete set null,
-  created_by uuid references public.profiles(id) on delete set null,
-  created_at timestamptz default now(),
-  cancelled_at timestamptz,
-  cancel_reason text
-);
 create unique index if not exists ux_inv_active_billing
   on public.tax_receipts (billing_id) where status <> 'ยกเลิก';
 create index if not exists idx_tax_receipts_issue_date on public.tax_receipts (issue_date desc);
@@ -95,12 +59,6 @@ values ('2130-02', 'ภาษีขายยังไม่ถึงกำหน
 on conflict (account_code) do nothing;
 
 -- monthly doc numbers: BL2026120001
-create table if not exists public.doc_sequences_monthly (
-  prefix text not null,
-  ym text not null,
-  last_no int not null default 0,
-  primary key (prefix, ym)
-);
 
 create or replace function public.next_monthly_doc_no(p_prefix text, p_date date) returns text as $$
 declare
@@ -136,3 +94,4 @@ create policy tax_receipts_role_policy on public.tax_receipts
 alter table public.doc_sequences_monthly enable row level security; -- no policy: only security-definer fn writes
 
 grant all on table public.quotation_installments, public.tax_receipts to authenticated, service_role;
+

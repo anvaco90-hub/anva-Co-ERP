@@ -1,22 +1,5 @@
--- ขั้นที่ 4: โมดูลสโตร์ — เบิกวัสดุเข้าหน้างาน (ตัดสต็อก + ลงบัญชีอัตโนมัติ)
+﻿-- ขั้นที่ 4: โมดูลสโตร์ — เบิกวัสดุเข้าหน้างาน (ตัดสต็อก + ลงบัญชีอัตโนมัติ)
 -- รันใน SQL Editor (โปรเจกต์ dev ก่อน แล้วค่อยโปรเจกต์จริง) — ต้องรัน 003 มาก่อน
-
-create table stock_issues (
-  id uuid primary key default gen_random_uuid(),
-  issue_no text unique not null,
-  project_id uuid not null references projects(id),
-  issue_date date not null,
-  issued_by uuid references profiles(id),
-  journal_entry_id uuid references journal_entries(id),
-  notes text
-);
-create table stock_issue_items (
-  id uuid primary key default gen_random_uuid(),
-  issue_id uuid not null references stock_issues(id) on delete cascade,
-  item_id uuid not null references inventory_items(id),
-  quantity numeric(12,2) not null check (quantity > 0),
-  unit_cost numeric(15,2) not null
-);
 create index on stock_issue_items (issue_id);
 
 alter table stock_issues enable row level security;
@@ -97,3 +80,4 @@ end $$;
 
 revoke all on function confirm_stock_issue(uuid, jsonb, text) from public, anon;
 grant execute on function confirm_stock_issue(uuid, jsonb, text) to authenticated;
+

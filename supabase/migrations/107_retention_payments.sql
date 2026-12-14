@@ -1,4 +1,4 @@
--- 107: contractor retention (ค่าประกันงาน) on the existing retention_guarantees (010/011).
+﻿-- 107: contractor retention (ค่าประกันงาน) on the existing retention_guarantees (010/011).
 --   Adds work detail, VAT 7% / WHT 3% switches with stored amounts, bank account, notes.
 --   retention_payments: any number of payments; kind 'work' pays the work part, 'retention' releases the held amount.
 --   release_date = the date the retention falls due (reminded 30 days ahead in the app).
@@ -14,16 +14,6 @@ alter table public.retention_guarantees add column if not exists total_amount nu
 alter table public.retention_guarantees add column if not exists bank_name text;
 alter table public.retention_guarantees add column if not exists bank_account_no text;
 alter table public.retention_guarantees add column if not exists notes text;
-
-create table if not exists public.retention_payments (
-  id uuid primary key default gen_random_uuid(),
-  retention_id uuid not null references public.retention_guarantees(id) on delete cascade,
-  kind text not null default 'work' check (kind in ('work', 'retention')),
-  pay_date date not null,
-  amount numeric(15,2) not null check (amount > 0),
-  note text,
-  created_at timestamptz not null default now()
-);
 create index if not exists ix_retention_payments_retention on public.retention_payments (retention_id);
 
 alter table public.retention_payments enable row level security;
@@ -37,3 +27,4 @@ create policy retention_payments_write on public.retention_payments
 grant select, insert, update, delete on public.retention_payments to authenticated;
 
 commit;
+

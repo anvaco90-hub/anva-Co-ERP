@@ -1,4 +1,4 @@
--- ============================================================
+﻿-- ============================================================
 -- ANVA & CO., LTD. - Complete Enterprise Seed (Phase 10)
 -- ข้อมูลจำลองครบทุกระบบ: งบประมาณ, สโตร์, บัญชีการเงิน, และ HR
 -- ใช้ gen_random_uuid() อัตโนมัติ ปลอดภัย 100% ไม่มีข้อผิดพลาด UUID
@@ -41,23 +41,6 @@ insert into stock_adjustments (adj_no, item_id, source_project_id, qty_before, q
 -- ------------------------------------------------------------
 -- 3) บัญชีและการเงิน: ตารางเตรียมจ่ายเจ้าหนี้ (accounts_payable)
 -- ------------------------------------------------------------
-create table if not exists accounts_payable (
-  id uuid primary key default gen_random_uuid(),
-  ap_no text unique not null,
-  po_id uuid references purchase_orders(id) on delete set null,
-  vendor_id uuid references vendors(id) on delete set null,
-  vendor_name text not null,
-  invoice_no text,
-  invoice_date date,
-  due_date date not null,
-  total_debt numeric(15,2) not null default 0,
-  paid_amount numeric(15,2) not null default 0,
-  remaining_amount numeric(15,2) not null default 0,
-  status text default 'pending',
-  payment_method text default 'โอนเงิน',
-  alert_level text default 'normal',
-  created_at timestamptz default now()
-);
 
 alter table accounts_payable enable row level security;
 drop policy if exists "read_ap" on accounts_payable;
@@ -79,19 +62,6 @@ insert into accounts_payable (
 -- ------------------------------------------------------------
 -- 4) บัญชีและการเงิน: ค่าประกันผลงานช่าง (retention_guarantees)
 -- ------------------------------------------------------------
-create table if not exists retention_guarantees (
-  id uuid primary key default gen_random_uuid(),
-  retention_no text unique not null,
-  contractor_name text not null,
-  trade_type text not null,
-  project_id uuid references projects(id) on delete set null,
-  contract_amount numeric(15,2) not null,
-  retention_rate numeric(5,2) default 5.00,
-  retention_amount numeric(15,2) not null,
-  release_date date not null,
-  status text default 'held',
-  created_at timestamptz default now()
-);
 
 alter table retention_guarantees enable row level security;
 drop policy if exists "read_retention" on retention_guarantees;
@@ -110,19 +80,6 @@ insert into retention_guarantees (retention_no, contractor_name, trade_type, pro
 -- ------------------------------------------------------------
 -- 5) บัญชีและการเงิน: ค่าน้ำมันฟีดการ์ด (fleet_card_expenses)
 -- ------------------------------------------------------------
-create table if not exists fleet_card_expenses (
-  id uuid primary key default gen_random_uuid(),
-  slip_no text unique not null,
-  vehicle_plate text not null,
-  driver_name text not null,
-  project_id uuid references projects(id) on delete set null,
-  transaction_date date not null,
-  fuel_type text default 'ดีเซล B7',
-  liters numeric(10,2),
-  amount numeric(15,2) not null,
-  station_name text default 'ปตท. แก่งคอย',
-  created_at timestamptz default now()
-);
 
 alter table fleet_card_expenses enable row level security;
 drop policy if exists "read_fleet" on fleet_card_expenses;
@@ -141,18 +98,6 @@ insert into fleet_card_expenses (slip_no, vehicle_plate, driver_name, project_id
 -- ------------------------------------------------------------
 -- 6) ทะเบียนพนักงานบริษัท (employees)
 -- ------------------------------------------------------------
-create table if not exists employees (
-  id uuid primary key default gen_random_uuid(),
-  emp_code text unique not null,
-  full_name text not null,
-  department text not null,
-  position text not null,
-  salary numeric(15,2) default 0,
-  phone text,
-  start_date date,
-  status text default 'active',
-  created_at timestamptz default now()
-);
 
 alter table employees enable row level security;
 drop policy if exists "read_employees" on employees;
@@ -174,18 +119,6 @@ insert into employees (id, emp_code, full_name, department, position, salary, ph
 -- ------------------------------------------------------------
 -- 7) การลงเวลาทำงาน GPS & OT (attendance_records)
 -- ------------------------------------------------------------
-create table if not exists attendance_records (
-  id uuid primary key default gen_random_uuid(),
-  emp_id uuid references employees(id) on delete cascade,
-  emp_name text not null,
-  work_date date not null,
-  check_in_time text,
-  check_out_time text,
-  gps_location text,
-  ot_hours numeric(5,2) default 0,
-  status text default 'normal',
-  created_at timestamptz default now()
-);
 
 alter table attendance_records enable row level security;
 drop policy if exists "read_attendance" on attendance_records;
@@ -205,19 +138,6 @@ insert into attendance_records (emp_id, emp_name, work_date, check_in_time, chec
 -- ------------------------------------------------------------
 -- 8) การขอลาและอนุมัติ (leave_requests)
 -- ------------------------------------------------------------
-create table if not exists leave_requests (
-  id uuid primary key default gen_random_uuid(),
-  emp_id uuid references employees(id) on delete cascade,
-  emp_name text not null,
-  leave_type text not null,
-  start_date date not null,
-  end_date date not null,
-  days numeric(4,1) default 1,
-  reason text,
-  status text default 'approved',
-  approver text,
-  created_at timestamptz default now()
-);
 
 alter table leave_requests enable row level security;
 drop policy if exists "read_leaves" on leave_requests;
@@ -235,18 +155,6 @@ insert into leave_requests (emp_id, emp_name, leave_type, start_date, end_date, 
 -- ------------------------------------------------------------
 -- 9) ทรัพย์สินและอุปกรณ์บริษัท (company_assets)
 -- ------------------------------------------------------------
-create table if not exists company_assets (
-  id uuid primary key default gen_random_uuid(),
-  asset_code text unique not null,
-  asset_name text not null,
-  category text not null,
-  serial_no text,
-  assigned_to text,
-  purchase_date date,
-  purchase_cost numeric(15,2),
-  status text default 'in_use',
-  created_at timestamptz default now()
-);
 
 alter table company_assets enable row level security;
 drop policy if exists "read_assets" on company_assets;
@@ -263,3 +171,5 @@ insert into company_assets (asset_code, asset_name, category, serial_no, assigne
   ('AST-TLS-01', 'เครื่องเชื่อมอินเวอร์เตอร์และชุดกล้องระดับ Topcon', 'เครื่องมือวัดและก่อสร้าง', 'TOP-AT-B4A-5591', 'ทีมช่างสนามประจำสโตร์', '2023-07-20', 45000.00, 'in_use');
 
 notify pgrst, 'reload schema';
+
+

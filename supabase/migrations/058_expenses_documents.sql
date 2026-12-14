@@ -1,4 +1,4 @@
--- EXP documents (FlowAccount style): header columns, line items, payment status view, create/update/cancel RPCs.
+﻿-- EXP documents (FlowAccount style): header columns, line items, payment status view, create/update/cancel RPCs.
 -- Spec: docs/superpowers/specs/2026-12-03-expense-module-design.md ("who owns the cost", decisions 1-8).
 -- Needs 050 (next_monthly_doc_no), 051 (sales_billing_void_journal), 053/055 (sales_doc_totals,
 -- sales_doc_check_items, sales_doc_line_total), 057 (acct_role, acct_role_code). Idempotent.
@@ -63,19 +63,6 @@ create unique index if not exists ux_expense_active_po on public.expenses (po_id
 -- ------------------------------------------------------------------------------
 -- Line items (+ one line per legacy EXP, amount = subtotal, no posting)
 -- ------------------------------------------------------------------------------
-create table if not exists public.expense_items (
-  id uuid primary key default gen_random_uuid(),
-  expense_id uuid not null references public.expenses(id) on delete cascade,
-  line_no int not null,
-  item_name text not null,
-  quantity numeric(12,2) not null default 1 check (quantity > 0),
-  unit text,
-  unit_price numeric(15,2) not null default 0 check (unit_price >= 0),
-  discount_percent numeric(5,2) not null default 0 check (discount_percent between 0 and 100),
-  line_total numeric(15,2) not null default 0,
-  account_code text,
-  created_at timestamptz default now()
-);
 alter table public.expense_items
   add column if not exists line_no int not null default 1,
   add column if not exists item_name text not null default '',
@@ -644,3 +631,4 @@ end $$;
 -- ------------------------------------------------------------------------------
 
 notify pgrst, 'reload schema';
+

@@ -1,4 +1,4 @@
--- ปรับโครงสร้าง: สโตร์หลัก (ของกลาง) + ล็อตตามโครงการต้นทาง + หมวดวัสดุ + ปรับปรุงสต็อก
+﻿-- ปรับโครงสร้าง: สโตร์หลัก (ของกลาง) + ล็อตตามโครงการต้นทาง + หมวดวัสดุ + ปรับปรุงสต็อก
 --               + CRUD ใบขอซื้อ/ใบสั่งซื้อ พร้อมประวัติการแก้ไข
 -- ต้องรัน 003 และ 004 มาก่อน (ถ้ายังไม่เคยรัน 004 ให้รัน 004 ก่อน แล้วค่อยรันไฟล์นี้)
 -- ข้อมูลทดสอบเดิมใน inventory_stock จะถูกย้ายเป็น "ล็อตยกมา" อัตโนมัติ
@@ -6,11 +6,6 @@
 ------------------------------------------------------------
 -- 1) หมวดวัสดุ
 ------------------------------------------------------------
-create table item_categories (
-  id uuid primary key default gen_random_uuid(),
-  name text unique not null,
-  sort_order int not null default 0
-);
 insert into item_categories (name, sort_order) values
   ('ปูน ทราย หิน', 1), ('เหล็ก', 2), ('ไม้และแผ่นไม้', 3), ('ไฟฟ้า', 4),
   ('ประปาและสุขภัณฑ์', 5), ('สีและเคมีภัณฑ์', 6), ('อุปกรณ์/เครื่องมือ', 7), ('อื่น ๆ', 99);
@@ -34,20 +29,6 @@ alter table inventory_items
 alter table inventory_items alter column item_code
   set default ('ITM-' || lpad(nextval('inventory_item_code_seq')::text, 5, '0'));
 -- reorder_point (เดิม) = จุดแจ้งเตือน "ใกล้หมด" ของวัสดุแต่ละรายการ
-
-create table stock_lots (
-  id uuid primary key default gen_random_uuid(),
-  item_id uuid not null references inventory_items(id),
-  source_project_id uuid references projects(id),   -- โครงการต้นทาง (null = ไม่ระบุ/ของกลาง)
-  grn_item_id uuid references goods_receipt_items(id),
-  lot_type text not null default 'receipt' check (lot_type in ('receipt','adjustment','migration')),
-  received_date date not null default current_date,
-  qty_received numeric(12,2) not null check (qty_received > 0),
-  qty_remaining numeric(12,2) not null check (qty_remaining >= 0),
-  unit_cost numeric(15,2) not null,
-  created_by uuid references profiles(id) default auth.uid(),
-  created_at timestamptz not null default now()
-);
 create index on stock_lots (item_id, received_date, created_at) where qty_remaining > 0;
 
 -- ย้ายข้อมูลเดิม (สต็อกรายโครงการ) -> ล็อตยกมา + ยอดรวมต่อวัสดุ
@@ -62,20 +43,6 @@ from (select item_id, sum(qty_on_hand) q,
 where s.item_id = i.id;
 
 drop table inventory_stock;
-
-create table stock_adjustments (
-  id uuid primary key default gen_random_uuid(),
-  adj_no text unique not null,
-  item_id uuid not null references inventory_items(id),
-  source_project_id uuid references projects(id),
-  qty_before numeric(12,2) not null,
-  qty_after numeric(12,2) not null,
-  unit_cost numeric(15,2) not null,
-  reason text not null,
-  journal_entry_id uuid references journal_entries(id),
-  created_by uuid references profiles(id) default auth.uid(),
-  created_at timestamptz not null default now()
-);
 
 insert into chart_of_accounts (account_code, account_name, account_type)
 values ('5900', 'ปรับปรุงสต็อก (ส่วนเกิน/ขาด)', 'expense') on conflict do nothing;
@@ -349,19 +316,6 @@ alter table purchase_orders
   add column updated_by uuid references profiles(id),
   add column updated_at timestamptz;
 update purchase_requisitions set created_by = requested_by where created_by is null;
-
-create table purchase_audit_log (
-  id uuid primary key default gen_random_uuid(),
-  doc_type text not null check (doc_type in ('PR','PO')),
-  doc_id uuid not null,          -- ไม่ผูก FK เพื่อให้ประวัติของเอกสารที่ถูกลบยังอยู่
-  doc_no text,
-  action text not null check (action in ('update','cancel','delete')),
-  reason text,
-  old_data jsonb,
-  new_data jsonb,
-  changed_by uuid references profiles(id) default auth.uid(),
-  changed_at timestamptz not null default now()
-);
 create index on purchase_audit_log (doc_id, changed_at desc);
 alter table purchase_audit_log enable row level security;
 create policy "read_audit" on purchase_audit_log for select
@@ -553,3 +507,4 @@ grant execute on function confirm_goods_receipt(uuid, jsonb) to authenticated;
 grant execute on function confirm_stock_issue(uuid, jsonb, text) to authenticated;
 
 notify pgrst, 'reload schema';  -- ให้ API เห็นฟังก์ชัน/ตารางใหม่ทันที
+

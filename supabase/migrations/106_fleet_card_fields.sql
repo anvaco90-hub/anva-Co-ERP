@@ -1,4 +1,4 @@
--- 106: fleet card (fuel) entry fields + vehicle list.
+﻿-- 106: fleet card (fuel) entry fields + vehicle list.
 --   fleet_card_expenses (010/011) gains: division (โยธา/โซล่าเซลล์/ออฟฟิศ), site_name (free-typed site), paid_date.
 --   slip_no (tax invoice no.) becomes optional: some slips arrive later. Unique stays.
 --   fleet_vehicles: the plate list entries pick from.
@@ -13,13 +13,6 @@ alter table public.fleet_card_expenses drop constraint if exists fleet_card_expe
 alter table public.fleet_card_expenses add constraint fleet_card_expenses_division_check
   check (division is null or division in ('โยธา', 'โซล่าเซลล์', 'ออฟฟิศ'));
 create index if not exists ix_fleet_card_expenses_date on public.fleet_card_expenses (transaction_date);
-
-create table if not exists public.fleet_vehicles (
-  id uuid primary key default gen_random_uuid(),
-  plate text not null unique,
-  note text,
-  created_at timestamptz not null default now()
-);
 insert into public.fleet_vehicles (plate)
   select distinct trim(vehicle_plate) from public.fleet_card_expenses
   where coalesce(trim(vehicle_plate), '') <> ''
@@ -36,3 +29,4 @@ create policy fleet_vehicles_write on public.fleet_vehicles
 grant select, insert, update, delete on public.fleet_vehicles to authenticated;
 
 commit;
+

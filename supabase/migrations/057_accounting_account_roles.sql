@@ -1,4 +1,4 @@
--- Accounting account roles (which COA account each posting role uses) + company cash/bank payment accounts.
+﻿-- Accounting account roles (which COA account each posting role uses) + company cash/bank payment accounts.
 -- Insert-only for COA rows: existing accounts are never changed.
 insert into public.chart_of_accounts (account_code, account_name_th, account_name_en, account_category, is_system_default, is_active)
 values
@@ -6,26 +6,6 @@ values
   ('2165-01', 'เงินสำรองจ่ายพนักงานรอคืน', 'Employee Advances Payable', 'Liability', true, true),
   ('5270-01', 'ค่าใช้จ่ายอื่น ๆ', 'Other Expenses', 'Expense', true, true)
 on conflict (account_code) do nothing;
-
-create table if not exists public.accounting_account_roles (
-  role_key text primary key,
-  label text not null,
-  account_id uuid not null references public.chart_of_accounts(id),
-  required_category text not null check (required_category in ('Asset', 'Liability', 'Equity', 'Revenue', 'Expense')),
-  updated_at timestamptz not null default now(),
-  updated_by uuid
-);
-
-create table if not exists public.company_payment_accounts (
-  id uuid primary key default gen_random_uuid(),
-  account_id uuid not null references public.chart_of_accounts(id),
-  kind text not null check (kind in ('cash', 'bank')),
-  display_name text not null,
-  bank_name text,
-  account_no text,
-  is_active boolean not null default true,
-  sort_order int not null default 0
-);
 
 insert into public.accounting_account_roles (role_key, label, account_id, required_category)
 select r.role_key, r.label, a.id, r.cat
@@ -157,3 +137,4 @@ grant select, insert, update, delete on public.company_payment_accounts to authe
 grant execute on function public.acct_role(text), public.acct_role_code(text) to authenticated;
 
 notify pgrst, 'reload schema';
+

@@ -1,4 +1,4 @@
--- ==============================================================================
+﻿-- ==============================================================================
 -- ANVA & CO., LTD. (anva-Co-ERP)
 -- Migration 014: Purchasing to Accounting End-to-End Payment Workflow
 -- รองรับ:
@@ -48,47 +48,6 @@ alter table expenses add column if not exists reimbursement_payment_id uuid;
 -- ------------------------------------------------------------------------------
 -- 4. ตารางบันทึกประวัติการทำจ่ายเงินของฝ่ายบัญชี (payment_transactions)
 -- ------------------------------------------------------------------------------
-create table if not exists payment_transactions (
-  id uuid primary key default gen_random_uuid(),
-  transaction_no text unique not null,
-  document_type text not null check (document_type in ('PO', 'RI', 'EXP', 'INV', 'AP')),
-  document_id uuid,
-  document_no text not null,
-  contact_id uuid,
-  vendor_id uuid,
-  project_id uuid references projects(id) on delete set null,
-  payment_stage text not null default 'full' check (payment_stage in ('deposit', 'installment', 'remaining', 'full', 'advance_reimburse')),
-  payment_method text not null check (payment_method in ('transfer', 'cheque', 'cash')),
-  amount numeric(15,2) not null default 0 check (amount > 0),
-  payment_date date not null default current_date,
-  
-  -- กรณีโอนเงิน (Transfer)
-  company_bank_account text,
-  vendor_bank_name text,
-  vendor_bank_account_no text,
-  vendor_bank_account_name text,
-  vendor_promptpay text,
-  bank_fee numeric(15,2) default 0,
-  
-  -- กรณีเช็ค (Cheque)
-  cheque_no text,
-  cheque_bank text,
-  cheque_date date,
-  cheque_payee_name text,
-  
-  -- กรณีเงินสด (Cash)
-  cash_source text default '1110-01',
-  
-  -- เอกสารแนบและบันทึก
-  slip_reference_no text,
-  attachment_url text,
-  notes text,
-  
-  -- เชื่อมโยงบัญชีและผู้ทำรายการ
-  journal_entry_id uuid references journal_entries(id) on delete set null,
-  created_by uuid default auth.uid(),
-  created_at timestamptz default now()
-);
 
 create index if not exists idx_payment_tx_doc on payment_transactions (document_type, document_id);
 create index if not exists idx_payment_tx_date on payment_transactions (payment_date desc);
@@ -139,4 +98,5 @@ update contacts set
 where company_name like '%ซันโกรว์%';
 
 notify pgrst, 'reload schema';
+
 

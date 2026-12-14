@@ -1,4 +1,4 @@
--- Standalone sales documents: BL / INV issued without a reference document, with their own line items.
+﻿-- Standalone sales documents: BL / INV issued without a reference document, with their own line items.
 -- Spec: docs/superpowers/specs/2026-12-02-sales-docs-standalone-ui-design.md. Idempotent. Needs 050, 051, 052.
 
 -- ------------------------------------------------------------------------------
@@ -40,38 +40,7 @@ alter table public.tax_receipts add constraint tax_receipts_tax_type_check
 -- ------------------------------------------------------------------------------
 -- Line items
 -- ------------------------------------------------------------------------------
-create table if not exists public.sales_invoice_items (
-  id uuid primary key default gen_random_uuid(),
-  billing_id uuid not null references public.sales_invoices(id) on delete cascade,
-  seq int not null,
-  item_id uuid,
-  item_code text,
-  item_name text not null,
-  description text,
-  quantity numeric(12,2) not null check (quantity > 0),
-  unit text,
-  unit_price numeric(15,2) not null default 0 check (unit_price >= 0),
-  discount_percent numeric(5,2) not null default 0 check (discount_percent between 0 and 100),
-  total_amount numeric(15,2) not null default 0,
-  created_at timestamptz default now()
-);
 create index if not exists idx_sales_invoice_items_billing on public.sales_invoice_items (billing_id, seq);
-
-create table if not exists public.tax_receipt_items (
-  id uuid primary key default gen_random_uuid(),
-  tax_receipt_id uuid not null references public.tax_receipts(id) on delete cascade,
-  seq int not null,
-  item_id uuid,
-  item_code text,
-  item_name text not null,
-  description text,
-  quantity numeric(12,2) not null check (quantity > 0),
-  unit text,
-  unit_price numeric(15,2) not null default 0 check (unit_price >= 0),
-  discount_percent numeric(5,2) not null default 0 check (discount_percent between 0 and 100),
-  total_amount numeric(15,2) not null default 0,
-  created_at timestamptz default now()
-);
 create index if not exists idx_tax_receipt_items_receipt on public.tax_receipt_items (tax_receipt_id, seq);
 
 alter table public.sales_invoice_items enable row level security;
@@ -418,3 +387,4 @@ revoke all on function public.create_billing_note(jsonb, jsonb) from public, ano
 revoke all on function public.create_cash_tax_receipt(jsonb, jsonb, text, numeric, jsonb) from public, anon, service_role;
 grant execute on function public.create_billing_note(jsonb, jsonb) to authenticated;
 grant execute on function public.create_cash_tax_receipt(jsonb, jsonb, text, numeric, jsonb) to authenticated;
+

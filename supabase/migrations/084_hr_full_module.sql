@@ -1,4 +1,4 @@
--- ============================================================
+﻿-- ============================================================
 -- Migration 084: Full HR Module Enhancements
 -- 1. Extend employees (documents, bank, quotas, manager/profile links)
 -- 2. Create employee_documents table
@@ -22,15 +22,6 @@ ALTER TABLE public.employees
   ADD COLUMN IF NOT EXISTS personal_leave_quota numeric(4,1) NOT NULL DEFAULT 3;
 
 -- 2. Create employee_documents
-CREATE TABLE IF NOT EXISTS public.employee_documents (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  emp_id uuid NOT NULL REFERENCES public.employees(id) ON DELETE CASCADE,
-  doc_type text NOT NULL DEFAULT 'general',
-  doc_name text NOT NULL,
-  file_url text NOT NULL,
-  uploaded_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
 
 ALTER TABLE public.employee_documents ENABLE ROW LEVEL SECURITY;
 
@@ -68,3 +59,4 @@ ALTER TABLE public.payroll_entries
 commit;
 
 notify pgrst, 'reload schema';
+

@@ -1,4 +1,4 @@
--- ==============================================================================
+﻿-- ==============================================================================
 -- ANVA & CO., LTD. (anva-Co-ERP) - Accounting Module
 -- ส่วนที่ 1: การสร้างโครงสร้างตาราง ฟังก์ชัน ทริกเกอร์ และ RLS (DDL - Schema Only)
 -- ไม่มีคำสั่ง INSERT ข้อมูลใดๆ ทั้งสิ้น รันได้ปลอดภัย 100%
@@ -21,21 +21,6 @@ $$;
 -- ------------------------------------------------------------------------------
 
 -- 2.1 สมุดทะเบียนผู้ติดต่อกลาง (Unified Contacts: ลูกค้า & ผู้จำหน่าย)
-create table if not exists contacts (
-  id uuid primary key default gen_random_uuid(),
-  contact_code text unique not null,
-  contact_type text not null default 'both' check (contact_type in ('customer', 'vendor', 'both')),
-  company_name text not null,
-  branch_code text default '00000',
-  tax_id text,
-  contact_person text,
-  phone text,
-  email text,
-  address text,
-  is_active boolean default true,
-  created_at timestamptz default now(),
-  updated_at timestamptz default now()
-);
 
 alter table contacts add column if not exists contact_code text;
 alter table contacts add column if not exists contact_type text default 'both';
@@ -49,17 +34,6 @@ alter table contacts add column if not exists address text;
 alter table contacts add column if not exists is_active boolean default true;
 
 -- 2.2 ผังบัญชีมาตรฐานธุรกิจ SME ไทย (Chart of Accounts 5 หมวด)
-create table if not exists chart_of_accounts (
-  id uuid primary key default gen_random_uuid(),
-  account_code text unique not null,
-  account_name_th text not null,
-  account_name_en text,
-  account_category text not null check (account_category in ('Asset', 'Liability', 'Equity', 'Revenue', 'Expense')),
-  is_system_default boolean default false,
-  is_active boolean default true,
-  created_at timestamptz default now(),
-  updated_at timestamptz default now()
-);
 
 do $$
 begin
@@ -83,21 +57,6 @@ alter table chart_of_accounts add column if not exists is_system_default boolean
 alter table chart_of_accounts add column if not exists is_active boolean default true;
 
 -- 2.3 สมุดรายวันทั่วไป (General Ledger Journal Header)
-create table if not exists journal_entries (
-  id uuid primary key default gen_random_uuid(),
-  entry_no text unique not null,
-  entry_date date not null default current_date,
-  reference_type text not null check (reference_type in ('INV', 'RC', 'RI', 'EXP', 'PAY', 'MANUAL')),
-  reference_id uuid,
-  project_id uuid references projects(id) on delete set null,
-  description text,
-  accounting_status text not null default 'รอดำเนินการ' check (accounting_status in ('รอดำเนินการ', 'อนุมัติแล้ว', 'ยกเลิก')),
-  created_by uuid references profiles(id) default auth.uid(),
-  approved_by uuid references profiles(id),
-  approved_at timestamptz,
-  created_at timestamptz default now(),
-  updated_at timestamptz default now()
-);
 
 -- ปรับปรุงตาราง journal_entries ให้มีคอลัมน์ระบบบัญชีครบถ้วน 100% แม้เคยสร้างจาก migration เดิม
 alter table journal_entries add column if not exists accounting_status text default 'รอดำเนินการ';
@@ -112,16 +71,6 @@ create index if not exists idx_journal_entries_ref on journal_entries (reference
 create index if not exists idx_journal_entries_status on journal_entries (accounting_status);
 
 -- 2.4 รายการบันทึกบัญชีคู่ เดบิต/เครดิต (Journal Entry Lines)
-create table if not exists journal_entry_lines (
-  id uuid primary key default gen_random_uuid(),
-  journal_entry_id uuid not null references journal_entries(id) on delete cascade,
-  account_id uuid not null references chart_of_accounts(id) on delete restrict,
-  contact_id uuid,
-  debit numeric(15,2) not null default 0 check (debit >= 0),
-  credit numeric(15,2) not null default 0 check (credit >= 0),
-  line_description text,
-  created_at timestamptz default now()
-);
 
 alter table journal_entry_lines add column if not exists contact_id uuid;
 alter table journal_entry_lines add column if not exists line_description text;
@@ -132,56 +81,11 @@ create index if not exists idx_journal_lines_account on journal_entry_lines (acc
 create index if not exists idx_journal_lines_contact on journal_entry_lines (contact_id);
 
 -- 2.5 ทะเบียนภาษีมูลค่าเพิ่มและภาษีหัก ณ ที่จ่าย (Tax Records for ภ.พ.30, ภ.ง.ด.3, ภ.ง.ด.53)
-create table if not exists tax_records (
-  id uuid primary key default gen_random_uuid(),
-  tax_type text not null check (tax_type in ('OUTPUT_VAT', 'INPUT_VAT', 'WHT_3', 'WHT_53')),
-  tax_month int not null check (tax_month between 1 and 12),
-  tax_year int not null check (tax_year >= 2000),
-  document_date date not null,
-  document_no text not null,
-  vendor_tax_invoice_no text,
-  contact_id uuid,
-  project_id uuid references projects(id) on delete set null,
-  base_amount numeric(15,2) not null default 0,
-  vat_amount numeric(15,2) not null default 0,
-  wht_rate numeric(5,2) default 0,
-  wht_amount numeric(15,2) not null default 0,
-  status text not null default 'รอยื่นภาษี' check (status in ('รอยื่นภาษี', 'ยื่นภาษีแล้ว', 'ยกเลิก')),
-  journal_entry_id uuid references journal_entries(id) on delete set null,
-  created_at timestamptz default now(),
-  updated_at timestamptz default now()
-);
 
 create index if not exists idx_tax_records_period on tax_records (tax_year, tax_month, tax_type);
 create index if not exists idx_tax_records_doc on tax_records (document_no);
 
 -- 2.6 ใบแจ้งหนี้และบันทึกลูกหนี้ (Sales Invoices & AR)
-create table if not exists sales_invoices (
-  id uuid primary key default gen_random_uuid(),
-  invoice_no text unique not null,
-  quotation_id uuid,
-  customer_id uuid,
-  contact_id uuid references contacts(id) on delete set null,
-  project_id uuid references projects(id) on delete set null,
-  issue_date date not null default current_date,
-  due_date date not null default current_date + interval '30 days',
-  currency text default 'THB',
-  subtotal numeric(15,2) not null default 0,
-  discount_amount numeric(15,2) default 0,
-  vat_rate numeric(5,2) default 7.00,
-  vat_amount numeric(15,2) not null default 0,
-  wht_rate numeric(5,2) default 0,
-  wht_amount numeric(15,2) not null default 0,
-  total_amount numeric(15,2) not null default 0,
-  paid_amount numeric(15,2) default 0,
-  remaining_amount numeric(15,2) default 0,
-  is_opening_balance boolean default false,
-  status text not null default 'ฉบับร่าง' check (status in ('ฉบับร่าง', 'รอเก็บเงิน', 'เก็บเงินแล้ว', 'ยกเลิก')),
-  notes text,
-  created_by uuid default auth.uid(),
-  created_at timestamptz default now(),
-  updated_at timestamptz default now()
-);
 
 alter table sales_invoices add column if not exists quotation_id uuid;
 alter table sales_invoices add column if not exists customer_id uuid;
@@ -204,35 +108,6 @@ alter table sales_invoices add column if not exists status text default 'ฉบ�
 alter table sales_invoices add column if not exists notes text;
 
 -- 2.7 ค่าใช้จ่ายโครงการและบริษัท (Expenses - EXP)
-create table if not exists expenses (
-  id uuid primary key default gen_random_uuid(),
-  expense_no text unique not null,
-  vendor_id uuid,
-  contact_id uuid references contacts(id) on delete set null,
-  project_id uuid references projects(id) on delete set null,
-  expense_date date not null default current_date,
-  due_date date,
-  expense_category text default 'งานก่อสร้างและดำเนินงาน',
-  account_code text default '5110-01',
-  description text not null,
-  payment_method text default 'โอนเงิน',
-  subtotal numeric(15,2) not null default 0,
-  vat_rate numeric(5,2) default 7.00,
-  vat_amount numeric(15,2) not null default 0,
-  wht_rate numeric(5,2) default 0,
-  wht_amount numeric(15,2) not null default 0,
-  total_amount numeric(15,2) not null default 0,
-  vendor_tax_invoice_no text,
-  tax_invoice_date date,
-  is_asset boolean default false,
-  accounting_status text default 'รอดำเนินการ' check (accounting_status in ('รอดำเนินการ', 'อนุมัติแล้ว', 'ยกเลิก')),
-  status text not null default 'รอดำเนินการ' check (status in ('รอดำเนินการ', 'อนุมัติแล้ว', 'จ่ายเงินแล้ว', 'ยกเลิก')),
-  approved_by uuid,
-  approved_at timestamptz,
-  created_by uuid default auth.uid(),
-  created_at timestamptz default now(),
-  updated_at timestamptz default now()
-);
 
 alter table expenses add column if not exists vendor_id uuid;
 alter table expenses add column if not exists contact_id uuid;
@@ -258,25 +133,6 @@ alter table expenses add column if not exists approved_by uuid;
 alter table expenses add column if not exists approved_at timestamptz;
 
 -- 2.8 เจ้าหนี้การค้าและกำหนดชำระ (Accounts Payable - AP)
-create table if not exists accounts_payable (
-  id uuid primary key default gen_random_uuid(),
-  ap_no text unique not null,
-  po_id uuid,
-  vendor_id uuid,
-  vendor_name text not null,
-  invoice_no text,
-  invoice_date date,
-  due_date date not null,
-  credit_days int default 30,
-  total_debt numeric(15,2) not null default 0,
-  paid_amount numeric(15,2) not null default 0,
-  remaining_amount numeric(15,2) not null default 0,
-  status text default 'pending',
-  payment_method text default 'โอนเงิน',
-  alert_level text default 'normal',
-  created_at timestamptz default now(),
-  updated_at timestamptz default now()
-);
 
 alter table accounts_payable add column if not exists po_id uuid;
 alter table accounts_payable add column if not exists vendor_id uuid;
@@ -294,22 +150,6 @@ alter table accounts_payable add column if not exists alert_level text default '
 alter table accounts_payable add column if not exists updated_at timestamptz default now();
 
 -- 2.9 เงินค้ำประกันผลงานโครงการ (Retention Guarantees 5-10%)
-create table if not exists retention_guarantees (
-  id uuid primary key default gen_random_uuid(),
-  retention_no text unique not null,
-  customer_name text,
-  contractor_name text,
-  trade_type text default 'general',
-  project_id uuid references projects(id) on delete set null,
-  contract_amount numeric(15,2) not null default 0,
-  percentage numeric(5,2) default 5.00,
-  retention_rate numeric(5,2) default 5.00,
-  retention_amount numeric(15,2) not null default 0,
-  warranty_period_months int default 12,
-  release_date date not null,
-  status text default 'held',
-  created_at timestamptz default now()
-);
 
 alter table retention_guarantees add column if not exists customer_name text;
 alter table retention_guarantees add column if not exists contractor_name text;
@@ -323,20 +163,6 @@ alter table retention_guarantees add column if not exists release_date date;
 alter table retention_guarantees add column if not exists status text default 'held';
 
 -- 2.10 บันทึกค่าน้ำมัน Fleet Card (Fleet Card Expenses)
-create table if not exists fleet_card_expenses (
-  id uuid primary key default gen_random_uuid(),
-  slip_no text unique not null,
-  vehicle_plate text not null,
-  driver_name text,
-  card_holder text,
-  project_id uuid references projects(id) on delete set null,
-  transaction_date date not null default current_date,
-  fuel_type text default 'ดีเซล B7',
-  liters numeric(10,2) default 0,
-  amount numeric(15,2) not null default 0,
-  station_name text default 'ปตท.',
-  created_at timestamptz default now()
-);
 
 alter table fleet_card_expenses add column if not exists slip_no text;
 alter table fleet_card_expenses add column if not exists vehicle_plate text;
@@ -568,4 +394,6 @@ create policy "write_fleet" on fleet_card_expenses for all using (get_my_role() 
   with check (get_my_role() in ('admin', 'accounting', 'management'));
 
 notify pgrst, 'reload schema';
+
+
 
