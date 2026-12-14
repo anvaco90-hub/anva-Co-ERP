@@ -6,7 +6,7 @@ import { resolveWhtRow, whtRowsForOutput, whtDocKey, siblingIds } from '../../li
 import { groupCertificates, build50TawiPages, wrap50Tawi } from '../../lib/wht50Tawi'
 import WhtPayeeModal from './WhtPayeeModal'
 import { useState, useEffect, useCallback, useMemo } from 'react'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { fetchUnifiedVendors, buildEntityLookupMap } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
 import { formatThaiDate } from '../../lib/accounting'
@@ -103,12 +103,13 @@ export default function WithholdingTaxPage() {
     setLoading(true)
     try {
       const [taxRes, venList, prjRes] = await Promise.all([
-        supabase
+        // every year at once, so it passes PostgREST's 1000 rows
+        fetchAll(() => supabase
           .from('tax_records')
           .select('*, projects(id, project_code, project_name)')
           .in('tax_type', WHT_FORMS.map((f) => f.id))
           .order('document_date', { ascending: false })
-          .order('created_at', { ascending: false }),
+          .order('created_at', { ascending: false })),
         fetchUnifiedVendors().catch(() => []),
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
       ])
