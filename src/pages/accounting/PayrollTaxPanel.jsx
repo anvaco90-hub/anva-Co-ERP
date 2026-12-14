@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Send, FileText, CheckCircle2, RotateCcw } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { fetchPayrollTaxRows } from '../../lib/payroll'
 import { formatThaiDate } from '../../lib/accounting'
 import { baht } from '../../lib/projects'
 import { payrollTaxRows } from '../../lib/rdFile'
@@ -29,7 +30,7 @@ export default function PayrollTaxPanel({ form, year, month, company }) {
     setLoading(true)
     setError('')
     const [pay, filing] = await Promise.all([
-      supabase.rpc('payroll_tax_rows', { p_year: year }),
+      fetchPayrollTaxRows(year),
       supabase.from('tax_filings').select('filed_at').match({ form, year, month: form === 'WHT_1K' ? 0 : month }).maybeSingle(),
     ])
     const failed = pay.error || filing.error

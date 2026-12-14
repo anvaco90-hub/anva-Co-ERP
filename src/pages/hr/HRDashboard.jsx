@@ -16,6 +16,7 @@ import { escHtml } from '../../lib/printElement'
 import {
   computePayrollTotals,
   savePayrollRun,
+  payrollDeleteBlock,
   fetchPayrollHistory,
 } from '../../lib/payroll'
 import {
@@ -605,7 +606,9 @@ export default function HRDashboard() {
     setDeleteEmpError('')
     try {
       const targetId = confirmDeleteEmp.id
-      await supabase.from('payroll_entries').update({ emp_id: null }).eq('emp_id', targetId)
+      const blocked = await payrollDeleteBlock(targetId)
+      if (blocked) throw new Error(blocked)
+      // older payroll is unlinked by the foreign key (087), only if the delete goes through
       await supabase.from('employees').update({ manager_id: null }).eq('manager_id', targetId)
       const { error: delErr } = await supabase.from('employees').delete().eq('id', targetId)
       if (delErr) throw delErr
@@ -2289,6 +2292,7 @@ export default function HRDashboard() {
                 <p className="font-semibold">หมายเหตุ:</p>
                 <p>• ประวัติการลงเวลา คำขอลา และเอกสารแนบของพนักงานรายนี้จะถูกลบออกด้วย</p>
                 <p>• รายการจ่ายเงินเดือนย้อนหลัง (Payroll) จะยังคงถูกเก็บรักษาไว้ในประวัติเงินเดือน</p>
+                <p>• พนักงานที่มีเงินเดือนจ่ายในปีนี้หรือปีก่อนลบไม่ได้ ให้เปลี่ยนสถานะเป็น "พ้นสภาพ"</p>
               </div>
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
                 <button

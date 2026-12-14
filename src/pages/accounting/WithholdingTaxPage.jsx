@@ -451,7 +451,8 @@ export default function WithholdingTaxPage() {
 
       {PAYROLL_FORMS[formFilter] && (
         <>
-          <PayrollTaxPanel form={formFilter} year={selectedYear} month={selectedMonth} company={company} />
+          {/* a new period is a new panel, so a slow answer for the old one cannot land on it */}
+          <PayrollTaxPanel key={`${formFilter}-${selectedYear}-${selectedMonth}`} form={formFilter} year={selectedYear} month={selectedMonth} company={company} />
           <p className="text-sm text-slate-500 dark:text-slate-400">ตารางด้านล่างเป็นเอกสารที่สร้างเอง ไม่รวมในไฟล์และใบแนบของเงินเดือน</p>
         </>
       )}

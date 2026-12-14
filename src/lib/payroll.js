@@ -3,7 +3,7 @@
  * ไม่สร้าง expenses หรือ journal_entries (ฝ่ายบัญชีแยกรายการของตัวเอง)
  */
 import { round2 } from './tax.js'
-import { supabase } from './supabase.js'
+import { supabase, fetchAll } from './supabase.js'
 
 /** ยอดก่อนหักและยอดโอนสุทธิของพนักงาน 1 คน */
 export function computePayrollTotals({
@@ -70,4 +70,23 @@ export async function fetchPayrollHistory({ projectId, limit = 100 } = {}) {
   const { data, error } = await q
   if (error) throw new Error(`fetchPayrollHistory failed: ${error.message}`)
   return data || []
+}
+
+/** Paid payroll tax lines of a year. One ภ.ง.ด.1ก passes PostgREST's 1000 rows at about 84 monthly employees. */
+export const fetchPayrollTaxRows = (year, db = supabase) => fetchAll(
+  // ordered down to the amounts so pages neither overlap nor skip; rows equal in all four are interchangeable
+  () => db.rpc('payroll_tax_rows', { p_year: year }).order('pay_date').order('emp_id').order('gross_pay').order('wht_amount'),
+  1000,
+  null,
+)
+
+/**
+ * Why an employee may not be deleted, or ''. Deleting unlinks their payroll, and ภ.ง.ด.1 / 1ก then lose
+ * the id card number and address. Throws when payroll cannot be read, so nothing is deleted unchecked.
+ */
+export async function payrollDeleteBlock(empId, db = supabase, today = new Date()) {
+  const { data, error } = await db.from('payroll_entries').select('id')
+    .eq('emp_id', empId).eq('status', 'paid').gte('pay_date', `${today.getFullYear() - 1}-01-01`).limit(1)
+  if (error) throw error
+  return data?.length ? 'พนักงานมีเงินเดือนที่จ่ายในปีนี้หรือปีก่อน ลบไม่ได้ ให้เปลี่ยนสถานะเป็น "พ้นสภาพ" แทน' : ''
 }
