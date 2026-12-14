@@ -70,7 +70,10 @@ const COMPANY_TITLES = [
   ['สมาคม', /^สมาคม/],
   ['สหกรณ์', /^สหกรณ์/],
 ]
-const PERSON_TITLES = [['นางสาว', /^(?:นางสาว|น\.ส\.)/], ['นาย', /^นาย/], ['นาง', /^นาง/]]
+// a vowel or tone mark after the title belongs to the first name: นายิกา, นางสาวิตรี
+const MARK = '[\\u0E30-\\u0E3A\\u0E45\\u0E47-\\u0E4E]'
+const PERSON_TITLES = [['นางสาว', 'นางสาว|น\\.ส\\.'], ['นาย', 'นาย'], ['นาง', 'นาง']]
+  .map(([title, words]) => [title, new RegExp(`^(?:${words})(?!${MARK})`)])
 
 /** title is '' when a juristic payee has no known prefix; a person without one gets '-' as the format asks. */
 export function splitPayeeName(name, form) {
@@ -167,6 +170,15 @@ export function payrollTaxRows(rows, { form, year, month }) {
       ? ['ไม่พบในทะเบียนพนักงาน']
       : [!line.name && 'ชื่อ', !isValidTaxId(line.taxId) && 'เลขบัตรประชาชน', !line.address && 'ที่อยู่'].filter(Boolean),
   }))
+}
+
+export const returnTotals = (rows) => ({ total_gross: total(rows, 'base') / 100, total_wht: total(rows, 'wht') / 100 })
+
+/** Did payroll change since the return was filed? False when it was filed without totals. */
+export function filedTotalsChanged(filing, rows) {
+  if (filing?.total_gross == null) return false
+  const now = returnTotals(rows)
+  return satang(filing.total_gross) !== satang(now.total_gross) || satang(filing.total_wht) !== satang(now.total_wht)
 }
 
 /**

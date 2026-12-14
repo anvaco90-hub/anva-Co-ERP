@@ -199,8 +199,9 @@ export function matchesWhtFilingFilter(row, filter = 'ALL', { filedFrom = '', fi
   if (filter === 'PENDING' && (isWhtFiled(row) || row?.status === 'ยกเลิก')) return false
   if (filter === 'FILED' && !isWhtFiled(row)) return false
   if (filedFrom || filedTo) {
-    const d = String(row?.filed_at || '').slice(0, 10)
-    if (!d) return false
+    if (!row?.filed_at) return false
+    // filed_at is UTC; the range is picked in Thai calendar days
+    const d = new Date(row.filed_at).toLocaleDateString('sv-SE', { timeZone: 'Asia/Bangkok' })
     if (filedFrom && d < filedFrom) return false
     if (filedTo && d > filedTo) return false
   }

@@ -4,7 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { fetchPayrollTaxRows } from '../../lib/payroll'
 import { formatThaiDate } from '../../lib/accounting'
 import { baht } from '../../lib/projects'
-import { payrollTaxRows } from '../../lib/rdFile'
+import { payrollTaxRows, returnTotals, filedTotalsChanged } from '../../lib/rdFile'
 import { buildPndSheetHtml } from '../../lib/pndSheet'
 import { toast } from '../../lib/toast'
 import { confirmDialog, confirmDanger } from '../../lib/confirmDialog'
@@ -17,7 +17,7 @@ import RdExportModal from './RdExportModal'
 export default function PayrollTaxPanel({ form, year, month, company }) {
   const { profile } = useAuth()
   const [payroll, setPayroll] = useState([])
-  const [filedAt, setFiledAt] = useState(null)
+  const [filing, setFiling] = useState(null) // the tax_filings row, when filed
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [exporting, setExporting] = useState(false)
@@ -29,14 +29,14 @@ export default function PayrollTaxPanel({ form, year, month, company }) {
   const load = useCallback(async () => {
     setLoading(true)
     setError('')
-    const [pay, filing] = await Promise.all([
+    const [pay, filed] = await Promise.all([
       fetchPayrollTaxRows(year),
-      supabase.from('tax_filings').select('filed_at').match({ form, year, month: form === 'WHT_1K' ? 0 : month }).maybeSingle(),
+      supabase.from('tax_filings').select('*').match({ form, year, month: form === 'WHT_1K' ? 0 : month }).maybeSingle(),
     ])
-    const failed = pay.error || filing.error
+    const failed = pay.error || filed.error
     if (failed) setError(`โหลดภาษีเงินเดือนไม่สำเร็จ: ${errorMessage(failed)}`)
     setPayroll(pay.data || [])
-    setFiledAt(filing.data?.filed_at || null)
+    setFiling(filed.data || null)
     setLoading(false)
   }, [form, year, month])
 
@@ -47,6 +47,8 @@ export default function PayrollTaxPanel({ form, year, month, company }) {
   const rows = payrollTaxRows(payroll, { form, year, month })
   const totalBase = rows.reduce((s, r) => s + r.base, 0)
   const totalWht = rows.reduce((s, r) => s + r.wht, 0)
+  const filedAt = filing?.filed_at
+  const changed = !loading && !error && filedTotalsChanged(filing, rows)
 
   const printSheet = () => {
     let html
@@ -67,7 +69,7 @@ export default function PayrollTaxPanel({ form, year, month, company }) {
   const markFiled = async (question) => {
     if (!requireWrite(profile?.role, 'accounting')) return
     if (!(await confirmDialog(question))) return
-    const { error: err } = await supabase.from('tax_filings').insert(period)
+    const { error: err } = await supabase.from('tax_filings').insert({ ...period, ...returnTotals(rows) })
     if (err) { toast(`บันทึกสถานะไม่สำเร็จ: ${errorMessage(err)}`); return }
     await load()
   }
@@ -87,7 +89,7 @@ export default function PayrollTaxPanel({ form, year, month, company }) {
           <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">{label} จากเงินเดือนที่จ่ายแล้ว</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             {rows.length} คน · เงินได้ {baht(totalBase)} บาท · ภาษี {baht(totalWht)} บาท
-            {filedAt && ` · ยื่นแล้วเมื่อ ${formatThaiDate(String(filedAt).slice(0, 10))}`}
+            {filedAt && ` · ยื่นแล้วเมื่อ ${formatThaiDate(filedAt)}`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -100,6 +102,11 @@ export default function PayrollTaxPanel({ form, year, month, company }) {
           )}
         </div>
       </div>
+      {changed && (
+        <p role="alert" className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-800">
+          ยอดเปลี่ยนหลังยื่น: ตอนยื่นเงินได้ {baht(filing.total_gross)} ภาษี {baht(filing.total_wht)} บาท ตรวจว่าต้องยื่นเพิ่มเติม
+        </p>
+      )}
       {error && <p role="alert" className="px-4 py-2 text-sm text-rose-700">{error}</p>}
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">

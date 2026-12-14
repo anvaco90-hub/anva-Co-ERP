@@ -160,8 +160,7 @@ export default function EmployeeDetailModal({
         personal_leave_quota: form.personal_leave_quota === '' || form.personal_leave_quota === null ? 0 : Number(form.personal_leave_quota),
         manager_id: form.manager_id || null,
         id_card_no: idCard || null,
-        // sent only when there is something to write, so saving still works before migration 150
-        ...(address || (employee && 'address' in employee) ? { address: address || null } : {}),
+        address: address || null,
       }
 
       const runSave = async (payload) => {
@@ -174,8 +173,6 @@ export default function EmployeeDetailModal({
       const hasExtendedCols = !isNew && 'annual_leave_quota' in employee
       let res = await runSave(hasExtendedCols || isNew ? extPayload : basePayload)
       if (res.error && /column .* does not exist|Could not find the .* column/i.test(res.error.message || '')) {
-        // the fallback would drop the address without saying so
-        if (address) throw new Error('ยังบันทึกที่อยู่ไม่ได้ ต้องรัน migration 150 ก่อน')
         res = await runSave(basePayload)
       }
       if (res.error) throw res.error

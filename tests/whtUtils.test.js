@@ -82,3 +82,9 @@ test('buildWhtTaxRows: one row per line with its own rate, base and tax; empty l
     ['WT1', 'ค่าเช่า', 5, 2000, 140, 100],
   ])
 })
+
+test('the filed date filter uses the Thai calendar day, not the UTC one', async () => {
+  const { matchesWhtFilingFilter } = await import('../src/lib/whtUtils.js')
+  const row = { status: 'ยื่นภาษีแล้ว', filed_at: '2026-12-14T18:30:00+00:00' }
+  assert.equal(matchesWhtFilingFilter(row, 'ALL', { filedFrom: '2026-12-15', filedTo: '2026-12-15' }), true)
+})

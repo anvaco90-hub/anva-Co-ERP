@@ -570,7 +570,7 @@ export default function WithholdingTaxPage() {
                       {isWhtFiled(row) && (
                         <div className="mt-1 flex items-center justify-center gap-1 text-xs text-slate-500 dark:text-slate-400" title="ยื่นแล้ว ล็อกการแก้ไข">
                           <Lock className="h-3 w-3" aria-hidden="true" />
-                          <span>{row.filed_at ? `ยื่นเมื่อ ${formatThaiDate(String(row.filed_at).slice(0, 10))}` : 'ล็อกแล้ว'}</span>
+                          <span>{row.filed_at ? `ยื่นเมื่อ ${formatThaiDate(row.filed_at)}` : 'ล็อกแล้ว'}</span>
                         </div>
                       )}
                     </td>

@@ -608,8 +608,7 @@ export default function HRDashboard() {
       const targetId = confirmDeleteEmp.id
       const blocked = await payrollDeleteBlock(targetId)
       if (blocked) throw new Error(blocked)
-      // older payroll is unlinked by the foreign key (087), only if the delete goes through
-      await supabase.from('employees').update({ manager_id: null }).eq('manager_id', targetId)
+      // the foreign keys unlink older payroll (087) and reports (084), only if the delete goes through
       const { error: delErr } = await supabase.from('employees').delete().eq('id', targetId)
       if (delErr) throw delErr
 

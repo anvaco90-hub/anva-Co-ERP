@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { parseThaiAddress, splitPayeeName, pndLines, pndSeqOf, buildRdFile, returnRows, payrollTaxRows } from '../src/lib/rdFile.js'
+import { parseThaiAddress, splitPayeeName, pndLines, pndSeqOf, buildRdFile, returnRows, payrollTaxRows, returnTotals, filedTotalsChanged } from '../src/lib/rdFile.js'
 
 const company = { name: 'บริษัท เอ จำกัด', taxId: '0105566000001', branchCode: '00000' }
 const row = (over = {}) => ({
@@ -156,4 +156,22 @@ test('PND1 stops on a missing id card, surname or district', () => {
 test('paid payroll with no employee record says so, not which field to fill', () => {
   const [line] = payrollTaxRows([pay({ emp_id: null, id_card_no: null, address: null })], { form: 'WHT_1', year: 2026, month: 12 })
   assert.deepEqual(line.missing, ['ไม่พบในทะเบียนพนักงาน'])
+})
+
+test('a title is not cut off a first name that only starts like one', () => {
+  assert.deepEqual(splitPayeeName('นายิกา ใจดี', 'WHT_1'), { title: '-', first: 'นายิกา', last: 'ใจดี' })
+  assert.deepEqual(splitPayeeName('นางสาวิตรี ใจดี', 'WHT_1'), { title: 'นาง', first: 'สาวิตรี', last: 'ใจดี' })
+  assert.deepEqual(splitPayeeName('นายอำนาจ ใจดี', 'WHT_1'), { title: 'นาย', first: 'อำนาจ', last: 'ใจดี' })
+})
+
+test('payroll that changed after filing is noticed', () => {
+  const rows = payrollTaxRows(salaries, { form: 'WHT_1', year: 2026, month: 12 })
+  const filed = returnTotals(rows)
+  assert.deepEqual(filed, { total_gross: 39000, total_wht: 250.5 })
+  assert.equal(filedTotalsChanged(filed, rows), false)
+  assert.equal(filedTotalsChanged({ total_gross: '39000.00', total_wht: '250.50' }, rows), false)
+  assert.equal(filedTotalsChanged({ ...filed, total_wht: 100 }, rows), true)
+  // filed before the totals were stored, or not filed
+  assert.equal(filedTotalsChanged({ total_gross: null, total_wht: null }, rows), false)
+  assert.equal(filedTotalsChanged(null, rows), false)
 })
