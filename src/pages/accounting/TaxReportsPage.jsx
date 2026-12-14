@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { formatBaht, formatThaiDate, exportToCSV, exportRDPrepWHT } from '../../lib/accounting'
 import { resolveWhtRow, whtRowsForOutput } from '../../lib/whtPayee'
+import { WHT_FORMS } from '../../lib/whtUtils'
 import { toast } from '../../lib/toast'
 import SearchableSelect from '../../components/SearchableSelect'
 import SourceItemsBreakdown from '../../components/accounting/SourceItemsBreakdown'
@@ -29,7 +30,7 @@ export default function TaxReportsPage() {
   ) // 'output_vat' | 'input_vat' | 'wht' | 'credit_notes'
   const [selectedMonth, setSelectedMonth] = useState(currentMonth)
   const [selectedYear, setSelectedYear] = useState(currentYear)
-  const [whtFormFilter, setWhtFormFilter] = useState('ALL') // 'ALL' | 'WHT_3' | 'WHT_53'
+  const [whtFormFilter, setWhtFormFilter] = useState('ALL') // 'ALL' or a WHT_FORMS id
 
   // Data
   const [taxRecords, setTaxRecords] = useState([])
@@ -212,7 +213,7 @@ export default function TaxReportsPage() {
 
   const whtRows = useMemo(() => {
     return taxRecords.filter((r) => {
-      if (r.tax_type !== 'WHT_3' && r.tax_type !== 'WHT_53') return false
+      if (!String(r.tax_type).startsWith('WHT')) return false
       if (whtFormFilter !== 'ALL' && r.tax_type !== whtFormFilter) return false
       return true
     }).map((r) => {
@@ -722,31 +723,18 @@ export default function TaxReportsPage() {
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-300"><Filter className="h-4 w-4 text-slate-400 dark:text-slate-500" /> ประเภทแบบยื่น</span>
-              <div className="flex gap-1">
-                <button
-                  onClick={() => setWhtFormFilter('ALL')}
-                  className={`px-3 py-1 rounded-lg text-sm font-semibold transition ${
-                    whtFormFilter === 'ALL' ? 'bg-[var(--primary)] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:text-slate-400 dark:bg-slate-800'
-                  }`}
-                >
-                  ทั้งหมด
-                </button>
-                <button
-                  onClick={() => setWhtFormFilter('WHT_3')}
-                  className={`px-3 py-1 rounded-lg text-sm font-semibold transition ${
-                    whtFormFilter === 'WHT_3' ? 'bg-[var(--primary)] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:text-slate-400 dark:bg-slate-800'
-                  }`}
-                >
-                  ภ.ง.ด.3 บุคคลธรรมดา
-                </button>
-                <button
-                  onClick={() => setWhtFormFilter('WHT_53')}
-                  className={`px-3 py-1 rounded-lg text-sm font-semibold transition ${
-                    whtFormFilter === 'WHT_53' ? 'bg-[var(--primary)] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:text-slate-400 dark:bg-slate-800'
-                  }`}
-                >
-                  ภ.ง.ด.53 นิติบุคคล
-                </button>
+              <div className="flex flex-wrap gap-1">
+                {[{ id: 'ALL', label: 'ทั้งหมด' }, ...WHT_FORMS].map((f) => (
+                  <button
+                    key={f.id}
+                    onClick={() => setWhtFormFilter(f.id)}
+                    className={`px-3 py-1 rounded-lg text-sm font-semibold transition ${
+                      whtFormFilter === f.id ? 'bg-[var(--primary)] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:text-slate-400 dark:bg-slate-800'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -793,7 +781,7 @@ export default function TaxReportsPage() {
                           <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
                             row.tax_type === 'WHT_3' ? 'bg-amber-100 text-amber-800' : 'bg-purple-100 text-purple-800'
                           }`}>
-                            {row.tax_type === 'WHT_3' ? 'ภ.ง.ด.3' : 'ภ.ง.ด.53'}
+                            {WHT_FORMS.find((f) => f.id === row.tax_type)?.label || row.tax_type}
                           </span>
                         </td>
                         <td className="px-3 py-2.5 font-mono font-bold text-slate-900 whitespace-nowrap dark:text-slate-100">{row.document_no}</td>
@@ -1011,7 +999,7 @@ function TaxRecordDetailModal({ row, onClose }) {
 
   const isOutputVat = row.tax_type === 'OUTPUT_VAT'
   const isInputVat = row.tax_type === 'INPUT_VAT'
-  const isWht = row.tax_type === 'WHT_3' || row.tax_type === 'WHT_53'
+  const isWht = String(row.tax_type).startsWith('WHT')
 
   let badgeText = 'ภาษี'
   let badgeColor = 'bg-sky-500/30 text-sky-300 border-sky-400/40'
@@ -1029,6 +1017,9 @@ function TaxRecordDetailModal({ row, onClose }) {
     badgeColor = 'bg-amber-500/30 text-amber-300 border-amber-400/40'
   } else if (row.tax_type === 'WHT_53') {
     badgeText = 'ภาษีหัก ณ ที่จ่าย ภ.ง.ด.53 (นิติบุคคล)'
+    badgeColor = 'bg-purple-500/30 text-purple-300 border-purple-400/40'
+  } else if (isWht) {
+    badgeText = `ภาษีหัก ณ ที่จ่าย ${WHT_FORMS.find((f) => f.id === row.tax_type)?.label || row.tax_type}`
     badgeColor = 'bg-purple-500/30 text-purple-300 border-purple-400/40'
   }
 

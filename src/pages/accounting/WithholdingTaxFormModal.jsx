@@ -1,5 +1,5 @@
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
-import { confirmDanger } from '../../lib/confirmDialog'
+import { confirmDanger, confirmDialog } from '../../lib/confirmDialog'
 import { vendorFormFields } from '../../lib/contactsUtils'
 import { useState, useEffect, useMemo } from 'react'
 import { localToday } from '../../lib/dates'
@@ -16,7 +16,9 @@ import {
   resolveWhtTaxType,
   computeWhtDocumentSummary,
   buildWhtTaxRows,
+  WHT_FORMS,
 } from '../../lib/whtUtils'
+import { toEditRow, describeWhtChanges, mergeEditedRows, BOOKS_NOTE } from '../../lib/whtEdit'
 import { resolveWhtRow } from '../../lib/whtPayee'
 import {
   FileText,
@@ -36,13 +38,7 @@ import {
 } from 'lucide-react'
 import Modal from '../../components/common/Modal'
 
-const FORM_OPTIONS = [
-  { value: '', label: '-- กรุณาเลือก --', formCode: '' },
-  { value: 'WHT_1', label: 'ภ.ง.ด.1', formCode: 'PND1' },
-  { value: 'WHT_2', label: 'ภ.ง.ด.2', formCode: 'PND2' },
-  { value: 'WHT_3', label: 'ภ.ง.ด.3', formCode: 'PND3' },
-  { value: 'WHT_53', label: 'ภ.ง.ด.53', formCode: 'PND53' },
-]
+const FORM_OPTIONS = [{ id: '', label: '-- กรุณาเลือก --' }, ...WHT_FORMS]
 
 const WHT_RATE_OPTIONS = [1, 2, 3, 5, 10, 15]
 
@@ -61,7 +57,7 @@ export default function WithholdingTaxFormModal({
   onPrint,
   vendors = [],
   projects = [],
-  initialData = null,
+  editRows = null, // page records of one document; null = create
 }) {
   const today = localToday()
 
@@ -125,35 +121,36 @@ export default function WithholdingTaxFormModal({
 
   useEffect(() => {
     if (!isOpen) return
-    if (initialData) {
-      setDocNo(initialData.document_no || generateWtDocNo(initialData.document_date || today))
-      setDocDate(initialData.document_date || today)
-      setVendorId(initialData.contact_id || '')
-      setVendorName(initialData.recipient_name || initialData.resolved_name || '')
-      setVendorAddress(initialData.recipient_address || initialData.resolved_address || '')
-      setVendorPostalCode(initialData.vendor_postal_code || '')
-      setVendorTaxId(initialData.recipient_tax_id || initialData.resolved_tax_id || '')
-      setVendorBranchNo(initialData.vendor_branch_no || '00000')
-      setTaxType(initialData.tax_type || 'WHT_53')
-      setWhtCondition(Number(initialData.wht_condition) || 1)
-      setProjectId(initialData.project_id || '')
-      setRefDocNo(initialData.vendor_tax_invoice_no || '')
-      setItems([
-        {
-          id: `${Date.now()}_init`,
-          income_type: initialData.income_type || WHT_INCOME_TYPES[0].label,
-          wht_rate: Number(initialData.wht_rate || 3),
-          amount: String(initialData.base_amount || ''),
-          vat_type: Number(initialData.vat_amount || 0) > 0 ? 'exclude' : 'none',
-        },
-      ])
-      setIncludeESignature(initialData.include_e_signature !== false)
-      setNotes(initialData.income_description || '')
-      setInternalNotes('')
-    } else {
-      resetForm(today)
-    }
-  }, [isOpen, initialData])
+    resetForm(today)
+    if (!editRows) return
+    const [first] = editRows
+    const head = toEditRow(first)
+    setDocNo(head.document_no || '')
+    setDocDate(head.document_date || today)
+    setVendorId(head.contact_id || '')
+    setVendorName(head.recipient_name || '')
+    setVendorAddress(head.recipient_address || '')
+    setVendorTaxId(head.recipient_tax_id || '')
+    setVendorBranchNo(head.recipient_branch || '00000')
+    setTaxType(head.tax_type)
+    setWhtCondition(Number(head.wht_condition) || 1)
+    setProjectId(head.project_id || '')
+    setRefDocNo(head.vendor_tax_invoice_no || '')
+    setIncludeESignature(head.include_e_signature !== false)
+    setNotes(head.income_description || '')
+    setItems(
+      editRows.map((r) => {
+        const row = toEditRow(r)
+        const line = {
+          amount: String(Number(row.base_amount) || 0),
+          wht_rate: Number(row.wht_rate) || 0,
+          vat_type: Number(row.vat_amount) > 0 ? 'exclude' : 'none',
+        }
+        const stored = { ...line, base: Number(row.base_amount) || 0, vat: Number(row.vat_amount) || 0, wht: Number(row.wht_amount) || 0 }
+        return { id: row.id, sourceId: row.id, income_type: row.income_type, ...line, stored }
+      })
+    )
+  }, [isOpen, editRows])
 
   // Real-time document summary
   const summary = useMemo(() => computeWhtDocumentSummary(items), [items])
@@ -242,9 +239,9 @@ export default function WithholdingTaxFormModal({
         document_date: docDate,
         document_no: documentNo,
         vendor_tax_invoice_no: refDocNo.trim() || null,
-        contact_id: selectedVendorObj?.contactId || selectedVendorObj?.id || null,
+        contact_id: selectedVendorObj?.contactId || selectedVendorObj?.id || vendorId || null,
         project_id: projectId || null,
-        status: 'ดำเนินการแล้ว',
+        status: editRows?.[0].status || 'ดำเนินการแล้ว',
         income_description:
           [notes.trim(), internalNotes.trim() ? `[Internal: ${internalNotes.trim()}]` : ''].filter(Boolean).join(' ') || null,
         include_e_signature: includeESignature,
@@ -260,6 +257,28 @@ export default function WithholdingTaxFormModal({
   }
 
   const printRows = (rows) => onPrint?.(rows.map((r) => resolveWhtRow(r)), includeESignature)
+
+  // returns false when nothing was saved and the form stays open
+  const saveEdit = async (rows) => {
+    const original = editRows.map(toEditRow)
+    const { changes, books } = describeWhtChanges(original, rows)
+    if (changes.length === 0) {
+      setFormError('ยังไม่มีการแก้ไข')
+      return false
+    }
+    const warn = books && original[0].journal_entry_id
+    const ok = await confirmDialog(
+      `${changes.join('\n')}${warn ? `\n\nเอกสารนี้ลงบัญชีแล้ว ${BOOKS_NOTE} ยอดภาษีอาจไม่ตรงกับบัญชี` : ''}`,
+      { title: 'ยืนยันการแก้ไขเอกสาร', confirmLabel: 'บันทึกการแก้ไข', danger: Boolean(warn) }
+    )
+    if (!ok) return false
+    const note = `${localToday()} แก้: ${changes.join('; ')}${warn ? ` (${BOOKS_NOTE})` : ''}`
+    // one statement: all lines change together. select() reports a write blocked by RLS
+    const { data, error } = await supabase.from('tax_records').upsert(mergeEditedRows(original, rows, note)).select('id')
+    if (error) throw error
+    if (!data?.length) throw new Error('บันทึกไม่สำเร็จ: ไม่มีสิทธิ์แก้ไข')
+    return true
+  }
 
   const handleSave = async (mode = 'close') => {
     setFormError('')
@@ -291,8 +310,12 @@ export default function WithholdingTaxFormModal({
       // same definition of complete as the certificate and the RD file
       const missing = resolveWhtRow(rows[0]).missing
       if (missing.length) throw new Error(`ข้อมูลผู้รับเงินไม่ครบ: ${missing.join(', ')}`)
-      const { error: insErr } = await supabase.from('tax_records').insert(rows)
-      if (insErr) throw insErr
+      if (editRows) {
+        if (!(await saveEdit(rows))) return
+      } else {
+        const { error: insErr } = await supabase.from('tax_records').insert(rows)
+        if (insErr) throw insErr
+      }
 
       if (onSuccess) await onSuccess()
 
@@ -300,7 +323,7 @@ export default function WithholdingTaxFormModal({
         resetForm(docDate)
         showToast(`บันทึก ${finalDocNo} เรียบร้อยแล้ว พร้อมสร้างเอกสารใหม่`)
       } else if (mode === 'print') {
-        printRows(rows)
+        printRows(rows.filter((r) => r.status !== 'ยกเลิก'))
         onClose()
       } else {
         onClose()
@@ -349,7 +372,7 @@ export default function WithholdingTaxFormModal({
             <div>
               <div className="flex items-center gap-1.5 text-slate-600 font-semibold text-sm mb-0.5">
                 <FileText className="h-3.5 w-3.5 text-[#00AEEF]" />
-                <span>สร้างหัก ณ ที่จ่าย</span>
+                <span>{editRows ? 'แก้ไขหัก ณ ที่จ่าย' : 'สร้างหัก ณ ที่จ่าย'}</span>
               </div>
               <div className="flex items-center gap-2 relative">
                 {editingDocNo ? (
@@ -440,13 +463,15 @@ export default function WithholdingTaxFormModal({
 
                   {showSaveMenu && (
                     <div className="absolute right-0 top-10 z-30 w-44 rounded-lg border border-slate-200 bg-white shadow-xl py-1 text-slate-700">
-                      <button
-                        type="button"
-                        onClick={() => handleSave('new')}
-                        className="w-full text-left px-3 py-2 hover:bg-slate-50 font-medium cursor-pointer"
-                      >
-                        บันทึกและสร้างใหม่
-                      </button>
+                      {!editRows && (
+                        <button
+                          type="button"
+                          onClick={() => handleSave('new')}
+                          className="w-full text-left px-3 py-2 hover:bg-slate-50 font-medium cursor-pointer"
+                        >
+                          บันทึกและสร้างใหม่
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => handleSave('print')}
@@ -485,7 +510,7 @@ export default function WithholdingTaxFormModal({
                   <Download className="h-4 w-4" />
                   <span>ดาวน์โหลด</span>
                 </button>
-                <div className="relative">
+                <div className={editRows ? 'hidden' : 'relative'}>
                   <button
                     type="button"
                     onClick={() => setShowMoreMenu((v) => !v)}
@@ -685,7 +710,7 @@ export default function WithholdingTaxFormModal({
                 className="w-56 rounded-md border border-slate-300 px-3 py-1.5 text-sm bg-white font-semibold text-slate-800 focus:border-[#00AEEF] outline-none"
               >
                 {FORM_OPTIONS.map((opt) => (
-                  <option key={opt.value || 'empty'} value={opt.value}>
+                  <option key={opt.id || 'empty'} value={opt.id}>
                     {opt.label}
                   </option>
                 ))}
@@ -752,7 +777,7 @@ export default function WithholdingTaxFormModal({
                           onChange={(e) => handleLineChange(row.id, 'wht_rate', Number(e.target.value))}
                           className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm text-center font-semibold bg-white focus:border-[#00AEEF] outline-none"
                         >
-                          {WHT_RATE_OPTIONS.map((rate) => (
+                          {[...new Set([...WHT_RATE_OPTIONS, Number(row.wht_rate)])].sort((a, b) => a - b).map((rate) => (
                             <option key={rate} value={rate}>
                               {rate}%
                             </option>

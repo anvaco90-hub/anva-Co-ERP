@@ -28,20 +28,14 @@ import {
   Lock,
   Pencil,
 } from 'lucide-react'
-import { isWhtFiled, matchesWhtFilingFilter } from '../../lib/whtUtils'
+import { isWhtFiled, matchesWhtFilingFilter, WHT_FORMS } from '../../lib/whtUtils'
+import { BOOKS_NOTE } from '../../lib/whtEdit'
 import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
 
 const THAI_MONTHS = [
   'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
   'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม',
-]
-
-const PND_FORMS = [
-  { id: 'WHT_3', label: 'ภ.ง.ด.3 (บุคคลธรรมดา)', short: 'ภ.ง.ด.3' },
-  { id: 'WHT_53', label: 'ภ.ง.ด.53 (นิติบุคคล)', short: 'ภ.ง.ด.53' },
-  { id: 'WHT_1', label: 'ภ.ง.ด.1 (เงินเดือน/ค่าจ้าง)', short: 'ภ.ง.ด.1' },
-  { id: 'WHT_2', label: 'ภ.ง.ด.2 (ดอกเบี้ย/ปันผล)', short: 'ภ.ง.ด.2' },
 ]
 
 const WHT_STATUS_OPTIONS = ['รอยื่นภาษี', 'ดำเนินการแล้ว', 'ยื่นภาษีแล้ว', 'ยกเลิก']
@@ -97,6 +91,7 @@ export default function WithholdingTaxPage() {
   // Create WT Modal
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [payeeRow, setPayeeRow] = useState(null)
+  const [editRows, setEditRows] = useState(null) // the lines of the document being edited
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -105,7 +100,7 @@ export default function WithholdingTaxPage() {
         supabase
           .from('tax_records')
           .select('*, projects(id, project_code, project_name)')
-          .in('tax_type', ['WHT_1', 'WHT_2', 'WHT_3', 'WHT_53'])
+          .in('tax_type', WHT_FORMS.map((f) => f.id))
           .order('document_date', { ascending: false })
           .order('created_at', { ascending: false }),
         fetchUnifiedVendors().catch(() => []),
@@ -173,10 +168,9 @@ export default function WithholdingTaxPage() {
     const active = filteredRecords.filter((r) => r.status !== 'ยกเลิก')
     const totalBase = active.reduce((s, r) => s + Number(r.base_amount || 0), 0)
     const totalWht = active.reduce((s, r) => s + Number(r.wht_amount || 0), 0)
-    const pnd3Count = active.filter((r) => r.tax_type === 'WHT_3').length
-    const pnd53Count = active.filter((r) => r.tax_type === 'WHT_53').length
+    const formCounts = WHT_FORMS.map((f) => ({ ...f, count: active.filter((r) => r.tax_type === f.id).length })).filter((f) => f.count)
     const pendingCount = active.filter((r) => r.status !== 'ยื่นภาษีแล้ว').length
-    return { totalBase, totalWht, pnd3Count, pnd53Count, pendingCount }
+    return { totalBase, totalWht, formCounts, pendingCount }
   }, [filteredRecords])
 
   const handleStatusChange = async (row, nextStatus) => {
@@ -304,7 +298,9 @@ export default function WithholdingTaxPage() {
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
           <div className="text-sm font-semibold text-slate-500 dark:text-slate-400">แยกตามแบบฟอร์ม</div>
           <div className="mt-1.5 text-sm font-bold text-slate-800 dark:text-slate-200">
-            ภ.ง.ด.3: <span className="text-amber-600 tabular-nums">{summary.pnd3Count}</span> · ภ.ง.ด.53: <span className="text-[#1E88E5] tabular-nums">{summary.pnd53Count}</span>
+            {summary.formCounts.length === 0 ? '-' : summary.formCounts.map((f, i) => (
+              <span key={f.id}>{i > 0 && ' · '}{f.label}: <span className="text-[#1E88E5] tabular-nums">{f.count}</span></span>
+            ))}
           </div>
         </div>
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
@@ -335,14 +331,8 @@ export default function WithholdingTaxPage() {
             ))}
           </select>
 
-          <div className="flex items-center gap-1 ml-1">
-            {[
-              { id: 'ALL', label: 'แสดงทั้งหมด' },
-              { id: 'WHT_3', label: 'ภ.ง.ด.3' },
-              { id: 'WHT_53', label: 'ภ.ง.ด.53' },
-              { id: 'WHT_1', label: 'ภ.ง.ด.1' },
-              { id: 'WHT_2', label: 'ภ.ง.ด.2' },
-            ].map((f) => (
+          <div className="flex flex-wrap items-center gap-1 ml-1">
+            {[{ id: 'ALL', label: 'แสดงทั้งหมด' }, ...WHT_FORMS].map((f) => (
               <button
                 key={f.id}
                 type="button"
@@ -443,7 +433,7 @@ export default function WithholdingTaxPage() {
               <tr><td colSpan={8} className="erp-empty">ไม่พบรายการหัก ณ ที่จ่ายในรอบเดือนที่เลือก</td></tr>
             ) : (
               paginatedRecords.map((row) => {
-                const formShort = PND_FORMS.find((f) => f.id === row.tax_type)?.short || 'ภ.ง.ด.53'
+                const formShort = WHT_FORMS.find((f) => f.id === row.tax_type)?.label || row.tax_type
                 return (
                   <tr key={row.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
                     <td className="py-3 px-3 text-center">
@@ -479,6 +469,14 @@ export default function WithholdingTaxPage() {
                         >
                           ข้อมูลไม่ครบ: {row.payee.missing.join(', ')}
                         </button>
+                      )}
+                      {row.edit_note && (
+                        <div
+                          title={row.edit_note}
+                          className={`mt-1 ml-1 inline-block rounded-full border px-2 py-0.5 text-xs font-semibold ${row.edit_note.includes(BOOKS_NOTE) ? 'border-rose-200 bg-rose-50 text-rose-700' : 'border-sky-200 bg-sky-50 text-[#0077A8]'}`}
+                        >
+                          {row.edit_note.includes(BOOKS_NOTE) ? `แก้ไขแล้ว · ${BOOKS_NOTE}` : 'แก้ไขแล้ว'}
+                        </div>
                       )}
                     </td>
                     <td className="py-3 px-3 text-center whitespace-nowrap">
@@ -530,6 +528,16 @@ export default function WithholdingTaxPage() {
                             label: 'พิมพ์ 50 ทวิ (ไม่ใส่ตรา)',
                             icon: Printer,
                             onClick: () => handlePrint50Tawi(certificateLines([row]), false),
+                          },
+                          {
+                            label: 'แก้ไขเอกสาร',
+                            icon: Pencil,
+                            hidden: row.status === 'ยกเลิก' || isWhtFiled(row),
+                            onClick: () => {
+                              if (!requireWrite(profile?.role, 'accounting')) return
+                              const ids = new Set(siblingIds(records, row))
+                              setEditRows(records.filter((r) => ids.has(r.id)))
+                            },
                           },
                           {
                             label: 'แก้ข้อมูลผู้รับเงิน',
@@ -602,6 +610,16 @@ export default function WithholdingTaxPage() {
       <WithholdingTaxFormModal
         isOpen={showCreateModal}
         onClose={() => setShowCreateModal(false)}
+        onSuccess={loadData}
+        onPrint={handlePrint50Tawi}
+        vendors={vendors}
+        projects={projects}
+      />
+
+      <WithholdingTaxFormModal
+        isOpen={Boolean(editRows)}
+        editRows={editRows}
+        onClose={() => setEditRows(null)}
         onSuccess={loadData}
         onPrint={handlePrint50Tawi}
         vendors={vendors}

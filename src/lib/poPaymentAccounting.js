@@ -224,7 +224,7 @@ export async function fetchPoPaymentContext(
     const { data: whtTaxRows } = await client
       .from('tax_records')
       .select('wht_amount')
-      .in('tax_type', ['WHT_3', 'WHT_53'])
+      .like('tax_type', 'WHT%')
       .neq('status', 'ยกเลิก')
       .ilike('document_no', `${po.po_no}%`)
     if (whtTaxRows && whtTaxRows.length > 0) {

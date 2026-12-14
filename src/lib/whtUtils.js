@@ -1,6 +1,17 @@
 import { round2 } from './tax.js'
 import { detectWhtFormType } from './expenseFormUtils.js'
 
+// the ก forms are the annual ones; tax_records.tax_type holds the id
+export const WHT_FORMS = [
+  { id: 'WHT_1', label: 'ภ.ง.ด.1' },
+  { id: 'WHT_1K', label: 'ภ.ง.ด.1ก' },
+  { id: 'WHT_2', label: 'ภ.ง.ด.2' },
+  { id: 'WHT_2K', label: 'ภ.ง.ด.2ก' },
+  { id: 'WHT_3', label: 'ภ.ง.ด.3' },
+  { id: 'WHT_3K', label: 'ภ.ง.ด.3ก' },
+  { id: 'WHT_53', label: 'ภ.ง.ด.53' },
+]
+
 export const WHT_INCOME_TYPES = [
   { code: '40_2_SERVICE', label: 'ค่าบริการ / ค่าจ้างทำของ', defaultRate: 3 },
   { code: '40_8_TRANSPORT', label: 'ค่าขนส่ง / ค่าเบี้ยประกันวินาศภัย', defaultRate: 1 },
@@ -118,11 +129,16 @@ export function computeWhtDocumentSummary(items = []) {
   let whtTotal = 0
 
   const lineResults = items.map((it) => {
-    const calc = computeWhtLineItem({
+    let calc = computeWhtLineItem({
       amount: it?.amount,
       whtRate: it?.whtRate ?? it?.wht_rate,
       vatType: it?.vatType ?? it?.vat_type ?? 'exclude',
     })
+    // a line loaded for editing keeps its stored money until its amount, rate or VAT mode changes
+    const s = it?.stored
+    if (s && String(it.amount) === String(s.amount) && Number(it.wht_rate) === Number(s.wht_rate) && it.vat_type === s.vat_type) {
+      calc = { ...calc, baseAmount: s.base, vatAmount: s.vat, whtLineAmount: s.wht, taxableAmount: s.vat_type === 'none' ? 0 : s.base, exemptAmount: s.vat_type === 'none' ? s.base : 0 }
+    }
     exemptTotal += calc.exemptAmount
     taxableTotal += calc.taxableAmount
     vatTotal += calc.vatAmount
@@ -158,6 +174,7 @@ export function buildWhtTaxRows(header, items = [], lineResults = []) {
     if (!calc || calc.amount <= 0) return []
     return [{
       ...header,
+      ...(item.sourceId && { id: item.sourceId }),
       income_type: item.income_type,
       wht_rate: Number(item.wht_rate) || 0,
       base_amount: calc.baseAmount,
