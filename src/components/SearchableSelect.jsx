@@ -206,16 +206,16 @@ export default function SearchableSelect({
       <div
         className={`relative flex items-center rounded-lg border bg-white dark:bg-slate-900 transition shadow-2xs ${
           disabled
-            ? 'bg-steel-100 dark:bg-slate-800 cursor-not-allowed border-steel-200 dark:border-slate-700'
+            ? 'bg-slate-100 dark:bg-slate-800 cursor-not-allowed border-slate-200 dark:border-slate-700'
             : isOpen
             ? 'border-emerald-500 dark:border-emerald-500 ring-2 ring-emerald-500/15'
             : error
             ? 'border-rose-400 bg-rose-50/20 dark:bg-rose-950/20'
-            : 'border-steel-300 dark:border-slate-700 hover:border-steel-400 dark:hover:border-slate-600'
+            : 'border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600'
         }`}
       >
         {Icon && (
-          <div className="pl-3 text-steel-400 dark:text-slate-400 shrink-0">
+          <div className="pl-3 text-slate-400 dark:text-slate-400 shrink-0">
             <Icon className="h-4 w-4" />
           </div>
         )}
@@ -227,7 +227,7 @@ export default function SearchableSelect({
               ref={inputRef}
               type="text"
               disabled={disabled}
-              className={`w-full bg-transparent focus:outline-none placeholder:text-steel-400 dark:placeholder:text-slate-500 text-steel-900 dark:text-slate-100 ${
+              className={`w-full bg-transparent focus:outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500 text-slate-900 dark:text-slate-100 ${
                 size === 'sm' ? 'px-2 py-1.5 text-sm' : 'px-3 py-2 text-sm sm:text-sm'
               }`}
               placeholder={
@@ -267,13 +267,13 @@ export default function SearchableSelect({
                       {selectedOption.badge}
                     </span>
                   )}
-                  <span className={`font-semibold text-steel-900 dark:text-slate-100 truncate ${size === 'sm' ? 'text-sm' : 'text-sm sm:text-sm'}`}>
+                  <span className={`font-semibold text-slate-900 dark:text-slate-100 truncate ${size === 'sm' ? 'text-sm' : 'text-sm sm:text-sm'}`}>
                     {selectedOption.label && String(selectedOption.label).toLowerCase() !== 'null'
                       ? selectedOption.label
                       : (selectedOption.badge || '-')}
                   </span>
                   {selectedOption.subLabel && String(selectedOption.subLabel).toLowerCase() !== 'null' && (
-                    <span className="text-xs text-steel-400 dark:text-slate-400 truncate hidden sm:inline">
+                    <span className="text-xs text-slate-400 dark:text-slate-400 truncate hidden sm:inline">
                       · {selectedOption.subLabel}
                     </span>
                   )}
@@ -283,12 +283,12 @@ export default function SearchableSelect({
                   <span className="font-mono text-xs font-semibold text-amber-800 dark:text-amber-300 shrink-0">
                     พิมพ์เอง
                   </span>
-                  <span className={`font-semibold text-steel-900 dark:text-slate-100 truncate ${size === 'sm' ? 'text-sm' : 'text-sm sm:text-sm'}`}>
+                  <span className={`font-semibold text-slate-900 dark:text-slate-100 truncate ${size === 'sm' ? 'text-sm' : 'text-sm sm:text-sm'}`}>
                     {value}
                   </span>
                 </span>
               ) : (
-                <span className={`text-steel-400 dark:text-slate-400 truncate ${size === 'sm' ? 'text-sm' : 'text-sm sm:text-sm'}`}>
+                <span className={`text-slate-400 dark:text-slate-400 truncate ${size === 'sm' ? 'text-sm' : 'text-sm sm:text-sm'}`}>
                   {placeholder}
                 </span>
               )}
@@ -302,7 +302,7 @@ export default function SearchableSelect({
             <button
               type="button"
               onClick={handleClear}
-              className="rounded-lg p-1 text-steel-400 hover:bg-steel-100 dark:hover:bg-slate-800 hover:text-steel-700 dark:hover:text-slate-200 transition cursor-pointer"
+              className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 transition cursor-pointer dark:text-slate-500"
               title="ล้างค่า"
             >
               <X className="h-3.5 w-3.5" />
@@ -317,7 +317,7 @@ export default function SearchableSelect({
                 if (!isOpen) setTimeout(() => inputRef.current?.focus(), 50)
               }
             }}
-            className="rounded-lg p-1 text-steel-400 hover:text-steel-700 dark:hover:text-slate-200 transition cursor-pointer"
+            className="rounded-lg p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition cursor-pointer dark:text-slate-500"
           >
             <ChevronDown className={`h-4 w-4 transition-transform duration-150 ${isOpen ? 'rotate-180 text-emerald-600 dark:text-emerald-400' : ''}`} />
           </button>
@@ -335,13 +335,13 @@ export default function SearchableSelect({
             maxHeight: `${menuStyle.maxHeight}px`,
             ...(menuStyle.top !== undefined ? { top: `${menuStyle.top}px` } : { bottom: `${menuStyle.bottom}px` }),
           }}
-          className="z-[9999] overflow-y-auto overscroll-contain rounded-xl border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl animate-in fade-in zoom-in-95 duration-100"
+          className="z-[9999] overflow-y-auto overscroll-contain rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl animate-in fade-in zoom-in-95 duration-100"
         >
-          <div className="sticky top-0 z-20 flex items-center justify-between border-b border-steel-200 dark:border-slate-700 bg-steel-100 dark:bg-slate-800 px-3 py-2 text-xs font-bold uppercase tracking-wider text-steel-700 dark:text-slate-300 opacity-100 shadow-xs">
+          <div className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 opacity-100 shadow-xs">
             <span>
               {query.trim() ? `ผลการค้นหา (${filteredOptions.length})` : `รายการทั้งหมด (${options.length})`}
             </span>
-            <span className="text-xs text-steel-500 dark:text-slate-400 lowercase font-normal">
+            <span className="text-xs text-slate-500 dark:text-slate-400 lowercase font-normal">
               พิมพ์เพื่อกรอง หรือใช้ลูกศร ↑ ↓ Enter
             </span>
           </div>
@@ -349,11 +349,11 @@ export default function SearchableSelect({
           {/* รายการตัวเลือกที่ค้นหาเจอ */}
           <div className="p-1 space-y-0.5">
             {filteredOptions.length === 0 && !allowCustom && (
-              <div className="py-5 px-4 text-center text-sm text-steel-500 dark:text-slate-400 space-y-2">
-                <Search className="mx-auto h-5 w-5 text-steel-300 dark:text-slate-600" />
+              <div className="py-5 px-4 text-center text-sm text-slate-500 dark:text-slate-400 space-y-2">
+                <Search className="mx-auto h-5 w-5 text-slate-300 dark:text-slate-600" />
                 <div>
-                  <p className="font-semibold text-steel-700 dark:text-slate-200">ไม่พบรายการที่ตรงกับ "{query}"</p>
-                  <p className="text-xs text-steel-400 dark:text-slate-400 mt-0.5">ลองพิมพ์ค้นหาด้วยคำอื่น หรือคลิกทางเลือกด้านล่าง</p>
+                  <p className="font-semibold text-slate-700 dark:text-slate-200">ไม่พบรายการที่ตรงกับ "{query}"</p>
+                  <p className="text-xs text-slate-400 dark:text-slate-400 mt-0.5">ลองพิมพ์ค้นหาด้วยคำอื่น หรือคลิกทางเลือกด้านล่าง</p>
                 </div>
                 {emptyActionLabel && onEmptyAction && (
                   <button
@@ -387,8 +387,8 @@ export default function SearchableSelect({
                     isSelected
                       ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 font-semibold border border-emerald-200 dark:border-emerald-800'
                       : isHighlighted
-                      ? 'bg-steel-100 dark:bg-slate-800 text-steel-900 dark:text-slate-100'
-                      : 'hover:bg-steel-50 dark:hover:bg-slate-800/60 text-steel-800 dark:text-slate-200'
+                      ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100'
+                      : 'hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-800 dark:text-slate-200'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -403,11 +403,11 @@ export default function SearchableSelect({
                       </span>
                     )}
                     <div className="min-w-0 flex-1">
-                      <div className="font-semibold text-sm sm:text-sm text-steel-900 dark:text-slate-100 leading-snug">
+                      <div className="font-semibold text-sm sm:text-sm text-slate-900 dark:text-slate-100 leading-snug">
                         {opt.label && String(opt.label).toLowerCase() !== 'null' ? opt.label : (opt.badge || '-')}
                       </div>
                       {opt.subLabel && String(opt.subLabel).toLowerCase() !== 'null' && (
-                        <div className="text-xs text-steel-500 dark:text-slate-400 font-normal mt-0.5">{opt.subLabel}</div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400 font-normal mt-0.5">{opt.subLabel}</div>
                       )}
                     </div>
                   </div>

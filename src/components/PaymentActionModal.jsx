@@ -396,16 +396,16 @@ function PaymentActionModalInner({
   return (
     <Modal size="md" className="flex max-h-[92vh] flex-col overflow-hidden p-6 zoom-in">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-steel-200 pb-3">
+        <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-700">
           <div className="flex items-center gap-2.5">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-100 text-sky-800 font-bold text-xl">
               {type === 'receive' ? '' : ''}
             </span>
             <div>
-              <h3 className="font-bold text-ink text-base">
+              <h3 className="font-bold text-slate-900 text-base dark:text-slate-100">
                 {type === 'receive' ? 'บันทึกรับชำระเงิน (Receive Payment - RC)' : 'จ่ายชำระเงิน (Disbursement Execution - PAY)'}
               </h3>
-              <p className="text-sm text-steel-500">
+              <p className="text-sm text-slate-500 dark:text-slate-400">
                 เอกสาร: <span className="font-mono font-bold text-sky-800">{docNo}</span> · {contactName}
                 {docType === 'PO' && (
                   <span className="ml-1.5 font-bold text-emerald-700 dark:text-emerald-400">
@@ -415,7 +415,7 @@ function PaymentActionModalInner({
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="text-steel-400 hover:text-steel-600 text-base"></button>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 text-base dark:text-slate-500"></button>
         </div>
 
         {isAlreadyFullyPaid && (
@@ -437,19 +437,19 @@ function PaymentActionModalInner({
         <form onSubmit={handleSubmit} className="mt-4 flex min-h-0 flex-1 flex-col text-sm">
          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
           {/* กล่องสรุปยอดหนี้ */}
-          <div className="grid grid-cols-3 gap-2 p-3 bg-steel-50 rounded-xl border border-steel-200 text-center">
+          <div className="grid grid-cols-3 gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200 text-center dark:bg-slate-800/60 dark:border-slate-700">
             <div>
-              <span className="text-steel-500 text-xs block font-medium">
+              <span className="text-slate-500 text-xs block font-medium dark:text-slate-400">
                 {docType === 'PO' ? 'ราคาที่สั่งซื้อ (PO Total)' : 'มูลค่ารวมสุทธิ'}
               </span>
-              <span className="font-bold text-ink font-mono text-sm">{baht(totalAmount)} บ.</span>
+              <span className="font-bold text-slate-900 font-mono text-sm dark:text-slate-100">{baht(totalAmount)} บ.</span>
             </div>
             <div>
-              <span className="text-steel-500 text-xs block font-medium">ชำระแล้ว</span>
+              <span className="text-slate-500 text-xs block font-medium dark:text-slate-400">ชำระแล้ว</span>
               <span className="font-bold text-emerald-700 font-mono text-sm">{baht(alreadyPaid)} บ.</span>
             </div>
             <div>
-              <span className="text-steel-500 text-xs block font-medium">ยอดค้างจ่ายสุทธิ</span>
+              <span className="text-slate-500 text-xs block font-medium dark:text-slate-400">ยอดค้างจ่ายสุทธิ</span>
               <span className="font-bold text-rose-700 font-mono text-sm">{baht(outstanding)} บ.</span>
             </div>
           </div>
@@ -513,9 +513,9 @@ function PaymentActionModalInner({
 
           {/* สรุปยอดคงเหลือหลังทำจ่าย */}
           <div className={`p-2.5 rounded-lg flex items-center justify-between text-sm ${
-            isOverpaid ? 'bg-rose-50 border border-rose-300' : 'bg-steel-100'
+            isOverpaid ? 'bg-rose-50 border border-rose-300' : 'bg-slate-100 dark:bg-slate-800'
           }`}>
-            <span className={isOverpaid ? 'text-rose-700 font-bold' : 'text-steel-600'}>
+            <span className={isOverpaid ? 'text-rose-700 font-bold' : 'text-slate-600'}>
               {isOverpaid ? 'ยอดที่กรอกเกินยอดค้างชำระ:' : 'ยอดคงเหลือหลังการจ่ายครั้งนี้:'}
             </span>
             <span className={`font-mono font-bold ${
@@ -557,12 +557,12 @@ function PaymentActionModalInner({
 
          </div>
           {/* Actions (ตรึงไว้ล่าง popup เสมอ) */}
-          <div className="mt-3 flex shrink-0 items-center justify-end gap-2 border-t border-steel-200 pt-3">
+          <div className="mt-3 flex shrink-0 items-center justify-end gap-2 border-t border-slate-200 pt-3 dark:border-slate-700">
             <button
               type="button"
               onClick={onClose}
               disabled={saving}
-              className="px-4 py-2 border border-steel-300 text-steel-600 rounded-lg hover:bg-steel-50 font-medium"
+              className="px-4 py-2 border border-slate-300 text-slate-600 rounded-lg hover:bg-slate-50 font-medium dark:text-slate-400 dark:border-slate-700"
             >
               ยกเลิก
             </button>
@@ -571,7 +571,7 @@ function PaymentActionModalInner({
               disabled={saving || isAlreadyFullyPaid || isOverpaid || numericPay <= 0}
               className={`inline-flex items-center gap-1.5 rounded-lg px-5 py-2 font-semibold text-white shadow transition ${
                 isAlreadyFullyPaid || isOverpaid || numericPay <= 0
-                  ? 'bg-steel-400 cursor-not-allowed opacity-60'
+                  ? 'bg-slate-400 cursor-not-allowed opacity-60'
                   : 'bg-[var(--primary)] hover:bg-[var(--primary-hover)]'
               }`}
             >

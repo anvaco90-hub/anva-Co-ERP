@@ -379,7 +379,7 @@ export default function CreditNoteModal({
         {/* Header */}
         <div className="px-6 py-4 bg-gradient-to-r from-rose-950 via-slate-900 to-sky-950 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center dark:bg-slate-900">
               <Receipt className="w-5 h-5 text-rose-300" />
             </div>
             <div>
@@ -389,21 +389,21 @@ export default function CreditNoteModal({
                   ลดหนี้ &amp; ภ.พ.30
                 </span>
               </div>
-              <p className="text-xs text-steel-300">
+              <p className="text-xs text-slate-300">
                 ลดมูลค่าหนี้ลูกหนี้ (AR) พร้อมปรับปรุงภาษีขายและลงบัญชีแยกประเภทอัตโนมัติ
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-steel-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer dark:text-slate-500"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Body Form */}
-        <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-5 text-sm text-steel-700 dark:text-slate-300">
+        <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-5 text-sm text-slate-700 dark:text-slate-300">
           {roleErr && (
             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-medium flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
@@ -431,9 +431,9 @@ export default function CreditNoteModal({
           )}
 
           {/* Section 1: Target Invoice Selection */}
-          <div className="bg-steel-50 dark:bg-slate-800/60 p-4 rounded-xl border border-steel-200 dark:border-slate-700 space-y-3">
+          <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-xl border border-slate-200 dark:border-slate-700 space-y-3">
             <div className="flex items-center justify-between">
-              <label className="font-bold text-steel-900 dark:text-white flex items-center gap-1.5">
+              <label className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                 <FileText className="w-4 h-4 text-sky-600" />
                 ใบแจ้งหนี้ / ใบกำกับภาษีต้นทาง (Original Invoice) *
               </label>
@@ -445,20 +445,20 @@ export default function CreditNoteModal({
             </div>
 
             {targetInvoice ? (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-white dark:bg-slate-800 p-3 rounded-lg border border-steel-200 dark:border-slate-700">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-white dark:bg-slate-800 p-3 rounded-lg border border-slate-200 dark:border-slate-700">
                 <div>
-                  <span className="text-xs text-steel-500 block">เลขที่เอกสาร</span>
+                  <span className="text-xs text-slate-500 block dark:text-slate-400">เลขที่เอกสาร</span>
                   <span className="font-bold font-mono text-sky-800 dark:text-sky-400">{selectedInvoice.invoice_no}</span>
                 </div>
                 <div>
-                  <span className="text-xs text-steel-500 block">ลูกค้า / โครงการ</span>
-                  <span className="font-semibold text-steel-800 dark:text-slate-200 truncate block">
+                  <span className="text-xs text-slate-500 block dark:text-slate-400">ลูกค้า / โครงการ</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200 truncate block">
                     {selectedInvoice.customers?.company_name || selectedInvoice.customer_name || 'ลูกค้าทั่วไป'}
                   </span>
                 </div>
                 <div>
-                  <span className="text-xs text-steel-500 block">ยอดรวมทั้งสิ้น (รวม VAT)</span>
-                  <span className="font-bold font-mono text-steel-900 dark:text-white">
+                  <span className="text-xs text-slate-500 block dark:text-slate-400">ยอดรวมทั้งสิ้น (รวม VAT)</span>
+                  <span className="font-bold font-mono text-slate-900 dark:text-white">
                     {formatBaht(selectedInvoice.total_amount)}
                   </span>
                 </div>
@@ -481,7 +481,7 @@ export default function CreditNoteModal({
 
           {/* Section 2: Mode Selection (ขายของ vs จ้างบริการทำของ) */}
           <div>
-            <label className="font-bold text-steel-900 dark:text-white block mb-2">
+            <label className="font-bold text-slate-900 dark:text-white block mb-2">
               ประเภทการลดหนี้ (Credit Note Mode)
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -500,10 +500,10 @@ export default function CreditNoteModal({
                   className={`p-2.5 rounded-lg border flex items-center gap-2.5 transition cursor-pointer text-left ${
                     mode === m
                       ? 'border-[var(--primary)] bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-300 ring-2 ring-emerald-500/20'
-                      : 'border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-steel-50 text-steel-700 dark:text-slate-300'
+                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-300'
                   }`}
                 >
-                  <div className={`p-1.5 rounded-lg ${mode === m ? 'bg-[var(--primary)] text-white' : 'bg-steel-100 dark:bg-slate-700 text-steel-500'}`}>
+                  <div className={`p-1.5 rounded-lg ${mode === m ? 'bg-[var(--primary)] text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400'}`}>
                     <Icon className="w-4 h-4" />
                   </div>
                   <div>
@@ -518,9 +518,9 @@ export default function CreditNoteModal({
           {/* Section 3: Sub-mode Breakdown */}
           {(mode === 'goods' || mode === 'qty') && (
             /* คืนสินค้า / ลดจำนวน */
-            <div className="bg-steel-50 dark:bg-slate-800/40 p-4 rounded-xl border border-steel-200 dark:border-slate-700 space-y-3">
+            <div className="bg-slate-50 dark:bg-slate-800/40 p-4 rounded-xl border border-slate-200 dark:border-slate-700 space-y-3">
               {mode === 'goods' && <div className="flex items-center gap-4">
-                <label className="flex items-center gap-2 cursor-pointer font-bold text-steel-800 dark:text-slate-200">
+                <label className="flex items-center gap-2 cursor-pointer font-bold text-slate-800 dark:text-slate-200">
                   <input
                     type="radio"
                     name="returnScope"
@@ -531,7 +531,7 @@ export default function CreditNoteModal({
                   <span>ทำยอดทั้งหมด (Full Return / ยกเลิกทั้งใบ)</span>
                 </label>
 
-                <label className="flex items-center gap-2 cursor-pointer font-bold text-steel-800 dark:text-slate-200">
+                <label className="flex items-center gap-2 cursor-pointer font-bold text-slate-800 dark:text-slate-200">
                   <input
                     type="radio"
                     name="returnScope"
@@ -544,8 +544,8 @@ export default function CreditNoteModal({
               </div>}
 
               {returnScope === 'itemized' && (
-                <div className="mt-3 space-y-2 border-t border-steel-200 dark:border-slate-700 pt-3">
-                  <div className="text-xs text-steel-600 dark:text-slate-400 font-medium flex items-center justify-between">
+                <div className="mt-3 space-y-2 border-t border-slate-200 dark:border-slate-700 pt-3">
+                  <div className="text-xs text-slate-600 dark:text-slate-400 font-medium flex items-center justify-between">
                     <span>{mode === 'qty' ? 'เลือกรายการและระบุจำนวนที่ต้องการลด:' : 'เลือกรายการและระบุจำนวนที่ต้องการรับคืน:'}</span>
                     <button
                       type="button"
@@ -565,7 +565,7 @@ export default function CreditNoteModal({
                     </button>
                   </div>
 
-                  <div className="overflow-x-auto border border-steel-200 dark:border-slate-700 rounded-lg">
+                  <div className="overflow-x-auto border border-slate-200 dark:border-slate-700 rounded-lg">
                     <table className="w-full text-left">
                       <thead className="erp-thead">
                         <tr>
@@ -577,16 +577,16 @@ export default function CreditNoteModal({
                           <th className="p-2 text-right w-32">ยอดลดหนี้</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-steel-200 dark:divide-slate-700 bg-white dark:bg-slate-900">
+                      <tbody className="divide-y divide-slate-200 dark:divide-slate-700 bg-white dark:bg-slate-900">
                         {loadingItems ? (
                           <tr>
-                            <td colSpan="6" className="p-4 text-center text-steel-400">
+                            <td colSpan="6" className="p-4 text-center text-slate-400 dark:text-slate-500">
                               กำลังโหลดรายการสินค้า...
                             </td>
                           </tr>
                         ) : invoiceItems.length === 0 ? (
                           <tr>
-                            <td colSpan="6" className="p-4 text-center text-steel-400">
+                            <td colSpan="6" className="p-4 text-center text-slate-400 dark:text-slate-500">
                               ไม่พบรายการสินค้าย่อยในใบแจ้งหนี้
                             </td>
                           </tr>
@@ -601,10 +601,10 @@ export default function CreditNoteModal({
                                   className="rounded text-sky-600 focus:ring-sky-500"
                                 />
                               </td>
-                              <td className="p-2 font-medium text-steel-800 dark:text-slate-200">
+                              <td className="p-2 font-medium text-slate-800 dark:text-slate-200">
                                 {item.item_name}
                               </td>
-                              <td className="p-2 text-center font-mono text-steel-600 dark:text-slate-400">
+                              <td className="p-2 text-center font-mono text-slate-600 dark:text-slate-400">
                                 {item.quantity} {item.unit}
                               </td>
                               <td className="p-2 text-center">
@@ -616,10 +616,10 @@ export default function CreditNoteModal({
                                   disabled={!item.selected}
                                   value={item.selected ? item.return_qty : 0}
                                   onChange={(e) => handleItemReturnQtyChange(item.id, e.target.value)}
-                                  className="w-20 px-2 py-1 text-center font-mono font-bold border border-steel-300 dark:border-slate-700 rounded text-ink dark:text-white bg-white dark:bg-slate-800 disabled:opacity-40"
+                                  className="w-20 px-2 py-1 text-center font-mono font-bold border border-slate-300 dark:border-slate-700 rounded text-slate-900 dark:text-white bg-white dark:bg-slate-800 disabled:opacity-40"
                                 />
                               </td>
-                              <td className="p-2 text-right font-mono text-steel-700 dark:text-slate-300 tabular-nums">
+                              <td className="p-2 text-right font-mono text-slate-700 dark:text-slate-300 tabular-nums">
                                 {formatBaht(item.unit_price)}
                               </td>
                               <td className="p-2 text-right font-mono font-bold text-rose-700 dark:text-rose-400 tabular-nums">
@@ -638,9 +638,9 @@ export default function CreditNoteModal({
 
           {mode === 'price' && (
             /* ลดราคาต่อหน่วย */
-            <div className="bg-steel-50 dark:bg-slate-800/40 p-4 rounded-xl border border-steel-200 dark:border-slate-700 space-y-2">
-              <div className="text-xs text-steel-600 dark:text-slate-400 font-medium">ระบุราคาต่อหน่วยใหม่ของรายการที่ลดราคา (เว้นว่าง = ราคาเดิม):</div>
-              <div className="overflow-x-auto border border-steel-200 dark:border-slate-700 rounded-lg">
+            <div className="bg-slate-50 dark:bg-slate-800/40 p-4 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
+              <div className="text-xs text-slate-600 dark:text-slate-400 font-medium">ระบุราคาต่อหน่วยใหม่ของรายการที่ลดราคา (เว้นว่าง = ราคาเดิม):</div>
+              <div className="overflow-x-auto border border-slate-200 dark:border-slate-700 rounded-lg">
                 <table className="w-full text-left">
                   <thead className="erp-thead">
                     <tr>
@@ -651,18 +651,18 @@ export default function CreditNoteModal({
                       <th className="p-2 text-right w-32">ยอดลดหนี้</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-steel-200 dark:divide-slate-700 bg-white dark:bg-slate-900">
+                  <tbody className="divide-y divide-slate-200 dark:divide-slate-700 bg-white dark:bg-slate-900">
                     {loadingItems ? (
-                      <tr><td colSpan="5" className="p-4 text-center text-steel-400">กำลังโหลดรายการสินค้า...</td></tr>
+                      <tr><td colSpan="5" className="p-4 text-center text-slate-400 dark:text-slate-500">กำลังโหลดรายการสินค้า...</td></tr>
                     ) : invoiceItems.length === 0 ? (
-                      <tr><td colSpan="5" className="p-4 text-center text-steel-400">ไม่พบรายการสินค้าย่อยในใบแจ้งหนี้</td></tr>
+                      <tr><td colSpan="5" className="p-4 text-center text-slate-400 dark:text-slate-500">ไม่พบรายการสินค้าย่อยในใบแจ้งหนี้</td></tr>
                     ) : (
                       invoiceItems.map((item) => {
                         const line = amounts.processedItems?.find((p) => p.id === item.id)
                         return (
                           <tr key={item.id}>
-                            <td className="p-2 font-medium text-steel-800 dark:text-slate-200">{item.item_name}</td>
-                            <td className="p-2 text-center font-mono text-steel-600 dark:text-slate-400">{item.quantity} {item.unit}</td>
+                            <td className="p-2 font-medium text-slate-800 dark:text-slate-200">{item.item_name}</td>
+                            <td className="p-2 text-center font-mono text-slate-600 dark:text-slate-400">{item.quantity} {item.unit}</td>
                             <td className="p-2 text-right font-mono tabular-nums">{formatBaht(item.unit_price)}</td>
                             <td className="p-2 text-right">
                               <input
@@ -674,7 +674,7 @@ export default function CreditNoteModal({
                                 value={item.new_unit_price ?? ''}
                                 placeholder={String(item.unit_price ?? '')}
                                 onChange={(e) => setInvoiceItems((prev) => prev.map((it) => (it.id === item.id ? { ...it, new_unit_price: e.target.value === '' ? undefined : e.target.value } : it)))}
-                                className="w-28 px-2 py-1 text-right font-mono border border-steel-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+                                className="w-28 px-2 py-1 text-right font-mono border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
                               />
                             </td>
                             <td className="p-2 text-right font-mono font-semibold text-rose-700 dark:text-rose-400 tabular-nums">{formatBaht(line?.return_amount || 0)}</td>
@@ -690,30 +690,30 @@ export default function CreditNoteModal({
 
           {mode === 'vat' && (
             /* แก้ภาษี: ลดเฉพาะ VAT ที่เรียกเก็บเกิน */
-            <div className="bg-steel-50 dark:bg-slate-800/40 p-4 rounded-xl border border-steel-200 dark:border-slate-700 space-y-2">
+            <div className="bg-slate-50 dark:bg-slate-800/40 p-4 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                 <div>
-                  <div className="text-xs text-steel-500">ภาษีที่เรียกเก็บไปแล้ว</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">ภาษีที่เรียกเก็บไปแล้ว</div>
                   <div className="font-mono font-semibold text-sm tabular-nums">{formatBaht(selectedInvoice?.vat_amount || 0)}</div>
                 </div>
                 <label className="block">
-                  <span className="text-xs text-steel-500">ภาษีที่ถูกต้อง (บาท)</span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">ภาษีที่ถูกต้อง (บาท)</span>
                   <CurrencyInput value={partialValue} onChange={(val) => setPartialValue(val)} placeholder="0.00" max={selectedInvoice?.vat_amount || 0} />
                 </label>
                 <div>
-                  <div className="text-xs text-steel-500">ลดหนี้เฉพาะภาษี</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">ลดหนี้เฉพาะภาษี</div>
                   <div className="font-mono font-semibold text-sm text-rose-700 dark:text-rose-400 tabular-nums">{formatBaht(amounts.vatAmount)}</div>
                 </div>
               </div>
-              <p className="text-xs text-steel-500">มูลค่าสินค้า/บริการก่อนภาษีไม่เปลี่ยน ลงบัญชีลดภาษีขายกับลูกหนี้/เงินคืนเท่านั้น</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">มูลค่าสินค้า/บริการก่อนภาษีไม่เปลี่ยน ลงบัญชีลดภาษีขายกับลูกหนี้/เงินคืนเท่านั้น</p>
             </div>
           )}
 
           {mode === 'services' && (
             /* Mode 2: Services (จ้างบริการทำของ) */
-            <div className="bg-steel-50 dark:bg-slate-800/40 p-4 rounded-xl border border-steel-200 dark:border-slate-700 space-y-4">
+            <div className="bg-slate-50 dark:bg-slate-800/40 p-4 rounded-xl border border-slate-200 dark:border-slate-700 space-y-4">
               <div className="flex items-center gap-4">
-                <label className="flex items-center gap-2 cursor-pointer font-bold text-steel-800 dark:text-slate-200">
+                <label className="flex items-center gap-2 cursor-pointer font-bold text-slate-800 dark:text-slate-200">
                   <input
                     type="radio"
                     name="serviceScope"
@@ -724,7 +724,7 @@ export default function CreditNoteModal({
                   <span>ทำยอดทั้งหมด (Full Cancellation / ยกเลิกทั้งใบ)</span>
                 </label>
 
-                <label className="flex items-center gap-2 cursor-pointer font-bold text-steel-800 dark:text-slate-200">
+                <label className="flex items-center gap-2 cursor-pointer font-bold text-slate-800 dark:text-slate-200">
                   <input
                     type="radio"
                     name="serviceScope"
@@ -737,17 +737,17 @@ export default function CreditNoteModal({
               </div>
 
               {returnScope === 'partial' && (
-                <div className="border-t border-steel-200 dark:border-slate-700 pt-3 space-y-3">
+                <div className="border-t border-slate-200 dark:border-slate-700 pt-3 space-y-3">
                   {/* Toggle between Percentage and Baht */}
                   <div className="flex items-center gap-3">
-                    <span className="font-bold text-steel-700 dark:text-slate-300">รูปแบบการระบุ:</span>
+                    <span className="font-bold text-slate-700 dark:text-slate-300">รูปแบบการระบุ:</span>
                     <button
                       type="button"
                       onClick={() => setPartialType('percentage')}
                       className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition cursor-pointer ${
                         partialType === 'percentage'
                           ? 'bg-[var(--primary)] text-white shadow'
-                          : 'bg-white dark:bg-slate-800 border border-steel-300 text-steel-700 dark:text-slate-300'
+                          : 'bg-white dark:bg-slate-800 border border-slate-300 text-slate-700 dark:text-slate-300 dark:border-slate-700'
                       }`}
                     >
                       <Percent className="w-3.5 h-3.5" />
@@ -759,7 +759,7 @@ export default function CreditNoteModal({
                       className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition cursor-pointer ${
                         partialType === 'amount'
                           ? 'bg-[var(--primary)] text-white shadow'
-                          : 'bg-white dark:bg-slate-800 border border-steel-300 text-steel-700 dark:text-slate-300'
+                          : 'bg-white dark:bg-slate-800 border border-slate-300 text-slate-700 dark:text-slate-300 dark:border-slate-700'
                       }`}
                     >
                       <Coins className="w-3.5 h-3.5" />
@@ -777,9 +777,9 @@ export default function CreditNoteModal({
                           step="any"
                           value={partialValue}
                           onChange={(e) => setPartialValue(e.target.value)}
-                          className="w-32 px-3 py-2 text-right font-mono font-bold border border-steel-300 dark:border-slate-700 rounded-lg text-ink dark:text-white bg-white dark:bg-slate-800 text-sm focus:ring-2 focus:ring-amber-500"
+                          className="w-32 px-3 py-2 text-right font-mono font-bold border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white bg-white dark:bg-slate-800 text-sm focus:ring-2 focus:ring-amber-500"
                         />
-                        <span className="font-bold text-steel-700 dark:text-slate-300">% ของยอดบริการ</span>
+                        <span className="font-bold text-slate-700 dark:text-slate-300">% ของยอดบริการ</span>
                         <div className="flex items-center gap-1.5 ml-3">
                           {[5, 10, 15, 20, 50].map((pct) => (
                             <button
@@ -793,7 +793,7 @@ export default function CreditNoteModal({
                           ))}
                         </div>
                       </div>
-                      <p className="text-xs text-steel-500">
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
                         ระบบคำนวณจากยอดก่อน VAT ({formatBaht(selectedInvoice?.subtotal || 0)}) = ลดหนี้ก่อน VAT {formatBaht(amounts.subtotal)}
                       </p>
                     </div>
@@ -809,9 +809,9 @@ export default function CreditNoteModal({
                             max={selectedInvoice?.subtotal || 0}
                           />
                         </div>
-                        <span className="font-bold text-steel-700 dark:text-slate-300">บาท (ก่อน VAT)</span>
+                        <span className="font-bold text-slate-700 dark:text-slate-300">บาท (ก่อน VAT)</span>
                       </div>
-                      <p className="text-xs text-steel-500">
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
                         ระบุยอดเงินที่ลดหนี้ก่อน VAT สูงสุดไม่เกิน {formatBaht(selectedInvoice?.subtotal || 0)}
                       </p>
                     </div>
@@ -824,7 +824,7 @@ export default function CreditNoteModal({
           {/* Section 4: Document Meta (Date, CN No, Reason, Settlement) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="font-bold text-steel-700 dark:text-slate-300 block mb-1">
+              <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
                 เลขที่ใบลดหนี้ (CN No.) *
               </label>
               <input
@@ -834,12 +834,12 @@ export default function CreditNoteModal({
                 placeholder={taxReceipt ? 'ออกเลขอัตโนมัติ (CNYYYYMMNNNN)' : undefined}
                 value={taxReceipt ? '' : creditNoteNo}
                 onChange={(e) => setCreditNoteNo(e.target.value)}
-                className="w-full px-3 py-2 border border-steel-300 dark:border-slate-700 rounded-lg font-mono font-bold text-ink dark:text-white bg-white dark:bg-slate-800"
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg font-mono font-bold text-slate-900 dark:text-white bg-white dark:bg-slate-800"
               />
             </div>
 
             <div>
-              <label className="font-bold text-steel-700 dark:text-slate-300 block mb-1">
+              <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
                 วันที่ออกใบลดหนี้ (Issue Date) *
               </label>
               <input
@@ -847,12 +847,12 @@ export default function CreditNoteModal({
                 required
                 value={issueDate}
                 onChange={(e) => setIssueDate(e.target.value)}
-                className="w-full px-3 py-2 border border-steel-300 dark:border-slate-700 rounded-lg font-medium text-ink dark:text-white bg-white dark:bg-slate-800"
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg font-medium text-slate-900 dark:text-white bg-white dark:bg-slate-800"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="font-bold text-steel-700 dark:text-slate-300 block mb-1">
+              <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
                 เหตุผลในการออกใบลดหนี้ (Reason) *
               </label>
               <input
@@ -861,12 +861,12 @@ export default function CreditNoteModal({
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="เช่น สินค้าชำรุดเสียหาย, คืนสินค้าไม่ตรงสเปก, ปรับลดราคาค่างวดงานบริการตามข้อตกลง"
-                className="w-full px-3 py-2 border border-steel-300 dark:border-slate-700 rounded-lg font-medium text-ink dark:text-white bg-white dark:bg-slate-800"
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg font-medium text-slate-900 dark:text-white bg-white dark:bg-slate-800"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="font-bold text-steel-700 dark:text-slate-300 block mb-1">
+              <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
                 วิธีการจัดการยอดลดหนี้ (Settlement &amp; Accounting Treatment)
               </label>
               {taxReceipt ? (
@@ -876,7 +876,7 @@ export default function CreditNoteModal({
                     setRefundAccountCode(e.target.value)
                     setRefundMethod(CASH_SOURCES.some((c) => c.code === e.target.value) ? 'cash' : 'bank')
                   }}
-                  className="w-full px-3 py-2 border border-steel-300 dark:border-slate-700 rounded-lg font-medium text-ink dark:text-white bg-white dark:bg-slate-800"
+                  className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg font-medium text-slate-900 dark:text-white bg-white dark:bg-slate-800"
                 >
                   <optgroup label="โอนเงินคืนลูกค้า (ธนาคาร)">
                     {COMPANY_BANKS.map((b) => <option key={b.code} value={b.code}>{b.code} {b.name}</option>)}
@@ -893,7 +893,7 @@ export default function CreditNoteModal({
                   className={`p-2.5 rounded-lg border text-center transition cursor-pointer ${
                     refundMethod === 'ar'
                       ? 'border-sky-500 bg-sky-50 dark:bg-sky-950/40 text-sky-900 dark:text-sky-300 font-semibold'
-                      : 'border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-steel-600'
+                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400'
                   }`}
                 >
                   <div className="text-xs">ลดยอดหนี้ค้างชำระ</div>
@@ -906,7 +906,7 @@ export default function CreditNoteModal({
                   className={`p-2.5 rounded-lg border text-center transition cursor-pointer ${
                     refundMethod === 'bank'
                       ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-300 font-semibold'
-                      : 'border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-steel-600'
+                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400'
                   }`}
                 >
                   <div className="text-xs">โอนเงินคืนลูกค้า</div>
@@ -919,7 +919,7 @@ export default function CreditNoteModal({
                   className={`p-2.5 rounded-lg border text-center transition cursor-pointer ${
                     refundMethod === 'cash'
                       ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 font-semibold'
-                      : 'border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-steel-600'
+                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400'
                   }`}
                 >
                   <div className="text-xs">จ่ายคืนเงินสด</div>
@@ -931,26 +931,26 @@ export default function CreditNoteModal({
           </div>
 
           {/* Section 5: Financial Calculation & GL Preview Card */}
-          <div className="p-4 rounded-xl bg-gradient-to-br from-rose-50/70 via-white to-steel-50 dark:from-slate-800 dark:to-slate-900 border border-rose-200 dark:border-slate-700 space-y-3">
+          <div className="p-4 rounded-xl bg-gradient-to-br from-rose-50/70 via-white to-slate-50 dark:from-slate-800 dark:to-slate-900 border border-rose-200 dark:border-slate-700 space-y-3">
             <div className="flex items-center justify-between border-b border-rose-100 dark:border-slate-700 pb-2">
               <span className="font-bold text-rose-950 dark:text-rose-300 flex items-center gap-1.5">
                 <Scale className="w-4 h-4 text-rose-600" />
                 สรุปยอดใบลดหนี้ &amp; การบันทึกบัญชีแยกประเภท (GL Balance)
               </span>
-              <span className="text-xs font-mono text-steel-500">
+              <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
                 VAT {amounts.vatRate}%
               </span>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="p-2.5 rounded-lg bg-white dark:bg-slate-800 border border-steel-200 dark:border-slate-700">
-                <span className="text-xs text-steel-500 block">มูลค่าลดหนี้ก่อน VAT</span>
-                <span className="text-sm font-bold font-mono text-steel-900 dark:text-white tabular-nums">
+              <div className="p-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                <span className="text-xs text-slate-500 block dark:text-slate-400">มูลค่าลดหนี้ก่อน VAT</span>
+                <span className="text-sm font-bold font-mono text-slate-900 dark:text-white tabular-nums">
                   {formatBaht(amounts.subtotal)}
                 </span>
               </div>
-              <div className="p-2.5 rounded-lg bg-white dark:bg-slate-800 border border-steel-200 dark:border-slate-700">
-                <span className="text-xs text-steel-500 block">ภาษีขายที่ปรับลด (VAT 7%)</span>
+              <div className="p-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                <span className="text-xs text-slate-500 block dark:text-slate-400">ภาษีขายที่ปรับลด (VAT 7%)</span>
                 <span className="text-sm font-bold font-mono text-rose-700 dark:text-rose-400 tabular-nums">
                   {formatBaht(amounts.vatAmount)}
                 </span>
@@ -971,7 +971,7 @@ export default function CreditNoteModal({
 
             {/* Double-Entry GL Ledger Lines */}
             <div className="bg-slate-900 text-slate-100 p-3 rounded-lg font-mono text-xs space-y-1">
-              <div className="text-slate-400 text-xs border-b border-slate-800 pb-1 flex justify-between font-sans">
+              <div className="text-slate-400 text-xs border-b border-slate-800 pb-1 flex justify-between font-sans dark:text-slate-500">
                 <span>บันทึกบัญชีแยกประเภทอัตโนมัติ (Double-Entry GL):</span>
                 <span className="text-emerald-400 font-bold">Debit == Credit (สมดุล)</span>
               </div>
@@ -1001,12 +1001,12 @@ export default function CreditNoteModal({
           </div>
 
           {/* Footer Action Buttons */}
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-steel-200 dark:border-slate-800">
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
             <button
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="px-4 py-2 text-xs font-semibold text-steel-700 dark:text-slate-300 bg-white dark:bg-slate-800 border border-steel-300 dark:border-slate-700 rounded-lg hover:bg-steel-50 transition cursor-pointer"
+              className="px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 transition cursor-pointer"
             >
               ยกเลิก
             </button>

@@ -22,16 +22,16 @@ export default function PRList() {
     <div>
       {can(profile.role, 'purchasing') && <Link to="/purchasing/pr/new" className="btn-primary"> สร้างใบขอซื้อ</Link>}
       {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
-      {!rows ? <p className="mt-4 text-steel-500">กำลังโหลด...</p> : rows.length === 0 ? (
-        <p className="mt-4 rounded-lg bg-white p-5 text-steel-500">ยังไม่มีใบขอซื้อ</p>
+      {!rows ? <p className="mt-4 text-slate-500 dark:text-slate-400">กำลังโหลด...</p> : rows.length === 0 ? (
+        <p className="mt-4 rounded-lg bg-white p-5 text-slate-500 dark:text-slate-400 dark:bg-slate-900">ยังไม่มีใบขอซื้อ</p>
       ) : (
         <ul className="mt-4 space-y-2">
           {rows.map((r) => (
             <li key={r.id}>
-              <Link to={`/purchasing/pr/${r.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white p-4 hover:shadow-md">
+              <Link to={`/purchasing/pr/${r.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white p-4 hover:shadow-md dark:bg-slate-900">
                 <div>
                   <div className="font-semibold">{r.pr_no}</div>
-                  <div className="text-sm text-steel-500">{r.projects?.project_code} {r.projects?.project_name} · {r.request_date}</div>
+                  <div className="text-sm text-slate-500 dark:text-slate-400">{r.projects?.project_code} {r.projects?.project_name} · {r.request_date}</div>
                 </div>
                 <Badge map={PR_STATUS} status={r.status} />
               </Link>

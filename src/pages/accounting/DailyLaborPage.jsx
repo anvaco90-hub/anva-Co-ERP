@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Plus, Trash2, HardHat } from 'lucide-react'
+import { Plus, Trash2, HardHat, Search, List, Users, UserCog } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { toast } from '../../lib/toast'
 import { confirmDialog } from '../../lib/confirmDialog'
@@ -8,6 +8,7 @@ import { requireWrite, errorMessage } from '../../lib/permissions'
 import { useAuth } from '../../context/AuthContext'
 import { laborTotals, laborWht, lineAmount, lineDays, validateLaborLines, workDays } from '../../lib/dailyLabor'
 import Button from '../../components/common/Button'
+import PageHeader from '../../components/common/PageHeader'
 import Modal from '../../components/common/Modal'
 import CurrencyInput from '../../components/CurrencyInput'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
@@ -37,6 +38,7 @@ export default function DailyLaborPage() {
   const [loading, setLoading] = useState(true)
   const [posted, setPosted] = useState(new Set())
   const [payCode, setPayCode] = useState(PAY_ACCOUNTS[0][0])
+  const [q, setQ] = useState('')
   const [editing, setEditing] = useState(null) // null | sheet draft { id?, title, lead_*, notes, status, lines }
 
   const load = useCallback(async () => {
@@ -54,6 +56,12 @@ export default function DailyLaborPage() {
   useEffect(() => { load() }, [load])
 
   const projectName = (id) => projects.find((p) => p.id === id)?.project_name || '-'
+
+  const shown = useMemo(() => {
+    const t = q.trim().toLowerCase()
+    if (!t) return sheets
+    return sheets.filter((s) => [s.title, s.lead_name].some((v) => String(v || '').toLowerCase().includes(t)))
+  }, [sheets, q])
 
   const openNew = () => {
     if (!requireWrite(profile?.role, 'expenses')) return
@@ -88,22 +96,31 @@ export default function DailyLaborPage() {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">ค่าแรงพนักงานชั่วคราว / รายวัน</h1>
-          <p className="text-sm text-slate-500">จำนวนวัน × ค่าแรงต่อวัน แยกหน้างานได้ และรวมยอดโอนให้หัวหน้าช่าง</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-2 text-sm text-slate-600">จ่ายจากบัญชี
-            <select className="erp-field" value={payCode} onChange={(e) => setPayCode(e.target.value)}>
-              {PAY_ACCOUNTS.map(([c, l]) => <option key={c} value={c}>{l}</option>)}
-            </select>
-          </label>
-          <Button icon={<Plus className="h-4 w-4" />} onClick={openNew}>สร้างรายการค่าแรง</Button>
-        </div>
-      </div>
+      <PageHeader
+        icon={HardHat}
+        title="ค่าแรงรายวัน / ชั่วคราว"
+        subtitle="คิดค่าแรงจากจำนวนวัน × ค่าแรงต่อวัน แยกหน้างานได้ และรวมยอดโอนให้หัวหน้าช่าง"
+        actions={
+          <>
+            <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">จ่ายจากบัญชี
+              <select className="erp-field" value={payCode} onChange={(e) => setPayCode(e.target.value)}>
+                {PAY_ACCOUNTS.map(([c, l]) => <option key={c} value={c}>{l}</option>)}
+              </select>
+            </label>
+            <Button icon={<Plus className="h-4 w-4" />} onClick={openNew}>สร้างรายการค่าแรง</Button>
+          </>
+        }
+      />
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
+      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300"><List className="h-4 w-4 text-slate-400" />รายการค่าแรง</div>
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[220px] flex-1 max-w-md">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input className="erp-field pl-9" placeholder="ค้นหาชื่อรายการ หรือหัวหน้าช่าง..." value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
+        </div>
+        <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="erp-thead">
             <tr>
@@ -120,10 +137,10 @@ export default function DailyLaborPage() {
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {loading ? (
               <tr><td colSpan={8} className="erp-empty">กำลังโหลดข้อมูล...</td></tr>
-            ) : sheets.length === 0 ? (
+            ) : shown.length === 0 ? (
               <tr><td colSpan={8} className="erp-empty">ยังไม่มีรายการค่าแรง</td></tr>
             ) : (
-              sheets.map((s) => {
+              shown.map((s) => {
                 const lines = s.daily_labor_lines || []
                 const t = laborTotals(lines)
                 const rate = Number(s.wht_rate) || 0
@@ -148,7 +165,7 @@ export default function DailyLaborPage() {
                       {s.status === 'จ่ายแล้ว' && (isPosted(s)
                         ? <Button size="sm" variant="ghost" className="mr-1 text-emerald-700" title="กดเพื่อยกเลิกการลงบัญชี" onClick={() => unpost(s)}>ลงบัญชีแล้ว</Button>
                         : <Button size="sm" variant="secondary" className="mr-1" onClick={() => post(s)}>ลงบัญชี</Button>)}
-                      <Button variant="secondary" onClick={() => openEdit(s)}>เปิด</Button>
+                      <Button size="sm" variant="secondary" onClick={() => openEdit(s)}>เปิด</Button>
                       <Button size="sm" variant="ghost" className="ml-1" onClick={() => remove(s)}><Trash2 className="h-4 w-4" /></Button>
                     </td>
                   </tr>
@@ -157,6 +174,7 @@ export default function DailyLaborPage() {
             )}
           </tbody>
         </table>
+        </div>
       </div>
 
       {editing && (
@@ -176,6 +194,7 @@ function LaborSheetModal({ draft, projects, canWrite, onClose, onSaved }) {
   const [sheet, setSheet] = useState(draft)
   const [errors, setErrors] = useState([])
   const [saving, setSaving] = useState(false)
+  const [openNote, setOpenNote] = useState(() => new Set())
   const set = (patch) => setSheet((s) => ({ ...s, ...patch }))
   const setLine = (i, patch) => set({ lines: sheet.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) })
   const totals = useMemo(() => laborTotals(sheet.lines), [sheet.lines])
@@ -271,6 +290,12 @@ function LaborSheetModal({ draft, projects, canWrite, onClose, onSaved }) {
           </label>
         </div>
 
+        <div className="flex items-center justify-between gap-2">
+          <span className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300"><Users className="h-4 w-4 text-slate-400" />รายชื่อคนงาน</span>
+          <Button variant="secondary" size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => set({ lines: [...sheet.lines, emptyLine(sheet.lines.at(-1))] })}>
+            เพิ่มคน / เปลี่ยนหน้างาน
+          </Button>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1000px] text-sm">
             <thead className="erp-thead">
@@ -320,9 +345,13 @@ function LaborSheetModal({ draft, projects, canWrite, onClose, onSaved }) {
                     <td className="px-3 py-2.5 text-center">
                       <input type="checkbox" checked={Boolean(l.pay_via_lead)} onChange={(e) => setLine(i, { pay_via_lead: e.target.checked })} />
                     </td>
-                    <td className="px-3 py-2.5"><input className={inputCls} value={l.note} onChange={(e) => setLine(i, { note: e.target.value })} /></td>
+                    <td className="px-3 py-2.5">
+                      {l.note || openNote.has(i)
+                        ? <input className={inputCls} autoFocus={!l.note} value={l.note} onChange={(e) => setLine(i, { note: e.target.value })} />
+                        : <button type="button" className="text-sm font-medium text-slate-500 hover:text-[var(--primary)]" onClick={() => setOpenNote((s) => new Set(s).add(i))}>+ หมายเหตุ</button>}
+                    </td>
                     <td className="px-3 py-2.5 text-center">
-                      <button type="button" className="text-rose-600" title="ลบแถว" onClick={() => set({ lines: sheet.lines.filter((_, j) => j !== i) })}>
+                      <button type="button" className="text-rose-600" title="ลบแถว" onClick={() => { setOpenNote(new Set()); set({ lines: sheet.lines.filter((_, j) => j !== i) }) }}>
                         <Trash2 className="h-4 w-4" />
                       </button>
                     </td>
@@ -332,19 +361,14 @@ function LaborSheetModal({ draft, projects, canWrite, onClose, onSaved }) {
             </tbody>
           </table>
         </div>
-        <Button variant="secondary" icon={<Plus className="h-4 w-4" />} onClick={() => set({ lines: [...sheet.lines, emptyLine(sheet.lines.at(-1))] })}>
-          เพิ่มคน / เปลี่ยนหน้างาน
-        </Button>
-
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-2 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
-            <div className="font-semibold text-slate-700 dark:text-slate-300">หัวหน้าช่าง (รับโอนรวม)</div>
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300"><UserCog className="h-4 w-4 text-slate-400" />หัวหน้าช่าง (รับโอนรวม)</div>
             <input className={inputCls} placeholder="ชื่อหัวหน้าช่าง" value={sheet.lead_name || ''} onChange={(e) => set({ lead_name: e.target.value })} />
             <div className="grid grid-cols-2 gap-2">
               <input className={inputCls} placeholder="ธนาคาร" value={sheet.lead_bank_name || ''} onChange={(e) => set({ lead_bank_name: e.target.value })} />
               <input className={inputCls} placeholder="เลขบัญชี" value={sheet.lead_bank_account_no || ''} onChange={(e) => set({ lead_bank_account_no: e.target.value })} />
             </div>
-            <CollapsibleDetailField value={sheet.notes || ''} onChange={(v) => set({ notes: v })} addLabel="เพิ่มหมายเหตุ" editLabel="หมายเหตุ" />
           </div>
           <div className="space-y-1.5 rounded-lg border border-slate-200 dark:border-slate-800 p-4 tabular-nums">
             <div className="flex justify-between"><span>รวมโอนให้หัวหน้าช่าง ({totals.viaLeadCount} คน)</span><span className="font-semibold">{baht(totals.viaLead)}</span></div>
@@ -355,6 +379,7 @@ function LaborSheetModal({ draft, projects, canWrite, onClose, onSaved }) {
           </div>
         </div>
 
+        <CollapsibleDetailField value={sheet.notes || ''} onChange={(v) => set({ notes: v })} addLabel="เพิ่มหมายเหตุ" editLabel="หมายเหตุ" />
         {errors.map((e) => <p key={e} className="font-semibold text-rose-600">{e}</p>)}
       </div>
 

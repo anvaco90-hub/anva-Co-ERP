@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Download, Lock, Undo2 } from 'lucide-react'
+import { Calendar, Download, FileCheck2, Lock, Undo2 } from 'lucide-react'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { toast } from '../../lib/toast'
 import { confirmDialog } from '../../lib/confirmDialog'
@@ -11,6 +11,7 @@ import { requireWrite, errorMessage } from '../../lib/permissions'
 import { useAuth } from '../../context/AuthContext'
 import { filterPoFiling, filingTotals, poBeforeVat } from '../../lib/poTaxFiling'
 import Button from '../../components/common/Button'
+import PageHeader from '../../components/common/PageHeader'
 
 const inputCls = 'erp-field'
 const VIEWS = [['unfiled', 'ยังไม่ยื่น'], ['filed', 'ยื่นแล้ว'], ['all', 'ทั้งหมด']]
@@ -65,22 +66,21 @@ export default function PoTaxFilingPage() {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">ยื่นภาษีซื้อจากใบ PO</h1>
-          <p className="text-sm text-slate-500">เลือกใบ PO ที่มี VAT เพื่อยื่นภาษีในเดือนที่ต้องการ ยกเลิกได้ภายหลัง</p>
-        </div>
-        <Button variant="secondary" icon={<Download className="h-4 w-4" />} onClick={exportReport} disabled={!list.length}>ส่งออกรายงาน</Button>
-      </div>
+      <PageHeader
+        icon={FileCheck2}
+        title="ยื่นภาษีซื้อจากใบ PO"
+        subtitle="เลือกใบ PO ที่มี VAT เพื่อยื่นภาษีในเดือนที่ต้องการ ยกเลิกได้ภายหลัง"
+        actions={<Button variant="secondary" icon={<Download className="h-4 w-4" />} onClick={exportReport} disabled={!list.length}>ส่งออกรายงาน</Button>}
+      />
 
-      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-sm">
+      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="flex gap-1">
           {VIEWS.map(([v, l]) => (
             <Button key={v} variant={view === v ? 'primary' : 'secondary'} onClick={() => { setView(v); setSelected([]) }}>{l}</Button>
           ))}
         </div>
         <label>
-          <span className="erp-label">เดือนที่ยื่นภาษี</span>
+          <span className="erp-label inline-flex items-center gap-1"><Calendar className="h-3.5 w-3.5" /> เดือนที่ยื่นภาษี</span>
           <input type="month" className={inputCls} value={month} onChange={(e) => setMonth(e.target.value)} />
         </label>
         {view !== 'filed' ? (

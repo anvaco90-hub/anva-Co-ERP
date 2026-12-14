@@ -13,9 +13,9 @@ const ATTACH_TONE = {
   sky: {
     fileBox: 'border-sky-300',
     iconBox: 'bg-sky-100 text-sky-700',
-    dropZone: 'border-steel-200 hover:border-sky-400 hover:bg-sky-50/40',
-    upIcon: 'text-steel-400 group-hover:text-sky-600',
-    dropText: 'text-steel-600 group-hover:text-sky-700',
+    dropZone: 'border-slate-200 hover:border-sky-400 hover:bg-sky-50/40',
+    upIcon: 'text-slate-400 group-hover:text-sky-600',
+    dropText: 'text-slate-600 group-hover:text-sky-700',
   },
   amber: {
     fileBox: 'border-amber-300',
@@ -37,7 +37,7 @@ const ATTACH_TONE = {
 export function PaymentChannelPicker({ paymentMethod, setPaymentMethod }) {
   return (
     <div className="space-y-1.5">
-      <label className="font-bold text-steel-700 block text-sm">
+      <label className="font-bold text-slate-700 block text-sm dark:text-slate-300">
          เลือกช่องทางการจ่ายเงินจริง (Payment Channel) *
       </label>
       <div className="grid grid-cols-3 gap-2">
@@ -49,11 +49,11 @@ export function PaymentChannelPicker({ paymentMethod, setPaymentMethod }) {
             className={`p-2.5 rounded-lg text-left transition border cursor-pointer ${
               paymentMethod === m.id
                 ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-sm'
-                : 'bg-white text-steel-700 border-steel-200 hover:bg-steel-50'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 dark:text-slate-300 dark:bg-slate-900 dark:border-slate-700'
             }`}
           >
             <div className="font-bold text-sm">{m.label}</div>
-            <div className={`text-xs mt-0.5 ${paymentMethod === m.id ? 'text-sky-100' : 'text-steel-400'}`}>
+            <div className={`text-xs mt-0.5 ${paymentMethod === m.id ? 'text-sky-100' : 'text-slate-400 dark:text-slate-500'}`}>
               {m.desc}
             </div>
           </button>
@@ -68,11 +68,11 @@ function AmountField({ label, okClass, chequeWording = false, payAmount, setPayA
   return (
     <div>
       <div className="flex items-center justify-between mb-1">
-        <label className="font-bold text-steel-700 block text-sm">
+        <label className="font-bold text-slate-700 block text-sm dark:text-slate-300">
           {label}
         </label>
         {outstanding > 0 && (
-          <span className="text-xs text-steel-500 font-mono">
+          <span className="text-xs text-slate-500 font-mono dark:text-slate-400">
             (ค้างจ่าย: {baht(outstanding)} บ.)
           </span>
         )}
@@ -121,9 +121,9 @@ function AttachmentPicker({ tone, label, emptyText, attachedFile, setAttachedFil
   const t = ATTACH_TONE[tone]
   return (
     <div className="space-y-1.5 pt-1">
-      <label className="font-bold text-steel-700 block text-sm flex items-center justify-between">
+      <label className="font-bold text-slate-700 block text-sm flex items-center justify-between dark:text-slate-300">
         <span>{label}</span>
-        <span className="text-xs text-steel-400 font-normal">รองรับ JPG, PNG, PDF ขนาดไม่เกิน 15MB</span>
+        <span className="text-xs text-slate-400 font-normal dark:text-slate-500">รองรับ JPG, PNG, PDF ขนาดไม่เกิน 15MB</span>
       </label>
 
       {attachedFile ? (
@@ -133,14 +133,14 @@ function AttachmentPicker({ tone, label, emptyText, attachedFile, setAttachedFil
               <Paperclip className="h-4 w-4" />
             </div>
             <div className="min-w-0">
-              <div className="font-bold text-sm text-slate-900 truncate">{attachedFile.name}</div>
-              <div className="text-xs text-slate-500 font-mono">{(attachedFile.size / 1024).toFixed(1)} KB</div>
+              <div className="font-bold text-sm text-slate-900 truncate dark:text-slate-100">{attachedFile.name}</div>
+              <div className="text-xs text-slate-500 font-mono dark:text-slate-400">{(attachedFile.size / 1024).toFixed(1)} KB</div>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setAttachedFile(null)}
-            className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+            className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer dark:text-slate-500"
             title="ลบไฟล์แนบ"
           >
             <X className="h-4 w-4" />
@@ -189,13 +189,13 @@ export function PaymentChannelFields({ paymentMethod, f }) {
         </div>
 
         <div>
-          <label className="font-bold text-steel-700 block mb-1 text-sm">
+          <label className="font-bold text-slate-700 block mb-1 text-sm dark:text-slate-300">
             เลือกบัญชีธนาคารของบริษัทที่ใช้จ่ายเงิน *
           </label>
           <select
             value={f.companyBank}
             onChange={(e) => f.setCompanyBank(e.target.value)}
-            className="w-full p-2 border border-sky-300 rounded-lg bg-white text-sm font-semibold text-ink"
+            className="w-full p-2 border border-sky-300 rounded-lg bg-white text-sm font-semibold text-slate-900 dark:text-slate-100 dark:bg-slate-900"
           >
             {COMPANY_BANKS.map((b) => (
               <option key={b.code} value={b.code}>
@@ -207,7 +207,7 @@ export function PaymentChannelFields({ paymentMethod, f }) {
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="font-bold text-steel-700 block mb-1 text-sm">
+            <label className="font-bold text-slate-700 block mb-1 text-sm dark:text-slate-300">
               วันที่โอนเงิน *
             </label>
             <input
@@ -215,16 +215,16 @@ export function PaymentChannelFields({ paymentMethod, f }) {
               required
               value={f.payDate}
               onChange={(e) => f.setPayDate(e.target.value)}
-              className="w-full p-2 border border-steel-300 rounded-lg bg-white text-sm font-semibold"
+              className="w-full p-2 border border-slate-300 rounded-lg bg-white text-sm font-semibold dark:bg-slate-900 dark:border-slate-700"
             />
           </div>
 
-          <AmountField label="ยอดเงินที่โอน (บาท) *" okClass="border-steel-300 text-sky-900 focus:border-sky-500" {...amount} />
+          <AmountField label="ยอดเงินที่โอน (บาท) *" okClass="border-slate-300 text-sky-900 focus:border-sky-500" {...amount} />
         </div>
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="font-bold text-steel-700 block mb-1 text-sm">
+            <label className="font-bold text-slate-700 block mb-1 text-sm dark:text-slate-300">
               เลขที่อ้างอิงสลิปโอนเงิน / Slip Ref
             </label>
             <input
@@ -232,12 +232,12 @@ export function PaymentChannelFields({ paymentMethod, f }) {
               placeholder="เช่น #KBANK-8890214 หรือเลขอ้างอิงสลิป"
               value={f.slipRef}
               onChange={(e) => f.setSlipRef(e.target.value)}
-              className="w-full p-2 border border-steel-300 rounded-lg bg-white text-sm font-mono"
+              className="w-full p-2 border border-slate-300 rounded-lg bg-white text-sm font-mono dark:bg-slate-900 dark:border-slate-700"
             />
           </div>
 
           <div>
-            <label className="font-bold text-steel-700 block mb-1 text-sm">
+            <label className="font-bold text-slate-700 block mb-1 text-sm dark:text-slate-300">
               ค่าธรรมเนียมการโอน (บาท)
             </label>
             <input
@@ -247,9 +247,9 @@ export function PaymentChannelFields({ paymentMethod, f }) {
               placeholder="0.00"
               value={f.bankFee}
               onChange={(e) => f.setBankFee(e.target.value)}
-              className="w-full p-2 border border-steel-300 rounded-lg bg-white text-sm font-mono"
+              className="w-full p-2 border border-slate-300 rounded-lg bg-white text-sm font-mono dark:bg-slate-900 dark:border-slate-700"
             />
-            <span className="text-xs text-steel-500 mt-0.5 block">
+            <span className="text-xs text-slate-500 mt-0.5 block dark:text-slate-400">
               ระบบลงบัญชี Dr.5250-01 (ค่าธรรมเนียม) อัตโนมัติ
             </span>
           </div>
@@ -271,7 +271,7 @@ export function PaymentChannelFields({ paymentMethod, f }) {
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="font-bold text-steel-700 block mb-1 text-sm">
+            <label className="font-bold text-slate-700 block mb-1 text-sm dark:text-slate-300">
               ชื่อผู้รับเงิน (สั่งจ่ายตามหน้าเช็ค) *
             </label>
             <input
@@ -280,12 +280,12 @@ export function PaymentChannelFields({ paymentMethod, f }) {
               value={f.chequePayeeName}
               onChange={(e) => f.setChequePayeeName(e.target.value)}
               placeholder="ระบุชื่อตามหน้าเช็ค"
-              className="w-full p-2 border border-steel-300 rounded-lg bg-white text-sm font-semibold"
+              className="w-full p-2 border border-slate-300 rounded-lg bg-white text-sm font-semibold dark:bg-slate-900 dark:border-slate-700"
             />
           </div>
 
           <div>
-            <label className="font-bold text-steel-700 block mb-1 text-sm">
+            <label className="font-bold text-slate-700 block mb-1 text-sm dark:text-slate-300">
               เลขที่เช็ค (Cheque No.) *
             </label>
             <input
@@ -294,20 +294,20 @@ export function PaymentChannelFields({ paymentMethod, f }) {
               placeholder="เช่น CHQ-589021"
               value={f.chequeNo}
               onChange={(e) => f.setChequeNo(e.target.value)}
-              className="w-full p-2 border border-steel-300 rounded-lg bg-white text-sm font-mono font-bold"
+              className="w-full p-2 border border-slate-300 rounded-lg bg-white text-sm font-mono font-bold dark:bg-slate-900 dark:border-slate-700"
             />
           </div>
         </div>
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="font-bold text-steel-700 block mb-1 text-sm">
+            <label className="font-bold text-slate-700 block mb-1 text-sm dark:text-slate-300">
               ธนาคารเจ้าของเช็ค (ตัดกระแสรายวันบริษัท) *
             </label>
             <select
               value={f.chequeBank}
               onChange={(e) => f.setChequeBank(e.target.value)}
-              className="w-full p-2 border border-steel-300 rounded-lg bg-white text-sm font-semibold"
+              className="w-full p-2 border border-slate-300 rounded-lg bg-white text-sm font-semibold dark:bg-slate-900 dark:border-slate-700"
             >
               {COMPANY_BANKS.map((b) => (
                 <option key={b.code} value={b.code}>
@@ -318,7 +318,7 @@ export function PaymentChannelFields({ paymentMethod, f }) {
           </div>
 
           <div>
-            <label className="font-bold text-steel-700 block mb-1 text-sm">
+            <label className="font-bold text-slate-700 block mb-1 text-sm dark:text-slate-300">
               วันที่สั่งจ่ายบนเช็ค (Cheque Date) *
             </label>
             <input
@@ -326,16 +326,16 @@ export function PaymentChannelFields({ paymentMethod, f }) {
               required
               value={f.chequeDate}
               onChange={(e) => f.setChequeDate(e.target.value)}
-              className="w-full p-2 border border-steel-300 rounded-lg bg-white text-sm font-semibold"
+              className="w-full p-2 border border-slate-300 rounded-lg bg-white text-sm font-semibold dark:bg-slate-900 dark:border-slate-700"
             />
           </div>
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <AmountField label="ยอดเงินตามหน้าเช็ค (บาท) *" okClass="border-steel-300 text-amber-950 focus:border-amber-500" chequeWording {...amount} />
+          <AmountField label="ยอดเงินตามหน้าเช็ค (บาท) *" okClass="border-slate-300 text-amber-950 focus:border-amber-500" chequeWording {...amount} />
 
           <div>
-            <label className="font-bold text-steel-700 block mb-1 text-sm">
+            <label className="font-bold text-slate-700 block mb-1 text-sm dark:text-slate-300">
               บันทึกอ้างอิงหน้าเช็ค / หมายเหตุ
             </label>
             <input
@@ -343,7 +343,7 @@ export function PaymentChannelFields({ paymentMethod, f }) {
               placeholder="เช่น เช็คขีดคร่อม A/C PAYEE ONLY"
               value={f.chequeAttachmentNote}
               onChange={(e) => f.setChequeAttachmentNote(e.target.value)}
-              className="w-full p-2 border border-steel-300 rounded-lg bg-white text-sm"
+              className="w-full p-2 border border-slate-300 rounded-lg bg-white text-sm dark:bg-slate-900 dark:border-slate-700"
             />
           </div>
         </div>
@@ -364,13 +364,13 @@ export function PaymentChannelFields({ paymentMethod, f }) {
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="font-bold text-steel-700 block mb-1 text-sm">
+            <label className="font-bold text-slate-700 block mb-1 text-sm dark:text-slate-300">
               แหล่งเงินสดที่ใช้จ่าย (Cash Source) *
             </label>
             <select
               value={f.cashSource}
               onChange={(e) => f.setCashSource(e.target.value)}
-              className="w-full p-2 border border-emerald-300 rounded-lg bg-white text-sm font-semibold"
+              className="w-full p-2 border border-emerald-300 rounded-lg bg-white text-sm font-semibold dark:bg-slate-900"
             >
               {CASH_SOURCES.map((c) => (
                 <option key={c.code} value={c.code}>{c.name}</option>
@@ -379,7 +379,7 @@ export function PaymentChannelFields({ paymentMethod, f }) {
           </div>
 
           <div>
-            <label className="font-bold text-steel-700 block mb-1 text-sm">
+            <label className="font-bold text-slate-700 block mb-1 text-sm dark:text-slate-300">
               วันที่จ่ายเงินสด *
             </label>
             <input
@@ -387,16 +387,16 @@ export function PaymentChannelFields({ paymentMethod, f }) {
               required
               value={f.payDate}
               onChange={(e) => f.setPayDate(e.target.value)}
-              className="w-full p-2 border border-steel-300 rounded-lg bg-white text-sm font-semibold"
+              className="w-full p-2 border border-slate-300 rounded-lg bg-white text-sm font-semibold dark:bg-slate-900 dark:border-slate-700"
             />
           </div>
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <AmountField label="ยอดเงินสดที่จ่าย (บาท) *" okClass="border-steel-300 text-emerald-950 focus:border-emerald-500" {...amount} />
+          <AmountField label="ยอดเงินสดที่จ่าย (บาท) *" okClass="border-slate-300 text-emerald-950 focus:border-emerald-500" {...amount} />
 
           <div>
-            <label className="font-bold text-steel-700 block mb-1 text-sm">
+            <label className="font-bold text-slate-700 block mb-1 text-sm dark:text-slate-300">
               เลขที่ใบสำคัญจ่ายเงินสด (Receipt Voucher No.)
             </label>
             <input
@@ -404,7 +404,7 @@ export function PaymentChannelFields({ paymentMethod, f }) {
               placeholder="เช่น RV-2026-0042 / บิลเงินสดหน้างาน"
               value={f.cashVoucherNo}
               onChange={(e) => f.setCashVoucherNo(e.target.value)}
-              className="w-full p-2 border border-steel-300 rounded-lg bg-white text-sm font-mono"
+              className="w-full p-2 border border-slate-300 rounded-lg bg-white text-sm font-mono dark:bg-slate-900 dark:border-slate-700"
             />
           </div>
         </div>

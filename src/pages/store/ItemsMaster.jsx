@@ -740,15 +740,15 @@ export default function ItemsMaster() {
 
       {/* 2. ฟอร์มเพิ่มวัสดุใหม่ (New Item Form - บังคับระบุหมวดหมู่) */}
       {canEdit && (
-        <div className="rounded-2xl border border-steel-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm">
-          <div className="flex items-center justify-between border-b border-steel-100 dark:border-slate-800 pb-3 mb-5">
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm">
+          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3 mb-5">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-steel-900 dark:bg-amber-500 text-hivis dark:text-slate-950 font-bold">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 dark:bg-amber-500 text-hivis dark:text-slate-950 font-bold">
                 <Plus className="h-5 w-5" />
               </div>
               <div>
-                <h2 className="text-base font-bold text-steel-900 dark:text-slate-100">เพิ่มรายการวัสดุใหม่เข้าระบบ</h2>
-                <p className="text-sm text-steel-500 dark:text-slate-400">
+                <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">เพิ่มรายการวัสดุใหม่เข้าระบบ</h2>
+                <p className="text-sm text-slate-500 dark:text-slate-400">
                   บังคับระบุหมวดหมู่เพื่อสร้างรหัสพัสดุอัตโนมัติตามมาตรฐานวิศวกรรม
                 </p>
               </div>
@@ -759,7 +759,7 @@ export default function ItemsMaster() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {/* ชื่อวัสดุ */}
               <div className="md:col-span-2">
-                <label className="block text-sm font-bold text-steel-700 mb-1">
+                <label className="block text-sm font-bold text-slate-700 mb-1 dark:text-slate-300">
                   ชื่อวัสดุ / อุปกรณ์วิศวกรรม *
                 </label>
                 <input
@@ -767,7 +767,7 @@ export default function ItemsMaster() {
                   placeholder="เช่น แผงโซลาร์เซลล์ Tier-1 550W Mono Half-cell"
                   className={fieldErrorClass(
                     errors.item_name,
-                    'input w-full text-sm sm:text-sm font-semibold text-steel-900 placeholder:text-steel-400'
+                    'input w-full text-sm sm:text-sm font-semibold text-slate-900 placeholder:text-slate-400'
                   )}
                   value={newItem.item_name}
                   onChange={(e) => {
@@ -781,7 +781,7 @@ export default function ItemsMaster() {
               {/* หมวดหมู่ (บังคับ) */}
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-sm font-bold text-steel-700">
+                  <label className="block text-sm font-bold text-slate-700 dark:text-slate-300">
                     หมวดหมู่วัสดุ (บังคับเลือก) *
                   </label>
                   <button
@@ -815,20 +815,20 @@ export default function ItemsMaster() {
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-1">
               {/* รหัสพัสดุ (Auto Estimate) */}
               <div>
-                <label className="block text-sm font-bold text-steel-700 mb-1">
+                <label className="block text-sm font-bold text-slate-700 mb-1 dark:text-slate-300">
                   รหัสพัสดุ (คำนวณอัตโนมัติ)
                 </label>
                 <input
                   type="text"
                   disabled
                   value={nextEstimatedCode}
-                  className="input w-full text-sm font-mono font-bold bg-steel-100 text-steel-700 cursor-not-allowed"
+                  className="input w-full text-sm font-mono font-bold bg-slate-100 text-slate-700 cursor-not-allowed dark:text-slate-300 dark:bg-slate-800"
                 />
               </div>
 
               {/* จำนวนตั้งต้น */}
               <div>
-                <label className="block text-sm font-bold text-steel-700 mb-1">
+                <label className="block text-sm font-bold text-slate-700 mb-1 dark:text-slate-300">
                   จำนวนคงเหลือตั้งต้น *
                 </label>
                 <input
@@ -836,7 +836,7 @@ export default function ItemsMaster() {
                   min="0"
                   step="1"
                   placeholder="10"
-                  className="input w-full text-sm font-mono font-bold text-steel-900"
+                  className="input w-full text-sm font-mono font-bold text-slate-900 dark:text-slate-100"
                   value={newItem.qty_on_hand}
                   onChange={(e) => setNewItem({ ...newItem, qty_on_hand: e.target.value === '' ? '' : String(parseInt(e.target.value, 10) || 0) })}
                 />
@@ -844,7 +844,7 @@ export default function ItemsMaster() {
 
               {/* หน่วยนับ */}
               <div>
-                <label className="block text-sm font-bold text-steel-700 mb-1">
+                <label className="block text-sm font-bold text-slate-700 mb-1 dark:text-slate-300">
                   หน่วยนับ *
                 </label>
                 <input
@@ -852,7 +852,7 @@ export default function ItemsMaster() {
                   placeholder="เช่น แผง, ตัว, เมตร, ชุด"
                   className={fieldErrorClass(
                     errors.unit,
-                    'input w-full text-sm text-steel-900'
+                    'input w-full text-sm text-slate-900'
                   )}
                   value={newItem.unit}
                   onChange={(e) => {
@@ -865,7 +865,7 @@ export default function ItemsMaster() {
 
               {/* ข้อ 1: ต้นทุนต่อหน่วย (บาท) - บังคับใส่ราคา */}
               <div>
-                <label className="block text-sm font-bold text-steel-700 mb-1 flex items-center gap-1">
+                <label className="block text-sm font-bold text-slate-700 mb-1 flex items-center gap-1 dark:text-slate-300">
                   <Coins className="h-3 w-3 text-amber-600" />
                   <span>ต้นทุน/หน่วย (บาท) *</span>
                 </label>
@@ -877,7 +877,7 @@ export default function ItemsMaster() {
                   placeholder="ระบุราคาต้นทุน เช่น 150.00"
                   className={fieldErrorClass(
                     errors.avg_unit_cost,
-                    'input w-full text-sm font-mono font-bold text-steel-900 bg-amber-50/40 border-amber-300 focus:bg-white'
+                    'input w-full text-sm font-mono font-bold text-slate-900 bg-amber-50/40 border-amber-300 focus:bg-white'
                   )}
                   value={newItem.avg_unit_cost}
                   onChange={(e) => {
@@ -890,7 +890,7 @@ export default function ItemsMaster() {
 
               {/* จุดเตือนสั่งซื้อ */}
               <div>
-                <label className="block text-sm font-bold text-steel-700 mb-1">
+                <label className="block text-sm font-bold text-slate-700 mb-1 dark:text-slate-300">
                   จุดเตือนสั่งซื้อ (Reorder)
                 </label>
                 <input
@@ -898,7 +898,7 @@ export default function ItemsMaster() {
                   min="0"
                   step="1"
                   placeholder="5"
-                  className="input w-full text-sm font-mono text-steel-900"
+                  className="input w-full text-sm font-mono text-slate-900 dark:text-slate-100"
                   value={newItem.reorder_point}
                   onChange={(e) => setNewItem({ ...newItem, reorder_point: e.target.value === '' ? '' : String(parseInt(e.target.value, 10) || 0) })}
                 />
@@ -907,18 +907,18 @@ export default function ItemsMaster() {
 
             {/* แสดงมูลค่าคงคลังตั้งต้น */}
             {Number(newItem.qty_on_hand) > 0 && Number(newItem.avg_unit_cost) > 0 && (
-              <div className="rounded-lg bg-steel-50 border border-steel-200 px-3 py-1.5 text-sm flex items-center justify-between font-mono">
-                <span className="text-steel-600">
+              <div className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-1.5 text-sm flex items-center justify-between font-mono dark:bg-slate-800/60 dark:border-slate-700">
+                <span className="text-slate-600 dark:text-slate-400">
                   คำนวณมูลค่าคงคลังเริ่มต้น ({newItem.qty_on_hand} {newItem.unit} × {baht(newItem.avg_unit_cost)} บาท):
                 </span>
-                <span className="font-bold text-steel-900">
+                <span className="font-bold text-slate-900 dark:text-slate-100">
                   {baht(Number(newItem.qty_on_hand) * Number(newItem.avg_unit_cost))} บาท
                 </span>
               </div>
             )}
 
             {/* อัปโหลดรูปภาพ */}
-            <div className="pt-2 border-t border-steel-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 dark:border-slate-700">
               <div className="flex items-center gap-3">
                 <input
                   type="file"
@@ -930,9 +930,9 @@ export default function ItemsMaster() {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="rounded-lg border border-steel-300 bg-white hover:bg-steel-50 px-3.5 py-2 text-sm font-semibold text-steel-700 transition flex items-center gap-2"
+                  className="rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3.5 py-2 text-sm font-semibold text-slate-700 transition flex items-center gap-2 dark:text-slate-300 dark:bg-slate-900 dark:border-slate-700"
                 >
-                  <UploadCloud className="h-4 w-4 text-steel-500" />
+                  <UploadCloud className="h-4 w-4 text-slate-500 dark:text-slate-400" />
                   <span>{imagePreview ? 'เปลี่ยนรูปภาพ' : 'แนบรูปภาพพัสดุ'}</span>
                 </button>
 
@@ -941,7 +941,7 @@ export default function ItemsMaster() {
                     <img
                       src={imagePreview}
                       alt="Preview"
-                      className="h-9 w-9 rounded-lg border border-steel-200 object-cover"
+                      className="h-9 w-9 rounded-lg border border-slate-200 object-cover dark:border-slate-700"
                     />
                     <button
                       type="button"
@@ -957,7 +957,7 @@ export default function ItemsMaster() {
               <button
                 type="submit"
                 disabled={saving || uploading}
-                className="rounded-lg bg-steel-900 hover:bg-steel-800 text-hivis font-semibold px-6 py-2.5 text-sm transition shadow-sm disabled:opacity-50 flex items-center gap-2 self-end sm:self-auto"
+                className="rounded-lg bg-slate-900 hover:bg-slate-800 text-hivis font-semibold px-6 py-2.5 text-sm transition shadow-sm disabled:opacity-50 flex items-center gap-2 self-end sm:self-auto"
               >
                 <Plus className="h-4 w-4" />
                 <span>{saving ? 'กำลังบันทึก...' : 'บันทึกรายการวัสดุใหม่'}</span>
@@ -968,29 +968,29 @@ export default function ItemsMaster() {
       )}
 
       {/* 2.5 Category Filter Pills (เลือกตามหมวดหมู่ - สไตล์มาตรฐานเดียวกับหน้าสต็อก พร้อมช่องค้นหาหมวดหมู่) */}
-      <div className="rounded-2xl border border-steel-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3 text-sm font-bold text-steel-700 dark:text-slate-300">
-          <span className="flex items-center gap-1.5 text-steel-900 dark:text-slate-100">
-            <Layers className="h-4 w-4 text-steel-700 dark:text-amber-400" />
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-sm font-bold text-slate-700 dark:text-slate-300">
+          <span className="flex items-center gap-1.5 text-slate-900 dark:text-slate-100">
+            <Layers className="h-4 w-4 text-slate-700 dark:text-amber-400" />
             <span>เลือกดูตามหมวดหมู่วัสดุและอุปกรณ์</span>
           </span>
 
           <div className="flex items-center gap-2 flex-wrap">
             {/* ช่องค้นหาหมวดหมู่ (Search Categories) */}
             <div className="relative min-w-[160px] sm:w-52">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-steel-400 pointer-events-none" />
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none dark:text-slate-500" />
               <input
                 type="text"
                 value={catSearchQuery}
                 onChange={(e) => setCatSearchQuery(e.target.value)}
                 placeholder="ค้นหาหมวดหมู่..."
-                className="h-8 w-full rounded-lg border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 pl-8 pr-7 text-sm font-normal text-steel-800 dark:text-slate-200 placeholder:text-steel-400 focus:outline-none focus:border-amber-500 shadow-2xs"
+                className="h-8 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 pl-8 pr-7 text-sm font-normal text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:border-amber-500 shadow-2xs"
               />
               {catSearchQuery && (
                 <button
                   type="button"
                   onClick={() => setCatSearchQuery('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-steel-400 hover:text-steel-600"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 dark:text-slate-500"
                   title="ล้างคำค้นหาหมวดหมู่"
                 >
                   <X className="h-3 w-3" />
@@ -998,7 +998,7 @@ export default function ItemsMaster() {
               )}
             </div>
 
-            <span className="text-steel-400 dark:text-slate-300 font-normal hidden sm:inline">
+            <span className="text-slate-400 dark:text-slate-300 font-normal hidden sm:inline">
               แสดง {shownItems.length} จาก {items.length} รายการ
             </span>
 
@@ -1006,7 +1006,7 @@ export default function ItemsMaster() {
             <select
               value={selectedCatFilter}
               onChange={(e) => setSelectedCatFilter(e.target.value)}
-              className="h-8 rounded-lg border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 text-sm font-bold text-steel-800 dark:text-slate-200 focus:outline-none focus:border-amber-500 cursor-pointer shadow-2xs"
+              className="h-8 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 text-sm font-bold text-slate-800 dark:text-slate-200 focus:outline-none focus:border-amber-500 cursor-pointer shadow-2xs"
             >
               <option value="all"> หมวดหมู่ทั้งหมด ({items.length} รายการ)</option>
               {filteredCats.map((c) => (
@@ -1070,7 +1070,7 @@ export default function ItemsMaster() {
           })}
 
           {filteredCats.length === 0 && catSearchQuery && (
-            <span className="text-sm text-steel-400 py-1">
+            <span className="text-sm text-slate-400 py-1 dark:text-slate-500">
               ไม่พบหมวดหมู่ที่ตรงกับ "{catSearchQuery}"
             </span>
           )}
@@ -1082,19 +1082,19 @@ export default function ItemsMaster() {
         <div className="flex flex-1 flex-wrap items-center gap-2">
           {/* ช่องค้นหา */}
           <div className="relative flex-1 min-w-[220px] max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-steel-400" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 dark:text-slate-500" />
             <input
               type="text"
               placeholder="ค้นหารหัส, ชื่อวัสดุ, หมวดหมู่, หน่วยนับ..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full h-10 rounded-xl border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-900 pl-9 pr-4 text-sm sm:text-sm text-steel-900 dark:text-slate-100 placeholder:text-steel-400 dark:placeholder:text-slate-500 focus:border-steel-900 dark:focus:border-amber-500 focus:outline-none shadow-xs"
+              className="w-full h-10 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 pl-9 pr-4 text-sm sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-slate-900 dark:focus:border-amber-500 focus:outline-none shadow-xs"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-steel-400 hover:text-steel-600 dark:hover:text-slate-200 cursor-pointer"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer dark:text-slate-500"
                 title="ล้างคำค้นหา"
               >
                 <X className="h-4 w-4" />
@@ -1121,7 +1121,7 @@ export default function ItemsMaster() {
             className={`h-10 rounded-lg px-3 py-1.5 text-sm font-semibold transition flex items-center gap-1.5 border cursor-pointer ${
               onlyLow
                 ? 'bg-amber-500 text-slate-950 font-semibold border-amber-600 shadow-xs'
-                : 'bg-white dark:bg-slate-900 text-steel-700 dark:text-slate-200 border-steel-300 dark:border-slate-700 hover:bg-steel-50 dark:hover:bg-slate-800'
+                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
             }`}
           >
             <span></span>
@@ -1138,7 +1138,7 @@ export default function ItemsMaster() {
             className={`h-10 rounded-lg px-3 py-1.5 text-sm font-semibold transition flex items-center gap-1.5 border cursor-pointer ${
               onlyOut
                 ? 'bg-rose-600 text-white border-rose-700 shadow-xs'
-                : 'bg-white dark:bg-slate-900 text-steel-700 dark:text-slate-200 border-steel-300 dark:border-slate-700 hover:bg-steel-50 dark:hover:bg-slate-800'
+                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
             }`}
           >
             <span></span>
@@ -1146,14 +1146,14 @@ export default function ItemsMaster() {
           </button>
 
           {/* View Mode Toggle: Table vs Cards */}
-          <div className="flex h-10 rounded-xl bg-steel-100 dark:bg-slate-800 p-1 text-sm font-bold border border-steel-200 dark:border-slate-700">
+          <div className="flex h-10 rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-sm font-bold border border-slate-200 dark:border-slate-700">
             <button
               type="button"
               onClick={() => setViewMode('table')}
               className={`rounded-lg px-3 py-1 transition flex items-center gap-1.5 cursor-pointer ${
                 viewMode === 'table'
-                  ? 'bg-white dark:bg-slate-900 text-steel-900 dark:text-amber-400 font-semibold shadow-xs'
-                  : 'text-steel-600 dark:text-slate-400 hover:text-steel-900 dark:hover:text-slate-200'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-amber-400 font-semibold shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
               <List className="h-3.5 w-3.5" />
@@ -1164,8 +1164,8 @@ export default function ItemsMaster() {
               onClick={() => setViewMode('grid')}
               className={`rounded-lg px-3 py-1 transition flex items-center gap-1.5 cursor-pointer ${
                 viewMode === 'grid'
-                  ? 'bg-white dark:bg-slate-900 text-steel-900 dark:text-amber-400 font-semibold shadow-xs'
-                  : 'text-steel-600 dark:text-slate-400 hover:text-steel-900 dark:hover:text-slate-200'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-amber-400 font-semibold shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
               <Grid className="h-3.5 w-3.5" />
@@ -1190,7 +1190,7 @@ export default function ItemsMaster() {
 
       {/* 4. ตารางพัสดุวิศวกรรม (แสดงผลสวยงาม สมดุล ข้อความไม่ซ้อนกัน วันที่และเวลามาตรฐานระดับสากล) */}
       {viewMode === 'table' ? (
-        <div className="overflow-x-auto rounded-2xl border border-steel-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+        <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
           <table className="w-full text-sm sm:text-sm">
             <thead className="erp-thead">
               <tr className="text-left">
@@ -1206,7 +1206,7 @@ export default function ItemsMaster() {
                 <th className="py-3.5 px-3 text-center whitespace-nowrap w-16">การจัดการ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-steel-100 dark:divide-slate-800">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {shownItems.length === 0 ? (
                 <tr>
                   <td colSpan={10} className="erp-empty">
@@ -1231,10 +1231,10 @@ export default function ItemsMaster() {
                         if (e.target.closest('button, a, input, select, img')) return
                         openEditModal(it)
                       }}
-                      className="cursor-pointer hover:bg-steel-50/80 dark:hover:bg-slate-800/60 transition"
+                      className="cursor-pointer hover:bg-slate-50/80 dark:hover:bg-slate-800/60 transition"
                     >
                       {/* 1. รหัส */}
-                      <td className="py-3.5 pl-4 pr-3 font-mono font-bold text-steel-900 dark:text-amber-400 whitespace-nowrap">
+                      <td className="py-3.5 pl-4 pr-3 font-mono font-bold text-slate-900 dark:text-amber-400 whitespace-nowrap">
                         {it.item_code}
                       </td>
 
@@ -1245,26 +1245,26 @@ export default function ItemsMaster() {
                             <R2Image
                               fileKey={it.image_url}
                               alt={it.item_name}
-                              className="h-10 w-10 rounded-xl border border-steel-200 dark:border-slate-700 object-cover shadow-xs cursor-pointer hover:opacity-80 transition"
+                              className="h-10 w-10 rounded-xl border border-slate-200 dark:border-slate-700 object-cover shadow-xs cursor-pointer hover:opacity-80 transition"
                               onClick={() => setPreviewModalImg(it.image_url)}
                               title="คลิกเพื่อดูรูปใหญ่"
                             />
                           </div>
                         ) : (
-                          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl border border-dashed border-steel-200 dark:border-slate-700 bg-steel-50 dark:bg-slate-800 text-xs text-steel-400 dark:text-slate-500 font-mono">
+                          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-400 dark:text-slate-500 font-mono">
                             -
                           </div>
                         )}
                       </td>
 
                       {/* 3. ชื่อวัสดุ */}
-                      <td className="py-3.5 px-3 font-bold text-steel-900 dark:text-slate-100 max-w-[280px]" title={it.item_name}>
+                      <td className="py-3.5 px-3 font-bold text-slate-900 dark:text-slate-100 max-w-[280px]" title={it.item_name}>
                         <div className="line-clamp-2 leading-snug">{it.item_name}</div>
                       </td>
 
                       {/* 4. หมวดหมู่ */}
                       <td className="py-3.5 px-3 whitespace-nowrap">
-                        <span className="inline-block whitespace-nowrap rounded-md bg-steel-100 dark:bg-slate-800 px-2.5 py-0.5 text-sm font-semibold text-steel-700 dark:text-slate-200 border border-steel-200 dark:border-slate-700">
+                        <span className="inline-block whitespace-nowrap rounded-md bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-sm font-semibold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
                           {catObj?.name || it.item_categories?.name || '-'}
                         </span>
                       </td>
@@ -1278,7 +1278,7 @@ export default function ItemsMaster() {
                                 ? 'text-rose-600 dark:text-rose-400 font-black'
                                 : isLow
                                 ? 'text-amber-600 dark:text-amber-400'
-                                : 'text-steel-900 dark:text-slate-100'
+                                : 'text-slate-900 dark:text-slate-100'
                             }`}
                           >
                             {formatIntQty(it.qty_on_hand)}
@@ -1296,31 +1296,31 @@ export default function ItemsMaster() {
                       </td>
 
                       {/* 6. หน่วยนับ */}
-                      <td className="py-3.5 px-3 text-center whitespace-nowrap text-steel-600 dark:text-slate-400 text-sm font-medium">
+                      <td className="py-3.5 px-3 text-center whitespace-nowrap text-slate-600 dark:text-slate-400 text-sm font-medium">
                         {it.unit || '-'}
                       </td>
 
                       {/* 7. จุดเตือน */}
-                      <td className="py-3.5 px-3 text-right font-mono text-sm text-steel-500 dark:text-slate-400 whitespace-nowrap">
+                      <td className="py-3.5 px-3 text-right font-mono text-sm text-slate-500 dark:text-slate-400 whitespace-nowrap">
                         {formatIntQty(it.reorder_point)}
                       </td>
 
                       {/* 8. ราคาเฉลี่ย */}
-                      <td className="py-3.5 px-3 text-right font-mono text-sm font-semibold text-steel-800 dark:text-slate-200 whitespace-nowrap">
+                      <td className="py-3.5 px-3 text-right font-mono text-sm font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
                         {baht(it.avg_unit_cost)} บ.
                       </td>
 
                       {/* 9. อัปเดตล่าสุด (จัดเลย์เอาต์ 2 บรรทัดมาตรฐาน ERP: วันที่ชัดเจน เวลาไม่เบียด) */}
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         {date === '-' ? (
-                          <span className="text-steel-400 dark:text-slate-500 text-sm font-mono">-</span>
+                          <span className="text-slate-400 dark:text-slate-500 text-sm font-mono">-</span>
                         ) : (
                           <div className="flex flex-col text-sm leading-tight">
-                            <span className="font-semibold text-steel-800 dark:text-slate-200">
+                            <span className="font-semibold text-slate-800 dark:text-slate-200">
                               {date}
                             </span>
-                            <span className="flex items-center gap-1 text-xs text-steel-500 dark:text-slate-400 font-mono mt-0.5">
-                              <Clock className="h-3 w-3 text-steel-400 dark:text-slate-500 shrink-0" />
+                            <span className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 font-mono mt-0.5">
+                              <Clock className="h-3 w-3 text-slate-400 dark:text-slate-500 shrink-0" />
                               {time ? `${time} น.` : ''}
                             </span>
                           </div>
@@ -1347,7 +1347,7 @@ export default function ItemsMaster() {
                             {/* Action Popover Menu */}
                             {actionMenuId === it.id && (
                               <div
-                                className="absolute right-0 top-full mt-1.5 z-50 min-w-[170px] rounded-2xl border border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-1.5 shadow-2xl text-sm space-y-1 text-left ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-100"
+                                className="absolute right-0 top-full mt-1.5 z-50 min-w-[170px] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-1.5 shadow-2xl text-sm space-y-1 text-left ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-100"
                               >
                                 <button
                                   type="button"
@@ -1355,7 +1355,7 @@ export default function ItemsMaster() {
                                     setActionMenuId(null)
                                     openEditModal(it)
                                   }}
-                                  className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-steel-700 dark:text-slate-200 hover:bg-steel-50 dark:hover:bg-slate-700 font-semibold transition cursor-pointer"
+                                  className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 font-semibold transition cursor-pointer"
                                 >
                                   <Edit2 className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
                                   <span>แก้ไขข้อมูลพัสดุ</span>
@@ -1368,14 +1368,14 @@ export default function ItemsMaster() {
                                       setActionMenuId(null)
                                       setPreviewModalImg(it.image_url)
                                     }}
-                                    className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-steel-700 dark:text-slate-200 hover:bg-steel-50 dark:hover:bg-slate-700 font-semibold transition cursor-pointer"
+                                    className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 font-semibold transition cursor-pointer"
                                   >
                                     <Package className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                                     <span>ดูรูปภาพใหญ่</span>
                                   </button>
                                 )}
 
-                                <div className="border-t border-steel-100 dark:border-slate-700/60 my-1" />
+                                <div className="border-t border-slate-100 dark:border-slate-700/60 my-1" />
 
                                 <button
                                   type="button"
@@ -1392,7 +1392,7 @@ export default function ItemsMaster() {
                             )}
                           </div>
                         ) : (
-                          <span className="text-steel-300 dark:text-slate-600 text-sm">-</span>
+                          <span className="text-slate-300 dark:text-slate-600 text-sm">-</span>
                         )}
                       </td>
                     </tr>
@@ -1416,14 +1416,14 @@ export default function ItemsMaster() {
             return (
               <div
                 key={it.id}
-                className="rounded-2xl border border-steel-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs flex flex-col justify-between hover:border-steel-400 dark:hover:border-slate-700 hover:shadow-md transition space-y-3"
+                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs flex flex-col justify-between hover:border-slate-400 dark:hover:border-slate-700 hover:shadow-md transition space-y-3"
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
-                    <span className="font-mono text-sm font-semibold text-steel-900 dark:text-amber-400">
+                    <span className="font-mono text-sm font-semibold text-slate-900 dark:text-amber-400">
                       {it.item_code}
                     </span>
-                    <span className="rounded-md bg-steel-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-semibold text-steel-700 dark:text-slate-200 border border-steel-200 dark:border-slate-700">
+                    <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
                       {catObj?.name || '-'}
                     </span>
                   </div>
@@ -1433,31 +1433,31 @@ export default function ItemsMaster() {
                       <R2Image
                         fileKey={it.image_url}
                         alt={it.item_name}
-                        className="h-14 w-14 rounded-xl border border-steel-200 dark:border-slate-700 object-cover shrink-0"
+                        className="h-14 w-14 rounded-xl border border-slate-200 dark:border-slate-700 object-cover shrink-0"
                       />
                     ) : (
-                      <div className="flex h-14 w-14 items-center justify-center rounded-xl border border-dashed border-steel-200 dark:border-slate-700 bg-steel-50 dark:bg-slate-800 text-steel-400 dark:text-slate-500 shrink-0 font-mono text-sm">
+                      <div className="flex h-14 w-14 items-center justify-center rounded-xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-400 dark:text-slate-500 shrink-0 font-mono text-sm">
                         ไร้รูป
                       </div>
                     )}
                     <div className="flex-1 min-w-0">
-                      <h4 className="font-bold text-sm text-steel-900 dark:text-slate-100 truncate" title={it.item_name}>
+                      <h4 className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate" title={it.item_name}>
                         {it.item_name}
                       </h4>
-                      <p className="text-sm text-steel-500 dark:text-slate-400 mt-0.5">
-                        ราคาเฉลี่ย: <span className="font-mono font-bold text-steel-800 dark:text-slate-200">{baht(it.avg_unit_cost)}</span> บ.
+                      <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                        ราคาเฉลี่ย: <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{baht(it.avg_unit_cost)}</span> บ.
                       </p>
                     </div>
                   </div>
 
-                  <div className="rounded-xl bg-steel-50 dark:bg-slate-800/80 p-2.5 flex items-center justify-between text-sm border border-steel-100 dark:border-slate-700">
-                    <span className="text-steel-600 dark:text-slate-300 font-semibold">คงเหลือในคลัง:</span>
-                    <span className="font-mono font-bold text-sm text-steel-900 dark:text-slate-100">
-                      {formatIntQty(it.qty_on_hand)} <span className="text-sm font-normal text-steel-500 dark:text-slate-400">{it.unit}</span>
+                  <div className="rounded-xl bg-slate-50 dark:bg-slate-800/80 p-2.5 flex items-center justify-between text-sm border border-slate-100 dark:border-slate-700">
+                    <span className="text-slate-600 dark:text-slate-300 font-semibold">คงเหลือในคลัง:</span>
+                    <span className="font-mono font-bold text-sm text-slate-900 dark:text-slate-100">
+                      {formatIntQty(it.qty_on_hand)} <span className="text-sm font-normal text-slate-500 dark:text-slate-400">{it.unit}</span>
                     </span>
                   </div>
 
-                  <div className="text-xs text-steel-400 dark:text-slate-500 flex items-center justify-between">
+                  <div className="text-xs text-slate-400 dark:text-slate-500 flex items-center justify-between">
                     <span>อัปเดตล่าสุด:</span>
                     <span className="font-mono">
                       {it.updated_at ? fmtDateTime(it.updated_at) : '-'}
@@ -1467,11 +1467,11 @@ export default function ItemsMaster() {
 
                 {/* CRUD Buttons */}
                 {canEdit && (
-                  <div className="pt-2 border-t border-steel-100 dark:border-slate-800 grid grid-cols-2 gap-2">
+                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => openEditModal(it)}
-                      className="rounded-lg bg-steel-100 dark:bg-slate-800 hover:bg-steel-200 dark:hover:bg-slate-700 text-steel-800 dark:text-slate-200 border border-steel-200 dark:border-slate-700 py-1.5 text-sm font-semibold transition flex items-center justify-center gap-1"
+                      className="rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 py-1.5 text-sm font-semibold transition flex items-center justify-center gap-1"
                     >
                       <Edit2 className="h-3 w-3" />
                       <span>แก้ไข</span>
@@ -1494,7 +1494,7 @@ export default function ItemsMaster() {
 
       {/* 4.1 แถบเปลี่ยนหน้า (Pagination < 1 2 3 4 5 6 >) */}
       {shownItems.length > 0 && (
-        <div className="rounded-2xl border border-steel-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-3 shadow-xs">
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-3 shadow-xs">
           <Pagination
             currentPage={currentPage}
             totalItems={shownItems.length}
@@ -1510,27 +1510,27 @@ export default function ItemsMaster() {
       )}
 
       {/* 5. จัดการหมวดหมู่วัสดุ (Category Management - Full CRUD) */}
-      <div id="category-management" className="rounded-2xl border border-steel-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xs space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-steel-100 dark:border-slate-800 pb-3">
+      <div id="category-management" className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xs space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
           <div className="flex items-center gap-2">
-            <Layers className="h-5 w-5 text-steel-700 dark:text-amber-400" />
+            <Layers className="h-5 w-5 text-slate-700 dark:text-amber-400" />
             <div>
-              <h3 className="font-bold text-sm text-steel-900 dark:text-slate-100">จัดการหมวดหมู่วัสดุ (Category Management)</h3>
-              <p className="text-xs text-steel-500 dark:text-slate-400">
+              <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">จัดการหมวดหมู่วัสดุ (Category Management)</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 เพิ่ม แก้ไข หรือลบหมวดหมู่สำหรับจัดกลุ่มพัสดุ พร้อมกำหนดคำนำหน้ารหัสอัตโนมัติ (Prefix)
               </p>
             </div>
           </div>
-          <span className="text-sm font-semibold text-steel-600 dark:text-slate-300 bg-steel-100 dark:bg-slate-800 px-2.5 py-0.5 rounded-md border border-steel-200 dark:border-slate-700">
+          <span className="text-sm font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">
             ทั้งหมด {cats.length} หมวดหมู่
           </span>
         </div>
 
         {/* ฟอร์มเพิ่มหมวดหมู่ใหม่ (Create) */}
         {canEdit && (
-          <form onSubmit={addCategory} className="rounded-xl bg-steel-50/80 dark:bg-slate-800/60 p-4 border border-steel-200 dark:border-slate-700 flex flex-wrap items-center gap-2.5">
+          <form onSubmit={addCategory} className="rounded-xl bg-slate-50/80 dark:bg-slate-800/60 p-4 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center gap-2.5">
             <div className="flex-1 min-w-[200px]">
-              <label className="block text-xs font-bold text-steel-700 mb-1">
+              <label className="block text-xs font-bold text-slate-700 mb-1 dark:text-slate-300">
                 ชื่อหมวดหมู่ใหม่ *
               </label>
               <input
@@ -1544,12 +1544,12 @@ export default function ItemsMaster() {
                     setNewCatPrefix(getCategoryPrefix(e.target.value))
                   }
                 }}
-                className="input text-sm w-full font-medium bg-white"
+                className="input text-sm w-full font-medium bg-white dark:bg-slate-900"
               />
             </div>
 
             <div className="w-36">
-              <label className="block text-xs font-bold text-steel-700 mb-1">
+              <label className="block text-xs font-bold text-slate-700 mb-1 dark:text-slate-300">
                 รหัสคำนำหน้า (Prefix) *
               </label>
               <input
@@ -1558,7 +1558,7 @@ export default function ItemsMaster() {
                 placeholder="เช่น SOL, CAB"
                 value={newCatPrefix}
                 onChange={(e) => setNewCatPrefix(e.target.value.toUpperCase())}
-                className="input text-sm w-full font-mono font-bold uppercase bg-white"
+                className="input text-sm w-full font-mono font-bold uppercase bg-white dark:bg-slate-900"
               />
             </div>
 
@@ -1582,20 +1582,20 @@ export default function ItemsMaster() {
             return (
               <div
                 key={c.id}
-                className="rounded-xl border border-steel-200 bg-white p-3.5 flex items-center justify-between text-sm hover:border-steel-300 hover:shadow-xs transition"
+                className="rounded-xl border border-slate-200 bg-white p-3.5 flex items-center justify-between text-sm hover:border-slate-300 hover:shadow-xs transition dark:bg-slate-900 dark:border-slate-700"
               >
                 <div className="flex-1 min-w-0 pr-2">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-bold text-steel-900 truncate">{c.name}</span>
-                    <span className="font-mono text-xs font-semibold text-steel-600">
+                    <span className="font-bold text-slate-900 truncate dark:text-slate-100">{c.name}</span>
+                    <span className="font-mono text-xs font-semibold text-slate-600 dark:text-slate-400">
                       {c.code_prefix || '-'}
                     </span>
                   </div>
-                  <div className="text-xs text-steel-500 mt-1 flex items-center gap-2 font-mono">
-                    <span className={count > 0 ? 'text-steel-700 font-semibold' : 'text-steel-400'}>
+                  <div className="text-xs text-slate-500 mt-1 flex items-center gap-2 font-mono dark:text-slate-400">
+                    <span className={count > 0 ? 'text-slate-700 font-semibold' : 'text-slate-400'}>
                       {count} รายการ
                     </span>
-                    {c.sort_order ? <span className="text-steel-400">· ลำดับ {c.sort_order}</span> : null}
+                    {c.sort_order ? <span className="text-slate-400 dark:text-slate-500">· ลำดับ {c.sort_order}</span> : null}
                   </div>
                 </div>
 
@@ -1604,7 +1604,7 @@ export default function ItemsMaster() {
                     <button
                       type="button"
                       onClick={() => startEditCategory(c)}
-                      className="p-1.5 rounded-lg text-steel-600 hover:text-steel-900 hover:bg-steel-100 transition border border-steel-200"
+                      className="p-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition border border-slate-200 dark:text-slate-400 dark:border-slate-700"
                       title="แก้ไขหมวดหมู่"
                     >
                       <Edit2 className="h-3.5 w-3.5" />
@@ -1614,7 +1614,7 @@ export default function ItemsMaster() {
                       onClick={() => handleDeleteCategory(c)}
                       className={`p-1.5 rounded-lg transition border ${
                         count > 0
-                          ? 'text-steel-300 border-steel-100 cursor-not-allowed'
+                          ? 'text-slate-300 border-slate-100 cursor-not-allowed dark:border-slate-700'
                           : 'text-rose-600 hover:text-rose-800 hover:bg-rose-50 border-rose-200 cursor-pointer'
                       }`}
                       title={count > 0 ? `ไม่สามารถลบได้เนื่องจากมีวัสดุใช้งานอยู่ ${count} รายการ` : 'ลบหมวดหมู่'}
@@ -1632,7 +1632,7 @@ export default function ItemsMaster() {
       {/* Modal แก้ไขหมวดหมู่ (Edit Category Modal) */}
       {editingCatId && (
         <Modal onClose={cancelEditCategory} size="sm" className="relative overflow-hidden">
-            <div className="flex items-center justify-between border-b border-steel-200 dark:border-slate-800 p-4 bg-gradient-to-r from-slate-900 to-steel-900 text-white">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 p-4 bg-gradient-to-r from-slate-900 to-slate-900 text-white">
               <div className="flex items-center gap-2">
                 <Edit2 className="h-4 w-4 text-hivis" />
                 <span className="text-sm font-bold text-white">แก้ไขหมวดหมู่วัสดุ</span>
@@ -1640,7 +1640,7 @@ export default function ItemsMaster() {
               <button
                 type="button"
                 onClick={cancelEditCategory}
-                className="rounded-full p-1 text-steel-400 hover:text-white transition"
+                className="rounded-full p-1 text-slate-400 hover:text-white transition dark:text-slate-500"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1648,13 +1648,13 @@ export default function ItemsMaster() {
 
             <form onSubmit={handleUpdateCategory} className="p-6 space-y-4 text-sm sm:text-sm">
               <div>
-                <label className="block text-sm font-bold text-steel-700 dark:text-slate-300 mb-1">
+                <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
                   ชื่อหมวดหมู่ *
                 </label>
                 <input
                   type="text"
                   required
-                  className="input w-full font-semibold text-steel-900 dark:text-slate-100"
+                  className="input w-full font-semibold text-slate-900 dark:text-slate-100"
                   value={editingCatForm.name}
                   onChange={(e) => setEditingCatForm({ ...editingCatForm, name: e.target.value })}
                 />
@@ -1662,37 +1662,37 @@ export default function ItemsMaster() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-sm font-bold text-steel-700 dark:text-slate-300 mb-1">
+                  <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
                     รหัสคำนำหน้า (Prefix) *
                   </label>
                   <input
                     type="text"
                     required
-                    className="input w-full font-mono font-bold uppercase text-steel-900 dark:text-slate-100"
+                    className="input w-full font-mono font-bold uppercase text-slate-900 dark:text-slate-100"
                     value={editingCatForm.code_prefix}
                     onChange={(e) => setEditingCatForm({ ...editingCatForm, code_prefix: e.target.value.toUpperCase() })}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-bold text-steel-700 dark:text-slate-300 mb-1">
+                  <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
                     ลำดับการแสดงผล
                   </label>
                   <input
                     type="number"
                     min="0"
-                    className="input w-full font-mono text-steel-900 dark:text-slate-100"
+                    className="input w-full font-mono text-slate-900 dark:text-slate-100"
                     value={editingCatForm.sort_order}
                     onChange={(e) => setEditingCatForm({ ...editingCatForm, sort_order: Number(e.target.value) })}
                   />
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-steel-100 dark:border-slate-800">
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={cancelEditCategory}
-                  className="rounded-lg border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-sm font-semibold text-steel-700 dark:text-slate-300 hover:bg-steel-50 dark:hover:bg-slate-700 transition"
+                  className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
                 >
                   ยกเลิก
                 </button>
@@ -1714,7 +1714,7 @@ export default function ItemsMaster() {
       {editingItem && (
         <Modal onClose={() => setEditingItem(null)} size="sm" className="relative overflow-hidden">
             {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-steel-200 dark:border-slate-800 p-4 bg-gradient-to-r from-slate-900 to-steel-900 text-white">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 p-4 bg-gradient-to-r from-slate-900 to-slate-900 text-white">
               <div className="flex items-center gap-2">
                 <Edit2 className="h-4 w-4 text-hivis" />
                 <span className="text-sm font-bold text-white">
@@ -1724,7 +1724,7 @@ export default function ItemsMaster() {
               <button
                 type="button"
                 onClick={() => setEditingItem(null)}
-                className="rounded-full p-1 text-steel-400 hover:text-white transition"
+                className="rounded-full p-1 text-slate-400 hover:text-white transition dark:text-slate-500"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1733,13 +1733,13 @@ export default function ItemsMaster() {
             {/* Modal Body Form */}
             <form onSubmit={handleSaveEditItem} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto text-sm sm:text-sm">
               <div>
-                <label className="block text-sm font-bold text-steel-700 dark:text-slate-300 mb-1">
+                <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
                   ชื่อวัสดุ / อุปกรณ์ *
                 </label>
                 <input
                   type="text"
                   required
-                  className="input w-full font-semibold text-steel-900 dark:text-slate-100"
+                  className="input w-full font-semibold text-slate-900 dark:text-slate-100"
                   value={editForm.item_name}
                   onChange={(e) => setEditForm({ ...editForm, item_name: e.target.value })}
                 />
@@ -1747,7 +1747,7 @@ export default function ItemsMaster() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-sm font-bold text-steel-700 dark:text-slate-300 mb-1">
+                  <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
                     หมวดหมู่ (พิมพ์ค้นหาได้)
                   </label>
                   <SearchableSelect
@@ -1760,7 +1760,7 @@ export default function ItemsMaster() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-bold text-steel-700 dark:text-slate-300 mb-1">
+                  <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
                     หน่วยนับ
                   </label>
                   <input
@@ -1774,35 +1774,35 @@ export default function ItemsMaster() {
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-sm font-bold text-steel-700 dark:text-slate-300 mb-1">
+                  <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
                     จำนวนคงเหลือ *
                   </label>
                   <input
                     type="number"
                     min="0"
                     step="1"
-                    className="input w-full font-mono font-bold text-steel-900 dark:text-slate-100"
+                    className="input w-full font-mono font-bold text-slate-900 dark:text-slate-100"
                     value={editForm.qty_on_hand}
                     onChange={(e) => setEditForm({ ...editForm, qty_on_hand: e.target.value === '' ? '' : String(parseInt(e.target.value, 10) || 0) })}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-bold text-steel-700 dark:text-slate-300 mb-1">
+                  <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
                     จุดเตือนสั่งซื้อ
                   </label>
                   <input
                     type="number"
                     min="0"
                     step="1"
-                    className="input w-full font-mono text-steel-900 dark:text-slate-100"
+                    className="input w-full font-mono text-slate-900 dark:text-slate-100"
                     value={editForm.reorder_point}
                     onChange={(e) => setEditForm({ ...editForm, reorder_point: e.target.value === '' ? '' : String(parseInt(e.target.value, 10) || 0) })}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-bold text-steel-700 dark:text-slate-300 mb-1">
+                  <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
                     ราคาเฉลี่ย / ต้นทุน (บาท) *
                   </label>
                   <input
@@ -1811,7 +1811,7 @@ export default function ItemsMaster() {
                     step="0.01"
                     required
                     placeholder="ระบุราคาต้นทุน เช่น 150.00"
-                    className="input w-full font-mono text-steel-900 bg-amber-50/20 border-amber-300 focus:bg-white"
+                    className="input w-full font-mono text-slate-900 bg-amber-50/20 border-amber-300 focus:bg-white dark:text-slate-100"
                     value={editForm.avg_unit_cost}
                     onChange={(e) => setEditForm({ ...editForm, avg_unit_cost: e.target.value })}
                   />
@@ -1819,23 +1819,23 @@ export default function ItemsMaster() {
               </div>
 
               {/* เปลี่ยนรูปภาพ */}
-              <div className="pt-2 border-t border-steel-100 space-y-2">
-                <label className="block text-sm font-bold text-steel-700">รูปภาพพัสดุ</label>
+              <div className="pt-2 border-t border-slate-100 space-y-2 dark:border-slate-700">
+                <label className="block text-sm font-bold text-slate-700 dark:text-slate-300">รูปภาพพัสดุ</label>
                 <div className="flex items-center gap-3">
                   {editImagePreview ? (
                     <img
                       src={editImagePreview}
                       alt="Edit Preview"
-                      className="h-12 w-12 rounded-xl border border-steel-200 object-cover"
+                      className="h-12 w-12 rounded-xl border border-slate-200 object-cover dark:border-slate-700"
                     />
                   ) : editForm.image_url ? (
                     <R2Image
                       fileKey={editForm.image_url}
                       alt="Current"
-                      className="h-12 w-12 rounded-xl border border-steel-200 object-cover"
+                      className="h-12 w-12 rounded-xl border border-slate-200 object-cover dark:border-slate-700"
                     />
                   ) : (
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-dashed border-steel-200 bg-steel-50 text-steel-400 font-mono text-sm">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-slate-400 font-mono text-sm dark:text-slate-500 dark:bg-slate-800/60 dark:border-slate-700">
                       ไร้รูป
                     </div>
                   )}
@@ -1856,7 +1856,7 @@ export default function ItemsMaster() {
                   <button
                     type="button"
                     onClick={() => editFileInputRef.current?.click()}
-                    className="rounded-lg border border-steel-300 bg-white hover:bg-steel-50 px-3 py-1.5 text-sm font-semibold text-steel-700 transition"
+                    className="rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3 py-1.5 text-sm font-semibold text-slate-700 transition dark:text-slate-300 dark:bg-slate-900 dark:border-slate-700"
                   >
                     อัปโหลดรูปใหม่
                   </button>
@@ -1864,11 +1864,11 @@ export default function ItemsMaster() {
               </div>
 
               {/* Action Buttons */}
-              <div className="pt-4 border-t border-steel-100 dark:border-slate-800 flex items-center justify-end gap-2.5">
+              <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setEditingItem(null)}
-                  className="rounded-lg border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-steel-50 dark:hover:bg-slate-700 px-4 py-2 text-sm font-semibold text-steel-700 dark:text-slate-300 transition"
+                  className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 transition"
                 >
                   ยกเลิก
                 </button>
@@ -1887,7 +1887,7 @@ export default function ItemsMaster() {
       {/* 7. Modal เพิ่มหมวดหมู่ใหม่อย่างรวดเร็ว (Quick Add Category Modal - ไม่ต้องเลื่อนจอ) */}
       {showAddCatModal && (
         <Modal size="sm" className="relative overflow-hidden">
-            <div className="flex items-center justify-between border-b border-steel-200 dark:border-slate-800 p-4 bg-gradient-to-r from-slate-900 to-steel-900 text-white">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 p-4 bg-gradient-to-r from-slate-900 to-slate-900 text-white">
               <div className="flex items-center gap-2">
                 <Plus className="h-4 w-4 text-hivis" />
                 <span className="text-sm font-bold text-white">เพิ่มหมวดหมู่วัสดุใหม่</span>
@@ -1899,7 +1899,7 @@ export default function ItemsMaster() {
                   setQuickCatName('')
                   setQuickCatPrefix('')
                 }}
-                className="rounded-full p-1 text-steel-400 hover:text-white transition"
+                className="rounded-full p-1 text-slate-400 hover:text-white transition dark:text-slate-500"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1914,7 +1914,7 @@ export default function ItemsMaster() {
               </div>
 
               <div>
-                <label className="block text-sm font-bold text-steel-700 dark:text-slate-300 mb-1">
+                <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
                   ชื่อหมวดหมู่ใหม่ *
                 </label>
                 <input
@@ -1922,7 +1922,7 @@ export default function ItemsMaster() {
                   required
                   autoFocus
                   placeholder="เช่น อุปกรณ์งานเชื่อม, น็อตและสกรู..."
-                  className="input w-full font-semibold text-steel-900 dark:text-slate-100"
+                  className="input w-full font-semibold text-slate-900 dark:text-slate-100"
                   value={quickCatName}
                   onChange={(e) => {
                     setQuickCatName(e.target.value)
@@ -1934,23 +1934,23 @@ export default function ItemsMaster() {
               </div>
 
               <div>
-                <label className="block text-sm font-bold text-steel-700 dark:text-slate-300 mb-1">
+                <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
                   รหัสคำนำหน้า (Prefix ภาษาอังกฤษ) *
                 </label>
                 <input
                   type="text"
                   required
                   placeholder="เช่น WLD, SCR, TOL"
-                  className="input w-full font-mono font-bold uppercase text-steel-900 dark:text-slate-100"
+                  className="input w-full font-mono font-bold uppercase text-slate-900 dark:text-slate-100"
                   value={quickCatPrefix}
                   onChange={(e) => setQuickCatPrefix(e.target.value.toUpperCase())}
                 />
-                <span className="text-xs text-steel-400 dark:text-slate-400 mt-1 block">
+                <span className="text-xs text-slate-400 dark:text-slate-400 mt-1 block">
                   จะใช้เป็นตัวขึ้นต้นรหัสพัสดุอัตโนมัติ (เช่น {quickCatPrefix || 'XXX'}00001)
                 </span>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-steel-100 dark:border-slate-800">
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => {
@@ -1958,7 +1958,7 @@ export default function ItemsMaster() {
                     setQuickCatName('')
                     setQuickCatPrefix('')
                   }}
-                  className="rounded-lg border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-sm font-semibold text-steel-700 dark:text-slate-300 hover:bg-steel-50 dark:hover:bg-slate-700 transition"
+                  className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
                 >
                   ยกเลิก
                 </button>

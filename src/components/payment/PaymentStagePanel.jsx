@@ -48,7 +48,7 @@ export default function PaymentStagePanel({
           className={`p-2 rounded-lg text-center transition border cursor-pointer ${
             paymentStage === 'deposit'
               ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-sm font-semibold'
-              : 'bg-white text-steel-700 border-amber-200 hover:bg-amber-100/50'
+              : 'bg-white text-slate-700 border-amber-200 hover:bg-amber-100/50 dark:text-slate-300 dark:bg-slate-900'
           }`}
         >
           <div className="text-xs font-bold">1. จ่ายมัดจำ (Deposit)</div>
@@ -68,7 +68,7 @@ export default function PaymentStagePanel({
           className={`p-2 rounded-lg text-center transition border cursor-pointer ${
             paymentStage === 'installment'
               ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-sm font-semibold'
-              : 'bg-white text-steel-700 border-amber-200 hover:bg-amber-100/50'
+              : 'bg-white text-slate-700 border-amber-200 hover:bg-amber-100/50 dark:text-slate-300 dark:bg-slate-900'
           }`}
         >
           <div className="text-xs font-bold">2. แบ่งจ่ายตามงวด</div>
@@ -83,7 +83,7 @@ export default function PaymentStagePanel({
           className={`p-2 rounded-lg text-center transition border cursor-pointer ${
             paymentStage === 'full' || paymentStage === 'remaining'
               ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-sm font-semibold'
-              : 'bg-white text-steel-700 border-amber-200 hover:bg-amber-100/50'
+              : 'bg-white text-slate-700 border-amber-200 hover:bg-amber-100/50 dark:text-slate-300 dark:bg-slate-900'
           }`}
         >
           <div className="text-xs font-bold">
@@ -101,7 +101,7 @@ export default function PaymentStagePanel({
               <Percent className="h-4 w-4 text-amber-800" />
               <span>คำนวณยอดเงินมัดจำ (Deposit Calculator)</span>
             </div>
-            <div className="flex items-center bg-white rounded-lg p-0.5 border border-amber-300 text-xs">
+            <div className="flex items-center bg-white rounded-lg p-0.5 border border-amber-300 text-xs dark:bg-slate-900">
               <button
                 type="button"
                 onClick={() => setDepositInputMode('percent')}
@@ -139,7 +139,7 @@ export default function PaymentStagePanel({
                     step="1"
                     value={depositPercent}
                     onChange={(e) => onDepositPercentChange(e.target.value)}
-                    className="w-full p-2 border border-amber-300 rounded-lg bg-white text-sm font-mono font-bold text-amber-950 pr-8"
+                    className="w-full p-2 border border-amber-300 rounded-lg bg-white text-sm font-mono font-bold text-amber-950 pr-8 dark:bg-slate-900"
                   />
                   <span className="absolute right-3 top-2 text-sm font-bold text-amber-600">%</span>
                 </div>
@@ -156,7 +156,7 @@ export default function PaymentStagePanel({
                       className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
                         Number(depositPercent) === p
                           ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-2xs'
-                          : 'bg-white text-amber-900 border-amber-200 hover:bg-amber-100'
+                          : 'bg-white text-amber-900 border-amber-200 hover:bg-amber-100 dark:bg-slate-900'
                       }`}
                     >
                       {p}% ({baht(quickVal)} บ.)
@@ -175,22 +175,22 @@ export default function PaymentStagePanel({
                 max={outstanding}
                 value={payAmount}
                 onChange={(e) => onDepositBahtChange(e.target.value)}
-                className="w-full p-2 border border-amber-300 rounded-lg bg-white text-sm font-mono font-bold text-amber-950"
+                className="w-full p-2 border border-amber-300 rounded-lg bg-white text-sm font-mono font-bold text-amber-950 dark:bg-slate-900"
               />
             </div>
           )}
 
           {/* สรุปยอดมัดจำ vs คงเหลือ */}
           <div className="grid grid-cols-2 gap-2 text-sm pt-2 border-t border-amber-200">
-            <div className="p-2 rounded-lg bg-white border border-amber-200">
-              <span className="text-xs text-slate-500 block">ยอดมัดจำที่ต้องชำระงวดนี้:</span>
+            <div className="p-2 rounded-lg bg-white border border-amber-200 dark:bg-slate-900">
+              <span className="text-xs text-slate-500 block dark:text-slate-400">ยอดมัดจำที่ต้องชำระงวดนี้:</span>
               <span className="text-sm font-mono font-black text-amber-900">{baht(numericPay)} บาท</span>
               <span className="text-xs text-amber-700 block mt-0.5">({depositPercent}% ของยอดรวม {baht(totalAmount)} บ.)</span>
             </div>
-            <div className="p-2 rounded-lg bg-white border border-amber-200">
-              <span className="text-xs text-slate-500 block">ยอดคงเหลือชำระงวดถัดไป:</span>
-              <span className="text-sm font-mono font-black text-slate-800">{baht(remainingAfter)} บาท</span>
-              <span className="text-xs text-slate-500 block mt-0.5">({Math.max(0, 100 - Number(depositPercent))}% รอชำระเมื่องานเสร็จ/รับของ)</span>
+            <div className="p-2 rounded-lg bg-white border border-amber-200 dark:bg-slate-900">
+              <span className="text-xs text-slate-500 block dark:text-slate-400">ยอดคงเหลือชำระงวดถัดไป:</span>
+              <span className="text-sm font-mono font-black text-slate-800 dark:text-slate-200">{baht(remainingAfter)} บาท</span>
+              <span className="text-xs text-slate-500 block mt-0.5 dark:text-slate-400">({Math.max(0, 100 - Number(depositPercent))}% รอชำระเมื่องานเสร็จ/รับของ)</span>
             </div>
           </div>
           <div className="text-xs text-amber-900 bg-amber-200/50 p-2 rounded-lg flex items-center gap-1.5">
@@ -213,12 +213,12 @@ export default function PaymentStagePanel({
             </span>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <div className="p-2 rounded-lg bg-white border border-sky-200">
-              <span className="text-xs text-slate-500 block">ยอดที่ต้องการชำระงวดนี้:</span>
+            <div className="p-2 rounded-lg bg-white border border-sky-200 dark:bg-slate-900">
+              <span className="text-xs text-slate-500 block dark:text-slate-400">ยอดที่ต้องการชำระงวดนี้:</span>
               <span className="text-sm font-mono font-black text-sky-950">{baht(numericPay)} บาท</span>
             </div>
-            <div className="p-2 rounded-lg bg-white border border-sky-200">
-              <span className="text-xs text-slate-500 block">ยอดคงเหลือหลังการชำระ:</span>
+            <div className="p-2 rounded-lg bg-white border border-sky-200 dark:bg-slate-900">
+              <span className="text-xs text-slate-500 block dark:text-slate-400">ยอดคงเหลือหลังการชำระ:</span>
               <span className={`text-sm font-mono font-black ${remainingAfter <= 0.05 ? 'text-emerald-700' : 'text-amber-800'}`}>
                 {baht(remainingAfter)} บาท
               </span>

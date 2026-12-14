@@ -452,8 +452,8 @@ export default function IssueList() {
   if (loading) {
     return (
       <div className="flex h-56 flex-col items-center justify-center space-y-3 font-sans">
-        <div className="h-9 w-9 animate-spin rounded-full border-4 border-steel-900 border-t-hivis dark:border-slate-800 dark:border-t-amber-400" />
-        <span className="text-sm font-semibold text-steel-500 dark:text-slate-400">
+        <div className="h-9 w-9 animate-spin rounded-full border-4 border-slate-900 border-t-hivis dark:border-slate-800 dark:border-t-amber-400" />
+        <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">
           กำลังโหลดประวัติการเบิก-คืนพัสดุ...
         </span>
       </div>
@@ -505,9 +505,9 @@ export default function IssueList() {
       </div>
 
       {/* 2. Sub-Tabs & Filter Card (จัดเลย์เอาต์มาตรฐานเหมือนทั้งโมดูล) */}
-      <div className="rounded-2xl border border-steel-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-4">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-4">
         {/* แถวบน: หมวดหมู่แท็บแยกกรอบสีอิสระ (ซ้าย) + ค้นหาด่วน & เรียงลำดับมาตรฐาน & สลับมุมมอง (ขวา) */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-steel-100 dark:border-slate-800 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
           <div className="flex flex-wrap items-center gap-2">
             {/* แท็บ 1: ทั้งหมด (Slate) */}
             <button
@@ -543,7 +543,7 @@ export default function IssueList() {
                   <Clock className="h-3.5 w-3.5" />
                   <span>รออนุมัติเบิก</span>
                   <span className={`rounded-full px-1.5 py-0.5 text-xs font-bold ${
-                    activeTab === 'pending' ? 'bg-white/20 text-white' : 'bg-white dark:bg-slate-900 text-sky-900 dark:text-sky-300 border border-sky-300 dark:border-sky-700'
+                    activeTab === 'pending' ? 'bg-white/20 text-white dark:bg-slate-900' : 'bg-white dark:bg-slate-900 text-sky-900 dark:text-sky-300 border border-sky-300 dark:border-sky-700'
                   }`}>
                     {pendingCount}
                   </span>
@@ -583,7 +583,7 @@ export default function IssueList() {
               <RotateCcw className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
               <span>ประวัติการคืน</span>
               <span className={`rounded-full px-1.5 py-0.5 text-xs font-bold ${
-                activeTab === 'return' ? 'bg-white/20 text-white' : 'bg-white dark:bg-slate-900 text-emerald-900 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700'
+                activeTab === 'return' ? 'bg-white/20 text-white dark:bg-slate-900' : 'bg-white dark:bg-slate-900 text-emerald-900 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700'
               }`}>
                 {adjustments.filter((a) => Number(a.qty_after) > Number(a.qty_before) || (a.reason && a.reason.includes('คืนของ'))).length}
               </span>
@@ -602,7 +602,7 @@ export default function IssueList() {
               <TrendingDown className="h-3.5 w-3.5 text-rose-700 dark:text-rose-400" />
               <span>ตัดชำรุด/ปรับยอด</span>
               <span className={`rounded-full px-1.5 py-0.5 text-xs font-bold ${
-                activeTab === 'adjust' ? 'bg-white/20 text-white' : 'bg-white dark:bg-slate-900 text-rose-900 dark:text-rose-300 border border-rose-300 dark:border-rose-700'
+                activeTab === 'adjust' ? 'bg-white/20 text-white dark:bg-slate-900' : 'bg-white dark:bg-slate-900 text-rose-900 dark:text-rose-300 border border-rose-300 dark:border-rose-700'
               }`}>
                 {adjustments.filter((a) => !(Number(a.qty_after) > Number(a.qty_before) || (a.reason && a.reason.includes('คืนของ')))).length}
               </span>
@@ -612,19 +612,19 @@ export default function IssueList() {
           {/* ช่องค้นหาด่วน + เรียงลำดับมาตรฐาน + ปุ่มสลับมุมมอง */}
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-steel-400 dark:text-slate-500" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
               <input
                 type="text"
                 placeholder="ค้นหารหัส, ชื่อพัสดุ, เลขที่..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-48 sm:w-60 h-9 rounded-xl border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 pl-8 pr-7 text-sm font-semibold text-steel-900 dark:text-slate-100 placeholder:text-steel-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-amber-500"
+                className="w-48 sm:w-60 h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 pl-8 pr-7 text-sm font-semibold text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-amber-500"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-steel-400 hover:text-steel-600 dark:hover:text-slate-200"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 dark:text-slate-500"
                 >
                   
                 </button>
@@ -638,14 +638,14 @@ export default function IssueList() {
             />
 
             {/* View Mode Toggle: ตาราง vs การ์ด */}
-            <div className="flex items-center rounded-xl border border-steel-200 dark:border-slate-700 bg-steel-100/80 dark:bg-slate-800 p-0.5">
+            <div className="flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800 p-0.5">
               <button
                 type="button"
                 onClick={() => setViewMode('table')}
                 className={`px-2.5 py-1 text-sm font-semibold rounded-lg transition flex items-center gap-1 cursor-pointer ${
                   viewMode === 'table'
-                    ? 'bg-white dark:bg-slate-900 text-steel-900 dark:text-amber-400 shadow-2xs'
-                    : 'text-steel-600 dark:text-slate-400 hover:text-steel-900 dark:hover:text-slate-200'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-amber-400 shadow-2xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
                 title="มุมมองตาราง"
               >
@@ -657,8 +657,8 @@ export default function IssueList() {
                 onClick={() => setViewMode('cards')}
                 className={`px-2.5 py-1 text-sm font-semibold rounded-lg transition flex items-center gap-1 cursor-pointer ${
                   viewMode === 'cards'
-                    ? 'bg-white dark:bg-slate-900 text-steel-900 dark:text-amber-400 shadow-2xs'
-                    : 'text-steel-600 dark:text-slate-400 hover:text-steel-900 dark:hover:text-slate-200'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-amber-400 shadow-2xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
                 title="มุมมองการ์ด"
               >
@@ -688,7 +688,7 @@ export default function IssueList() {
 
               {/* ช่วงเวลา presets */}
               <div className="flex flex-wrap items-center gap-1">
-                <span className="font-bold text-steel-600 dark:text-slate-300 mr-1 flex items-center gap-1">
+                <span className="font-bold text-slate-600 dark:text-slate-300 mr-1 flex items-center gap-1">
                   <Calendar className="h-3.5 w-3.5" /> ช่วงเวลา:
                 </span>
                 {[
@@ -712,7 +712,7 @@ export default function IssueList() {
                       className={`px-2.5 py-1 rounded-lg text-sm font-semibold transition cursor-pointer border ${
                         active
                           ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-2xs font-semibold'
-                          : 'border-steel-200 dark:border-slate-700 bg-steel-50 dark:bg-slate-800 text-steel-700 dark:text-slate-300 hover:bg-steel-100 dark:hover:bg-slate-700'
+                          : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
                       }`}
                     >
                       {p.label}
@@ -724,7 +724,7 @@ export default function IssueList() {
 
             {/* Custom Date Inputs */}
             <div className="flex items-center gap-1.5">
-              <span className="text-steel-500 dark:text-slate-400 text-sm">ตั้งแต่:</span>
+              <span className="text-slate-500 dark:text-slate-400 text-sm">ตั้งแต่:</span>
               <input
                 type="date"
                 value={startDate}
@@ -732,9 +732,9 @@ export default function IssueList() {
                   setStartDate(e.target.value)
                   setPeriodPreset('custom')
                 }}
-                className="rounded-lg border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-sm text-steel-800 dark:text-slate-100 focus:outline-none focus:border-amber-500"
+                className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:border-amber-500"
               />
-              <span className="text-steel-400 text-sm">ถึง:</span>
+              <span className="text-slate-400 text-sm dark:text-slate-500">ถึง:</span>
               <input
                 type="date"
                 value={endDate}
@@ -742,7 +742,7 @@ export default function IssueList() {
                   setEndDate(e.target.value)
                   setPeriodPreset('custom')
                 }}
-                className="rounded-lg border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-sm text-steel-800 dark:text-slate-100 focus:outline-none focus:border-amber-500"
+                className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:border-amber-500"
               />
             </div>
           </div>
@@ -750,12 +750,12 @@ export default function IssueList() {
       </div>
 
       {/* 3. Results Section (สรุปผลและสลับมุมมอง) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 text-sm px-1 text-steel-600 dark:text-slate-400">
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm px-1 text-slate-600 dark:text-slate-400">
         <div className="flex flex-wrap items-center gap-3">
           <span>
             มูลค่าเบิกรวม (ที่แสดง): <b className="font-mono text-amber-900 dark:text-amber-400 font-bold">{baht(metrics.issueTotal)} บาท</b>
           </span>
-          <span className="text-steel-300 dark:text-slate-600">·</span>
+          <span className="text-slate-300 dark:text-slate-600">·</span>
           <span>
             มูลค่าคืนรวม (ที่แสดง): <b className="font-mono text-emerald-900 dark:text-emerald-400 font-bold">{baht(metrics.returnTotal)} บาท</b>
           </span>
@@ -786,19 +786,19 @@ export default function IssueList() {
 
       {/* 4. การแสดงผลข้อมูล: โหมดตาราง (Table View) และ โหมดการ์ด (Cards View) */}
       {filteredRecords.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-steel-300 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center space-y-3">
-          <Boxes className="mx-auto h-12 w-12 text-steel-300 dark:text-slate-600" />
-          <h3 className="text-base font-bold text-steel-700 dark:text-slate-200">
+        <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center space-y-3">
+          <Boxes className="mx-auto h-12 w-12 text-slate-300 dark:text-slate-600" />
+          <h3 className="text-base font-bold text-slate-700 dark:text-slate-200">
             ไม่พบรายการตามเงื่อนไขที่ค้นหา
           </h3>
-          <p className="text-sm text-steel-400 dark:text-slate-400">
+          <p className="text-sm text-slate-400 dark:text-slate-400">
             ลองปรับเปลี่ยนคำค้นหา หรือเลือกตัวกรองช่วงเวลา/โครงการใหม่
           </p>
         </div>
       ) : viewMode === 'table' ? (
         /* โหมดตารางมาตรฐานระดับสากล เหมือน ReceiptsList และ ItemsMaster */
-        <div className="overflow-x-auto rounded-2xl border border-steel-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-          <table className="w-full text-sm divide-y divide-steel-200 dark:divide-slate-800">
+        <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+          <table className="w-full text-sm divide-y divide-slate-200 dark:divide-slate-800">
             <thead className="erp-thead">
               <tr>
                 <th className="py-3 pl-3 pr-1 w-9 text-center"></th>
@@ -811,7 +811,7 @@ export default function IssueList() {
                 <th className="py-3 px-2 text-center w-12 whitespace-nowrap">ดูข้อมูล</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-steel-100 dark:divide-slate-800">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {paginatedRows.map((r) => {
                 const { date, time } = formatDateTimeParts(r.createdAt)
                 const isIssue = r.kind === 'issue'
@@ -828,7 +828,7 @@ export default function IssueList() {
                         if (e.target.closest('button, a, input, select')) return
                         setSelectedRecord(r)
                       }}
-                      className={`cursor-pointer hover:bg-steel-50/80 dark:hover:bg-slate-800/60 transition text-sm [&>td]:align-middle ${isExpanded ? 'bg-steel-50/50 dark:bg-slate-800/40' : ''}`}
+                      className={`cursor-pointer hover:bg-slate-50/80 dark:hover:bg-slate-800/60 transition text-sm [&>td]:align-middle ${isExpanded ? 'bg-slate-50/50 dark:bg-slate-800/40' : ''}`}
                     >
                       {/* 0. ปุ่ม Expand Dropdown Detail */}
                       <td className="py-3 pl-3 pr-1 text-center">
@@ -838,7 +838,7 @@ export default function IssueList() {
                           className={`rounded-lg p-1.5 transition cursor-pointer ${
                             isExpanded
                               ? 'bg-amber-100 text-amber-900 dark:bg-amber-950/80 dark:text-amber-300'
-                              : 'text-steel-400 hover:bg-steel-100 dark:hover:bg-slate-800 hover:text-steel-700 dark:hover:text-slate-200'
+                              : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 dark:text-slate-500'
                           }`}
                           title={isExpanded ? 'ย่อรายละเอียด' : 'ดูรายละเอียดพัสดุในแถวนี้ (Dropdown Detail)'}
                         >
@@ -858,7 +858,7 @@ export default function IssueList() {
                             <FileText className="h-3 w-3 text-sky-500" />
                             <span>{r.code}</span>
                           </button>
-                          <span className="text-xs text-steel-500 dark:text-slate-400 font-mono mt-0.5">
+                          <span className="text-xs text-slate-500 dark:text-slate-400 font-mono mt-0.5">
                             {date} {time ? `· ${time}` : ''}
                           </span>
                         </div>
@@ -918,7 +918,7 @@ export default function IssueList() {
                                 [{r.projectCode}]
                               </span>
                             )}
-                            <span className="text-steel-800 dark:text-slate-200 font-medium line-clamp-1" title={r.projectName}>
+                            <span className="text-slate-800 dark:text-slate-200 font-medium line-clamp-1" title={r.projectName}>
                               {r.projectName}
                             </span>
                           </div>
@@ -933,14 +933,14 @@ export default function IssueList() {
                             <span>ออฟฟิศส่วนกลาง</span>
                           </span>
                         ) : (
-                          <span className="text-steel-400 dark:text-slate-500 text-sm whitespace-nowrap">ของกลางบริษัท</span>
+                          <span className="text-slate-400 dark:text-slate-500 text-sm whitespace-nowrap">ของกลางบริษัท</span>
                         )}
                       </td>
 
                       {/* 4. รายการพัสดุ */}
                       <td className="py-3 px-3">
                         {r.items.length <= 1 ? (
-                          <div className="font-semibold text-steel-900 dark:text-slate-100 min-h-[24px] flex items-center gap-1.5">
+                          <div className="font-semibold text-slate-900 dark:text-slate-100 min-h-[24px] flex items-center gap-1.5">
                             {r.items[0]?.name ? (
                               <>
                                 <Package className="h-3.5 w-3.5 text-amber-600/80 shrink-0" />
@@ -951,7 +951,7 @@ export default function IssueList() {
                         ) : (
                           <div className="space-y-1">
                             {visibleItems.map((it, idx) => (
-                              <div key={idx} className="font-semibold text-steel-900 dark:text-slate-100 min-h-[24px] flex items-center gap-1.5 leading-snug">
+                              <div key={idx} className="font-semibold text-slate-900 dark:text-slate-100 min-h-[24px] flex items-center gap-1.5 leading-snug">
                                 <span className="h-1.5 w-1.5 rounded-full bg-amber-500/70 shrink-0" />
                                 <span className="truncate max-w-[200px]" title={it.name}>{it.name}</span>
                               </div>
@@ -973,24 +973,24 @@ export default function IssueList() {
                       {/* 5. จำนวน / ปริมาณ (กึ่งกลางช่อง และบรรทัดตรงกับชื่อพัสดุเป๊ะๆ) */}
                       <td className="py-3 px-3 text-center whitespace-nowrap">
                         {r.items.length <= 1 ? (
-                          <div className="min-h-[24px] flex items-center justify-center font-mono font-bold text-steel-800 dark:text-slate-200 text-sm">
+                          <div className="min-h-[24px] flex items-center justify-center font-mono font-bold text-slate-800 dark:text-slate-200 text-sm">
                             {r.items[0] ? (
                               <span>
                                 {formatIntQty(r.items[0].quantity)}{' '}
-                                <span className="text-steel-500 dark:text-slate-400 font-normal">{r.items[0].unit || 'ชิ้น'}</span>
+                                <span className="text-slate-500 dark:text-slate-400 font-normal">{r.items[0].unit || 'ชิ้น'}</span>
                               </span>
                             ) : '-'}
                           </div>
                         ) : (
                           <div className="space-y-1 font-mono text-sm">
                             {visibleItems.map((it, idx) => (
-                              <div key={idx} className="min-h-[24px] flex items-center justify-center font-bold text-steel-800 dark:text-slate-200 leading-snug">
+                              <div key={idx} className="min-h-[24px] flex items-center justify-center font-bold text-slate-800 dark:text-slate-200 leading-snug">
                                 <span>{formatIntQty(it.quantity)}</span>{' '}
-                                <span className="text-steel-500 dark:text-slate-400 font-normal ml-1">{it.unit || 'ชิ้น'}</span>
+                                <span className="text-slate-500 dark:text-slate-400 font-normal ml-1">{it.unit || 'ชิ้น'}</span>
                               </div>
                             ))}
                             {remaining > 0 && (
-                              <div className="min-h-[18px] flex items-center justify-center text-xs text-steel-400 dark:text-slate-500 font-sans">
+                              <div className="min-h-[18px] flex items-center justify-center text-xs text-slate-400 dark:text-slate-500 font-sans">
                                 <span>(รวม {r.items.length} รายการ)</span>
                               </div>
                             )}
@@ -1033,7 +1033,7 @@ export default function IssueList() {
                           <button
                             type="button"
                             onClick={() => setSelectedRecord(r)}
-                            className="inline-flex items-center justify-center h-7 w-7 rounded-lg border border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-slate-700 hover:border-sky-300 text-steel-600 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 transition cursor-pointer shadow-2xs"
+                            className="inline-flex items-center justify-center h-7 w-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-slate-700 hover:border-sky-300 text-slate-600 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 transition cursor-pointer shadow-2xs"
                             title="เปิดป๊อปอัปดูรายละเอียดเต็มรูปแบบ"
                           >
                             <Eye className="h-3.5 w-3.5" />
@@ -1044,19 +1044,19 @@ export default function IssueList() {
 
                     {/* Dropdown Detail Row: แถบขยายดูรายละเอียดพัสดุในตาราง (เต็มความกว้าง อ่านง่าย ชัดเจน 100%) */}
                     {isExpanded && (
-                      <tr className="bg-steel-50/70 dark:bg-slate-800/40 border-b border-steel-200 dark:border-slate-800 animate-in fade-in">
+                      <tr className="bg-slate-50/70 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800 animate-in fade-in">
                         <td colSpan={8} className="p-4 sm:px-6">
-                          <div className="rounded-2xl border border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800/95 p-4 sm:p-5 space-y-4 shadow-sm">
+                          <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/95 p-4 sm:p-5 space-y-4 shadow-sm">
                             {/* แถบหัวเรื่อง Dropdown: ข้อมูลเอกสาร & ปุ่มดูป๊อปอัป */}
-                            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-steel-100 dark:border-slate-700/80 pb-3">
+                            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-700/80 pb-3">
                               <div className="flex items-center gap-2.5 flex-wrap">
                                 <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400">
                                   <Package className="h-4 w-4" />
                                 </div>
-                                <span className="font-bold text-sm text-steel-900 dark:text-white">
+                                <span className="font-bold text-sm text-slate-900 dark:text-white">
                                   รายละเอียดพัสดุในเอกสาร <strong className="font-mono text-sky-600 dark:text-amber-400">{r.code}</strong>
                                 </span>
-                                <span className="rounded-md bg-steel-100 dark:bg-slate-700 px-2.5 py-0.5 text-sm font-bold text-steel-700 dark:text-slate-300">
+                                <span className="rounded-md bg-slate-100 dark:bg-slate-700 px-2.5 py-0.5 text-sm font-bold text-slate-700 dark:text-slate-300">
                                   {r.items.length} รายการ
                                 </span>
                                 {isIssue ? (
@@ -1087,7 +1087,7 @@ export default function IssueList() {
 
                             {/* กล่องแสดงหมายเหตุและวัตถุประสงค์ (แสดงเต็มความกว้าง ไม่อัดย่อ ไม่ตัดคำ ... อ่านเข้าใจง่าย 100%) */}
                             {(r.notes || r.reason) && (
-                              <div className="rounded-xl border border-amber-300/80 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 p-3.5 text-sm leading-relaxed text-steel-800 dark:text-slate-200">
+                              <div className="rounded-xl border border-amber-300/80 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 p-3.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200">
                                 <div className="flex items-start gap-2">
                                   <span className="font-bold text-amber-800 dark:text-amber-400 shrink-0 inline-flex items-center gap-1">
                                     <FileText className="h-3.5 w-3.5" />
@@ -1101,8 +1101,8 @@ export default function IssueList() {
                             )}
 
                             {/* ตารางพัสดุย่อยใน dropdown detail (เต็มความกว้าง 100% สัดส่วนสมดุล) */}
-                            <div className="overflow-hidden rounded-xl border border-steel-200 dark:border-slate-700">
-                              <table className="w-full text-sm text-left divide-y divide-steel-200 dark:divide-slate-700">
+                            <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
+                              <table className="w-full text-sm text-left divide-y divide-slate-200 dark:divide-slate-700">
                                 <thead className="erp-thead">
                                   <tr>
                                     <th className="py-2.5 px-3 w-10 text-center">#</th>
@@ -1114,22 +1114,22 @@ export default function IssueList() {
                                     <th className="py-2.5 pl-3 pr-4 text-right w-36">มูลค่ารวม</th>
                                   </tr>
                                 </thead>
-                                <tbody className="divide-y divide-steel-100 dark:divide-slate-700/60 bg-white dark:bg-slate-800">
+                                <tbody className="divide-y divide-slate-100 dark:divide-slate-700/60 bg-white dark:bg-slate-800">
                                   {r.items.map((it, idx) => (
                                     <tr key={it.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
-                                      <td className="py-2 px-3 text-center font-mono text-steel-400 text-xs">{idx + 1}</td>
-                                      <td className="py-2 px-3 font-mono font-bold text-steel-700 dark:text-amber-400">{it.code || '-'}</td>
-                                      <td className="py-2 px-3 font-semibold text-steel-900 dark:text-slate-100">{it.name}</td>
+                                      <td className="py-2 px-3 text-center font-mono text-slate-400 text-xs dark:text-slate-500">{idx + 1}</td>
+                                      <td className="py-2 px-3 font-mono font-bold text-slate-700 dark:text-amber-400">{it.code || '-'}</td>
+                                      <td className="py-2 px-3 font-semibold text-slate-900 dark:text-slate-100">{it.name}</td>
                                       <td className="py-2 px-3 text-right font-mono font-bold">{formatIntQty(it.quantity)}</td>
-                                      <td className="py-2 px-3 text-center text-steel-500 dark:text-slate-400">{it.unit || 'ชิ้น'}</td>
-                                      <td className="py-2 px-3 text-right font-mono text-steel-600 dark:text-slate-400">{baht(it.unitCost)}</td>
-                                      <td className="py-2 pl-3 pr-4 text-right font-mono font-bold text-steel-900 dark:text-white">{baht(it.totalCost)} บ.</td>
+                                      <td className="py-2 px-3 text-center text-slate-500 dark:text-slate-400">{it.unit || 'ชิ้น'}</td>
+                                      <td className="py-2 px-3 text-right font-mono text-slate-600 dark:text-slate-400">{baht(it.unitCost)}</td>
+                                      <td className="py-2 pl-3 pr-4 text-right font-mono font-bold text-slate-900 dark:text-white">{baht(it.totalCost)} บ.</td>
                                     </tr>
                                   ))}
                                 </tbody>
-                                <tfoot className="bg-steel-50/80 dark:bg-slate-700/60 font-bold border-t border-steel-200 dark:border-slate-700 text-sm">
+                                <tfoot className="bg-slate-50/80 dark:bg-slate-700/60 font-bold border-t border-slate-200 dark:border-slate-700 text-sm">
                                   <tr>
-                                    <td colSpan={5} className="py-2.5 px-3 text-right text-steel-600 dark:text-slate-400">
+                                    <td colSpan={5} className="py-2.5 px-3 text-right text-slate-600 dark:text-slate-400">
                                       รวมมูลค่าทั้งสิ้น:
                                     </td>
                                     <td colSpan={2} className="py-2.5 pl-3 pr-4 text-right font-mono text-sm font-black text-sky-800 dark:text-sky-400">
@@ -1160,10 +1160,10 @@ export default function IssueList() {
             return (
               <div
                 key={r.id}
-                className="overflow-hidden rounded-2xl border border-steel-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs transition hover:border-steel-400 dark:hover:border-slate-700 hover:shadow-sm space-y-3"
+                className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs transition hover:border-slate-400 dark:hover:border-slate-700 hover:shadow-sm space-y-3"
               >
                 {/* Header row */}
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-steel-100 dark:border-slate-800 pb-3">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
                   <div className="flex flex-wrap items-center gap-2">
                     {/* Badge ประเภทรายการ */}
                     {isIssue ? (
@@ -1184,19 +1184,19 @@ export default function IssueList() {
                     )}
 
                     {/* เลขที่เอกสาร */}
-                    <span className="text-sm font-mono font-semibold text-steel-900 dark:text-white">
+                    <span className="text-sm font-mono font-semibold text-slate-900 dark:text-white">
                       {r.code}
                     </span>
 
                     {/* ป้ายโครงการ / ปลายทาง */}
                     {r.projectName ? (
                       <span
-                        className="flex items-center gap-1 rounded-md bg-steel-50 dark:bg-slate-800 px-2.5 py-0.5 text-sm font-semibold text-steel-800 dark:text-slate-200 border border-steel-200 dark:border-slate-700 max-w-[260px] truncate"
+                        className="flex items-center gap-1 rounded-md bg-slate-50 dark:bg-slate-800 px-2.5 py-0.5 text-sm font-semibold text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 max-w-[260px] truncate"
                         title={`${r.projectCode} - ${r.projectName}`}
                       >
-                        <Briefcase className="h-3.5 w-3.5 text-steel-500 dark:text-slate-400 shrink-0" />
+                        <Briefcase className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
                         <span className="font-bold">{r.projectCode}</span>
-                        <span className="text-steel-400 dark:text-slate-500">·</span>
+                        <span className="text-slate-400 dark:text-slate-500">·</span>
                         <span className="truncate">{r.projectName}</span>
                       </span>
                     ) : r.targetType === 'customer' ? (
@@ -1218,21 +1218,21 @@ export default function IssueList() {
                         {r.targetLocation && <span className="font-normal truncate max-w-[150px]">({r.targetLocation})</span>}
                       </span>
                     ) : (
-                      <span className="flex items-center gap-1 rounded-md bg-steel-50 dark:bg-slate-800 px-2 py-0.5 text-sm text-steel-600 dark:text-slate-400 border border-steel-200 dark:border-slate-700">
+                      <span className="flex items-center gap-1 rounded-md bg-slate-50 dark:bg-slate-800 px-2 py-0.5 text-sm text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
                         ของกลางบริษัท
                       </span>
                     )}
 
                     {/* วันที่และเวลาที่ทำรายการ */}
-                    <span className="flex items-center gap-1 text-xs text-steel-500 dark:text-slate-400 font-mono">
-                      <Calendar className="h-3 w-3 text-steel-400 dark:text-slate-500" />
+                    <span className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 font-mono">
+                      <Calendar className="h-3 w-3 text-slate-400 dark:text-slate-500" />
                       <span>{r.dateTimeStr}</span>
                     </span>
                   </div>
 
                   {/* มูลค่ารวมของเอกสาร */}
                   <div className="text-right">
-                    <span className="text-xs text-steel-400 dark:text-slate-400 uppercase">
+                    <span className="text-xs text-slate-400 dark:text-slate-400 uppercase">
                       {isIssue ? 'มูลค่าเบิก:' : isReturn ? 'มูลค่ารับคืน:' : 'มูลค่าปรับยอด:'}
                     </span>
                     <div
@@ -1244,7 +1244,7 @@ export default function IssueList() {
                           : 'text-rose-700 dark:text-rose-400'
                       }`}
                     >
-                      {baht(r.totalAmount)} <span className="text-sm font-normal text-steel-400 dark:text-slate-400">บาท</span>
+                      {baht(r.totalAmount)} <span className="text-sm font-normal text-slate-400 dark:text-slate-400">บาท</span>
                     </div>
                   </div>
                 </div>
@@ -1252,31 +1252,31 @@ export default function IssueList() {
                 {/* Items Breakdown */}
                 {isIssue ? (
                   /* รายการพัสดุในใบเบิก */
-                  <div className="rounded-xl bg-steel-50/70 dark:bg-slate-800/80 p-3 space-y-1.5 border border-steel-100 dark:border-slate-700">
-                    <div className="text-xs font-bold uppercase tracking-wider text-steel-500 dark:text-slate-400">
+                  <div className="rounded-xl bg-slate-50/70 dark:bg-slate-800/80 p-3 space-y-1.5 border border-slate-100 dark:border-slate-700">
+                    <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       รายการพัสดุที่เบิก ({r.items.length} รายการ):
                     </div>
-                    <div className="divide-y divide-steel-100 dark:divide-slate-700/60">
+                    <div className="divide-y divide-slate-100 dark:divide-slate-700/60">
                       {r.items.map((i, idx) => (
                         <div
                           key={idx}
-                          className="flex items-center justify-between py-1 text-sm text-steel-700 dark:text-slate-200"
+                          className="flex items-center justify-between py-1 text-sm text-slate-700 dark:text-slate-200"
                         >
                           <div className="flex items-center gap-1.5 min-w-0 pr-2">
                             {i.code && (
-                              <span className="font-mono text-xs text-steel-800 dark:text-slate-300">
+                              <span className="font-mono text-xs text-slate-800 dark:text-slate-300">
                                 {i.code}
                               </span>
                             )}
-                            <span className="font-medium text-steel-900 dark:text-slate-100 truncate">
+                            <span className="font-medium text-slate-900 dark:text-slate-100 truncate">
                               {i.name}
                             </span>
                           </div>
                           <div className="flex items-center gap-3 shrink-0 font-mono text-xs">
-                            <span className="text-steel-600 dark:text-slate-300">
+                            <span className="text-slate-600 dark:text-slate-300">
                               <b>{formatIntQty(i.quantity)}</b> {i.unit} @ {baht(i.unitCost)} บ.
                             </span>
-                            <span className="font-bold text-steel-900 dark:text-slate-100 w-24 text-right">
+                            <span className="font-bold text-slate-900 dark:text-slate-100 w-24 text-right">
                               {baht(i.totalCost)} บ.
                             </span>
                           </div>
@@ -1286,25 +1286,25 @@ export default function IssueList() {
                   </div>
                 ) : (
                   /* รายการการคืน / ปรับสต็อก (แสดงสมการชัดเจน) */
-                  <div className="rounded-xl bg-steel-50/70 dark:bg-slate-800/80 p-3 space-y-2 border border-steel-100 dark:border-slate-700">
+                  <div className="rounded-xl bg-slate-50/70 dark:bg-slate-800/80 p-3 space-y-2 border border-slate-100 dark:border-slate-700">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                       <div className="flex items-center gap-2">
                         {r.items[0]?.code && (
-                          <span className="font-mono text-xs font-semibold text-steel-800 dark:text-slate-300">
+                          <span className="font-mono text-xs font-semibold text-slate-800 dark:text-slate-300">
                             {r.items[0].code}
                           </span>
                         )}
-                        <span className="font-bold text-steel-900 dark:text-slate-100">
+                        <span className="font-bold text-slate-900 dark:text-slate-100">
                           {r.items[0]?.name || 'พัสดุ'}
                         </span>
                       </div>
 
                       {/* สมการเปลี่ยนแปลงจำนวนสต็อก */}
                       <div className="flex items-center gap-1.5 font-mono text-sm flex-wrap">
-                        <span className="rounded bg-steel-100 dark:bg-slate-700 px-2 py-0.5 text-steel-700 dark:text-slate-300 font-semibold border border-steel-200 dark:border-slate-600">
+                        <span className="rounded bg-slate-100 dark:bg-slate-700 px-2 py-0.5 text-slate-700 dark:text-slate-300 font-semibold border border-slate-200 dark:border-slate-600">
                           เดิม: {formatIntQty(r.qtyBefore)} {r.items[0]?.unit}
                         </span>
-                        <span className="font-bold text-steel-400">
+                        <span className="font-bold text-slate-400 dark:text-slate-500">
                           {isReturn ? '+' : '-'}
                         </span>
                         <span
@@ -1317,8 +1317,8 @@ export default function IssueList() {
                           {isReturn ? `คืน: +${formatIntQty(r.diffQty)}` : `ลด: -${formatIntQty(r.diffQty)}`}{' '}
                           {r.items[0]?.unit}
                         </span>
-                        <span className="font-bold text-steel-400">=</span>
-                        <span className="rounded bg-steel-200 dark:bg-slate-700 px-2 py-0.5 font-bold text-steel-900 dark:text-white">
+                        <span className="font-bold text-slate-400 dark:text-slate-500">=</span>
+                        <span className="rounded bg-slate-200 dark:bg-slate-700 px-2 py-0.5 font-bold text-slate-900 dark:text-white">
                           คงเหลือ: {formatIntQty(r.qtyAfter)} {r.items[0]?.unit}
                         </span>
                       </div>
@@ -1327,17 +1327,17 @@ export default function IssueList() {
                 )}
 
                 {/* Footer Creator & Details Button */}
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-steel-500 dark:text-slate-400 pt-2 border-t border-steel-100 dark:border-slate-800 mt-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-800 mt-1">
                   <button
                     type="button"
                     onClick={() => setSelectedRecord(r)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-slate-700 hover:border-sky-300 text-steel-800 dark:text-slate-200 hover:text-sky-600 font-semibold text-sm transition cursor-pointer shadow-2xs"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-slate-700 hover:border-sky-300 text-slate-800 dark:text-slate-200 hover:text-sky-600 font-semibold text-sm transition cursor-pointer shadow-2xs"
                   >
                     <Eye className="h-3.5 w-3.5 text-sky-500" />
                     <span>ดูรายละเอียดเอกสาร ({r.items.length} รายการ)</span>
                   </button>
 
-                  <div className="flex items-center gap-1 text-steel-400 dark:text-slate-400 shrink-0">
+                  <div className="flex items-center gap-1 text-slate-400 dark:text-slate-400 shrink-0">
                     <User className="h-3 w-3" />
                     <span>ผู้บันทึก: {r.userName}</span>
                   </div>
@@ -1350,7 +1350,7 @@ export default function IssueList() {
 
       {/* Pagination Bar */}
       {filteredRecords.length > 0 && (
-        <div className="rounded-2xl border border-steel-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-3 shadow-xs">
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-3 shadow-xs">
           <Pagination
             currentPage={currentPage}
             totalItems={filteredRecords.length}

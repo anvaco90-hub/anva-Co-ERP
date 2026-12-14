@@ -556,15 +556,15 @@ export default function ProjectDetail() {
   };
 
   if (loading && !project) {
-    return <div className="p-8 text-center text-steel-400">กำลังโหลดข้อมูลโครงการและหมวดงบประมาณ...</div>;
+    return <div className="p-8 text-center text-slate-400 dark:text-slate-500">กำลังโหลดข้อมูลโครงการและหมวดงบประมาณ...</div>;
   }
 
   if (notFound || !project) {
     return (
-      <div className="mx-auto max-w-xl rounded-2xl border border-steel-200 bg-white p-8 text-center shadow-xs space-y-4">
+      <div className="mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xs space-y-4 dark:bg-slate-900 dark:border-slate-700">
         <AlertCircle className="h-10 w-10 text-amber-600 mx-auto" />
-        <h2 className="text-lg font-bold text-steel-900">ไม่พบข้อมูลโครงการนี้ในระบบ</h2>
-        <p className="text-sm text-steel-500">
+        <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">ไม่พบข้อมูลโครงการนี้ในระบบ</h2>
+        <p className="text-sm text-slate-500 dark:text-slate-400">
           {actionError || "โครงการอาจถูกลบไปแล้ว หรือรหัสโครงการในลิงก์ไม่ถูกต้อง"}
         </p>
         <Link
@@ -578,7 +578,7 @@ export default function ProjectDetail() {
   }
 
   return (
-    <div className="space-y-6 pb-14 font-sans text-steel-900 leading-normal">
+    <div className="space-y-6 pb-14 font-sans text-slate-900 leading-normal dark:text-slate-100">
       {/* 1. Header Banner & Status */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-2xs">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
@@ -604,7 +604,7 @@ export default function ProjectDetail() {
               <span>ลูกค้า: <strong className="text-slate-800 dark:text-slate-200">{project.client_name || project.customer_name || "-"}</strong></span>
               <span className="text-slate-300 dark:text-slate-700">•</span>
               <span className="flex items-center gap-1">
-                <MapPin className="h-3.5 w-3.5 text-slate-400" />
+                <MapPin className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
                 {project.site_address || "ไม่ได้ระบุที่อยู่หน้างาน"}
               </span>
             </p>
@@ -640,7 +640,7 @@ export default function ProjectDetail() {
             <div className="text-base font-black font-mono text-indigo-700 dark:text-indigo-400 mt-0.5 tabular-nums">
               {baht(totalBudget)} บ.
             </div>
-            <div className="text-xs text-slate-400">
+            <div className="text-xs text-slate-400 dark:text-slate-500">
               {budgetFromItemsOnly ? "รวมจากรายการงบประมาณ" : getNumberUnitLabel(totalBudget) || "งบตั้งต้นโครงการ"}
             </div>
           </div>
@@ -662,7 +662,7 @@ export default function ProjectDetail() {
                 ? `${project.start_date || "-"} ถึง ${project.end_date || "-"}`
                 : "ยังไม่ได้กำหนดวันเริ่ม-สิ้นสุด"}
             </div>
-            <div className="text-xs text-slate-400">
+            <div className="text-xs text-slate-400 dark:text-slate-500">
               {durationDays ? `ระยะเวลาตามแผน ${durationDays} วัน` : "แก้ไขได้ในหน้าข้อมูลโครงการ"}
             </div>
           </div>
@@ -845,7 +845,7 @@ export default function ProjectDetail() {
               <button
                 type="button"
                 onClick={() => setShowAddForm(!showAddForm)}
-                className="flex items-center gap-1.5 rounded-lg bg-hivis hover:bg-amber-400 px-3.5 py-2 text-sm font-semibold text-slate-900 transition shadow-2xs border border-amber-300"
+                className="flex items-center gap-1.5 rounded-lg bg-hivis hover:bg-amber-400 px-3.5 py-2 text-sm font-semibold text-slate-900 transition shadow-2xs border border-amber-300 dark:text-slate-100"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>{showAddForm ? "ปิดฟอร์ม" : "เพิ่มรายการงบ"}</span>
@@ -864,9 +864,9 @@ export default function ProjectDetail() {
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6 text-sm">
               <div className="lg:col-span-2">
-                <label className="block font-bold text-steel-700 mb-1">เลือกหมวดงบประมาณ *</label>
+                <label className="block font-bold text-slate-700 mb-1 dark:text-slate-300">เลือกหมวดงบประมาณ *</label>
                 <select
-                  className="w-full rounded-lg border border-steel-300 bg-white px-3 py-1.5 font-medium text-steel-900 focus:border-hivis focus:outline-none"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-900 focus:border-hivis focus:outline-none dark:text-slate-100 dark:bg-slate-900 dark:border-slate-700"
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
                 >
@@ -877,9 +877,9 @@ export default function ProjectDetail() {
               </div>
 
               <div className="lg:col-span-2">
-                <label className="block font-bold text-steel-700 mb-1">ชื่อรายการอุปกรณ์ / บริการ *</label>
+                <label className="block font-bold text-slate-700 mb-1 dark:text-slate-300">ชื่อรายการอุปกรณ์ / บริการ *</label>
                 <input
-                  className={fieldErrorClass(itemFormErrors.itemName, "w-full rounded-lg border border-steel-300 bg-white px-3 py-1.5 font-medium text-steel-900 focus:border-hivis focus:outline-none")}
+                  className={fieldErrorClass(itemFormErrors.itemName, "w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-900 focus:border-hivis focus:outline-none")}
                   placeholder="เช่น แผงโซลาร์เซลล์, ท่อ EMT, ค่าแรงติดตั้ง"
                   value={itemName}
                   onChange={(e) => {
@@ -891,9 +891,9 @@ export default function ProjectDetail() {
               </div>
 
               <div>
-                <label className="block font-bold text-steel-700 mb-1">รหัสพัสดุ (ถ้ามี)</label>
+                <label className="block font-bold text-slate-700 mb-1 dark:text-slate-300">รหัสพัสดุ (ถ้ามี)</label>
                 <input
-                  className="w-full rounded-lg border border-steel-300 bg-white px-3 py-1.5 font-medium text-steel-900 focus:border-hivis focus:outline-none"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-900 focus:border-hivis focus:outline-none dark:text-slate-100 dark:bg-slate-900 dark:border-slate-700"
                   placeholder="MAT-001"
                   value={itemCode}
                   onChange={(e) => setItemCode(e.target.value)}
@@ -901,9 +901,9 @@ export default function ProjectDetail() {
               </div>
 
               <div>
-                <label className="block font-bold text-steel-700 mb-1">จำนวน *</label>
+                <label className="block font-bold text-slate-700 mb-1 dark:text-slate-300">จำนวน *</label>
                 <input
-                  className={fieldErrorClass(itemFormErrors.quantity, "w-full rounded-lg border border-steel-300 bg-white px-3 py-1.5 font-medium text-steel-900 focus:border-hivis focus:outline-none")}
+                  className={fieldErrorClass(itemFormErrors.quantity, "w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-900 focus:border-hivis focus:outline-none")}
                   type="number"
                   min="0.01"
                   step="0.01"
@@ -917,9 +917,9 @@ export default function ProjectDetail() {
               </div>
 
               <div>
-                <label className="block font-bold text-steel-700 mb-1">หน่วย</label>
+                <label className="block font-bold text-slate-700 mb-1 dark:text-slate-300">หน่วย</label>
                 <input
-                  className="w-full rounded-lg border border-steel-300 bg-white px-3 py-1.5 font-medium text-steel-900 focus:border-hivis focus:outline-none"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-900 focus:border-hivis focus:outline-none dark:text-slate-100 dark:bg-slate-900 dark:border-slate-700"
                   placeholder="แผง / เครื่อง / ท่อน / งาน"
                   value={unit}
                   onChange={(e) => setUnit(e.target.value)}
@@ -927,9 +927,9 @@ export default function ProjectDetail() {
               </div>
 
               <div>
-                <label className="block font-bold text-steel-700 mb-1">ราคาต่อหน่วย (บาท) *</label>
+                <label className="block font-bold text-slate-700 mb-1 dark:text-slate-300">ราคาต่อหน่วย (บาท) *</label>
                 <input
-                  className={fieldErrorClass(itemFormErrors.unitCost, "w-full rounded-lg border border-steel-300 bg-white px-3 py-1.5 font-medium text-steel-900 focus:border-hivis focus:outline-none")}
+                  className={fieldErrorClass(itemFormErrors.unitCost, "w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-900 focus:border-hivis focus:outline-none")}
                   type="number"
                   placeholder="0.00"
                   value={unitCost}
@@ -942,8 +942,8 @@ export default function ProjectDetail() {
               </div>
 
               <div className="lg:col-span-2 flex items-end">
-                <div className="text-sm text-steel-600">
-                  รวมงบประมาณ: <strong className="text-steel-900 font-mono text-sm">{baht((Number(quantity) || 1) * (Number(unitCost) || 0))}</strong> บาท
+                <div className="text-sm text-slate-600 dark:text-slate-400">
+                  รวมงบประมาณ: <strong className="text-slate-900 font-mono text-sm dark:text-slate-100">{baht((Number(quantity) || 1) * (Number(unitCost) || 0))}</strong> บาท
                 </div>
               </div>
 
@@ -954,14 +954,14 @@ export default function ProjectDetail() {
                     setShowAddForm(false);
                     setItemFormErrors({});
                   }}
-                  className="rounded-lg bg-steel-200 hover:bg-steel-300 px-3 py-1.5 text-sm font-semibold text-steel-700"
+                  className="rounded-lg bg-slate-200 hover:bg-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:text-slate-300"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="button"
                   onClick={handleAddItem}
-                  className="rounded-lg bg-hivis hover:bg-amber-400 px-4 py-1.5 text-sm font-semibold text-steel-900 shadow-xs"
+                  className="rounded-lg bg-hivis hover:bg-amber-400 px-4 py-1.5 text-sm font-semibold text-slate-900 shadow-xs dark:text-slate-100"
                 >
                   บันทึกรายการ
                 </button>
@@ -981,37 +981,37 @@ export default function ProjectDetail() {
               return (
                 <div
                   key={cat.name}
-                  className="rounded-xl border border-steel-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/80 p-4 flex flex-col justify-between transition hover:border-amber-300 dark:hover:border-amber-500/60 hover:bg-white dark:hover:bg-slate-800 hover:shadow-xs"
+                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/80 p-4 flex flex-col justify-between transition hover:border-amber-300 dark:hover:border-amber-500/60 hover:bg-white dark:hover:bg-slate-800 hover:shadow-xs"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
-                      <span className="font-bold text-sm text-steel-900 dark:text-slate-100 line-clamp-1" title={cat.name}>
+                      <span className="font-bold text-sm text-slate-900 dark:text-slate-100 line-clamp-1" title={cat.name}>
                         {idx + 1}. {cat.name}
                       </span>
-                      <span className="rounded-md bg-steel-200 dark:bg-slate-700 px-2 py-0.5 text-xs font-bold text-steel-700 dark:text-slate-200 shrink-0">
+                      <span className="rounded-md bg-slate-200 dark:bg-slate-700 px-2 py-0.5 text-xs font-bold text-slate-700 dark:text-slate-200 shrink-0">
                         {cat.itemsCount} รายการ
                       </span>
                     </div>
 
-                    <div className="mt-3 text-lg font-black font-mono text-steel-900 dark:text-white">
-                      {baht(cat.budgeted)} <span className="text-sm font-normal text-steel-500 dark:text-slate-400">บาท</span>
+                    <div className="mt-3 text-lg font-black font-mono text-slate-900 dark:text-white">
+                      {baht(cat.budgeted)} <span className="text-sm font-normal text-slate-500 dark:text-slate-400">บาท</span>
                     </div>
-                    <div className="text-xs text-steel-500 dark:text-slate-400">
+                    <div className="text-xs text-slate-500 dark:text-slate-400">
                       สัดส่วน: {catPct}% ของงบโครงการรวม
                     </div>
 
                     <div className="mt-3 space-y-1">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="text-steel-600 dark:text-slate-400">ใช้จริง/สั่งซื้อแล้ว:</span>
+                        <span className="text-slate-600 dark:text-slate-400">ใช้จริง/สั่งซื้อแล้ว:</span>
                         <span className="font-bold font-mono text-amber-800 dark:text-amber-400">{baht(cat.actualSpent)} บ. ({usedPct}%)</span>
                       </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-steel-200 dark:bg-slate-700">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
                         <div
                           className={`h-full ${Number(usedPct) > 90 ? "bg-rose-500" : "bg-amber-500"}`}
                           style={{ width: `${Math.min(Number(usedPct), 100)}%` }}
                         />
                       </div>
-                      <div className="flex items-center justify-between text-xs text-steel-500 dark:text-slate-400 pt-0.5">
+                      <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 pt-0.5">
                         <span>คงเหลือในหมวด:</span>
                         <span className={`font-bold ${catRemain >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
                           {baht(catRemain)} บ.
@@ -1020,7 +1020,7 @@ export default function ProjectDetail() {
                     </div>
                   </div>
 
-                  <div className="mt-3 pt-2 border-t border-steel-200/60 dark:border-slate-700/60">
+                  <div className="mt-3 pt-2 border-t border-slate-200/60 dark:border-slate-700/60">
                     <button
                       type="button"
                       onClick={() => setViewMode("itemized")}
@@ -1035,14 +1035,14 @@ export default function ProjectDetail() {
             })}
           </div>
         ) : items.length === 0 ? (
-          <div className="mt-5 rounded-xl border border-dashed border-steel-300 bg-slate-50/70 p-8 text-center text-sm text-steel-500 space-y-3">
+          <div className="mt-5 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-8 text-center text-sm text-slate-500 space-y-3 dark:text-slate-400 dark:bg-slate-800/60 dark:border-slate-700">
             <div>ยังไม่มีรายการงบประมาณย่อยในโครงการนี้</div>
             <div className="flex items-center justify-center gap-2 flex-wrap">
               {canEdit && (
                 <button
                   type="button"
                   onClick={() => setShowAddForm(true)}
-                  className="rounded-lg bg-hivis px-3 py-1.5 font-semibold text-steel-900 hover:bg-amber-400"
+                  className="rounded-lg bg-hivis px-3 py-1.5 font-semibold text-slate-900 hover:bg-amber-400 dark:text-slate-100"
                 >
                   + เพิ่มรายการงบประมาณ
                 </button>
@@ -1052,7 +1052,7 @@ export default function ProjectDetail() {
                   type="button"
                   disabled={importingBoq}
                   onClick={handleImportFromBoq}
-                  className="rounded-lg border border-sky-300 bg-white px-3 py-1.5 font-semibold text-sky-800 hover:bg-sky-50"
+                  className="rounded-lg border border-sky-300 bg-white px-3 py-1.5 font-semibold text-sky-800 hover:bg-sky-50 dark:bg-slate-900"
                 >
                   ดึงงบจาก {boqs[0].boq_no}
                 </button>
@@ -1060,7 +1060,7 @@ export default function ProjectDetail() {
             </div>
           </div>
         ) : (
-          <div className="mt-5 overflow-x-auto rounded-xl border border-steel-200 dark:border-slate-800">
+          <div className="mt-5 overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
               <table className="table-auto w-full text-left text-sm">
                 <thead className="erp-thead">
                   <tr>
@@ -1075,15 +1075,15 @@ export default function ProjectDetail() {
                     {canEdit && <th className="py-3 px-2 text-center w-20 whitespace-nowrap">จัดการ</th>}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-steel-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
                   {items.map((item) => {
                     const isRowEditing = editingId === item.id;
                     return (
                       <tr key={item.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
-                        <td className="py-2.5 px-3 font-semibold text-steel-700 dark:text-slate-300 max-w-[160px]" title={item.category}>
+                        <td className="py-2.5 px-3 font-semibold text-slate-700 dark:text-slate-300 max-w-[160px]" title={item.category}>
                           {isRowEditing ? (
                             <select
-                              className="w-full rounded border border-steel-300 px-2 py-1 text-sm"
+                              className="w-full rounded border border-slate-300 px-2 py-1 text-sm dark:border-slate-700"
                               value={normalizeBudgetCategory(editItem.category)}
                               onChange={(e) => setEditItem({ ...editItem, category: e.target.value })}
                             >
@@ -1095,10 +1095,10 @@ export default function ProjectDetail() {
                             <span className="truncate block">{item.category}</span>
                           )}
                         </td>
-                        <td className="py-2.5 px-2 text-center font-mono text-xs text-steel-500 dark:text-slate-400 font-bold">
+                        <td className="py-2.5 px-2 text-center font-mono text-xs text-slate-500 dark:text-slate-400 font-bold">
                           {isRowEditing ? (
                             <input
-                              className="w-20 rounded border border-steel-300 px-1.5 py-1 text-sm"
+                              className="w-20 rounded border border-slate-300 px-1.5 py-1 text-sm dark:border-slate-700"
                               value={editItem.item_code || ""}
                               onChange={(e) => setEditItem({ ...editItem, item_code: e.target.value })}
                             />
@@ -1106,10 +1106,10 @@ export default function ProjectDetail() {
                             item.item_code || "-"
                           )}
                         </td>
-                        <td className="py-2.5 px-3 font-bold text-steel-900 dark:text-slate-100 max-w-xs" title={item.item_name || item.category}>
+                        <td className="py-2.5 px-3 font-bold text-slate-900 dark:text-slate-100 max-w-xs" title={item.item_name || item.category}>
                           {isRowEditing ? (
                             <input
-                              className="w-full rounded border border-steel-300 px-2 py-1 text-sm"
+                              className="w-full rounded border border-slate-300 px-2 py-1 text-sm dark:border-slate-700"
                               value={editItem.item_name || ""}
                               onChange={(e) => setEditItem({ ...editItem, item_name: e.target.value })}
                             />
@@ -1117,13 +1117,13 @@ export default function ProjectDetail() {
                             item.item_name || item.category
                           )}
                         </td>
-                        <td className="py-2.5 px-2 text-right font-mono font-medium text-steel-800 dark:text-slate-200">
+                        <td className="py-2.5 px-2 text-right font-mono font-medium text-slate-800 dark:text-slate-200">
                           {isRowEditing ? (
                             <input
                               type="number"
                               min="0.01"
                               step="0.01"
-                              className="w-20 rounded border border-steel-300 px-1.5 py-1 text-right text-sm"
+                              className="w-20 rounded border border-slate-300 px-1.5 py-1 text-right text-sm dark:border-slate-700"
                               value={editItem.quantity ?? 1}
                               onChange={(e) => setEditItem({ ...editItem, quantity: e.target.value })}
                             />
@@ -1131,10 +1131,10 @@ export default function ProjectDetail() {
                             Number(item.quantity || 1).toLocaleString("th-TH")
                           )}
                         </td>
-                        <td className="py-2.5 px-2 text-center text-steel-500 dark:text-slate-400">
+                        <td className="py-2.5 px-2 text-center text-slate-500 dark:text-slate-400">
                           {isRowEditing ? (
                             <input
-                              className="w-16 rounded border border-steel-300 px-1.5 py-1 text-center text-sm"
+                              className="w-16 rounded border border-slate-300 px-1.5 py-1 text-center text-sm dark:border-slate-700"
                               value={editItem.unit || "รายการ"}
                               onChange={(e) => setEditItem({ ...editItem, unit: e.target.value })}
                             />
@@ -1142,13 +1142,13 @@ export default function ProjectDetail() {
                             item.unit || "รายการ"
                           )}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-mono text-steel-700 dark:text-slate-300">
+                        <td className="py-2.5 px-3 text-right font-mono text-slate-700 dark:text-slate-300">
                           {isRowEditing ? (
                             <input
                               type="number"
                               min="0"
                               step="0.01"
-                              className="w-24 rounded border border-steel-300 px-1.5 py-1 text-right text-sm"
+                              className="w-24 rounded border border-slate-300 px-1.5 py-1 text-right text-sm dark:border-slate-700"
                               value={editItem.unit_cost ?? editItem.budgeted_amount ?? 0}
                               onChange={(e) => setEditItem({ ...editItem, unit_cost: e.target.value })}
                             />
@@ -1156,7 +1156,7 @@ export default function ProjectDetail() {
                             baht(item.unit_cost || item.budgeted_amount)
                           )}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-mono font-bold text-steel-900 dark:text-slate-100">
+                        <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900 dark:text-slate-100">
                           {isRowEditing
                             ? baht((Number(editItem.quantity) || 1) * (Number(editItem.unit_cost) || 0))
                             : baht(item.budgeted_amount)}
@@ -1167,7 +1167,7 @@ export default function ProjectDetail() {
                               {item.po_ref}
                             </span>
                           ) : (
-                            <span className="text-steel-300 dark:text-slate-600">-</span>
+                            <span className="text-slate-300 dark:text-slate-600">-</span>
                           )}
                         </td>
                         {canEdit && (
@@ -1188,7 +1188,7 @@ export default function ProjectDetail() {
                                     setEditingId(null);
                                     setEditItem(null);
                                   }}
-                                  className="rounded-lg p-1 text-steel-500 hover:bg-steel-100"
+                                  className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 dark:text-slate-400"
                                   title="ยกเลิก"
                                 >
                                   <X className="h-3.5 w-3.5" />
@@ -1199,7 +1199,7 @@ export default function ProjectDetail() {
                                 <button
                                   type="button"
                                   onClick={() => handleStartEdit(item)}
-                                  className="rounded-lg p-1 text-steel-400 hover:text-amber-700 transition"
+                                  className="rounded-lg p-1 text-slate-400 hover:text-amber-700 transition dark:text-slate-500"
                                   title="แก้ไขรายการ"
                                 >
                                   <Edit2 className="h-3.5 w-3.5" />
@@ -1207,7 +1207,7 @@ export default function ProjectDetail() {
                                 <button
                                   type="button"
                                   onClick={() => handleRemoveItem(item.id)}
-                                  className="rounded-lg p-1 text-steel-400 hover:text-rose-600 transition"
+                                  className="rounded-lg p-1 text-slate-400 hover:text-rose-600 transition dark:text-slate-500"
                                   title="ลบรายการ"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
@@ -1233,7 +1233,7 @@ export default function ProjectDetail() {
             <span className="text-sm font-bold text-slate-800 dark:text-slate-200">
               เอกสารเชื่อมโยงโครงการ 4 ฝ่าย (Connected Live Documents)
             </span>
-            <span className="text-sm text-slate-400">•</span>
+            <span className="text-sm text-slate-400 dark:text-slate-500">•</span>
             <span className="text-sm text-slate-500 dark:text-slate-400">
               เลือกจำนวนลำดับที่ต้องการดูพร้อมกันให้เท่ากันทุกกรอบ
             </span>
@@ -1290,7 +1290,7 @@ export default function ProjectDetail() {
                       <div className="flex items-center gap-1.5">
                         <span className="rounded bg-sky-100 dark:bg-sky-950 px-1.5 py-0.5 text-xs font-black text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800">QT</span>
                         <span className="font-mono text-sm font-bold text-slate-900 dark:text-slate-200">{qt.quotation_no}</span>
-                        <span className="text-xs text-slate-400 font-mono">{qt.issue_date}</span>
+                        <span className="text-xs text-slate-400 font-mono dark:text-slate-500">{qt.issue_date}</span>
                       </div>
                       <div className="text-sm font-semibold text-slate-700 dark:text-slate-300 mt-1 truncate">
                         {qt.customer_name || "ลูกค้าโครงการ"} {qt.approved_po_no ? `· PO ลูกค้า: ${qt.approved_po_no}` : ""}
@@ -1382,7 +1382,7 @@ export default function ProjectDetail() {
                         <div className="flex items-center gap-1.5">
                           <span className="rounded bg-amber-100 dark:bg-amber-950 px-1.5 py-0.5 text-xs font-black text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">PO</span>
                           <span className="font-mono text-sm font-bold text-slate-900 dark:text-slate-200">{po.po_no}</span>
-                          <span className="text-xs text-slate-400 font-mono">{po.order_date}</span>
+                          <span className="text-xs text-slate-400 font-mono dark:text-slate-500">{po.order_date}</span>
                         </div>
                         <div className="text-sm font-semibold text-slate-800 dark:text-slate-300 mt-1 truncate">
                           {po.custom_vendor_name || po.vendors?.vendor_name || po.vendor_name || "ผู้จำหน่ายวัสดุ"}
@@ -1418,7 +1418,7 @@ export default function ProjectDetail() {
                       <div className="flex items-center gap-1.5">
                         <span className="rounded bg-slate-200 dark:bg-slate-700 px-1.5 py-0.5 text-xs font-black text-slate-700 dark:text-slate-200">PR</span>
                         <span className="font-mono text-sm font-bold text-slate-900 dark:text-slate-200">{pr.pr_no}</span>
-                        <span className="text-xs text-slate-400 font-mono">{pr.request_date}</span>
+                        <span className="text-xs text-slate-400 font-mono dark:text-slate-500">{pr.request_date}</span>
                       </div>
                       <div className="text-xs text-slate-600 dark:text-slate-400 mt-1 truncate max-w-xs">{pr.notes || "ใบขอซื้อวัสดุโครงการ"}</div>
                     </div>
@@ -1470,7 +1470,7 @@ export default function ProjectDetail() {
                       <div className="flex items-center gap-1.5">
                         <span className="rounded bg-blue-100 dark:bg-blue-950 px-1.5 py-0.5 text-xs font-black text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">EXP</span>
                         <span className="font-mono text-sm font-bold text-slate-900 dark:text-slate-200">{exp.expense_no}</span>
-                        <span className="text-xs text-slate-400 font-mono">{exp.expense_date}</span>
+                        <span className="text-xs text-slate-400 font-mono dark:text-slate-500">{exp.expense_date}</span>
                       </div>
                       <div className="text-sm font-semibold text-slate-800 dark:text-slate-300 mt-1 truncate">
                         {exp.description || exp.expense_category || "ค่าใช้จ่ายโครงการ"}
@@ -1496,7 +1496,7 @@ export default function ProjectDetail() {
                       <div className="flex items-center gap-1.5">
                         <span className="rounded bg-emerald-100 dark:bg-emerald-950 px-1.5 py-0.5 text-xs font-black text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">INV</span>
                         <span className="font-mono text-sm font-bold text-slate-900 dark:text-slate-200">{inv.invoice_no}</span>
-                        <span className="text-xs text-slate-400 font-mono">{inv.issue_date}</span>
+                        <span className="text-xs text-slate-400 font-mono dark:text-slate-500">{inv.issue_date}</span>
                       </div>
                       <div className="text-xs text-slate-600 dark:text-slate-400 mt-1">
                         รับชำระแล้ว {baht(inv.paid_amount)} / {baht(inv.total_amount)} บ.
@@ -1573,7 +1573,7 @@ export default function ProjectDetail() {
                         <div className="flex items-center gap-1.5">
                           <span className="rounded bg-orange-100 dark:bg-orange-950 px-1.5 py-0.5 text-xs font-black text-orange-800 dark:text-orange-300 border border-orange-200 dark:border-orange-800">ISSUE</span>
                           <span className="font-mono text-sm font-bold text-slate-900 dark:text-slate-200">{iss.issue_no}</span>
-                          <span className="text-xs text-slate-400 font-mono">{iss.issue_date}</span>
+                          <span className="text-xs text-slate-400 font-mono dark:text-slate-500">{iss.issue_date}</span>
                           {!isStockIssuePosted(iss) && (
                             <span className="text-xs font-bold text-amber-700 dark:text-amber-400">{iss.approval_status} · ยังไม่นับต้นทุน</span>
                           )}

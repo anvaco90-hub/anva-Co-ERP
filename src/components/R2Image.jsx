@@ -36,12 +36,12 @@ export default function R2Image({ fileKey, alt = '', className = '', ...rest }) 
 
   if (failed) {
     return (
-      <div className={`${className} flex items-center justify-center bg-steel-50 text-xs text-steel-400`}>
+      <div className={`${className} flex items-center justify-center bg-slate-50 text-xs text-slate-400`}>
         เปิดรูปไม่ได้
       </div>
     )
   }
-  if (!url) return <div className={`${className} animate-pulse bg-steel-100`} aria-hidden="true" />
+  if (!url) return <div className={`${className} animate-pulse bg-slate-100`} aria-hidden="true" />
 
   return (
     <img

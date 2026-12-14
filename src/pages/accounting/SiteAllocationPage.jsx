@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Plus, Trash2, Save } from 'lucide-react'
+import { Plus, Trash2, Save, MapPin, Calendar, ClipboardList, Users, PieChart, Building2, Wallet, BookCheck } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { toast } from '../../lib/toast'
 import { baht } from '../../lib/projects'
@@ -8,12 +8,23 @@ import { requireWrite, errorMessage } from '../../lib/permissions'
 import { useAuth } from '../../context/AuthContext'
 import { OFFICE, STAFF_DIVISIONS, allocateOfficeCost, allocateSalaries, officeCost, personShares } from '../../lib/siteAllocation'
 import Button from '../../components/common/Button'
+import PageHeader from '../../components/common/PageHeader'
 import CurrencyInput from '../../components/CurrencyInput'
 import { allocationEntries, allocPrefix } from '../../lib/moduleJournal'
 import { postedKeys, postModuleJvs, unpostModuleJvs } from '../../lib/moduleJournalApi'
 
 const inputCls = 'erp-field'
 const card = 'rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm'
+const SectionTitle = ({ icon: Icon, children }) => (
+  <div className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300"><Icon className="h-4 w-4 text-slate-400" />{children}</div>
+)
+const MonthField = ({ month, setMonth }) => (
+  <label>
+    <span className="erp-label flex items-center gap-1"><Calendar className="h-3.5 w-3.5" />เดือน</span>
+    <input type="month" className={inputCls} value={month} onChange={(e) => setMonth(e.target.value)} />
+  </label>
+)
+const rowCls = 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
 const TABS = [['log', 'บันทึกลงหน้างาน'], ['report', 'รายงาน % หน้างาน'], ['alloc', 'ปันส่วนค่าใช้จ่ายออฟฟิศ'], ['salary', 'ปันส่วนเงินเดือนออฟฟิศ']]
 const nextMonthStart = (m) => {
   const [y, mm] = m.split('-').map(Number)
@@ -47,10 +58,11 @@ export default function SiteAllocationPage() {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-4 shadow-sm">
-        <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">ลงหน้างานพนักงาน & ปันส่วนค่าใช้จ่ายออฟฟิศ</h1>
-        <p className="text-sm text-slate-500">บันทึกจำนวนวันที่แต่ละคนลงหน้างานต่อเดือน แล้วแบ่งค่าใช้จ่ายออฟฟิศเข้าต้นทุนงานตาม % วันทำงาน</p>
-      </div>
+      <PageHeader
+        icon={MapPin}
+        title="ลงหน้างาน & ปันส่วนค่าใช้จ่ายออฟฟิศ"
+        subtitle="บันทึกวันที่แต่ละคนลงหน้างานต่อเดือน แล้วปันส่วนค่าใช้จ่ายออฟฟิศเข้าต้นทุนหน้างานตาม % วันทำงาน"
+      />
       <div className="flex flex-wrap items-center gap-2">
         {TABS.map(([k, l]) => <Button key={k} variant={tab === k ? 'primary' : 'secondary'} onClick={() => setTab(k)}>{l}</Button>)}
       </div>
@@ -68,8 +80,10 @@ function LogTab({ staff, projects, logs, month, setMonth, canWrite, reload }) {
   const [newName, setNewName] = useState('')
   const [newDiv, setNewDiv] = useState('โยธา')
   const [saving, setSaving] = useState(false)
+  const [openNote, setOpenNote] = useState(() => new Set())
 
   useEffect(() => {
+    setOpenNote(new Set())
     setRows(logs.filter((l) => l.month === month).map((l) => ({ staff_id: l.staff_id, project_id: l.project_id || '', days: String(l.days), note: l.note || '' })))
   }, [logs, month])
   const setRow = (i, patch) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)))
@@ -117,14 +131,14 @@ function LogTab({ staff, projects, logs, month, setMonth, canWrite, reload }) {
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_20rem]">
       <div className={`${card} space-y-3 p-4 text-sm`}>
-        <div className="flex flex-wrap items-end gap-3">
-          <label>
-            <span className="erp-label">ประจำเดือน</span>
-            <input type="month" className={inputCls} value={month} onChange={(e) => setMonth(e.target.value)} />
-          </label>
-          <Button variant="secondary" icon={<Plus className="h-4 w-4" />} onClick={() => setRows((rs) => [...rs, { staff_id: rs.at(-1)?.staff_id || '', project_id: '', days: '', note: '' }])}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <SectionTitle icon={ClipboardList}>วันลงหน้างานรายเดือน</SectionTitle>
+          <Button variant="secondary" size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => setRows((rs) => [...rs, { staff_id: rs.at(-1)?.staff_id || '', project_id: '', days: '', note: '' }])}>
             เพิ่มแถว
           </Button>
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <MonthField month={month} setMonth={setMonth} />
           <Button className="ml-auto" loading={saving} icon={<Save className="h-4 w-4" />} onClick={save}>บันทึกเดือนนี้</Button>
         </div>
         <table className="w-full text-sm">
@@ -134,7 +148,7 @@ function LogTab({ staff, projects, logs, month, setMonth, canWrite, reload }) {
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {rows.length === 0 && <tr><td colSpan={5} className="erp-empty">ยังไม่มีการลงหน้างานเดือนนี้</td></tr>}
             {rows.map((r, i) => (
-              <tr key={i}>
+              <tr key={i} className={rowCls}>
                 <td className="px-3 py-2.5">
                   <select className={inputCls} value={r.staff_id} onChange={(e) => setRow(i, { staff_id: e.target.value })}>
                     <option value="">-- เลือก --</option>
@@ -148,8 +162,12 @@ function LogTab({ staff, projects, logs, month, setMonth, canWrite, reload }) {
                   </select>
                 </td>
                 <td className="px-3 py-2.5"><input type="number" min="0.5" max="31" step="0.5" className={`${inputCls} w-full text-right`} value={r.days} onChange={(e) => setRow(i, { days: e.target.value })} /></td>
-                <td className="px-3 py-2.5"><input className={inputCls} value={r.note} onChange={(e) => setRow(i, { note: e.target.value })} /></td>
-                <td className="text-center"><button type="button" className="text-rose-600" title="ลบแถว" onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4" /></button></td>
+                <td className="px-3 py-2.5">
+                  {r.note || openNote.has(i)
+                    ? <input className={inputCls} autoFocus={!r.note} value={r.note} onChange={(e) => setRow(i, { note: e.target.value })} />
+                    : <button type="button" className="text-sm font-medium text-slate-500 hover:text-[var(--primary)]" onClick={() => setOpenNote((s) => new Set(s).add(i))}>+ หมายเหตุ</button>}
+                </td>
+                <td className="text-center"><button type="button" className="text-rose-600" title="ลบแถว" onClick={() => { setOpenNote(new Set()); setRows((rs) => rs.filter((_, j) => j !== i)) }}><Trash2 className="h-4 w-4" /></button></td>
               </tr>
             ))}
           </tbody>
@@ -157,11 +175,11 @@ function LogTab({ staff, projects, logs, month, setMonth, canWrite, reload }) {
       </div>
 
       <div className={`${card} space-y-3 p-4 text-sm`}>
-        <div className="font-semibold text-slate-700 dark:text-slate-300">รายชื่อและฝ่าย</div>
+        <SectionTitle icon={Users}>รายชื่อและฝ่าย</SectionTitle>
         <div className="flex gap-2">
           <input className={`${inputCls} flex-1`} placeholder="ชื่อ-สกุล" value={newName} onChange={(e) => setNewName(e.target.value)} />
           <select className={inputCls} value={newDiv} onChange={(e) => setNewDiv(e.target.value)}>{STAFF_DIVISIONS.map((d) => <option key={d}>{d}</option>)}</select>
-          <Button variant="secondary" onClick={addStaff}><Plus className="h-4 w-4" /></Button>
+          <Button variant="secondary" icon={<Plus className="h-4 w-4" />} onClick={addStaff}>เพิ่ม</Button>
         </div>
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
           {staff.map((s) => (
@@ -188,7 +206,8 @@ function ReportTab({ staff, logs, siteName }) {
 
   return (
     <div className={`${card} space-y-3 p-4 text-sm`}>
-      <div className="flex flex-wrap items-end gap-3">
+      <SectionTitle icon={PieChart}>สัดส่วนวันลงหน้างาน</SectionTitle>
+      <div className="flex flex-wrap items-center gap-2">
         <select className={inputCls} value={mode} onChange={(e) => { setMode(e.target.value); setPeriod(localToday().slice(0, e.target.value === 'month' ? 7 : 4)) }}>
           <option value="month">รายเดือน</option>
           <option value="year">รายปี</option>
@@ -215,7 +234,7 @@ function ReportTab({ staff, logs, siteName }) {
             const p = shares[s.id]
             const sites = Object.entries(p.sites).sort((a, b) => b[1].days - a[1].days)
             return sites.map(([k, v], i) => (
-              <tr key={`${s.id}-${k}`} className={i === 0 ? 'border-t-2 border-slate-200 dark:border-slate-700' : ''}>
+              <tr key={`${s.id}-${k}`} className={`${rowCls} ${i === 0 ? 'border-t-2 border-slate-200 dark:border-slate-700' : ''}`}>
                 <td className="px-3 py-2.5 font-semibold">{i === 0 ? `${s.name} (รวม ${p.total} วัน)` : ''}</td>
                 <td className="px-3 py-2.5">{i === 0 ? s.division : ''}</td>
                 <td className="px-3 py-2.5">{siteName(k)}</td>
@@ -257,18 +276,16 @@ function AllocTab({ logs, month, setMonth, siteName }) {
 
   return (
     <div className={`${card} space-y-3 p-4 text-sm`}>
-      <div className="flex flex-wrap items-end gap-4">
-        <label>
-          <span className="erp-label">ประจำเดือน</span>
-          <input type="month" className={inputCls} value={month} onChange={(e) => setMonth(e.target.value)} />
-        </label>
-        <div className="tabular-nums">
-          <div className="text-slate-500">ค่าใช้จ่ายออฟฟิศ (ก่อน VAT, {expenses.length} รายการ)</div>
-          <div className="text-lg font-bold">{loading ? '...' : baht(cost)}</div>
+      <SectionTitle icon={Building2}>ปันส่วนค่าใช้จ่ายออฟฟิศ</SectionTitle>
+      <MonthField month={month} setMonth={setMonth} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
+          <div className="text-xs text-slate-500">ค่าใช้จ่ายออฟฟิศ (ก่อน VAT, {expenses.length} รายการ)</div>
+          <div className="text-lg font-bold tabular-nums">{loading ? '...' : baht(cost)}</div>
         </div>
-        <div className="tabular-nums">
-          <div className="text-slate-500">ปันเข้าต้นทุนงาน</div>
-          <div className="text-lg font-bold text-[var(--primary)]">{baht(charged)}</div>
+        <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
+          <div className="text-xs text-slate-500">ปันเข้าต้นทุนหน้างาน</div>
+          <div className="text-lg font-bold tabular-nums text-[var(--primary)]">{baht(charged)}</div>
         </div>
       </div>
       <table className="w-full text-sm">
@@ -278,7 +295,7 @@ function AllocTab({ logs, month, setMonth, siteName }) {
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
           {rows.length === 0 && <tr><td colSpan={4} className="erp-empty">ยังไม่มีการลงหน้างานหรือค่าใช้จ่ายออฟฟิศในเดือนนี้</td></tr>}
           {rows.map((r) => (
-            <tr key={r.key}>
+            <tr key={r.key} className={rowCls}>
               <td className="px-3 py-2.5">{siteName(r.key)}{r.key === OFFICE && <span className="ml-1 text-slate-400">(ไม่ปันเข้างาน)</span>}</td>
               <td className="px-3 py-2.5 text-right tabular-nums">{r.days}</td>
               <td className="px-3 py-2.5 text-right tabular-nums">{r.pct.toFixed(2)}%</td>
@@ -332,11 +349,9 @@ function SalaryTab({ staff, logs, month, setMonth, siteName, canWrite }) {
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <div className={`${card} space-y-3 p-4 text-sm`}>
+        <SectionTitle icon={Wallet}>เงินเดือนรายคน</SectionTitle>
         <div className="flex flex-wrap items-end gap-3">
-          <label>
-            <span className="erp-label">ประจำเดือน</span>
-            <input type="month" className={inputCls} value={month} onChange={(e) => setMonth(e.target.value)} />
-          </label>
+          <MonthField month={month} setMonth={setMonth} />
           <Button className="ml-auto" loading={saving} icon={<Save className="h-4 w-4" />} onClick={save}>บันทึกเงินเดือน</Button>
         </div>
         <p className="text-slate-500">เงินเดือนแต่ละคนแบ่งเข้าหน้างานตาม % วันที่คนนั้นลงหน้างานในเดือนเดียวกัน เว้นว่าง = ไม่มีเงินเดือนเดือนนี้</p>
@@ -349,7 +364,7 @@ function SalaryTab({ staff, logs, month, setMonth, siteName, canWrite }) {
             {people.map((p) => {
               const sites = shares[p.id]?.sites
               return (
-                <tr key={p.id}>
+                <tr key={p.id} className={rowCls}>
                   <td className="px-3 py-2.5">{p.name} <span className="text-slate-400">({p.division})</span></td>
                   <td className="px-3 py-2.5 text-slate-500">
                     {sites ? Object.entries(sites).map(([k, x]) => `${siteName(k)} ${x.pct}%`).join(', ') : 'ไม่ได้ลง (ออฟฟิศ 100%)'}
@@ -366,9 +381,10 @@ function SalaryTab({ staff, logs, month, setMonth, siteName, canWrite }) {
       </div>
 
       <div className={`${card} space-y-3 p-4 text-sm`}>
-        <div className="flex flex-wrap gap-6 tabular-nums">
-          <div><div className="text-slate-500">เงินเดือนรวม</div><div className="text-lg font-bold">{baht(total)}</div></div>
-          <div><div className="text-slate-500">ปันเข้าต้นทุนงาน</div><div className="text-lg font-bold text-[var(--primary)]">{baht(charged)}</div></div>
+        <SectionTitle icon={PieChart}>สรุปปันส่วนเงินเดือน</SectionTitle>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800"><div className="text-xs text-slate-500">เงินเดือนรวม</div><div className="text-lg font-bold tabular-nums">{baht(total)}</div></div>
+          <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800"><div className="text-xs text-slate-500">ปันเข้าต้นทุนหน้างาน</div><div className="text-lg font-bold tabular-nums text-[var(--primary)]">{baht(charged)}</div></div>
         </div>
         <table className="w-full text-sm">
           <thead className="erp-thead">
@@ -377,7 +393,7 @@ function SalaryTab({ staff, logs, month, setMonth, siteName, canWrite }) {
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {rows.length === 0 && <tr><td colSpan={3} className="erp-empty">ยังไม่มีเงินเดือนในเดือนนี้</td></tr>}
             {rows.map((r) => (
-              <tr key={r.key}>
+              <tr key={r.key} className={rowCls}>
                 <td className="px-3 py-2.5">{siteName(r.key)}{r.key === OFFICE && <span className="ml-1 text-slate-400">(ไม่ปันเข้างาน)</span>}</td>
                 <td className="px-3 py-2.5 text-right tabular-nums">{total ? ((r.amount / total) * 100).toFixed(2) : '0.00'}%</td>
                 <td className="px-3 py-2.5 text-right tabular-nums font-semibold">{baht(r.amount)}</td>
@@ -432,9 +448,9 @@ function PostAllocationBar({ logs, month, canPost }) {
       <span className={isPosted ? 'font-semibold text-emerald-700' : 'text-slate-500'}>
         {isPosted ? `ลงบัญชีปันส่วนเดือน ${month} แล้ว` : `ยังไม่ลงบัญชีปันส่วนเดือน ${month}`}
       </span>
-      <span className="text-slate-400">ค่าใช้จ่ายออฟฟิศ Dr 5150-01 / Cr 5270-01 · เงินเดือน Dr 5120-01 / Cr 5210-01 แยกตามโครงการ</span>
+      <span className="text-slate-400">ค่าใช้จ่ายออฟฟิศ Dr 5150-01 / Cr 5270-01 · เงินเดือน Dr 5120-01 / Cr 5210-01 แยกตามหน้างาน</span>
       <div className="ml-auto flex gap-2">
-        <Button loading={busy} onClick={post}>{isPosted ? 'ลงบัญชีใหม่' : 'ลงบัญชีปันส่วน'}</Button>
+        <Button loading={busy} icon={<BookCheck className="h-4 w-4" />} onClick={post}>{isPosted ? 'ลงบัญชีใหม่' : 'ลงบัญชีปันส่วน'}</Button>
         {isPosted && <Button variant="secondary" onClick={unpost}>ยกเลิกการลงบัญชี</Button>}
       </div>
     </div>

@@ -512,21 +512,21 @@ export default function AdjustStock() {
   return (
     <div className="w-full space-y-6 font-sans text-slate-900 dark:text-slate-100">
       {/* 1. Header Banner */}
-      <div className="rounded-2xl bg-gradient-to-r from-slate-900 via-steel-900 to-slate-800 p-6 text-white shadow-md border border-steel-700">
+      <div className="rounded-2xl bg-gradient-to-r from-slate-900 via-slate-900 to-slate-800 p-6 text-white shadow-md border border-slate-700">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <span className="rounded-md bg-emerald-400 text-steel-950 font-black px-2.5 py-0.5 text-sm uppercase tracking-wider">
+              <span className="rounded-md bg-emerald-400 text-slate-950 font-black px-2.5 py-0.5 text-sm uppercase tracking-wider">
                 STORE RETURN & ADJUST
               </span>
-              <span className="text-sm text-steel-300">
+              <span className="text-sm text-slate-300">
                 ระบบคืนของเข้าสโตร์และตัดชำรุด (จำนวนเต็ม int)
               </span>
             </div>
             <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
               คืนของ / ตัดชำรุด (Return & Adjust)
             </h1>
-            <p className="mt-1 text-sm sm:text-sm text-steel-300">
+            <p className="mt-1 text-sm sm:text-sm text-slate-300">
               รับของเหลือจากโครงการ/หน้างานกลับเข้าสโตร์ หรือบันทึกตัดชำรุด/สูญหาย
             </p>
           </div>
@@ -534,7 +534,7 @@ export default function AdjustStock() {
           <div className="flex items-center gap-2 self-start sm:self-center">
             <Link
               to="/store/issue/new"
-              className="rounded-lg bg-hivis text-steel-950 hover:bg-amber-400 font-semibold px-4 py-2 text-sm transition shadow-xs flex items-center gap-1.5"
+              className="rounded-lg bg-hivis text-slate-950 hover:bg-amber-400 font-semibold px-4 py-2 text-sm transition shadow-xs flex items-center gap-1.5"
             >
               <span>ไปที่หน้าเบิกของ</span>
             </Link>
@@ -543,7 +543,7 @@ export default function AdjustStock() {
       </div>
 
       {/* 2. Main Action Card */}
-      <div className="rounded-2xl border border-steel-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xs space-y-5">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xs space-y-5">
 
         {/* เลือกแท็บการทำงาน: 1. คืนของเหลือ | 2. ตัดชำรุด/ปรับยอด */}
         <div className="flex items-center gap-2 max-w-md">
@@ -577,8 +577,8 @@ export default function AdjustStock() {
 
           {/* ส่วนที่ 1: เลือกแหล่งที่มา (โครงการ / ออฟฟิศ / หน้างาน) */}
           <div className="space-y-3">
-            <span className="text-sm sm:text-sm font-bold text-steel-900 dark:text-slate-100 flex items-center gap-1.5">
-              <Building2 className="h-4 w-4 text-steel-700 dark:text-slate-400" />
+            <span className="text-sm sm:text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+              <Building2 className="h-4 w-4 text-slate-700 dark:text-slate-400" />
               <span>
                 1. {activeTab === 'return_stock' ? 'เลือกต้นทางที่ส่งของคืนมา *' : 'เลือกสถานที่ที่วัสดุชำรุด/สูญหาย *'}
               </span>
@@ -600,7 +600,7 @@ export default function AdjustStock() {
                         ? activeTab === 'return_stock'
                           ? 'border-[var(--primary)] dark:border-emerald-500 bg-[var(--primary)] dark:bg-emerald-950 text-white shadow-sm ring-2 ring-emerald-300 dark:ring-emerald-500/30'
                           : 'border-rose-700 dark:border-rose-500 bg-rose-900 dark:bg-rose-950 text-white shadow-sm ring-2 ring-rose-300 dark:ring-rose-500/30'
-                        : 'border-steel-200 dark:border-slate-700/80 bg-white dark:bg-slate-800/40 hover:bg-steel-50 dark:hover:bg-slate-800 text-steel-700 dark:text-slate-300'
+                        : 'border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-800/40 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
                       }`}
                   >
                     <div className="text-sm font-black flex items-center justify-between">
@@ -608,7 +608,7 @@ export default function AdjustStock() {
                       {isSelected && <CheckCircle2 className="h-4 w-4 text-hivis dark:text-amber-400" />}
                     </div>
                     <div
-                      className={`text-xs mt-1 line-clamp-2 ${isSelected ? 'text-steel-200 dark:text-slate-300' : 'text-steel-500 dark:text-slate-400'
+                      className={`text-xs mt-1 line-clamp-2 ${isSelected ? 'text-slate-200 dark:text-slate-300' : 'text-slate-500 dark:text-slate-400'
                         }`}
                     >
                       {opt.desc}
@@ -621,7 +621,7 @@ export default function AdjustStock() {
             {/* Dynamic Input Based on Target Type */}
             {targetType === 'project' ? (
               <div className="pt-2">
-                <label className="block text-sm font-bold text-steel-700 dark:text-slate-300 mb-1">
+                <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
                   ค้นหาและเลือกโครงการ *
                 </label>
                 <SearchableProjectSelect
@@ -638,20 +638,20 @@ export default function AdjustStock() {
               </div>
             ) : targetType === 'office' ? (
               <div className="pt-2">
-                <label className="block text-sm font-bold text-steel-700 dark:text-slate-300 mb-1">
+                <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
                   ระบุแผนก / ส่วนงานในออฟฟิศ
                 </label>
                 <input
                   type="text"
                   placeholder="เช่น แผนกบัญชี, ธุรการ, สโตร์, ส่วนกลาง"
-                  className="w-full rounded-xl border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm sm:text-sm text-steel-900 dark:text-slate-100 placeholder:text-steel-400 dark:placeholder:text-slate-500 focus:border-steel-900 dark:focus:border-amber-400 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-slate-900 dark:focus:border-amber-400 focus:outline-none"
                   value={targetLocation}
                   onChange={(e) => setTargetLocation(e.target.value)}
                 />
               </div>
             ) : (
               <div className="pt-2">
-                <label className="block text-sm font-bold text-steel-700 dark:text-slate-300 mb-1">
+                <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
                   ระบุชื่อหน้างาน / สถานที่ *
                 </label>
                 <input
@@ -659,7 +659,7 @@ export default function AdjustStock() {
                   placeholder="เช่น หน้างานบ้านคุณวินิจ หาดใหญ่, งานซ่อม O&M"
                   className={fieldErrorClass(
                     errors.targetLocation,
-                    'w-full rounded-xl border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm sm:text-sm text-steel-900 dark:text-slate-100 placeholder:text-steel-400 dark:placeholder:text-slate-500 focus:border-steel-900 dark:focus:border-amber-400 focus:outline-none'
+                    'w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-slate-900 dark:focus:border-amber-400 focus:outline-none'
                   )}
                   value={targetLocation}
                   onChange={(e) => {
@@ -674,15 +674,15 @@ export default function AdjustStock() {
           </div>
 
           {/* ส่วนที่ 2: เหตุผลในการทำรายการ (7 ปุ่มตรงตามตัวอย่าง) */}
-          <div className="space-y-3 pt-3 border-t border-steel-100 dark:border-slate-800">
+          <div className="space-y-3 pt-3 border-t border-slate-100 dark:border-slate-800">
             <div className="flex items-center justify-between">
-              <span className="text-sm sm:text-sm font-bold text-steel-900 dark:text-slate-100 flex items-center gap-1.5">
-                <FileSpreadsheet className="h-4 w-4 text-steel-700 dark:text-slate-400" />
+              <span className="text-sm sm:text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                <FileSpreadsheet className="h-4 w-4 text-slate-700 dark:text-slate-400" />
                 <span>
                   2. วัตถุประสงค์ / เหตุผลในการ{activeTab === 'return_stock' ? 'คืนของ' : 'ตัดชำรุด'} *
                 </span>
               </span>
-              <span className="text-xs text-steel-500 dark:text-slate-400">
+              <span className="text-xs text-slate-500 dark:text-slate-400">
                 เลือกประเภทเหตุผลที่ตรงกับความเป็นจริง
               </span>
             </div>
@@ -711,9 +711,9 @@ export default function AdjustStock() {
           </div>
 
           {/* ส่วนที่ 3: เลือกพัสดุและระบุจำนวน */}
-          <div className="space-y-3 pt-3 border-t border-steel-100 dark:border-slate-800">
-            <label className="block text-sm sm:text-sm font-bold text-steel-900 dark:text-slate-100 flex items-center gap-1.5">
-              <Boxes className="h-4 w-4 text-steel-700 dark:text-slate-400" />
+          <div className="space-y-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <label className="block text-sm sm:text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+              <Boxes className="h-4 w-4 text-slate-700 dark:text-slate-400" />
               <span>
                 3. เลือกวัสดุที่ต้องการ{activeTab === 'return_stock' ? 'คืน' : 'ตัดลด'} (จำนวนเต็ม int) *
               </span>
@@ -734,22 +734,22 @@ export default function AdjustStock() {
 
           {/* เมื่อเลือกวัสดุแล้ว */}
           {item && (
-            <div className="space-y-4 pt-3 border-t border-steel-100 dark:border-slate-800">
+            <div className="space-y-4 pt-3 border-t border-slate-100 dark:border-slate-800">
 
               {/* แถบยอดคงเหลือเดิม (int) */}
-              <div className="rounded-xl bg-steel-50 dark:bg-slate-800 border border-steel-200 dark:border-slate-700 p-3.5 flex items-center justify-between">
+              <div className="rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-3.5 flex items-center justify-between">
                 <div>
-                  <span className="text-xs text-steel-500 dark:text-slate-400 font-bold uppercase">วัสดุที่เลือก</span>
-                  <div className="font-bold text-steel-900 dark:text-white text-sm">{item.item_name}</div>
-                  <div className="text-sm text-steel-600 dark:text-slate-300 font-mono">
+                  <span className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase">วัสดุที่เลือก</span>
+                  <div className="font-bold text-slate-900 dark:text-white text-sm">{item.item_name}</div>
+                  <div className="text-sm text-slate-600 dark:text-slate-300 font-mono">
                     รหัส: <b>{item.item_code}</b> · ต้นทุนเฉลี่ย: <b>{baht(item.avg_unit_cost)}</b> บาท/{item.unit}
                   </div>
                 </div>
                 <div className="text-right">
-                  <span className="text-xs text-steel-500 dark:text-slate-400 font-bold uppercase">ยอดเดิมในสโตร์</span>
-                  <div className="text-xl font-mono font-black text-steel-900 dark:text-amber-400">
+                  <span className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase">ยอดเดิมในสโตร์</span>
+                  <div className="text-xl font-mono font-black text-slate-900 dark:text-amber-400">
                     {formatIntQty(currentStoreQty)}{' '}
-                    <span className="text-sm font-normal text-steel-600 dark:text-slate-400">{item.unit}</span>
+                    <span className="text-sm font-normal text-slate-600 dark:text-slate-400">{item.unit}</span>
                   </div>
                 </div>
               </div>
@@ -783,18 +783,18 @@ export default function AdjustStock() {
 
                   {/* สมการแสดงผลสด (int) */}
                   <div className="rounded-lg bg-white dark:bg-slate-800 p-3 border border-emerald-200 dark:border-emerald-800/60">
-                    <div className="text-xs font-bold text-steel-500 dark:text-slate-400 uppercase">
+                    <div className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase">
                       สรุปยอดคงคลังสโตร์หลักหลังรับคืน
                     </div>
                     <div className="mt-1 flex items-center gap-2 text-sm sm:text-sm font-mono font-bold flex-wrap">
-                      <span className="text-steel-600 dark:text-slate-300 bg-steel-100 dark:bg-slate-700 px-2 py-0.5 rounded">
+                      <span className="text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-700 px-2 py-0.5 rounded">
                         เดิมมี: {formatIntQty(currentStoreQty)} {item.unit}
                       </span>
                       <span className="text-emerald-700 dark:text-emerald-400 font-bold">+</span>
                       <span className="text-emerald-800 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-900/60 px-2 py-0.5 rounded font-black">
                         คืนมา: {returnedQty ? formatIntQty(toIntQty(returnedQty)) : 0} {item.unit}
                       </span>
-                      <span className="text-steel-600 dark:text-slate-400 font-bold">=</span>
+                      <span className="text-slate-600 dark:text-slate-400 font-bold">=</span>
                       <span className="text-emerald-900 dark:text-emerald-200 bg-emerald-200 dark:bg-emerald-900 px-2.5 py-0.5 rounded-md font-black">
                         รวมเป็น {formatIntQty(calculatedTotal)} {item.unit} ในสโตร์
                       </span>
@@ -830,18 +830,18 @@ export default function AdjustStock() {
                     </div>
 
                     <div className="rounded-lg bg-white dark:bg-slate-800 p-3 border border-rose-200 dark:border-rose-800/60">
-                      <div className="text-xs font-bold text-steel-500 dark:text-slate-400 uppercase">
+                      <div className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase">
                         คงเหลือในสโตร์หลังตัดลด
                       </div>
                       <div className="mt-1 flex items-center gap-2 text-sm sm:text-sm font-mono font-bold flex-wrap">
-                        <span className="text-steel-600 dark:text-slate-300 bg-steel-100 dark:bg-slate-700 px-2 py-0.5 rounded">
+                        <span className="text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-700 px-2 py-0.5 rounded">
                           เดิมมี: {formatIntQty(currentStoreQty)} {item.unit}
                         </span>
                         <span className="text-rose-700 dark:text-rose-400 font-bold">-</span>
                         <span className="text-rose-800 dark:text-rose-300 bg-rose-100 dark:bg-rose-900/60 px-2 py-0.5 rounded font-black">
                           ตัดออก: {reducedQty ? formatIntQty(toIntQty(reducedQty)) : 0} {item.unit}
                         </span>
-                        <span className="text-steel-600 dark:text-slate-400 font-bold">=</span>
+                        <span className="text-slate-600 dark:text-slate-400 font-bold">=</span>
                         <span className="text-rose-900 dark:text-rose-200 bg-rose-200 dark:bg-rose-900 px-2.5 py-0.5 rounded-md font-black">
                           คงเหลือ {formatIntQty(calculatedTotal)} {item.unit}
                         </span>
@@ -894,18 +894,18 @@ export default function AdjustStock() {
       <div className="space-y-4">
         {/* สรุปสถิติ 4 การ์ด (จำนวนรายการ และ ยอดเงินมูลค่าการคืน/ปรับลด) */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <div className="rounded-xl border border-steel-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 shadow-2xs">
-            <div className="flex items-center justify-between text-steel-500 dark:text-slate-400">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 shadow-2xs">
+            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
               <span className="text-xs font-bold uppercase tracking-wider">รายการทั้งหมด</span>
-              <RotateCcw className="h-4 w-4 text-steel-400" />
+              <RotateCcw className="h-4 w-4 text-slate-400 dark:text-slate-500" />
             </div>
             <div className="mt-1 flex items-baseline gap-1.5">
-              <span className="text-xl font-black font-mono text-steel-900 dark:text-white">
+              <span className="text-xl font-black font-mono text-slate-900 dark:text-white">
                 {metrics.totalCount}
               </span>
-              <span className="text-sm text-steel-500 dark:text-slate-400">รายการ</span>
+              <span className="text-sm text-slate-500 dark:text-slate-400">รายการ</span>
             </div>
-            <p className="mt-0.5 text-xs text-steel-400 truncate">ประวัติความเคลื่อนไหวทั้งหมด</p>
+            <p className="mt-0.5 text-xs text-slate-400 truncate dark:text-slate-500">ประวัติความเคลื่อนไหวทั้งหมด</p>
           </div>
 
           <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/50 dark:bg-emerald-950/20 p-3.5 shadow-2xs">
@@ -956,43 +956,43 @@ export default function AdjustStock() {
               </span>
               <span className="text-sm font-normal">บาท</span>
             </div>
-            <p className="mt-0.5 text-xs text-steel-500 dark:text-slate-400 truncate">รับคืนหักตัดชำรุด</p>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 truncate">รับคืนหักตัดชำรุด</p>
           </div>
         </div>
 
         {/* แผงตาราง/การ์ดประวัติ */}
-        <div className="rounded-2xl border border-steel-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-4">
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-4">
           {/* ส่วนหัว และตัวเลือกประเภท */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-steel-100 dark:border-slate-800 pb-3">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
             <div>
-              <h3 className="font-bold text-sm text-steel-900 dark:text-slate-100 flex items-center gap-1.5">
-                <RotateCcw className="h-4 w-4 text-steel-700 dark:text-amber-400" />
+              <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                <RotateCcw className="h-4 w-4 text-slate-700 dark:text-amber-400" />
                 <span>ประวัติการคืนของและปรับยอด ({filteredHistory.length} รายการ)</span>
               </h3>
-              <p className="text-xs text-steel-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 ตรวจสอบรายการคืนของจากโครงการและการตัดลดที่ผ่านมา พร้อมคำนวณมูลค่าเงินและราคาต้นทุน
               </p>
             </div>
 
             {/* แถบ Pills แยกประเภท: ทั้งหมด / คืนของ / ตัดชำรุด */}
-            <div className="flex rounded-xl bg-steel-100 dark:bg-slate-800 p-1 text-sm font-bold border border-steel-200 dark:border-slate-700">
+            <div className="flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-sm font-bold border border-slate-200 dark:border-slate-700">
               <button
                 type="button"
                 onClick={() => setHistKind('all')}
                 className={`rounded-lg px-3 py-1 transition flex items-center gap-1.5 cursor-pointer ${histKind === 'all'
-                    ? 'bg-white dark:bg-slate-900 text-steel-900 dark:text-amber-400 font-semibold shadow-xs'
-                    : 'text-steel-600 dark:text-slate-400 hover:text-steel-900 dark:hover:text-slate-200'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-amber-400 font-semibold shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                   }`}
               >
                 <span>ทั้งหมด</span>
-                <span className="rounded-full bg-steel-200 dark:bg-slate-700 px-1.5 text-xs">{history.length}</span>
+                <span className="rounded-full bg-slate-200 dark:bg-slate-700 px-1.5 text-xs">{history.length}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setHistKind('return')}
                 className={`rounded-lg px-3 py-1 transition flex items-center gap-1.5 cursor-pointer ${histKind === 'return'
                     ? 'bg-[var(--primary)] text-white font-semibold shadow-xs'
-                    : 'text-steel-600 dark:text-slate-400 hover:text-emerald-600'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-emerald-600'
                   }`}
               >
                 <RotateCcw className="h-3 w-3" />
@@ -1006,7 +1006,7 @@ export default function AdjustStock() {
                 onClick={() => setHistKind('damage')}
                 className={`rounded-lg px-3 py-1 transition flex items-center gap-1.5 cursor-pointer ${histKind === 'damage'
                     ? 'bg-rose-600 text-white font-semibold shadow-xs'
-                    : 'text-steel-600 dark:text-slate-400 hover:text-rose-600'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-rose-600'
                   }`}
               >
                 <TrendingDown className="h-3 w-3" />
@@ -1019,13 +1019,13 @@ export default function AdjustStock() {
           </div>
 
           {/* แถบตัวกรองแถว 1: ค้นหา + เรียงลำดับ + สลับโหมดมุมมอง */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 text-sm bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl border border-steel-200 dark:border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 text-sm bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
             <div className="relative flex-1 min-w-[220px] max-w-md">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-steel-400" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
               <input
                 type="text"
                 placeholder="ค้นหาเลขที่, วัสดุ, รหัส, โครงการ, หมายเหตุ..."
-                className="w-full h-9 pl-9 pr-8 rounded-lg border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-steel-900 dark:text-slate-100 placeholder:text-steel-400 focus:outline-none focus:border-amber-500"
+                className="w-full h-9 pl-9 pr-8 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-amber-500"
                 value={histSearch}
                 onChange={(e) => setHistSearch(e.target.value)}
               />
@@ -1033,7 +1033,7 @@ export default function AdjustStock() {
                 <button
                   type="button"
                   onClick={() => setHistSearch('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-steel-400 hover:text-steel-600 cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer dark:text-slate-500"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -1048,13 +1048,13 @@ export default function AdjustStock() {
               />
 
               {/* สลับมุมมอง ตาราง / การ์ด */}
-              <div className="flex rounded-lg bg-steel-100 dark:bg-slate-800 p-0.5 border border-steel-200 dark:border-slate-700">
+              <div className="flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700">
                 <button
                   type="button"
                   onClick={() => setViewMode('table')}
                   className={`px-2.5 py-1 text-sm font-semibold rounded-lg transition flex items-center gap-1 cursor-pointer ${viewMode === 'table'
-                      ? 'bg-white dark:bg-slate-900 text-steel-900 dark:text-amber-400 shadow-2xs'
-                      : 'text-steel-600 dark:text-slate-400 hover:text-steel-900 dark:hover:text-slate-200'
+                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-amber-400 shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                     }`}
                   title="มุมมองตาราง"
                 >
@@ -1065,8 +1065,8 @@ export default function AdjustStock() {
                   type="button"
                   onClick={() => setViewMode('cards')}
                   className={`px-2.5 py-1 text-sm font-semibold rounded-lg transition flex items-center gap-1 cursor-pointer ${viewMode === 'cards'
-                      ? 'bg-white dark:bg-slate-900 text-steel-900 dark:text-amber-400 shadow-2xs'
-                      : 'text-steel-600 dark:text-slate-400 hover:text-steel-900 dark:hover:text-slate-200'
+                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-amber-400 shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                     }`}
                   title="มุมมองการ์ด"
                 >
@@ -1078,7 +1078,7 @@ export default function AdjustStock() {
           </div>
 
           {/* แถบตัวกรองแถว 2: โครงการ + ช่วงเวลา presets + ปฏิทินกำหนดเอง */}
-          <div className="flex flex-wrap items-center justify-between gap-3 text-sm bg-slate-50/70 dark:bg-slate-800/40 p-3 rounded-xl border border-steel-200/80 dark:border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm bg-slate-50/70 dark:bg-slate-800/40 p-3 rounded-xl border border-slate-200/80 dark:border-slate-800">
             <div className="flex flex-wrap items-center gap-2">
               {/* เลือกโครงการ */}
               <div className="min-w-[240px]">
@@ -1101,7 +1101,7 @@ export default function AdjustStock() {
 
               {/* ช่วงเวลา presets */}
               <div className="flex flex-wrap items-center gap-1">
-                <span className="font-bold text-steel-600 dark:text-slate-300 mr-1 flex items-center gap-1">
+                <span className="font-bold text-slate-600 dark:text-slate-300 mr-1 flex items-center gap-1">
                   <Calendar className="h-3.5 w-3.5" /> ช่วงเวลา:
                 </span>
                 {[
@@ -1124,7 +1124,7 @@ export default function AdjustStock() {
                       }}
                       className={`px-2.5 py-1 rounded-lg text-sm font-semibold transition cursor-pointer border ${active
                           ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-2xs font-semibold'
-                          : 'border-steel-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-steel-700 dark:text-slate-300 hover:bg-steel-100 dark:hover:bg-slate-700'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
                         }`}
                     >
                       {p.label}
@@ -1137,7 +1137,7 @@ export default function AdjustStock() {
             {/* Custom Date Inputs & Clear Filter */}
             <div className="flex items-center gap-2">
               <div className="flex items-center gap-1.5">
-                <span className="text-steel-500 dark:text-slate-400 text-sm">ตั้งแต่:</span>
+                <span className="text-slate-500 dark:text-slate-400 text-sm">ตั้งแต่:</span>
                 <input
                   type="date"
                   value={startDate}
@@ -1145,9 +1145,9 @@ export default function AdjustStock() {
                     setStartDate(e.target.value)
                     setPeriodPreset('custom')
                   }}
-                  className="rounded-lg border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-sm text-steel-800 dark:text-slate-100 focus:outline-none focus:border-amber-500"
+                  className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:border-amber-500"
                 />
-                <span className="text-steel-400 text-sm">ถึง:</span>
+                <span className="text-slate-400 text-sm dark:text-slate-500">ถึง:</span>
                 <input
                   type="date"
                   value={endDate}
@@ -1155,7 +1155,7 @@ export default function AdjustStock() {
                     setEndDate(e.target.value)
                     setPeriodPreset('custom')
                   }}
-                  className="rounded-lg border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-sm text-steel-800 dark:text-slate-100 focus:outline-none focus:border-amber-500"
+                  className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:border-amber-500"
                 />
               </div>
 
@@ -1173,8 +1173,8 @@ export default function AdjustStock() {
           </div>
 
           {filteredHistory.length === 0 ? (
-            <div className="py-12 text-center text-sm text-steel-400 dark:text-slate-500">
-              <RotateCcw className="h-8 w-8 mx-auto text-steel-300 dark:text-slate-600 mb-2 opacity-60" />
+            <div className="py-12 text-center text-sm text-slate-400 dark:text-slate-500">
+              <RotateCcw className="h-8 w-8 mx-auto text-slate-300 dark:text-slate-600 mb-2 opacity-60" />
               <p className="font-semibold">ไม่พบข้อมูลประวัติการปรับสต็อกหรือคืนของตามเงื่อนไขที่เลือก</p>
               {hasActiveFilters && (
                 <button
@@ -1188,7 +1188,7 @@ export default function AdjustStock() {
             </div>
           ) : viewMode === 'table' ? (
             /* 1. มุมมองตาราง (Table View) พร้อมคอลัมน์ราคาต่อหน่วยและมูลค่ารวม */
-            <div className="overflow-x-auto rounded-xl border border-steel-200 dark:border-slate-800">
+            <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
                 <table className="table-auto w-full text-sm text-left">
                   <thead className="erp-thead">
                     <tr>
@@ -1227,17 +1227,17 @@ export default function AdjustStock() {
 
                       return (
                         <tr key={h.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
-                          <td className="py-3 px-3.5 font-mono font-bold text-steel-900 dark:text-amber-400 whitespace-nowrap">
+                          <td className="py-3 px-3.5 font-mono font-bold text-slate-900 dark:text-amber-400 whitespace-nowrap">
                             {h.adj_no || '-'}
                           </td>
-                          <td className="py-3 px-3 text-steel-500 dark:text-slate-400 whitespace-nowrap">
+                          <td className="py-3 px-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">
                             {(() => {
                               const { date, time } = formatDateTimeParts(h.created_at)
                               if (date === '-') return '-'
                               return (
                                 <div className="flex flex-col text-sm leading-tight">
-                                  <span className="font-semibold text-steel-800 dark:text-slate-200">{date}</span>
-                                  <span className="flex items-center gap-1 text-xs text-steel-400 dark:text-slate-500 font-mono mt-0.5">
+                                  <span className="font-semibold text-slate-800 dark:text-slate-200">{date}</span>
+                                  <span className="flex items-center gap-1 text-xs text-slate-400 dark:text-slate-500 font-mono mt-0.5">
                                     <Clock className="h-3 w-3" />
                                     {time} น.
                                   </span>
@@ -1246,18 +1246,18 @@ export default function AdjustStock() {
                             })()}
                           </td>
                           <td className="py-3 px-3 min-w-[200px]">
-                            <div className="font-bold text-steel-900 dark:text-slate-100 leading-snug">
+                            <div className="font-bold text-slate-900 dark:text-slate-100 leading-snug">
                               {h.inventory_items?.item_name || '-'}
                             </div>
-                            <div className="text-xs text-steel-500 dark:text-slate-400 font-mono mt-0.5 flex items-center gap-1.5">
-                              <span className="rounded bg-steel-100 dark:bg-slate-800 px-1 py-0.2 border border-steel-200 dark:border-slate-700">
+                            <div className="text-xs text-slate-500 dark:text-slate-400 font-mono mt-0.5 flex items-center gap-1.5">
+                              <span className="rounded bg-slate-100 dark:bg-slate-800 px-1 py-0.2 border border-slate-200 dark:border-slate-700">
                                 {h.inventory_items?.item_code || ''}
                               </span>
                             </div>
                           </td>
-                          <td className="py-3 px-3 text-right font-mono text-steel-600 dark:text-slate-300 whitespace-nowrap">
+                          <td className="py-3 px-3 text-right font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
                             <span className="font-semibold">{formatIntQty(h.qty_before)}</span>{' '}
-                            <span className="text-xs text-steel-400">{unit}</span>
+                            <span className="text-xs text-slate-400 dark:text-slate-500">{unit}</span>
                           </td>
                           <td className="py-3 px-3 text-right font-mono font-bold whitespace-nowrap">
                             <span
@@ -1270,16 +1270,16 @@ export default function AdjustStock() {
                             </span>
                           </td>
                           <td className="py-3 px-3 text-right font-mono font-bold whitespace-nowrap">
-                            <span className="text-steel-900 dark:text-white">
+                            <span className="text-slate-900 dark:text-white">
                               {formatIntQty(h.qty_after)}
                             </span>{' '}
-                            <span className="text-xs text-steel-400 font-normal">{unit}</span>
+                            <span className="text-xs text-slate-400 font-normal dark:text-slate-500">{unit}</span>
                           </td>
-                          <td className="py-3 px-3 text-right font-mono text-steel-600 dark:text-slate-300 whitespace-nowrap">
+                          <td className="py-3 px-3 text-right font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
                             {effectiveUnitCost > 0 ? (
                               <span>{baht(effectiveUnitCost)} บ.</span>
                             ) : (
-                              <span className="text-steel-400">-</span>
+                              <span className="text-slate-400 dark:text-slate-500">-</span>
                             )}
                           </td>
                           <td className="py-3 px-3.5 text-right font-mono whitespace-nowrap">
@@ -1290,10 +1290,10 @@ export default function AdjustStock() {
                                     : 'text-rose-700 dark:text-rose-400'
                                   }`}
                               >
-                                {baht(lineTotal)} <span className="text-xs font-normal text-steel-400">บาท</span>
+                                {baht(lineTotal)} <span className="text-xs font-normal text-slate-400 dark:text-slate-500">บาท</span>
                               </span>
                             ) : (
-                              <span className="text-steel-400">-</span>
+                              <span className="text-slate-400 dark:text-slate-500">-</span>
                             )}
                           </td>
                           <td className="py-3 px-3 whitespace-nowrap">
@@ -1313,7 +1313,7 @@ export default function AdjustStock() {
                                 ไซต์หน้างาน
                               </span>
                             ) : (
-                              <span className="text-steel-400 text-sm">ของกลาง / สโตร์</span>
+                              <span className="text-slate-400 text-sm dark:text-slate-500">ของกลาง / สโตร์</span>
                             )}
                           </td>
                           <td className="py-3 px-3.5 min-w-[200px]">
@@ -1324,7 +1324,7 @@ export default function AdjustStock() {
                                 </span>
                               </div>
                             )}
-                            <div className="text-sm text-steel-600 dark:text-slate-300 leading-relaxed" title={h.reason}>
+                            <div className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed" title={h.reason}>
                               {parsed.detail || (!parsed.badge ? h.reason : '') || '-'}
                             </div>
                           </td>
@@ -1354,10 +1354,10 @@ export default function AdjustStock() {
                 return (
                   <div
                     key={h.id}
-                    className="rounded-xl border border-steel-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs hover:shadow-md transition space-y-3"
+                    className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs hover:shadow-md transition space-y-3"
                   >
                     {/* ส่วนบนของการ์ด */}
-                    <div className="flex items-start justify-between gap-2 border-b border-steel-100 dark:border-slate-800 pb-2.5">
+                    <div className="flex items-start justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2.5">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span
                           className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold border ${isIncrease
@@ -1368,11 +1368,11 @@ export default function AdjustStock() {
                           {isIncrease ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
                           <span>{isIncrease ? 'รับคืนสต็อก' : 'ตัดชำรุด/ลดยอด'}</span>
                         </span>
-                        <span className="font-mono text-sm font-bold text-steel-900 dark:text-amber-400">
+                        <span className="font-mono text-sm font-bold text-slate-900 dark:text-amber-400">
                           {h.adj_no || '-'}
                         </span>
                       </div>
-                      <span className="text-xs font-mono text-steel-400 dark:text-slate-500 flex items-center gap-1">
+                      <span className="text-xs font-mono text-slate-400 dark:text-slate-500 flex items-center gap-1">
                         <Clock className="h-3 w-3" />
                         {date} {time !== '-' ? `${time} น.` : ''}
                       </span>
@@ -1380,33 +1380,33 @@ export default function AdjustStock() {
 
                     {/* รายละเอียดพัสดุ */}
                     <div>
-                      <div className="font-bold text-sm text-steel-900 dark:text-white leading-snug">
+                      <div className="font-bold text-sm text-slate-900 dark:text-white leading-snug">
                         {h.inventory_items?.item_name || '-'}
                       </div>
-                      <div className="text-xs font-mono text-steel-500 dark:text-slate-400 mt-0.5">
+                      <div className="text-xs font-mono text-slate-500 dark:text-slate-400 mt-0.5">
                         {h.inventory_items?.item_code || ''}
                       </div>
                     </div>
 
                     {/* กล่องตัวเลขความเคลื่อนไหว & มูลค่าเงิน */}
-                    <div className="grid grid-cols-2 gap-2 rounded-lg bg-steel-50 dark:bg-slate-800/60 p-2.5 border border-steel-100 dark:border-slate-800">
+                    <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 p-2.5 border border-slate-100 dark:border-slate-800">
                       <div>
-                        <span className="text-xs text-steel-400 uppercase tracking-wide block">จำนวนที่เปลี่ยน:</span>
-                        <div className="font-mono text-sm font-bold text-steel-800 dark:text-slate-200 mt-0.5">
+                        <span className="text-xs text-slate-400 uppercase tracking-wide block dark:text-slate-500">จำนวนที่เปลี่ยน:</span>
+                        <div className="font-mono text-sm font-bold text-slate-800 dark:text-slate-200 mt-0.5">
                           {isIncrease ? (
                             <span className="text-emerald-600 dark:text-emerald-400 font-black">+{formatIntQty(diffQty)}</span>
                           ) : (
                             <span className="text-rose-600 dark:text-rose-400 font-black">-{formatIntQty(diffQty)}</span>
                           )}{' '}
-                          <span className="text-sm font-normal text-steel-500">{unit}</span>
+                          <span className="text-sm font-normal text-slate-500 dark:text-slate-400">{unit}</span>
                         </div>
-                        <div className="text-xs text-steel-400 font-mono mt-0.5">
+                        <div className="text-xs text-slate-400 font-mono mt-0.5 dark:text-slate-500">
                           (เดิม {formatIntQty(h.qty_before)}  {formatIntQty(h.qty_after)})
                         </div>
                       </div>
 
                       <div className="text-right">
-                        <span className="text-xs text-steel-400 uppercase tracking-wide block">
+                        <span className="text-xs text-slate-400 uppercase tracking-wide block dark:text-slate-500">
                           {isIncrease ? 'มูลค่ารับคืน:' : 'มูลค่าตัดลด:'}
                         </span>
                         <div
@@ -1418,7 +1418,7 @@ export default function AdjustStock() {
                           {lineTotal > 0 ? baht(lineTotal) : '-'} <span className="text-xs font-normal">บาท</span>
                         </div>
                         {effectiveUnitCost > 0 && (
-                          <div className="text-xs text-steel-400 font-mono mt-0.5">
+                          <div className="text-xs text-slate-400 font-mono mt-0.5 dark:text-slate-500">
                             @{baht(effectiveUnitCost)} บ./{unit}
                           </div>
                         )}
@@ -1426,9 +1426,9 @@ export default function AdjustStock() {
                     </div>
 
                     {/* โครงการ & เหตุผล */}
-                    <div className="space-y-1.5 text-sm pt-1 border-t border-steel-100 dark:border-slate-800">
-                      <div className="flex items-center gap-1.5 text-xs text-steel-600 dark:text-slate-300">
-                        <Briefcase className="h-3.5 w-3.5 text-steel-400 shrink-0" />
+                    <div className="space-y-1.5 text-sm pt-1 border-t border-slate-100 dark:border-slate-800">
+                      <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+                        <Briefcase className="h-3.5 w-3.5 text-slate-400 shrink-0 dark:text-slate-500" />
                         {proj ? (
                           <span className="font-semibold text-indigo-700 dark:text-indigo-400 truncate">
                             {proj.project_code} · {proj.project_name}
@@ -1438,19 +1438,19 @@ export default function AdjustStock() {
                         ) : (h.reason && h.reason.includes('หน้างาน')) ? (
                           <span className="font-semibold text-cyan-700 dark:text-cyan-400">ไซต์หน้างาน</span>
                         ) : (
-                          <span className="text-steel-400">ของกลาง/สโตร์</span>
+                          <span className="text-slate-400 dark:text-slate-500">ของกลาง/สโตร์</span>
                         )}
                       </div>
 
                       {parsed.badge && (
                         <div className="pt-0.5">
-                          <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-steel-100 dark:bg-slate-800 text-steel-700 dark:text-slate-300 border border-steel-200 dark:border-slate-700">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                             {parsed.badge}
                           </span>
                         </div>
                       )}
                       {parsed.detail && (
-                        <p className="text-xs text-steel-500 dark:text-slate-400 line-clamp-2">
+                        <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">
                           {parsed.detail}
                         </p>
                       )}

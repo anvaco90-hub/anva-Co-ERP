@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Plus, Trash2, Fuel, Pencil } from 'lucide-react'
+import { Plus, Trash2, Fuel, Pencil, Calendar, Search, Car, List, BookCheck } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { toast } from '../../lib/toast'
 import { confirmDialog } from '../../lib/confirmDialog'
@@ -9,6 +9,7 @@ import { requireWrite, errorMessage } from '../../lib/permissions'
 import { useAuth } from '../../context/AuthContext'
 import { FLEET_DIVISIONS, inMonthRange, plateByMonth, sumBy } from '../../lib/fleetCard'
 import Button from '../../components/common/Button'
+import PageHeader from '../../components/common/PageHeader'
 import Modal from '../../components/common/Modal'
 import CurrencyInput from '../../components/CurrencyInput'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
@@ -17,6 +18,13 @@ import { postedKeys, postModuleJvs, unpostModuleJvs } from '../../lib/moduleJour
 import { formatThaiDate } from '../../lib/accounting'
 
 const inputCls = 'erp-field'
+const card = 'rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900'
+const SectionTitle = ({ icon: Icon, children, right = null }) => (
+  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <div className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300"><Icon className="h-4 w-4 text-slate-400" />{children}</div>
+    {right}
+  </div>
+)
 const thisMonth = () => localToday().slice(0, 7)
 const thaiMonth = (m) => {
   const [y, mm] = m.split('-').map(Number)
@@ -34,6 +42,7 @@ export default function FleetCardPage() {
   const [editing, setEditing] = useState(null)
   const [posted, setPosted] = useState(new Set())
   const [payCode, setPayCode] = useState(PAY_ACCOUNTS[0][0])
+  const [q, setQ] = useState('')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -55,6 +64,11 @@ export default function FleetCardPage() {
   const inRange = useMemo(() => inMonthRange(rows, fromMonth, toMonth), [rows, fromMonth, toMonth])
   const byDivision = useMemo(() => sumBy(inRange, 'division'), [inRange])
   const grid = useMemo(() => plateByMonth(rows, fromMonth, toMonth), [rows, fromMonth, toMonth])
+  const shown = useMemo(() => {
+    const t = q.trim().toLowerCase()
+    if (!t) return inRange
+    return inRange.filter((r) => [r.vehicle_plate, r.station_name, r.driver_name, r.site_name, r.slip_no, r.projects?.project_name].some((v) => String(v || '').toLowerCase().includes(t)))
+  }, [inRange, q])
   const total = byDivision.reduce((s, d) => s + d.amount, 0)
 
   const oneMonth = fromMonth === toMonth ? toMonth : ''
@@ -89,21 +103,20 @@ export default function FleetCardPage() {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">ฟีดการ์ด (ค่าน้ำมัน)</h1>
-          <p className="text-sm text-slate-500">บันทึกการเติมน้ำมัน สรุปรายทะเบียนรถและรายฝ่าย</p>
-        </div>
-        <Button icon={<Plus className="h-4 w-4" />} onClick={openNew}>บันทึกเติมน้ำมัน</Button>
-      </div>
+      <PageHeader
+        icon={Fuel}
+        title="ฟีดการ์ด (ค่าน้ำมัน)"
+        subtitle="บันทึกการเติมน้ำมัน สรุปรายทะเบียนรถและรายฝ่าย"
+        actions={<Button icon={<Plus className="h-4 w-4" />} onClick={openNew}>บันทึกเติมน้ำมัน</Button>}
+      />
 
-      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-sm">
+      <div className={`${card} flex flex-wrap items-end gap-3 text-sm`}>
         <label>
-          <span className="erp-label">ตั้งแต่เดือน</span>
+          <span className="erp-label flex items-center gap-1"><Calendar className="h-3.5 w-3.5" />ตั้งแต่เดือน</span>
           <input type="month" className={inputCls} value={fromMonth} onChange={(e) => setFromMonth(e.target.value)} />
         </label>
         <label>
-          <span className="erp-label">ถึงเดือน</span>
+          <span className="erp-label flex items-center gap-1"><Calendar className="h-3.5 w-3.5" />ถึงเดือน</span>
           <input type="month" className={inputCls} value={toMonth} onChange={(e) => setToMonth(e.target.value)} />
         </label>
         <Button variant="secondary" onClick={() => { setFromMonth(thisMonth()); setToMonth(thisMonth()) }}>เดือนนี้</Button>
@@ -116,7 +129,7 @@ export default function FleetCardPage() {
                 {PAY_ACCOUNTS.map(([c, l]) => <option key={c} value={c}>{l}</option>)}
               </select>
             </label>
-            <Button onClick={postMonth}>{monthPosted ? 'ลงบัญชีใหม่' : 'ลงบัญชี'}เดือน {oneMonth}</Button>
+            <Button icon={<BookCheck className="h-4 w-4" />} onClick={postMonth}>{monthPosted ? 'ลงบัญชีใหม่' : 'ลงบัญชี'}เดือน {oneMonth}</Button>
             {monthPosted && <Button variant="secondary" onClick={unpostMonth}>ยกเลิกการลงบัญชี</Button>}
           </div>
         ) : (
@@ -124,20 +137,22 @@ export default function FleetCardPage() {
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
-          <div className="text-sm text-slate-500">รวมทั้งหมด</div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className={card}>
+          <div className="text-xs text-slate-500">รวมทั้งหมด</div>
           <div className="text-lg font-bold tabular-nums text-slate-900 dark:text-white">{baht(total)}</div>
         </div>
         {FLEET_DIVISIONS.map((d) => (
-          <div key={d} className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
-            <div className="text-sm text-slate-500">ฝ่าย{d}</div>
+          <div key={d} className={card}>
+            <div className="text-xs text-slate-500">ฝ่าย{d}</div>
             <div className="text-lg font-bold tabular-nums text-slate-900 dark:text-white">{baht(byDivision.find((x) => x.key === d)?.amount || 0)}</div>
           </div>
         ))}
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
+      <div className={card}>
+        <SectionTitle icon={Car}>สรุปรายทะเบียนรถ</SectionTitle>
+        <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="erp-thead">
             <tr>
@@ -160,9 +175,18 @@ export default function FleetCardPage() {
             )}
           </tbody>
         </table>
+        </div>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
+      <div className={card}>
+        <SectionTitle icon={List}>รายการเติมน้ำมัน</SectionTitle>
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[220px] flex-1 max-w-md">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input className="erp-field pl-9" placeholder="ค้นหาทะเบียน ปั๊ม ผู้เบิก หน้างาน..." value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
+        </div>
+        <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="erp-thead">
             <tr>
@@ -181,10 +205,10 @@ export default function FleetCardPage() {
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {loading ? (
               <tr><td colSpan={10} className="erp-empty">กำลังโหลดข้อมูล...</td></tr>
-            ) : inRange.length === 0 ? (
+            ) : shown.length === 0 ? (
               <tr><td colSpan={10} className="erp-empty">ไม่มีรายการในช่วงที่เลือก</td></tr>
             ) : (
-              inRange.map((r) => (
+              shown.map((r) => (
                 <tr key={r.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                   <td className="py-3 px-4 whitespace-nowrap">{formatThaiDate(r.transaction_date)}</td>
                   <td className="py-3 px-4 font-semibold whitespace-nowrap">{r.vehicle_plate}</td>
@@ -193,7 +217,7 @@ export default function FleetCardPage() {
                   <td className="py-3 px-4">{[r.site_name, r.projects?.project_name].filter(Boolean).join(' · ') || '-'}</td>
                   <td className="py-3 px-4">{r.slip_no || '-'}{r.vat_claim && <span className="ml-1 text-sm font-semibold text-emerald-600">VAT</span>}</td>
                   <td className="py-3 px-4">{r.driver_name || '-'}</td>
-                  <td className="py-3 px-4 whitespace-nowrap">{r.paid_date || <span className="text-amber-600">ยังไม่ชำระ</span>}</td>
+                  <td className="py-3 px-4 whitespace-nowrap">{r.paid_date ? formatThaiDate(r.paid_date) : <span className="text-amber-600">ยังไม่ชำระ</span>}</td>
                   <td className="py-3 px-4 text-right tabular-nums font-semibold">{baht(r.amount)}</td>
                   <td className="py-3 px-4 text-right whitespace-nowrap">
                     <Button size="sm" variant="ghost" onClick={() => setEditing({ ...r, project_id: r.project_id || '', paid_date: r.paid_date || '', slip_no: r.slip_no || '', site_name: r.site_name || '' })}><Pencil className="h-4 w-4" /></Button>
@@ -204,6 +228,7 @@ export default function FleetCardPage() {
             )}
           </tbody>
         </table>
+        </div>
       </div>
 
       {editing && (
@@ -306,15 +331,15 @@ function FleetEntryModal({ draft, plates, projects, canWrite, onClose, onSaved }
           </select>
         )}
         {field('ยอดค่าน้ำมัน *', <CurrencyInput className="!h-10 !py-2 !text-sm" value={f.amount} showScaleHelper={false} onChange={(v) => set({ amount: v })} />)}
-        {field('ชื่องาน / หน้างาน (พิมพ์ได้)', <input className={inputCls} value={f.site_name} placeholder="เช่น หน้างานบ้านคุณ ก, ไปซื้อของ" onChange={(e) => set({ site_name: e.target.value })} />)}
-        {field('ผูกกับโครงการ (ถ้ามี)', <SearchableProjectSelect projects={projects} value={f.project_id} onChange={(v) => set({ project_id: v })} />)}
+        {field('ชื่อหน้างาน (พิมพ์ได้)', <input className={inputCls} value={f.site_name} placeholder="เช่น หน้างานบ้านคุณ ก, ไปซื้อของ" onChange={(e) => set({ site_name: e.target.value })} />)}
+        {field('โครงการ (ถ้ามี)', <SearchableProjectSelect projects={projects} value={f.project_id} onChange={(v) => set({ project_id: v })} />)}
         {field('เลขที่ใบกำกับ', <input className={inputCls} value={f.slip_no} onChange={(e) => set({ slip_no: e.target.value })} />)}
         <label className="flex items-center gap-2 sm:col-span-2">
           <input type="checkbox" checked={Boolean(f.vat_claim)} onChange={(e) => set({ vat_claim: e.target.checked })} />
           ยอดนี้รวม VAT 7% และขอคืนภาษีซื้อได้ (มีใบกำกับเต็มรูป ไม่ใช่รถยนต์นั่ง)
         </label>
         {field('ผู้เบิก *', <input className={inputCls} value={f.driver_name || ''} onChange={(e) => set({ driver_name: e.target.value })} />)}
-        {field('วันที่ชำระรายการฟีดการ์ด', <input type="date" className={inputCls} value={f.paid_date} onChange={(e) => set({ paid_date: e.target.value })} />)}
+        {field('วันที่ชำระ', <input type="date" className={inputCls} value={f.paid_date} onChange={(e) => set({ paid_date: e.target.value })} />)}
         {errors.map((e) => <p key={e} className="sm:col-span-2 font-semibold text-rose-600">{e}</p>)}
       </div>
       <div className="flex justify-end gap-2 border-t border-slate-200 dark:border-slate-800 px-5 py-3">
