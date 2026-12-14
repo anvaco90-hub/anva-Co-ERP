@@ -118,7 +118,7 @@ export default function TaxReportsPage() {
 
       const [contactsRes, vendorsRes, customersRes, projectsRes] = await Promise.all([
         contactIds.length > 0
-          ? supabase.from('contacts').select('id, company_name, business_name, tax_id, branch_code, address').in('id', contactIds)
+          ? supabase.from('contacts').select('id, company_name, business_name, tax_id, branch_code, address, postal_code').in('id', contactIds)
           : { data: [] },
         contactIds.length > 0
           ? supabase.from('vendors').select('id, vendor_name, tax_id, address').in('id', contactIds)
@@ -218,7 +218,7 @@ export default function TaxReportsPage() {
     }).map((r) => {
       // show the payee the certificate and RD file use
       const payee = resolveWhtRow(r, r.contacts)
-      return { ...r, contacts: { ...r.contacts, company_name: payee.name, tax_id: payee.taxId, branch_code: payee.branchCode, address: payee.address } }
+      return { ...r, payee, contacts: { ...r.contacts, company_name: payee.name, tax_id: payee.taxId, branch_code: payee.branchCode, address: payee.address } }
     })
   }, [taxRecords, whtFormFilter])
 
@@ -310,7 +310,7 @@ export default function TaxReportsPage() {
 
   // Export RD Prep file for WHT
   const handleExportRDPrep = () => {
-    const records = whtRowsForOutput(whtRows).map((r) => resolveWhtRow(r, r.contacts))
+    const records = whtRowsForOutput(whtRows).map((r) => r.payee)
     if (records.length === 0) { toast('ไม่มีรายการภาษีหัก ณ ที่จ่ายสำหรับส่งออก'); return }
     try {
       exportRDPrepWHT(`RDPREP_WHT_${selectedYear}_${selectedMonth}`, records, whtFormFilter)

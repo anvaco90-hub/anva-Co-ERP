@@ -21,8 +21,9 @@ export function groupCertificates(resolved) {
 
 export function build50TawiHtml({ payer, certificate, signatureUrl, stampUrl }) {
   const { payee, rows } = certificate
-  const snapshot = rows[0].payerSnapshot
-  const who = snapshot ? fromRow(snapshot) : payer
+  // the payer stored at filing counts only while the document stays filed and the copy is complete
+  const stored = payee.status === 'ยื่นภาษีแล้ว' && rows[0].payerSnapshot ? fromRow(rows[0].payerSnapshot) : null
+  const who = stored?.name && normalizeTaxId(stored.taxId).length === 13 ? stored : payer
   if (!who?.name || normalizeTaxId(who.taxId).length !== 13) {
     throw new Error('ข้อมูลบริษัทผู้จ่ายไม่ครบ กรอกที่ ตั้งค่าบัญชี > ข้อมูลบริษัท')
   }
@@ -76,6 +77,13 @@ export function build50TawiHtml({ payer, certificate, signatureUrl, stampUrl }) 
   </div>
 </section>`
 }
+
+// withStamp undefined: each certificate follows its own signature setting
+export const build50TawiPages = ({ payer, certificates, signatureUrl, stampUrl, withStamp }) =>
+  certificates.map((certificate) => {
+    const signed = withStamp ?? certificate.rows[0].includeSignature !== false
+    return build50TawiHtml({ payer, certificate, signatureUrl: signed ? signatureUrl : null, stampUrl: signed ? stampUrl : null })
+  })
 
 export const wrap50Tawi = (title, pages) => `<!DOCTYPE html>
 <html lang="th"><head><meta charset="utf-8"/>

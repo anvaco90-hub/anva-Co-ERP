@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { ensureContactIdForEntity } from '../../lib/contactsSync'
 import { toast } from '../../lib/toast'
+import { isValidTaxId } from '../../lib/whtPayee'
 import Modal from '../../components/common/Modal'
 import Button from '../../components/common/Button'
 
@@ -20,7 +21,7 @@ export default function WhtPayeeModal({ row, ids, onClose, onSaved }) {
   const save = async (e) => {
     e.preventDefault()
     const clean = { name: name.trim(), address: address.trim(), branch: branch || '00000' }
-    if (!clean.name || taxId.length !== 13 || !clean.address) {
+    if (!clean.name || !isValidTaxId(taxId) || !clean.address) {
       setError('กรอกชื่อ เลขผู้เสียภาษี 13 หลัก และที่อยู่ให้ครบ')
       return
     }
@@ -34,7 +35,8 @@ export default function WhtPayeeModal({ row, ids, onClose, onSaved }) {
       if (!contactId) throw new Error('สร้างรายชื่อผู้ติดต่อไม่สำเร็จ')
       // select() so a write blocked by RLS is reported instead of passing silently
       const contact = await supabase.from('contacts')
-        .update({ tax_id: taxId, branch_code: clean.branch, address: clean.address })
+        // the Contacts form reads registered_address first and writes it back over address
+        .update({ tax_id: taxId, branch_code: clean.branch, address: clean.address, registered_address: clean.address })
         .eq('id', contactId).select('id')
       if (contact.error || !contact.data?.length) throw new Error(`บันทึกผู้ติดต่อไม่สำเร็จ: ${contact.error?.message || 'ไม่มีสิทธิ์แก้ไข'}`)
       const tax = await supabase.from('tax_records')

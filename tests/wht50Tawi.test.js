@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { groupCertificates, build50TawiHtml } from '../src/lib/wht50Tawi.js'
+import { groupCertificates, build50TawiHtml, build50TawiPages } from '../src/lib/wht50Tawi.js'
 import { siblingIds } from '../src/lib/whtPayee.js'
 
 const payer = { name: 'บริษัท ก', taxId: '0105500000001', branchCode: '00000', address: '1 ถนน', postcode: '10100', signerName: 'ผู้ลงนาม' }
@@ -25,7 +25,7 @@ test('text from records is escaped', () => {
 })
 
 test('a filed document prints the payer stored when it was filed', () => {
-  const cert = groupCertificates([{ ...line, payerSnapshot: { name: 'ชื่อตอนยื่น', tax_id: '0105599999999', branch_code: '00000' } }])[0]
+  const cert = groupCertificates([{ ...line, status: 'ยื่นภาษีแล้ว', payerSnapshot: { name: 'ชื่อตอนยื่น', tax_id: '0105599999999', branch_code: '00000' } }])[0]
   const html = build50TawiHtml({ payer, certificate: cert })
   assert.ok(html.includes('ชื่อตอนยื่น') && !html.includes('บริษัท ก'))
 })
@@ -40,4 +40,20 @@ test('incomplete payer or payee stops printing', () => {
 test('a status change covers the other lines of the same document, payee and status', () => {
   const rows = [...two, { ...line, id: '3', status: 'ยกเลิก' }, { ...line, id: '4', name: 'คนอื่น', taxId: '1111111111111' }].map((payee) => ({ id: payee.id, status: payee.status, payee }))
   assert.deepEqual(siblingIds(rows, rows[0]), ['1', '2'])
+})
+
+test('an unlocked or incomplete payer snapshot falls back to the current profile', () => {
+  const snapshot = { name: 'ชื่อตอนยื่น', tax_id: '0105599999999', branch_code: '00000' }
+  for (const row of [{ ...line, payerSnapshot: snapshot }, { ...line, status: 'ยื่นภาษีแล้ว', payerSnapshot: { ...snapshot, tax_id: '' } }]) {
+    const html = build50TawiHtml({ payer, certificate: groupCertificates([row])[0] })
+    assert.ok(html.includes('บริษัท ก') && !html.includes('ชื่อตอนยื่น'))
+  }
+})
+
+test('each certificate decides its own signature unless the caller does', () => {
+  const certificates = groupCertificates([{ ...line, includeSignature: true }, { ...line, id: '2', documentNo: 'WT2', includeSignature: false }])
+  const signed = (withStamp) => build50TawiPages({ payer, certificates, signatureUrl: 's.png', stampUrl: 't.png', withStamp }).map((p) => p.includes('<img'))
+  assert.deepEqual(signed(undefined), [true, false])
+  assert.deepEqual(signed(true), [true, true])
+  assert.deepEqual(signed(false), [false, false])
 })

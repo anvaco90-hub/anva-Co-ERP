@@ -1,9 +1,9 @@
-import { useFileUrl } from '../../components/R2Image'
+import { getFileUrl } from '../../lib/files'
 import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { toast } from '../../lib/toast'
 import { confirmDialog } from '../../lib/confirmDialog'
 import { resolveWhtRow, whtRowsForOutput, whtDocKey, siblingIds } from '../../lib/whtPayee'
-import { groupCertificates, build50TawiHtml, wrap50Tawi } from '../../lib/wht50Tawi'
+import { groupCertificates, build50TawiPages, wrap50Tawi } from '../../lib/wht50Tawi'
 import WhtPayeeModal from './WhtPayeeModal'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { supabase } from '../../lib/supabase'
@@ -75,8 +75,6 @@ const WHT_STATUS_META = {
 
 export default function WithholdingTaxPage() {
   const company = useCompanyProfile()
-  const { url: signatureUrl } = useFileUrl(company.signatureKey)
-  const { url: stampUrl } = useFileUrl(company.stampKey)
   const { profile } = useAuth()
   const now = new Date()
   const [selectedYear, setSelectedYear] = useState(now.getFullYear())
@@ -141,14 +139,21 @@ export default function WithholdingTaxPage() {
     loadData()
   }, [loadData])
 
-  const filteredRecords = useMemo(() => {
+  // the period and filters; this is what gets exported
+  const periodRecords = useMemo(() => {
     return records.filter((r) => {
       if (Number(r.tax_year) !== Number(selectedYear)) return false
       if (Number(r.tax_month) !== Number(selectedMonth)) return false
       if (formFilter !== 'ALL' && r.tax_type !== formFilter) return false
-      if (!matchesWhtFilingFilter(r, filingFilter, { filedFrom, filedTo })) return false
-      if (!search.trim()) return true
-      const q = search.toLowerCase().trim()
+      return matchesWhtFilingFilter(r, filingFilter, { filedFrom, filedTo })
+    })
+  }, [records, selectedYear, selectedMonth, formFilter, filingFilter, filedFrom, filedTo])
+
+  // search narrows the table and totals on screen only
+  const filteredRecords = useMemo(() => {
+    const q = search.toLowerCase().trim()
+    if (!q) return periodRecords
+    return periodRecords.filter((r) => {
       return (
         r.document_no?.toLowerCase().includes(q) ||
         r.resolved_name?.toLowerCase().includes(q) ||
@@ -157,7 +162,7 @@ export default function WithholdingTaxPage() {
         r.vendor_tax_invoice_no?.toLowerCase().includes(q)
       )
     })
-  }, [records, selectedYear, selectedMonth, formFilter, filingFilter, filedFrom, filedTo, search])
+  }, [periodRecords, search])
 
   const paginatedRecords = useMemo(() => {
     const start = (currentPage - 1) * pageSize
@@ -192,7 +197,7 @@ export default function WithholdingTaxPage() {
 
   const handleOnlineFilingExport = async () => {
     if (!requireWrite(profile?.role, 'accounting')) return
-    const activeRows = whtRowsForOutput(filteredRecords)
+    const activeRows = whtRowsForOutput(periodRecords)
     if (activeRows.length === 0) {
       toast('ไม่มีรายการภาษีหัก ณ ที่จ่ายในเดือนที่เลือกสำหรับส่งออก')
       return
@@ -212,29 +217,40 @@ export default function WithholdingTaxPage() {
     }
   }
 
-  const handlePrint50Tawi = (rows, withStamp = rows[0]?.includeSignature !== false) => {
+  const handlePrint50Tawi = async (rows, withStamp) => {
     let certificates
-    let pages
+    const pages = (images = {}) => build50TawiPages({ payer: company, certificates, withStamp, ...images })
     try {
       certificates = groupCertificates(rows)
-      pages = certificates.map((certificate) => build50TawiHtml({
-        payer: company,
-        certificate,
-        signatureUrl: withStamp ? signatureUrl : null,
-        stampUrl: withStamp ? stampUrl : null,
-      }))
+      pages() // incomplete data stops here, before a window opens
     } catch (err) {
       toast(err.message)
       return
     }
-    if (pages.length === 0) { toast('ไม่มีรายการสำหรับพิมพ์ (รายการยกเลิกพิมพ์ไม่ได้)'); return }
+    if (certificates.length === 0) { toast('ไม่มีรายการสำหรับพิมพ์ (รายการยกเลิกพิมพ์ไม่ได้)'); return }
+    // opened before any await, or the popup blocker refuses it
     const win = window.open('', '_blank', 'width=900,height=1050')
     if (!win) { toast('เบราว์เซอร์บล็อกหน้าต่างพิมพ์'); return }
-    win.document.write(wrap50Tawi(certificates.map((c) => c.payee.documentNo).join(', '), pages))
-    win.document.close()
-    win.focus()
-    // signature and stamp images must be decoded before printing
-    Promise.all([...win.document.images].map((img) => img.decode().catch(() => {}))).then(() => win.print())
+    const imageFailed = () => {
+      win.close()
+      toast('โหลดรูปลายเซ็น/ตราประทับไม่ได้ ลองพิมพ์ใหม่ หรือเลือกพิมพ์แบบไม่ใส่ตรา')
+    }
+    try {
+      // signed URLs expire, so ask for them at print time
+      const signed = withStamp ?? certificates.some((c) => c.rows[0].includeSignature !== false)
+      const [signatureUrl, stampUrl] = signed
+        ? await Promise.all([getFileUrl(company.signatureKey), getFileUrl(company.stampKey)])
+        : []
+      win.document.write(wrap50Tawi(certificates.map((c) => c.payee.documentNo).join(', '), pages({ signatureUrl, stampUrl })))
+      win.document.close()
+      win.focus()
+      // signature and stamp images must be decoded before printing
+      await Promise.all([...win.document.images].map((img) => img.decode()))
+      win.print()
+    } catch (err) {
+      console.error('50 tawi print failed:', err)
+      imageFailed()
+    }
   }
 
   // every line of the certificates the given page rows belong to

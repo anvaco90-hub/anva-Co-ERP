@@ -3,15 +3,20 @@ import { normalizeTaxId } from './companyProfile.js'
 
 const pick = (...values) => values.map((v) => String(v ?? '').trim()).find(Boolean) || ''
 
+// '-' or all zeros are placeholders, not tax ids
+export const isValidTaxId = (id) => /^\d{13}$/.test(id) && !/^0+$/.test(id)
+
 export function resolveWhtRow(row, contact = null) {
   const c = contact || {}
   const name = pick(row.recipient_name, c.company_name, c.name, c.vendor_name, row.party_name)
-  // '-' or all zeros are placeholders: take the first candidate that is a real tax id
+  // take the first candidate that is a real tax id
   const taxIds = [row.recipient_tax_id, c.tax_id].map((v) => normalizeTaxId(v ?? ''))
-  const valid = (id) => id.length === 13 && !/^0+$/.test(id)
-  const taxId = taxIds.find(valid) || taxIds.find(Boolean) || ''
-  const address = pick(row.recipient_address, [c.address, c.postal_code].filter(Boolean).join(' '))
-  const missing = [!name && 'ชื่อ', !valid(taxId) && 'เลขผู้เสียภาษี', !address && 'ที่อยู่'].filter(Boolean)
+  const taxId = taxIds.find(isValidTaxId) || taxIds.find(Boolean) || ''
+  const street = pick(c.address)
+  // some addresses were saved with the postal code already on the end
+  const postal = street && !/\d{5}$/.test(street) ? c.postal_code : ''
+  const address = pick(row.recipient_address, [street, postal].filter(Boolean).join(' '))
+  const missing = [!name && 'ชื่อ', !isValidTaxId(taxId) && 'เลขผู้เสียภาษี', !address && 'ที่อยู่'].filter(Boolean)
   return {
     id: row.id,
     documentNo: row.document_no || '',
@@ -36,8 +41,9 @@ export function resolveWhtRow(row, contact = null) {
 
 export const whtRowsForOutput = (rows = []) => rows.filter((r) => r.status !== 'ยกเลิก')
 
-// the lines of one certificate: same document and payee
-export const whtDocKey = (r) => `${r.documentNo}|${r.taxId || r.name}`
+// the lines of one certificate: same document, payment date and payee
+// (a labor round name, and so its document number, can repeat in another month)
+export const whtDocKey = (r) => `${r.documentNo}|${r.date}|${r.taxId || r.name}`
 
 // page rows ({ id, status, payee }) that must change status together with `row`
 export function siblingIds(rows, row) {
