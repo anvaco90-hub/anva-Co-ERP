@@ -165,12 +165,18 @@ export function retentionEntries(r, calc, payments = [], payCode, recogDate) {
     retention: { cash: calc.retention, wht: retentionWht, paid: 0 },
   }
   const whtOf = new Map()
+  const baseOf = new Map() // WHT income base, also on the running total so a fully paid contract reports exactly the subtotal
+  let whtSum = 0
+  const baseUpTo = () => (calc.wht > 0 ? r2((whtSum * calc.subtotal) / calc.wht) : 0)
   for (const p of [...payments].sort((a, b) => String(a.pay_date).localeCompare(String(b.pay_date)) || String(a.id).localeCompare(String(b.id)))) {
     const pool = pools[p.kind === 'retention' ? 'retention' : 'work']
     const upTo = () => (pool.cash > 0 ? r2((pool.paid * pool.wht) / pool.cash) : 0)
     const before = upTo()
     pool.paid = r2(pool.paid + r2(p.amount))
     whtOf.set(p, r2(upTo() - before))
+    const baseBefore = baseUpTo()
+    whtSum = r2(whtSum + whtOf.get(p))
+    baseOf.set(p, r2(baseUpTo() - baseBefore))
   }
   return [
     {
@@ -196,7 +202,7 @@ export function retentionEntries(r, calc, payments = [], payCode, recogDate) {
           ...(wht > 0 ? [line(whtCode, 0, wht, `หัก ณ ที่จ่าย 3% ${who}`)] : []),
           line(payCode, 0, cash, desc),
         ],
-        tax: wht > 0 ? [{ tax_type: whtType, base: r2(wht / 0.03), wht_rate: 3, wht, doc_no: `${docNo} (${p.pay_date})`, party_name: who }] : [],
+        tax: wht > 0 ? [{ tax_type: whtType, base: baseOf.get(p), wht_rate: 3, wht, doc_no: `${docNo} (${p.pay_date})`, party_name: who }] : [],
       }
     }),
   ].filter((e) => e.lines.length)

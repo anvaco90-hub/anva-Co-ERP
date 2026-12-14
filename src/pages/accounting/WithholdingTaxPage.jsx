@@ -109,7 +109,7 @@ export default function WithholdingTaxPage() {
         const v = vendorMap.get(r.contact_id) || null
         return {
           ...r,
-          resolved_name: r.recipient_name || v?.name || v?.vendor_name || 'ผู้รับเงินทั่วไป',
+          resolved_name: r.recipient_name || v?.name || v?.vendor_name || r.party_name || 'ผู้รับเงินทั่วไป',
           resolved_tax_id: r.recipient_tax_id || v?.tax_id || '-',
           resolved_address: r.recipient_address || v?.address || '-',
         }

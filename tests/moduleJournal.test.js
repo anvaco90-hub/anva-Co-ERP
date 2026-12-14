@@ -98,4 +98,6 @@ test('retention: split payments leave no satang behind and withhold exactly the 
   assert.equal(bal('2140-01'), 0)
   assert.equal(bal('2110-02'), 0)
   assert.equal(bal('2120-01'), calc.wht)
+  const base = es.flatMap((e) => e.tax).filter((t) => t.tax_type === 'WHT_3').reduce((s, t) => s + t.base, 0)
+  assert.equal(Math.round(base * 100) / 100, calc.subtotal)
 })
