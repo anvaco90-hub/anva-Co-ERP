@@ -13,6 +13,7 @@ import { laborTotals, laborWht, lineAmount, lineDays, validateLaborLines, workDa
 import Button from '../../components/common/Button'
 import PageHeader from '../../components/common/PageHeader'
 import Modal from '../../components/common/Modal'
+import DetailModal, { DetailSection, DetailRow } from '../../components/common/DetailModal'
 import CurrencyInput from '../../components/CurrencyInput'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import StatusBadge from '../../components/common/StatusBadge'
@@ -23,6 +24,8 @@ import { localToday } from '../../lib/dates'
 import { formatThaiDate } from '../../lib/accounting'
 
 const inputCls = 'erp-field'
+const money = (v) => <span className="tabular-nums">{baht(v || 0)} บาท</span>
+const thDate = (d) => (d ? formatThaiDate(d) : '-')
 const emptyLine = (prev) => ({
   worker_name: '',
   project_id: prev?.project_id || '',
@@ -42,6 +45,7 @@ export default function DailyLaborPage() {
   const [posted, setPosted] = useState(new Set())
   const [payCode, setPayCode] = useState(PAY_ACCOUNTS[0][0])
   const [q, setQ] = useState('')
+  const [viewing, setViewing] = useState(null)
   const outletCtx = useOutletContext() || {}
   const [localDateFilter, setLocalDateFilter] = useState(createDefaultAccountingDateFilter)
   const dateFilter = outletCtx.dateFilter || localDateFilter
@@ -159,7 +163,7 @@ export default function DailyLaborPage() {
                 const { net, leadNet } = laborWht(lines, rate)
                 const sites = [...new Set(lines.map((l) => l.project_id).filter(Boolean))]
                 return (
-                  <tr key={s.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                  <tr key={s.id} onClick={() => setViewing(s)} title="คลิกเพื่อดูรายละเอียด" className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50">
                     <td className="py-3 px-4 font-semibold text-slate-800 dark:text-slate-100">{s.title}</td>
                     <td className="py-3 px-4 text-slate-600 dark:text-slate-300">{sites.map(projectName).join(', ') || '-'}</td>
                     <td className="py-3 px-4 text-center tabular-nums">{new Set(lines.map((l) => l.worker_name)).size}</td>
@@ -173,7 +177,7 @@ export default function DailyLaborPage() {
                       {rate > 0 && <div className="text-sm font-normal text-slate-500">โอนสุทธิ {baht(net)} (หัก {rate}%)</div>}
                     </td>
                     <td className="py-3 px-4 text-center"><StatusBadge status={s.status} />{s.paid_date && <div className="text-sm text-slate-500">{formatThaiDate(s.paid_date)}</div>}</td>
-                    <td className="py-3 px-4 text-right whitespace-nowrap">
+                    <td className="py-3 px-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                       {s.status === 'จ่ายแล้ว' && (isPosted(s)
                         ? <Button size="sm" variant="ghost" className="mr-1 text-emerald-700" title="กดเพื่อยกเลิกการลงบัญชี" onClick={() => unpost(s)}>ลงบัญชีแล้ว</Button>
                         : <Button size="sm" variant="secondary" className="mr-1" onClick={() => post(s)}>ลงบัญชี</Button>)}
@@ -188,6 +192,52 @@ export default function DailyLaborPage() {
         </table>
         </div>
       </div>
+
+      {viewing && (() => {
+        const s = viewing
+        const lines = s.daily_labor_lines || []
+        const t = laborTotals(lines)
+        const rate = Number(s.wht_rate) || 0
+        const w = laborWht(lines, rate)
+        return (
+          <DetailModal icon={HardHat} kind="ค่าแรงรายวัน" no={s.title} status={<StatusBadge status={s.status} />} onClose={() => setViewing(null)}
+            actions={<Button onClick={() => { setViewing(null); openEdit(s) }}>แก้ไข</Button>}>
+            <DetailSection title="ข้อมูลรายการ">
+              <DetailRow label="หัวหน้าช่าง">{s.lead_name || '-'}</DetailRow>
+              {s.lead_bank_name && <DetailRow label="บัญชีหัวหน้าช่าง">{s.lead_bank_name} {s.lead_bank_account_no || ''}</DetailRow>}
+              <DetailRow label="จำนวนคน">{new Set(lines.map((l) => l.worker_name)).size} คน</DetailRow>
+              <DetailRow label="วันที่จ่าย">{thDate(s.paid_date)}</DetailRow>
+              {s.notes && <DetailRow label="หมายเหตุ"><span className="block whitespace-pre-line text-left">{s.notes}</span></DetailRow>}
+            </DetailSection>
+            <section>
+              <h4 className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">รายชื่อคนงาน ({lines.length} แถว)</h4>
+              <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
+                <table className="w-full text-sm">
+                  <thead className="erp-thead"><tr><th className="px-3 py-2">ชื่อ</th><th className="px-3 py-2">หน้างาน</th><th className="px-3 py-2">ช่วงวันที่</th><th className="px-3 py-2 text-right">วัน</th><th className="px-3 py-2 text-right">ค่าแรง/วัน</th><th className="px-3 py-2 text-right">รวม</th></tr></thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {lines.map((l, i) => (
+                      <tr key={l.id || i}>
+                        <td className="px-3 py-2">{l.worker_name}{l.pay_via_lead && <span className="ml-1 text-xs text-slate-400">(โอนผ่านหัวหน้า)</span>}</td>
+                        <td className="px-3 py-2">{projectName(l.project_id)}</td>
+                        <td className="px-3 py-2 whitespace-nowrap">{thDate(l.start_date)} – {thDate(l.end_date)}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{lineDays(l)}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{baht(l.daily_rate || 0)}</td>
+                        <td className="px-3 py-2 text-right tabular-nums font-semibold">{baht(lineAmount(l))}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+            <DetailSection title="สรุปยอดเงิน">
+              <DetailRow label="ค่าแรงรวม">{money(t.total)}</DetailRow>
+              {t.viaLead > 0 && <DetailRow label="โอนผ่านหัวหน้าช่าง">{money(w.leadNet)}</DetailRow>}
+              {rate > 0 && <DetailRow label={`หัก ณ ที่จ่าย (${rate}%)`}>{money(w.wht)}</DetailRow>}
+              <DetailRow label="ยอดโอนสุทธิ" strong>{money(w.net)}</DetailRow>
+            </DetailSection>
+          </DetailModal>
+        )
+      })()}
 
       {editing && (
         <LaborSheetModal

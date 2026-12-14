@@ -14,12 +14,15 @@ import { FLEET_DIVISIONS, inMonthRange, plateByMonth, sumBy } from '../../lib/fl
 import Button from '../../components/common/Button'
 import PageHeader from '../../components/common/PageHeader'
 import Modal from '../../components/common/Modal'
+import DetailModal, { DetailSection, DetailRow } from '../../components/common/DetailModal'
 import CurrencyInput from '../../components/CurrencyInput'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import { PAY_ACCOUNTS, fleetEntries, fleetPrefix } from '../../lib/moduleJournal'
 import { postedKeys, postModuleJvs, unpostModuleJvs } from '../../lib/moduleJournalApi'
 import { formatThaiDate } from '../../lib/accounting'
 
+const money = (v) => <span className="tabular-nums">{baht(v || 0)} บาท</span>
+const thDate = (d) => (d ? formatThaiDate(d) : '-')
 const inputCls = 'erp-field'
 const card = 'rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900'
 const SectionTitle = ({ icon: Icon, children, right = null }) => (
@@ -46,6 +49,7 @@ export default function FleetCardPage() {
   const [posted, setPosted] = useState(new Set())
   const [payCode, setPayCode] = useState(PAY_ACCOUNTS[0][0])
   const [q, setQ] = useState('')
+  const [viewing, setViewing] = useState(null)
   const outletCtx = useOutletContext() || {}
   const [localDateFilter, setLocalDateFilter] = useState(createDefaultAccountingDateFilter)
   const dateFilter = outletCtx.dateFilter || localDateFilter
@@ -218,7 +222,7 @@ export default function FleetCardPage() {
               <tr><td colSpan={10} className="erp-empty">ไม่มีรายการในช่วงที่เลือก</td></tr>
             ) : (
               shown.map((r) => (
-                <tr key={r.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                <tr key={r.id} onClick={() => setViewing(r)} title="คลิกเพื่อดูรายละเอียด" className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50">
                   <td className="py-3 px-4 whitespace-nowrap">{formatThaiDate(r.transaction_date)}</td>
                   <td className="py-3 px-4 font-semibold whitespace-nowrap">{r.vehicle_plate}</td>
                   <td className="py-3 px-4">{r.station_name || '-'}</td>
@@ -228,7 +232,7 @@ export default function FleetCardPage() {
                   <td className="py-3 px-4">{r.driver_name || '-'}</td>
                   <td className="py-3 px-4 whitespace-nowrap">{r.paid_date ? formatThaiDate(r.paid_date) : <span className="text-amber-600">ยังไม่ชำระ</span>}</td>
                   <td className="py-3 px-4 text-right tabular-nums font-semibold">{baht(r.amount)}</td>
-                  <td className="py-3 px-4 text-right whitespace-nowrap">
+                  <td className="py-3 px-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                     <Button size="sm" variant="ghost" onClick={() => setEditing({ ...r, project_id: r.project_id || '', paid_date: r.paid_date || '', slip_no: r.slip_no || '', site_name: r.site_name || '' })}><Pencil className="h-4 w-4" /></Button>
                     <Button size="sm" variant="ghost" onClick={() => remove(r)}><Trash2 className="h-4 w-4" /></Button>
                   </td>
@@ -239,6 +243,26 @@ export default function FleetCardPage() {
         </table>
         </div>
       </div>
+
+      {viewing && (
+        <DetailModal icon={Fuel} kind="การเติมน้ำมัน" no={viewing.vehicle_plate} onClose={() => setViewing(null)}
+          status={<span className={`text-sm font-semibold ${viewing.paid_date ? 'text-emerald-600' : 'text-amber-600'}`}>{viewing.paid_date ? 'ชำระแล้ว' : 'ยังไม่ชำระ'}</span>}
+          actions={<Button onClick={() => { const r = viewing; setViewing(null); setEditing({ ...r, project_id: r.project_id || '', paid_date: r.paid_date || '', slip_no: r.slip_no || '', site_name: r.site_name || '' }) }}>แก้ไข</Button>}>
+          <DetailSection title="ข้อมูลการเติม">
+            <DetailRow label="วันที่เติม">{thDate(viewing.transaction_date)}</DetailRow>
+            <DetailRow label="ทะเบียนรถ">{viewing.vehicle_plate}</DetailRow>
+            <DetailRow label="ปั๊ม">{viewing.station_name || '-'}</DetailRow>
+            <DetailRow label="ผู้เบิก">{viewing.driver_name || '-'}</DetailRow>
+            <DetailRow label="ฝ่าย">{viewing.division || '-'}</DetailRow>
+            <DetailRow label="หน้างาน / โครงการ">{[viewing.site_name, viewing.projects?.project_name].filter(Boolean).join(' · ') || '-'}</DetailRow>
+          </DetailSection>
+          <DetailSection title="เอกสารและการชำระ">
+            <DetailRow label="เลขที่ใบกำกับ">{viewing.slip_no || '-'}{viewing.vat_claim ? ' (ขอคืน VAT)' : ''}</DetailRow>
+            <DetailRow label="วันที่ชำระ">{thDate(viewing.paid_date)}</DetailRow>
+            <DetailRow label="ยอดเงิน" strong>{money(viewing.amount)}</DetailRow>
+          </DetailSection>
+        </DetailModal>
+      )}
 
       {editing && (
         <FleetEntryModal

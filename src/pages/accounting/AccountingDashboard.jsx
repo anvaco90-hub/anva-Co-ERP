@@ -18,6 +18,7 @@ import StatusBadge from '../../components/common/StatusBadge'
 import PageHeader from '../../components/common/PageHeader'
 import Button from '../../components/common/Button'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
+import { DetailSection, DetailRow } from '../../components/common/DetailModal'
 import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
 import { formatThaiDate } from '../../lib/accounting'
 
@@ -29,19 +30,6 @@ const SectionTitle = ({ icon: Icon, children, right = null }) => (
   </div>
 )
 
-// Formal detail view building blocks (label left, value right, ruled rows)
-const DetailSection = ({ title, children }) => (
-  <section>
-    <h4 className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">{title}</h4>
-    <dl className="divide-y divide-slate-100 rounded-lg border border-slate-200 dark:divide-slate-800 dark:border-slate-700">{children}</dl>
-  </section>
-)
-const DetailRow = ({ label, children, strong = false }) => (
-  <div className={`grid grid-cols-[9rem_1fr] gap-3 px-3 py-2 ${strong ? 'bg-slate-50 dark:bg-slate-800/60' : ''}`}>
-    <dt className="text-slate-500 dark:text-slate-400">{label}</dt>
-    <dd className={`text-right ${strong ? 'text-base font-bold text-slate-900 dark:text-slate-100' : 'font-medium text-slate-800 dark:text-slate-200'}`}>{children ?? '-'}</dd>
-  </div>
-)
 const money = (v) => <span className="tabular-nums">{baht(v || 0)} บาท</span>
 const thDate = (d) => (d ? formatThaiDate(d) : '-')
 const projectLabel = (p, fallback = 'ส่วนกลางบริษัท') => (p?.project_code ? `${p.project_code} - ${p.project_name || ''}` : fallback)

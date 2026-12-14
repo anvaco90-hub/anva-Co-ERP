@@ -14,6 +14,7 @@ import { calcRetention, retentionBalances, retentionReminder } from '../../lib/r
 import Button from '../../components/common/Button'
 import PageHeader from '../../components/common/PageHeader'
 import Modal from '../../components/common/Modal'
+import DetailModal, { DetailSection, DetailRow } from '../../components/common/DetailModal'
 import CurrencyInput from '../../components/CurrencyInput'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
@@ -26,6 +27,8 @@ const TRADES = [['โยธา', 'โยธา'], ['โซล่าเซลล�
 const remLabel = (r) => (r.level === 'overdue' ? `เกินกำหนด ${-r.days} วัน` : r.level === 'today' ? 'ครบกำหนดวันนี้' : `ครบกำหนดใน ${r.days} วัน`)
 
 // stored row -> calc input (retention_amount typed only when it differs from the rate)
+const money = (v) => <span className="tabular-nums">{baht(v || 0)} บาท</span>
+const thDate = (d) => (d ? formatThaiDate(d) : '-')
 const calcOf = (r) => calcRetention({ ...r, retention_amount: r.retention_amount })
 
 export default function RetentionPage() {
@@ -37,6 +40,7 @@ export default function RetentionPage() {
   const [posted, setPosted] = useState(new Set())
   const [payCode, setPayCode] = useState(PAY_ACCOUNTS[0][0])
   const [q, setQ] = useState('')
+  const [viewing, setViewing] = useState(null)
   const outletCtx = useOutletContext() || {}
   const [localDateFilter, setLocalDateFilter] = useState(createDefaultAccountingDateFilter)
   const dateFilter = outletCtx.dateFilter || localDateFilter
@@ -167,7 +171,7 @@ export default function RetentionPage() {
               <tr><td colSpan={9} className="erp-empty">ยังไม่มีค่าประกันงาน</td></tr>
             ) : (
               shown.map(({ r, c, b, rem }) => (
-                <tr key={r.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                <tr key={r.id} onClick={() => setViewing({ r, c, b, rem })} title="คลิกเพื่อดูรายละเอียด" className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50">
                   <td className="py-3 px-4 font-semibold text-slate-800 dark:text-slate-100">{r.contractor_name}</td>
                   <td className="py-3 px-4">{r.projects?.project_name || '-'}</td>
                   <td className="py-3 px-4 text-right tabular-nums">{baht(c.total)}</td>
@@ -182,7 +186,7 @@ export default function RetentionPage() {
                     {rem && <div className={`text-sm font-semibold ${rem.level === 'due_soon' ? 'text-amber-600' : 'text-rose-600'}`}>{remLabel(rem)}</div>}
                   </td>
                   <td className="py-3 px-4 text-center">{r.warranty_period_months ? `${r.warranty_period_months} เดือน` : '-'}</td>
-                  <td className="py-3 px-4 text-right whitespace-nowrap">
+                  <td className="py-3 px-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                     {r.status !== 'cancelled' && (isPosted(r)
                       ? <Button size="sm" variant="ghost" className="mr-1 text-emerald-700" title="ลงใหม่หลังแก้ยอด/เพิ่มงวดจ่าย หรือยกเลิก" onClick={() => post(r, c)}>ลงบัญชีใหม่</Button>
                       : <Button size="sm" variant="secondary" className="mr-1" onClick={() => post(r, c)}>ลงบัญชี</Button>)}
@@ -197,6 +201,54 @@ export default function RetentionPage() {
         </table>
         </div>
       </div>
+
+      {viewing && (() => {
+        const { r, c, b, rem } = viewing
+        const pays = [...(r.retention_payments || [])].sort((x, y) => String(x.pay_date).localeCompare(y.pay_date))
+        return (
+          <DetailModal icon={ShieldCheck} kind="ค่าประกันงาน" no={r.contractor_name} onClose={() => setViewing(null)}
+            status={rem && <span className={`text-sm font-semibold ${rem.level === 'due_soon' ? 'text-amber-600' : 'text-rose-600'}`}>{remLabel(rem)}</span>}
+            actions={<Button onClick={() => { setViewing(null); openEdit(r) }}>แก้ไข</Button>}>
+            <DetailSection title="ข้อมูลงาน">
+              <DetailRow label="ประเภทงาน">{r.trade_type || '-'}</DetailRow>
+              <DetailRow label="หน้างาน">{r.projects?.project_code ? `${r.projects.project_code} - ${r.projects.project_name}` : r.projects?.project_name || '-'}</DetailRow>
+              {r.work_detail && <DetailRow label="รายละเอียดงาน"><span className="block whitespace-pre-line text-left">{r.work_detail}</span></DetailRow>}
+              {r.bank_name && <DetailRow label="บัญชีรับเงิน">{r.bank_name} {r.bank_account_no || ''}</DetailRow>}
+              <DetailRow label="กำหนดจ่ายเงินประกัน">{thDate(r.release_date)}</DetailRow>
+              <DetailRow label="ระยะรับประกัน">{r.warranty_period_months ? `${r.warranty_period_months} เดือน` : '-'}</DetailRow>
+            </DetailSection>
+            <DetailSection title="สรุปยอดเงิน">
+              <DetailRow label="ยอดงานก่อน VAT">{money(c.subtotal)}</DetailRow>
+              {c.vat > 0 && <DetailRow label="VAT">{money(c.vat)}</DetailRow>}
+              {c.wht > 0 && <DetailRow label="หัก ณ ที่จ่าย">{money(c.wht)}</DetailRow>}
+              <DetailRow label="ยอดทั้งหมด">{money(c.total)}</DetailRow>
+              <DetailRow label="เงินประกัน">{money(c.retention)}</DetailRow>
+              <DetailRow label="จ่ายแล้ว">{money(b.paid)}</DetailRow>
+              <DetailRow label="คงเหลือ" strong>{money(b.left)}</DetailRow>
+            </DetailSection>
+            <section>
+              <h4 className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">ประวัติการจ่าย ({pays.length} งวด)</h4>
+              {pays.length === 0 ? <div className="erp-empty rounded-lg border border-slate-200 dark:border-slate-700">ยังไม่มีการจ่าย</div> : (
+                <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
+                  <table className="w-full text-sm">
+                    <thead className="erp-thead"><tr><th className="px-3 py-2">วันที่</th><th className="px-3 py-2">ประเภท</th><th className="px-3 py-2">หมายเหตุ</th><th className="px-3 py-2 text-right">ยอด</th></tr></thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {pays.map((p, i) => (
+                        <tr key={p.id || i}>
+                          <td className="px-3 py-2 whitespace-nowrap">{thDate(p.pay_date)}</td>
+                          <td className="px-3 py-2">{(p.kind || 'work') === 'retention' ? 'คืนเงินประกัน' : 'ค่างาน'}</td>
+                          <td className="px-3 py-2">{p.note || '-'}</td>
+                          <td className="px-3 py-2 text-right tabular-nums font-semibold">{baht(p.amount)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          </DetailModal>
+        )
+      })()}
 
       {editing && (
         <RetentionModal
