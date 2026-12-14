@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Plus, Trash2, Fuel, Pencil, Calendar, Search, Car, List, BookCheck } from 'lucide-react'
+import { Plus, Trash2, Fuel, Pencil, Calendar, Search, Car, List, BookCheck, Landmark } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useOutletContext } from 'react-router-dom'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
@@ -132,7 +132,7 @@ export default function FleetCardPage() {
         {oneMonth ? (
           <div className="ml-auto flex flex-wrap items-end gap-2">
             <label>
-              <span className="erp-label">จ่ายจากบัญชี</span>
+              <span className="erp-label flex items-center gap-1"><Landmark className="h-3.5 w-3.5" />จ่ายจากบัญชี</span>
               <select className={inputCls} value={payCode} onChange={(e) => setPayCode(e.target.value)}>
                 {PAY_ACCOUNTS.map(([c, l]) => <option key={c} value={c}>{l}</option>)}
               </select>

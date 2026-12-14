@@ -215,6 +215,12 @@ export default function TaxReportsPage() {
     })
   }, [taxRecords, whtFormFilter])
 
+  // Search narrows the tables on screen only; totals and exports always cover the whole tax period.
+  const qText = searchQuery.trim().toLowerCase()
+  const bySearch = (list) => (!qText ? list : list.filter((r) =>
+    [r.document_no, r.vendor_tax_invoice_no, r.tax_invoice_no, r.cn_no, r.doc_no, r.party_name, r.contacts?.company_name, r.projects?.project_code, r.projects?.project_name]
+      .some((v) => String(v || '').toLowerCase().includes(qText))))
+
   // Totals calculations
   const totalOutputBase = outputVatRows.reduce((s, r) => s + Number(r.base_amount || 0), 0)
   const totalOutputVat = outputVatRows.reduce((s, r) => s + Number(r.vat_amount || 0), 0)
@@ -375,6 +381,14 @@ export default function TaxReportsPage() {
             <span className="font-semibold text-slate-600 dark:text-slate-400">โทรศัพท์:</span> {COMPANY_PROFILE.tel}
           </div>
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="relative min-w-[220px] flex-1 max-w-md">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input className="erp-field pl-9" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="ค้นหาเลขที่เอกสาร ใบกำกับ คู่ค้า โครงการ..." />
+        </div>
+        <span className="text-xs text-slate-500 dark:text-slate-400">ค้นหาเฉพาะรายการในตาราง ยอดรวมและไฟล์ส่งออกยังเป็นทั้งงวดภาษี</span>
       </div>
 
       {/* VAT Summary Comparison Bar (ภ.พ.30 Net) */}
@@ -547,7 +561,7 @@ export default function TaxReportsPage() {
                     </td>
                   </tr>
                 ) : (
-                  outputVatRows.map((row, idx) => (
+                  bySearch(outputVatRows).map((row, idx) => (
                     <tr
                       key={row.id}
                       onClick={() => setSelectedTaxDetail(row)}
@@ -646,7 +660,7 @@ export default function TaxReportsPage() {
                     </td>
                   </tr>
                 ) : (
-                  inputVatRows.map((row, idx) => (
+                  bySearch(inputVatRows).map((row, idx) => (
                     <tr
                       key={row.id}
                       onClick={() => setSelectedTaxDetail(row)}
@@ -763,7 +777,7 @@ export default function TaxReportsPage() {
                       </td>
                     </tr>
                   ) : (
-                    whtRows.map((row, idx) => (
+                    bySearch(whtRows).map((row, idx) => (
                       <tr
                         key={row.id}
                         onClick={() => setSelectedTaxDetail(row)}
@@ -855,7 +869,7 @@ export default function TaxReportsPage() {
                     </td>
                   </tr>
                 ) : (
-                  creditNotes.map((cn, idx) => (
+                  bySearch(creditNotes).map((cn, idx) => (
                     <tr
                       key={cn.id}
                       onClick={() =>

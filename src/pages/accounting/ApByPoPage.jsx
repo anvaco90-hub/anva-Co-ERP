@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
 import { ClipboardList, Download, Search } from 'lucide-react'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { toast } from '../../lib/toast'
@@ -9,6 +9,8 @@ import { exportToCSV } from '../../lib/accounting'
 import { groupAp, apTotals } from '../../lib/apReport'
 import Button from '../../components/common/Button'
 import PageHeader from '../../components/common/PageHeader'
+import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
+import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
 
 const VIEWS = [['po', 'ตามใบ PO'], ['vendor', 'ตามผู้ขาย / ผู้รับเหมา']]
 
@@ -18,6 +20,10 @@ export default function ApByPoPage() {
   const [by, setBy] = useState('po')
   const [onlyOpen, setOnlyOpen] = useState(true)
   const [q, setQ] = useState('')
+  const outletCtx = useOutletContext() || {}
+  const [localDateFilter, setLocalDateFilter] = useState(createDefaultAccountingDateFilter)
+  const dateFilter = outletCtx.dateFilter || localDateFilter
+  const setDateFilter = outletCtx.setDateFilter || setLocalDateFilter
   const asOf = localToday()
 
   useEffect(() => {
@@ -34,11 +40,12 @@ export default function ApByPoPage() {
 
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase()
-    return groupAp(aps, { by, asOf }).filter((g) =>
+    const dated = aps.filter((a) => matchesAccountingDateFilter(a.created_at || a.due_date, dateFilter))
+    return groupAp(dated, { by, asOf }).filter((g) =>
       (!onlyOpen || g.remaining > 0.01) &&
       (!s || [g.label, g.vendor, g.project].some((x) => String(x).toLowerCase().includes(s)))
     )
-  }, [aps, by, asOf, onlyOpen, q])
+  }, [aps, by, asOf, onlyOpen, q, dateFilter])
   const totals = apTotals(rows)
 
   const exportReport = () =>
@@ -86,6 +93,8 @@ export default function ApByPoPage() {
           <input type="checkbox" checked={onlyOpen} onChange={(e) => setOnlyOpen(e.target.checked)} /> เฉพาะที่ยังคงค้าง
         </label>
       </div>
+
+      <AccountingDateFilter value={dateFilter} onChange={setDateFilter} dateLabel="วันที่เอกสาร" />
 
       <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
         <table className="w-full text-left text-sm">
