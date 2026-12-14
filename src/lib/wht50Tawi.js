@@ -194,7 +194,7 @@ export const wrap50Tawi = (title, pages) => `<!DOCTYPE html>
   .party { border: 1px solid #111; border-radius: 2mm; padding: 1mm 2mm; margin-top: 1mm; }
   .payee { border: 1px solid #111; border-radius: 2mm; margin-top: 1mm; }
   .payee .party { border: 0; margin: 0; }
-  .r { display: flex; align-items: flex-end; gap: 1.5mm; margin-top: .6mm; }
+  .r { display: flex; align-items: baseline; gap: 1.5mm; margin-top: .6mm; }
   .end { margin-left: auto; display: flex; align-items: center; gap: 1.5mm; white-space: nowrap; }
   .grow { flex: 1; min-width: 0; }
   .fill { border-bottom: 1px dotted #555; font-weight: bold; padding: 0 1mm; overflow-wrap: anywhere; }

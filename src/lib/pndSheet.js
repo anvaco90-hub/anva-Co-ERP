@@ -31,9 +31,10 @@ export function buildPndSheetHtml({ form, rows, company, year, month }) {
 <html lang="th"><head><meta charset="utf-8"/>
 <title>ใบแนบ ${TITLES[form]} - ${escHtml(period)}</title>
 <style>
-  @page { size: A4 landscape; margin: 10mm; }
+  @page { size: A4 landscape; margin: 10mm; @bottom-right { content: "แผ่นที่ " counter(page) " / " counter(pages); font: 9pt Tahoma, sans-serif; } }
   body { font-family: 'TH Sarabun New', 'TH SarabunPSK', 'Sarabun', Tahoma, sans-serif; font-size: 10pt; color: #111; margin: 0; }
   h1 { font-size: 14pt; margin: 0 0 1mm; }
+  .head th { border: 0; border-bottom: 1px solid #111; padding: 0 0 1mm; text-align: left; font-weight: normal; }
   table { width: 100%; border-collapse: collapse; margin-top: 3mm; }
   th, td { border: 1px solid #111; padding: .8mm 1.5mm; vertical-align: top; }
   tr { break-inside: avoid; }
@@ -44,11 +45,9 @@ export function buildPndSheetHtml({ form, rows, company, year, month }) {
   .sign { margin-top: 12mm; text-align: right; }
 </style></head>
 <body>
-  <h1>ใบแนบ ${TITLES[form]} · ${escHtml(period)}</h1>
-  <div>${escHtml(company.name)} · เลขประจำตัวผู้เสียภาษีอากร ${escHtml(company.taxId)} · สาขา ${escHtml(company.branchCode || '00000')}</div>
-  <div><strong>สรุป:</strong> จำนวน ${lines.length} ราย · เงินได้รวม ${money(sum(items, 'base'))} บาท · ภาษีนำส่งรวม ${money(sum(items, 'wht'))} บาท</div>
   <table>
-    <thead><tr><th>ลำดับที่</th><th>ผู้มีเงินได้</th><th>วันที่จ่าย</th><th>ประเภทเงินได้</th><th>อัตรา %</th><th>จำนวนเงินที่จ่าย</th><th>ภาษีที่หัก</th><th>เงื่อนไข</th></tr></thead>
+    <thead><tr class="head"><th colspan="8"><h1>ใบแนบ ${TITLES[form]} · ${escHtml(period)}</h1>${escHtml(company.name)} · เลขประจำตัวผู้เสียภาษีอากร ${escHtml(company.taxId)} · สาขา ${escHtml(company.branchCode || '00000')}<div><strong>สรุป:</strong> จำนวน ${lines.length} ราย · เงินได้รวม ${money(sum(items, 'base'))} บาท · ภาษีนำส่งรวม ${money(sum(items, 'wht'))} บาท</div></th></tr>
+    <tr><th>ลำดับที่</th><th>ผู้มีเงินได้</th><th>วันที่จ่าย</th><th>ประเภทเงินได้</th><th>อัตรา %</th><th>จำนวนเงินที่จ่าย</th><th>ภาษีที่หัก</th><th>เงื่อนไข</th></tr></thead>
     <tbody>${body}
     <tr class="total"><td colspan="5" class="num">รวมทั้งสิ้น</td><td class="num">${money(sum(items, 'base'))}</td><td class="num">${money(sum(items, 'wht'))}</td><td></td></tr></tbody>
   </table>

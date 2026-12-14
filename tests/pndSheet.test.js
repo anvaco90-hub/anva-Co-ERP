@@ -15,6 +15,13 @@ test('the sheet lists each payee once with numbered lines and totals', () => {
   assert.ok(html.includes('บริษัท &lt;ข&gt;'))
 })
 
+test('every printed page says whose sheet it is and which page', () => {
+  const html = build([row])
+  const head = html.match(/<thead>.*<\/thead>/s)[0] // the browser repeats thead on each page
+  for (const text of ['ใบแนบ ภ.ง.ด.53', 'ธันวาคม พ.ศ. 2569', company.name, company.taxId, 'สาขา 00000']) assert.ok(head.includes(text), text)
+  assert.match(html, /counter\(page\)[^}]*counter\(pages\)/)
+})
+
 test('incomplete payees stop the print', () => {
   assert.throws(() => build([{ ...row, missing: ['ที่อยู่'] }]), /WT1.*ที่อยู่/)
   assert.throws(() => build([]), /ไม่มีรายการ/)
