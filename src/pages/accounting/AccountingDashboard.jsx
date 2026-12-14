@@ -563,7 +563,6 @@ export default function AccountingDashboard() {
           onSuccess={() => {
             loadData()
           }}
-          type="disburse"
           {...paymentModalData}
         />
       )}

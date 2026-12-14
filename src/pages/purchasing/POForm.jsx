@@ -31,7 +31,6 @@ import ItemProjectUsageModal from '../../components/ItemProjectUsageModal'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import SearchableSelect from '../../components/SearchableSelect'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
-import { isRpcMissing } from '../../lib/rpcErrors'
 
 export const PAYMENT_TYPES = [
   { value: 'credit_30', label: 'เครดิตเทอม 30 วัน (วางบิล-จ่ายเช็ค/โอน)' },
@@ -642,90 +641,18 @@ export default function POForm() {
         custom_vendor_name: finalCustomVendorName || null,
       }
 
-      const applyExtraFields = async (targetId) => {
-        let payload = { ...extraFields }
-        for (let attempt = 0; attempt < 6; attempt++) {
-          const res = await supabase.from('purchase_orders').update(payload).eq('id', targetId)
-          if (!res.error) return
-          const msg = res.error.message || ''
-          if (!msg.includes('does not exist') && !msg.includes('Could not find')) throw res.error
-
-          if (msg.includes('quotation_id')) {
-            delete payload.quotation_id
-            continue
-          }
-          if (msg.includes('sales_quotation_no')) {
-            delete payload.sales_quotation_no
-            if (salesQuotationNo && !String(payload.notes || '').includes(salesQuotationNo)) {
-              payload.notes = [payload.notes, `[QT ขาย: ${salesQuotationNo}]`].filter(Boolean).join(' ')
-            }
-            continue
-          }
-          if (msg.includes('quotation_url')) {
-            delete payload.quotation_url
-            continue
-          }
-
-          delete payload.customer_name
-          delete payload.custom_project_name
-          delete payload.custom_vendor_name
-          const tags = [
-            customerName.trim() ? `[ลูกค้า: ${customerName.trim()}]` : '',
-            finalCustomProjectName ? `[โครงการ: ${finalCustomProjectName}]` : '',
-            finalCustomVendorName ? `[ร้านค้า: ${finalCustomVendorName}]` : '',
-            salesQuotationNo ? `[QT ขาย: ${salesQuotationNo}]` : '',
-          ].filter(Boolean).join(' ')
-          payload.notes = (notes ? `${notes}\n${tags}` : tags) || null
-        }
-      }
+      // one RPC saves the PO, its items and the extra fields (quotation link, tax, payment terms) in one transaction (migration 135)
+      const { data: savedId, error: saveErr } = await supabase.rpc('save_purchase_order', {
+        p_po_id: id || null,
+        p_pr_id: id || !selectedPrId || selectedPrId === 'DIRECT_PO' ? null : selectedPrId,
+        p_project_id: finalProjectId || pr?.project_id || null,
+        p_vendor_id: finalVendorId,
+        p_items,
+        p_extra: extraFields,
+      })
+      if (saveErr) throw saveErr
 
       if (id) {
-        let updateSuccess = false
-        try {
-          const { error: updErr } = await supabase.rpc('update_purchase_order', {
-            p_po_id: id,
-            p_vendor_id: finalVendorId,
-            p_items,
-          })
-          if (updErr) throw updErr
-          updateSuccess = true
-        } catch (rpcErr) {
-          // fall back only when the RPC is missing; a business error (e.g. qty below received) must reach the user, not hit the FK on delete
-          const rpcMissing = isRpcMissing(rpcErr)
-          if (!rpcMissing) throw rpcErr
-          console.warn('RPC update_purchase_order missing, falling back to direct table update:', rpcErr)
-          // Fallback อัปเดตรายการตรง
-          await supabase.from('purchase_orders').update({
-            vendor_id: finalVendorId,
-            project_id: finalProjectId || pr?.project_id || null,
-            total_amount: subtotal,
-            grand_total: grandTotal,
-          }).eq('id', id).throwOnError()
-
-          await supabase.from('purchase_order_items').delete().eq('po_id', id).throwOnError()
-          const baseItems = p_items.map((it) => ({
-            po_id: id,
-            item_id: it.item_id || null,
-            item_name: it.item_name,
-            quantity: Number(it.quantity) || 1,
-            unit: it.unit || 'รายการ',
-            unit_price: Number(it.unit_price) || 0,
-            total_amount: (Number(it.quantity) || 1) * (Number(it.unit_price) || 0),
-          }))
-          try {
-            const itemsWithPr = baseItems.map((it, idx) => ({
-              ...it,
-              pr_item_id: p_items[idx]?.pr_item_id || null,
-            }))
-            const { error: itErr1 } = await supabase.from('purchase_order_items').insert(itemsWithPr)
-            if (itErr1) throw itErr1
-          } catch (itErr) {
-            console.warn('Retrying update purchase_order_items without pr_item_id:', itErr)
-            const { error: itErr2 } = await supabase.from('purchase_order_items').insert(baseItems)
-            if (itErr2) console.warn('Could not re-insert items directly:', itErr2)
-          }
-        }
-        await applyExtraFields(id)
         if (hadPayment) {
           // The goods-receipt flow keeps ONE AP row per PO (earliest by created_at, see post_goods_receipt_accounting_and_ap)
           // and its debt is the value received so far. Touch only that row, scaled by the received share of the new total.
@@ -762,94 +689,13 @@ export default function POForm() {
         }
         navigate(`/purchasing/po/${id}`)
       } else {
-        const isDirectPo = !selectedPrId || selectedPrId === 'DIRECT_PO'
-        const actualPrId = isDirectPo ? null : selectedPrId
-        let newId = null
-
-        try {
-          if (!isDirectPo && actualPrId) {
-            const { data: rpcNewId, error: insErr } = await supabase.rpc('create_purchase_order', {
-              p_pr_id: actualPrId,
-              p_project_id: finalProjectId || pr?.project_id || null,
-              p_vendor_id: finalVendorId,
-              p_items,
-            })
-            if (insErr) throw insErr
-            newId = rpcNewId
-          } else {
-            throw new Error('Direct PO fallback')
-          }
-        } catch (rpcErr) {
-          console.warn('Using direct PO creation:', rpcErr?.message)
-
-          // Fallback สร้างรหัสเอกสาร PO
-          let genPoNo = `PO${new Date().toISOString().slice(2, 4)}${String(new Date().getMonth() + 1).padStart(2, '0')}${String(Math.floor(Math.random() * 9000) + 1000)}`
-          try {
-            const { data: noData } = await supabase.rpc('next_doc_no', { p_prefix: 'PO' })
-            if (noData) genPoNo = noData
-          } catch (_) { }
-
-          // Fallback บันทึก PO โดยตรง
-          const { data: poRows, error: poErr } = await supabase
-            .from('purchase_orders')
-            .insert({
-              po_no: genPoNo,
-              pr_id: actualPrId,
-              project_id: finalProjectId || pr?.project_id || null,
-              vendor_id: finalVendorId,
-              order_date: new Date().toISOString().slice(0, 10),
-              status: 'open',
-              total_amount: subtotal,
-              grand_total: grandTotal,
-            })
-            .select('id')
-
-          if (poErr) throw poErr
-          newId = poRows?.[0]?.id
-
-          if (newId) {
-            // Fallback บันทึกรายการสินค้าใน PO (ลองแบบมี pr_item_id ก่อน ถ้าไม่มีคอลัมน์ให้ตัดออก)
-            const baseItems = p_items.map((it) => ({
-              po_id: newId,
-              item_id: it.item_id || null,
-              item_name: it.item_name,
-              quantity: Number(it.quantity) || 1,
-              unit: it.unit || 'รายการ',
-              unit_price: Number(it.unit_price) || 0,
-              total_amount: (Number(it.quantity) || 1) * (Number(it.unit_price) || 0),
-            }))
-
-            try {
-              const itemsWithPr = baseItems.map((it, idx) => ({
-                ...it,
-                pr_item_id: p_items[idx]?.pr_item_id || null,
-              }))
-              const { error: itErr1 } = await supabase.from('purchase_order_items').insert(itemsWithPr)
-              if (itErr1) throw itErr1
-            } catch (itErr) {
-              console.warn('Retrying insert purchase_order_items without pr_item_id:', itErr)
-              const { error: itErr2 } = await supabase.from('purchase_order_items').insert(baseItems)
-              if (itErr2) console.warn('Could not insert items directly:', itErr2)
-            }
-
-            // อัปเดตสถานะ PR เป็น ordered ถ้ามี PR ผูกไว้
-            if (actualPrId) {
-              await supabase.from('purchase_requisitions').update({ status: 'ordered', updated_at: new Date().toISOString() }).eq('id', actualPrId).throwOnError()
-            }
-          }
-        }
-
-        if (newId) {
-          await applyExtraFields(newId)
-          const qtBackId = params.get('from_qt') || salesQuotationId
-          const qtBackNo = params.get('from_qt_no') || salesQuotationNo
-          const suffix = qtBackId
-            ? `?from_qt=${encodeURIComponent(qtBackId)}${qtBackNo ? `&from_qt_no=${encodeURIComponent(qtBackNo)}` : ''}`
-            : ''
-          navigate(`/purchasing/po/${newId}${suffix}`)
-        } else {
-          throw new Error('ไม่สามารถสร้างรหัสใบสั่งซื้อ (PO) ได้')
-        }
+        if (!savedId) throw new Error('ไม่สามารถสร้างรหัสใบสั่งซื้อ (PO) ได้')
+        const qtBackId = params.get('from_qt') || salesQuotationId
+        const qtBackNo = params.get('from_qt_no') || salesQuotationNo
+        const suffix = qtBackId
+          ? `?from_qt=${encodeURIComponent(qtBackId)}${qtBackNo ? `&from_qt_no=${encodeURIComponent(qtBackNo)}` : ''}`
+          : ''
+        navigate(`/purchasing/po/${savedId}${suffix}`)
       }
     } catch (err) {
       setError(err.message || 'บันทึกไม่สำเร็จ')

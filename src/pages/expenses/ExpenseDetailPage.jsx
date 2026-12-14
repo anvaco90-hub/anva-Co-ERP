@@ -386,7 +386,6 @@ export default function ExpenseDetailPage() {
       {po && (
         <PaymentActionModal
           isOpen={true}
-          type="disburse"
           {...poPaymentModalProps(po)}
           onClose={() => { setPo(null); load() }}
         />

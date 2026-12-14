@@ -5,14 +5,12 @@ import {
   Percent, DollarSign, Building2, CreditCard, X, ArrowRight
 } from 'lucide-react'
 import { localToday } from '../lib/dates'
-import { toast } from '../lib/toast'
 import { supabase } from '../lib/supabase'
 import { baht } from '../lib/projects'
 import { uploadFile } from '../lib/files'
 import {
   computePoPaymentAccountingPlan,
   detectWhtFormType,
-  ensureAdvanceDepositAccountId,
   fetchPoPaymentContext,
   resolvePoRoleCodes,
   buildPayPoApRequest,
@@ -21,18 +19,15 @@ import {
 import { getRoleCodes, invalidateRoleCodes } from '../lib/accountRoles'
 import { ensureContactIdForEntity } from '../lib/contactsSync'
 
-import CreateTaxReceiptModal from './sales/CreateTaxReceiptModal'
 import { COMPANY_BANKS, CASH_SOURCES } from '../lib/companyAccounts'
 import Modal from './common/Modal'
-import { nextJournalNo, randomJournalNo } from '../lib/journalNo'
 export { COMPANY_BANKS, CASH_SOURCES }
 
-function PaymentActionModalInner({
+export default function PaymentActionModal({
   isOpen,
   onClose,
   onSuccess,
-  type = 'disburse', // 'disburse' (PAY - จ่ายเจ้าหนี้/ค่าใช้จ่าย) | 'receive' (RC - รับชำระจากลูกค้า)
-  docType = 'PO', // 'PO' | 'RI' | 'EXP' | 'INV' | 'AP'
+  docType = 'PO', // 'PO' | 'AP' (disbursement only)
   docId,
   docNo,
   vendorId = null,
@@ -218,7 +213,7 @@ function PaymentActionModalInner({
   }, [isOpen, roleCodesReload])
 
   useEffect(() => {
-    if (!isOpen || !roleCodes || docType !== 'PO' || type !== 'disburse' || !docId) return
+    if (!isOpen || !roleCodes || docType !== 'PO' || !docId) return
     let active = true
     fetchPoPaymentContext({
       poId: docId,
@@ -240,7 +235,7 @@ function PaymentActionModalInner({
       })
       .catch((err) => console.warn('fetchPoPaymentContext notice:', err))
     return () => { active = false }
-  }, [isOpen, roleCodes, docType, type, docId, contactName, subtotalBeforeVat, whtRate, whtAmount, hasGoodsReceipt, vendorTaxId])
+  }, [isOpen, roleCodes, docType, docId, contactName, subtotalBeforeVat, whtRate, whtAmount, hasGoodsReceipt, vendorTaxId])
 
   // ดึงข้อมูลบัญชีธนาคารของคู่ค้าจาก Contacts / Vendors
   useEffect(() => {
@@ -297,7 +292,7 @@ function PaymentActionModalInner({
 
         if (found) {
           setVendorBank({
-            bank_name: found.bank_name || 'ธนาคารกสิกรไทย',
+            bank_name: found.bank_name || '',
             bank_account_no: found.bank_account_no || '',
             bank_account_name: found.bank_account_name || found.vendor_name || contactName || '',
             promptpay_no: found.promptpay_no || '',
@@ -306,13 +301,8 @@ function PaymentActionModalInner({
             setChequePayeeName(found.bank_account_name || found.vendor_name || contactName)
           }
         } else {
-          // ค่าเริ่มต้นที่สมจริงหากยังไม่มีในฐานข้อมูล
-          setVendorBank({
-            bank_name: 'ธนาคารกสิกรไทย (KBANK)',
-            bank_account_no: '098-2-34567-8',
-            bank_account_name: contactName || 'บจก. คู่ค้า',
-            promptpay_no: '0105566088991',
-          })
+          // ไม่มีข้อมูลในฐานข้อมูล: เว้นว่าง ห้ามใส่บัญชีสมมติ เพราะค่านี้ถูกบันทึกเป็นบัญชีผู้รับเงินจริง
+          setVendorBank({ bank_name: '', bank_account_no: '', bank_account_name: contactName || '', promptpay_no: '' })
         }
       } catch (err) {
         console.warn('Cannot fetch vendor bank details:', err)
@@ -339,7 +329,6 @@ function PaymentActionModalInner({
   const overpaidAmount = isOverpaid ? Math.round((numericPay - outstanding) * 100) / 100 : 0
 
   const accountingPlan = computePoPaymentAccountingPlan({
-    type,
     docType,
     payAmount: numericPay,
     bankFee: numericFee,
@@ -367,8 +356,8 @@ function PaymentActionModalInner({
   // บันทึกการจ่ายชำระเงิน & ลงสมุดรายวัน
   const handleSubmit = async (e) => {
     e.preventDefault()
-    // step 5 can only settle these: anything else would post money and leave the debt open
-    if (type === 'disburse' && !['PO', 'AP'].includes(docType)) return setError(`จ่ายเงินเอกสารประเภท ${docType} จากหน้านี้ไม่ได้`)
+    // the pay_po_ap RPC can only settle these: anything else would post money and leave the debt open
+    if (!['PO', 'AP'].includes(docType)) return setError(`จ่ายเงินเอกสารประเภท ${docType} จากหน้านี้ไม่ได้`)
     if (isAlreadyFullyPaid) return setError('เอกสารนี้ชำระเงินครบถ้วนแล้ว ไม่สามารถทำรายการชำระซ้ำได้')
     if (numericPay <= 0) return setError('ยอดชำระต้องมากกว่า 0 บาท')
     if (isOverpaid) {
@@ -381,87 +370,11 @@ function PaymentActionModalInner({
         : 'กำลังโหลดผังบัญชีตามบทบาท กรุณารอสักครู่แล้วลองอีกครั้ง')
     }
 
-    // PO/AP disbursement: one RPC does PV/JV numbers, JV + lines, payment row, WHT record, JV approval and the PO/AP paid fields
+    // one RPC does PV/JV numbers, JV + lines, payment row, WHT record, JV approval and the PO/AP paid fields
     // in one transaction (migration 133), so a closed tab can never leave a paid total without a payment
-    if (type === 'disburse') {
-      setSaving(true)
-      setError('')
-      try {
-        let uploadedAttachmentUrl = null
-        if (attachedFile) {
-          setUploadingAttachment(true)
-          try {
-            const upRes = await uploadFile(attachedFile, 'delivery-notes')
-            uploadedAttachmentUrl = upRes.r2Key
-          } finally {
-            setUploadingAttachment(false)
-          }
-        }
-        const effectiveStage = computePayStage({ remainingAfter, alreadyPaid, paymentStage })
-        // the WHT record needs a payee: resolve (or create) the vendor's contact here, as the old WHT writer did; the RPC refuses a WHT payment without one
-        let payeeContactId = contactId
-        if (!payeeContactId && accountingPlan.whtForThisPayment > 0) {
-          payeeContactId = await ensureContactIdForEntity(
-            { id: vendorId || poPayCtx.vendorId || null, vendor_name: poPayCtx.vendorName || contactName || 'ผู้จำหน่าย/คู่ค้า', tax_id: poPayCtx.vendorTaxId || vendorTaxId || null },
-            'vendor',
-            supabase
-          ).catch(() => null)
-        }
-        const { data: paid, error: rpcErr } = await supabase.rpc('pay_po_ap', buildPayPoApRequest({
-          docType,
-          docId,
-          docNo,
-          amount: numericPay,
-          payDate: payDate || localToday(),
-          expectedPaid: alreadyPaid,
-          totalPayable: totalAmount,
-          stage: effectiveStage,
-          method: paymentMethod,
-          fee: numericFee,
-          plan: accountingPlan,
-          codes,
-          cashBankAccountCode: paymentMethod === 'transfer' ? companyBank : paymentMethod === 'cheque' ? chequeBank : cashSource,
-          bank: { companyBank, chequeBank, chequeNo, chequeDate, chequePayeeName, cashSource, cashVoucherNo, slipRef, chequeAttachmentNote },
-          vendorBank,
-          ids: { vendorId: vendorId || poPayCtx.vendorId || null, contactId: payeeContactId, projectId: projectId || poPayCtx.projectId || null },
-          vendor: { name: poPayCtx.vendorName || contactName, taxId: poPayCtx.vendorTaxId || vendorTaxId || '' },
-          attachment: { url: uploadedAttachmentUrl, name: attachedFile?.name || null },
-          notes: [notes, uploadedAttachmentUrl ? `[ไฟล์แนบ: ${attachedFile?.name || uploadedAttachmentUrl}]` : null].filter(Boolean).join(' '),
-        }))
-        if (rpcErr) throw new Error(`${rpcErr.message} — ยังไม่ได้บันทึกการจ่ายเงิน`)
-        if (onSuccess) {
-          onSuccess({
-            payAmount: numericPay,
-            remaining: remainingAfter,
-            voucherNo: paid?.voucher_no,
-            jvNo: paid?.jv_no,
-            stage: paid?.stage || effectiveStage,
-          })
-        }
-        onClose()
-      } catch (err) {
-        console.error('Payment execution error:', err)
-        setError(err.message || 'บันทึกการจ่ายเงินไม่สำเร็จ — ยังไม่ได้บันทึกการจ่ายเงิน')
-      } finally {
-        setSaving(false)
-      }
-      return
-    }
-
     setSaving(true)
     setError('')
-
     try {
-      const todayStr = payDate || localToday()
-      let voucherNo = randomJournalNo('RC', todayStr)
-      if (type === 'receive') {
-        // sequential like PV; the random number stays only as fallback when the RPC fails
-        const { data: rcNo } = await supabase.rpc('next_monthly_doc_no', { p_prefix: 'RC', p_date: todayStr })
-        if (rcNo) voucherNo = rcNo
-      }
-      const jvNo = await nextJournalNo(type === 'receive' ? 'RC' : 'PAY', todayStr, supabase)
-
-      // 0. อัปโหลดไฟล์แนบหลักฐาน (ถ้ามี)
       let uploadedAttachmentUrl = null
       if (attachedFile) {
         setUploadingAttachment(true)
@@ -472,312 +385,51 @@ function PaymentActionModalInner({
           setUploadingAttachment(false)
         }
       }
-
-      // 1. ระบุรหัสบัญชีการเงินที่ใช้ตัดเงิน (Dr. / Cr.)
-      let selectedAccountCode = '1110-02'
-      if (paymentMethod === 'transfer') {
-        selectedAccountCode = companyBank
-      } else if (paymentMethod === 'cheque') {
-        selectedAccountCode = chequeBank
-      } else if (paymentMethod === 'cash') {
-        selectedAccountCode = cashSource
-      }
-
-      // ดึง ID ผังบัญชี
-      const neededCodes = [
-        selectedAccountCode,
-        '1130-01', // ลูกหนี้การค้า
-        codes.ap_trade, // เจ้าหนี้การค้า (default 2110-01)
-        codes.advance_deposit, // เงินมัดจำจ่ายล่วงหน้า (default 1170-01)
-        codes.wht_payable_pnd3, // ภาษีหัก ณ ที่จ่ายค้างจ่าย ภ.ง.ด.3 (default 2120-01)
-        codes.wht_payable_pnd53, // ภาษีหัก ณ ที่จ่ายค้างจ่าย ภ.ง.ด.53 (default 2120-02)
-        '5250-01', // ค่าธรรมเนียมธนาคาร
-      ]
-
-      const [{ data: coaRows }, ensuredAdvId] = await Promise.all([
-        supabase
-          .from('chart_of_accounts')
-          .select('id, account_code')
-          .in('account_code', neededCodes),
-        accountingPlan.isPreReceiptDeposit || accountingPlan.depositToClear > 0
-          ? ensureAdvanceDepositAccountId(supabase).catch(() => null)
-          : Promise.resolve(null),
-      ])
-
-      const coaMap = (coaRows || []).reduce((acc, c) => ({ ...acc, [c.account_code]: c.id }), {})
-      const cashBankAccId = coaMap[selectedAccountCode]
-      const arAccId = coaMap['1130-01']
-      const apAccId = coaMap[codes.ap_trade]
-      const advDepositAccId = ensuredAdvId || coaMap[codes.advance_deposit] || null
-      const whtAccId = coaMap[accountingPlan.whtAccountCode] || coaMap[codes.wht_payable_pnd53] || coaMap[codes.wht_payable_pnd3] || null
-      const feeAccId = coaMap['5250-01']
-
-      // ตรวจว่าพบทุกบัญชีที่ต้องใช้ ก่อนสร้างหัว JV เพื่อไม่ให้เหลือ JV ที่ไม่สมดุล
-      const missingAccounts = []
-      if (!cashBankAccId) missingAccounts.push(`บัญชีเงินสด/ธนาคาร (${selectedAccountCode})`)
-      if (numericFee > 0 && !feeAccId) missingAccounts.push('ค่าธรรมเนียมธนาคาร (5250-01)')
-      if (type === 'receive') {
-        if (!arAccId) missingAccounts.push('ลูกหนี้การค้า (1130-01)')
-      } else {
-        if (accountingPlan.isPreReceiptDeposit || accountingPlan.depositToClear > 0) {
-          if (!advDepositAccId) missingAccounts.push(`เงินจ่ายล่วงหน้า/มัดจำ (${codes.advance_deposit})`)
-        }
-        if (!accountingPlan.isPreReceiptDeposit && !apAccId) missingAccounts.push(`เจ้าหนี้การค้า (${codes.ap_trade})`)
-        if (accountingPlan.whtForThisPayment > 0 && !whtAccId) missingAccounts.push(`ภาษีหัก ณ ที่จ่ายค้างจ่าย (${accountingPlan.whtAccountCode})`)
-      }
-      if (missingAccounts.length > 0) {
-        throw new Error(`ไม่พบบัญชีในผังบัญชี: ${missingAccounts.join(', ')} — ยังไม่ได้บันทึกการจ่ายเงิน กรุณาตรวจสอบผังบัญชี/บทบาทบัญชี`)
-      }
-
-      // 2. สร้าง Journal Entry (สมุดรายวันทั่วไป)
-      // คำนวณ Stage จริงจากยอดคงเหลือหลังจ่ายเสมอ (ป้องกันจ่ายบางส่วนแล้วระบบบันทึกว่าเป็นปิดยอด)
       const effectiveStage = computePayStage({ remainingAfter, alreadyPaid, paymentStage })
-
-      const stageLabel =
-        effectiveStage === 'deposit'
-          ? 'มัดจำงวดแรก'
-          : effectiveStage === 'installment'
-          ? 'แบ่งจ่ายบางส่วน (งวด)'
-          : effectiveStage === 'remaining'
-          ? 'งวดคงเหลือปิดยอด'
-          : 'เต็มจำนวน'
-      const methodLabel = paymentMethod === 'transfer' ? 'โอนเงิน' : paymentMethod === 'cheque' ? 'เช็ค' : 'เงินสด'
-
-      const attachmentText = attachedFile ? ` [หลักฐานแนบ: ${attachedFile.name}]` : ''
-      const entryDesc = `${type === 'receive' ? 'รับชำระเงิน' : 'จ่ายชำระเงิน'}${stageLabel} เอกสาร ${docNo} (${contactName || 'คู่ค้า'}) ผ่าน ${methodLabel} [${voucherNo}]${attachmentText}`
-
-      // ใช้สถานะ 'รออนุมัติ' ก่อน เพื่อไม่ให้ติด trigger ตรวจดุลบัญชีก่อนสร้าง journal_entry_lines
-      let currentJvId = null
-      try {
-        const { data: jv, error: jvErr } = await supabase
-          .from('journal_entries')
-          .insert({
-            entry_no: jvNo,
-            entry_date: todayStr,
-            reference_type: type === 'receive' ? 'RC' : 'PAY',
-            reference_id: docId || null,
-            project_id: projectId || null,
-            description: entryDesc,
-            accounting_status: 'รออนุมัติ',
-          })
-          .select('id')
-          .single()
-
-        if (!jvErr && jv) {
-          currentJvId = jv.id
-        } else {
-          console.warn('JV insert warning:', jvErr?.message)
-          // Fallback: insert without status field
-          const { data: fbJv } = await supabase
-            .from('journal_entries')
-            .insert({
-              entry_no: jvNo,
-              entry_date: todayStr,
-              reference_type: type === 'receive' ? 'RC' : 'PAY',
-              reference_id: docId || null,
-              project_id: projectId || null,
-              description: entryDesc,
-            })
-            .select('id')
-          if (fbJv && fbJv[0]) currentJvId = fbJv[0].id
-        }
-      } catch (e) {
-        console.warn('Journal entry create error:', e)
+      // the WHT record needs a payee: resolve (or create) the vendor's contact here, as the old WHT writer did; the RPC refuses a WHT payment without one
+      let payeeContactId = contactId
+      if (!payeeContactId && accountingPlan.whtForThisPayment > 0) {
+        payeeContactId = await ensureContactIdForEntity(
+          { id: vendorId || poPayCtx.vendorId || null, vendor_name: poPayCtx.vendorName || contactName || 'ผู้จำหน่าย/คู่ค้า', tax_id: poPayCtx.vendorTaxId || vendorTaxId || null },
+          'vendor',
+          supabase
+        ).catch(() => null)
       }
-      if (!currentJvId) {
-        throw new Error('สร้างรายการบัญชี (JV) ไม่สำเร็จ — ยังไม่ได้บันทึกการจ่ายเงิน')
-      }
-
-      // 3. บันทึกบรรทัดเดบิต/เครดิต (Journal Entry Lines)
-      if (currentJvId && cashBankAccId) {
-        const lines = []
-        if (type === 'receive') {
-          // ฝั่งรับเงิน (Receive Payment - RC)
-          // Dr. ธนาคาร / เงินสด
-          lines.push({
-            journal_entry_id: currentJvId,
-            account_id: cashBankAccId,
-            debit: numericPay - numericFee,
-            credit: 0,
-            line_description: `รับชำระเงิน ${docNo} (${methodLabel}) [${voucherNo}]`,
-          })
-          if (numericFee > 0 && feeAccId) {
-            lines.push({
-              journal_entry_id: currentJvId,
-              account_id: feeAccId,
-              debit: numericFee,
-              credit: 0,
-              line_description: `ค่าธรรมเนียมการโอนรับเงิน - ${docNo}`,
-            })
-          }
-          if (arAccId) {
-            lines.push({
-              journal_entry_id: currentJvId,
-              account_id: arAccId,
-              debit: 0,
-              credit: numericPay,
-              line_description: `ตัดยอดลูกหนี้การค้า - ${docNo}`,
-            })
-          }
-        }
-
-        if (lines.length > 0) {
-          const { error: linesErr } = await supabase.from('journal_entry_lines').insert(lines)
-          if (linesErr) {
-            // ลบหัว JV ที่ยังไม่มีบรรทัด เพื่อไม่ให้ค้าง JV ไม่สมดุล
-            await supabase.from('journal_entries').delete().eq('id', currentJvId)
-            throw new Error(`บันทึกรายการบัญชี (JV lines) ไม่สำเร็จ: ${linesErr.message || linesErr} — ยังไม่ได้บันทึกการจ่ายเงิน`)
-          }
-          // ยังไม่อนุมัติที่นี่: JV ที่อนุมัติแล้วลบบรรทัดไม่ได้ (trigger) จึงอนุมัติหลังบันทึก payment_transactions สำเร็จ
-        }
-      }
-
-      // 4. บันทึกลงตาราง payment_transactions แบบ Self-Healing & Robust Fallback
-      const txPayload = {
-        transaction_no: voucherNo,
-        document_type: docType,
-        document_id: docId || null,
-        document_no: docNo,
-        vendor_id: vendorId || null,
-        contact_id: contactId || null,
-        project_id: projectId || null,
-        payment_stage: effectiveStage,
-        payment_channel: paymentMethod === 'transfer' ? (companyBank || 'โอนเงิน') : paymentMethod === 'cheque' ? 'เช็ค' : 'เงินสด',
-        amount_paid: numericPay,
-        payment_date: todayStr,
-        company_bank_account: paymentMethod === 'transfer' ? companyBank : null,
-        company_bank_code: paymentMethod === 'transfer' ? companyBank : null,
-        vendor_bank_name: vendorBank.bank_name || null,
-        vendor_bank_account: vendorBank.bank_account_no || null,
-        vendor_promptpay_no: vendorBank.promptpay_no || null,
-        transfer_fee: numericFee,
-        cheque_no: paymentMethod === 'cheque' ? chequeNo : null,
-        cheque_bank: paymentMethod === 'cheque' ? chequeBank : null,
-        cheque_date: paymentMethod === 'cheque' ? chequeDate : null,
-        cheque_payee_name: paymentMethod === 'cheque' ? chequePayeeName : null,
-        cash_source_account: paymentMethod === 'cash' ? cashSource : null,
-        cash_voucher_no: paymentMethod === 'cash' ? cashVoucherNo : null,
-        slip_reference_no:
-          paymentMethod === 'transfer'
-            ? (slipRef || uploadedAttachmentUrl || null)
-            : paymentMethod === 'cash'
-            ? (cashVoucherNo || uploadedAttachmentUrl || null)
-            : (chequeAttachmentNote || uploadedAttachmentUrl || null),
-        attachment_url: uploadedAttachmentUrl,
-        attachment_name: attachedFile?.name || null,
-        wht_rate: accountingPlan.whtForThisPayment > 0 ? accountingPlan.whtRate : 0,
-        wht_amount: accountingPlan.whtForThisPayment,
-        wht_form_type: accountingPlan.whtForThisPayment > 0 ? accountingPlan.whtTaxType : null,
-        tax_base_amount: accountingPlan.whtBaseForThisPayment,
-        is_pre_receipt_deposit: accountingPlan.isPreReceiptDeposit,
-        notes: [notes, uploadedAttachmentUrl ? `[ไฟล์แนบ: ${attachedFile?.name || uploadedAttachmentUrl}]` : null].filter(Boolean).join(' ') || null,
-        journal_entry_id: currentJvId || null,
-      }
-
-      // คอลัมน์ที่ขาดไม่ได้ ถ้า DB แจ้งว่าไม่มีคอลัมน์เหล่านี้ห้ามตัดทิ้งเงียบๆ (จะได้รายการจ่ายที่ข้อมูลไม่ครบ)
-      const CRITICAL_TX_COLS = new Set(['transaction_no', 'document_type', 'document_id', 'document_no', 'amount_paid', 'payment_date', 'journal_entry_id'])
-      let activeTx = { ...txPayload }
-      let txSaved = false
-      let txLastErr = null
-      for (let attempt = 0; attempt < 8; attempt++) {
-        const { error: ptErr } = await supabase.from('payment_transactions').insert(activeTx)
-        if (!ptErr) { txSaved = true; break }
-        txLastErr = ptErr
-        const colMatch =
-          ptErr?.message?.match(/column "(.*?)" of relation "payment_transactions" does not exist/i) ||
-          ptErr?.message?.match(/Could not find the '(.*?)' column of 'payment_transactions'/i) ||
-          ptErr?.details?.match(/column "(.*?)"/i) ||
-          ptErr?.message?.match(/column "(.*?)"/i)
-        if (colMatch && colMatch[1] && !CRITICAL_TX_COLS.has(colMatch[1])) {
-          delete activeTx[colMatch[1]]
-          continue
-        }
-        break
-      }
-      if (!txSaved) {
-        // ย้อน JV ที่เพิ่งสร้าง เพื่อไม่ให้มีรายการบัญชีโดยไม่มีรายการจ่ายเงิน
-        const { error: delLinesErr } = await supabase.from('journal_entry_lines').delete().eq('journal_entry_id', currentJvId)
-        const { error: delJvErr } = await supabase.from('journal_entries').delete().eq('id', currentJvId)
-        const rbErr = delLinesErr || delJvErr
-        throw new Error(
-          `บันทึกรายการจ่ายเงินไม่สำเร็จ: ${txLastErr?.message || txLastErr}` +
-          (rbErr
-            ? ` — ย้อนรายการบัญชีไม่สำเร็จ (${rbErr.message}) JV ยังค้างในระบบ ต้องตรวจสอบและยกเลิกเอง`
-            : ' — ยกเลิกรายการบัญชีที่สร้างไว้แล้ว')
-        )
-      }
-
-      // 4.1 อนุมัติ JV เป็นขั้นสุดท้ายหลังรายการจ่ายบันทึกแล้ว (ถ้าพลาด JV ยังรออนุมัติ แก้ได้จากหน้าสมุดรายวัน ห้ามจ่ายซ้ำ)
-      const { error: approveErr } = await supabase.from('journal_entries').update({ accounting_status: 'อนุมัติแล้ว' }).eq('id', currentJvId)
-      if (approveErr) toast(`บันทึก ${voucherNo} แล้ว แต่อนุมัติรายการบัญชี ${jvNo} ไม่สำเร็จ: ${approveErr.message} (ห้ามจ่ายซ้ำ ให้อนุมัติ JV เอง)`, 'error')
-
-      // 5. receive: write the paid total onto the sales invoice / quotation
-      if (docType === 'INV' || docType === 'quotation') {
-        // อัปเดตยอดรับชำระใน sales_invoices ก่อน (ค้นจาก docId หรือ quotation_id)
-        let invRow = null
-        const { data: invById } = await supabase
-          .from('sales_invoices')
-          .select('id, quotation_id, total_amount, paid_amount')
-          .eq('id', docId)
-          .maybeSingle()
-
-        if (invById) {
-          invRow = invById
-        } else {
-          const { data: invByQt } = await supabase
-            .from('sales_invoices')
-            .select('id, quotation_id, total_amount, paid_amount')
-            .eq('quotation_id', docId)
-            .neq('status', 'cancelled')
-            .order('created_at', { ascending: false })
-            .limit(1)
-            .maybeSingle()
-          invRow = invByQt || null
-        }
-
-        const linkedQtId = invRow?.quotation_id || (invRow ? null : docId)
-
-        if (invRow) {
-          const invTotal = Number(invRow.total_amount || totalAmount || 0)
-          const prevPaid = Number(invRow.paid_amount ?? alreadyPaid ?? 0)
-          const nextPaid = Math.min(invTotal, Math.round((prevPaid + numericPay) * 100) / 100)
-          const nextRemain = Math.max(0, Math.round((invTotal - nextPaid) * 100) / 100)
-          await supabase
-            .from('sales_invoices')
-            .update({
-              paid_amount: nextPaid,
-              remaining_amount: nextRemain,
-              status: nextRemain <= 0.05 ? 'เก็บเงินแล้ว' : 'รอเก็บเงิน',
-              updated_at: new Date().toISOString(),
-            })
-            .eq('id', invRow.id)
-        }
-
-        if (linkedQtId) {
-          const nextQtStatus = remainingAfter <= 0.05 ? 'approved' : 'partial'
-          await supabase
-            .from('quotations')
-            .update({
-              status: nextQtStatus,
-              updated_at: new Date().toISOString(),
-            })
-            .eq('id', linkedQtId)
-        }
-      }
-
+      const { data: paid, error: rpcErr } = await supabase.rpc('pay_po_ap', buildPayPoApRequest({
+        docType,
+        docId,
+        docNo,
+        amount: numericPay,
+        payDate: payDate || localToday(),
+        expectedPaid: alreadyPaid,
+        totalPayable: totalAmount,
+        stage: effectiveStage,
+        method: paymentMethod,
+        fee: numericFee,
+        plan: accountingPlan,
+        codes,
+        cashBankAccountCode: paymentMethod === 'transfer' ? companyBank : paymentMethod === 'cheque' ? chequeBank : cashSource,
+        bank: { companyBank, chequeBank, chequeNo, chequeDate, chequePayeeName, cashSource, cashVoucherNo, slipRef, chequeAttachmentNote },
+        vendorBank,
+        ids: { vendorId: vendorId || poPayCtx.vendorId || null, contactId: payeeContactId, projectId: projectId || poPayCtx.projectId || null },
+        vendor: { name: poPayCtx.vendorName || contactName, taxId: poPayCtx.vendorTaxId || vendorTaxId || '' },
+        attachment: { url: uploadedAttachmentUrl, name: attachedFile?.name || null },
+        notes: [notes, uploadedAttachmentUrl ? `[ไฟล์แนบ: ${attachedFile?.name || uploadedAttachmentUrl}]` : null].filter(Boolean).join(' '),
+      }))
+      if (rpcErr) throw new Error(`${rpcErr.message} — ยังไม่ได้บันทึกการจ่ายเงิน`)
       if (onSuccess) {
         onSuccess({
           payAmount: numericPay,
           remaining: remainingAfter,
-          voucherNo,
-          jvNo,
-          stage: effectiveStage,
+          voucherNo: paid?.voucher_no,
+          jvNo: paid?.jv_no,
+          stage: paid?.stage || effectiveStage,
         })
       }
       onClose()
     } catch (err) {
       console.error('Payment execution error:', err)
-      setError(err.message || 'บันทึกการจ่ายเงินไม่สำเร็จ')
+      setError(err.message || 'บันทึกการจ่ายเงินไม่สำเร็จ — ยังไม่ได้บันทึกการจ่ายเงิน')
     } finally {
       setSaving(false)
     }
@@ -789,11 +441,11 @@ function PaymentActionModalInner({
         <div className="flex items-center justify-between border-b border-steel-200 pb-3">
           <div className="flex items-center gap-2.5">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-100 text-sky-800 font-bold text-xl">
-              {type === 'receive' ? '' : ''}
+              
             </span>
             <div>
               <h3 className="font-bold text-ink text-base">
-                {type === 'receive' ? 'บันทึกรับชำระเงิน (Receive Payment - RC)' : 'จ่ายชำระเงิน (Disbursement Execution - PAY)'}
+                จ่ายชำระเงิน (Disbursement Execution - PAY)
               </h3>
               <p className="text-sm text-steel-500">
                 เอกสาร: <span className="font-mono font-bold text-sky-800">{docNo}</span> · {contactName}
@@ -921,7 +573,7 @@ function PaymentActionModalInner({
           )}
 
           {/* 1. ตัวเลือกขั้นตอนการจ่ายเงิน (Payment Stage - รองรับจ่ายมัดจำ แบ่งจ่ายหลายงวด และปิดยอด) */}
-          {type === 'disburse' && !isAlreadyFullyPaid && outstanding > 0.05 && (
+          {!isAlreadyFullyPaid && outstanding > 0.05 && (
             <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3.5 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <label className="font-bold text-amber-950 block text-sm">
@@ -1133,7 +785,7 @@ function PaymentActionModalInner({
           )}
 
           {/* 2. การ์ดแสดงข้อมูลบัญชีธนาคารคู่ค้า (Auto-fetched & Editable Bank Details) */}
-          {type === 'disburse' && (
+          {(
             <div className="rounded-xl border border-steel-200 bg-sky-50/40 p-3 space-y-2">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5 font-bold text-sky-950 text-sm">
@@ -1199,12 +851,12 @@ function PaymentActionModalInner({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm bg-white p-2.5 rounded-lg border border-sky-100">
                   <div>
                     <span className="text-steel-400 text-xs block">ธนาคาร & สาขา</span>
-                    <span className="font-bold text-ink">{vendorBank.bank_name || 'ธนาคารกสิกรไทย'}</span>
+                    <span className="font-bold text-ink">{vendorBank.bank_name || '-'}</span>
                   </div>
                   <div>
                     <span className="text-steel-400 text-xs block">เลขที่บัญชีธนาคาร</span>
                     <span className="font-mono font-extrabold text-sky-800 tracking-wider">
-                      {vendorBank.bank_account_no || '098-2-34567-8'}
+                      {vendorBank.bank_account_no || '-'}
                     </span>
                   </div>
                   <div>
@@ -1214,7 +866,7 @@ function PaymentActionModalInner({
                   <div>
                     <span className="text-steel-400 text-xs block">พร้อมเพย์ (PromptPay)</span>
                     <span className="font-mono font-semibold text-purple-800">
-                      {vendorBank.promptpay_no || '0105566088991'}
+                      {vendorBank.promptpay_no || '-'}
                     </span>
                   </div>
                 </div>
@@ -1741,7 +1393,7 @@ function PaymentActionModalInner({
           )}
 
           {/* กล่องสรุปสิทธิ์ทางบัญชี & หัก ณ ที่จ่าย (สำหรับ PO) */}
-          {type === 'disburse' && docType === 'PO' && !isAlreadyFullyPaid && (
+          {docType === 'PO' && !isAlreadyFullyPaid && (
             <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 space-y-2 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-bold text-indigo-950">
@@ -1853,7 +1505,7 @@ function PaymentActionModalInner({
                   : 'bg-[var(--primary)] hover:bg-[var(--primary-hover)]'
               }`}
             >
-              <span>{isAlreadyFullyPaid ? '' : type === 'receive' ? '' : ''}</span>
+              <span></span>
               <span>
                 {saving
                   ? 'กำลังบันทึกและลงบัญชี...'
@@ -1867,46 +1519,5 @@ function PaymentActionModalInner({
           </div>
         </form>
     </Modal>
-  )
-}
-
-/** Non-legacy BL receipts go through INV (CreateTaxReceiptModal); legacy and all other docs keep the old path. */
-export default function PaymentActionModal(props) {
-  const { isOpen, type, docType, docId, onClose, onSuccess } = props
-  const [billing, setBilling] = useState(null)
-  const [checked, setChecked] = useState(false)
-  const viaInv = isOpen && type === 'receive' && docType === 'INV' && Boolean(docId)
-
-  useEffect(() => {
-    if (!viaInv) return
-    let active = true
-    setChecked(false)
-    supabase
-      .from('sales_invoices')
-      .select('*')
-      .eq('id', docId)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (!active) return
-        setBilling(data && data.is_legacy === false ? data : null)
-        setChecked(true)
-      })
-    return () => {
-      active = false
-    }
-  }, [viaInv, docId])
-
-  if (!viaInv) return <PaymentActionModalInner {...props} />
-  if (!checked) return null
-  if (!billing) return <PaymentActionModalInner {...props} />
-  return (
-    <CreateTaxReceiptModal
-      billing={billing}
-      onClose={onClose}
-      onCreated={() => {
-        onSuccess?.()
-        onClose?.()
-      }}
-    />
   )
 }
