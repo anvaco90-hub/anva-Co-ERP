@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Plus, Trash2, ShieldCheck, Pencil, BellRing, Search, List, Wallet } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { useOutletContext } from 'react-router-dom'
+import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
+import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
 import { toast } from '../../lib/toast'
 import { confirmDialog } from '../../lib/confirmDialog'
 import { baht } from '../../lib/projects'
@@ -34,6 +37,10 @@ export default function RetentionPage() {
   const [posted, setPosted] = useState(new Set())
   const [payCode, setPayCode] = useState(PAY_ACCOUNTS[0][0])
   const [q, setQ] = useState('')
+  const outletCtx = useOutletContext() || {}
+  const [localDateFilter, setLocalDateFilter] = useState(createDefaultAccountingDateFilter)
+  const dateFilter = outletCtx.dateFilter || localDateFilter
+  const setDateFilter = outletCtx.setDateFilter || setLocalDateFilter
   const today = localToday()
 
   const load = useCallback(async () => {
@@ -62,9 +69,10 @@ export default function RetentionPage() {
   const alerts = view.filter((v) => v.rem)
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase()
-    if (!t) return view
-    return view.filter(({ r }) => [r.contractor_name, r.projects?.project_name].some((v) => String(v || '').toLowerCase().includes(t)))
-  }, [view, q])
+    return view.filter(({ r }) =>
+      (!t || [r.contractor_name, r.trade_type, r.projects?.project_code, r.projects?.project_name].some((v) => String(v || '').toLowerCase().includes(t)))
+      && matchesAccountingDateFilter(r.release_date, dateFilter))
+  }, [view, q, dateFilter])
 
   const isPosted = (r) => [...posted].some((k) => k.startsWith(retentionPrefix(r.id)))
   const post = async (r, c) => {
@@ -136,6 +144,7 @@ export default function RetentionPage() {
             <input className="erp-field pl-9" placeholder="ค้นหาช่าง / บริษัท หรือหน้างาน..." value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
         </div>
+        <AccountingDateFilter className="mb-3" value={dateFilter} onChange={setDateFilter} dateLabel="วันครบกำหนดจ่าย" />
         <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="erp-thead">

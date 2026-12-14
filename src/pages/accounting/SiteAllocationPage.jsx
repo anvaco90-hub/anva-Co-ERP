@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Plus, Trash2, Save, MapPin, Calendar, ClipboardList, Users, PieChart, Building2, Wallet, BookCheck } from 'lucide-react'
+import { Plus, Trash2, Save, MapPin, Calendar, ClipboardList, Users, PieChart, Building2, Wallet, BookCheck, ChevronRight, Info } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { toast } from '../../lib/toast'
 import { baht } from '../../lib/projects'
@@ -10,6 +10,7 @@ import { OFFICE, STAFF_DIVISIONS, allocateOfficeCost, allocateSalaries, officeCo
 import Button from '../../components/common/Button'
 import PageHeader from '../../components/common/PageHeader'
 import CurrencyInput from '../../components/CurrencyInput'
+import StatusBadge from '../../components/common/StatusBadge'
 import { allocationEntries, allocPrefix } from '../../lib/moduleJournal'
 import { postedKeys, postModuleJvs, unpostModuleJvs } from '../../lib/moduleJournalApi'
 
@@ -25,7 +26,26 @@ const MonthField = ({ month, setMonth }) => (
   </label>
 )
 const rowCls = 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
-const TABS = [['log', 'บันทึกลงหน้างาน'], ['report', 'รายงาน % หน้างาน'], ['alloc', 'ปันส่วนค่าใช้จ่ายออฟฟิศ'], ['salary', 'ปันส่วนเงินเดือนออฟฟิศ']]
+// Steps in the order a user works through a month
+const TABS = [
+  { key: 'log', step: 1, icon: ClipboardList, label: 'บันทึกวันลงหน้างาน', desc: 'ใครไปหน้างานไหนกี่วันในเดือนนี้' },
+  { key: 'report', step: 2, icon: PieChart, label: 'ดูสัดส่วน % หน้างาน', desc: 'ตรวจสัดส่วนวันทำงานรายคน' },
+  { key: 'alloc', step: 3, icon: Building2, label: 'ปันส่วนค่าใช้จ่ายออฟฟิศ', desc: 'กระจายค่าใช้จ่ายส่วนกลางเข้าหน้างาน' },
+  { key: 'salary', step: 4, icon: Wallet, label: 'ปันส่วนเงินเดือน', desc: 'กรอกเงินเดือนแล้วแบ่งเข้าหน้างาน' },
+]
+const thaiMonth = (m) => {
+  const [y, mm] = m.split('-').map(Number)
+  return y && mm ? new Date(y, mm - 1, 1).toLocaleDateString('th-TH', { month: 'long', year: 'numeric' }) : m
+}
+const Kpi = ({ label, value, accent = false }) => (
+  <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 dark:border-slate-800 dark:bg-slate-800/40">
+    <div className="text-xs text-slate-500 dark:text-slate-400">{label}</div>
+    <div className={`text-lg font-bold tabular-nums ${accent ? 'text-[var(--primary)]' : 'text-slate-900 dark:text-slate-100'}`}>{value}</div>
+  </div>
+)
+const Hint = ({ children }) => (
+  <p className="flex items-start gap-1.5 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-800 dark:bg-sky-950/40 dark:text-sky-300"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />{children}</p>
+)
 const nextMonthStart = (m) => {
   const [y, mm] = m.split('-').map(Number)
   return mm === 12 ? `${y + 1}-01-01` : `${y}-${String(mm + 1).padStart(2, '0')}-01`
@@ -63,9 +83,31 @@ export default function SiteAllocationPage() {
         title="ลงหน้างาน & ปันส่วนค่าใช้จ่ายออฟฟิศ"
         subtitle="บันทึกวันที่แต่ละคนลงหน้างานต่อเดือน แล้วปันส่วนค่าใช้จ่ายออฟฟิศเข้าต้นทุนหน้างานตาม % วันทำงาน"
       />
-      <div className="flex flex-wrap items-center gap-2">
-        {TABS.map(([k, l]) => <Button key={k} variant={tab === k ? 'primary' : 'secondary'} onClick={() => setTab(k)}>{l}</Button>)}
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        {TABS.map((t) => {
+          const active = tab === t.key
+          const Icon = t.icon
+          return (
+            <button key={t.key} type="button" onClick={() => setTab(t.key)}
+              className={`flex items-center gap-3 rounded-xl border p-3 text-left transition cursor-pointer ${active
+                ? 'border-[var(--primary)] bg-white ring-2 ring-[var(--primary)]/20 dark:bg-slate-900'
+                : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'}`}>
+              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${active ? 'bg-[var(--primary)] text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}>{t.step}</span>
+              <span className="min-w-0 flex-1">
+                <span className={`flex items-center gap-1.5 text-sm font-semibold ${active ? 'text-slate-900 dark:text-slate-100' : 'text-slate-700 dark:text-slate-300'}`}><Icon className="h-4 w-4 text-slate-400" />{t.label}</span>
+                <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{t.desc}</span>
+              </span>
+              <ChevronRight className={`h-4 w-4 shrink-0 ${active ? 'text-[var(--primary)]' : 'text-slate-300 dark:text-slate-600'}`} />
+            </button>
+          )
+        })}
       </div>
+      {tab !== 'report' && (
+        <div className={`${card} flex flex-wrap items-end gap-3 p-3 text-sm`}>
+          <MonthField month={month} setMonth={setMonth} />
+          <div className="pb-2 text-slate-600 dark:text-slate-300">กำลังทำงานกับเดือน <span className="font-semibold text-slate-900 dark:text-slate-100">{thaiMonth(month)}</span></div>
+        </div>
+      )}
       {tab === 'log' && <LogTab {...{ staff, projects, logs, month, setMonth, canWrite, reload: load }} />}
       {tab === 'report' && <ReportTab {...{ staff, logs, siteName }} />}
       {(tab === 'alloc' || tab === 'salary') && <PostAllocationBar {...{ logs, month, canPost: () => requireWrite(profile?.role, 'accounting') }} />}
@@ -132,15 +174,21 @@ function LogTab({ staff, projects, logs, month, setMonth, canWrite, reload }) {
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_20rem]">
       <div className={`${card} space-y-3 p-4 text-sm`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <SectionTitle icon={ClipboardList}>วันลงหน้างานรายเดือน</SectionTitle>
-          <Button variant="secondary" size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => setRows((rs) => [...rs, { staff_id: rs.at(-1)?.staff_id || '', project_id: '', days: '', note: '' }])}>
-            เพิ่มแถว
-          </Button>
+          <SectionTitle icon={ClipboardList}>วันลงหน้างาน · {thaiMonth(month)}</SectionTitle>
+          <div className="flex gap-2">
+            <Button variant="secondary" size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => setRows((rs) => [...rs, { staff_id: rs.at(-1)?.staff_id || '', project_id: '', days: '', note: '' }])}>
+              เพิ่มแถว
+            </Button>
+            <Button size="sm" loading={saving} icon={<Save className="h-4 w-4" />} onClick={save}>บันทึกเดือนนี้</Button>
+          </div>
         </div>
-        <div className="flex flex-wrap items-end gap-3">
-          <MonthField month={month} setMonth={setMonth} />
-          <Button className="ml-auto" loading={saving} icon={<Save className="h-4 w-4" />} onClick={save}>บันทึกเดือนนี้</Button>
+        <div className="grid grid-cols-3 gap-3">
+          <Kpi label="จำนวนคน" value={new Set(rows.map((r) => r.staff_id).filter(Boolean)).size} />
+          <Kpi label="วันทำงานรวม" value={rows.reduce((t, r) => t + (Number(r.days) || 0), 0)} />
+          <Kpi label="จำนวนหน้างาน" value={new Set(rows.filter((r) => r.project_id).map((r) => r.project_id)).size} />
         </div>
+        <Hint>เพิ่ม 1 แถวต่อ 1 คนต่อ 1 หน้างาน ถ้าไม่ได้ลงหน้างานให้เลือก "ออฟฟิศ" แล้วกด "บันทึกเดือนนี้"</Hint>
+        <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="erp-thead">
             <tr><th className="px-3 py-2.5">ชื่อ-สกุล</th><th className="px-3 py-2.5">หน้างาน</th><th className="px-3 py-2.5 w-24 text-right">จำนวนวัน</th><th className="px-3 py-2.5">หมายเหตุ</th><th className="w-8" /></tr>
@@ -172,10 +220,12 @@ function LogTab({ staff, projects, logs, month, setMonth, canWrite, reload }) {
             ))}
           </tbody>
         </table>
+        </div>
       </div>
 
-      <div className={`${card} space-y-3 p-4 text-sm`}>
-        <SectionTitle icon={Users}>รายชื่อและฝ่าย</SectionTitle>
+      <div className={`${card} space-y-3 self-start p-4 text-sm`}>
+        <SectionTitle icon={Users}>รายชื่อพนักงานและฝ่าย ({staff.length})</SectionTitle>
+        <p className="text-xs text-slate-500 dark:text-slate-400">เพิ่มชื่อที่นี่ก่อน แล้วจึงเลือกในตารางวันลงหน้างาน</p>
         <div className="flex gap-2">
           <input className={`${inputCls} flex-1`} placeholder="ชื่อ-สกุล" value={newName} onChange={(e) => setNewName(e.target.value)} />
           <select className={inputCls} value={newDiv} onChange={(e) => setNewDiv(e.target.value)}>{STAFF_DIVISIONS.map((d) => <option key={d}>{d}</option>)}</select>
@@ -184,7 +234,7 @@ function LogTab({ staff, projects, logs, month, setMonth, canWrite, reload }) {
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
           {staff.map((s) => (
             <div key={s.id} className="flex items-center justify-between gap-2 py-1.5">
-              <span>{s.name}</span>
+              <span className="font-medium text-slate-800 dark:text-slate-200">{s.name}</span>
               <select className={inputCls} value={s.division} onChange={(e) => setDivision(s, e.target.value)}>{STAFF_DIVISIONS.map((d) => <option key={d}>{d}</option>)}</select>
             </div>
           ))}
@@ -207,7 +257,8 @@ function ReportTab({ staff, logs, siteName }) {
   return (
     <div className={`${card} space-y-3 p-4 text-sm`}>
       <SectionTitle icon={PieChart}>สัดส่วนวันลงหน้างาน</SectionTitle>
-      <div className="flex flex-wrap items-center gap-2">
+      <Hint>% คำนวณจากวันที่แต่ละคนลงหน้างาน เทียบกับวันทำงานรวมของคนนั้นในช่วงที่เลือก</Hint>
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/60 p-2 dark:border-slate-800 dark:bg-slate-800/40">
         <select className={inputCls} value={mode} onChange={(e) => { setMode(e.target.value); setPeriod(localToday().slice(0, e.target.value === 'month' ? 7 : 4)) }}>
           <option value="month">รายเดือน</option>
           <option value="year">รายปี</option>
@@ -276,17 +327,12 @@ function AllocTab({ logs, month, setMonth, siteName }) {
 
   return (
     <div className={`${card} space-y-3 p-4 text-sm`}>
-      <SectionTitle icon={Building2}>ปันส่วนค่าใช้จ่ายออฟฟิศ</SectionTitle>
-      <MonthField month={month} setMonth={setMonth} />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
-          <div className="text-xs text-slate-500">ค่าใช้จ่ายออฟฟิศ (ก่อน VAT, {expenses.length} รายการ)</div>
-          <div className="text-lg font-bold tabular-nums">{loading ? '...' : baht(cost)}</div>
-        </div>
-        <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
-          <div className="text-xs text-slate-500">ปันเข้าต้นทุนหน้างาน</div>
-          <div className="text-lg font-bold tabular-nums text-[var(--primary)]">{baht(charged)}</div>
-        </div>
+      <SectionTitle icon={Building2}>ปันส่วนค่าใช้จ่ายออฟฟิศ · {thaiMonth(month)}</SectionTitle>
+      <Hint>ค่าใช้จ่ายที่ไม่ระบุโครงการในเดือนนี้ (ก่อน VAT) จะถูกแบ่งเข้าแต่ละหน้างานตาม % วันทำงานจากขั้นที่ 1</Hint>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Kpi label={`ค่าใช้จ่ายออฟฟิศ (${expenses.length} รายการ)`} value={loading ? '...' : baht(cost)} />
+        <Kpi label="ปันเข้าต้นทุนหน้างาน" value={baht(charged)} accent />
+        <Kpi label="คงอยู่ที่ออฟฟิศ" value={baht(cost - charged)} />
       </div>
       <table className="w-full text-sm">
         <thead className="erp-thead">
@@ -349,12 +395,11 @@ function SalaryTab({ staff, logs, month, setMonth, siteName, canWrite }) {
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <div className={`${card} space-y-3 p-4 text-sm`}>
-        <SectionTitle icon={Wallet}>เงินเดือนรายคน</SectionTitle>
-        <div className="flex flex-wrap items-end gap-3">
-          <MonthField month={month} setMonth={setMonth} />
-          <Button className="ml-auto" loading={saving} icon={<Save className="h-4 w-4" />} onClick={save}>บันทึกเงินเดือน</Button>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <SectionTitle icon={Wallet}>เงินเดือนรายคน · {thaiMonth(month)}</SectionTitle>
+          <Button size="sm" loading={saving} icon={<Save className="h-4 w-4" />} onClick={save}>บันทึกเงินเดือน</Button>
         </div>
-        <p className="text-slate-500">เงินเดือนแต่ละคนแบ่งเข้าหน้างานตาม % วันที่คนนั้นลงหน้างานในเดือนเดียวกัน เว้นว่าง = ไม่มีเงินเดือนเดือนนี้</p>
+        <Hint>เงินเดือนแต่ละคนแบ่งเข้าหน้างานตาม % วันที่คนนั้นลงหน้างานในเดือนเดียวกัน เว้นว่าง = ไม่มีเงินเดือนเดือนนี้</Hint>
         <table className="w-full text-sm">
           <thead className="erp-thead">
             <tr><th className="px-3 py-2.5">ชื่อ-สกุล</th><th className="px-3 py-2.5">ลงหน้างาน</th><th className="px-3 py-2.5 w-40 text-right">เงินเดือน</th></tr>
@@ -383,8 +428,8 @@ function SalaryTab({ staff, logs, month, setMonth, siteName, canWrite }) {
       <div className={`${card} space-y-3 p-4 text-sm`}>
         <SectionTitle icon={PieChart}>สรุปปันส่วนเงินเดือน</SectionTitle>
         <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800"><div className="text-xs text-slate-500">เงินเดือนรวม</div><div className="text-lg font-bold tabular-nums">{baht(total)}</div></div>
-          <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800"><div className="text-xs text-slate-500">ปันเข้าต้นทุนหน้างาน</div><div className="text-lg font-bold tabular-nums text-[var(--primary)]">{baht(charged)}</div></div>
+          <Kpi label="เงินเดือนรวม" value={baht(total)} />
+          <Kpi label="ปันเข้าต้นทุนหน้างาน" value={baht(charged)} accent />
         </div>
         <table className="w-full text-sm">
           <thead className="erp-thead">
@@ -445,10 +490,14 @@ function PostAllocationBar({ logs, month, canPost }) {
 
   return (
     <div className={`${card} flex flex-wrap items-center gap-3 p-3 text-sm`}>
-      <span className={isPosted ? 'font-semibold text-emerald-700' : 'text-slate-500'}>
-        {isPosted ? `ลงบัญชีปันส่วนเดือน ${month} แล้ว` : `ยังไม่ลงบัญชีปันส่วนเดือน ${month}`}
-      </span>
-      <span className="text-slate-400">ค่าใช้จ่ายออฟฟิศ Dr 5150-01 / Cr 5270-01 · เงินเดือน Dr 5120-01 / Cr 5210-01 แยกตามหน้างาน</span>
+      <BookCheck className="h-5 w-5 text-slate-400" />
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2 font-semibold text-slate-800 dark:text-slate-200">
+          ลงบัญชีปันส่วน {thaiMonth(month)}
+          <StatusBadge status={isPosted ? 'paid' : 'draft'} label={isPosted ? 'ลงบัญชีแล้ว' : 'ยังไม่ลงบัญชี'} />
+        </div>
+        <div className="text-xs text-slate-500 dark:text-slate-400">ค่าใช้จ่ายออฟฟิศ Dr 5150-01 / Cr 5270-01 · เงินเดือน Dr 5120-01 / Cr 5210-01 แยกตามหน้างาน</div>
+      </div>
       <div className="ml-auto flex gap-2">
         <Button loading={busy} icon={<BookCheck className="h-4 w-4" />} onClick={post}>{isPosted ? 'ลงบัญชีใหม่' : 'ลงบัญชีปันส่วน'}</Button>
         {isPosted && <Button variant="secondary" onClick={unpost}>ยกเลิกการลงบัญชี</Button>}

@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Plus, Trash2, Fuel, Pencil, Calendar, Search, Car, List, BookCheck } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { useOutletContext } from 'react-router-dom'
+import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
+import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
 import { toast } from '../../lib/toast'
 import { confirmDialog } from '../../lib/confirmDialog'
 import { baht } from '../../lib/projects'
@@ -43,6 +46,10 @@ export default function FleetCardPage() {
   const [posted, setPosted] = useState(new Set())
   const [payCode, setPayCode] = useState(PAY_ACCOUNTS[0][0])
   const [q, setQ] = useState('')
+  const outletCtx = useOutletContext() || {}
+  const [localDateFilter, setLocalDateFilter] = useState(createDefaultAccountingDateFilter)
+  const dateFilter = outletCtx.dateFilter || localDateFilter
+  const setDateFilter = outletCtx.setDateFilter || setLocalDateFilter
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -66,9 +73,10 @@ export default function FleetCardPage() {
   const grid = useMemo(() => plateByMonth(rows, fromMonth, toMonth), [rows, fromMonth, toMonth])
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase()
-    if (!t) return inRange
-    return inRange.filter((r) => [r.vehicle_plate, r.station_name, r.driver_name, r.site_name, r.slip_no, r.projects?.project_name].some((v) => String(v || '').toLowerCase().includes(t)))
-  }, [inRange, q])
+    return inRange.filter((r) =>
+      (!t || [r.vehicle_plate, r.station_name, r.driver_name, r.site_name, r.slip_no, r.projects?.project_name].some((v) => String(v || '').toLowerCase().includes(t)))
+      && matchesAccountingDateFilter(r.transaction_date, dateFilter))
+  }, [inRange, q, dateFilter])
   const total = byDivision.reduce((s, d) => s + d.amount, 0)
 
   const oneMonth = fromMonth === toMonth ? toMonth : ''
@@ -186,6 +194,7 @@ export default function FleetCardPage() {
             <input className="erp-field pl-9" placeholder="ค้นหาทะเบียน ปั๊ม ผู้เบิก หน้างาน..." value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
         </div>
+        <AccountingDateFilter className="mb-3" value={dateFilter} onChange={setDateFilter} dateLabel="วันที่เติม" />
         <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="erp-thead">

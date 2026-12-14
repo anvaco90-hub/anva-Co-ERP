@@ -1,6 +1,6 @@
 import { toast } from '../../lib/toast'
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useOutletContext } from 'react-router-dom'
 import { X, Eye, FileText, LayoutDashboard, Plus, Search, Receipt, CalendarClock, ShieldCheck, Fuel } from 'lucide-react'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { withPayState } from '../../lib/expensesApi'
@@ -17,6 +17,9 @@ import Modal from '../../components/common/Modal'
 import StatusBadge from '../../components/common/StatusBadge'
 import PageHeader from '../../components/common/PageHeader'
 import Button from '../../components/common/Button'
+import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
+import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
+import { formatThaiDate } from '../../lib/accounting'
 
 const sectionCard = 'rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900'
 const SectionTitle = ({ icon: Icon, children, right = null }) => (
@@ -25,6 +28,23 @@ const SectionTitle = ({ icon: Icon, children, right = null }) => (
     {right}
   </div>
 )
+
+// Formal detail view building blocks (label left, value right, ruled rows)
+const DetailSection = ({ title, children }) => (
+  <section>
+    <h4 className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">{title}</h4>
+    <dl className="divide-y divide-slate-100 rounded-lg border border-slate-200 dark:divide-slate-800 dark:border-slate-700">{children}</dl>
+  </section>
+)
+const DetailRow = ({ label, children, strong = false }) => (
+  <div className={`grid grid-cols-[9rem_1fr] gap-3 px-3 py-2 ${strong ? 'bg-slate-50 dark:bg-slate-800/60' : ''}`}>
+    <dt className="text-slate-500 dark:text-slate-400">{label}</dt>
+    <dd className={`text-right ${strong ? 'text-base font-bold text-slate-900 dark:text-slate-100' : 'font-medium text-slate-800 dark:text-slate-200'}`}>{children ?? '-'}</dd>
+  </div>
+)
+const money = (v) => <span className="tabular-nums">{baht(v || 0)} บาท</span>
+const thDate = (d) => (d ? formatThaiDate(d) : '-')
+const projectLabel = (p, fallback = 'ส่วนกลางบริษัท') => (p?.project_code ? `${p.project_code} - ${p.project_name || ''}` : fallback)
 
 export default function AccountingDashboard() {
   const { profile } = useAuth()
@@ -45,6 +65,10 @@ export default function AccountingDashboard() {
   // Dual-status filter for Expenses
   const [docFilterMode, setDocFilterMode] = useState('all') // 'all' | 'business' | 'accounting'
   const [q, setQ] = useState('')
+  const outletCtx = useOutletContext() || {}
+  const [localDateFilter, setLocalDateFilter] = useState(createDefaultAccountingDateFilter)
+  const dateFilter = outletCtx.dateFilter || localDateFilter
+  const setDateFilter = outletCtx.setDateFilter || setLocalDateFilter
 
   const loadData = async () => {
     setLoading(true)
@@ -105,8 +129,13 @@ export default function AccountingDashboard() {
 
   // Filtered expenses based on dual-status filter
   const qText = q.trim().toLowerCase()
+  // Search + date filter shared by every tab list; KPI totals stay on the full lists.
+  const hit = (fields, date) => (!qText || fields.some((v) => String(v || '').toLowerCase().includes(qText))) && matchesAccountingDateFilter(date, dateFilter)
+  const filteredAp = apList.filter((i) => hit([i.vendor_name, i.invoice_no, i.po_no], i.due_date))
+  const filteredRetention = retentionList.filter((i) => hit([i.contractor_name, i.customer_name, i.projects?.project_code, i.projects?.project_name], i.release_date))
+  const filteredFleet = fleetList.filter((i) => hit([i.vehicle_plate, i.station_name, i.driver_name, i.site_name, i.projects?.project_name], i.transaction_date))
   const filteredExpenses = expensesList.filter((item) => {
-    if (qText && ![item.expense_no, item.vendor_name, item.description, item.projects?.project_code, item.projects?.project_name].some((v) => String(v || '').toLowerCase().includes(qText))) return false
+    if (!hit([item.expense_no, item.vendor_name, item.description, item.projects?.project_code, item.projects?.project_name], item.expense_date)) return false
     if (docFilterMode === 'business') {
       return item.status !== 'ยกเลิก'
     }
@@ -224,6 +253,18 @@ export default function AccountingDashboard() {
         })}
       </div>
 
+      {activeTab !== 'gl' && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="relative min-w-[220px] flex-1 max-w-md">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input className="erp-field pl-9" placeholder="ค้นหาเลขที่ คู่ค้า ผู้รับเหมา ทะเบียนรถ หน้างาน..." value={q} onChange={(e) => setQ(e.target.value)} />
+            </div>
+          </div>
+          <AccountingDateFilter value={dateFilter} onChange={setDateFilter} dateLabel="วันที่" />
+        </div>
+      )}
+
       {loading ? (
         <div className="erp-empty">กำลังโหลดข้อมูล...</div>
       ) : activeTab === 'expenses' ? (
@@ -231,10 +272,6 @@ export default function AccountingDashboard() {
         <div className="space-y-4">
           {/* Dual-Status Filter Bar */}
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <div className="relative min-w-[220px] flex-1 max-w-md">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input className="erp-field pl-9" placeholder="ค้นหาเลขที่ คู่ค้า หน้างาน รายละเอียด..." value={q} onChange={(e) => setQ(e.target.value)} />
-            </div>
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-sm text-slate-500 font-medium mr-1 whitespace-nowrap dark:text-slate-400">มุมมอง:</span>
               <button
@@ -431,8 +468,8 @@ export default function AccountingDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {apList.length === 0 && <tr><td colSpan={9} className="erp-empty">ไม่มีรายการเจ้าหนี้</td></tr>}
-                {apList.map((item) => (
+                {filteredAp.length === 0 && <tr><td colSpan={9} className="erp-empty">ไม่มีรายการเจ้าหนี้</td></tr>}
+                {filteredAp.map((item) => (
                     <tr
                       key={item.id}
                       onClick={() => setSelectedDetail({ type: 'ap', data: item })}
@@ -484,8 +521,8 @@ export default function AccountingDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {retentionList.length === 0 && <tr><td colSpan={7} className="erp-empty">ไม่มีรายการเงินประกันผลงาน</td></tr>}
-                {retentionList.map((item) => (
+                {filteredRetention.length === 0 && <tr><td colSpan={7} className="erp-empty">ไม่มีรายการเงินประกันผลงาน</td></tr>}
+                {filteredRetention.map((item) => (
                     <tr
                       key={item.id}
                       onClick={() => setSelectedDetail({ type: 'retention', data: item })}
@@ -529,8 +566,8 @@ export default function AccountingDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {fleetList.length === 0 && <tr><td colSpan={7} className="erp-empty">ไม่มีรายการค่าน้ำมัน</td></tr>}
-                {fleetList.map((item) => (
+                {filteredFleet.length === 0 && <tr><td colSpan={7} className="erp-empty">ไม่มีรายการค่าน้ำมัน</td></tr>}
+                {filteredFleet.map((item) => (
                     <tr
                       key={item.id}
                       onClick={() => setSelectedDetail({ type: 'fleet', data: item })}
@@ -568,112 +605,105 @@ export default function AccountingDashboard() {
       )}
 
       {/* Detail Modal when clicking any table row */}
-      {selectedDetail && (
-        <Modal onClose={() => setSelectedDetail(null)} size="sm" dismissOnBackdrop className="overflow-hidden">
-            <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3.5 dark:border-slate-700 dark:bg-slate-800">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                  {selectedDetail.type === 'expense' && `รายละเอียดค่าใช้จ่าย: ${selectedDetail.data.expense_no || '-'}`}
-                  {selectedDetail.type === 'ap' && `รายละเอียดเจ้าหนี้การค้า: ${selectedDetail.data.invoice_no || selectedDetail.data.po_no || '-'}`}
-                  {selectedDetail.type === 'retention' && 'รายละเอียดเงินค้ำประกันผลงาน'}
-                  {selectedDetail.type === 'fleet' && `รายละเอียดบัตรน้ำมัน: ${selectedDetail.data.vehicle_plate || '-'}`}
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">ข้อมูลรายการจากระบบบัญชีและการเงิน</p>
+      {selectedDetail && (() => {
+        const { type, data: d } = selectedDetail
+        const meta = {
+          expense: { icon: Receipt, kind: 'ค่าใช้จ่าย', no: d.expense_no, status: <div className="flex flex-wrap justify-end gap-1">{getBusinessStatusBadge(d.status)}{getAccountingStatusBadge(d.accounting_status)}</div> },
+          ap: { icon: FileText, kind: 'เจ้าหนี้การค้า', no: d.invoice_no || d.po_no, status: getDueBadge(d.due_date, d.remaining_amount) },
+          retention: { icon: ShieldCheck, kind: 'เงินประกันผลงาน', no: d.contractor_name || d.customer_name, status: null },
+          fleet: { icon: Fuel, kind: 'ค่าน้ำมัน (ฟีดการ์ด)', no: d.vehicle_plate, status: null },
+        }[type]
+        const Icon = meta.icon
+        return (
+          <Modal onClose={() => setSelectedDetail(null)} size="md" dismissOnBackdrop className="overflow-hidden">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-700">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400"><Icon className="h-5 w-5" /></span>
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">รายละเอียด{meta.kind}</p>
+                  <h3 className="truncate font-mono text-lg font-bold text-slate-900 dark:text-slate-100">{meta.no || '-'}</h3>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedDetail(null)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 cursor-pointer dark:text-slate-300"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <div className="flex items-center gap-2">
+                {meta.status}
+                <button type="button" onClick={() => setSelectedDetail(null)} aria-label="ปิด" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer dark:hover:bg-slate-800 dark:hover:text-slate-200">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
-            <div className="p-5 space-y-3 text-sm">
-              {selectedDetail.type === 'expense' && (() => {
-                const exp = selectedDetail.data
-                const vendorName = exp.vendors?.vendor_name || exp.vendor_name || 'ผู้จำหน่าย/ร้านค้า'
-                return (
-                  <div className="grid grid-cols-2 gap-3">
-                    <div><span className="text-slate-400 block">เลขที่เอกสาร</span><span className="font-mono font-bold text-sky-800">{exp.expense_no}</span></div>
-                    <div><span className="text-slate-400 block">วันที่เอกสาร</span><span className="font-mono font-semibold text-slate-800 dark:text-slate-200">{exp.expense_date}</span></div>
-                    <div><span className="text-slate-400 block">ผู้จำหน่าย / ผู้รับเงิน</span><span className="font-semibold text-slate-800 dark:text-slate-200">{vendorName}</span></div>
-                    <div><span className="text-slate-400 block">โครงการ</span><span className="font-semibold text-slate-800 dark:text-slate-200">{exp.projects?.project_code ? `${exp.projects.project_code} - ${exp.projects.project_name || ''}` : 'ส่วนกลางบริษัท'}</span></div>
-                    <div className="col-span-2"><span className="text-slate-400 block">รายละเอียด</span><span className="text-slate-800 dark:text-slate-200">{exp.description || '-'}</span></div>
-                    <div><span className="text-slate-400 block">รหัสบัญชี</span><span className="font-mono font-bold text-amber-800">{exp.account_code || '5110-01'}</span></div>
-                    <div><span className="text-slate-400 block">ใบกำกับภาษี</span><span className="font-mono text-slate-800 dark:text-slate-200">{exp.vendor_tax_invoice_no || '-'}</span></div>
-                    <div><span className="text-slate-400 block">VAT 7%</span><span className="font-sans tabular-nums font-semibold text-slate-800 dark:text-slate-200">{baht(exp.vat_amount || 0)} บาท</span></div>
-                    <div><span className="text-slate-400 block">หัก ณ ที่จ่าย ({exp.wht_rate || 0}%)</span><span className="font-sans tabular-nums font-semibold text-amber-700">{baht(exp.wht_amount || 0)} บาท</span></div>
-                    <div><span className="text-slate-400 block">ยอดสุทธิ</span><span className="font-sans tabular-nums font-bold text-base text-slate-900 dark:text-slate-100">{baht(exp.total_amount)} บาท</span></div>
-                    <div className="flex flex-col gap-1"><span className="text-slate-400 block">สถานะ</span><div className="flex flex-wrap gap-1">{getBusinessStatusBadge(exp.status)}{getAccountingStatusBadge(exp.accounting_status)}</div></div>
-                  </div>
-                )
-              })()}
+            <div className="max-h-[70vh] space-y-4 overflow-y-auto px-5 py-4 text-sm">
+              {type === 'expense' && (
+                <>
+                  <DetailSection title="ข้อมูลเอกสาร">
+                    <DetailRow label="วันที่เอกสาร">{thDate(d.expense_date)}</DetailRow>
+                    <DetailRow label="ผู้รับเงิน">{d.vendors?.vendor_name || d.vendor_name}</DetailRow>
+                    <DetailRow label="โครงการ">{projectLabel(d.projects)}</DetailRow>
+                    <DetailRow label="รหัสบัญชี"><span className="font-mono">{d.account_code || '-'}</span></DetailRow>
+                    <DetailRow label="เลขที่ใบกำกับภาษี"><span className="font-mono">{d.vendor_tax_invoice_no || '-'}</span></DetailRow>
+                    {d.description && <DetailRow label="รายละเอียด"><span className="whitespace-pre-line text-left block">{d.description}</span></DetailRow>}
+                  </DetailSection>
+                  <DetailSection title="สรุปยอดเงิน">
+                    <DetailRow label="ภาษีมูลค่าเพิ่ม">{money(d.vat_amount)}</DetailRow>
+                    <DetailRow label={`หัก ณ ที่จ่าย (${d.wht_rate || 0}%)`}>{money(d.wht_amount)}</DetailRow>
+                    <DetailRow label="ยอดสุทธิ" strong>{money(d.total_amount)}</DetailRow>
+                  </DetailSection>
+                </>
+              )}
 
-              {selectedDetail.type === 'ap' && (() => {
-                const item = selectedDetail.data
-                return (
-                  <div className="space-y-3">
-                    <div className="grid grid-cols-2 gap-3">
-                      <div><span className="text-slate-400 block">ผู้จำหน่าย / คู่ค้า</span><span className="font-semibold text-slate-800 dark:text-slate-200">{item.vendor_name}</span></div>
-                      <div><span className="text-slate-400 block">เลขที่ใบกำกับ / PO</span><span className="font-mono font-semibold text-slate-800 dark:text-slate-200">{item.invoice_no || item.po_no || '-'}</span></div>
-                      <div><span className="text-slate-400 block">วันครบกำหนดจ่าย</span><span className="font-mono font-bold text-slate-800 dark:text-slate-200">{item.due_date}</span></div>
-                      <div><span className="text-slate-400 block">เครดิตเทอม</span><span className="font-sans tabular-nums text-slate-800 dark:text-slate-200">{item.credit_days || 30} วัน</span></div>
-                      <div><span className="text-slate-400 block">ยอดหนี้สุทธิ</span><span className="font-sans tabular-nums font-semibold text-slate-800 dark:text-slate-200">{baht(item.total_debt)} บาท</span></div>
-                      <div><span className="text-slate-400 block">จ่ายแล้ว</span><span className="font-sans tabular-nums font-semibold text-emerald-700">{baht(item.paid_amount || 0)} บาท</span></div>
-                      <div><span className="text-slate-400 block">ยอดคงค้าง</span><span className="font-sans tabular-nums font-bold text-base text-rose-600">{baht(item.remaining_amount)} บาท</span></div>
-                      <div><span className="text-slate-400 block">สถานะนัดจ่าย</span>{getDueBadge(item.due_date, item.remaining_amount)}</div>
-                    </div>
-                    {item.po_id && (
-                      <SourceItemsBreakdown
-                        sourceType="PO"
-                        poId={item.po_id}
-                        title={`รายการสินค้าที่สั่งซื้อ (${item.po_no || 'PO'})`}
-                      />
-                    )}
-                  </div>
-                )
-              })()}
+              {type === 'ap' && (
+                <>
+                  <DetailSection title="ข้อมูลเจ้าหนี้">
+                    <DetailRow label="ผู้จำหน่าย">{d.vendor_name}</DetailRow>
+                    <DetailRow label="เลขที่ใบกำกับ / PO"><span className="font-mono">{d.invoice_no || d.po_no || '-'}</span></DetailRow>
+                    <DetailRow label="วันครบกำหนดจ่าย">{thDate(d.due_date)}</DetailRow>
+                    <DetailRow label="เครดิตเทอม">{d.credit_days ?? '-'} วัน</DetailRow>
+                  </DetailSection>
+                  <DetailSection title="สรุปยอดเงิน">
+                    <DetailRow label="ยอดหนี้">{money(d.total_debt)}</DetailRow>
+                    <DetailRow label="จ่ายแล้ว">{money(d.paid_amount)}</DetailRow>
+                    <DetailRow label="ยอดคงค้าง" strong>{money(d.remaining_amount)}</DetailRow>
+                  </DetailSection>
+                  {d.po_id && <SourceItemsBreakdown sourceType="PO" poId={d.po_id} title={`รายการสินค้าที่สั่งซื้อ (${d.po_no || 'PO'})`} />}
+                </>
+              )}
 
-              {selectedDetail.type === 'retention' && (() => {
-                const item = selectedDetail.data
-                return (
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="col-span-2"><span className="text-slate-400 block">โครงการ</span><span className="font-semibold text-slate-800 dark:text-slate-200">{item.projects?.project_code} - {item.projects?.project_name || item.project_name}</span></div>
-                    <div><span className="text-slate-400 block">ผู้ว่าจ้าง / ลูกค้า</span><span className="font-semibold text-slate-800 dark:text-slate-200">{item.customer_name || '-'}</span></div>
-                    <div><span className="text-slate-400 block">วันที่ครบกำหนดคืนเงิน</span><span className="font-mono font-bold text-slate-800 dark:text-slate-200">{item.release_date}</span></div>
-                    <div><span className="text-slate-400 block">ยอดเงินประกันผลงาน</span><span className="font-sans tabular-nums font-bold text-base text-amber-700">{baht(item.retention_amount)} บาท</span></div>
-                    <div><span className="text-slate-400 block">หัก / ระยะเวลารับประกัน</span><span className="text-slate-800 dark:text-slate-200">{item.percentage || 5}% · {item.warranty_period_months} เดือน</span></div>
-                  </div>
-                )
-              })()}
+              {type === 'retention' && (
+                <>
+                  <DetailSection title="ข้อมูลสัญญา">
+                    <DetailRow label="ผู้รับเหมา / คู่สัญญา">{d.contractor_name || d.customer_name}</DetailRow>
+                    <DetailRow label="โครงการ">{projectLabel(d.projects, d.project_name || '-')}</DetailRow>
+                    <DetailRow label="วันครบกำหนดคืน">{thDate(d.release_date)}</DetailRow>
+                  </DetailSection>
+                  <DetailSection title="สรุปยอดเงิน">
+                    <DetailRow label="เงินประกันผลงาน" strong>{money(d.retention_amount)}</DetailRow>
+                  </DetailSection>
+                </>
+              )}
 
-              {selectedDetail.type === 'fleet' && (() => {
-                const item = selectedDetail.data
-                return (
-                  <div className="grid grid-cols-2 gap-3">
-                    <div><span className="text-slate-400 block">วันที่ทำรายการ</span><span className="font-mono font-semibold text-slate-800 dark:text-slate-200">{item.transaction_date}</span></div>
-                    <div><span className="text-slate-400 block">ทะเบียนรถยนต์</span><span className="font-semibold text-slate-800 dark:text-slate-200">{item.vehicle_plate}</span></div>
-                    <div><span className="text-slate-400 block">ผู้ถือบัตร / ผู้ขับขี่</span><span className="text-slate-800 dark:text-slate-200">{item.card_holder || '-'}</span></div>
-                    <div><span className="text-slate-400 block">โครงการ</span><span className="font-semibold text-sky-700">{item.projects?.project_code || 'ทั่วไป'}</span></div>
-                    <div><span className="text-slate-400 block">สถานีบริการน้ำมัน</span><span className="text-slate-800 dark:text-slate-200">{item.station_name || '-'}</span></div>
-                    <div><span className="text-slate-400 block">จำนวนลิตร / ยอดเงิน</span><span className="font-sans tabular-nums font-bold text-slate-900 dark:text-slate-100">{item.liters} L · {baht(item.amount)} บาท</span></div>
-                  </div>
-                )
-              })()}
+              {type === 'fleet' && (
+                <>
+                  <DetailSection title="ข้อมูลการเติมน้ำมัน">
+                    <DetailRow label="วันที่ทำรายการ">{thDate(d.transaction_date)}</DetailRow>
+                    <DetailRow label="ทะเบียนรถ">{d.vehicle_plate}</DetailRow>
+                    <DetailRow label="ผู้ขับขี่">{d.driver_name || d.card_holder || '-'}</DetailRow>
+                    <DetailRow label="หน้างาน / โครงการ">{[d.site_name, d.projects?.project_name].filter(Boolean).join(' · ') || 'ทั่วไป'}</DetailRow>
+                    <DetailRow label="สถานีบริการ">{d.station_name || '-'}</DetailRow>
+                  </DetailSection>
+                  <DetailSection title="สรุปยอดเงิน">
+                    {d.liters != null && <DetailRow label="จำนวนลิตร"><span className="tabular-nums">{d.liters} ลิตร</span></DetailRow>}
+                    <DetailRow label="ยอดเงิน" strong>{money(d.amount)}</DetailRow>
+                  </DetailSection>
+                </>
+              )}
             </div>
 
             <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 dark:border-slate-700 dark:bg-slate-800">
-              <button
-                type="button"
-                onClick={() => setSelectedDetail(null)}
-                className="rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                ปิดหน้าต่าง
-              </button>
+              <Button variant="secondary" onClick={() => setSelectedDetail(null)}>ปิด</Button>
             </div>
-        </Modal>
-      )}
+          </Modal>
+        )
+      })()}
     </div>
   )
 }

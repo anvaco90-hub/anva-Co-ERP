@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Plus, Trash2, HardHat, Search, List, Users, UserCog } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { useOutletContext } from 'react-router-dom'
+import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
+import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
 import { toast } from '../../lib/toast'
 import { confirmDialog } from '../../lib/confirmDialog'
 import { baht } from '../../lib/projects'
@@ -39,6 +42,10 @@ export default function DailyLaborPage() {
   const [posted, setPosted] = useState(new Set())
   const [payCode, setPayCode] = useState(PAY_ACCOUNTS[0][0])
   const [q, setQ] = useState('')
+  const outletCtx = useOutletContext() || {}
+  const [localDateFilter, setLocalDateFilter] = useState(createDefaultAccountingDateFilter)
+  const dateFilter = outletCtx.dateFilter || localDateFilter
+  const setDateFilter = outletCtx.setDateFilter || setLocalDateFilter
   const [editing, setEditing] = useState(null) // null | sheet draft { id?, title, lead_*, notes, status, lines }
 
   const load = useCallback(async () => {
@@ -59,9 +66,13 @@ export default function DailyLaborPage() {
 
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase()
-    if (!t) return sheets
-    return sheets.filter((s) => [s.title, s.lead_name].some((v) => String(v || '').toLowerCase().includes(t)))
-  }, [sheets, q])
+    return sheets.filter((s) => {
+      if (t && ![s.title, s.lead_name, s.notes].some((v) => String(v || '').toLowerCase().includes(t))) return false
+      // sheet date = earliest line start date, else when it was created
+      const starts = (s.daily_labor_lines || []).map((l) => l.start_date).filter(Boolean).sort()
+      return matchesAccountingDateFilter(starts[0] || s.created_at, dateFilter)
+    })
+  }, [sheets, q, dateFilter])
 
   const openNew = () => {
     if (!requireWrite(profile?.role, 'expenses')) return
@@ -120,6 +131,7 @@ export default function DailyLaborPage() {
             <input className="erp-field pl-9" placeholder="ค้นหาชื่อรายการ หรือหัวหน้าช่าง..." value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
         </div>
+        <AccountingDateFilter className="mb-3" value={dateFilter} onChange={setDateFilter} dateLabel="วันเริ่มงาน" />
         <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="erp-thead">
