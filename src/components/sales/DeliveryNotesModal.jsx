@@ -1,3 +1,5 @@
+import { useCompanyProfile } from '../useCompanyProfile'
+import { companyTaxLine, companyAddressLine } from '../../lib/companyProfile'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Truck, Printer, Plus, X, Ban } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -5,7 +7,6 @@ import { toast } from '../../lib/toast'
 import { confirmDialog } from '../../lib/confirmDialog'
 import { localToday } from '../../lib/dates'
 import { printElement } from '../../lib/printElement'
-import { COMPANY_PROFILE } from '../../lib/companyProfile'
 import { requireWrite, errorMessage } from '../../lib/permissions'
 import { useAuth } from '../../context/AuthContext'
 import { deliveryBalance, deliveryLines } from '../../lib/deliveryNotes'
@@ -19,6 +20,7 @@ const qtyFmt = (v) => Number(v || 0).toLocaleString('th-TH', { maximumFractionDi
 
 /** Delivery notes of one quotation: list, create (partial qty), cancel, print. */
 export default function DeliveryNotesModal({ quotation, items = [], onClose }) {
+  const company = useCompanyProfile()
   const { profile } = useAuth()
   const [notes, setNotes] = useState([])
   const [mode, setMode] = useState('list') // 'list' | 'new' | dn row (print)
@@ -194,9 +196,9 @@ export default function DeliveryNotesModal({ quotation, items = [], onClose }) {
             <div id="printable-dn" className="mx-auto max-w-[210mm] bg-white p-10 text-sm leading-relaxed text-black shadow-md">
               <div className="flex items-start justify-between border-b-2 border-black pb-4">
                 <div>
-                  <h1 className="text-lg font-bold">{COMPANY_PROFILE.name}</h1>
-                  <p className="text-[11px] text-neutral-600">{COMPANY_PROFILE.address}</p>
-                  <p className="text-[11px] text-neutral-600">เลขประจำตัวผู้เสียภาษีอากร: {COMPANY_PROFILE.taxId} | {COMPANY_PROFILE.branch}</p>
+                  <h1 className="text-lg font-bold">{company.name}</h1>
+                  <p className="text-[11px] text-neutral-600">{companyAddressLine(company)}</p>
+                  <p className="text-[11px] text-neutral-600">{companyTaxLine(company)}</p>
                 </div>
                 <div className="text-right">
                   <div className="inline-block rounded border-2 border-black bg-neutral-100 px-4 py-2" style={{ WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}>

@@ -1,3 +1,5 @@
+import { useCompanyProfile } from '../useCompanyProfile'
+import { companyTaxLine, companyAddressLine } from '../../lib/companyProfile'
 import { useState, useMemo } from 'react'
 import {
   Printer,
@@ -37,6 +39,7 @@ export default function QuotationPrintModal({
   onChangeTaxType = null,
   updatingVat = false,
 }) {
+  const company = useCompanyProfile()
   if (!quotation) return null
 
   // 1. ตรวจสอบประเภทเอกสารและโหมดภาษีเริ่มต้น
@@ -384,10 +387,9 @@ export default function QuotationPrintModal({
             {/* หัวบริษัทและชื่อเอกสาร */}
             <div className="flex justify-between items-start border-b-2 border-black pb-4">
               <div>
-                <h1 className="text-lg font-bold">บริษัท แอนวา คอนสตรัคชั่น แอนด์ เอ็นจิเนียริ่ง จำกัด</h1>
-                <p className="text-xs text-neutral-600">ANVA CONSTRUCTION &amp; ENGINEERING CO., LTD.</p>
-                <p className="text-[11px] text-neutral-500 mt-1">สำนักงานใหญ่: อาคารเอ็นจิเนียริ่ง คอมเพล็กซ์ กรุงเทพมหานคร</p>
-                <p className="text-[11px] text-neutral-500">เลขประจำตัวผู้เสียภาษีอากร: 0105562000000</p>
+                <h1 className="text-lg font-bold">{company.name}</h1>
+                <p className="text-[11px] text-neutral-500 mt-1">{companyAddressLine(company)}</p>
+                <p className="text-[11px] text-neutral-500">{companyTaxLine(company)}</p>
               </div>
               <div className="text-right">
                 <div className="rounded border-2 border-black bg-neutral-100 px-4 py-2 inline-block text-center">
@@ -607,7 +609,7 @@ export default function QuotationPrintModal({
             {/* ช่องลงนาม 2 ฝ่าย */}
             <div className="mt-10 grid grid-cols-2 gap-8 text-center text-xs">
               <div className="rounded border border-neutral-300 p-4 space-y-4">
-                <p className="font-bold text-neutral-800">ในนาม บริษัท แอนวา คอนสตรัคชั่น แอนด์ เอ็นจิเนียริ่ง จำกัด</p>
+                <p className="font-bold text-neutral-800">ในนาม {company.name}</p>
                 <div className="h-16 flex items-center justify-center">
                   {quotation.signature_url ? (
                     <R2Image fileKey={quotation.signature_url} alt="ตราประทับ/ลายเซ็น" className="max-h-16 object-contain" />

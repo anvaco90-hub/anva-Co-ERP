@@ -31,6 +31,7 @@ import {
 import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
 import PageHeader from '../../components/common/PageHeader'
+import CompanyProfileForm from './CompanyProfileForm'
 import Button from '../../components/common/Button'
 import StatusBadge from '../../components/common/StatusBadge'
 
@@ -115,7 +116,7 @@ export default function AccountSettingsPage() {
   const [msg, setMsg] = useState({ text: '', type: '' })
   const [busy, setBusy] = useState('')
 
-  const [mainTab, setMainTab] = useState('roles') // 'roles' | 'payments'
+  const [mainTab, setMainTab] = useState('roles') // 'roles' | 'payments' | 'company'
   const [groupFilter, setGroupFilter] = useState('ALL')
   const [onlyUnconfigured, setOnlyUnconfigured] = useState(false)
   const [roleSearch, setRoleSearch] = useState('')
@@ -347,7 +348,18 @@ export default function AccountSettingsPage() {
         >
           บัญชีเงินสด/ธนาคาร ({pays.length})
         </button>
+        <button
+          type="button"
+          onClick={() => setMainTab('company')}
+          className={`rounded-lg px-4 py-1.5 font-semibold cursor-pointer transition ${
+            mainTab === 'company' ? 'bg-[var(--primary)] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'
+          }`}
+        >
+          ข้อมูลบริษัท
+        </button>
       </div>
+
+      {mainTab === 'company' && <CompanyProfileForm canWrite={() => requireWrite(profile?.role, 'accounting')} />}
 
       {/* TAB 1: Grouped Account Roles */}
       {mainTab === 'roles' && (

@@ -1,3 +1,5 @@
+import { useCompanyProfile } from '../useCompanyProfile'
+import { companyTaxLine, companyAddressLine } from '../../lib/companyProfile'
 import { baht } from '../../lib/projects'
 import { formatIntQty } from '../../lib/store'
 import { getCustomerApprovalDisplay } from '../../lib/salesFlowUtils'
@@ -7,6 +9,7 @@ import { Printer, X, Edit3, ExternalLink, FileCheck, FileText } from 'lucide-rea
 import Modal from '../common/Modal'
 
 export default function CustomerPoPrintModal({ quotation, items = [], onClose, onEdit }) {
+  const company = useCompanyProfile()
   if (!quotation) return null
 
   const approval = getCustomerApprovalDisplay(quotation)
@@ -110,10 +113,9 @@ export default function CustomerPoPrintModal({ quotation, items = [], onClose, o
             {/* หัวบริษัทและชื่อเอกสาร */}
             <div className="flex flex-col sm:flex-row justify-between items-start gap-4 border-b-2 border-black pb-5">
               <div>
-                <h1 className="text-lg font-black text-black">บริษัท อันวา คอนสตรัคชั่น แอนด์ เอ็นจิเนียริ่ง จำกัด</h1>
-                <p className="text-xs text-neutral-700 font-semibold">ANVA CONSTRUCTION &amp; ENGINEERING CO., LTD.</p>
-                <p className="text-[11px] text-neutral-600 mt-1">สำนักงานใหญ่: อาคารเอ็นจิเนียริ่ง คอมเพล็กซ์ กรุงเทพมหานคร | โทร 02-123-4567</p>
-                <p className="text-[11px] text-neutral-600">เลขประจำตัวผู้เสียภาษีอากร: 0105562098711</p>
+                <h1 className="text-lg font-black text-black">{company.name}</h1>
+                <p className="text-[11px] text-neutral-600 mt-1">{companyAddressLine(company)}</p>
+                <p className="text-[11px] text-neutral-600">{companyTaxLine(company)}</p>
               </div>
               <div className="sm:text-right">
                 <div className="rounded border-2 border-black bg-neutral-100 px-4 py-2 inline-block text-center">
@@ -155,9 +157,9 @@ export default function CustomerPoPrintModal({ quotation, items = [], onClose, o
                 <div className="text-[11px] font-bold uppercase tracking-wider text-neutral-700 border-b border-neutral-200 pb-1">
                   สั่งซื้อถึง (SUPPLIER / CONTRACTOR):
                 </div>
-                <div className="text-sm font-extrabold text-black">บริษัท อันวา คอนสตรัคชั่น แอนด์ เอ็นจิเนียริ่ง จำกัด</div>
-                <div>สาขา: สำนักงานใหญ่ (00000)</div>
-                <div>เลขประจำตัวผู้เสียภาษี: <span className="font-mono font-bold">0105562098711</span></div>
+                <div className="text-sm font-extrabold text-black">{company.name}</div>
+                <div>สาขา: {company.branch}</div>
+                <div>{company.taxId && <>เลขประจำตัวผู้เสียภาษี: <span className="font-mono font-bold">{company.taxId}</span></>}</div>
                 <div>ระบบวิศวกรรมพลังงานแสงอาทิตย์และงานก่อสร้างครบวงจร</div>
               </div>
             </div>
@@ -278,10 +280,10 @@ export default function CustomerPoPrintModal({ quotation, items = [], onClose, o
               </div>
 
               <div className="space-y-4">
-                <div className="text-neutral-700 font-bold">ผู้รับคำสั่งซื้อ (Acknowledged &amp; Accepted By ANVA &amp; CO.)</div>
+                <div className="text-neutral-700 font-bold">ผู้รับคำสั่งซื้อ (Acknowledged &amp; Accepted By {company.name})</div>
                 <div className="h-14 border-b border-dashed border-neutral-400 mx-6"></div>
                 <div>
-                  <div className="font-bold text-black">บริษัท อันวา คอนสตรัคชั่น แอนด์ เอ็นจิเนียริ่ง จำกัด</div>
+                  <div className="font-bold text-black">{company.name}</div>
                   <div className="text-neutral-500 text-[11px] mt-0.5">
                     วันที่: {new Date().toLocaleDateString('th-TH')}
                   </div>

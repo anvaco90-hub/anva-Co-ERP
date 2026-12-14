@@ -15,7 +15,9 @@ import {
   generateWtDocNo,
   resolveWhtTaxType,
   computeWhtDocumentSummary,
+  buildWhtTaxRows,
 } from '../../lib/whtUtils'
+import { resolveWhtRow } from '../../lib/whtPayee'
 import {
   FileText,
   Pencil,
@@ -79,6 +81,7 @@ export default function WithholdingTaxFormModal({
 
   // Tax Form & Optional Project/Ref
   const [taxType, setTaxType] = useState('')
+  const [whtCondition, setWhtCondition] = useState(1)
   const [projectId, setProjectId] = useState('')
   const [refDocNo, setRefDocNo] = useState('')
 
@@ -108,6 +111,7 @@ export default function WithholdingTaxFormModal({
     setVendorTaxId('')
     setVendorBranchNo('00000')
     setTaxType('')
+    setWhtCondition(1)
     setProjectId('')
     setRefDocNo('')
     setItems([createEmptyLine()])
@@ -131,6 +135,7 @@ export default function WithholdingTaxFormModal({
       setVendorTaxId(initialData.recipient_tax_id || initialData.resolved_tax_id || '')
       setVendorBranchNo(initialData.vendor_branch_no || '00000')
       setTaxType(initialData.tax_type || 'WHT_53')
+      setWhtCondition(Number(initialData.wht_condition) || 1)
       setProjectId(initialData.project_id || '')
       setRefDocNo(initialData.vendor_tax_invoice_no || '')
       setItems([
@@ -225,20 +230,36 @@ export default function WithholdingTaxFormModal({
     setTimeout(() => setToastMsg(''), 2600)
   }
 
-  const buildPrintRowPreview = (savedDocNo) => ({
-    document_no: savedDocNo || docNo,
-    document_date: docDate,
-    tax_type: taxType || 'WHT_53',
-    resolved_name: vendorName.trim() || 'ผู้รับเงินทั่วไป',
-    resolved_tax_id: vendorTaxId.trim() || '-',
-    resolved_address: `${vendorAddress.trim()}${vendorPostalCode ? ` ${vendorPostalCode}` : ''}`.trim() || '-',
-    income_type: items.map((i) => i.income_type).filter(Boolean).join(', '),
-    base_amount: summary.taxableTotal,
-    wht_rate: items[0]?.wht_rate || 3,
-    wht_amount: summary.whtTotal,
-    include_e_signature: includeESignature,
-    income_description: notes.trim() || null,
-  })
+  // one tax_records row per income line; the certificate is printed from the same rows
+  const buildRows = (documentNo) => {
+    const d = new Date(`${docDate}T00:00:00`)
+    const date = Number.isNaN(d.getTime()) ? new Date() : d
+    return buildWhtTaxRows(
+      {
+        tax_type: taxType || 'WHT_53',
+        tax_month: date.getMonth() + 1,
+        tax_year: date.getFullYear(),
+        document_date: docDate,
+        document_no: documentNo,
+        vendor_tax_invoice_no: refDocNo.trim() || null,
+        contact_id: selectedVendorObj?.contactId || selectedVendorObj?.id || null,
+        project_id: projectId || null,
+        status: 'ดำเนินการแล้ว',
+        income_description:
+          [notes.trim(), internalNotes.trim() ? `[Internal: ${internalNotes.trim()}]` : ''].filter(Boolean).join(' ') || null,
+        include_e_signature: includeESignature,
+        recipient_name: vendorName.trim(),
+        recipient_tax_id: vendorTaxId.replace(/\D/g, ''),
+        recipient_branch: vendorBranchNo.trim() || '00000',
+        recipient_address: `${vendorAddress.trim()}${vendorPostalCode ? ` ${vendorPostalCode}` : ''}`.trim() || null,
+        wht_condition: whtCondition,
+      },
+      items,
+      summary.lineResults
+    )
+  }
+
+  const printRows = (rows) => onPrint?.(rows.map((r) => resolveWhtRow(r)), includeESignature)
 
   const handleSave = async (mode = 'close') => {
     setFormError('')
@@ -266,117 +287,12 @@ export default function WithholdingTaxFormModal({
     setShowSaveMenu(false)
     try {
       const finalDocNo = docNo.trim() || generateWtDocNo(docDate)
-      const d = new Date(`${docDate}T00:00:00`)
-      const taxMonth = Number.isNaN(d.getTime()) ? new Date().getMonth() + 1 : d.getMonth() + 1
-      const taxYear = Number.isNaN(d.getTime()) ? new Date().getFullYear() : d.getFullYear()
-      const formOption = FORM_OPTIONS.find((f) => f.value === taxType) || FORM_OPTIONS[4]
-
-      // 1) Save Header + Detail to withholding_taxes & withholding_tax_items (if migrated)
-      const headerPayload = {
-        document_no: finalDocNo,
-        document_date: docDate,
-        contact_id: selectedVendorObj?.contact_id || selectedVendorObj?.id || null,
-        vendor_name: cleanName,
-        vendor_address: vendorAddress.trim() || null,
-        vendor_postal_code: vendorPostalCode.trim() || null,
-        vendor_tax_id: cleanTaxId,
-        vendor_branch_no: vendorBranchNo.trim() || '00000',
-        tax_form_type: formOption.formCode || 'PND53',
-        project_id: projectId || null,
-        ref_doc_no: refDocNo.trim() || null,
-        exempt_amount: summary.exemptTotal,
-        taxable_amount: summary.taxableTotal,
-        vat_amount: summary.vatTotal,
-        total_amount: summary.grandTotal,
-        wht_amount: summary.whtTotal,
-        net_payable: summary.netPayable,
-        include_e_signature: includeESignature,
-        notes: notes.trim() || null,
-        internal_notes: internalNotes.trim() || null,
-        status: 'ดำเนินการแล้ว',
-      }
-
-      const { data: wtHeader, error: wtErr } = await supabase
-        .from('withholding_taxes')
-        .insert(headerPayload)
-        .select('id')
-        .single()
-
-      if (!wtErr && wtHeader?.id) {
-        const linePayloads = items
-          .map((item, idx) => {
-            const calc = summary.lineResults[idx]
-            if (!calc || calc.amount <= 0) return null
-            return {
-              wht_id: wtHeader.id,
-              line_order: idx + 1,
-              income_type: item.income_type,
-              wht_rate: Number(item.wht_rate) || 0,
-              amount: calc.amount,
-              vat_type: item.vat_type,
-              vat_amount: calc.vatAmount,
-              wht_line_amount: calc.whtLineAmount,
-            }
-          })
-          .filter(Boolean)
-
-        if (linePayloads.length > 0) {
-          const { error: itemsErr } = await supabase.from('withholding_tax_items').insert(linePayloads)
-          if (itemsErr) {
-            await supabase.from('withholding_tax_items').delete().eq('wht_id', wtHeader.id)
-            await supabase.from('withholding_taxes').delete().eq('id', wtHeader.id)
-            throw itemsErr
-          }
-        }
-      }
-
-      // 2) Sync summary record into tax_records so WithholdingTaxPage / TaxReportsPage stay unified
-      const combinedIncomeLabel =
-        items.length === 1
-          ? items[0].income_type
-          : `${items[0].income_type} (+${items.length - 1} รายการ)`
-      const weightedRate =
-        summary.taxableTotal > 0
-          ? Math.round((summary.whtTotal / summary.taxableTotal) * 10000) / 100
-          : Number(items[0]?.wht_rate || 3)
-
-      let taxPayload = {
-        tax_type: taxType,
-        tax_month: taxMonth,
-        tax_year: taxYear,
-        document_date: docDate,
-        document_no: finalDocNo,
-        vendor_tax_invoice_no: refDocNo.trim() || null,
-        contact_id: selectedVendorObj?.contact_id || selectedVendorObj?.id || null,
-        project_id: projectId || null,
-        base_amount: summary.taxableTotal,
-        vat_amount: summary.vatTotal,
-        wht_rate: weightedRate,
-        wht_amount: summary.whtTotal,
-        status: 'ดำเนินการแล้ว',
-        income_type: combinedIncomeLabel,
-        income_description:
-          [notes.trim(), internalNotes.trim() ? `[Internal: ${internalNotes.trim()}]` : '']
-            .filter(Boolean)
-            .join(' ') || null,
-        include_e_signature: includeESignature,
-        recipient_name: cleanName,
-        recipient_tax_id: cleanTaxId,
-        recipient_address: `${vendorAddress.trim()}${vendorPostalCode ? ` ${vendorPostalCode}` : ''}`.trim() || null,
-      }
-
-      for (let attempt = 0; attempt < 8; attempt++) {
-        const { error: insErr } = await supabase.from('tax_records').insert(taxPayload)
-        if (!insErr) break
-        const colMatch =
-          insErr?.message?.match(/column "(.*?)" of relation "tax_records" does not exist/i) ||
-          insErr?.message?.match(/Could not find the '(.*?)' column of 'tax_records'/i)
-        if (colMatch && colMatch[1]) {
-          delete taxPayload[colMatch[1]]
-          continue
-        }
-        throw insErr
-      }
+      const rows = buildRows(finalDocNo)
+      // same definition of complete as the certificate and the RD file
+      const missing = resolveWhtRow(rows[0]).missing
+      if (missing.length) throw new Error(`ข้อมูลผู้รับเงินไม่ครบ: ${missing.join(', ')}`)
+      const { error: insErr } = await supabase.from('tax_records').insert(rows)
+      if (insErr) throw insErr
 
       if (onSuccess) await onSuccess()
 
@@ -384,7 +300,7 @@ export default function WithholdingTaxFormModal({
         resetForm(docDate)
         showToast(`บันทึก ${finalDocNo} เรียบร้อยแล้ว พร้อมสร้างเอกสารใหม่`)
       } else if (mode === 'print') {
-        if (onPrint) onPrint(buildPrintRowPreview(finalDocNo), includeESignature)
+        printRows(rows)
         onClose()
       } else {
         onClose()
@@ -555,7 +471,7 @@ export default function WithholdingTaxFormModal({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onPrint && onPrint(buildPrintRowPreview(docNo), includeESignature)}
+                  onClick={() => printRows(buildRows(docNo))}
                   className="flex flex-col items-center gap-0.5 hover:text-[#00AEEF] cursor-pointer"
                 >
                   <Printer className="h-4 w-4" />
@@ -563,7 +479,7 @@ export default function WithholdingTaxFormModal({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onPrint && onPrint(buildPrintRowPreview(docNo), includeESignature)}
+                  onClick={() => printRows(buildRows(docNo))}
                   className="flex flex-col items-center gap-0.5 hover:text-[#00AEEF] cursor-pointer"
                 >
                   <Download className="h-4 w-4" />
@@ -773,6 +689,17 @@ export default function WithholdingTaxFormModal({
                     {opt.label}
                   </option>
                 ))}
+              </select>
+              <label className="font-semibold text-slate-700">เงื่อนไข:</label>
+              <select
+                value={whtCondition}
+                onChange={(e) => setWhtCondition(Number(e.target.value))}
+                aria-label="เงื่อนไขการหักภาษี"
+                className="rounded-md border border-slate-300 px-3 py-1.5 text-sm bg-white font-semibold text-slate-800 focus:border-[#00AEEF] outline-none"
+              >
+                <option value={1}>หัก ณ ที่จ่าย</option>
+                <option value={2}>ออกให้ตลอดไป</option>
+                <option value={3}>ออกให้ครั้งเดียว</option>
               </select>
               <span className="text-xs text-slate-400">
                 ระบบเลือก ภ.ง.ด.3 (บุคคลธรรมดา) หรือ ภ.ง.ด.53 (นิติบุคคล) ให้อัตโนมัติตามชื่อผู้จำหน่าย

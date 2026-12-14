@@ -1,3 +1,5 @@
+import { useCompanyProfile } from '../useCompanyProfile'
+import { companyAddressLine } from '../../lib/companyProfile'
 import { useEffect, useState, useMemo } from 'react'
 import { baht } from '../../lib/projects'
 import { supabase } from '../../lib/supabase'
@@ -19,6 +21,7 @@ export default function InventoryReportModal({
   onClose,
   userProfile
 }) {
+  const company = useCompanyProfile()
   const categories = (propCategories && propCategories.length > 0) ? propCategories : (cats || [])
   const now = new Date()
   const currentCEYear = now.getFullYear()
@@ -40,7 +43,7 @@ export default function InventoryReportModal({
   const [catFilter, setCatFilter] = useState(initialCategory || '')
   const [statusFilter, setStatusFilter] = useState('all') // 'all' | 'in_stock' | 'low' | 'out'
   const [searchQuery, setSearchQuery] = useState('')
-  const [reportNotes, setReportNotes] = useState('รายงานสินค้าคงเหลือและสถานะการใช้วัสดุในคลังสโตร์ ANVA & CO., LTD.')
+  const [reportNotes, setReportNotes] = useState('รายงานสินค้าคงเหลือและสถานะการใช้วัสดุในคลังสโตร์')
 
   // 4. ตัวเลือกการพิมพ์ (Print Display Options)
   const [showImages, setShowImages] = useState(false) // เริ่มต้นปิดรูปภาพเพื่อให้ตารางกว้างเต็มหน้ากระดาษ
@@ -574,9 +577,8 @@ export default function InventoryReportModal({
           >
             {/* 1. ส่วนหัวบริษัท */}
             <div className="border-b-2 border-black pb-4 text-center">
-              <h1 className="text-xl font-bold tracking-wide">บริษัท แอนวา คอนสตรัคชั่น แอนด์ เอ็นจิเนียริ่ง จำกัด</h1>
-              <p className="text-xs text-neutral-600 font-medium">ANVA CONSTRUCTION & ENGINEERING CO., LTD.</p>
-              <p className="text-[11px] text-neutral-500">สำนักงานใหญ่: 88/19 หมู่ 5 ต.บางรักน้อย อ.เมืองนนทบุรี จ.นนทบุรี 11000 | โทร: 02-920-5678</p>
+              <h1 className="text-xl font-bold tracking-wide">{company.name}</h1>
+              <p className="text-[11px] text-neutral-500">{companyAddressLine(company)}</p>
 
               <div className="mt-3 inline-block border-y border-black py-1 px-4">
                 <h2 className="text-base font-bold tracking-wider">

@@ -1,3 +1,4 @@
+import { useCompanyProfile } from '../components/useCompanyProfile'
 import { useEffect, useState, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -70,6 +71,7 @@ const THAI_MONTHS = [
 const isCostExpense = (exp) => !exp.po_id && exp.status !== 'ยกเลิก'
 
 export default function Dashboard() {
+  const company = useCompanyProfile()
   const { profile } = useAuth()
 
   // ----------------------------------------------------------------------------
@@ -805,7 +807,7 @@ export default function Dashboard() {
                 Executive Overview
               </span>
               <span className="text-sm text-emerald-200/80 truncate">
-                บริษัท แอนวา แอนด์ โค จำกัด (ANVA & CO., LTD.)
+                {company.name}
               </span>
             </div>
             <h1 className="mt-2 text-2xl font-black tracking-tight text-white sm:text-3xl leading-snug">

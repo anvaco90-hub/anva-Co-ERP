@@ -1,3 +1,4 @@
+import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom'
 import { Upload, FileText, CheckCircle2, Eye, Truck, Building2, Store, Receipt, Package, ArrowLeft, ExternalLink } from 'lucide-react'
@@ -51,6 +52,7 @@ export const WHT_RATES = [
 ]
 
 export default function POForm() {
+  const company = useCompanyProfile()
   const { id } = useParams()
   const navigate = useNavigate()
   const [params] = useSearchParams()
@@ -800,13 +802,13 @@ export default function POForm() {
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-slate-900 dark:text-white px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <span className="text-base font-black tracking-tight text-slate-900 dark:text-white">ANVA &amp; CO., LTD.</span>
+              <span className="text-base font-black tracking-tight text-slate-900 dark:text-white">{company.name}</span>
               <span className="rounded-md bg-sky-50 dark:bg-sky-900/30 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 px-2 py-0.5 text-xs font-bold">
                 สำนักงานใหญ่
               </span>
             </div>
             <p className="text-sm text-slate-600 dark:text-slate-300">
-              บริษัท อันวาแอนด์โค จำกัด · ผู้ดำเนินการสั่งซื้อ:{' '}
+              {company.name} · ผู้ดำเนินการสั่งซื้อ:{' '}
               <b className="text-slate-900 dark:text-white">{buyerName || profile?.full_name || 'ฝ่ายจัดซื้อ'}</b>
             </p>
           </div>

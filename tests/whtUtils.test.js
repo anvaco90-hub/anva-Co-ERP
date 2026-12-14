@@ -68,3 +68,17 @@ test('matchesWhtFilingFilter: pending / filed / filed-date range', async () => {
   assert.equal(matchesWhtFilingFilter(filed, 'FILED', { filedFrom: '2026-12-08' }), false)
   assert.equal(matchesWhtFilingFilter(pending, 'ALL', { filedFrom: '2026-12-01' }), false)
 })
+
+test('buildWhtTaxRows: one row per line with its own rate, base and tax; empty lines skipped', async () => {
+  const { buildWhtTaxRows, computeWhtDocumentSummary } = await import('../src/lib/whtUtils.js')
+  const items = [
+    { income_type: 'ค่าบริการ', wht_rate: 3, amount: 1000, vat_type: 'exclude' },
+    { income_type: 'ค่าอื่น', wht_rate: 3, amount: '', vat_type: 'exclude' },
+    { income_type: 'ค่าเช่า', wht_rate: 5, amount: 2140, vat_type: 'include' },
+  ]
+  const rows = buildWhtTaxRows({ document_no: 'WT1', tax_type: 'WHT_53' }, items, computeWhtDocumentSummary(items).lineResults)
+  assert.deepEqual(rows.map((r) => [r.document_no, r.income_type, r.wht_rate, r.base_amount, r.vat_amount, r.wht_amount]), [
+    ['WT1', 'ค่าบริการ', 3, 1000, 70, 30],
+    ['WT1', 'ค่าเช่า', 5, 2000, 140, 100],
+  ])
+})

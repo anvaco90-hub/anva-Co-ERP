@@ -1,7 +1,10 @@
+import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { useState, useEffect, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { formatBaht, formatThaiDate, exportToCSV, exportRDPrepWHT } from '../../lib/accounting'
+import { resolveWhtRow, whtRowsForOutput } from '../../lib/whtPayee'
+import { toast } from '../../lib/toast'
 import SearchableSelect from '../../components/SearchableSelect'
 import SourceItemsBreakdown from '../../components/accounting/SourceItemsBreakdown'
 import {
@@ -9,13 +12,13 @@ import {
   Building2, Percent, CheckCircle2, Search, ArrowUpDown, Eye, X, ExternalLink
 } from 'lucide-react'
 
-import { COMPANY_PROFILE } from '../../lib/companyProfile'
 import { isCancelledStatus } from '../../lib/projectFinancials'
 import Modal from '../../components/common/Modal'
 import PageHeader from '../../components/common/PageHeader'
 import Button from '../../components/common/Button'
 
 export default function TaxReportsPage() {
+  const company = useCompanyProfile()
   const [searchParams] = useSearchParams()
   const initialTab = searchParams.get('tab')
   const currentYear = new Date().getFullYear()
@@ -212,6 +215,10 @@ export default function TaxReportsPage() {
       if (r.tax_type !== 'WHT_3' && r.tax_type !== 'WHT_53') return false
       if (whtFormFilter !== 'ALL' && r.tax_type !== whtFormFilter) return false
       return true
+    }).map((r) => {
+      // show the payee the certificate and RD file use
+      const payee = resolveWhtRow(r, r.contacts)
+      return { ...r, contacts: { ...r.contacts, company_name: payee.name, tax_id: payee.taxId, branch_code: payee.branchCode, address: payee.address } }
     })
   }, [taxRecords, whtFormFilter])
 
@@ -303,16 +310,13 @@ export default function TaxReportsPage() {
 
   // Export RD Prep file for WHT
   const handleExportRDPrep = () => {
-    const records = whtRows.map((r) => ({
-      tax_id: r.contacts?.tax_id || '0000000000000',
-      branch_code: r.contacts?.branch_code || '00000',
-      contact_name: r.contacts?.company_name || 'คู่ค้า',
-      document_date: r.document_date,
-      wht_rate: r.wht_rate || 3,
-      base_amount: r.base_amount,
-      wht_amount: r.wht_amount,
-    }))
-    exportRDPrepWHT(`RDPREP_WHT_${selectedYear}_${selectedMonth}`, records, whtFormFilter)
+    const records = whtRowsForOutput(whtRows).map((r) => resolveWhtRow(r, r.contacts))
+    if (records.length === 0) { toast('ไม่มีรายการภาษีหัก ณ ที่จ่ายสำหรับส่งออก'); return }
+    try {
+      exportRDPrepWHT(`RDPREP_WHT_${selectedYear}_${selectedMonth}`, records, whtFormFilter)
+    } catch (err) {
+      toast(err.message)
+    }
   }
 
   return (
@@ -368,17 +372,17 @@ export default function TaxReportsPage() {
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
           <Building2 className="h-4 w-4 text-slate-400 dark:text-slate-500" />
-          {COMPANY_PROFILE.name}
+          {company.name}
         </div>
         <div className="mt-2 grid grid-cols-1 gap-1 text-sm text-slate-500 sm:grid-cols-3 dark:text-slate-400">
           <div>
-            <span className="font-semibold text-slate-600 dark:text-slate-400">เลขผู้เสียภาษี:</span> <span className="font-mono font-bold text-sky-800">{COMPANY_PROFILE.taxId}</span> | {COMPANY_PROFILE.branch}
+            <span className="font-semibold text-slate-600 dark:text-slate-400">เลขผู้เสียภาษี:</span> <span className="font-mono font-bold text-sky-800">{company.taxId || '-'}</span> | {company.branch}
           </div>
           <div>
-            <span className="font-semibold text-slate-600 dark:text-slate-400">ที่ตั้ง:</span> {COMPANY_PROFILE.address}
+            <span className="font-semibold text-slate-600 dark:text-slate-400">ที่ตั้ง:</span> {[company.address, company.postcode].filter(Boolean).join(' ') || '-'}
           </div>
           <div>
-            <span className="font-semibold text-slate-600 dark:text-slate-400">โทรศัพท์:</span> {COMPANY_PROFILE.tel}
+            <span className="font-semibold text-slate-600 dark:text-slate-400">โทรศัพท์:</span> {company.phone || '-'}
           </div>
         </div>
       </div>

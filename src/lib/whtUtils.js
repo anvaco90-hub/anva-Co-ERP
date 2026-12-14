@@ -151,6 +151,22 @@ export function computeWhtDocumentSummary(items = []) {
   }
 }
 
+/** One tax_records row per income line with an amount; `header` holds the columns shared by the document. */
+export function buildWhtTaxRows(header, items = [], lineResults = []) {
+  return items.flatMap((item, i) => {
+    const calc = lineResults[i]
+    if (!calc || calc.amount <= 0) return []
+    return [{
+      ...header,
+      income_type: item.income_type,
+      wht_rate: Number(item.wht_rate) || 0,
+      base_amount: calc.baseAmount,
+      vat_amount: calc.vatAmount,
+      wht_amount: calc.whtLineAmount,
+    }]
+  })
+}
+
 export const WHT_FILED = 'ยื่นภาษีแล้ว'
 
 /** ยื่นแล้ว = ล็อก (DB trigger 102 บังคับซ้ำ): แก้/ยกเลิก/ลบไม่ได้จนกว่าจะรีเซ็ตเป็น "รอยื่นภาษี" */

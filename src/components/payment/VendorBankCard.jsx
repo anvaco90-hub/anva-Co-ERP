@@ -63,7 +63,7 @@ export default function VendorBankCard({ vendorBank, setVendorBank, fetchingBank
               value={vendorBank.promptpay_no}
               onChange={(e) => setVendorBank({ ...vendorBank, promptpay_no: e.target.value })}
               className="w-full p-1.5 border border-slate-300 rounded text-sm font-mono font-semibold dark:border-slate-700"
-              placeholder="เช่น 0105566088991"
+              placeholder="เช่น เลข 13 หลัก"
             />
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { baht } from '../../lib/projects'
 import { thaiBahtText, formatThaiDate } from '../../lib/accounting'
 import { escHtml } from '../../lib/printElement'
@@ -5,6 +6,7 @@ import { Printer, X } from 'lucide-react'
 import Modal from '../../components/common/Modal'
 
 export default function PayslipModal({ entry, employee, onClose }) {
+  const company = useCompanyProfile()
   if (!entry) return null
 
   const baseSalary = Number(entry.base_salary || 0)
@@ -33,7 +35,7 @@ export default function PayslipModal({ entry, employee, onClose }) {
 </style></head><body>
   <div class="head">
     <div>
-      <h1>ANVA &amp; CO. — ใบแจ้งเงินเดือน (PAYSLIP)</h1>
+      <h1>${escHtml(company.name)} — ใบแจ้งเงินเดือน (PAYSLIP)</h1>
       <div>งวดจ่าย: ${escHtml(entry.pay_period_start)} ถึง ${escHtml(entry.pay_period_end)}</div>
     </div>
     <div style="text-align:right">

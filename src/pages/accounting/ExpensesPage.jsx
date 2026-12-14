@@ -1,3 +1,5 @@
+import { COMPANY_BANKS } from '../../lib/companyAccounts'
+import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { toast } from '../../lib/toast'
 import { escHtml } from '../../lib/printElement'
 import { useState, useEffect, useCallback, useMemo } from 'react'
@@ -98,6 +100,7 @@ const EXPENSE_BUSINESS_STATUS_META = {
 }
 
 export default function ExpensesPage() {
+  const company = useCompanyProfile()
   const { profile } = useAuth()
   const outletCtx = useOutletContext() || {}
   const [searchParams] = useSearchParams()
@@ -494,7 +497,7 @@ export default function ExpensesPage() {
   .sig-box { width: 28%; border-top: 1px solid #64748b; padding-top: 6px; }
   @media print { body { padding: 0; } }
 </style></head><body>
-  <h1>บริษัท อันวาแอนด์โค จำกัด (ANVA &amp; CO.)</h1>
+  <h1>${escHtml(company.name)}</h1>
   <div class="meta"><strong>${scopeTitle}</strong> · ช่วงเวลา: ${escHtml(periodLabel)} · จำนวน ${reportRows.length} รายการ</div>
   <table>
     <thead>
@@ -551,7 +554,7 @@ export default function ExpensesPage() {
 </style></head><body>
   <div class="head">
     <div>
-      <h1>บริษัท อันวาแอนด์โค จำกัด (ANVA &amp; CO.)</h1>
+      <h1>${escHtml(company.name)}</h1>
       <div>ใบสำคัญจ่าย / ใบเบิกค่าใช้จ่าย (${row.project_id ? 'ค่าใช้จ่ายโครงการ' : 'ค่าใช้จ่ายภายในบริษัท'})</div>
     </div>
     <div class="badge">${escHtml(row.expense_no)}</div>
@@ -1640,8 +1643,9 @@ export default function ExpensesPage() {
                   onChange={(e) => setReimburseBank(e.target.value)}
                   className="w-full p-2 border border-slate-300 rounded-lg bg-white font-medium text-sm dark:bg-slate-900 dark:border-slate-700"
                 >
-                  <option value="1110-02">ธ.กสิกรไทย 045-8-12345-6 บจก. แอนวา แอนด์ โค (1110-02)</option>
-                  <option value="1110-03">ธ.ไทยพาณิชย์ 123-4-56789-0 บจก. แอนวา แอนด์ โค (1110-03)</option>
+                  {COMPANY_BANKS.map((b) => (
+                    <option key={b.code} value={b.code}>{b.name} {b.accountNo} {b.accountName} ({b.code})</option>
+                  ))}
                 </select>
               </div>
 

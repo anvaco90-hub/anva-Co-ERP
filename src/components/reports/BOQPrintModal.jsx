@@ -1,8 +1,10 @@
+import { useCompanyProfile } from '../useCompanyProfile'
 import { Fragment } from 'react'
 import { baht } from '../../lib/projects'
 import Modal from '../common/Modal'
 
 export default function BOQPrintModal({ boq, items, onClose }) {
+  const company = useCompanyProfile()
   if (!boq) return null
 
   const handlePrint = () => {
@@ -51,8 +53,7 @@ export default function BOQPrintModal({ boq, items, onClose }) {
             {/* หัวบริษัท */}
             <div className="flex justify-between items-start border-b-2 border-black pb-4">
               <div>
-                <h1 className="text-base font-bold">บริษัท แอนวา คอนสตรัคชั่น แอนด์ เอ็นจิเนียริ่ง จำกัด</h1>
-                <p className="text-xs text-neutral-600">ANVA CONSTRUCTION & ENGINEERING CO., LTD.</p>
+                <h1 className="text-base font-bold">{company.name}</h1>
                 <p className="text-[11px] text-neutral-500 mt-1">บริการออกแบบ ติดตั้ง และบำรุงรักษาระบบโซล่าเซลล์ครบวงจร</p>
               </div>
               <div className="text-right">

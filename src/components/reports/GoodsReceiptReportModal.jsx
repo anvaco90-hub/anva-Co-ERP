@@ -1,3 +1,5 @@
+import { useCompanyProfile } from '../useCompanyProfile'
+import { companyAddressLine } from '../../lib/companyProfile'
 import { useState, useMemo } from 'react'
 import { baht } from '../../lib/projects'
 import { printElement } from '../../lib/printElement'
@@ -25,6 +27,7 @@ export default function GoodsReceiptReportModal({
   sourceModule = 'store', // 'store' | 'purchasing'
   userProfile,
 }) {
+  const company = useCompanyProfile()
   const now = new Date()
   const currentCEYear = now.getFullYear()
   const currentMonthIdx = now.getMonth()
@@ -46,7 +49,7 @@ export default function GoodsReceiptReportModal({
   const [filterVendor, setFilterVendor] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [reportNotes, setReportNotes] = useState(
-    'รายงานสรุปประวัติการนำเข้าและตรวจรับพัสดุวิศวกรรม บริษัท แอนวา แอนด์ โค จำกัด'
+    'รายงานสรุปประวัติการนำเข้าและตรวจรับพัสดุวิศวกรรม'
   )
 
   // 3. ฟีเจอร์ราคา: ราคาสด (ไม่รวมภาษี) vs ราคาที่ + ภาษี (รวม VAT 7%) vs แสดงทั้งสอง
@@ -574,15 +577,12 @@ export default function GoodsReceiptReportModal({
               <div className="flex justify-between items-start gap-4">
                 <div className="text-left">
                   <div className="flex items-center gap-2">
-                    <span className="inline-block border border-black text-black font-black text-xs px-2 py-0.5 tracking-wider">
-                      ANVA & CO.
-                    </span>
                     <h1 className="text-lg font-black text-black">
-                      บริษัท แอนวา แอนด์ โค จำกัด
+                      {company.name}
                     </h1>
                   </div>
                   <p className="text-[11px] text-neutral-600 mt-0.5">
-                    123/45 ถนนวิศวกรรม แขวงสุริยวงศ์ เขตบางรัก กรุงเทพมหานคร 10500 · โทร. 02-123-4567
+                    {companyAddressLine(company)}
                   </p>
                 </div>
 

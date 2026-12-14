@@ -1,8 +1,11 @@
+import { useCompanyProfile } from '../useCompanyProfile'
+import { companyAddressLine } from '../../lib/companyProfile'
 import { useState } from 'react'
 import { Mail, Printer, X } from 'lucide-react'
 import Modal from '../common/Modal'
 
 export default function EnvelopePrintModal({ po, quotation, contact, onClose }) {
+  const company = useCompanyProfile()
   const doc = quotation || po || contact
   if (!doc) return null
 
@@ -21,8 +24,6 @@ export default function EnvelopePrintModal({ po, quotation, contact, onClose }) 
     : 'จ่าหน้าซองจดหมายส่งใบสั่งซื้อ เช็คชำระเงิน หรือเอกสารสัญญาถึงคู่ค้า'
 
   const [envelopeSize, setEnvelopeSize] = useState('c5') // 'c5' | 'dl' | 'label'
-  const [senderName, setSenderName] = useState('บริษัท อันวา แอนด์ โค จำกัด')
-  const [senderAddress, setSenderAddress] = useState('123/45 ถนนวิภาวดีรังสิต แขวงลาดยาว เขตจตุจักร กรุงเทพฯ 10900 โทร. 02-555-8888')
   
   const defaultRecipientName = isContact
     ? (contact.business_name || contact.company_name || 'ชื่อบริษัทคู่ค้า / ลูกค้า')
@@ -186,10 +187,10 @@ export default function EnvelopePrintModal({ po, quotation, contact, onClose }) 
               <div className="font-bold text-neutral-500 uppercase text-[10px] tracking-wider mb-0.5">
                 [ ชื่อและที่อยู่ผู้ส่ง / SENDER ]
               </div>
-              <div className="font-bold text-sm text-black">{senderName}</div>
-              <div className="text-neutral-700 text-[11px] mt-0.5">{senderAddress}</div>
+              <div className="font-bold text-sm text-black">{company.name}</div>
+              <div className="text-neutral-700 text-[11px] mt-0.5">{companyAddressLine(company)}</div>
               <div className="text-[10px] text-neutral-500 font-mono mt-0.5">
-                เลขประจำตัวผู้เสียภาษี: 0105566088991
+                {company.taxId && `เลขประจำตัวผู้เสียภาษี: ${company.taxId}`}
               </div>
             </div>
 

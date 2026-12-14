@@ -129,24 +129,24 @@ export const exportToCSV = (filename, headers, rows) => {
 }
 
 /**
- * Generate Revenue Department (RD Prep) format file for WHT
+ * Generate Revenue Department (RD Prep) format file for WHT.
+ * Takes rows from resolveWhtRow (src/lib/whtPayee.js). Throws when a payee is incomplete.
  */
-export const exportRDPrepWHT = (filename, records, formType = 'PND53') => {
-  // RD Prep standard format: TaxID|Branch|Name|Address|Date|IncomeType|Rate|BaseAmount|TaxAmount|Condition
-  let content = '\uFEFF'
-  records.forEach((rec, idx) => {
-    const seq = idx + 1
-    const taxId = (rec.tax_id || '0000000000000').replace(/[^0-9]/g, '')
-    const branch = rec.branch_code || '00000'
-    const name = (rec.vendor_name || rec.contact_name || '').replace(/\|/g, '')
-    const dateStr = rec.document_date ? rec.document_date.replace(/-/g, '') : ''
-    const rate = Number(rec.wht_rate || 3).toFixed(2)
-    const base = Number(rec.base_amount || 0).toFixed(2)
-    const tax = Number(rec.wht_amount || 0).toFixed(2)
-    const incomeType = 'ค่าบริการ/จ้างทำของ'
+export function buildRdPrepContent(rows) {
+  const incomplete = rows.filter((r) => r.missing?.length)
+  if (incomplete.length) {
+    throw new Error(`ข้อมูลผู้รับเงินไม่ครบ: ${incomplete.map((r) => `${r.documentNo} (${r.missing.join(', ')})`).join('; ')}`)
+  }
+  // RD Prep standard format: Seq|TaxID|Branch|Name|Address|Date|IncomeType|Rate|BaseAmount|TaxAmount|Condition
+  const text = (v) => String(v ?? '').replace(/[|\r\n]+/g, ' ').trim()
+  return '\uFEFF' + rows.map((r, i) => [
+    i + 1, r.taxId, r.branchCode, text(r.name), text(r.address), r.date.replace(/-/g, ''),
+    text(r.incomeType), r.rate.toFixed(2), r.base.toFixed(2), r.wht.toFixed(2), r.condition,
+  ].join('|') + '\r\n').join('')
+}
 
-    content += `${seq}|${taxId}|${branch}|${name}||${dateStr}|${incomeType}|${rate}|${base}|${tax}|1\r\n`
-  })
+export const exportRDPrepWHT = (filename, rows, formType = 'PND53') => {
+  const content = buildRdPrepContent(rows)
 
   const blob = new Blob([content], { type: 'text/plain;charset=utf-8;' })
   const link = document.createElement('a')

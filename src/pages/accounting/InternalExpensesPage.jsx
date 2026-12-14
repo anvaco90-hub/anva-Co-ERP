@@ -1,3 +1,4 @@
+import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { escHtml } from '../../lib/printElement'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useOutletContext, useNavigate } from 'react-router-dom'
@@ -60,6 +61,7 @@ function getCategoryBadgeCls(key) {
 }
 
 export default function InternalExpensesPage() {
+  const company = useCompanyProfile()
   const { profile } = useAuth()
   const outletCtx = useOutletContext() || {}
   const [localDateFilter, setLocalDateFilter] = useState(createDefaultAccountingDateFilter)
@@ -246,7 +248,7 @@ export default function InternalExpensesPage() {
   .sig-box { width: 28%; border-top: 1px solid #64748b; padding-top: 6px; }
   @media print { body { padding: 0; } }
 </style></head><body>
-  <h1>บริษัท อันวาแอนด์โค จำกัด (ANVA &amp; CO.)</h1>
+  <h1>${escHtml(company.name)}</h1>
   <div class="meta"><strong>รายงานค่าใช้จ่ายสำนักงานและดำเนินงาน (OPEX)</strong> · หมวด: ${escHtml(catLabel)} · ช่วงเวลา: ${escHtml(periodLabel)} · จำนวน ${reportRows.length} รายการ</div>
   <table>
     <thead>
@@ -304,7 +306,7 @@ export default function InternalExpensesPage() {
 </style></head><body>
   <div class="head">
     <div>
-      <h1>บริษัท อันวาแอนด์โค จำกัด (ANVA &amp; CO.)</h1>
+      <h1>${escHtml(company.name)}</h1>
       <div>ใบสำคัญจ่ายค่าใช้จ่ายสำนักงานและดำเนินงาน (Payment Voucher)</div>
     </div>
     <div class="badge">${escHtml(row.expense_no)}</div>

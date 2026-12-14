@@ -1,3 +1,5 @@
+import { useCompanyProfile } from '../../components/useCompanyProfile'
+import { companyTaxLine, companyAddressLine } from '../../lib/companyProfile'
 import { toast } from '../../lib/toast'
 import { confirmDialog, confirmDanger, promptDialog } from '../../lib/confirmDialog'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -124,6 +126,7 @@ export function thaiBahtText(num) {
 }
 
 export default function PODetail() {
+  const company = useCompanyProfile()
   const { id } = useParams()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -1554,11 +1557,11 @@ export default function PODetail() {
           <div id="printable-report" className="paper-sheet relative bg-white rounded-2xl shadow-lg border border-slate-300 p-8 sm:p-12 space-y-6">
             <div className="border-b-2 border-slate-900 pb-5 flex flex-wrap justify-between items-start gap-4">
               <div>
-                <div className="text-lg font-black text-slate-950">บริษัท อันวา แอนด์ โค จำกัด</div>
+                <div className="text-lg font-black text-slate-950">{company.name}</div>
                 <div className="text-sm text-slate-600 mt-1">
-                  123/45 ถนนวิภาวดีรังสิต แขวงลาดยาว เขตจตุจักร กรุงเทพฯ 10900
+                  {companyAddressLine(company)}
                   <br />
-                  เลขประจำตัวผู้เสียภาษี: <b className="font-mono text-slate-900">0105566088991</b> (สำนักงานใหญ่)
+                  {companyTaxLine(company)}
                 </div>
               </div>
               <div className="text-right">

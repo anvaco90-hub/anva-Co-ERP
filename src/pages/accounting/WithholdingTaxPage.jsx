@@ -1,11 +1,15 @@
+import { useFileUrl } from '../../components/R2Image'
+import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { toast } from '../../lib/toast'
 import { confirmDialog } from '../../lib/confirmDialog'
-import { escHtml } from '../../lib/printElement'
+import { resolveWhtRow, whtRowsForOutput, whtDocKey, siblingIds } from '../../lib/whtPayee'
+import { groupCertificates, build50TawiHtml, wrap50Tawi } from '../../lib/wht50Tawi'
+import WhtPayeeModal from './WhtPayeeModal'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { supabase } from '../../lib/supabase'
 import { fetchUnifiedVendors, buildEntityLookupMap } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
-import { thaiBahtText, formatThaiDate, exportRDPrepWHT } from '../../lib/accounting'
+import { formatThaiDate, exportRDPrepWHT } from '../../lib/accounting'
 import Pagination from '../../components/Pagination'
 import RowActionMenu from '../../components/common/RowActionMenu'
 import StatusPillMenu from '../../components/common/StatusPillMenu'
@@ -22,6 +26,7 @@ import {
   Ban,
   RotateCcw,
   Lock,
+  Pencil,
 } from 'lucide-react'
 import { isWhtFiled, matchesWhtFilingFilter } from '../../lib/whtUtils'
 import { useAuth } from '../../context/AuthContext'
@@ -69,6 +74,9 @@ const WHT_STATUS_META = {
 }
 
 export default function WithholdingTaxPage() {
+  const company = useCompanyProfile()
+  const { url: signatureUrl } = useFileUrl(company.signatureKey)
+  const { url: stampUrl } = useFileUrl(company.stampKey)
   const { profile } = useAuth()
   const now = new Date()
   const [selectedYear, setSelectedYear] = useState(now.getFullYear())
@@ -90,6 +98,7 @@ export default function WithholdingTaxPage() {
 
   // Create WT Modal
   const [showCreateModal, setShowCreateModal] = useState(false)
+  const [payeeRow, setPayeeRow] = useState(null)
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -105,13 +114,19 @@ export default function WithholdingTaxPage() {
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
       ])
       const vendorMap = buildEntityLookupMap(venList || [])
+      // contact_id may point at a contact not flagged as vendor, which the vendor list leaves out
+      const ids = [...new Set((taxRes.data || []).map((r) => r.contact_id).filter(Boolean))]
+      const { data: contacts } = ids.length
+        ? await supabase.from('contacts').select('*').in('id', ids)
+        : { data: [] }
+      const contactMap = new Map((contacts || []).map((c) => [c.id, c]))
       const enriched = (taxRes.data || []).map((r) => {
-        const v = vendorMap.get(r.contact_id) || null
+        const payee = resolveWhtRow(r, contactMap.get(r.contact_id) || vendorMap.get(r.contact_id))
         return {
           ...r,
-          resolved_name: r.recipient_name || v?.name || v?.vendor_name || r.party_name || 'ผู้รับเงินทั่วไป',
-          resolved_tax_id: r.recipient_tax_id || v?.tax_id || '-',
-          resolved_address: r.recipient_address || v?.address || '-',
+          payee,
+          resolved_name: payee.name || 'ผู้รับเงินทั่วไป',
+          resolved_tax_id: payee.taxId || '-',
         }
       })
       setRecords(enriched)
@@ -170,28 +185,24 @@ export default function WithholdingTaxPage() {
     const { error: stErr } = await supabase
       .from('tax_records')
       .update({ status: nextStatus === '__RESET__' ? 'รอยื่นภาษี' : nextStatus })
-      .eq('id', row.id)
+      .in('id', siblingIds(records, row))
     if (stErr) { toast(`เปลี่ยนสถานะไม่สำเร็จ: ${stErr.message}`); return }
     await loadData()
   }
 
   const handleOnlineFilingExport = async () => {
     if (!requireWrite(profile?.role, 'accounting')) return
-    const activeRows = filteredRecords.filter((r) => r.status !== 'ยกเลิก')
+    const activeRows = whtRowsForOutput(filteredRecords)
     if (activeRows.length === 0) {
       toast('ไม่มีรายการภาษีหัก ณ ที่จ่ายในเดือนที่เลือกสำหรับส่งออก')
       return
     }
-    const exportRows = activeRows.map((r) => ({
-      ...r,
-      contacts: {
-        company_name: r.resolved_name,
-        tax_id: r.resolved_tax_id,
-      },
-      wht_rate: r.wht_rate || 3,
-      wht_amount: r.wht_amount || 0,
-    }))
-    exportRDPrepWHT(`RDPREP_WHT_${selectedYear}_${String(selectedMonth).padStart(2, '0')}`, exportRows, formFilter)
+    try {
+      exportRDPrepWHT(`RDPREP_WHT_${selectedYear}_${String(selectedMonth).padStart(2, '0')}`, activeRows.map((r) => r.payee), formFilter)
+    } catch (err) {
+      toast(err.message)
+      return
+    }
 
     const pendingIds = activeRows.filter((r) => r.status !== 'ยื่นภาษีแล้ว').map((r) => r.id)
     if (pendingIds.length > 0 && await confirmDialog(`ส่งออกไฟล์ RD Prep เรียบร้อยแล้ว\nต้องการเปลี่ยนสถานะทั้ง ${pendingIds.length} รายการเป็น "ยื่นภาษีแล้ว" ด้วยหรือไม่?`)) {
@@ -201,97 +212,35 @@ export default function WithholdingTaxPage() {
     }
   }
 
-  const handlePrint50Tawi = (row, withStamp = row.include_e_signature !== false) => {
+  const handlePrint50Tawi = (rows, withStamp = rows[0]?.includeSignature !== false) => {
+    let certificates
+    let pages
+    try {
+      certificates = groupCertificates(rows)
+      pages = certificates.map((certificate) => build50TawiHtml({
+        payer: company,
+        certificate,
+        signatureUrl: withStamp ? signatureUrl : null,
+        stampUrl: withStamp ? stampUrl : null,
+      }))
+    } catch (err) {
+      toast(err.message)
+      return
+    }
+    if (pages.length === 0) { toast('ไม่มีรายการสำหรับพิมพ์ (รายการยกเลิกพิมพ์ไม่ได้)'); return }
     const win = window.open('', '_blank', 'width=900,height=1050')
-    if (!win) return
-    const formObj = PND_FORMS.find((f) => f.id === row.tax_type) || PND_FORMS[1]
-    const whtAmt = Number(row.wht_amount || 0)
-    const baseAmt = Number(row.base_amount || 0)
-
-    win.document.write(`<!DOCTYPE html>
-<html lang="th"><head><meta charset="utf-8"/>
-<title>หนังสือรับรองการหักภาษี ณ ที่จ่าย (50 ทวิ) - ${escHtml(row.document_no)}</title>
-<style>
-  body { font-family: 'Sarabun', 'TH SarabunPSK', sans-serif; margin: 24px; color: #111827; font-size: 13px; }
-  .box { border: 1.5px solid #1e293b; padding: 14px; margin-bottom: 10px; border-radius: 4px; }
-  .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #1e293b; padding-bottom: 10px; margin-bottom: 12px; }
-  h1 { font-size: 18px; margin: 0 0 2px 0; }
-  .meta { text-align: right; font-size: 12px; }
-  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-  th, td { border: 1px solid #94a3b8; padding: 7px 8px; font-size: 12px; }
-  th { background: #f1f5f9; text-align: center; }
-  .num { text-align: right; font-variant-numeric: tabular-nums; }
-  .sig-row { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 24px; }
-  .stamp { border: 2px solid #1e88e5; color: #1e88e5; border-radius: 50%; width: 105px; height: 105px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: bold; font-size: 10px; text-align: center; transform: rotate(-10deg); }
-  @media print { body { margin: 12mm; } }
-</style></head>
-<body>
-  <div class="header">
-    <div>
-      <h1>หนังสือรับรองการหักภาษี ณ ที่จ่าย (มาตรา 50 ทวิ)</h1>
-      <div>แบบยื่นรายการภาษี: <strong>${escHtml(formObj.label)}</strong></div>
-    </div>
-    <div class="meta">
-      <div>เลขที่เอกสาร: <strong>${escHtml(row.document_no)}</strong></div>
-      <div>วันที่จ่ายเงิน: ${escHtml(formatThaiDate(row.document_date))}</div>
-    </div>
-  </div>
-
-  <div class="box">
-    <strong>ผู้มีหน้าที่หักภาษี ณ ที่จ่าย (ผู้จ่ายเงิน):</strong> บริษัท อันวา คอร์ปอเรชั่น จำกัด (สำนักงานใหญ่)
-  </div>
-
-  <div class="box">
-    <div><strong>ผู้ถูกหักภาษี ณ ที่จ่าย (ผู้รับเงิน):</strong> ${escHtml(row.resolved_name)}</div>
-    <div><strong>เลขประจำตัวผู้เสียภาษี:</strong> ${escHtml(row.resolved_tax_id)}</div>
-    <div><strong>ที่อยู่:</strong> ${escHtml(row.resolved_address)}</div>
-  </div>
-
-  <table>
-    <thead>
-      <tr>
-        <th style="width:45%">ประเภทเงินได้พึงประเมินที่จ่าย</th>
-        <th style="width:15%">วัน/เดือน/ปี ที่จ่าย</th>
-        <th style="width:15%">จำนวนเงินที่จ่าย (ก่อน VAT)</th>
-        <th style="width:10%">อัตราภาษี</th>
-        <th style="width:15%">ภาษีที่หักและนำส่งไว้</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td>${escHtml(row.income_type || 'ค่าบริการ / ค่าจ้างทำของ')}</td>
-        <td style="text-align:center;">${escHtml(formatThaiDate(row.document_date))}</td>
-        <td class="num">${baht(baseAmt)}</td>
-        <td style="text-align:center;">${Number(row.wht_rate || 3)}%</td>
-        <td class="num"><strong>${baht(whtAmt)}</strong></td>
-      </tr>
-      <tr style="background:#f8fafc; font-weight:bold;">
-        <td colspan="2" style="text-align:right;">รวมเงินที่จ่ายและภาษีที่หักนำส่ง (${escHtml(thaiBahtText(whtAmt))})</td>
-        <td class="num">${baht(baseAmt)}</td>
-        <td></td>
-        <td class="num">${baht(whtAmt)}</td>
-      </tr>
-    </tbody>
-  </table>
-
-  <div class="sig-row">
-    <div>
-      <div>ขอรับรองว่าข้อความและตัวเลขดังกล่าวข้างต้นถูกต้องตรงกับความจริงทุกประการ</div>
-      <div style="margin-top:8px; font-size:11px; color:#475569;">เอกสารอ้างอิง: ${escHtml(row.vendor_tax_invoice_no || '-')}</div>
-    </div>
-    <div style="display:flex; align-items:center; gap:18px;">
-      ${withStamp ? `<div class="stamp"><div>ANVA CO., LTD.</div><div style="margin:3px 0; border-top:1px solid #1e88e5; border-bottom:1px solid #1e88e5; padding:2px 4px;">ตราประทับบริษัท</div><div>E-SIGNATURE</div></div>` : ''}
-      <div style="text-align:center;">
-        <div style="font-family:cursive; font-size:18px; color:#1e40af; height:28px;">${withStamp ? 'Anva Accounting' : ''}</div>
-        <div style="border-top:1px solid #1e293b; padding-top:4px; min-width:180px;">ผู้มีอำนาจลงนาม / ผู้จ่ายเงิน</div>
-        <div style="font-size:11px; color:#64748b;">วันที่ ${escHtml(formatThaiDate(row.document_date))}</div>
-      </div>
-    </div>
-  </div>
-</body></html>`)
+    if (!win) { toast('เบราว์เซอร์บล็อกหน้าต่างพิมพ์'); return }
+    win.document.write(wrap50Tawi(certificates.map((c) => c.payee.documentNo).join(', '), pages))
     win.document.close()
     win.focus()
-    setTimeout(() => win.print(), 250)
+    // signature and stamp images must be decoded before printing
+    Promise.all([...win.document.images].map((img) => img.decode().catch(() => {}))).then(() => win.print())
+  }
+
+  // every line of the certificates the given page rows belong to
+  const certificateLines = (rows) => {
+    const keys = new Set(rows.map((r) => whtDocKey(r.payee)))
+    return records.filter((r) => keys.has(whtDocKey(r.payee))).map((r) => r.payee)
   }
 
   return (
@@ -375,6 +324,8 @@ export default function WithholdingTaxPage() {
               { id: 'ALL', label: 'แสดงทั้งหมด' },
               { id: 'WHT_3', label: 'ภ.ง.ด.3' },
               { id: 'WHT_53', label: 'ภ.ง.ด.53' },
+              { id: 'WHT_1', label: 'ภ.ง.ด.1' },
+              { id: 'WHT_2', label: 'ภ.ง.ด.2' },
             ].map((f) => (
               <button
                 key={f.id}
@@ -429,8 +380,7 @@ export default function WithholdingTaxPage() {
             <button
               type="button"
               onClick={() => {
-                const first = records.find((r) => r.id === selectedIds[0])
-                if (first) handlePrint50Tawi(first)
+                handlePrint50Tawi(certificateLines(records.filter((r) => selectedIds.includes(r.id))))
               }}
               className="rounded-lg bg-[var(--primary)] text-white px-3 py-1 font-semibold inline-flex items-center gap-1 cursor-pointer"
             >
@@ -504,6 +454,16 @@ export default function WithholdingTaxPage() {
                       <div className="text-xs text-slate-400 font-mono">
                         Tax ID: {row.resolved_tax_id} · {row.income_type || 'ค่าบริการ'}
                       </div>
+                      {row.status !== 'ยกเลิก' && row.payee.missing.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => requireWrite(profile?.role, 'accounting') && setPayeeRow(row)}
+                          disabled={isWhtFiled(row)}
+                          className="mt-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 enabled:hover:bg-amber-100 enabled:cursor-pointer"
+                        >
+                          ข้อมูลไม่ครบ: {row.payee.missing.join(', ')}
+                        </button>
+                      )}
                     </td>
                     <td className="py-3 px-3 text-center whitespace-nowrap">
                       <div className="font-bold text-slate-800 dark:text-slate-200">{formShort}</div>
@@ -548,12 +508,18 @@ export default function WithholdingTaxPage() {
                           {
                             label: 'พิมพ์ 50 ทวิ (มีตราประทับ)',
                             icon: Printer,
-                            onClick: () => handlePrint50Tawi(row, true),
+                            onClick: () => handlePrint50Tawi(certificateLines([row]), true),
                           },
                           {
                             label: 'พิมพ์ 50 ทวิ (ไม่ใส่ตรา)',
                             icon: Printer,
-                            onClick: () => handlePrint50Tawi(row, false),
+                            onClick: () => handlePrint50Tawi(certificateLines([row]), false),
+                          },
+                          {
+                            label: 'แก้ข้อมูลผู้รับเงิน',
+                            icon: Pencil,
+                            hidden: row.status === 'ยกเลิก' || isWhtFiled(row),
+                            onClick: () => requireWrite(profile?.role, 'accounting') && setPayeeRow(row),
                           },
                           {
                             label: isWhtFiled(row) ? 'ปลดล็อก (รอยื่นภาษี)' : 'รีเซ็ต (รอยื่นภาษี)',
@@ -607,6 +573,15 @@ export default function WithholdingTaxPage() {
           </div>
         )}
       </div>
+
+      {payeeRow && (
+        <WhtPayeeModal
+          row={payeeRow}
+          ids={siblingIds(records, payeeRow)}
+          onClose={() => setPayeeRow(null)}
+          onSaved={loadData}
+        />
+      )}
 
       <WithholdingTaxFormModal
         isOpen={showCreateModal}

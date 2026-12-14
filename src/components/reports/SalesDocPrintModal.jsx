@@ -1,10 +1,11 @@
+import { useCompanyProfile } from '../useCompanyProfile'
+import { companyTaxLine, companyAddressLine } from '../../lib/companyProfile'
 import { useEffect, useState } from 'react'
 import { Printer, X } from 'lucide-react'
 import { baht } from '../../lib/projects'
 import { printElement } from '../../lib/printElement'
 import { creditNoteTaxInvoiceRef, printTitle } from '../../lib/salesDocuments'
 import { COMPANY_BANKS, CASH_SOURCES } from '../../lib/companyAccounts'
-import { COMPANY_PROFILE } from '../../lib/companyProfile'
 import { supabase } from '../../lib/supabase'
 import { docNo, partyOf } from '../sales/docMeta'
 import { fetchDocItems, fetchQuotationSupplementalDetails, isSummaryInstallmentLine } from '../../lib/salesDocumentsApi'
@@ -22,6 +23,7 @@ function Row({ label, value, bold }) {
 }
 
 export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
+  const company = useCompanyProfile()
   const [installmentLabel, setInstallmentLabel] = useState('')
   const [items, setItems] = useState([])
   const [qtSupp, setQtSupp] = useState({ quotationItems: [], quotationInstallments: [], project: null, partyRecord: null })
@@ -102,9 +104,9 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
           <div id="printable-report" className="mx-auto max-w-[210mm] bg-white p-10 text-xs leading-relaxed text-black shadow-md">
             <div className="flex items-start justify-between border-b-2 border-black pb-4">
               <div>
-                <h1 className="text-lg font-bold">{COMPANY_PROFILE.name}</h1>
-                <p className="text-[11px] text-neutral-600">{COMPANY_PROFILE.address}</p>
-                <p className="text-[11px] text-neutral-600">เลขประจำตัวผู้เสียภาษีอากร: {COMPANY_PROFILE.taxId} | {COMPANY_PROFILE.branch}</p>
+                <h1 className="text-lg font-bold">{company.name}</h1>
+                <p className="text-[11px] text-neutral-600">{companyAddressLine(company)}</p>
+                <p className="text-[11px] text-neutral-600">{companyTaxLine(company)}</p>
               </div>
               <div className="text-right">
                 {/* ใบกำกับภาษี/ใบเสร็จรับเงิน: กรอบโทนน้ำเงิน ให้แยกจากเอกสารอื่นได้ทันที (print-color-adjust ให้สีติดตอนพิมพ์) */}

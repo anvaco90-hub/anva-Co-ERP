@@ -1,3 +1,4 @@
+import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { round2 } from '../../lib/tax'
 import { useEffect, useState, useMemo, useCallback } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -89,6 +90,7 @@ const OT_MULT = 1.5
 const calcOtRate = (salary) => round2(((Number(salary) || 0) / 26 / 8) * OT_MULT)
 
 export default function HRDashboard() {
+  const company = useCompanyProfile()
   const { profile } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const canEdit = can(profile?.role, 'hr')
@@ -385,7 +387,7 @@ export default function HRDashboard() {
   th, td { border: 1px solid #cbd5e1; padding: 6px 8px; vertical-align: middle; }
   th { background: #f8fafc; text-align: left; }
 </style></head><body>
-  <h1>รายงานทะเบียนพนักงาน (ANVA &amp; CO.)</h1>
+  <h1>รายงานทะเบียนพนักงาน (${escHtml(company.name)})</h1>
   <div>จำนวนทั้งหมด ${filteredEmployees.length} คน · พิมพ์เมื่อ ${new Date().toLocaleString('th-TH')}</div>
   <table>
     <thead><tr><th style="width:52px;text-align:center">รูป</th><th>รหัส</th><th>ชื่อ - นามสกุล</th><th>แผนก</th><th>ตำแหน่ง</th><th>วันเริ่มงาน</th><th>เบอร์โทร</th><th style="text-align:right">เงินเดือน</th></tr></thead>

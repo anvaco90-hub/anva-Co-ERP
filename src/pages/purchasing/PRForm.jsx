@@ -1,3 +1,4 @@
+import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { useEffect, useState, useRef } from 'react'
 import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
@@ -28,6 +29,7 @@ import { FileText, CheckCircle2, AlertTriangle, ExternalLink, ArrowLeft, Buildin
 
 // สร้าง (/purchasing/pr/new) และแก้ไข (/purchasing/pr/:id/edit) ใบขอซื้อ
 export default function PRForm() {
+  const company = useCompanyProfile()
   const { id } = useParams()
   const [params] = useSearchParams()
   const navigate = useNavigate()
@@ -432,7 +434,7 @@ export default function PRForm() {
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-slate-900 dark:text-white px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="space-y-0.5">
             <div className="flex items-center gap-2">
-              <span className="text-sm font-black tracking-tight text-slate-900 dark:text-white">ANVA &amp; CO., LTD.</span>
+              <span className="text-sm font-black tracking-tight text-slate-900 dark:text-white">{company.name}</span>
               <span className="rounded-md bg-sky-50 dark:bg-sky-900/30 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 px-2 py-0.5 text-xs font-bold">
                 ใบขอซื้อพัสดุ
               </span>

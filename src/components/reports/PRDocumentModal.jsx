@@ -1,8 +1,10 @@
+import { useCompanyProfile } from '../useCompanyProfile'
 import { baht } from '../../lib/projects'
 import { printElement } from '../../lib/printElement'
 import Modal from '../common/Modal'
 
 export default function PRDocumentModal({ pr, items, onClose }) {
+  const company = useCompanyProfile()
   if (!pr) return null
 
   const handlePrint = () => {
@@ -52,8 +54,7 @@ export default function PRDocumentModal({ pr, items, onClose }) {
             {/* หัวบริษัท */}
             <div className="flex justify-between items-start border-b-2 border-black pb-4">
               <div>
-                <h1 className="text-lg font-bold">บริษัท แอนวา คอนสตรัคชั่น แอนด์ เอ็นจิเนียริ่ง จำกัด</h1>
-                <p className="text-xs text-neutral-600">ANVA CONSTRUCTION & ENGINEERING CO., LTD.</p>
+                <h1 className="text-lg font-bold">{company.name}</h1>
                 <p className="text-[11px] text-neutral-500 mt-1">ฝ่ายควบคุมงานก่อสร้างและพัสดุ</p>
               </div>
               <div className="text-right">

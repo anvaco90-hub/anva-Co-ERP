@@ -24,6 +24,8 @@ export const KINDS = {
   'leave-attachments': { upload: HR, view: HR, types: DOCS_AND_IMAGES },
   'attendance-photos': { upload: HR, view: HR, types: IMAGES },
   'company-assets': { upload: ['accounting', ...HR], view: ['accounting', ...HR], types: IMAGES },
+  // signature and stamp printed on documents
+  company: { upload: ['accounting', 'management', 'admin'], view: ANY_ROLE, types: IMAGES },
 }
 
 export const EXT_BY_TYPE = {

@@ -1,3 +1,5 @@
+import { useCompanyProfile } from '../../components/useCompanyProfile'
+import { companyTaxLine } from '../../lib/companyProfile'
 import { useState, useRef } from 'react'
 import {
   X,
@@ -36,6 +38,7 @@ export default function IssueDetailModal({
   onReject = null,
   approving = false,
 }) {
+  const company = useCompanyProfile()
   if (!record) return null
 
   const isIssue = record.kind === 'issue'
@@ -476,10 +479,9 @@ export default function IssueDetailModal({
           {/* หัวบริษัทและชื่อเอกสาร */}
           <div className="flex justify-between items-start border-b-2 border-black pb-4">
             <div>
-              <h1 className="text-base font-bold">บริษัท แอนวา คอนสตรัคชั่น แอนด์ เอ็นจิเนียริ่ง จำกัด</h1>
-              <p className="text-sm text-neutral-600">ANVA CONSTRUCTION & ENGINEERING CO., LTD.</p>
+              <h1 className="text-base font-bold">{company.name}</h1>
               <p className="text-xs text-neutral-500 mt-1">บริการออกแบบ ติดตั้ง และบำรุงรักษาระบบโซล่าเซลล์และงานวิศวกรรมครบวงจร</p>
-              <p className="text-xs text-neutral-500">เลขประจำตัวผู้เสียภาษีอากร: 0105562000000 · สำนักงานใหญ่</p>
+              <p className="text-xs text-neutral-500">{companyTaxLine(company)}</p>
             </div>
             <div className="text-right">
               <div className="rounded border-2 border-black bg-neutral-100 px-4 py-2 inline-block text-center">

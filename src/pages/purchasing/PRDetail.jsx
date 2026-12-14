@@ -1,3 +1,4 @@
+import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { toast } from '../../lib/toast'
 import { confirmDanger } from '../../lib/confirmDialog'
 import { useEffect, useRef, useState } from 'react'
@@ -39,6 +40,7 @@ import {
 } from 'lucide-react'
 
 export default function PRDetail() {
+  const company = useCompanyProfile()
   const { id } = useParams()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -671,7 +673,7 @@ export default function PRDetail() {
                   </div>
                 <div>
                   <h2 className="text-lg font-black tracking-tight text-slate-900">
-                    บริษัท อันวาแอนด์โค จำกัด (ANVA & CO., LTD.)
+                    {company.name}
                   </h2>
                   <p className="text-sm text-slate-600">
                     ระบบบริหารคลังพัสดุและวิศวกรรมโซลาร์เซลล์มาตรฐานสากล
