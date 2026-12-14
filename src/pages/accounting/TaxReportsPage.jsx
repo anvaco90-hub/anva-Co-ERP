@@ -2,9 +2,11 @@ import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { useState, useEffect, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
-import { formatBaht, formatThaiDate, exportToCSV, exportRDPrepWHT } from '../../lib/accounting'
+import { formatBaht, formatThaiDate, exportToCSV } from '../../lib/accounting'
 import { resolveWhtRow, whtRowsForOutput } from '../../lib/whtPayee'
 import { WHT_FORMS } from '../../lib/whtUtils'
+import { RD_FORMS } from '../../lib/rdFile'
+import RdExportModal from './RdExportModal'
 import { toast } from '../../lib/toast'
 import SearchableSelect from '../../components/SearchableSelect'
 import SourceItemsBreakdown from '../../components/accounting/SourceItemsBreakdown'
@@ -38,6 +40,7 @@ export default function TaxReportsPage() {
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedTaxDetail, setSelectedTaxDetail] = useState(null)
+  const [rdRows, setRdRows] = useState(null)
 
   // เครดิตภาษียกมาจากเดือนก่อน (ภ.พ.30)
   const carryKey = `anva_vat_carryforward_${selectedYear}_${selectedMonth}`
@@ -309,15 +312,12 @@ export default function TaxReportsPage() {
     exportToCSV(`รายงานภาษีซื้อ_ภพ30_${selectedYear}_${selectedMonth}`, headers, rows)
   }
 
-  // Export RD Prep file for WHT
+  // Export the RD upload file for WHT
   const handleExportRDPrep = () => {
-    const records = whtRowsForOutput(whtRows).map((r) => r.payee)
-    if (records.length === 0) { toast('ไม่มีรายการภาษีหัก ณ ที่จ่ายสำหรับส่งออก'); return }
-    try {
-      exportRDPrepWHT(`RDPREP_WHT_${selectedYear}_${selectedMonth}`, records, whtFormFilter)
-    } catch (err) {
-      toast(err.message)
-    }
+    if (!RD_FORMS[whtFormFilter]) { toast('เลือกแบบ ภ.ง.ด.3 หรือ 53 ก่อน'); return }
+    // ภ.ง.ด.3ก covers a year, this page loads one month
+    if (whtFormFilter === 'WHT_3K') { toast('ส่งออก ภ.ง.ด.3ก ที่หน้าหัก ณ ที่จ่าย'); return }
+    setRdRows(whtRows.map((r) => r.payee))
   }
 
   return (
@@ -981,6 +981,17 @@ export default function TaxReportsPage() {
             </table>
           </div>
         </div>
+      )}
+
+      {rdRows && (
+        <RdExportModal
+          form={whtFormFilter}
+          rows={rdRows}
+          company={company}
+          year={selectedYear}
+          month={selectedMonth}
+          onClose={() => setRdRows(null)}
+        />
       )}
 
       {/* Detail Modal for Tax Record */}

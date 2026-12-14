@@ -91,3 +91,8 @@ test('each certificate decides its own signature unless the caller does', () => 
   assert.deepEqual(signed(true), [true, true])
   assert.deepEqual(signed(false), [false, false])
 })
+
+test('the certificate prints its line number on the attachment sheet', () => {
+  const [certificate] = groupCertificates([line])
+  assert.match(build50TawiHtml({ payer, certificate: { ...certificate, seq: '7' } }), /<span class="seq">7<\/span>/)
+})

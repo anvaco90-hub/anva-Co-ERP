@@ -161,7 +161,7 @@ const SITES = [
   ['accounting/PaymentPreparationPage', 'setVoidingDoc(doc)', 'accounting', 'wrap'],
   ['accounting/WithholdingTaxPage', 'setShowCreateModal(true)', 'accounting', 'wrap'],
   ['accounting/WithholdingTaxPage', 'const handleStatusChange = async', 'accounting', 'guard'],
-  ['accounting/WithholdingTaxPage', 'const handleOnlineFilingExport = async', 'accounting', 'guard'],
+  ['accounting/WithholdingTaxPage', 'const handleOnlineFilingExport = ()', 'accounting', 'guard'],
   ['expenses/ExpenseDetailPage', 'setCancelDocOpen(true)', 'expenses', 'wrap'],
   ['expenses/ExpenseDetailPage', '(e.po_id ? openPoPayment() : setPayOpen(true))', 'accounting', 'wrap'],
   ['expenses/ExpenseDetailPage', 'setCancelPayment(p)', 'accounting', 'wrap'],

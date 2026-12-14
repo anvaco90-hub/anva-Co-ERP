@@ -9,7 +9,10 @@ import { useState, useEffect, useCallback, useMemo } from 'react'
 import { supabase } from '../../lib/supabase'
 import { fetchUnifiedVendors, buildEntityLookupMap } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
-import { formatThaiDate, exportRDPrepWHT } from '../../lib/accounting'
+import { formatThaiDate } from '../../lib/accounting'
+import { RD_FORMS, pndLines, pndSeqOf, returnRows } from '../../lib/rdFile'
+import { buildPndSheetHtml } from '../../lib/pndSheet'
+import RdExportModal from './RdExportModal'
 import Pagination from '../../components/Pagination'
 import RowActionMenu from '../../components/common/RowActionMenu'
 import StatusPillMenu from '../../components/common/StatusPillMenu'
@@ -27,6 +30,7 @@ import {
   RotateCcw,
   Lock,
   Pencil,
+  FileText,
 } from 'lucide-react'
 import { isWhtFiled, matchesWhtFilingFilter, WHT_FORMS } from '../../lib/whtUtils'
 import { BOOKS_NOTE } from '../../lib/whtEdit'
@@ -92,6 +96,7 @@ export default function WithholdingTaxPage() {
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [payeeRow, setPayeeRow] = useState(null)
   const [editRows, setEditRows] = useState(null) // the lines of the document being edited
+  const [rdRows, setRdRows] = useState(null) // page records offered to the upload file
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -134,7 +139,7 @@ export default function WithholdingTaxPage() {
     loadData()
   }, [loadData])
 
-  // the period and filters; this is what gets exported
+  // the period and filters shown in the table
   const periodRecords = useMemo(() => {
     return records.filter((r) => {
       if (Number(r.tax_year) !== Number(selectedYear)) return false
@@ -195,33 +200,59 @@ export default function WithholdingTaxPage() {
     await loadData()
   }
 
-  const handleOnlineFilingExport = async () => {
-    if (!requireWrite(profile?.role, 'accounting')) return
-    const activeRows = whtRowsForOutput(periodRecords)
-    if (activeRows.length === 0) {
-      toast('ไม่มีรายการภาษีหัก ณ ที่จ่ายในเดือนที่เลือกสำหรับส่งออก')
-      return
-    }
-    try {
-      exportRDPrepWHT(`RDPREP_WHT_${selectedYear}_${String(selectedMonth).padStart(2, '0')}`, activeRows.map((r) => r.payee), formFilter)
-    } catch (err) {
-      toast(err.message)
-      return
-    }
+  const sheetRows = () => returnRows(records, { form: formFilter, year: selectedYear, month: selectedMonth })
 
-    const pendingIds = activeRows.filter((r) => r.status !== 'ยื่นภาษีแล้ว').map((r) => r.id)
-    if (pendingIds.length > 0 && await confirmDialog(`ส่งออกไฟล์ RD Prep เรียบร้อยแล้ว\nต้องการเปลี่ยนสถานะทั้ง ${pendingIds.length} รายการเป็น "ยื่นภาษีแล้ว" ด้วยหรือไม่?`)) {
+  const needsOneForm = () => {
+    if (RD_FORMS[formFilter]) return false
+    toast('เลือกแบบ ภ.ง.ด.3, 3ก หรือ 53 ก่อน')
+    return true
+  }
+
+  const handleOnlineFilingExport = () => {
+    if (!requireWrite(profile?.role, 'accounting')) return
+    if (needsOneForm()) return
+    setRdRows(sheetRows())
+  }
+
+  const markFiled = async (rows) => {
+    const pendingIds = whtRowsForOutput(rows).filter((r) => r.status !== 'ยื่นภาษีแล้ว').map((r) => r.id)
+    if (pendingIds.length > 0 && await confirmDialog(`ส่งออกไฟล์ยื่นแบบเรียบร้อยแล้ว\nต้องการเปลี่ยนสถานะทั้ง ${pendingIds.length} รายการเป็น "ยื่นภาษีแล้ว" ด้วยหรือไม่?`)) {
       const { error: bulkErr } = await supabase.from('tax_records').update({ status: 'ยื่นภาษีแล้ว' }).in('id', pendingIds)
       if (bulkErr) { toast(`เปลี่ยนสถานะไม่สำเร็จ: ${bulkErr.message}`); return }
       await loadData()
     }
   }
 
+  const handlePrintSheet = () => {
+    if (needsOneForm()) return
+    let html
+    try {
+      html = buildPndSheetHtml({ form: formFilter, rows: sheetRows().map((r) => r.payee), company, year: selectedYear, month: selectedMonth })
+    } catch (err) {
+      toast(err.message)
+      return
+    }
+    const win = window.open('', '_blank', 'width=1200,height=850')
+    if (!win) { toast('เบราว์เซอร์บล็อกหน้าต่างพิมพ์'); return }
+    win.document.write(html)
+    win.document.close()
+    win.focus()
+    win.print()
+  }
+
+  // the certificate's line on the attachment sheet of its own form and period
+  const sheetSeq = (certificate) => {
+    const first = records.find((r) => r.id === certificate.rows[0].id)
+    if (!first || !RD_FORMS[first.tax_type]) return ''
+    const samePeriod = returnRows(records, { form: first.tax_type, year: first.tax_year, month: first.tax_month })
+    return pndSeqOf(pndLines(samePeriod.map((r) => r.payee)), certificate.rows)
+  }
+
   const handlePrint50Tawi = async (rows, withStamp) => {
     let certificates
     const pages = (images = {}) => build50TawiPages({ payer: company, certificates, withStamp, ...images })
     try {
-      certificates = groupCertificates(rows)
+      certificates = groupCertificates(rows).map((c) => ({ ...c, seq: sheetSeq(c) }))
       pages() // incomplete data stops here, before a window opens
     } catch (err) {
       toast(err.message)
@@ -272,6 +303,14 @@ export default function WithholdingTaxPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handlePrintSheet}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-3.5 py-2 text-sm font-semibold shadow-2xs transition cursor-pointer"
+          >
+            <FileText className="h-4 w-4 text-[#1E88E5]" />
+            <span>พิมพ์ใบแนบ</span>
+          </button>
           <button
             type="button"
             onClick={handleOnlineFilingExport}
@@ -603,6 +642,18 @@ export default function WithholdingTaxPage() {
           </div>
         )}
       </div>
+
+      {rdRows && (
+        <RdExportModal
+          form={formFilter}
+          rows={rdRows.map((r) => r.payee)}
+          company={company}
+          year={selectedYear}
+          month={selectedMonth}
+          onClose={() => setRdRows(null)}
+          onDownloaded={() => markFiled(rdRows)}
+        />
+      )}
 
       {payeeRow && (
         <WhtPayeeModal

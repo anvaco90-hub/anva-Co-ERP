@@ -131,7 +131,7 @@ export function build50TawiHtml({ payer, certificate, signatureUrl, stampUrl }) 
     <div class="payee">
       ${party('ผู้ถูกหักภาษี ณ ที่จ่าย : -', { name: withBranch(payee.name, payee.branchCode, payee.form === 'WHT_53'), taxId: payee.taxId, address: payee.address })}
       <div class="pnd">
-        <div><strong>ลำดับที่</strong> <span class="seq"></span> ในแบบ<div class="hint">(ให้สามารถอ้างอิงหรือสอบยันกันได้ระหว่างลำดับที่ตาม<br/>หนังสือรับรองฯ กับแบบยื่นรายการภาษีหักที่จ่าย)</div></div>
+        <div><strong>ลำดับที่</strong> <span class="seq">${escHtml(certificate.seq || '')}</span> ในแบบ<div class="hint">(ให้สามารถอ้างอิงหรือสอบยันกันได้ระหว่างลำดับที่ตาม<br/>หนังสือรับรองฯ กับแบบยื่นรายการภาษีหักที่จ่าย)</div></div>
         <div class="forms">${FORM_BOXES.map((label, i) => `<span>${box(FORM_BOX_OF[payee.form] === label)} (${i + 1}) <strong>${label}</strong></span>`).join('')}</div>
       </div>
     </div>
@@ -205,7 +205,7 @@ export const wrap50Tawi = (title, pages) => `<!DOCTYPE html>
   .grp b:first-child { border-left-width: 1px; }
   .pnd { display: flex; gap: 3mm; padding: 0 2mm 1mm; }
   .pnd .hint { padding: 0; }
-  .seq { display: inline-block; width: 24mm; height: 4.5mm; border: 1px solid #111; vertical-align: middle; }
+  .seq { display: inline-block; width: 24mm; height: 4.5mm; border: 1px solid #111; vertical-align: middle; text-align: center; line-height: 4.2mm; font-weight: bold; }
   .forms { flex: 1; display: grid; grid-template-columns: repeat(4, auto); gap: 1mm 3mm; align-content: center; white-space: nowrap; }
   .box { display: inline-block; width: 3.6mm; height: 3.6mm; border: 1px solid #111; vertical-align: -0.6mm; text-align: center; line-height: 3.3mm; font-weight: bold; }
   table.income { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 1mm; }

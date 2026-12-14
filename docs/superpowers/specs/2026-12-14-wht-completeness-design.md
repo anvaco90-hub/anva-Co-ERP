@@ -115,6 +115,13 @@ Each phase ends with tests, a build, and a browser check.
 
 ## To confirm with the accountant or from official documents
 
-- RD Prep column layout and codes (title prefix, condition, branch). A sample file or the manual is needed before phase 3.
 - Required items on 50 tawi against the current Director-General notification.
 - Who must file 3 Kor, and the current filing deadlines.
+
+## Phase 3 as built
+
+- Source: RD "FORMAT" v2.0 (16/06/2568) for PND 3/3 Kor and PND 53, https://www.rd.go.th/63724.html.
+- `src/lib/rdFile.js` writes the file and numbers the attachment lines; the sheet (`pndSheet.js`) and 50 tawi use the same numbering.
+- Addresses are parsed from the one-line text (approach chosen by the user: no new contact fields).
+- Assumed, to confirm with the accountant: sender role 1, section 3 tredecim only, branch type V, filing channel 2 (internet), sender ID 0000, and the replacement of banned characters ("/" to "-").
+- Not yet test-imported into any Revenue Department program.

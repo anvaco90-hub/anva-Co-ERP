@@ -1,0 +1,55 @@
+// แบบสรุปและใบแนบ ภ.ง.ด.3 / 3ก / 53 for checking or manual keying; not a copy of the official form.
+// Line numbers come from pndLines, the same ones the upload file and 50 ทวิ use.
+import { formatThaiDate, formatBaht } from './accounting.js'
+import { normalizeTaxId } from './companyProfile.js'
+import { escHtml } from './printElement.js'
+import { pndLines, RD_FORMS } from './rdFile.js'
+
+const TITLES = { WHT_3: 'ภ.ง.ด.3', WHT_3K: 'ภ.ง.ด.3ก', WHT_53: 'ภ.ง.ด.53' }
+const MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม']
+const money = (n) => formatBaht(n, false)
+const sum = (rows, key) => rows.reduce((s, r) => s + Math.round(r[key] * 100), 0) / 100
+
+export function buildPndSheetHtml({ form, rows, company, year, month }) {
+  if (!RD_FORMS[form]) throw new Error('ใบแนบมีเฉพาะ ภ.ง.ด.3, 3ก และ 53 เลือกแบบก่อนพิมพ์')
+  if (!company?.name || normalizeTaxId(company.taxId).length !== 13) throw new Error('ข้อมูลบริษัทผู้จ่ายไม่ครบ กรอกที่ ตั้งค่าบัญชี > ข้อมูลบริษัท')
+  const lines = pndLines(rows.filter((r) => r.form === form))
+  if (!lines.length) throw new Error('ไม่มีรายการสำหรับพิมพ์')
+  const items = lines.flatMap((l) => l.rows)
+  const missing = items.filter((r) => r.missing?.length)
+  if (missing.length) throw new Error(`ข้อมูลผู้รับเงินไม่ครบ: ${missing.map((r) => `${r.documentNo} (${r.missing.join(', ')})`).join('; ')}`)
+
+  const period = `${form === 'WHT_3K' ? 'ปีภาษี' : `${MONTHS[month - 1]}`} พ.ศ. ${Number(year) + 543}`
+  const body = lines.map(({ seq, rows: list }) => list.map((r, i) => `<tr>${i ? '' : `
+    <td rowspan="${list.length}" class="mid" data-seq="${seq}">${seq}</td>
+    <td rowspan="${list.length}">${escHtml(r.name)}<div class="sub">${escHtml(r.taxId)}</div><div class="sub">${escHtml(r.address)}</div></td>`}
+    <td class="mid">${escHtml(formatThaiDate(r.date))}</td><td>${escHtml(r.incomeType)}</td><td class="num">${r.rate}</td><td class="num">${money(r.base)}</td><td class="num">${money(r.wht)}</td><td class="mid">${r.condition}</td></tr>`).join('')).join('')
+
+  return `<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8"/>
+<title>ใบแนบ ${TITLES[form]} - ${escHtml(period)}</title>
+<style>
+  @page { size: A4 landscape; margin: 10mm; }
+  body { font-family: 'TH Sarabun New', 'TH SarabunPSK', 'Sarabun', Tahoma, sans-serif; font-size: 10pt; color: #111; margin: 0; }
+  h1 { font-size: 14pt; margin: 0 0 1mm; }
+  table { width: 100%; border-collapse: collapse; margin-top: 3mm; }
+  th, td { border: 1px solid #111; padding: .8mm 1.5mm; vertical-align: top; }
+  tr { break-inside: avoid; }
+  .sub { font-size: 8.5pt; color: #333; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .mid { text-align: center; white-space: nowrap; }
+  .total td { font-weight: bold; }
+  .sign { margin-top: 12mm; text-align: right; }
+</style></head>
+<body>
+  <h1>ใบแนบ ${TITLES[form]} · ${escHtml(period)}</h1>
+  <div>${escHtml(company.name)} · เลขประจำตัวผู้เสียภาษีอากร ${escHtml(company.taxId)} · สาขา ${escHtml(company.branchCode || '00000')}</div>
+  <div><strong>สรุป:</strong> จำนวน ${lines.length} ราย · เงินได้รวม ${money(sum(items, 'base'))} บาท · ภาษีนำส่งรวม ${money(sum(items, 'wht'))} บาท</div>
+  <table>
+    <thead><tr><th>ลำดับที่</th><th>ผู้มีเงินได้</th><th>วันที่จ่าย</th><th>ประเภทเงินได้</th><th>อัตรา %</th><th>จำนวนเงินที่จ่าย</th><th>ภาษีที่หัก</th><th>เงื่อนไข</th></tr></thead>
+    <tbody>${body}
+    <tr class="total"><td colspan="5" class="num">รวมทั้งสิ้น</td><td class="num">${money(sum(items, 'base'))}</td><td class="num">${money(sum(items, 'wht'))}</td><td></td></tr></tbody>
+  </table>
+  <div class="sign">ลงชื่อ ........................................ ผู้จ่ายเงิน${company.signerName ? `<br/>(${escHtml(company.signerName)})` : ''}<br/>วันที่ ........................................</div>
+</body></html>`
+}

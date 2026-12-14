@@ -129,36 +129,6 @@ export const exportToCSV = (filename, headers, rows) => {
 }
 
 /**
- * Generate Revenue Department (RD Prep) format file for WHT.
- * Takes rows from resolveWhtRow (src/lib/whtPayee.js). Throws when a payee is incomplete.
- */
-export function buildRdPrepContent(rows) {
-  const incomplete = rows.filter((r) => r.missing?.length)
-  if (incomplete.length) {
-    throw new Error(`ข้อมูลผู้รับเงินไม่ครบ: ${incomplete.map((r) => `${r.documentNo} (${r.missing.join(', ')})`).join('; ')}`)
-  }
-  // RD Prep standard format: Seq|TaxID|Branch|Name|Address|Date|IncomeType|Rate|BaseAmount|TaxAmount|Condition
-  const text = (v) => String(v ?? '').replace(/[|\r\n]+/g, ' ').trim()
-  return '\uFEFF' + rows.map((r, i) => [
-    i + 1, r.taxId, r.branchCode, text(r.name), text(r.address), r.date.replace(/-/g, ''),
-    text(r.incomeType), r.rate.toFixed(2), r.base.toFixed(2), r.wht.toFixed(2), r.condition,
-  ].join('|') + '\r\n').join('')
-}
-
-export const exportRDPrepWHT = (filename, rows, formType = 'PND53') => {
-  const content = buildRdPrepContent(rows)
-
-  const blob = new Blob([content], { type: 'text/plain;charset=utf-8;' })
-  const link = document.createElement('a')
-  link.setAttribute('href', URL.createObjectURL(blob))
-  link.setAttribute('download', `${filename}_${formType}.txt`)
-  link.style.visibility = 'hidden'
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
-}
-
-/**
  * แปลงตัวเลขเป็นคำอ่านภาษาไทยตามมาตรฐานบัญชีราชการและการเงิน (Thai Baht Text)
  * เช่น 100000 -> "หนึ่งแสนบาทถ้วน", 1234567.50 -> "หนึ่งล้านสองแสนสามหมื่นสี่พันห้าร้อยหกสิบเจ็ดบาทห้าสิบสตางค์"
  * @param {number|string} num
