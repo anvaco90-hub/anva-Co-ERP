@@ -1,6 +1,7 @@
 import CurrencyInput from '../CurrencyInput'
+import { fieldErrorClass } from '../FieldError'
 import { baht } from '../../lib/projects'
-import { resolveInstallments, validateInstallmentPlan } from '../../lib/salesDocuments'
+import { installmentRowsSum, validateInstallmentPlan } from '../../lib/salesDocuments'
 
 const selectCls = 'erp-field'
 
@@ -17,9 +18,10 @@ export default function InstallmentPlanEditor({ value, total, locked = false, lo
   const setRows = (next) => set({ rows: next.map((r, i) => ({ ...r, seq: i + 1 })) })
   const patchRow = (i, patch) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)))
 
-  const resolved = resolveInstallments({ plan, rows, total })
+  const rawAmount = (r) => installmentRowsSum([r], total)
+  const overPercent = (r) => r.amount_type === 'percent' && Number(r.amount_value) > 100
   const { errors } = validateInstallmentPlan({ plan, rows, total })
-  const sum = resolved.reduce((s, r) => s + r.amount, 0)
+  const sum = installmentRowsSum(plan === 'installments' ? rows : [], total)
 
   const addRow = () => {
     const n = rows.length + 1
@@ -87,13 +89,13 @@ export default function InstallmentPlanEditor({ value, total, locked = false, lo
                 <option value="percent">%</option>
                 <option value="amount">฿</option>
               </select>
-              <CurrencyInput className="!h-10 !py-2 !text-sm"
+              <CurrencyInput className={fieldErrorClass(overPercent(r), "!h-10 !py-2 !text-sm")}
                 value={r.amount_value}
                 disabled={rowLocked(r)}
                 showScaleHelper={false}
                 onChange={(v) => patchRow(i, { amount_value: v })}
               />
-              <span className="text-right font-mono font-semibold">{baht(resolved[i]?.amount || 0)}</span>
+              <span className="text-right font-mono font-semibold">{baht(rawAmount(r))}</span>
               <button
                 type="button"
                 disabled={rowLocked(r) || Number(r.seq) < maxLockedSeq}

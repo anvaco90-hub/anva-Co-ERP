@@ -1856,7 +1856,6 @@ export default function QuotationForm() {
           lockedSeqs={billedSeqs}
           onChange={handlePlanChange}
         />
-        <FieldError error={errors.paymentPlan} />
       </div>
 
       {/* การ์ดที่ 5: เงื่อนไข หมายเหตุ และลายเซ็น/ตราประทับ */}
