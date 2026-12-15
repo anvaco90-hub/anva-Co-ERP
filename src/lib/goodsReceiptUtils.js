@@ -1,4 +1,5 @@
 import { computePoTotals, inferPoTaxType, round2 } from './tax.js'
+import { localToday, localYmd } from './dates.js'
 
 /**
  * Resolve pre-VAT inventory unit cost for a PO item being received into Store (RI).
@@ -76,10 +77,10 @@ export function getCreditDaysFromPo(po) {
  * Add calendar days to an ISO date string (YYYY-MM-DD) safely in UTC.
  */
 export function addDaysToIsoDate(dateStr, days = 0) {
-  const base = String(dateStr || new Date().toISOString().slice(0, 10)).slice(0, 10)
+  const base = String(dateStr || localToday()).slice(0, 10)
   const parts = base.split('-').map(Number)
   if (parts.length !== 3 || parts.some(Number.isNaN)) {
-    return new Date(Date.now() + (Number(days) || 0) * 86400000).toISOString().slice(0, 10)
+    return localYmd(new Date(Date.now() + (Number(days) || 0) * 86400000))
   }
   const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + (Number(days) || 0)))
   return dt.toISOString().slice(0, 10)
@@ -96,7 +97,7 @@ export function computeGrnFinancials({
   allReceived = null,
   poItems = [],
   paidFromTransactions = null,
-  receivedDate = new Date().toISOString().slice(0, 10),
+  receivedDate = localToday(),
 }) {
   const taxType = inferPoTaxType(po)
   const vatRate = taxType === 'vat_exempt' ? 0 : Number(po?.vat_rate ?? 7)
@@ -166,7 +167,7 @@ export function computeGrnFinancials({
 
   const { remaining_amount: remainingAmount, status: apStatus } = computeApBalance(apTotalDebt, paidAmount)
 
-  const invoiceDate = String(po?.tax_invoice_date || receivedDate || new Date().toISOString().slice(0, 10)).slice(0, 10)
+  const invoiceDate = String(po?.tax_invoice_date || receivedDate || localToday()).slice(0, 10)
   const creditDays = getCreditDaysFromPo(po)
   const dueDate = addDaysToIsoDate(invoiceDate, creditDays)
 

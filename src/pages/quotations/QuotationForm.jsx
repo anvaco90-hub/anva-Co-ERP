@@ -63,6 +63,7 @@ import {
   TrendingUp,
   ShoppingCart,
 } from 'lucide-react'
+import { localToday } from '../../lib/dates'
 
 const STANDARD_MARKUP_PRESETS = [
   { value: '0', rate: '0%', desc: 'เท่าทุน', label: '0% เท่าทุน' },
@@ -116,7 +117,7 @@ export default function QuotationForm() {
 
   // 1. ส่วนหัวเอกสารและข้อมูลอ้างอิง
   const [quotationNo, setQuotationNo] = useState('')
-  const [issueDate, setIssueDate] = useState(new Date().toISOString().split('T')[0])
+  const [issueDate, setIssueDate] = useState(localToday())
   const [validityDays, setValidityDays] = useState('30')
   const [expiryDate, setExpiryDate] = useState('')
   const [salesPerson, setSalesPerson] = useState(profile?.full_name || 'มาเรียม จะปะกียา')

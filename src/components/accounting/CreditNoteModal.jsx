@@ -31,6 +31,7 @@ import {
   Tag,
   MinusCircle,
 } from 'lucide-react'
+import { localToday } from '../../lib/dates'
 
 // วิธีลดหนี้ (ตาม ม.86/10): ค่า mode เก็บลง credit_notes.mode (text ไม่มี check constraint)
 const CN_MODES = [
@@ -59,7 +60,7 @@ export default function CreditNoteModal({
     [taxReceipt, targetInvoiceProp]
   )
 
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localToday()
 
   // Invoice selection state
   const [selectedInvoiceId, setSelectedInvoiceId] = useState(

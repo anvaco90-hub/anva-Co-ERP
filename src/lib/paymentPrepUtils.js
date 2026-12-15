@@ -1,5 +1,6 @@
 import { round2 } from './tax.js'
 import { previewPaymentWht } from './expensesApi.js'
+import { localToday } from './dates.js'
 export const PAY_STATUS_OPTIONS = [
   { value: 'รอดำเนินการ', label: 'รอดำเนินการ (รออนุมัติ)' },
   { value: 'อนุมัติแล้ว', label: 'อนุมัติแล้ว (รอโอน)' },
@@ -7,8 +8,8 @@ export const PAY_STATUS_OPTIONS = [
   { value: 'ยกเลิก', label: 'ยกเลิก' },
 ]
 
-export function generatePayDocNo(dateStr = new Date().toISOString().slice(0, 10)) {
-  const ym = String(dateStr || '').replace(/-/g, '').slice(0, 6) || new Date().toISOString().slice(0, 7).replace('-', '')
+export function generatePayDocNo(dateStr = localToday()) {
+  const ym = String(dateStr || '').replace(/-/g, '').slice(0, 6) || localToday().slice(0, 7).replace('-', '')
   const rand = Math.floor(1000 + Math.random() * 9000)
   return `PAY${ym}${rand}`
 }

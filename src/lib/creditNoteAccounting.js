@@ -1,6 +1,7 @@
 import { supabase as defaultSupabase } from './supabase.js'
 import { round2 } from './tax.js'
 import { revenueAccountCode } from './salesDocuments.js'
+import { localToday } from './dates.js'
 
 const mustOk = async (promise) => {
   const { data, error } = await promise
@@ -218,7 +219,7 @@ export async function createCreditNote(
     taxReceipt = null, // INV (tax_receipts row): CN numbered CNYYYYMMNNNN, refund cash/bank only
     refundAccountCode = null, // INV path: account credited, from company_payment_accounts
     creditNoteNo,
-    issueDate = new Date().toISOString().slice(0, 10),
+    issueDate = localToday(),
     mode = 'goods',
     returnScope = 'all',
     reason = '',

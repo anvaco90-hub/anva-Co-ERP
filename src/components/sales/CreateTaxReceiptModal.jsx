@@ -10,8 +10,9 @@ import { baht } from '../../lib/projects'
 import Modal from '../common/Modal'
 import WhtRateInput from '../WhtRateInput'
 import { parseWhtRate, whtRateToInput } from '../../lib/whtRate'
+import { localToday } from '../../lib/dates'
 
-const today = () => new Date().toISOString().split('T')[0]
+const today = () => localToday()
 const inputCls = 'erp-field mt-1.5'
 
 export default function CreateTaxReceiptModal({ billing, onClose, onCreated }) {

@@ -7,6 +7,7 @@ import { isStockIssuePosted } from '../../lib/quotationStockCheck'
 import R2Image from '../R2Image'
 import Modal from '../common/Modal'
 import { printElement } from '../../lib/printElement'
+import { localYmd } from '../../lib/dates'
 
 const THAI_MONTHS = [
   'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
@@ -33,9 +34,9 @@ export default function InventoryReportModal({
   const [selectedMonth, setSelectedMonth] = useState(currentMonthIdx)
   const [selectedYear, setSelectedYear] = useState(currentCEYear)
   const [customStart, setCustomStart] = useState(
-    new Date(currentCEYear, currentMonthIdx, 1).toISOString().slice(0, 10)
+    localYmd(new Date(currentCEYear, currentMonthIdx, 1))
   )
-  const [customEnd, setCustomEnd] = useState(now.toISOString().slice(0, 10))
+  const [customEnd, setCustomEnd] = useState(localYmd(now))
 
   // 2. ตัวเลือกโหมดรายงาน (Report Type)
   const [reportType, setReportType] = useState('balance') // 'balance' (ยอดคงเหลือ) | 'movement' (ความเคลื่อนไหว) | 'reorder' (จุดสั่งซื้อ)

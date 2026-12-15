@@ -17,6 +17,7 @@ import {
   quotationBillingTotal,
   validateInstallmentPlan,
 } from './salesDocuments.js'
+import { localToday } from './dates.js'
 
 const unwrap = ({ data, error }) => {
   if (error) throw error
@@ -69,7 +70,7 @@ export async function createBillingForInstallment(
   {
     quotation,
     installment,
-    issueDate = new Date().toISOString().split('T')[0],
+    issueDate = localToday(),
     dueDays = 30,
     customerPoNo = '',
     notes = null,

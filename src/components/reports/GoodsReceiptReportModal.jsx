@@ -13,6 +13,7 @@ import {
   FileText,
 } from 'lucide-react'
 import Modal from '../common/Modal'
+import { localYmd } from '../../lib/dates'
 
 const THAI_MONTHS = [
   'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
@@ -31,7 +32,7 @@ export default function GoodsReceiptReportModal({
   const now = new Date()
   const currentCEYear = now.getFullYear()
   const currentMonthIdx = now.getMonth()
-  const todayStr = now.toISOString().slice(0, 10)
+  const todayStr = localYmd(now)
 
   // 1. ตัวเลือกช่วงเวลา (Period Type)
   // 'all' | 'daily' | 'monthly' | 'yearly' | 'custom'
@@ -40,7 +41,7 @@ export default function GoodsReceiptReportModal({
   const [selectedMonth, setSelectedMonth] = useState(currentMonthIdx)
   const [selectedYear, setSelectedYear] = useState(currentCEYear)
   const [customStart, setCustomStart] = useState(
-    new Date(currentCEYear, currentMonthIdx, 1).toISOString().slice(0, 10)
+    localYmd(new Date(currentCEYear, currentMonthIdx, 1))
   )
   const [customEnd, setCustomEnd] = useState(todayStr)
 

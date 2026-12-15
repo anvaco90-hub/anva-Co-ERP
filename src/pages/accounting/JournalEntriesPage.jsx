@@ -19,6 +19,7 @@ import Modal from '../../components/common/Modal'
 import PageHeader from '../../components/common/PageHeader'
 import Button from '../../components/common/Button'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
+import { localToday } from '../../lib/dates'
 
 export default function JournalEntriesPage() {
   const { profile } = useAuth()
@@ -843,7 +844,7 @@ export default function JournalEntriesPage() {
 function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = [], contacts = [] }) {
   if (!isOpen) return null
 
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localToday()
   const defaultJvNo = `JV${today.replace(/-/g, '').slice(0, 6)}${Math.floor(1000 + Math.random() * 9000)}`
 
   const [entryNo, setEntryNo] = useState(defaultJvNo)

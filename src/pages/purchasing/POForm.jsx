@@ -35,6 +35,7 @@ import SearchableSelect from '../../components/SearchableSelect'
 import WhtRateInput from '../../components/WhtRateInput'
 import { parseWhtRate, whtRateToInput } from '../../lib/whtRate'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
+import { localYmd } from '../../lib/dates'
 
 export const PAYMENT_TYPES = [
   { value: 'credit_30', label: 'เครดิตเทอม 30 วัน (วางบิล-จ่ายเช็ค/โอน)' },
@@ -1423,7 +1424,7 @@ export default function POForm() {
                           onClick={() => {
                             const d = new Date()
                             d.setDate(d.getDate() + s.days)
-                            setExpectedDeliveryDate(d.toISOString().split('T')[0])
+                            setExpectedDeliveryDate(localYmd(d))
                           }}
                           className="rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-700 dark:text-slate-300 transition cursor-pointer"
                         >

@@ -1,6 +1,7 @@
 import { round2 } from './tax.js'
 import { isCancelledStatus } from './projectFinancials.js'
 import { REMINDER_CHANNELS, nextDueInstallment, reminderChannel, reminderFor } from './paymentReminders.js'
+import { localToday, localYmd } from './dates.js'
 
 const THAI_SHORT_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
 
@@ -65,8 +66,8 @@ export function computeExpenseDashboardData({
   trendYear = new Date().getFullYear(),
 } = {}) {
   const refIso = referenceDate instanceof Date
-    ? referenceDate.toISOString().slice(0, 10)
-    : toIsoDate(referenceDate) || new Date().toISOString().slice(0, 10)
+    ? localYmd(referenceDate)
+    : toIsoDate(referenceDate) || localToday()
 
   const matchProject = (projectId) => {
     if (projectFilter === 'all') return true

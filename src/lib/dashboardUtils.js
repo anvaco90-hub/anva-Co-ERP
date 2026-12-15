@@ -25,6 +25,46 @@ export function getDashboardAgingReferenceDate(isDemoMode) {
   return isDemoMode ? new Date('2026-11-13') : new Date()
 }
 
+const TH_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม']
+const TH_SHORT = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
+const EN_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/**
+ * Dashboard quick presets relative to refDate: this year, this quarter, this month, previous month.
+ * Each preset carries the filter state it sets (filterYear, filterMonth, start/end for a custom range).
+ */
+export function getDashboardPeriodPresets(refDate) {
+  const pad = (n) => String(n).padStart(2, '0')
+  const y = refDate.getFullYear()
+  const m = refDate.getMonth() + 1
+  const q = Math.ceil(m / 3)
+  const qFirst = q * 3 - 2
+  const qLast = q * 3
+  const monthPreset = (id, yy, mm) => ({
+    id,
+    label: `${TH_SHORT[mm - 1]} ${String(yy + 543).slice(-2)}`,
+    title: `ประจำเดือน ${TH_MONTHS[mm - 1]} ${yy + 543} (${EN_SHORT[mm - 1]} ${yy})`,
+    filterYear: String(yy),
+    filterMonth: String(mm),
+    start: '',
+    end: '',
+  })
+  return [
+    { id: 'year', label: `ปี ${y + 543}`, title: `ปี พ.ศ. ${y + 543} (${y} ทั้งปี)`, filterYear: String(y), filterMonth: 'all', start: '', end: '' },
+    {
+      id: 'quarter',
+      label: `ไตรมาส ${q}`,
+      title: `ไตรมาสที่ ${q} / ${y + 543} (${TH_SHORT[qFirst - 1]} - ${TH_SHORT[qLast - 1]} ${y})`,
+      filterYear: String(y),
+      filterMonth: 'all',
+      start: `${y}-${pad(qFirst)}-01`,
+      end: `${y}-${pad(qLast)}-${pad(new Date(y, qLast, 0).getDate())}`,
+    },
+    monthPreset('month', y, m),
+    m === 1 ? monthPreset('prevMonth', y - 1, 12) : monthPreset('prevMonth', y, m - 1),
+  ]
+}
+
 /**
  * Aggregate total payments executed and payment channel shares from live `payment_transactions`
  * (including pre-receipt PO deposits) with fallback to AP + Expense records.

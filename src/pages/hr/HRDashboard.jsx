@@ -85,6 +85,7 @@ import {
   KeyRound,
 } from 'lucide-react'
 import Modal from '../../components/common/Modal'
+import { localToday } from '../../lib/dates'
 
 const SSF_RATE = 0.05
 const OT_MULT = 1.5
@@ -147,8 +148,8 @@ export default function HRDashboard() {
   const [leaveForm, setLeaveForm] = useState({
     emp_id: '',
     leave_type: 'annual',
-    start_date: new Date().toISOString().slice(0, 10),
-    end_date: new Date().toISOString().slice(0, 10),
+    start_date: localToday(),
+    end_date: localToday(),
     days: '',
     reason: '',
     attachment_url: '',
@@ -169,7 +170,7 @@ export default function HRDashboard() {
     runCode: '',
     payPeriodStart: '',
     payPeriodEnd: '',
-    payDate: new Date().toISOString().slice(0, 10),
+    payDate: localToday(),
     projectId: '',
     selectedEmpIds: [],
     whtPct: 3,
@@ -401,7 +402,7 @@ export default function HRDashboard() {
   }
 
   const addDaysIso = (iso, deltaDays) => {
-    const base = new Date(`${iso || new Date().toISOString().slice(0, 10)}T00:00:00`)
+    const base = new Date(`${iso || localToday()}T00:00:00`)
     if (Number.isNaN(base.getTime())) return iso
     base.setDate(base.getDate() + deltaDays)
     const y = base.getFullYear()
@@ -411,7 +412,7 @@ export default function HRDashboard() {
   }
 
   const openLeaveModal = (defaultEmpId = '') => {
-    const today = new Date().toISOString().slice(0, 10)
+    const today = localToday()
     setLeaveForm({
       emp_id: defaultEmpId,
       leave_type: '',
@@ -796,7 +797,7 @@ export default function HRDashboard() {
 
   const handleExportBankFile = () => {
     const rows = buildPayrollBankCsvRows(payrollHistory, employees)
-    exportToCSV(`Payroll_Bank_Transfer_${new Date().toISOString().slice(0, 10)}`, rows)
+    exportToCSV(`Payroll_Bank_Transfer_${localToday()}`, rows)
   }
 
   const visibleTabs = [

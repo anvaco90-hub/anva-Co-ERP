@@ -3,6 +3,7 @@ import { getItemProjectUsageHistory } from '../lib/purchasingHistory'
 import { baht } from '../lib/projects'
 import { Calendar, Filter, Building2, ShoppingCart, ArrowDownLeft, X } from 'lucide-react'
 import Modal from './common/Modal'
+import { localYmd } from '../lib/dates'
 
 export default function ItemProjectUsageModal({ item, onClose }) {
   const [loading, setLoading] = useState(true)
@@ -32,7 +33,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
   const handlePreset = (preset) => {
     setDatePreset(preset)
     const today = new Date()
-    const formatDate = (d) => d.toISOString().slice(0, 10)
+    const formatDate = localYmd
 
     if (preset === 'all') {
       setStartDate('')
@@ -155,7 +156,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                 datePreset === 'thisYear' ? 'bg-[var(--primary)] text-white shadow-2xs' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
               }`}
             >
-              ปีนี้ (2569)
+              ปีนี้ ({new Date().getFullYear() + 543})
             </button>
           </div>
 

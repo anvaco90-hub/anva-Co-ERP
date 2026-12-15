@@ -1110,7 +1110,7 @@ export default function AdjustStock() {
                   { id: '7days', label: '7 วันล่าสุด' },
                   { id: '30days', label: '30 วันล่าสุด' },
                   { id: 'thisMonth', label: 'เดือนนี้' },
-                  { id: 'thisYear', label: 'ปีนี้ (2569)' },
+                  { id: 'thisYear', label: `ปีนี้ (${new Date().getFullYear() + 543})` },
                 ].map((p) => {
                   const active = periodPreset === p.id && !startDate && !endDate
                   return (

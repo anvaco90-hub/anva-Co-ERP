@@ -5,6 +5,7 @@ import { getTodayAttendanceStatus } from '../../lib/hrUtils'
 import { MapPin, Camera, Clock, X, CheckCircle2, AlertCircle } from 'lucide-react'
 import Modal from '../../components/common/Modal'
 import SearchableSelect from '../../components/SearchableSelect'
+import { localToday } from '../../lib/dates'
 
 const fmtTime = (iso) => {
   if (!iso) return ''
@@ -36,7 +37,7 @@ export default function AttendanceCheckInModal({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
-  const todayIso = new Date().toISOString().slice(0, 10)
+  const todayIso = localToday()
   const todayStatus = useMemo(
     () => getTodayAttendanceStatus(empId, attendance, todayIso),
     [empId, attendance, todayIso]

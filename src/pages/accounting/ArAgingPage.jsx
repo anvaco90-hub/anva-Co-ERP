@@ -23,6 +23,7 @@ import { requireWrite } from '../../lib/permissions'
 import Modal from '../../components/common/Modal'
 import PageHeader from '../../components/common/PageHeader'
 import Button from '../../components/common/Button'
+import { localToday, localYmd } from '../../lib/dates'
 
 export default function ArAgingPage() {
   const { profile } = useAuth()
@@ -31,7 +32,7 @@ export default function ArAgingPage() {
   const dateFilter = outletCtx.dateFilter || localDateFilter
   const setDateFilter = outletCtx.setDateFilter || setLocalDateFilter
 
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localToday()
 
   // Filters
   const [asOfDate, setAsOfDate] = useState(today)
@@ -765,7 +766,7 @@ export default function ArAgingPage() {
 function ArOpeningBalanceModal({ isOpen, onClose, onSuccess, customers = [] }) {
   if (!isOpen) return null
 
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localToday()
   const [docNo, setDocNo] = useState(`AR-INIT-${Math.floor(1000 + Math.random() * 9000)}`)
   const [customerId, setCustomerId] = useState(customers[0]?.id || '')
   const [issueDate, setIssueDate] = useState(today)
@@ -938,9 +939,9 @@ function ArOpeningBalanceModal({ isOpen, onClose, onSuccess, customers = [] }) {
 function ArCreateInvoiceModal({ isOpen, onClose, onSuccess, customers = [], projects = [] }) {
   if (!isOpen) return null
 
-  const today = new Date().toISOString().slice(0, 10)
-  const defaultDueDate = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)
-  const [docNo, setDocNo] = useState(`INV-${new Date().toISOString().slice(0, 7).replace('-', '')}-${Math.floor(1000 + Math.random() * 9000)}`)
+  const today = localToday()
+  const defaultDueDate = localYmd(new Date(Date.now() + 30 * 86400000))
+  const [docNo, setDocNo] = useState(`INV-${localToday().slice(0, 7).replace('-', '')}-${Math.floor(1000 + Math.random() * 9000)}`)
   const [customerId, setCustomerId] = useState(customers[0]?.id || '')
   const [projectId, setProjectId] = useState('')
   const [issueDate, setIssueDate] = useState(today)

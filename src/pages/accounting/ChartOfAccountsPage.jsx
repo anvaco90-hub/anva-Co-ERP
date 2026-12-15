@@ -11,6 +11,7 @@ import Modal from '../../components/common/Modal'
 import PageHeader from '../../components/common/PageHeader'
 import Button from '../../components/common/Button'
 import StatusBadge from '../../components/common/StatusBadge'
+import { localToday } from '../../lib/dates'
 
 export const ACCOUNT_CATEGORIES = [
   { id: 'Asset', name: '1. สินทรัพย์', codePrefix: '1', badgeCls: 'bg-sky-100 text-sky-800 border-sky-300' },
@@ -367,7 +368,7 @@ export default function ChartOfAccountsPage() {
 }
 
 function CoaOpeningBalanceModal({ accounts, onClose, onSuccess }) {
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localToday()
   const [entryDate, setEntryDate] = useState(today)
   const [debitAccountId, setDebitAccountId] = useState(() => accounts.find((a) => a.account_code === '1110-02')?.id || '')
   const [creditAccountId, setCreditAccountId] = useState(() => accounts.find((a) => a.account_code === '3100-01' || a.account_category === 'Equity')?.id || '')

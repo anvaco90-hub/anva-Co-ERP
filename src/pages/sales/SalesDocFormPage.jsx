@@ -33,12 +33,13 @@ import { loadQuotationInstallments } from '../../lib/salesBilling'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
 import { round2 } from '../../lib/tax'
+import { localToday, localYmd } from '../../lib/dates'
 
-const today = () => new Date().toISOString().split('T')[0]
+const today = () => localToday()
 const addDays = (d, n) => {
   const x = new Date(`${d}T00:00:00`)
   x.setDate(x.getDate() + n)
-  return x.toISOString().split('T')[0]
+  return localYmd(x)
 }
 const daysBetween = (a, b) => Math.round((new Date(`${b}T00:00:00`) - new Date(`${a}T00:00:00`)) / 86400000)
 

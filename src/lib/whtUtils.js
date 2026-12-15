@@ -1,5 +1,6 @@
 import { round2 } from './tax.js'
 import { detectWhtFormType } from './expenseFormUtils.js'
+import { localToday } from './dates.js'
 
 // the ก forms are the annual ones; tax_records.tax_type holds the id
 export const WHT_FORMS = [
@@ -58,8 +59,8 @@ export const WHT_VAT_TYPE_OPTIONS = [
 /**
  * Generate default WT running number in format WTYYYYMMXXXX.
  */
-export function generateWtDocNo(dateStr = new Date().toISOString().slice(0, 10)) {
-  const ym = String(dateStr || '').replace(/-/g, '').slice(0, 6) || new Date().toISOString().slice(0, 7).replace('-', '')
+export function generateWtDocNo(dateStr = localToday()) {
+  const ym = String(dateStr || '').replace(/-/g, '').slice(0, 6) || localToday().slice(0, 7).replace('-', '')
   const rand = Math.floor(1000 + Math.random() * 9000)
   return `WT${ym}${rand}`
 }
