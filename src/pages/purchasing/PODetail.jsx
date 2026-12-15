@@ -1417,7 +1417,7 @@ export default function PODetail() {
                     {Number(po.wht_rate) > 0 && (
                       <div className="flex justify-between py-1 border-b border-slate-200 dark:border-slate-700 text-purple-800 dark:text-purple-300">
                         <span>หักภาษี ณ ที่จ่าย {po.wht_rate}%:</span>
-                        <span className="font-mono font-bold text-purple-900 dark:text-purple-300">-{baht(po.wht_amount)} บาท</span>
+                        <span className="font-mono font-bold text-purple-900 dark:text-purple-300">{baht(po.wht_amount)} บาท</span>
                       </div>
                     )}
 
@@ -1646,7 +1646,7 @@ export default function PODetail() {
                 {whtVal > 0 && (
                   <div className="flex justify-between text-rose-700">
                     <span>หักภาษี ณ ที่จ่าย (WHT {po.wht_rate}%):</span>
-                    <span className="font-mono">-{baht(whtVal)} บาท</span>
+                    <span className="font-mono">{baht(whtVal)} บาท</span>
                   </div>
                 )}
                 <div className="flex justify-between text-base font-black text-slate-950 border-t border-slate-900 pt-1.5 mt-1">

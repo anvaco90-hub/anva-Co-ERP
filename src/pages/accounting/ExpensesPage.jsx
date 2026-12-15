@@ -957,7 +957,7 @@ export default function ExpensesPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-600 dark:text-slate-400">หัก ณ ที่จ่าย (ภ.ง.ด.3 / 53)</span>
-                <span className="font-mono font-semibold text-purple-700 tabular-nums">-{baht(accountingSummary.whtTotal)} บ.</span>
+                <span className="font-mono font-semibold text-purple-700 tabular-nums">{baht(accountingSummary.whtTotal)} บ.</span>
               </div>
               <div className="text-xs text-slate-500 flex justify-between dark:text-slate-400">
                 <span>ภ.ง.ด.3: {baht(accountingSummary.wht3Total)} บ.</span>

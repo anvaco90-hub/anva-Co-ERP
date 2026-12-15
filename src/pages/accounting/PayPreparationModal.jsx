@@ -91,7 +91,7 @@ export default function PayPreparationModal({ doc, onClose, onPaid }) {
 
         <div className="space-y-1 rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-800">
           <Row k="ยอดตั้งเบิก" v={doc.total_gross} />
-          <Row k="หัก ณ ที่จ่าย" v={-Number(doc.total_wht || 0)} />
+          <Row k="หัก ณ ที่จ่าย" v={Number(doc.total_wht || 0)} />
           <Row k="ยอดโอนสุทธิ" v={doc.net_amount} bold />
         </div>
         <p className="text-sm text-slate-500">รายการที่ผูกใบค่าใช้จ่าย (EXP) หัก ณ ที่จ่ายตามที่ตั้งไว้ในใบค่าใช้จ่ายนั้น</p>

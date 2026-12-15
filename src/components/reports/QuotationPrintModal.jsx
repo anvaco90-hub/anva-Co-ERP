@@ -590,7 +590,7 @@ export default function QuotationPrintModal({
                 {summary.whtAmount > 0 && (
                   <div className="flex justify-between gap-2 text-amber-800">
                     <span>หัก ณ ที่จ่าย ({summary.whtRate}%):</span>
-                    <span className="font-mono font-semibold">- {baht(summary.whtAmount)} {currency}</span>
+                    <span className="font-mono font-semibold">{baht(summary.whtAmount)} {currency}</span>
                   </div>
                 )}
 

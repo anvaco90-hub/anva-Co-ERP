@@ -1370,7 +1370,7 @@ export default function QuotationDetail() {
             {Number(quotation.wht_amount || 0) > 0 && (
               <div className="flex justify-between text-amber-700 dark:text-amber-400 font-semibold">
                 <span>หักภาษี ณ ที่จ่าย ({quotation.wht_rate}%):</span>
-                <span className="font-mono font-bold">-{baht(quotation.wht_amount || 0)} {quotation.currency || 'THB'}</span>
+                <span className="font-mono font-bold">{baht(quotation.wht_amount || 0)} {quotation.currency || 'THB'}</span>
               </div>
             )}
             <div className="border-t-2 border-sky-400 dark:border-sky-600 pt-3 flex justify-between items-center text-sm font-extrabold text-sky-950 dark:text-sky-300">

@@ -1631,7 +1631,7 @@ export default function POForm() {
                 {Number(whtRate) > 0 && (
                   <div className="flex justify-between text-purple-700 dark:text-purple-300 font-medium">
                     <span>หัก ณ ที่จ่าย ({whtRate}% - {whtFormType.split(' ')[0]}):</span>
-                    <span className="font-mono">- {baht(whtAmount)} บาท</span>
+                    <span className="font-mono">{baht(whtAmount)} บาท</span>
                   </div>
                 )}
                 <div className="flex justify-between items-baseline font-black text-sm text-emerald-800 dark:text-emerald-400 border-t-2 border-emerald-300 dark:border-emerald-700 pt-2.5">

@@ -832,7 +832,7 @@ export default function ExpenseFormModal({
                     </select>
                     <div className="rounded-lg bg-purple-50 border border-purple-200 px-3 py-2 text-sm flex items-center justify-between">
                       <span className="text-purple-700">ภาษีหัก (จากฐานก่อน VAT):</span>
-                      <span className="font-bold tabular-nums text-purple-900">-{baht(totals.whtAmount)} {currency}</span>
+                      <span className="font-bold tabular-nums text-purple-900">{baht(totals.whtAmount)} {currency}</span>
                     </div>
                   </div>
                 )}
@@ -862,7 +862,7 @@ export default function ExpenseFormModal({
               {totals.whtAmount > 0 && (
                 <div className="flex justify-between text-purple-700">
                   <span>หัก ณ ที่จ่าย ({totals.whtRate}%)</span>
-                  <span className="font-semibold tabular-nums">-{baht(totals.whtAmount)} {currency}</span>
+                  <span className="font-semibold tabular-nums">{baht(totals.whtAmount)} {currency}</span>
                 </div>
               )}
               <div className="flex justify-between items-baseline border-t border-slate-200 pt-2.5 text-sm font-bold text-[#1E88E5]">

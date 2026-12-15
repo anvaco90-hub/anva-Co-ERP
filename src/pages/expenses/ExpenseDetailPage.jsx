@@ -308,7 +308,7 @@ export default function ExpenseDetailPage() {
           <Row k="ยอดก่อน VAT" v={baht(e.subtotal)} />
           <Row k={`VAT${e.tax_type === 'vat_exempt' ? '' : ` ${num(e.vat_rate ?? 7)}%`}`} v={baht(e.vat_amount)} />
           <Row k="ยอดรวมทั้งสิ้น" v={baht(e.total_amount)} strong />
-          {num(e.wht_amount) > 0 && <Row k="หัก ณ ที่จ่าย" v={`- ${baht(e.wht_amount)}`} />}
+          {num(e.wht_amount) > 0 && <Row k="หัก ณ ที่จ่าย" v={`${baht(e.wht_amount)}`} />}
           <Row k="ชำระแล้ว (รวม WHT)" v={baht(paidSoFar)} />
           <Row k="คงเหลือ" v={baht(remaining)} strong />
         </section>

@@ -1809,7 +1809,7 @@ export default function HRDashboard() {
                               />
                             </td>
                             <td className="px-3 py-2 text-right font-mono text-rose-700">-{baht(r.ssfEmp)}</td>
-                            <td className="px-3 py-2 text-right font-mono text-rose-700">-{baht(r.whtAmount)}</td>
+                            <td className="px-3 py-2 text-right font-mono text-rose-700">{baht(r.whtAmount)}</td>
                             <td className="px-3 py-2 text-right font-mono font-bold text-emerald-700">{baht(r.netPay)}</td>
                           </tr>
                         ))}

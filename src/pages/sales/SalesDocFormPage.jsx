@@ -654,7 +654,7 @@ export default function SalesDocFormPage({ docType }) {
                       <>
                         <div className="flex justify-between text-amber-700 dark:text-amber-400 font-semibold border-t border-slate-200 dark:border-slate-700 pt-2">
                           <span>หักภาษี ณ ที่จ่าย ({form.whtRate}%):</span>
-                          <span className="font-sans tabular-nums font-bold">- {baht(unreferencedTotals.wht_amount)} บาท</span>
+                          <span className="font-sans tabular-nums font-bold">{baht(unreferencedTotals.wht_amount)} บาท</span>
                         </div>
                         <div className="flex justify-between font-bold text-sm text-emerald-800 dark:text-emerald-300">
                           <span>{docType === 'INV' ? 'ยอดรับเงินสุทธิ:' : 'ยอดชำระสุทธิ:'}</span>
@@ -685,7 +685,7 @@ export default function SalesDocFormPage({ docType }) {
                     {receiptAmounts.wht_amount > 0 && (
                       <div className="flex justify-between text-amber-700 dark:text-amber-400 font-semibold border-t border-slate-200 dark:border-slate-700 pt-2">
                         <span>หัก ณ ที่จ่าย ({form.whtRate}%):</span>
-                        <span className="font-sans tabular-nums font-bold">- {baht(receiptAmounts.wht_amount)} บาท</span>
+                        <span className="font-sans tabular-nums font-bold">{baht(receiptAmounts.wht_amount)} บาท</span>
                       </div>
                     )}
                     <div className="flex justify-between font-bold text-sm text-emerald-800 dark:text-emerald-300 border-t border-slate-200 dark:border-slate-700 pt-2">

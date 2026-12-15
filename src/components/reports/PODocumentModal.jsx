@@ -161,7 +161,7 @@ export default function PODocumentModal({ po, items, onClose }) {
                 {whtRate > 0 && (
                   <tr>
                     <td className="py-1 px-3 text-right text-amber-800">หัก ณ ที่จ่าย ({whtRate}%):</td>
-                    <td className="py-1 px-3 text-right text-amber-800">- {baht(whtAmount)}</td>
+                    <td className="py-1 px-3 text-right text-amber-800">{baht(whtAmount)}</td>
                   </tr>
                 )}
                 <tr className="border-t-2 border-black font-bold text-sm bg-neutral-100">

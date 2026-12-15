@@ -569,7 +569,7 @@ export default function SalesDocDetailPage({ docType }) {
           {docType === 'INV' && Number(doc.wht_amount) > 0 && (
             <div className="flex justify-between text-amber-700 dark:text-amber-400 font-semibold border-t border-slate-200 dark:border-slate-700 pt-2">
               <span>หักภาษี ณ ที่จ่าย ({Number(doc.wht_rate)}%):</span>
-              <span className="font-sans tabular-nums font-bold">- {baht(Number(doc.wht_amount))} บาท</span>
+              <span className="font-sans tabular-nums font-bold">{baht(Number(doc.wht_amount))} บาท</span>
             </div>
           )}
           {docType === 'INV' && (

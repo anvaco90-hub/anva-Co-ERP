@@ -1834,7 +1834,7 @@ export default function QuotationForm() {
                 {Number(whtRate) > 0 && (
                   <div className="flex justify-between text-amber-700 dark:text-amber-400 font-semibold">
                     <span>หักภาษี ณ ที่จ่าย ({whtRate}%):</span>
-                    <span className="font-sans tabular-nums font-bold">- {baht(whtAmount)} {currency}</span>
+                    <span className="font-sans tabular-nums font-bold">{baht(whtAmount)} {currency}</span>
                   </div>
                 )}
                 <div className="flex justify-between font-extrabold text-base text-sky-900 dark:text-sky-300 border-t-2 border-sky-400 dark:border-sky-600 pt-3">
