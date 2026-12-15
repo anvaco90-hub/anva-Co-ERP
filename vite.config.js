@@ -1,8 +1,28 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import fs from 'node:fs'
+import path from 'node:path'
 
-// Memory cache for mock files in local development
-const mockStorage = new Map()
+// Local dev file store on disk, so uploads survive a dev-server restart (was an in-memory Map).
+const MOCK_DIR = path.resolve('.mock-storage')
+const mockPath = (key) => path.join(MOCK_DIR, encodeURIComponent(key))
+const mockStorage = {
+  has: (key) => fs.existsSync(mockPath(key)),
+  get: (key) => {
+    if (!fs.existsSync(mockPath(key))) return null
+    const meta = fs.existsSync(`${mockPath(key)}.type`) ? fs.readFileSync(`${mockPath(key)}.type`, 'utf8') : 'application/octet-stream'
+    return { buffer: fs.readFileSync(mockPath(key)), contentType: meta }
+  },
+  set: (key, { buffer, contentType }) => {
+    fs.mkdirSync(MOCK_DIR, { recursive: true })
+    fs.writeFileSync(mockPath(key), buffer)
+    fs.writeFileSync(`${mockPath(key)}.type`, contentType)
+  },
+  delete: (key) => {
+    fs.rmSync(mockPath(key), { force: true })
+    fs.rmSync(`${mockPath(key)}.type`, { force: true })
+  },
+}
 
 export default defineConfig({
   plugins: [
@@ -22,7 +42,7 @@ export default defineConfig({
               const kind = parsed.kind || 'items'
               const ext = (parsed.contentType || 'image/jpeg').split('/')[1] || 'jpg'
               const safeName = (parsed.name || 'file').replace(/[^a-zA-Z0-9._-]/g, '_')
-              const key = `${kind}/${ym}/${Date.now()}-${safeName}.${ext}`
+              const key = `${kind}/${ym}/${Date.now()}-${safeName}${safeName.toLowerCase().endsWith(`.${ext}`) ? '' : `.${ext}`}`
 
               res.setHeader('Content-Type', 'application/json')
               res.statusCode = 200
