@@ -17,7 +17,7 @@ export default function WhtRateInput({ id, value, onChange, disabled, className 
           value={value}
           disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
-          className={fieldErrorClass(!!error, className || BASE)}
+          className={fieldErrorClass(!!error, `${className || BASE.replace(' pr-8', '')} pr-8`)}
         />
         <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-500">%</span>
       </div>

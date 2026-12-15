@@ -102,9 +102,9 @@ export default function Dashboard() {
   // ----------------------------------------------------------------------------
   // 2. Period Filter States
   // ----------------------------------------------------------------------------
-  // Presets: 'all' | '2026' | 'Q4' | '2026-11' | '2026-10' | 'custom'
+  // Presets: 'all' | 'year' | 'quarter' | 'month' | 'prevMonth' | 'custom'
   const [periodPreset, setPeriodPreset] = useState('all')
-  const [filterYear, setFilterYear] = useState('all') // 'all' | '2026' | '2025' | '2024'
+  const [filterYear, setFilterYear] = useState('all') // 'all' | current year and previous years (dynamic)
   const [filterMonth, setFilterMonth] = useState('all') // 'all' | '1'..'12'
   const [customStartDate, setCustomStartDate] = useState('')
   const [customEndDate, setCustomEndDate] = useState('')
