@@ -453,15 +453,30 @@ export async function ensureContactIdForEntity(entry, role = 'customer', client 
  * same name, otherwise create it (contacts + legacy customers/vendors row). Call on form SAVE,
  * never on select, so a cancelled form leaves no junk records. Returns the entity or null.
  */
-async function ensureEntityByName(name, role, client) {
+async function ensureEntityByName(name, role, client, details = {}) {
   const clean = String(name || '').trim()
   if (!clean) return null
   const list = await (role === 'vendor' ? fetchUnifiedVendors({}, client) : fetchUnifiedCustomers({}, client)).catch(() => [])
   const key = normalizeName(clean)
   const found = list.find((e) => normalizeName(getEntityDisplayName(e)) === key)
-  const entity = found || (role === 'vendor' ? { vendor_name: clean } : { customer_name: clean })
+  // Branch label as typed on the form, e.g. 'สำนักงานใหญ่' or 'สาขาที่ 00002'.
+  const branchNo = Number(String(details.branch || '').match(/\d+/)?.[0] || 0)
+  const branchCode = String(branchNo).padStart(5, '0')
+  const entity = found || {
+    [role === 'vendor' ? 'vendor_name' : 'customer_name']: clean,
+    address: String(details.address || '').trim() || null,
+    tax_id: String(details.tax_id || '').trim() || null,
+    postal_code: String(details.postal_code || '').trim() || null,
+    branch_type: branchNo > 0 ? 'branch' : 'head_office',
+    branch_code: branchCode,
+    branch_no: branchCode,
+  }
   const id = await (role === 'vendor' ? ensureLegacyVendorId(entity, client) : ensureLegacyCustomerId(entity, client))
-  return id ? { ...entity, id, [role === 'vendor' ? 'legacyVendorId' : 'legacyCustomerId']: id } : null
+  if (!id) return null
+  // Contacts book reads `contacts` only; a legacy-only row never shows there.
+  const contactId = entity.contactId || await upsertUnifiedContactFromLegacy({ role, record: entity }, client)
+  return { ...entity, id, contactId, [role === 'vendor' ? 'legacyVendorId' : 'legacyCustomerId']: id }
 }
-export const ensureCustomerByName = (name, client = defaultSupabase) => ensureEntityByName(name, 'customer', client)
+/** `details` ({ address, tax_id, postal_code, branch }) is used only when the customer is new. */
+export const ensureCustomerByName = (name, details = {}, client = defaultSupabase) => ensureEntityByName(name, 'customer', client, details || {})
 export const ensureVendorByName = (name, client = defaultSupabase) => ensureEntityByName(name, 'vendor', client)

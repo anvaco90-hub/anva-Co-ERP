@@ -727,9 +727,20 @@ export default function QuotationForm() {
       (c) => (c.customer_name || '').toLowerCase() === customerName.trim().toLowerCase()
     )
     // ชื่อที่พิมพ์เองและยังไม่มีในระบบ -> สร้างเป็นลูกค้าใหม่
-    const resolvedCustomerId = matchedCust
-      ? await ensureLegacyCustomerId(matchedCust).catch(() => null)
-      : (await ensureCustomerByName(customerName).catch(() => null))?.id || null
+    let resolvedCustomerId = null
+    if (matchedCust) {
+      resolvedCustomerId = await ensureLegacyCustomerId(matchedCust).catch(() => null)
+    } else {
+      const created = await ensureCustomerByName(customerName, {
+        address: customerAddress,
+        tax_id: customerTaxId,
+        postal_code: customerPostalCode,
+        branch: customerBranch,
+      }).catch(() => null)
+      // ใบเสนอราคายังบันทึกต่อได้ แม้ลงสมุดรายชื่อไม่สำเร็จ
+      if (!created?.contactId) toast('ไม่สามารถบันทึกลูกค้าใหม่ลงสมุดรายชื่อได้', 'error')
+      resolvedCustomerId = created?.id || null
+    }
 
     const savePricing = calculateDocumentPricing({
       items: validItems,
