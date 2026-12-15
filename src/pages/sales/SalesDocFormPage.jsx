@@ -7,6 +7,8 @@ import SearchableSelect from '../../components/SearchableSelect'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import CustomerSelectField from '../../components/CustomerSelectField'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
+import WhtRateInput from '../../components/WhtRateInput'
+import { parseWhtRate, whtRateToInput } from '../../lib/whtRate'
 import DocItemsEditor from '../../components/sales/DocItemsEditor'
 import CreditNoteModal from '../../components/accounting/CreditNoteModal'
 import { DOC_META } from '../../components/sales/docMeta'
@@ -101,7 +103,7 @@ export default function SalesDocFormPage({ docType }) {
       vatPoint: defaultVatPoint('project'),
       taxType: 'vat_excluded',
       vatRate: 7,
-      whtRate: 0,
+      whtRate: '',
       discountAmount: 0,
       notes: '',
       items: [emptyItem()],
@@ -193,7 +195,7 @@ export default function SalesDocFormPage({ docType }) {
           const items = await fetchDocItems(docType === 'INV' ? 'BL' : 'INV', data)
           if (!alive) return
           setRefItems(items)
-          if (docType === 'INV') set({ whtRate: Number(data.wht_rate) || 0 })
+          if (docType === 'INV') set({ whtRate: whtRateToInput(data.wht_rate) })
         }
       })().catch((e) => alive && setSubmitError(e.message))
     return () => { alive = false }
@@ -210,12 +212,13 @@ export default function SalesDocFormPage({ docType }) {
   }, [docType, candidates, refDoc])
 
   const selectedInstallment = installments.find((r) => r.seq === Number(form.installmentSeq))
+  const whtParsed = parseWhtRate(form.whtRate)
   const unreferencedTotals = computeDocTotals({
     items: form.items,
     taxType: form.taxType,
     vatRate: form.vatRate,
     discountAmount: form.discountAmount,
-    whtRate: form.whtRate,
+    whtRate: whtParsed.rate,
   })
   const grossBeforeItemDiscount = useMemo(
     () =>
@@ -228,7 +231,7 @@ export default function SalesDocFormPage({ docType }) {
     [form.items]
   )
   const perItemDiscountAmount = round2(Math.max(0, grossBeforeItemDiscount - unreferencedTotals.gross))
-  const receiptAmounts = docType === 'INV' && referenced && refDoc ? computeReceiptAmounts({ billing: refDoc, whtRate: form.whtRate }) : null
+  const receiptAmounts = docType === 'INV' && referenced && refDoc ? computeReceiptAmounts({ billing: refDoc, whtRate: whtParsed.rate }) : null
 
   const computeWholeBillDiscountBaht = (mode, type, rawVal, gross) => {
     if (mode !== 'whole_bill') return 0
@@ -282,6 +285,10 @@ export default function SalesDocFormPage({ docType }) {
       check.ok = false
       check.errors = { ...check.errors, receiveAccountCode: NO_PAYMENT_ACCOUNTS_MSG }
     }
+    if (!whtParsed.ok) {
+      check.ok = false
+      check.errors = { ...check.errors, whtRate: whtParsed.error }
+    }
     setErrors(check.errors)
     if (!check.ok) {
       requestAnimationFrame(() => summaryRef.current?.focus())
@@ -310,7 +317,7 @@ export default function SalesDocFormPage({ docType }) {
           issueDate: form.issueDate,
           receivedDate: form.receivedDate,
           receiveAccountCode: form.receiveAccountCode,
-          whtRate: Number(form.whtRate) || 0,
+          whtRate: whtParsed.rate,
           slipKeys: form.slipKeys,
           notes: form.notes || null,
         })
@@ -337,7 +344,7 @@ export default function SalesDocFormPage({ docType }) {
             header,
             items,
             receiveAccountCode: form.receiveAccountCode,
-            whtRate: Number(form.whtRate) || 0,
+            whtRate: whtParsed.rate,
             slipKeys: form.slipKeys,
           })
       }
@@ -615,12 +622,7 @@ export default function SalesDocFormPage({ docType }) {
                     </Field>
                   )}
                   <Field id="wht" title="หักภาษี ณ ที่จ่าย (WHT)">
-                    <select id="wht" value={String(form.whtRate)} onChange={(e) => set({ whtRate: Number(e.target.value) })} className={input}>
-                      <option value="0">ไม่หัก ณ ที่จ่าย</option>
-                      <option value="1">หัก 1%</option>
-                      <option value="3">หัก 3%</option>
-                      <option value="5">หัก 5%</option>
-                    </select>
+                    <WhtRateInput id="wht" value={form.whtRate} onChange={(v) => set({ whtRate: v })} className={input} />
                   </Field>
                 </div>
               )}
@@ -666,7 +668,7 @@ export default function SalesDocFormPage({ docType }) {
                     {unreferencedTotals.wht_amount > 0 && (
                       <>
                         <div className="flex justify-between text-amber-700 dark:text-amber-400 font-semibold border-t border-slate-200 dark:border-slate-700 pt-2">
-                          <span>หักภาษี ณ ที่จ่าย ({form.whtRate}%):</span>
+                          <span>หักภาษี ณ ที่จ่าย ({whtParsed.rate}%):</span>
                           <span className="font-sans tabular-nums font-bold">{baht(unreferencedTotals.wht_amount)} บาท</span>
                         </div>
                         <div className="flex justify-between font-bold text-sm text-emerald-800 dark:text-emerald-300">
@@ -697,7 +699,7 @@ export default function SalesDocFormPage({ docType }) {
                     </div>
                     {receiptAmounts.wht_amount > 0 && (
                       <div className="flex justify-between text-amber-700 dark:text-amber-400 font-semibold border-t border-slate-200 dark:border-slate-700 pt-2">
-                        <span>หัก ณ ที่จ่าย ({form.whtRate}%):</span>
+                        <span>หัก ณ ที่จ่าย ({whtParsed.rate}%):</span>
                         <span className="font-sans tabular-nums font-bold">{baht(receiptAmounts.wht_amount)} บาท</span>
                       </div>
                     )}
