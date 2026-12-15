@@ -6,6 +6,7 @@ import { supabase } from '../../lib/supabase'
 import { isStockIssuePosted } from '../../lib/quotationStockCheck'
 import R2Image from '../R2Image'
 import Modal from '../common/Modal'
+import { printElement } from '../../lib/printElement'
 
 const THAI_MONTHS = [
   'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
@@ -202,7 +203,9 @@ export default function InventoryReportModal({
   const outCount = filteredItems.filter((i) => Number(i.qty_on_hand) <= 0).length
 
   const handlePrint = () => {
-    window.print()
+    printElement('printable-report', 'รายงานสินค้าคงเหลือ', {
+      orientation: paperOrientation,
+    })
   }
 
   const printDateStr = now.toLocaleDateString('th-TH', {
