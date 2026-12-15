@@ -1,7 +1,7 @@
 import { useCompanyProfile } from '../useCompanyProfile'
 import { companyTaxLine, companyAddressLine } from '../../lib/companyProfile'
 import { useEffect, useState } from 'react'
-import { Printer, X } from 'lucide-react'
+import { Check, Printer, RotateCcw, SlidersHorizontal, X } from 'lucide-react'
 import { baht } from '../../lib/projects'
 import { printElement } from '../../lib/printElement'
 import { creditNoteTaxInvoiceRef, printTitle } from '../../lib/salesDocuments'
@@ -11,6 +11,15 @@ import { supabase } from '../../lib/supabase'
 import { docNo, partyOf } from '../sales/docMeta'
 import { fetchDocItems, fetchQuotationSupplementalDetails, isSummaryInstallmentLine } from '../../lib/salesDocumentsApi'
 import Modal from '../common/Modal'
+import { DEFAULT_PRINT_COLUMNS, visibleItemColumns } from '../../lib/salesDocPrintColumns'
+
+const COLUMN_DEFS = {
+  quantity: { label: 'จำนวน', th: 'w-16 p-1.5 text-right', td: 'p-1.5 text-right font-mono', cell: (it) => Number(it.quantity).toLocaleString('th-TH') },
+  unit: { label: 'หน่วย', th: 'w-14 p-1.5 text-left', td: 'p-1.5', cell: (it) => it.unit },
+  unitPrice: { label: 'ราคา/หน่วย', th: 'w-24 p-1.5 text-right', td: 'p-1.5 text-right font-mono', cell: (it) => baht(it.unit_price) },
+  discount: { label: 'ส่วนลด%', th: 'w-14 p-1.5 text-right', td: 'p-1.5 text-right font-mono', cell: (it) => Number(it.discount_percent || 0) || '' },
+  lineTotal: { label: 'จำนวนเงิน', th: 'w-24 p-1.5 text-right', td: 'p-1.5 text-right font-mono', cell: (it) => baht(it.total_amount) },
+}
 
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' }) : '-')
 
@@ -27,6 +36,8 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
   const payAccounts = usePaymentAccounts({ includeInactive: true })
   const [installmentLabel, setInstallmentLabel] = useState('')
   const [items, setItems] = useState([])
+  const [cols, setCols] = useState(DEFAULT_PRINT_COLUMNS)
+  const visibleCols = visibleItemColumns(cols)
   const [qtSupp, setQtSupp] = useState({ quotationItems: [], quotationInstallments: [], project: null, partyRecord: null })
   const q = chain?.quotation
   const bl = docType === 'BL' ? doc : chain?.billings?.find((b) => b.id === doc.billing_id || b.id === doc.invoice_id)
@@ -101,6 +112,47 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
             <button onClick={onClose} title="ปิดหน้าต่าง" className="rounded-lg border border-slate-300 bg-white p-2"><X className="h-5 w-5" /></button>
           </div>
         </div>
+        <div className="no-print border-b border-slate-200 bg-slate-50/80 px-6 py-3">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                <SlidersHorizontal className="h-3.5 w-3.5 text-sky-600" />
+                <span>คอลัมน์ที่ต้องการแสดงในตาราง:</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setCols(DEFAULT_PRINT_COLUMNS)}
+                className="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-slate-800 font-medium cursor-pointer"
+              >
+                <RotateCcw className="h-3 w-3" />
+                <span>รีเซ็ต</span>
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {Object.entries(COLUMN_DEFS).map(([key, def]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setCols((c) => ({ ...c, [key]: !c[key] }))}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
+                    cols[key]
+                      ? 'border-sky-300 bg-sky-50 text-sky-800 font-semibold shadow-2xs'
+                      : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-100'
+                  }`}
+                >
+                  <span
+                    className={`flex h-3.5 w-3.5 items-center justify-center rounded-xs text-[10px] ${
+                      cols[key] ? 'bg-sky-600 text-white' : 'border border-slate-400'
+                    }`}
+                  >
+                    {cols[key] && <Check className="h-3 w-3" />}
+                  </span>
+                  <span>{def.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
         <div className="flex-1 overflow-y-auto bg-slate-200/70 p-4 sm:p-8">
           <div id="printable-report" className="mx-auto max-w-[210mm] bg-white p-10 text-xs leading-relaxed text-black shadow-md">
             <div className="flex items-start justify-between border-b-2 border-black pb-4">
@@ -142,11 +194,7 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
                 <tr className="border-y-2 border-black bg-neutral-100">
                   <th className="w-8 p-1.5 text-center">#</th>
                   <th className="p-1.5 text-left">รายการ</th>
-                  <th className="w-16 p-1.5 text-right">จำนวน</th>
-                  <th className="w-14 p-1.5 text-left">หน่วย</th>
-                  <th className="w-24 p-1.5 text-right">ราคา/หน่วย</th>
-                  <th className="w-14 p-1.5 text-right">ส่วนลด%</th>
-                  <th className="w-24 p-1.5 text-right">จำนวนเงิน</th>
+                  {visibleCols.map((k) => <th key={k} className={COLUMN_DEFS[k].th}>{COLUMN_DEFS[k].label}</th>)}
                 </tr>
               </thead>
               <tbody>
@@ -154,11 +202,7 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
                   <tr key={i} className="border-b border-neutral-300 align-top">
                     <td className="p-1.5 text-center">{i + 1}</td>
                     <td className="p-1.5">{it.item_code ? `[${it.item_code}] ` : ''}{it.item_name}{it.description && <div className="text-[10px] text-neutral-600">{it.description}</div>}</td>
-                    <td className="p-1.5 text-right font-mono">{Number(it.quantity).toLocaleString('th-TH')}</td>
-                    <td className="p-1.5">{it.unit}</td>
-                    <td className="p-1.5 text-right font-mono">{baht(it.unit_price)}</td>
-                    <td className="p-1.5 text-right font-mono">{Number(it.discount_percent || 0) || ''}</td>
-                    <td className="p-1.5 text-right font-mono">{baht(it.total_amount)}</td>
+                    {visibleCols.map((k) => <td key={k} className={COLUMN_DEFS[k].td}>{COLUMN_DEFS[k].cell(it)}</td>)}
                   </tr>
                 ))}
               </tbody>
