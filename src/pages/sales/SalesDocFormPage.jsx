@@ -10,7 +10,8 @@ import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import DocItemsEditor from '../../components/sales/DocItemsEditor'
 import CreditNoteModal from '../../components/accounting/CreditNoteModal'
 import { DOC_META } from '../../components/sales/docMeta'
-import { COMPANY_BANKS, CASH_SOURCES } from '../../lib/companyAccounts'
+import { usePaymentAccounts } from '../../components/usePaymentAccounts'
+import { paymentAccountLabel, NO_PAYMENT_ACCOUNTS_MSG } from '../../lib/paymentAccountOptions'
 import { ACCEPT_ALL, MAX_SIZE, uploadPaymentSlip } from '../../lib/files'
 import { fetchUnifiedCustomers } from '../../lib/contactsSync'
 import { normalizeName } from '../../lib/contactsUtils'
@@ -104,11 +105,19 @@ export default function SalesDocFormPage({ docType }) {
       discountAmount: 0,
       notes: '',
       items: [emptyItem()],
-      receiveAccountCode: COMPANY_BANKS[0]?.code || '',
+      receiveAccountCode: '',
       slipKeys: [],
     }
   })
   const set = (patch) => setForm((f) => ({ ...f, ...patch }))
+
+  const payAccounts = usePaymentAccounts()
+  // receive accounts come from account settings; preselect the first (bank, else cash) once loaded
+  useEffect(() => {
+    if (payAccounts.loading) return
+    const first = (payAccounts.banks[0] || payAccounts.cash[0])?.code || ''
+    setForm((f) => (f.receiveAccountCode ? f : { ...f, receiveAccountCode: first }))
+  }, [payAccounts.loading, payAccounts.banks, payAccounts.cash])
 
   const [candidates, setCandidates] = useState([])
   const [projects, setProjects] = useState([])
@@ -269,6 +278,10 @@ export default function SalesDocFormPage({ docType }) {
   const submit = async () => {
     setSubmitError('')
     const check = validateSalesDocForm(docType, form)
+    if (docType === 'INV' && !payAccounts.loading && !payAccounts.all.length) {
+      check.ok = false
+      check.errors = { ...check.errors, receiveAccountCode: NO_PAYMENT_ACCOUNTS_MSG }
+    }
     setErrors(check.errors)
     if (!check.ok) {
       requestAnimationFrame(() => summaryRef.current?.focus())
@@ -708,14 +721,18 @@ export default function SalesDocFormPage({ docType }) {
               <input id="received" type="date" value={form.receivedDate} onChange={(e) => set({ receivedDate: e.target.value })} className={fieldErrorClass(errors.receivedDate, input)} />
             </Field>
             <Field id="account" title="บัญชีที่รับเงิน *" error={errors.receiveAccountCode}>
-              <select id="account" value={form.receiveAccountCode} onChange={(e) => set({ receiveAccountCode: e.target.value })} className={fieldErrorClass(errors.receiveAccountCode, input)}>
-                <optgroup label="ธนาคาร">
-                  {COMPANY_BANKS.map((a) => <option key={a.code} value={a.code}>{a.name}</option>)}
-                </optgroup>
-                <optgroup label="เงินสด">
-                  {CASH_SOURCES.map((a) => <option key={a.code} value={a.code}>{a.name}</option>)}
-                </optgroup>
-              </select>
+              {!payAccounts.loading && !payAccounts.all.length ? (
+                <p className="text-sm text-rose-600">{NO_PAYMENT_ACCOUNTS_MSG}</p>
+              ) : (
+                <select id="account" value={form.receiveAccountCode} onChange={(e) => set({ receiveAccountCode: e.target.value })} className={fieldErrorClass(errors.receiveAccountCode, input)}>
+                  <optgroup label="ธนาคาร">
+                    {payAccounts.banks.map((a) => <option key={a.code} value={a.code}>{paymentAccountLabel(a)}</option>)}
+                  </optgroup>
+                  <optgroup label="เงินสด">
+                    {payAccounts.cash.map((a) => <option key={a.code} value={a.code}>{paymentAccountLabel(a)}</option>)}
+                  </optgroup>
+                </select>
+              )}
             </Field>
             <Field id="slips" title="สลิปการโอน * (อย่างน้อย 1 ไฟล์)" error={errors.slipKeys}>
               <input

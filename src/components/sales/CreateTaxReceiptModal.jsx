@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import Button from '../common/Button'
-import { COMPANY_BANKS, CASH_SOURCES } from '../../lib/companyAccounts'
+import { usePaymentAccounts } from '../usePaymentAccounts'
+import { paymentAccountLabel, NO_PAYMENT_ACCOUNTS_MSG } from '../../lib/paymentAccountOptions'
 import { ACCEPT_ALL, MAX_SIZE, uploadPaymentSlip } from '../../lib/files'
 import { computeReceiptAmounts, docTitles, effectiveVatPoint } from '../../lib/salesDocuments'
 import { createTaxReceipt } from '../../lib/salesDocumentsApi'
@@ -14,7 +15,11 @@ const inputCls = 'erp-field mt-1.5'
 export default function CreateTaxReceiptModal({ billing, onClose, onCreated }) {
   const [issueDate, setIssueDate] = useState(today())
   const [receivedDate, setReceivedDate] = useState(today())
-  const [account, setAccount] = useState(COMPANY_BANKS[0].code)
+  const [account, setAccount] = useState('')
+  const payAccounts = usePaymentAccounts()
+  useEffect(() => {
+    if (!payAccounts.loading) setAccount((v) => v || (payAccounts.banks[0] || payAccounts.cash[0])?.code || '')
+  }, [payAccounts.loading, payAccounts.banks, payAccounts.cash])
   const [whtRate, setWhtRate] = useState(Number(billing.wht_rate) || 0)
   const [slipKeys, setSlipKeys] = useState([])
   const [uploading, setUploading] = useState(false)
@@ -77,6 +82,7 @@ export default function CreateTaxReceiptModal({ billing, onClose, onCreated }) {
   }
 
   const submit = async () => {
+    if (!account) { setError(payAccounts.all.length ? 'กรุณาเลือกบัญชีที่รับเงิน' : NO_PAYMENT_ACCOUNTS_MSG); return }
     setBusy(true)
     setError('')
     try {
@@ -107,14 +113,18 @@ export default function CreateTaxReceiptModal({ billing, onClose, onCreated }) {
             <input type="date" value={receivedDate} onChange={(e) => setReceivedDate(e.target.value)} className={inputCls} />
           </label>
           <label>บัญชีที่รับเงิน
-            <select value={account} onChange={(e) => setAccount(e.target.value)} className={inputCls}>
-              <optgroup label="ธนาคาร">
-                {COMPANY_BANKS.map((a) => <option key={a.code} value={a.code}>{a.name}</option>)}
-              </optgroup>
-              <optgroup label="เงินสด">
-                {CASH_SOURCES.map((a) => <option key={a.code} value={a.code}>{a.name}</option>)}
-              </optgroup>
-            </select>
+            {!payAccounts.loading && !payAccounts.all.length ? (
+              <p className="mt-1.5 text-rose-600">{NO_PAYMENT_ACCOUNTS_MSG}</p>
+            ) : (
+              <select value={account} onChange={(e) => setAccount(e.target.value)} className={inputCls}>
+                <optgroup label="ธนาคาร">
+                  {payAccounts.banks.map((a) => <option key={a.code} value={a.code}>{paymentAccountLabel(a)}</option>)}
+                </optgroup>
+                <optgroup label="เงินสด">
+                  {payAccounts.cash.map((a) => <option key={a.code} value={a.code}>{paymentAccountLabel(a)}</option>)}
+                </optgroup>
+              </select>
+            )}
           </label>
           <label>หัก ณ ที่จ่าย (%)
             <input type="number" min="0" max="100" step="0.5" value={whtRate} onChange={(e) => setWhtRate(e.target.value)} className={inputCls} />

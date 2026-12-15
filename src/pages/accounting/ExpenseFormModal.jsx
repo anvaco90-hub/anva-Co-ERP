@@ -1,4 +1,6 @@
 import { toast } from '../../lib/toast'
+import { usePaymentAccounts } from '../../components/usePaymentAccounts'
+import { paymentAccountLabel, NO_PAYMENT_ACCOUNTS_MSG } from '../../lib/paymentAccountOptions'
 import { useState, useEffect, useMemo } from 'react'
 import {
   Receipt,
@@ -115,7 +117,11 @@ export default function ExpenseFormModal({
   const [activeBottomTab, setActiveBottomTab] = useState('payment') // 'payment' | 'tax_invoice'
   const [paymentMethod, setPaymentMethod] = useState('โอนเงิน')
   const [paymentSource, setPaymentSource] = useState('company_bank') // 'company_bank' | 'credit_ap' | 'advance_payment'
-  const [companyBankAccount, setCompanyBankAccount] = useState('1110-02')
+  const [companyBankAccount, setCompanyBankAccount] = useState('')
+  const payAccounts = usePaymentAccounts()
+  useEffect(() => {
+    if (!payAccounts.loading) setCompanyBankAccount((v) => v || (payAccounts.banks[0] || payAccounts.cash[0])?.code || '')
+  }, [payAccounts.loading, payAccounts.banks, payAccounts.cash])
   const [companyBankSlipRef, setCompanyBankSlipRef] = useState('')
   const [advancePayerType, setAdvancePayerType] = useState('manager')
   const [advancePayerName, setAdvancePayerName] = useState('')
@@ -241,9 +247,13 @@ export default function ExpenseFormModal({
       if (!sc.ok) newErrors.schedule = sc.errors.join(', ')
     }
 
+    if (paymentSource !== 'advance_payment' && paymentSource !== 'credit_ap' && !companyBankAccount) {
+      newErrors.companyBankAccount = payAccounts.all.length ? 'กรุณาเลือกบัญชีที่ตัดจ่าย' : NO_PAYMENT_ACCOUNTS_MSG
+    }
+
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors)
-      setError(newErrors.vatOverride || newErrors.schedule || 'ไม่สามารถบันทึกได้: กรุณาตรวจสอบช่องที่มีข้อความเตือนสีแดง')
+      setError(newErrors.vatOverride || newErrors.schedule || newErrors.companyBankAccount || 'ไม่สามารถบันทึกได้: กรุณาตรวจสอบช่องที่มีข้อความเตือนสีแดง')
       if (newErrors.vendorTaxInvoiceNo) setActiveBottomTab('tax_invoice')
       return
     }
@@ -950,15 +960,17 @@ export default function ExpenseFormModal({
                       </div>
                       <div>
                         <label className="block text-sm font-semibold text-slate-700 mb-1">ตัดบัญชีบริษัท</label>
-                        <select
-                          value={companyBankAccount}
-                          onChange={(e) => setCompanyBankAccount(e.target.value)}
-                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                        >
-                          <option value="1110-02">1110-02 ธนาคารกสิกรไทย (KBANK)</option>
-                          <option value="1110-03">1110-03 ธนาคารไทยพาณิชย์ (SCB)</option>
-                          <option value="1110-01">1110-01 เงินสดในมือ</option>
-                        </select>
+                        {!payAccounts.loading && !payAccounts.all.length ? (
+                          <div className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-sm text-rose-800">{NO_PAYMENT_ACCOUNTS_MSG}</div>
+                        ) : (
+                          <select
+                            value={companyBankAccount}
+                            onChange={(e) => setCompanyBankAccount(e.target.value)}
+                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                          >
+                            {payAccounts.all.map((a) => <option key={a.code} value={a.code}>{paymentAccountLabel(a)}</option>)}
+                          </select>
+                        )}
                       </div>
                       <div>
                         <label className="block text-sm font-semibold text-slate-700 mb-1">เลขที่อ้างอิงสลิป</label>

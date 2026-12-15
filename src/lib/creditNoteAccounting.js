@@ -216,7 +216,7 @@ export async function createCreditNote(
   {
     invoice,
     taxReceipt = null, // INV (tax_receipts row): CN numbered CNYYYYMMNNNN, refund cash/bank only
-    refundAccountCode = null, // INV path: account credited, from COMPANY_BANKS / CASH_SOURCES
+    refundAccountCode = null, // INV path: account credited, from company_payment_accounts
     creditNoteNo,
     issueDate = new Date().toISOString().slice(0, 10),
     mode = 'goods',

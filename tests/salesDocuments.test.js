@@ -15,7 +15,6 @@ import {
   installmentStatus,
   revenueAccountCode,
 } from '../src/lib/salesDocuments.js'
-import { COMPANY_BANKS, CASH_SOURCES } from '../src/lib/companyAccounts.js'
 
 const pct = (seq, value, label = `งวด ${seq}`) => ({ seq, label, amount_type: 'percent', amount_value: value })
 const baht = (seq, value, label = `งวด ${seq}`) => ({ seq, label, amount_type: 'amount', amount_value: value })
@@ -212,13 +211,6 @@ describe('installmentStatus legacy BL', () => {
     assert.equal(installmentStatus({ seq: 2 }, legacy, []), 'ยังไม่วางบิล')
     assert.equal(installmentStatus({ seq: 1 }, [{ ...legacy[0], status: 'ยกเลิก' }], []), 'ยังไม่วางบิล')
     assert.equal(installmentStatus({ seq: 1 }, legacy, [{ billing_id: 'L', status: 'ออกแล้ว' }]), 'เก็บเงินแล้ว')
-  })
-})
-
-describe('company accounts', () => {
-  it('shared bank and cash codes', () => {
-    assert.deepEqual(COMPANY_BANKS.map((b) => b.code), ['1110-02', '1110-03'])
-    assert.equal(CASH_SOURCES[0].code, '1110-01')
   })
 })
 

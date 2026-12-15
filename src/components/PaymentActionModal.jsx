@@ -17,14 +17,14 @@ import { getRoleCodes, invalidateRoleCodes } from '../lib/accountRoles'
 import { ensureContactIdForEntity } from '../lib/contactsSync'
 import { findVendorBankDetails } from '../lib/vendorBankLookup'
 
-import { COMPANY_BANKS, CASH_SOURCES } from '../lib/companyAccounts'
+import { usePaymentAccounts } from './usePaymentAccounts'
+import { NO_PAYMENT_ACCOUNTS_MSG } from '../lib/paymentAccountOptions'
 import Modal from './common/Modal'
 import OrderedItemsPanel from './payment/OrderedItemsPanel'
 import PaymentStagePanel from './payment/PaymentStagePanel'
 import VendorBankCard from './payment/VendorBankCard'
 import PoAccountingSummary from './payment/PoAccountingSummary'
 import { PaymentChannelPicker, PaymentChannelFields } from './payment/PaymentChannelFields'
-export { COMPANY_BANKS, CASH_SOURCES }
 
 export default function PaymentActionModal({
   isOpen,
@@ -121,7 +121,7 @@ export default function PaymentActionModal({
   }
 
   // ฟิลด์กรณีเงินโอน (Bank Transfer)
-  const [companyBank, setCompanyBank] = useState('1110-02')
+  const [companyBank, setCompanyBank] = useState('')
   const [bankFee, setBankFee] = useState('0')
   const [slipRef, setSlipRef] = useState('')
 
@@ -136,14 +136,24 @@ export default function PaymentActionModal({
 
   // ฟิลด์กรณีเช็ค (Cheque)
   const [chequeNo, setChequeNo] = useState('')
-  const [chequeBank, setChequeBank] = useState('1110-02')
+  const [chequeBank, setChequeBank] = useState('')
   const [chequeDate, setChequeDate] = useState(localToday())
   const [chequePayeeName, setChequePayeeName] = useState(contactName || '')
   const [chequeAttachmentNote, setChequeAttachmentNote] = useState('')
 
   // ฟิลด์กรณีเงินสด (Cash)
-  const [cashSource, setCashSource] = useState('1110-01')
+  const [cashSource, setCashSource] = useState('')
   const [cashVoucherNo, setCashVoucherNo] = useState('')
+
+  // accounts come from account settings; preselect the first one once loaded
+  const payAccounts = usePaymentAccounts()
+  useEffect(() => {
+    if (payAccounts.loading) return
+    const firstBank = payAccounts.banks[0]?.code || ''
+    setCompanyBank((v) => v || firstBank)
+    setChequeBank((v) => v || firstBank)
+    setCashSource((v) => v || payAccounts.cash[0]?.code || '')
+  }, [payAccounts.loading, payAccounts.banks, payAccounts.cash])
 
   const [notes, setNotes] = useState('')
   const [saving, setSaving] = useState(false)
@@ -288,6 +298,11 @@ export default function PaymentActionModal({
     if (!['PO', 'AP'].includes(docType)) return setError(`จ่ายเงินเอกสารประเภท ${docType} จากหน้านี้ไม่ได้`)
     if (isAlreadyFullyPaid) return setError('เอกสารนี้ชำระเงินครบถ้วนแล้ว ไม่สามารถทำรายการชำระซ้ำได้')
     if (numericPay <= 0) return setError('ยอดชำระต้องมากกว่า 0 บาท')
+    const payAccountList = paymentMethod === 'cash' ? payAccounts.cash : payAccounts.banks
+    if (!payAccounts.loading && payAccountList.length === 0) return setError(NO_PAYMENT_ACCOUNTS_MSG)
+    if (!(paymentMethod === 'transfer' ? companyBank : paymentMethod === 'cheque' ? chequeBank : cashSource)) {
+      return setError('กรุณาเลือกบัญชีที่ใช้จ่ายเงิน')
+    }
     if (isOverpaid) {
       return setError(`ยอดเงินที่กรอก (${baht(numericPay)} บาท) เกินกว่ายอดค้างชำระจริง (${baht(outstanding)} บาท) อยู่ ${baht(overpaidAmount)} บาท กรุณากรอกยอดชำระไม่เกิน ${baht(outstanding)} บาท`)
     }
@@ -458,7 +473,7 @@ export default function PaymentActionModal({
               companyBank, setCompanyBank, slipRef, setSlipRef, bankFee, setBankFee,
               chequePayeeName, setChequePayeeName, chequeNo, setChequeNo, chequeBank, setChequeBank,
               chequeDate, setChequeDate, chequeAttachmentNote, setChequeAttachmentNote,
-              cashSource, setCashSource, cashVoucherNo, setCashVoucherNo,
+              cashSource, setCashSource, cashVoucherNo, setCashVoucherNo, payAccounts,
             }}
           />
 

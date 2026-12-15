@@ -8,7 +8,8 @@ import {
   creditNoteRevenueAccountCode,
   computeCreditNoteRefundSplit,
 } from '../../lib/creditNoteAccounting'
-import { COMPANY_BANKS, CASH_SOURCES } from '../../lib/companyAccounts'
+import { usePaymentAccounts } from '../usePaymentAccounts'
+import { paymentAccountLabel, NO_PAYMENT_ACCOUNTS_MSG } from '../../lib/paymentAccountOptions'
 import { getRoleCodes, invalidateRoleCodes } from '../../lib/accountRoles'
 import { fetchDocItems } from '../../lib/salesDocumentsApi'
 import SearchableSelect from '../SearchableSelect'
@@ -78,7 +79,16 @@ export default function CreditNoteModal({
   const [partialType, setPartialType] = useState('percentage') // 'percentage' | 'amount'
   const [partialValue, setPartialValue] = useState(10)
   const [refundMethod, setRefundMethod] = useState(taxReceipt ? 'bank' : 'ar') // 'ar' | 'cash' | 'bank'
-  const [refundAccountCode, setRefundAccountCode] = useState(COMPANY_BANKS[0].code)
+  const [refundAccountCode, setRefundAccountCode] = useState('')
+  const payAccounts = usePaymentAccounts()
+  // accounts come from account settings; preselect the first (bank, else cash) once loaded
+  useEffect(() => {
+    if (payAccounts.loading || !taxReceipt) return
+    const first = payAccounts.banks[0] || payAccounts.cash[0]
+    if (!first) return
+    setRefundAccountCode((v) => v || first.code)
+    setRefundMethod(first.kind === 'cash' ? 'cash' : 'bank')
+  }, [payAccounts.loading, payAccounts.banks, payAccounts.cash, taxReceipt])
   const [revenueCode, setRevenueCode] = useState('4110-01')
   const [reason, setReason] = useState('ลดหนี้ตามข้อตกลง / คืนสินค้า')
   const [submitting, setSubmitting] = useState(false)
@@ -333,6 +343,11 @@ export default function CreditNoteModal({
 
     if (existingCreditNote) {
       setErrorMsg(`ใบแจ้งหนี้นี้เคยออกใบลดหนี้แล้ว (${existingCreditNote.cn_no}) ระบบจำกัดให้ออกได้เพียง 1 ครั้ง เพื่อป้องกันการลดยอดหนี้เกิน`)
+      return
+    }
+
+    if (taxReceipt && (!payAccounts.all.length || !refundAccountCode)) {
+      setErrorMsg(payAccounts.all.length ? 'กรุณาเลือกบัญชีที่คืนเงินลูกค้า' : NO_PAYMENT_ACCOUNTS_MSG)
       return
     }
 
@@ -871,21 +886,25 @@ export default function CreditNoteModal({
                 วิธีการจัดการยอดลดหนี้ (Settlement &amp; Accounting Treatment)
               </label>
               {taxReceipt ? (
+                !payAccounts.loading && !payAccounts.all.length ? (
+                <div className="p-2 rounded-lg border border-rose-300 bg-rose-50 text-sm text-rose-800">{NO_PAYMENT_ACCOUNTS_MSG}</div>
+                ) : (
                 <select
                   value={refundAccountCode}
                   onChange={(e) => {
                     setRefundAccountCode(e.target.value)
-                    setRefundMethod(CASH_SOURCES.some((c) => c.code === e.target.value) ? 'cash' : 'bank')
+                    setRefundMethod(payAccounts.cash.some((c) => c.code === e.target.value) ? 'cash' : 'bank')
                   }}
                   className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg font-medium text-slate-900 dark:text-white bg-white dark:bg-slate-800"
                 >
                   <optgroup label="โอนเงินคืนลูกค้า (ธนาคาร)">
-                    {COMPANY_BANKS.map((b) => <option key={b.code} value={b.code}>{b.code} {b.name}</option>)}
+                    {payAccounts.banks.map((b) => <option key={b.code} value={b.code}>{paymentAccountLabel(b)}</option>)}
                   </optgroup>
                   <optgroup label="จ่ายคืนเงินสด">
-                    {CASH_SOURCES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+                    {payAccounts.cash.map((c) => <option key={c.code} value={c.code}>{paymentAccountLabel(c)}</option>)}
                   </optgroup>
                 </select>
+                )
               ) : (
               <div className="grid grid-cols-3 gap-2">
                 <button

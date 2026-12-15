@@ -5,14 +5,14 @@ import { Printer, X } from 'lucide-react'
 import { baht } from '../../lib/projects'
 import { printElement } from '../../lib/printElement'
 import { creditNoteTaxInvoiceRef, printTitle } from '../../lib/salesDocuments'
-import { COMPANY_BANKS, CASH_SOURCES } from '../../lib/companyAccounts'
+import { usePaymentAccounts } from '../usePaymentAccounts'
+import { accountNameByCode } from '../../lib/paymentAccountOptions'
 import { supabase } from '../../lib/supabase'
 import { docNo, partyOf } from '../sales/docMeta'
 import { fetchDocItems, fetchQuotationSupplementalDetails, isSummaryInstallmentLine } from '../../lib/salesDocumentsApi'
 import Modal from '../common/Modal'
 
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' }) : '-')
-const accountName = (code) => [...COMPANY_BANKS, ...CASH_SOURCES].find((a) => a.code === code)?.name || code || '-'
 
 function Row({ label, value, bold }) {
   return (
@@ -24,6 +24,7 @@ function Row({ label, value, bold }) {
 
 export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
   const company = useCompanyProfile()
+  const payAccounts = usePaymentAccounts({ includeInactive: true })
   const [installmentLabel, setInstallmentLabel] = useState('')
   const [items, setItems] = useState([])
   const [qtSupp, setQtSupp] = useState({ quotationItems: [], quotationInstallments: [], project: null, partyRecord: null })
@@ -188,7 +189,7 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
                 <>
                   <Row label="หัก ณ ที่จ่าย" value={baht(doc.wht_amount)} />
                   <Row label="ยอดรับสุทธิ" value={baht(doc.net_received)} bold />
-                  <div className="text-[11px] text-neutral-600">รับเงิน {fmtDate(doc.received_date)} เข้าบัญชี {accountName(doc.receive_account_code)}</div>
+                  <div className="text-[11px] text-neutral-600">รับเงิน {fmtDate(doc.received_date)} เข้าบัญชี {accountNameByCode(payAccounts.all, doc.receive_account_code)}</div>
                 </>
               )}
               {docType === 'CN' && doc.refund_method && <div className="text-[11px] text-neutral-600">วิธีคืนเงิน: {doc.refund_method}</div>}

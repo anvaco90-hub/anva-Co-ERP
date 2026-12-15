@@ -10,7 +10,7 @@ const files = (dir) =>
   })
 
 // bank account holder names are a property of the bank account, not the company profile
-const ALLOW = ['companyAccounts.js']
+const ALLOW = []
 
 test('company identity comes from company_profile, not from literals in the code', () => {
   const bad = files('src')
