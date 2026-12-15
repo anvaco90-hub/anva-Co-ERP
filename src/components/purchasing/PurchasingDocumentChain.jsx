@@ -4,10 +4,11 @@ import { ExternalLink } from 'lucide-react'
 import DocumentChain from '../common/DocumentChain'
 import { buildDocumentChain } from '../../lib/documentChain'
 import { loadDocumentChain } from '../../lib/documentChainData'
+import { apByPoPath } from '../../lib/apLinks'
 
 export const ApLink = () => (
   <Link
-    to="/accounting/ap"
+    to={apByPoPath()}
     className="text-sky-700 dark:text-sky-400 hover:underline font-bold"
     title="การชำระเงินดำเนินการที่โมดูลบัญชี (รายงานเจ้าหนี้ AP)"
   >
