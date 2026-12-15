@@ -15,6 +15,7 @@ import {
 } from '../../lib/contactsSync'
 import { useAuth } from '../../context/AuthContext'
 import { EMPTY_ITEM, itemsValid } from '../../lib/purchasing'
+import { normalizeTaxIdInput } from '../../lib/taxId'
 import { getItemVendorHistory } from '../../lib/purchasingHistory'
 import { baht } from '../../lib/projects'
 import { calculateTaxBreakdown, inferPoTaxType, inferQuotationTaxType } from '../../lib/tax'
@@ -496,6 +497,9 @@ export default function POForm() {
     if (vendorMode === 'custom') {
       if (!customVendorName.trim()) {
         newErrors.vendorId = 'ช่องนี้ยังไม่กรอก ช่องว่างนะ (กรุณากรอกชื่อร้านค้า/ผู้ขาย)'
+      }
+      if (customVendorTaxId && customVendorTaxId.length !== 13) {
+        newErrors.customVendorTaxId = 'เลขประจำตัวผู้เสียภาษีต้องมี 13 หลัก'
       }
     } else {
       if (!vendorId) {
@@ -1068,7 +1072,7 @@ export default function POForm() {
               </div>
 
               {vendorMode === 'custom' && (
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 pt-2 border-t border-slate-200/70 dark:border-slate-700 text-sm">
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 pt-2 border-t border-slate-200/70 dark:border-slate-700 text-sm">
                   <input
                     type="text"
                     className="input text-sm"
@@ -1078,18 +1082,26 @@ export default function POForm() {
                   />
                   <input
                     type="text"
-                    className="input text-sm font-mono"
-                    placeholder="เลขภาษี 13 หลัก (ถ้ามี)"
-                    value={customVendorTaxId}
-                    onChange={(e) => setCustomVendorTaxId(e.target.value)}
-                  />
-                  <input
-                    type="text"
                     className="input text-sm"
                     placeholder="ที่อยู่/สาขา (ถ้ามี)"
                     value={customVendorAddress}
                     onChange={(e) => setCustomVendorAddress(e.target.value)}
                   />
+                  <div className="sm:col-span-2">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={13}
+                      className={fieldErrorClass(errors.customVendorTaxId, 'input text-sm font-mono w-full')}
+                      placeholder="เลขภาษี 13 หลัก (ถ้ามี)"
+                      value={customVendorTaxId}
+                      onChange={(e) => {
+                        setCustomVendorTaxId(normalizeTaxIdInput(e.target.value))
+                        if (errors.customVendorTaxId) setErrors((prev) => ({ ...prev, customVendorTaxId: '' }))
+                      }}
+                    />
+                    <FieldError error={errors.customVendorTaxId} />
+                  </div>
                 </div>
               )}
 
