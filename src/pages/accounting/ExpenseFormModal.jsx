@@ -30,6 +30,8 @@ import { REMINDER_CHANNELS, validatePaymentSchedule } from '../../lib/paymentRem
 import { fetchPaymentAccounts } from '../../lib/accountRoles'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import SearchableSelect from '../../components/SearchableSelect'
+import WhtRateInput from '../../components/WhtRateInput'
+import { parseWhtRate } from '../../lib/whtRate'
 import CurrencyInput from '../../components/CurrencyInput'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import { loadInternalCategories, syncInternalCategoriesFromDb, addInternalCategoryDb } from '../../lib/internalExpenseCategories'
@@ -42,13 +44,6 @@ import {
   pickExpenseAccounts,
   resolveExpenseAccount,
 } from '../../lib/expenseFormUtils'
-
-export const WHT_RATES = [
-  { rate: 1, label: '1% - ค่าขนส่ง / ค่าเบี้ยประกันวินาศภัย' },
-  { rate: 2, label: '2% - ค่าโฆษณา' },
-  { rate: 3, label: '3% - ค่าจ้างทำของ / ค่าบริการ / ผู้รับเหมา' },
-  { rate: 5, label: '5% - ค่าเช่าทรัพย์สิน / ยานพาหนะ' },
-]
 
 const createEmptyItem = (defaultAccount = '5110-01') => ({
   id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -143,7 +138,7 @@ export default function ExpenseFormModal({
   const [vendorTaxInvoiceNo, setVendorTaxInvoiceNo] = useState('')
   const [taxInvoiceDate, setTaxInvoiceDate] = useState(today)
   const [whtEnabled, setWhtEnabled] = useState(false)
-  const [whtRate, setWhtRate] = useState(3)
+  const [whtRate, setWhtRate] = useState('3') // free input string
   const [isAsset, setIsAsset] = useState(false)
   const [notes, setNotes] = useState('')
   const [internalNotes, setInternalNotes] = useState('')
@@ -157,6 +152,8 @@ export default function ExpenseFormModal({
   const whtFormCode = whtEnabled ? detectWhtFormType(effectiveVendorName, selectedVendor?.entity_type) : null
   const whtFormLabel = whtFormCode === 'ภ.ง.ด.53' ? 'ภ.ง.ด.53 (นิติบุคคล)' : whtFormCode === 'ภ.ง.ด.3' ? 'ภ.ง.ด.3 (บุคคลธรรมดา)' : null
 
+  const whtParsed = parseWhtRate(whtRate)
+
   const totals = useMemo(
     () =>
       computeExpenseTotals({
@@ -166,9 +163,9 @@ export default function ExpenseFormModal({
         vatRate: 7,
         vatOverride: vatOverride !== '' ? vatOverride : null,
         whtEnabled,
-        whtRate,
+        whtRate: whtParsed.rate,
       }),
-    [items, priceType, vatEnabled, vatOverride, whtEnabled, whtRate]
+    [items, priceType, vatEnabled, vatOverride, whtEnabled, whtParsed.rate]
   )
 
   // Item table helpers
@@ -250,6 +247,8 @@ export default function ExpenseFormModal({
     if (paymentSource !== 'advance_payment' && paymentSource !== 'credit_ap' && !companyBankAccount) {
       newErrors.companyBankAccount = payAccounts.all.length ? 'กรุณาเลือกบัญชีที่ตัดจ่าย' : NO_PAYMENT_ACCOUNTS_MSG
     }
+
+    if (whtEnabled && !whtParsed.ok) newErrors.whtRate = whtParsed.error
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors)
@@ -831,15 +830,11 @@ export default function ExpenseFormModal({
 
                 {whtEnabled && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <select
+                    <WhtRateInput
                       value={whtRate}
-                      onChange={(e) => setWhtRate(Number(e.target.value))}
-                      className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                    >
-                      {WHT_RATES.map((w) => (
-                        <option key={w.rate} value={w.rate}>{w.label}</option>
-                      ))}
-                    </select>
+                      onChange={setWhtRate}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 pr-8 text-sm"
+                    />
                     <div className="rounded-lg bg-purple-50 border border-purple-200 px-3 py-2 text-sm flex items-center justify-between">
                       <span className="text-purple-700">ภาษีหัก (จากฐานก่อน VAT):</span>
                       <span className="font-bold tabular-nums text-purple-900">{baht(totals.whtAmount)} {currency}</span>

@@ -4,6 +4,8 @@ import { ArrowLeft, DollarSign, Paperclip, Save, X } from 'lucide-react'
 import SearchableSelect from '../../components/SearchableSelect'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import CurrencyInput from '../../components/CurrencyInput'
+import WhtRateInput from '../../components/WhtRateInput'
+import { parseWhtRate, whtRateToInput } from '../../lib/whtRate'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import DocItemsEditor from '../../components/sales/DocItemsEditor'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
@@ -104,7 +106,7 @@ export default function ExpenseFormPage() {
     taxType: 'vat_excluded',
     vatOverride: '', // hand-adjusted VAT; '' = computed
     discountAmount: 0,
-    whtRate: 0,
+    whtRate: '',
     whtForm: '',
     vendorTaxInvoiceNo: '',
     taxInvoiceDate: '',
@@ -181,7 +183,7 @@ export default function ExpenseFormPage() {
           taxType: e.tax_type || 'vat_excluded',
           vatOverride: typedVat,
           discountAmount: Number(e.discount_amount) || 0,
-          whtRate: Number(e.wht_rate) || 0,
+          whtRate: whtRateToInput(e.wht_rate),
           whtForm: e.wht_form || '',
           vendorTaxInvoiceNo: e.vendor_tax_invoice_no || '',
           taxInvoiceDate: e.tax_invoice_date || '',
@@ -221,7 +223,7 @@ export default function ExpenseFormPage() {
           referenceNo: header.reference_no || '',
           taxType: header.tax_type,
           vendorTaxInvoiceNo: p.vendor_tax_invoice_no || '',
-          whtRate,
+          whtRate: whtRateToInput(whtRate),
           whtForm: whtRate > 0 ? detectWhtFormType({ vendorName: p.vendors?.vendor_name }).taxType : '',
           items,
         }))
@@ -269,9 +271,10 @@ export default function ExpenseFormPage() {
   const hasVat = form.taxType !== 'vat_exempt'
   // PO mode follows the PO's rate (vat_exempt is zeroed by taxType); otherwise 7%
   const vatRate = po && Number(po.vat_rate) > 0 ? Number(po.vat_rate) : 7
-  const autoTotals = computeDocTotals({ items: form.items, taxType: form.taxType, vatRate, discountAmount: form.discountAmount, whtRate: form.whtRate })
+  const whtParsed = parseWhtRate(form.whtRate)
+  const autoTotals = computeDocTotals({ items: form.items, taxType: form.taxType, vatRate, discountAmount: form.discountAmount, whtRate: whtParsed.rate })
   const vatTyped = !locked && hasVat && form.vatOverride !== ''
-  const totals = vatTyped ? applyDocVatOverride(autoTotals, form.vatOverride, form.taxType, form.whtRate) : autoTotals
+  const totals = vatTyped ? applyDocVatOverride(autoTotals, form.vatOverride, form.taxType, whtParsed.rate) : autoTotals
   // same rule as create_expense: coalesce(nullif(grand_total, 0), total_amount)
   const poTotal = po ? round2(Number(po.grand_total) || Number(po.total_amount) || 0) : null
   const poMismatch = poTotal != null && Math.abs(totals.total_amount - poTotal) > 0.01
@@ -283,12 +286,12 @@ export default function ExpenseFormPage() {
       vendorNew: opt?.isCustom ? v : '',
       vendorId: null,
       contactId: null,
-      whtForm: form.whtRate > 0 && entry ? detectWhtFormType({ vendorName: entry.vendor_name }).taxType : form.whtForm,
+      whtForm: whtParsed.rate > 0 && entry ? detectWhtFormType({ vendorName: entry.vendor_name }).taxType : form.whtForm,
     })
   }
-  const setWhtRate = (rate) => {
-    const r = Number(rate)
-    set({ whtRate: r, whtForm: r > 0 ? form.whtForm || detectWhtFormType({ vendorName }).taxType : '' })
+  const setWhtRate = (raw) => {
+    const r = parseWhtRate(raw).rate
+    set({ whtRate: raw, whtForm: r > 0 ? form.whtForm || detectWhtFormType({ vendorName }).taxType : '' })
   }
   const setItemAccount = (i, code) => set({ items: form.items.map((it, j) => (j === i ? { ...it, account_code: code } : it)) })
 
@@ -323,7 +326,8 @@ export default function ExpenseFormPage() {
       const d = Number(it.discount_percent || 0)
       if (!(d >= 0 && d <= 100)) e[`items.${i}.discount_percent`] = 'ส่วนลดต้องอยู่ระหว่าง 0-100%'
     })
-    if (Number(form.whtRate) > 0 && !form.whtForm) e.whtForm = 'กรุณาเลือกแบบ ภ.ง.ด. ของหัก ณ ที่จ่าย'
+    if (!whtParsed.ok) e.whtRate = whtParsed.error
+    if (whtParsed.rate > 0 && !form.whtForm) e.whtForm = 'กรุณาเลือกแบบ ภ.ง.ด. ของหัก ณ ที่จ่าย'
     if (!(totals.total_amount > 0)) e.total = 'ยอดค่าใช้จ่ายต้องมากกว่า 0'
     if (vatTyped && Math.abs(totals.vat_amount - autoTotals.vat_amount) > 1) e.vatOverride = `ยอด VAT ที่ปรับต้องต่างจาก ${baht(autoTotals.vat_amount)} ไม่เกิน 1 บาท`
     return e
@@ -360,8 +364,8 @@ export default function ExpenseFormPage() {
         vat_rate: vatRate,
         vat_override: vatTyped ? totals.vat_amount : null,
         discount_amount: Number(form.discountAmount) || 0,
-        wht_rate: Number(form.whtRate) || 0,
-        wht_form: Number(form.whtRate) > 0 ? form.whtForm : null,
+        wht_rate: whtParsed.rate,
+        wht_form: whtParsed.rate > 0 ? form.whtForm : null,
         vendor_tax_invoice_no: hasVat ? form.vendorTaxInvoiceNo.trim() || null : null,
         tax_invoice_date: hasVat ? form.taxInvoiceDate || null : null,
         expense_category: form.expenseCategory,
@@ -520,15 +524,9 @@ export default function ExpenseFormPage() {
               </Field>
               <div />
               <Field id="wht" title="หัก ณ ที่จ่าย (WHT)">
-                <select id="wht" value={String(form.whtRate)} onChange={(e) => setWhtRate(e.target.value)} className={input}>
-                  <option value="0">ไม่หัก ณ ที่จ่าย</option>
-                  <option value="1">หัก 1%</option>
-                  <option value="2">หัก 2%</option>
-                  <option value="3">หัก 3%</option>
-                  <option value="5">หัก 5%</option>
-                </select>
+                <WhtRateInput id="wht" value={form.whtRate} onChange={setWhtRate} className={`${input} pr-8`} />
               </Field>
-              {Number(form.whtRate) > 0 && (
+              {whtParsed.rate > 0 && (
                 <Field id="whtform" title="แบบ ภ.ง.ด. *" error={errors.whtForm}>
                   <select id="whtform" value={form.whtForm} onChange={(e) => set({ whtForm: e.target.value })} className={fieldErrorClass(errors.whtForm, input)}>
                     <option value="">เลือกแบบ</option>
@@ -575,7 +573,7 @@ export default function ExpenseFormPage() {
               {poTotal != null && <Row k="ยอด PO" v={poTotal} />}
               {totals.wht_amount > 0 && (
                 <>
-                  <Row k={`หัก ณ ที่จ่าย ${form.whtRate}%`} v={-totals.wht_amount} />
+                  <Row k={`หัก ณ ที่จ่าย ${whtParsed.rate}%`} v={-totals.wht_amount} />
                   <div className="flex justify-between font-bold text-emerald-800 dark:text-emerald-300">
                     <span>ยอดชำระสุทธิ</span>
                     <span className="tabular-nums">{baht(totals.net)}</span>

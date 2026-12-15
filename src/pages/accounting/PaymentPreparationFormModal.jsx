@@ -8,6 +8,8 @@ import { fetchPaymentAccounts } from '../../lib/accountRoles'
 import { payPaymentPreparation, fetchChartAccounts } from '../../lib/expensesApi'
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
+import WhtRateInput from '../../components/WhtRateInput'
+import { parseWhtRate } from '../../lib/whtRate'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import {
   generatePayDocNo,
@@ -51,8 +53,6 @@ const DEBT_ACCOUNT_OPTIONS = [
   { code: '2210-01', name: '2210-01 เงินกู้ยืมระยะสั้น / ชำระคืนหนี้เงินกู้' },
   { code: '3110-01', name: '3110-01 จ่ายคืนเงินทุน / เงินปันผล' },
 ]
-
-const WHT_RATE_OPTIONS = [1, 2, 3, 5, 10, 15]
 
 const createEmptyRow = () => ({
   id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -123,7 +123,7 @@ export default function PaymentPreparationFormModal({
 
   // Totals & WHT
   const [enableWht, setEnableWht] = useState(false)
-  const [whtRate, setWhtRate] = useState(3)
+  const [whtRate, setWhtRate] = useState('3') // free input string
 
   // Attachments (0/10 files)
   const [attachments, setAttachments] = useState([])
@@ -175,7 +175,7 @@ export default function PaymentPreparationFormModal({
     setBankAccountNo('')
     setBankAccountName('')
     setEnableWht(false)
-    setWhtRate(3)
+    setWhtRate('3')
     setAttachments([])
     setRecordPaymentNow(false)
     setPaymentKind('bank')
@@ -198,14 +198,15 @@ export default function PaymentPreparationFormModal({
     return () => document.removeEventListener('keydown', onKey)
   }, [showSaveMenu, showMoreMenu])
 
+  const whtParsed = parseWhtRate(whtRate)
   const summary = useMemo(
     () =>
       computePayFormSummary({
         items,
         enableWht,
-        whtRate,
+        whtRate: whtParsed.rate,
       }),
-    [items, enableWht, whtRate]
+    [items, enableWht, whtParsed.rate]
   )
 
   const vendorOptions = useMemo(
@@ -328,7 +329,7 @@ export default function PaymentPreparationFormModal({
         bank_name: bankName,
         bank_account_no: bankAccountNo.trim() || null,
         unit: r.unit?.trim() || null,
-        ...buildPayLine(r, { enableWht, whtRate }),
+        ...buildPayLine(r, { enableWht, whtRate: whtParsed.rate }),
       }
     })
   }
@@ -384,6 +385,10 @@ export default function PaymentPreparationFormModal({
 
   const handleSave = async (mode = 'close') => {
     setFormError('')
+    if (enableWht && !whtParsed.ok) {
+      setFormError(whtParsed.error)
+      return
+    }
     const linePayloads = buildActiveItemPayloads()
     if (linePayloads.length === 0 || totals.netAmount <= 0) {
       setFormError('กรุณากรอกรายละเอียดและจำนวนเงินอย่างน้อย 1 รายการ (มากกว่า 0)')
@@ -1122,17 +1127,13 @@ export default function PaymentPreparationFormModal({
                   {(enableWht || totals.totalWht > 0) && (
                     <div className="flex items-center gap-2">
                       {enableWht && (
-                        <select
-                          value={whtRate}
-                          onChange={(e) => setWhtRate(Number(e.target.value))}
-                          className="rounded border border-slate-300 px-2 py-1 text-sm font-semibold bg-white"
-                        >
-                          {WHT_RATE_OPTIONS.map((r) => (
-                            <option key={r} value={r}>
-                              {r}%
-                            </option>
-                          ))}
-                        </select>
+                        <div className="w-28">
+                          <WhtRateInput
+                            value={whtRate}
+                            onChange={setWhtRate}
+                            className="w-full rounded border border-slate-300 px-2 py-1 pr-8 text-sm font-semibold bg-white"
+                          />
+                        </div>
                       )}
                       <span className="font-mono font-bold text-rose-600 tabular-nums">
                         -{baht(totals.totalWht)}

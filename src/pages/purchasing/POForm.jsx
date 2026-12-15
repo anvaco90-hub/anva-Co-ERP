@@ -31,6 +31,8 @@ import ItemsEditor from './ItemsEditor'
 import ItemProjectUsageModal from '../../components/ItemProjectUsageModal'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import SearchableSelect from '../../components/SearchableSelect'
+import WhtRateInput from '../../components/WhtRateInput'
+import { parseWhtRate, whtRateToInput } from '../../lib/whtRate'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 
 export const PAYMENT_TYPES = [
@@ -41,14 +43,6 @@ export const PAYMENT_TYPES = [
   { value: 'cbd', label: 'ชำระเงินล่วงหน้า 100% ก่อนส่งของ (Cash Before Delivery)' },
   { value: 'pdc', label: 'เช็คลงวันที่ล่วงหน้า (Post-Dated Cheque)' },
   { value: 'other', label: 'เงื่อนไขอื่น ๆ (ตามตกลง)' },
-]
-
-export const WHT_RATES = [
-  { value: '0', label: 'ไม่มีหัก ณ ที่จ่าย', description: 'ไม่มีภาษีหัก' },
-  { value: '1', label: 'หัก 1%', description: 'ค่าขนส่ง' },
-  { value: '2', label: 'หัก 2%', description: 'ค่าโฆษณา' },
-  { value: '3', label: 'หัก 3%', description: 'ค่าจ้างบริการ' },
-  { value: '5', label: 'หัก 5%', description: 'ค่าเช่า' },
 ]
 
 export default function POForm() {
@@ -104,7 +98,7 @@ export default function POForm() {
   const [quotationNotice, setQuotationNotice] = useState('')
   const [poPriceMode, setPoPriceMode] = useState('cost_baseline') // 'cost_baseline' | 'selling_ref'
   const [taxType, setTaxType] = useState('vat_excluded') // 'vat_excluded' (ราคาแยกภาษี +7% มาตรฐานจัดซื้อ) | 'vat_included' | 'vat_exempt'
-  const [whtRate, setWhtRate] = useState('0') // '0' | '1' | '2' | '3' | '5'
+  const [whtRate, setWhtRate] = useState('') // free input string, parseWhtRate() turns it into a number
   const [vendorTaxInvoiceNo, setVendorTaxInvoiceNo] = useState('')
   const [taxInvoiceDate, setTaxInvoiceDate] = useState('')
   const [expectedDeliveryDate, setExpectedDeliveryDate] = useState('')
@@ -159,7 +153,7 @@ export default function POForm() {
           if (dupRes.data.pr_id) setSelectedPrId(dupRes.data.pr_id)
           setPaymentType(dupRes.data.payment_type || 'credit_30')
           setTaxType(dupRes.data.tax_type || 'vat_included')
-          setWhtRate(String(dupRes.data.wht_rate || '0'))
+          setWhtRate(whtRateToInput(dupRes.data.wht_rate))
           setDeliveryAddress(dupRes.data.delivery_address || '')
           setNotes(dupRes.data.notes ? `[สำเนาจาก ${dupRes.data.po_no}] ${dupRes.data.notes}` : `[สำเนาจาก ${dupRes.data.po_no}]`)
         }
@@ -208,7 +202,7 @@ export default function POForm() {
           setSalesQuotationNo(qt.quotation_no || '')
           setTaxType(inferQuotationTaxType(qt))
           if (qt.wht_rate !== undefined && qt.wht_rate !== null) {
-            setWhtRate(String(qt.wht_rate))
+            setWhtRate(whtRateToInput(qt.wht_rate))
           }
         }
 
@@ -286,7 +280,7 @@ export default function POForm() {
       setQuotationDate(a.data.quotation_date || '')
       setQuotationUrl(a.data.quotation_url || '')
       setTaxType(inferPoTaxType(a.data))
-      setWhtRate(String(a.data.wht_rate || '0'))
+      setWhtRate(whtRateToInput(a.data.wht_rate))
       setVendorTaxInvoiceNo(a.data.vendor_tax_invoice_no || '')
       setTaxInvoiceDate(a.data.tax_invoice_date || '')
       setExpectedDeliveryDate(a.data.expected_delivery_date || '')
@@ -435,6 +429,7 @@ export default function POForm() {
   // คำนวณภาษีและยอดสุทธิ
   const rawSubtotal = items.reduce((s, i) => s + (Number(i.quantity) || 0) * (Number(i.price) || 0), 0)
   const subtotal = rawSubtotal
+  const whtParsed = parseWhtRate(whtRate)
   const {
     amountBeforeVat,
     vatAmount,
@@ -444,7 +439,7 @@ export default function POForm() {
   } = calculateTaxBreakdown({
     rawTotal: rawSubtotal,
     taxType,
-    whtRate,
+    whtRate: whtParsed.rate,
     vatRate: 7,
   })
   const grandTotal = totalWithVat
@@ -516,6 +511,8 @@ export default function POForm() {
       setShowItemErrors(true)
       newErrors.items = 'รายการวัสดุมีช่องที่ยังไม่กรอก ช่องว่างนะ (กรุณากรอกชื่อ จำนวน และราคาต่อหน่วยให้ครบถ้วน)'
     }
+
+    if (!whtParsed.ok) newErrors.whtRate = whtParsed.error
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors)
@@ -624,7 +621,7 @@ export default function POForm() {
         tax_type: taxType,
         vat_rate: taxType === 'vat_exempt' ? 0 : 7,
         vat_amount: vatAmount,
-        wht_rate: Number(whtRate),
+        wht_rate: whtParsed.rate,
         wht_amount: whtAmount,
         net_amount: netAmount,
         vendor_tax_invoice_no: vendorTaxInvoiceNo || null,
@@ -1574,7 +1571,7 @@ export default function POForm() {
                 <h4 className="font-bold text-sm text-slate-900 dark:text-white">
                   คำนวณภาษี &amp; ยอดสุทธิใบสั่งซื้อ
                 </h4>
-                {Number(whtRate) > 0 && (
+                {whtParsed.rate > 0 && (
                   <span className="text-xs font-bold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/50 px-2 py-0.5 rounded border border-purple-200 dark:border-purple-800">
                     {whtFormType}
                   </span>
@@ -1602,16 +1599,12 @@ export default function POForm() {
                   <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     หักภาษี ณ ที่จ่าย (WHT)
                   </label>
-                  <select
-                    className="input text-sm bg-white dark:bg-slate-900"
+                  <WhtRateInput
                     value={whtRate}
-                    onChange={(e) => setWhtRate(e.target.value)}
+                    onChange={setWhtRate}
                     disabled={hasReceived}
-                  >
-                    {WHT_RATES.map((wr) => (
-                      <option key={wr.value} value={wr.value}>{wr.label}</option>
-                    ))}
-                  </select>
+                    className="input text-sm bg-white dark:bg-slate-900 pr-8"
+                  />
                 </div>
               </div>
 
@@ -1628,9 +1621,9 @@ export default function POForm() {
                   <span>ยอดรวมภาษีมูลค่าเพิ่ม:</span>
                   <span className="font-mono">{baht(totalWithVat)} บาท</span>
                 </div>
-                {Number(whtRate) > 0 && (
+                {whtParsed.rate > 0 && (
                   <div className="flex justify-between text-purple-700 dark:text-purple-300 font-medium">
-                    <span>หัก ณ ที่จ่าย ({whtRate}% - {whtFormType.split(' ')[0]}):</span>
+                    <span>หัก ณ ที่จ่าย ({whtParsed.rate}% - {whtFormType.split(' ')[0]}):</span>
                     <span className="font-mono">{baht(whtAmount)} บาท</span>
                   </div>
                 )}

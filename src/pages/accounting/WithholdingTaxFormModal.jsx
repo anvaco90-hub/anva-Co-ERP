@@ -7,6 +7,8 @@ import { supabase } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
+import WhtRateInput from '../../components/WhtRateInput'
+import { parseWhtRate, whtRateToInput } from '../../lib/whtRate'
 import {
   WHT_INCOME_TYPES,
   applyIncomeSpec,
@@ -39,8 +41,6 @@ import {
 import Modal from '../../components/common/Modal'
 
 const FORM_OPTIONS = [{ id: '', label: '-- กรุณาเลือก --' }, ...WHT_FORMS]
-
-const WHT_RATE_OPTIONS = [1, 2, 3, 5, 10, 15]
 
 const createEmptyLine = () => ({
   id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -204,6 +204,7 @@ export default function WithholdingTaxFormModal({
             income_base: value,
             income_spec: '',
             wht_rate: matched?.defaultRate ?? row.wht_rate,
+            wht_rate_input: undefined, // back to showing the default rate of the new income type
           }
         }
         if (field === 'income_spec') {
@@ -213,6 +214,10 @@ export default function WithholdingTaxFormModal({
       })
     )
   }
+
+  // rate is typed as text (wht_rate_input); wht_rate stays the number the summary and rows use
+  const handleLineRateChange = (lineId, raw) =>
+    setItems((prev) => prev.map((row) => (row.id === lineId ? { ...row, wht_rate_input: raw, wht_rate: parseWhtRate(raw).rate } : row)))
 
   const handleAddLine = () => {
     setItems((prev) => [...prev, createEmptyLine()])
@@ -282,6 +287,11 @@ export default function WithholdingTaxFormModal({
 
   const handleSave = async (mode = 'close') => {
     setFormError('')
+    const badRate = items.map((row) => parseWhtRate(row.wht_rate_input ?? whtRateToInput(row.wht_rate))).find((p) => !p.ok)
+    if (badRate) {
+      setFormError(badRate.error)
+      return
+    }
     const cleanName = vendorName.trim()
     const cleanTaxId = vendorTaxId.replace(/\D/g, '')
 
@@ -772,17 +782,11 @@ export default function WithholdingTaxFormModal({
                         )}
                       </td>
                       <td className="py-2 px-3">
-                        <select
-                          value={row.wht_rate}
-                          onChange={(e) => handleLineChange(row.id, 'wht_rate', Number(e.target.value))}
-                          className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm text-center font-semibold bg-white focus:border-[#00AEEF] outline-none"
-                        >
-                          {[...new Set([...WHT_RATE_OPTIONS, Number(row.wht_rate)])].sort((a, b) => a - b).map((rate) => (
-                            <option key={rate} value={rate}>
-                              {rate}%
-                            </option>
-                          ))}
-                        </select>
+                        <WhtRateInput
+                          value={row.wht_rate_input ?? whtRateToInput(row.wht_rate)}
+                          onChange={(raw) => handleLineRateChange(row.id, raw)}
+                          className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 pr-8 text-sm text-center font-semibold bg-white focus:border-[#00AEEF] outline-none"
+                        />
                       </td>
                       <td className="py-2 px-3">
                         <CurrencyInput
