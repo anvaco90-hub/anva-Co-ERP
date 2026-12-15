@@ -8,6 +8,7 @@ import { useAuth } from '../../context/AuthContext'
 import { can } from '../../lib/permissions'
 import { X, Check, Upload, FileText, FileCheck2, PackageCheck } from 'lucide-react'
 import Modal from '../common/Modal'
+import { localToday } from '../../lib/dates'
 
 export default function CustomerPoModal({
   quotation,
@@ -28,7 +29,7 @@ export default function CustomerPoModal({
   const [approvalMode, setApprovalMode] = useState(initialMode)
   const [customPoNo, setCustomPoNo] = useState(initialMode === 'customer_po' ? existingRef : '')
   const [customerPoDate, setCustomerPoDate] = useState(
-    quotation.customer_po_date || new Date().toISOString().split('T')[0]
+    quotation.customer_po_date || localToday()
   )
   const [customerSignerName, setCustomerSignerName] = useState(quotation.customer_signer_name || '')
   const [customerPoFileUrl, setCustomerPoFileUrl] = useState(quotation.customer_po_file_url || '')

@@ -3516,6 +3516,28 @@ $$;
 ALTER FUNCTION "public"."pay_po_ap"("p_doc_type" "text", "p_doc_id" "uuid", "p_amount" numeric, "p_pay_date" "date", "p_expected_paid" numeric, "p_payload" "jsonb") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."payroll_tax_rows"("p_year" integer) RETURNS TABLE("emp_id" "uuid", "emp_name" "text", "id_card_no" "text", "address" "text", "pay_date" "date", "gross_pay" numeric, "wht_amount" numeric)
+    LANGUAGE "plpgsql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+begin
+  if not coalesce(public.can_write('accounting') or public.can_write('hr'), false) then
+    raise exception 'ไม่มีสิทธิ์ดูข้อมูลภาษีเงินเดือน' using errcode = '42501';
+  end if;
+  return query
+    select p.emp_id, coalesce(e.full_name, p.emp_name)::text, e.id_card_no::text, e.address::text,
+           p.pay_date, p.gross_pay, p.wht_amount
+    from public.payroll_entries p
+    left join public.employees e on e.id = p.emp_id
+    where p.status = 'paid'
+      and p.pay_date >= make_date(p_year, 1, 1) and p.pay_date < make_date(p_year + 1, 1, 1)
+    order by p.pay_date;
+end $$;
+
+
+ALTER FUNCTION "public"."payroll_tax_rows"("p_year" integer) OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."po_block_cancel_if_tax_filed"() RETURNS "trigger"
     LANGUAGE "plpgsql"
     SET "search_path" TO 'public'
@@ -4771,6 +4793,71 @@ $$;
 ALTER FUNCTION "public"."tax_records_wht_filed_stamp"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."tax_records_wht_payee_fill"() RETURNS "trigger"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO 'public'
+    AS $_$
+declare
+  v_name text;
+  v_tax text;
+  v_branch text;
+  v_addr text;
+  v_post text;
+  v_row_tax text;
+begin
+  if new.tax_type not like 'WHT%' then
+    return new;
+  end if;
+  -- on update, act only when the row is being marked filed
+  if tg_op = 'UPDATE' and not (new.status = 'ยื่นภาษีแล้ว' and old.status is distinct from new.status) then
+    return new;
+  end if;
+
+  select c.company_name, c.tax_id, c.branch_code, c.address, c.postal_code into v_name, v_tax, v_branch, v_addr, v_post
+    from contacts c where c.id = new.contact_id;
+  if not found then
+    select v.vendor_name, v.tax_id, null, v.address into v_name, v_tax, v_branch, v_addr
+      from vendors v where v.id = new.contact_id;
+  end if;
+  -- labor and retention rows only carry a name: use it only when exactly one contact has it
+  -- shortcut: name matching; add a contact picker to those forms if names collide
+  if v_name is null and new.contact_id is null and nullif(btrim(new.party_name), '') is not null
+     and (select count(*) from contacts c where btrim(c.company_name) = btrim(new.party_name)) = 1 then
+    select c.id, c.company_name, c.tax_id, c.branch_code, c.address, c.postal_code into new.contact_id, v_name, v_tax, v_branch, v_addr, v_post
+      from contacts c where btrim(c.company_name) = btrim(new.party_name);
+  end if;
+
+  -- the postal code is its own column; skip it when the address already ends with one
+  if nullif(btrim(v_addr), '') is not null and nullif(btrim(v_post), '') is not null and btrim(v_addr) !~ '\d{5}$' then
+    v_addr := btrim(v_addr) || ' ' || btrim(v_post);
+  end if;
+  v_tax := regexp_replace(coalesce(v_tax, ''), '\D', '', 'g');
+  if v_tax !~ '^\d{13}$' or v_tax ~ '^0+$' then
+    v_tax := null;
+  end if;
+
+  -- digits only, as resolveWhtRow reads the row
+  v_row_tax := regexp_replace(coalesce(new.recipient_tax_id, ''), '\D', '', 'g');
+  if v_row_tax !~ '^\d{13}$' or v_row_tax ~ '^0+$' then
+    v_row_tax := null;
+  end if;
+
+  new.recipient_name := coalesce(nullif(btrim(new.recipient_name), ''), nullif(btrim(v_name), ''), nullif(btrim(new.party_name), ''));
+  -- a placeholder on the row ('-', zeros) gives way to the contact's real tax id
+  new.recipient_tax_id := coalesce(v_row_tax, v_tax, nullif(btrim(new.recipient_tax_id), ''));
+  new.recipient_branch := coalesce(nullif(btrim(new.recipient_branch), ''), nullif(btrim(v_branch), ''));
+  new.recipient_address := coalesce(nullif(btrim(new.recipient_address), ''), nullif(btrim(v_addr), ''));
+
+  if tg_op = 'UPDATE' then
+    new.payer_snapshot := (select to_jsonb(p) - 'id' - 'updated_at' - 'updated_by' from company_profile p limit 1);
+  end if;
+  return new;
+end $_$;
+
+
+ALTER FUNCTION "public"."tax_records_wht_payee_fill"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."trg_account_role_validate"() RETURNS "trigger"
     LANGUAGE "plpgsql"
     AS $$
@@ -5415,6 +5502,40 @@ CREATE TABLE IF NOT EXISTS "public"."company_payment_accounts" (
 ALTER TABLE "public"."company_payment_accounts" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."company_profile" (
+    "id" boolean DEFAULT true NOT NULL,
+    "name" "text" DEFAULT ''::"text" NOT NULL,
+    "tax_id" "text" DEFAULT ''::"text" NOT NULL,
+    "branch_code" "text" DEFAULT '00000'::"text" NOT NULL,
+    "address" "text" DEFAULT ''::"text" NOT NULL,
+    "postcode" "text" DEFAULT ''::"text" NOT NULL,
+    "phone" "text" DEFAULT ''::"text" NOT NULL,
+    "signer_name" "text" DEFAULT ''::"text" NOT NULL,
+    "signature_key" "text",
+    "stamp_key" "text",
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "updated_by" "uuid" DEFAULT "auth"."uid"(),
+    CONSTRAINT "company_profile_branch_code_check" CHECK (("branch_code" ~ '^\d{5}$'::"text")),
+    CONSTRAINT "company_profile_id_check" CHECK ("id"),
+    CONSTRAINT "company_profile_tax_id_check" CHECK ((("tax_id" = ''::"text") OR ("tax_id" ~ '^\d{13}$'::"text")))
+);
+ALTER TABLE ONLY "public"."company_profile" ALTER COLUMN "id" SET (pg_attver=16894678744);
+ALTER TABLE ONLY "public"."company_profile" ALTER COLUMN "name" SET (pg_attver=16894678744);
+ALTER TABLE ONLY "public"."company_profile" ALTER COLUMN "tax_id" SET (pg_attver=16894678744);
+ALTER TABLE ONLY "public"."company_profile" ALTER COLUMN "branch_code" SET (pg_attver=16894678744);
+ALTER TABLE ONLY "public"."company_profile" ALTER COLUMN "address" SET (pg_attver=16894678744);
+ALTER TABLE ONLY "public"."company_profile" ALTER COLUMN "postcode" SET (pg_attver=16894678744);
+ALTER TABLE ONLY "public"."company_profile" ALTER COLUMN "phone" SET (pg_attver=16894678744);
+ALTER TABLE ONLY "public"."company_profile" ALTER COLUMN "signer_name" SET (pg_attver=16894678744);
+ALTER TABLE ONLY "public"."company_profile" ALTER COLUMN "signature_key" SET (pg_attver=16894678744);
+ALTER TABLE ONLY "public"."company_profile" ALTER COLUMN "stamp_key" SET (pg_attver=16894678744);
+ALTER TABLE ONLY "public"."company_profile" ALTER COLUMN "updated_at" SET (pg_attver=16894678744);
+ALTER TABLE ONLY "public"."company_profile" ALTER COLUMN "updated_by" SET (pg_attver=16894678744);
+
+
+ALTER TABLE "public"."company_profile" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."contact_attachments" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "contact_id" "uuid" NOT NULL,
@@ -5693,8 +5814,10 @@ CREATE TABLE IF NOT EXISTS "public"."employees" (
     "annual_leave_quota" numeric(4,1) DEFAULT 6 NOT NULL,
     "sick_leave_quota" numeric(4,1) DEFAULT 30 NOT NULL,
     "personal_leave_quota" numeric(4,1) DEFAULT 3 NOT NULL,
-    "avatar_url" "text"
+    "avatar_url" "text",
+    "address" "text"
 );
+ALTER TABLE ONLY "public"."employees" ALTER COLUMN "address" SET (pg_attver=17381196128);
 
 
 ALTER TABLE "public"."employees" OWNER TO "postgres";
@@ -6605,6 +6728,30 @@ CREATE TABLE IF NOT EXISTS "public"."stock_lots" (
 ALTER TABLE "public"."stock_lots" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."tax_filings" (
+    "form" "text" NOT NULL,
+    "year" integer NOT NULL,
+    "month" integer NOT NULL,
+    "filed_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "filed_by" "uuid" DEFAULT "auth"."uid"(),
+    "total_gross" numeric(14,2),
+    "total_wht" numeric(14,2),
+    CONSTRAINT "tax_filings_check" CHECK ((("form" = 'WHT_1K'::"text") = ("month" = 0))),
+    CONSTRAINT "tax_filings_form_check" CHECK (("form" = ANY (ARRAY['WHT_1'::"text", 'WHT_1K'::"text"]))),
+    CONSTRAINT "tax_filings_month_check" CHECK ((("month" >= 0) AND ("month" <= 12)))
+);
+ALTER TABLE ONLY "public"."tax_filings" ALTER COLUMN "form" SET (pg_attver=17381244880);
+ALTER TABLE ONLY "public"."tax_filings" ALTER COLUMN "year" SET (pg_attver=17381244880);
+ALTER TABLE ONLY "public"."tax_filings" ALTER COLUMN "month" SET (pg_attver=17381244880);
+ALTER TABLE ONLY "public"."tax_filings" ALTER COLUMN "filed_at" SET (pg_attver=17381244880);
+ALTER TABLE ONLY "public"."tax_filings" ALTER COLUMN "filed_by" SET (pg_attver=17381244880);
+ALTER TABLE ONLY "public"."tax_filings" ALTER COLUMN "total_gross" SET (pg_attver=17448304728);
+ALTER TABLE ONLY "public"."tax_filings" ALTER COLUMN "total_wht" SET (pg_attver=17448310200);
+
+
+ALTER TABLE "public"."tax_filings" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."tax_receipt_items" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "tax_receipt_id" "uuid" NOT NULL,
@@ -6656,9 +6803,18 @@ CREATE TABLE IF NOT EXISTS "public"."tax_records" (
     "party_name" "text",
     "filed_at" timestamp with time zone,
     "filed_by" "uuid",
+    "recipient_branch" "text",
+    "wht_condition" smallint DEFAULT 1 NOT NULL,
+    "payer_snapshot" "jsonb",
+    "edit_note" "text",
     CONSTRAINT "tax_records_tax_month_check" CHECK ((("tax_month" >= 1) AND ("tax_month" <= 12))),
-    CONSTRAINT "tax_records_tax_year_check" CHECK (("tax_year" >= 2000))
+    CONSTRAINT "tax_records_tax_year_check" CHECK (("tax_year" >= 2000)),
+    CONSTRAINT "tax_records_wht_condition_check" CHECK (("wht_condition" = ANY (ARRAY[1, 2, 3])))
 );
+ALTER TABLE ONLY "public"."tax_records" ALTER COLUMN "recipient_branch" SET (pg_attver=16944988248);
+ALTER TABLE ONLY "public"."tax_records" ALTER COLUMN "wht_condition" SET (pg_attver=16944996744);
+ALTER TABLE ONLY "public"."tax_records" ALTER COLUMN "payer_snapshot" SET (pg_attver=16945020872);
+ALTER TABLE ONLY "public"."tax_records" ALTER COLUMN "edit_note" SET (pg_attver=17213423704);
 
 
 ALTER TABLE "public"."tax_records" OWNER TO "postgres";
@@ -6856,6 +7012,11 @@ ALTER TABLE ONLY "public"."company_assets"
 
 ALTER TABLE ONLY "public"."company_payment_accounts"
     ADD CONSTRAINT "company_payment_accounts_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."company_profile"
+    ADD CONSTRAINT "company_profile_pkey" PRIMARY KEY ("id");
 
 
 
@@ -7289,6 +7450,11 @@ ALTER TABLE ONLY "public"."stock_lots"
 
 
 
+ALTER TABLE ONLY "public"."tax_filings"
+    ADD CONSTRAINT "tax_filings_pkey" PRIMARY KEY ("form", "year", "month");
+
+
+
 ALTER TABLE ONLY "public"."tax_receipt_items"
     ADD CONSTRAINT "tax_receipt_items_pkey" PRIMARY KEY ("id");
 
@@ -7623,6 +7789,10 @@ CREATE OR REPLACE TRIGGER "trg_tax_records_wht_filed_guard" BEFORE DELETE OR UPD
 
 
 CREATE OR REPLACE TRIGGER "trg_tax_records_wht_filed_stamp" BEFORE INSERT ON "public"."tax_records" FOR EACH ROW EXECUTE FUNCTION "public"."tax_records_wht_filed_stamp"();
+
+
+
+CREATE OR REPLACE TRIGGER "trg_tax_records_wht_payee_fill" BEFORE INSERT OR UPDATE ON "public"."tax_records" FOR EACH ROW EXECUTE FUNCTION "public"."tax_records_wht_payee_fill"();
 
 
 
@@ -8328,6 +8498,21 @@ CREATE POLICY "company_payment_accounts_080_write" ON "public"."company_payment_
 
 
 
+ALTER TABLE "public"."company_profile" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "company_profile_insert" ON "public"."company_profile" FOR INSERT TO "authenticated" WITH CHECK ("public"."can_write"('accounting'::"text"));
+
+
+
+CREATE POLICY "company_profile_read" ON "public"."company_profile" FOR SELECT TO "authenticated" USING (("public"."get_my_role"() IS NOT NULL));
+
+
+
+CREATE POLICY "company_profile_update" ON "public"."company_profile" FOR UPDATE TO "authenticated" USING ("public"."can_write"('accounting'::"text")) WITH CHECK ("public"."can_write"('accounting'::"text"));
+
+
+
 ALTER TABLE "public"."contact_attachments" ENABLE ROW LEVEL SECURITY;
 
 
@@ -8907,6 +9092,21 @@ CREATE POLICY "stock_lots_080_read" ON "public"."stock_lots" FOR SELECT TO "auth
 
 
 CREATE POLICY "stock_lots_080_write" ON "public"."stock_lots" TO "authenticated" USING (( SELECT "public"."can_write"('shared'::"text") AS "can_write")) WITH CHECK (( SELECT "public"."can_write"('shared'::"text") AS "can_write"));
+
+
+
+ALTER TABLE "public"."tax_filings" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "tax_filings_delete" ON "public"."tax_filings" FOR DELETE TO "authenticated" USING (( SELECT "public"."can_write"('accounting'::"text") AS "can_write"));
+
+
+
+CREATE POLICY "tax_filings_insert" ON "public"."tax_filings" FOR INSERT TO "authenticated" WITH CHECK (( SELECT "public"."can_write"('accounting'::"text") AS "can_write"));
+
+
+
+CREATE POLICY "tax_filings_read" ON "public"."tax_filings" FOR SELECT TO "authenticated" USING ((( SELECT "public"."can_write"('accounting'::"text") AS "can_write") OR ( SELECT "public"."can_write"('hr'::"text") AS "can_write")));
 
 
 
@@ -9560,6 +9760,12 @@ GRANT ALL ON FUNCTION "public"."pay_po_ap"("p_doc_type" "text", "p_doc_id" "uuid
 
 
 
+REVOKE ALL ON FUNCTION "public"."payroll_tax_rows"("p_year" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."payroll_tax_rows"("p_year" integer) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."payroll_tax_rows"("p_year" integer) TO "service_role";
+
+
+
 GRANT ALL ON FUNCTION "public"."po_block_cancel_if_tax_filed"() TO "anon";
 GRANT ALL ON FUNCTION "public"."po_block_cancel_if_tax_filed"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."po_block_cancel_if_tax_filed"() TO "service_role";
@@ -9712,6 +9918,12 @@ GRANT ALL ON FUNCTION "public"."tax_records_wht_filed_stamp"() TO "service_role"
 
 
 
+REVOKE ALL ON FUNCTION "public"."tax_records_wht_payee_fill"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."tax_records_wht_payee_fill"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."tax_records_wht_payee_fill"() TO "service_role";
+
+
+
 GRANT ALL ON FUNCTION "public"."trg_account_role_validate"() TO "anon";
 GRANT ALL ON FUNCTION "public"."trg_account_role_validate"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."trg_account_role_validate"() TO "service_role";
@@ -9830,6 +10042,11 @@ GRANT ALL ON TABLE "public"."company_assets" TO "service_role";
 GRANT ALL ON TABLE "public"."company_payment_accounts" TO "anon";
 GRANT ALL ON TABLE "public"."company_payment_accounts" TO "authenticated";
 GRANT ALL ON TABLE "public"."company_payment_accounts" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."company_profile" TO "service_role";
+GRANT SELECT,INSERT,UPDATE ON TABLE "public"."company_profile" TO "authenticated";
 
 
 
@@ -10192,6 +10409,11 @@ GRANT ALL ON TABLE "public"."stock_lots" TO "anon";
 GRANT ALL ON TABLE "public"."stock_lots" TO "authenticated";
 GRANT ALL ON TABLE "public"."stock_lots" TO "service_role";
 GRANT ALL ON TABLE "public"."stock_lots" TO PUBLIC;
+
+
+
+GRANT ALL ON TABLE "public"."tax_filings" TO "authenticated";
+GRANT ALL ON TABLE "public"."tax_filings" TO "service_role";
 
 
 

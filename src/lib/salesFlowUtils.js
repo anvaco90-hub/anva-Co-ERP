@@ -1,5 +1,6 @@
 import { calculateTaxBreakdown, inferQuotationTaxType, round2 } from './tax.js'
 import { isCancelledStatus } from './projectFinancials.js'
+import { localToday } from './dates.js'
 
 export function isPoReceivedStatus(status) {
   const s = String(status || '').trim().toLowerCase()
@@ -22,7 +23,7 @@ export function buildSalesInvoicePayload({
   customerId = null,
   contactId = null,
   invoiceNo,
-  issueDate = new Date().toISOString().split('T')[0],
+  issueDate = localToday(),
   dueDays = 30,
   customerPoNo = '',
 }) {
@@ -48,7 +49,7 @@ export function buildSalesInvoicePayload({
     vatRate: vatRateVal,
   })
 
-  const issue = issueDate || new Date().toISOString().split('T')[0]
+  const issue = issueDate || localToday()
   const dueObj = new Date(issue)
   if (!isNaN(dueObj.getTime())) {
     dueObj.setDate(dueObj.getDate() + Math.max(0, parseInt(dueDays, 10) || 0))

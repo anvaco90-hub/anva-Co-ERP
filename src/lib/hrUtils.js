@@ -1,4 +1,5 @@
 import { round2 } from './tax.js'
+import { localToday } from './dates.js'
 
 export const LEAVE_TYPE_LABELS = {
   sick: 'ลาป่วย',
@@ -115,7 +116,7 @@ export function validateLeaveRequestQuota({ employee, leaves = [], leaveType, da
 }
 
 export function computeAttendanceStats(attendance = [], todayIso, monthPrefix) {
-  const today = todayIso || new Date().toISOString().slice(0, 10)
+  const today = todayIso || localToday()
   const month = monthPrefix || today.slice(0, 7)
   let lateToday = 0
   let lateMonth = 0
@@ -150,7 +151,7 @@ export function computeHrExecutiveKpis({
   todayIso,
   monthPrefix,
 }) {
-  const today = todayIso || new Date().toISOString().slice(0, 10)
+  const today = todayIso || localToday()
   const month = monthPrefix || today.slice(0, 7)
   const year = today.slice(0, 4)
 
@@ -346,7 +347,7 @@ export function findInactiveEmployeesWithHeldAssets(employees = [], assets = [])
  * ตรวจสอบสถานะการลงเวลาเข้า-ออกงานของพนักงานในวันที่กำหนด
  */
 export function getTodayAttendanceStatus(empId, attendance = [], todayIso) {
-  const today = todayIso || new Date().toISOString().slice(0, 10)
+  const today = todayIso || localToday()
   if (!empId) {
     return { record: null, hasCheckedIn: false, hasCheckedOut: false, pendingCheckout: false }
   }

@@ -13,8 +13,10 @@ import ExpenseDashboardSection from '../components/dashboard/ExpenseDashboardSec
 import {
   computeDashboardPaymentMetrics,
   getDashboardAgingReferenceDate,
+  getDashboardPeriodPresets,
   hasAnyLiveData,
 } from '../lib/dashboardUtils'
+import { getAvailableAccountingYears } from '../lib/accountingDateFilter'
 import {
   SIMULATED_PROJECTS,
   SIMULATED_QUOTATION_ITEMS,
@@ -100,9 +102,9 @@ export default function Dashboard() {
   // ----------------------------------------------------------------------------
   // 2. Period Filter States
   // ----------------------------------------------------------------------------
-  // Presets: 'all' | '2026' | 'Q4' | '2026-11' | '2026-10' | 'custom'
+  // Presets: 'all' | 'year' | 'quarter' | 'month' | 'prevMonth' | 'custom'
   const [periodPreset, setPeriodPreset] = useState('all')
-  const [filterYear, setFilterYear] = useState('all') // 'all' | '2026' | '2025' | '2024'
+  const [filterYear, setFilterYear] = useState('all') // 'all' | current year and previous years (dynamic)
   const [filterMonth, setFilterMonth] = useState('all') // 'all' | '1'..'12'
   const [customStartDate, setCustomStartDate] = useState('')
   const [customEndDate, setCustomEndDate] = useState('')
@@ -311,34 +313,16 @@ export default function Dashboard() {
   // ----------------------------------------------------------------------------
   // 4. Period Filter Handlers & Filtering Logic
   // ----------------------------------------------------------------------------
+  const refYear = getDashboardAgingReferenceDate(isDemoMode).getFullYear()
+  const periodPresets = getDashboardPeriodPresets(getDashboardAgingReferenceDate(isDemoMode))
+
   const handlePresetChange = (preset) => {
     setPeriodPreset(preset)
-    if (preset === 'all') {
-      setFilterYear('all')
-      setFilterMonth('all')
-      setCustomStartDate('')
-      setCustomEndDate('')
-    } else if (preset === '2026') {
-      setFilterYear('2026')
-      setFilterMonth('all')
-      setCustomStartDate('')
-      setCustomEndDate('')
-    } else if (preset === 'Q4') {
-      setFilterYear('2026')
-      setFilterMonth('all')
-      setCustomStartDate('2026-10-01')
-      setCustomEndDate('2026-12-31')
-    } else if (preset === '2026-11') {
-      setFilterYear('2026')
-      setFilterMonth('11')
-      setCustomStartDate('')
-      setCustomEndDate('')
-    } else if (preset === '2026-10') {
-      setFilterYear('2026')
-      setFilterMonth('10')
-      setCustomStartDate('')
-      setCustomEndDate('')
-    }
+    const p = periodPresets.find((x) => x.id === preset)
+    setFilterYear(p ? p.filterYear : 'all')
+    setFilterMonth(p ? p.filterMonth : 'all')
+    setCustomStartDate(p ? p.start : '')
+    setCustomEndDate(p ? p.end : '')
   }
 
   const isDateInFilter = (dateStr) => {
@@ -590,7 +574,7 @@ export default function Dashboard() {
 
   // Monthly Trend Chart (12 Months comparison for the selected/active year)
   const monthlyTrend = useMemo(() => {
-    const targetYear = filterYear !== 'all' ? Number(filterYear) : 2026
+    const targetYear = filterYear !== 'all' ? Number(filterYear) : refYear
     const demoBaseline = [
       { rev: 350000, exp: 210000, rec: 50000 },
       { rev: 420000, exp: 260000, rec: 70000 },
@@ -642,7 +626,7 @@ export default function Dashboard() {
     )
 
     return { months, maxVal, targetYear }
-  }, [invoices, expenses, filterYear, isDemoMode])
+  }, [invoices, expenses, filterYear, isDemoMode, refYear])
 
   // Cross-Department Integration Overview Numbers
   const purchasingStats = useMemo(() => {
@@ -896,10 +880,7 @@ export default function Dashboard() {
               </div>
               <div className="text-sm sm:text-sm font-bold text-slate-900 dark:text-white truncate">
                 {periodPreset === 'all' && 'แสดงข้อมูลทั้งหมด (All Time)'}
-                {periodPreset === '2026' && 'ปี พ.ศ. 2569 (2026 ทั้งปี)'}
-                {periodPreset === 'Q4' && 'ไตรมาสที่ 4 / 2569 (ต.ค. - ธ.ค. 2026)'}
-                {periodPreset === '2026-11' && 'ประจำเดือน พฤศจิกายน 2569 (Nov 2026)'}
-                {periodPreset === '2026-10' && 'ประจำเดือน ตุลาคม 2569 (Oct 2026)'}
+                {periodPresets.find((p) => p.id === periodPreset)?.title}
                 {periodPreset === 'custom' && 'กำหนดช่วงเวลาเอง (Custom Period)'}
               </div>
             </div>
@@ -908,13 +889,7 @@ export default function Dashboard() {
           {/* Quick Preset Pills & Direct Department Nav Shortcuts */}
           <div className="flex flex-wrap items-center gap-1.5 shrink-0">
             {/* Presets */}
-            {[
-              { id: 'all', label: 'ทั้งหมด' },
-              { id: '2026', label: 'ปี 2569' },
-              { id: 'Q4', label: 'ไตรมาส 4' },
-              { id: '2026-11', label: 'พ.ย. 69' },
-              { id: '2026-10', label: 'ต.ค. 69' },
-            ].map((preset) => (
+            {[{ id: 'all', label: 'ทั้งหมด' }, ...periodPresets].map((preset) => (
               <button
                 key={preset.id}
                 onClick={() => handlePresetChange(preset.id)}
@@ -993,9 +968,9 @@ export default function Dashboard() {
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-sm font-semibold text-slate-900 dark:text-slate-100 focus:border-hivis focus:outline-none"
             >
               <option value="all">ทุกปี (All Years)</option>
-              <option value="2026">2569 (2026) - ปัจจุบัน</option>
-              <option value="2025">2568 (2025)</option>
-              <option value="2024">2567 (2024)</option>
+              {getAvailableAccountingYears(refYear).map((y) => (
+                <option key={y} value={String(y)}>{y + 543} ({y}){y === refYear ? ' - ปัจจุบัน' : ''}</option>
+              ))}
             </select>
           </div>
 

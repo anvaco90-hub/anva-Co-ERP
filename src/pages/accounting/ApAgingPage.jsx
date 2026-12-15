@@ -18,6 +18,7 @@ import { apAwaitingSummary } from '../../lib/apReport'
 import Modal from '../../components/common/Modal'
 import PageHeader from '../../components/common/PageHeader'
 import Button from '../../components/common/Button'
+import { localToday } from '../../lib/dates'
 
 export default function ApAgingPage() {
   const { profile } = useAuth()
@@ -26,7 +27,7 @@ export default function ApAgingPage() {
   const dateFilter = outletCtx.dateFilter || localDateFilter
   const setDateFilter = outletCtx.setDateFilter || setLocalDateFilter
 
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localToday()
 
   // Filters
   const [asOfDate, setAsOfDate] = useState(today)
@@ -461,10 +462,10 @@ export default function ApAgingPage() {
 }
 
 function ApOpeningBalanceModal({ vendors, onClose, onSuccess }) {
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localToday()
   const [vendorId, setVendorId] = useState('')
   const [customVendorName, setCustomVendorName] = useState('')
-  const [docNo, setDocNo] = useState(`OB-AP-${new Date().toISOString().slice(2, 7).replace('-', '')}`)
+  const [docNo, setDocNo] = useState(`OB-AP-${localToday().slice(2, 7).replace('-', '')}`)
   const [invoiceDate, setInvoiceDate] = useState(today)
   const [dueDate, setDueDate] = useState(today)
   const [amount, setAmount] = useState('')

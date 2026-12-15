@@ -7,6 +7,7 @@ import {
   round2,
 } from './tax.js'
 import { normalizeName } from './contactsUtils.js'
+import { localToday } from './dates.js'
 
 /**
  * Find the best matching unified customer record for a BOQ (by `boq.customer_name` or `boq.projects?.client_name`).
@@ -128,7 +129,7 @@ export function buildQuotationPayloadFromBoq({
   quotationNo,
   salesPerson = null,
   salesPersonId = null,
-  issueDate = new Date().toISOString().split('T')[0],
+  issueDate = localToday(),
   validityDays = 30,
   customerId = null,
 }) {
@@ -160,7 +161,7 @@ export function buildQuotationPayloadFromBoq({
         vatRate: 7,
       })
 
-  const issue = issueDate || new Date().toISOString().split('T')[0]
+  const issue = issueDate || localToday()
   const expDateObj = new Date(issue)
   if (!isNaN(expDateObj.getTime())) {
     expDateObj.setDate(expDateObj.getDate() + (parseInt(validityDays, 10) || 30))

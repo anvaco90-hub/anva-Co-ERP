@@ -40,6 +40,12 @@ function rawInstallmentAmount(row, total) {
   return row.amount_type === 'percent' ? (total * v) / 100 : v
 }
 
+/** Sum of rows as typed (no last-row absorb): what the editor footer and the validator both use. */
+export function installmentRowsSum(rows = [], total) {
+  const t = round2(total)
+  return round2(rows.reduce((s, r) => s + rawInstallmentAmount(r, t), 0))
+}
+
 export function resolveInstallments({ plan, rows = [], total }) {
   const t = round2(total)
   if (plan !== 'installments') return [{ seq: 1, label: 'ชำระเต็มจำนวน', amount: t }]
@@ -61,10 +67,14 @@ export function validateInstallmentPlan({ plan, rows = [], total }) {
   if (rows.length === 0) errors.push('ต้องมีอย่างน้อย 1 งวด')
   if (rows.some((r) => !(Number(r.amount_value) > 0))) errors.push('ยอดแต่ละงวดต้องมากกว่า 0')
 
+  rows.forEach((r) => {
+    if (r.amount_type === 'percent' && Number(r.amount_value) > 100) errors.push(`งวดที่ ${r.seq}: เปอร์เซ็นต์เกิน 100`)
+  })
+
   const t = round2(total)
-  const exactSum = rows.reduce((s, r) => s + rawInstallmentAmount(r, t), 0)
+  const exactSum = installmentRowsSum(rows, t)
   if (rows.length > 0 && Math.abs(exactSum - t) >= 0.005) {
-    errors.push(`ยอดรวมทุกงวด (${round2(exactSum).toFixed(2)}) ไม่เท่ากับยอดใบเสนอราคา (${t.toFixed(2)})`)
+    errors.push(`ยอดรวมทุกงวด (${exactSum.toFixed(2)}) ไม่เท่ากับยอดใบเสนอราคา (${t.toFixed(2)})`)
   }
   return { ok: errors.length === 0, errors }
 }

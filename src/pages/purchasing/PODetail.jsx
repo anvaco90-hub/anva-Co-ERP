@@ -18,6 +18,7 @@ import {
 } from '../../lib/quotationStockCheck'
 import { fetchPoExpense } from '../../lib/expensesApi'
 import { fetchQuotationLinkedDocs } from '../../lib/salesBilling'
+import { apByPoPath } from '../../lib/apLinks'
 import StatusBadge from '../../components/common/StatusBadge'
 import AuditPanel from './AuditPanel'
 import ItemProjectUsageModal from '../../components/ItemProjectUsageModal'
@@ -497,7 +498,7 @@ export default function PODetail() {
 
                   {po.status !== 'cancelled' && (
                     <Link
-                      to="/accounting/ap"
+                      to={apByPoPath()}
                       className="inline-flex items-center gap-1 px-2.5 py-0.5 text-sm font-medium rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition whitespace-nowrap"
                       title="โมดูลจัดซื้อไม่ยุ่งเกี่ยวกับการจ่ายเงิน · การชำระเงินดำเนินการที่ฝ่ายบัญชี (เจ้าหนี้ AP)"
                     >
@@ -1387,7 +1388,7 @@ export default function PODetail() {
                       </div>
                       <div className="pt-2 border-t border-slate-200/80 dark:border-slate-700/80 text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-1">
                         <span>โมดูลจัดซื้อไม่ยุ่งเกี่ยวกับการชำระเงิน (การจ่ายเงินทั้งหมดดำเนินการที่ฝ่ายบัญชี)</span>
-                        <Link to="/accounting/ap" className="font-bold text-sky-700 dark:text-sky-400 hover:underline inline-flex items-center gap-0.5">
+                        <Link to={apByPoPath()} className="font-bold text-sky-700 dark:text-sky-400 hover:underline inline-flex items-center gap-0.5">
                           <span>ไปที่รายงานเจ้าหนี้ (AP) →</span>
                         </Link>
                       </div>

@@ -1,4 +1,5 @@
 import { round2 } from './tax.js'
+import { localToday } from './dates.js'
 export const DEFAULT_ASSET_CATEGORIES = [
   {
     id: 'cat-vehicle',
@@ -46,8 +47,8 @@ export const DEFAULT_ASSET_CATEGORIES = [
   },
 ]
 
-export function generateAssetCode(dateStr = new Date().toISOString().slice(0, 10)) {
-  const ym = String(dateStr || '').replace(/-/g, '').slice(0, 6) || new Date().toISOString().slice(0, 7).replace('-', '')
+export function generateAssetCode(dateStr = localToday()) {
+  const ym = String(dateStr || '').replace(/-/g, '').slice(0, 6) || localToday().slice(0, 7).replace('-', '')
   const rand = Math.floor(100 + Math.random() * 900)
   return `AST-${ym}-${rand}`
 }
@@ -57,7 +58,7 @@ export function isLeapYear(year) {
   return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0
 }
 
-export function calcMonthsUsed(startDate, refDate = new Date().toISOString().slice(0, 10)) {
+export function calcMonthsUsed(startDate, refDate = localToday()) {
   if (!startDate) return 0
   const s = new Date(`${String(startDate).slice(0, 10)}T00:00:00Z`)
   const r = new Date(`${String(refDate).slice(0, 10)}T00:00:00Z`)

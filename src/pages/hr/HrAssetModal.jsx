@@ -6,6 +6,7 @@ import SearchableSelect from '../../components/SearchableSelect'
 import { X, Save, Camera, Briefcase } from 'lucide-react'
 import R2Image from '../../components/R2Image'
 import Modal from '../../components/common/Modal'
+import { localToday } from '../../lib/dates'
 
 const ASSET_CATEGORIES = [
   'โทรศัพท์',
@@ -23,7 +24,7 @@ export default function HrAssetModal({ asset, employees = [], onClose, onSaved }
     category: asset?.category || 'คอมพิวเตอร์และไอที',
     serial_no: asset?.serial_no || '',
     assigned_to: asset?.assigned_to || '',
-    purchase_date: asset?.purchase_date || new Date().toISOString().slice(0, 10),
+    purchase_date: asset?.purchase_date || localToday(),
     purchase_cost: asset?.purchase_cost ?? '',
     status: asset?.status || 'in_use',
     image_url: asset?.image_url || '',

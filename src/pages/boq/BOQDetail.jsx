@@ -38,6 +38,7 @@ import {
   Copy,
 } from 'lucide-react'
 import Modal from '../../components/common/Modal'
+import { localYmd } from '../../lib/dates'
 
 const STATUS_MAP = {
   draft: { label: 'ฉบับร่าง (Draft)', color: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700' },
@@ -255,7 +256,7 @@ export default function BOQDetail() {
         quotationNo: qNo,
         salesPerson: profile?.full_name || null,
         salesPersonId: profile?.id || null,
-        issueDate: d.toISOString().split('T')[0],
+        issueDate: localYmd(d),
         customerId: resolvedCustomerId,
       })
 

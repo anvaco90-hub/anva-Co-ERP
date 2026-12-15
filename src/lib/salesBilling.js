@@ -7,13 +7,14 @@ import {
 } from './salesFlowUtils.js'
 import { createBillingForInstallment, fetchDocChain } from './salesDocumentsApi.js'
 import { installmentStatus, quotationBillingTotal, resolveInstallments } from './salesDocuments.js'
+import { localToday } from './dates.js'
 
 /**
  * Whole-QT billing kept for existing callers: delegates to the single full installment BL.
  * The BL insert fires the DB trigger that posts the journal.
  */
 export async function ensureSalesInvoiceForQuotation(
-  { quotation, issueDate = new Date().toISOString().split('T')[0], dueDays = 30, customerPoNo = '' },
+  { quotation, issueDate = localToday(), dueDays = 30, customerPoNo = '' },
   client = defaultSupabase
 ) {
   if (!quotation?.id) {

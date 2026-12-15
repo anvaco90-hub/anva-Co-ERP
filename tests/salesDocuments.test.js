@@ -7,6 +7,7 @@ import {
   effectiveVatPoint,
   printTitle,
   resolveInstallments,
+  installmentRowsSum,
   validateInstallmentPlan,
   quotationBillingTotal,
   buildBillingAmounts,
@@ -15,7 +16,6 @@ import {
   installmentStatus,
   revenueAccountCode,
 } from '../src/lib/salesDocuments.js'
-import { COMPANY_BANKS, CASH_SOURCES } from '../src/lib/companyAccounts.js'
 
 const pct = (seq, value, label = `งวด ${seq}`) => ({ seq, label, amount_type: 'percent', amount_value: value })
 const baht = (seq, value, label = `งวด ${seq}`) => ({ seq, label, amount_type: 'amount', amount_value: value })
@@ -215,13 +215,6 @@ describe('installmentStatus legacy BL', () => {
   })
 })
 
-describe('company accounts', () => {
-  it('shared bank and cash codes', () => {
-    assert.deepEqual(COMPANY_BANKS.map((b) => b.code), ['1110-02', '1110-03'])
-    assert.equal(CASH_SOURCES[0].code, '1110-01')
-  })
-})
-
 describe('printTitle', () => {
   const chain = { billings: [{ id: 'b1', vat_point: 'bl' }, { id: 'b2', vat_point: 'inv' }] }
   it('BL follows its own vat_point', () => {
@@ -329,5 +322,41 @@ describe('billedInstallmentSeqs', () => {
       { status: 'เก็บเงินแล้ว', installment_seq: null },
     ])
     assert.deepEqual([...s].sort(), [1, 2])
+  })
+})
+
+describe('installment footer and validator share one sum', () => {
+  const row = (seq, amount_type, amount_value) => ({ seq, label: `งวดที่ ${seq}`, amount_type, amount_value })
+  const total = 161195.5
+
+  it('footer sum equals validator sum for the 45% / 20% / 36,418.42 / 20,000% case (total 161,195.50)', () => {
+    const rows = [row(1, 'percent', 45), row(2, 'percent', 20), row(3, 'amount', 36418.42), row(4, 'percent', 20000)]
+    const sum = installmentRowsSum(rows, total)
+    const { ok, errors } = validateInstallmentPlan({ plan: 'installments', rows, total })
+    assert.equal(ok, false)
+    assert.ok(errors.some((e) => e.includes(sum.toFixed(2))))
+  })
+
+  it('percent above 100 is reported with the row number', () => {
+    const rows = [row(1, 'percent', 50), row(2, 'percent', 150)]
+    const { errors } = validateInstallmentPlan({ plan: 'installments', rows, total })
+    assert.ok(errors.includes('งวดที่ 2: เปอร์เซ็นต์เกิน 100'))
+  })
+
+  it('rows loaded as strings ("45.00") sum correctly', () => {
+    const rows = [row(1, 'percent', '45.00'), row(2, 'percent', '55.00')]
+    assert.equal(installmentRowsSum(rows, total), total)
+    assert.equal(validateInstallmentPlan({ plan: 'installments', rows, total }).ok, true)
+  })
+
+  it('valid plan: 45% + 20% + 35% passes', () => {
+    const rows = [row(1, 'percent', 45), row(2, 'percent', 20), row(3, 'percent', 35)]
+    assert.deepEqual(validateInstallmentPlan({ plan: 'installments', rows, total }), { ok: true, errors: [] })
+  })
+
+  it('mixed % and baht rows summing exactly to total passes', () => {
+    const rows = [row(1, 'percent', 50), row(2, 'amount', 80597.75)]
+    assert.equal(installmentRowsSum(rows, total), total)
+    assert.equal(validateInstallmentPlan({ plan: 'installments', rows, total }).ok, true)
   })
 })

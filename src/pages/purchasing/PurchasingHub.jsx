@@ -68,6 +68,7 @@ import {
   Building2,
 } from 'lucide-react'
 import Modal from '../../components/common/Modal'
+import { localToday } from '../../lib/dates'
 
 export default function PurchasingHub() {
   const { profile } = useAuth()
@@ -189,7 +190,7 @@ export default function PurchasingHub() {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `${activeTab === 'po' ? 'PO' : 'PR'}_Export_${new Date().toISOString().split('T')[0]}.csv`
+    a.download = `${activeTab === 'po' ? 'PO' : 'PR'}_Export_${localToday()}.csv`
     a.click()
     URL.revokeObjectURL(url)
   }

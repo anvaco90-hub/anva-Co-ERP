@@ -15,6 +15,8 @@ import PageHeader from '../../components/common/PageHeader'
 import Modal from '../../components/common/Modal'
 import DetailModal, { DetailSection, DetailRow } from '../../components/common/DetailModal'
 import CurrencyInput from '../../components/CurrencyInput'
+import WhtRateInput from '../../components/WhtRateInput'
+import { parseWhtRate, whtRateToInput } from '../../lib/whtRate'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import StatusBadge from '../../components/common/StatusBadge'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
@@ -255,13 +257,15 @@ export default function DailyLaborPage() {
 
 function LaborSheetModal({ draft, projects, canWrite, onClose, onSaved }) {
   const [sheet, setSheet] = useState(draft)
+  const [whtRaw, setWhtRaw] = useState(() => whtRateToInput(draft.wht_rate)) // free input string; sheet.wht_rate keeps the saved value
   const [errors, setErrors] = useState([])
   const [saving, setSaving] = useState(false)
   const [openNote, setOpenNote] = useState(() => new Set())
   const set = (patch) => setSheet((s) => ({ ...s, ...patch }))
   const setLine = (i, patch) => set({ lines: sheet.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) })
   const totals = useMemo(() => laborTotals(sheet.lines), [sheet.lines])
-  const wht = useMemo(() => laborWht(sheet.lines, sheet.wht_rate), [sheet.lines, sheet.wht_rate])
+  const whtParsed = parseWhtRate(whtRaw)
+  const wht = useMemo(() => laborWht(sheet.lines, whtParsed.rate), [sheet.lines, whtParsed.rate])
 
   const save = async () => {
     if (!canWrite()) return
@@ -269,6 +273,7 @@ function LaborSheetModal({ draft, projects, canWrite, onClose, onSaved }) {
     if (!sheet.title.trim()) errs.unshift('กรุณาระบุชื่อรายการ')
     if (sheet.status === 'จ่ายแล้ว' && !sheet.paid_date) errs.push('สถานะจ่ายแล้ว กรุณาระบุวันที่จ่าย')
     if (totals.viaLead > 0 && !sheet.lead_name.trim()) errs.push('มีรายการรวมโอนหัวหน้าช่าง กรุณาระบุชื่อหัวหน้าช่าง')
+    if (!whtParsed.ok) errs.push(whtParsed.error)
     setErrors(errs)
     if (errs.length) return
     setSaving(true)
@@ -282,7 +287,7 @@ function LaborSheetModal({ draft, projects, canWrite, onClose, onSaved }) {
         status: sheet.status,
         // only sent when set, so saving still works before migrations 117/118
         ...(sheet.paid_date ? { paid_date: sheet.paid_date } : {}),
-        ...(Number(sheet.wht_rate) ? { wht_rate: Number(sheet.wht_rate) } : sheet.wht_rate != null ? { wht_rate: 0 } : {}),
+        ...(whtParsed.rate ? { wht_rate: whtParsed.rate } : sheet.wht_rate != null ? { wht_rate: 0 } : {}),
         updated_at: new Date().toISOString(),
       }
       const res = sheet.id
@@ -345,11 +350,7 @@ function LaborSheetModal({ draft, projects, canWrite, onClose, onSaved }) {
           )}
           <label>
             <span className="erp-label">หัก ณ ที่จ่าย (ภ.ง.ด.3)</span>
-            <select className={inputCls} value={String(Number(sheet.wht_rate) || 0)} onChange={(e) => set({ wht_rate: Number(e.target.value) })}>
-              <option value="0">ไม่หัก</option>
-              <option value="1">1%</option>
-              <option value="3">3%</option>
-            </select>
+            <WhtRateInput value={whtRaw} onChange={setWhtRaw} className={`${inputCls} pr-8`} />
           </label>
         </div>
 
@@ -437,7 +438,7 @@ function LaborSheetModal({ draft, projects, canWrite, onClose, onSaved }) {
             <div className="flex justify-between"><span>รวมโอนให้หัวหน้าช่าง ({totals.viaLeadCount} คน)</span><span className="font-semibold">{baht(totals.viaLead)}</span></div>
             <div className="flex justify-between"><span>จ่ายแยกรายคน</span><span className="font-semibold">{baht(totals.direct)}</span></div>
             <div className="flex justify-between border-t border-slate-200 dark:border-slate-700 pt-1.5 text-sm font-bold"><span>ค่าแรงรวมทั้งหมด</span><span>{baht(totals.total)}</span></div>
-            {wht.wht > 0 && <div className="flex justify-between text-rose-600"><span>หัก ณ ที่จ่าย {sheet.wht_rate}%</span><span>{baht(wht.wht)}</span></div>}
+            {wht.wht > 0 && <div className="flex justify-between text-rose-600"><span>หัก ณ ที่จ่าย {whtParsed.rate}%</span><span>{baht(wht.wht)}</span></div>}
             {wht.wht > 0 && <div className="flex justify-between font-bold"><span>ยอดโอนสุทธิ</span><span>{baht(wht.net)}</span></div>}
           </div>
         </div>

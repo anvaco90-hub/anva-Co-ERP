@@ -26,6 +26,8 @@ import { formatIntQty } from '../../lib/store'
 import { uploadQuotationFile, openFile } from '../../lib/files'
 import R2Image from '../../components/R2Image'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
+import WhtRateInput from '../../components/WhtRateInput'
+import { parseWhtRate, whtRateToInput } from '../../lib/whtRate'
 import InstallmentPlanEditor from '../../components/sales/InstallmentPlanEditor'
 import { billedInstallmentSeqs, defaultVatPoint, isQuotationBillingLocked, validateInstallmentPlan } from '../../lib/salesDocuments'
 import { saveInstallmentPlan } from '../../lib/salesDocumentsApi'
@@ -61,6 +63,7 @@ import {
   TrendingUp,
   ShoppingCart,
 } from 'lucide-react'
+import { localToday } from '../../lib/dates'
 
 const STANDARD_MARKUP_PRESETS = [
   { value: '0', rate: '0%', desc: 'เท่าทุน', label: '0% เท่าทุน' },
@@ -114,7 +117,7 @@ export default function QuotationForm() {
 
   // 1. ส่วนหัวเอกสารและข้อมูลอ้างอิง
   const [quotationNo, setQuotationNo] = useState('')
-  const [issueDate, setIssueDate] = useState(new Date().toISOString().split('T')[0])
+  const [issueDate, setIssueDate] = useState(localToday())
   const [validityDays, setValidityDays] = useState('30')
   const [expiryDate, setExpiryDate] = useState('')
   const [salesPerson, setSalesPerson] = useState(profile?.full_name || 'มาเรียม จะปะกียา')
@@ -148,7 +151,8 @@ export default function QuotationForm() {
   const [headerDiscountType, setHeaderDiscountType] = useState('amount') // 'amount' | 'percent'
   const [headerDiscountValue, setHeaderDiscountValue] = useState('0')
   const [taxType, setTaxType] = useState('vat_excluded') // 'vat_excluded' | 'vat_included' | 'vat_exempt'
-  const [whtRate, setWhtRate] = useState('0') // '0' | '1' | '3'
+  const [whtRate, setWhtRate] = useState('') // raw text, '' = ไม่หัก
+  const whtParsed = parseWhtRate(whtRate)
   const [issuedBy, setIssuedBy] = useState('')
   const [issuedByName, setIssuedByName] = useState('')
   const [issuedAt, setIssuedAt] = useState('')
@@ -346,7 +350,7 @@ export default function QuotationForm() {
             setCustomerNotes(q.customer_notes || '')
             setInternalNotes(q.internal_notes || '')
             setTaxType(inferQuotationTaxType(q))
-            setWhtRate(String(q.wht_rate || '0'))
+            setWhtRate(whtRateToInput(q.wht_rate))
 
             if (itRes.data && itRes.data.length > 0) {
               const mkPct = Math.max(0, Number(q.markup_percent) || 0)
@@ -448,7 +452,7 @@ export default function QuotationForm() {
         setIssuedByName(q.issued_by_name || '')
         setIssuedAt(q.issued_at || '')
         setTaxType(inferQuotationTaxType(q))
-        setWhtRate(String(q.wht_rate || '0'))
+        setWhtRate(whtRateToInput(q.wht_rate))
 
         if (itRes.data && itRes.data.length > 0) {
           const mkPct = Math.max(0, Number(q.markup_percent) || 0)
@@ -590,7 +594,7 @@ export default function QuotationForm() {
         headerDiscountValue,
         taxType,
         vatRate: 7,
-        whtRate,
+        whtRate: whtParsed.rate,
       }),
     [
       items,
@@ -600,7 +604,7 @@ export default function QuotationForm() {
       headerDiscountType,
       headerDiscountValue,
       taxType,
-      whtRate,
+      whtParsed.rate,
     ]
   )
 
@@ -654,6 +658,7 @@ export default function QuotationForm() {
   async function save() {
     setError('')
     const newErrors = {}
+    if (!whtParsed.ok) newErrors.whtRate = whtParsed.error
 
     if (!quotationNo.trim()) {
       newErrors.quotationNo = 'ช่องนี้ยังไม่กรอก ช่องว่างนะ (ระบุเลขที่เอกสาร)'
@@ -723,9 +728,20 @@ export default function QuotationForm() {
       (c) => (c.customer_name || '').toLowerCase() === customerName.trim().toLowerCase()
     )
     // ชื่อที่พิมพ์เองและยังไม่มีในระบบ -> สร้างเป็นลูกค้าใหม่
-    const resolvedCustomerId = matchedCust
-      ? await ensureLegacyCustomerId(matchedCust).catch(() => null)
-      : (await ensureCustomerByName(customerName).catch(() => null))?.id || null
+    let resolvedCustomerId = null
+    if (matchedCust) {
+      resolvedCustomerId = await ensureLegacyCustomerId(matchedCust).catch(() => null)
+    } else {
+      const created = await ensureCustomerByName(customerName, {
+        address: customerAddress,
+        tax_id: customerTaxId,
+        postal_code: customerPostalCode,
+        branch: customerBranch,
+      }).catch(() => null)
+      // ใบเสนอราคายังบันทึกต่อได้ แม้ลงสมุดรายชื่อไม่สำเร็จ
+      if (!created?.contactId) toast('ไม่สามารถบันทึกลูกค้าใหม่ลงสมุดรายชื่อได้', 'error')
+      resolvedCustomerId = created?.id || null
+    }
 
     const savePricing = calculateDocumentPricing({
       items: validItems,
@@ -736,7 +752,7 @@ export default function QuotationForm() {
       headerDiscountValue,
       taxType,
       vatRate: 7,
-      whtRate,
+      whtRate: whtParsed.rate,
     })
 
     const targetStatus = id ? existingStatus : 'draft'
@@ -790,7 +806,7 @@ export default function QuotationForm() {
       tax_type: taxType,
       vat_rate: taxType === 'vat_exempt' ? 0 : 7,
       vat_amount: savePricing.vatAmount,
-      wht_rate: Number(whtRate) || 0,
+      wht_rate: whtParsed.rate,
       wht_amount: savePricing.whtAmount,
       grand_total: savePricing.grandTotal,
       total_amount: savePricing.grandTotal, // รองรับ schema ทั้งสองเวอร์ชัน
@@ -1752,15 +1768,7 @@ export default function QuotationForm() {
                   <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                     หักภาษี ณ ที่จ่าย (WHT)
                   </label>
-                  <select
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-600 focus:ring-1 focus:ring-sky-600/20"
-                    value={whtRate}
-                    onChange={(e) => setWhtRate(e.target.value)}
-                  >
-                    <option value="0">ไม่หัก ณ ที่จ่าย</option>
-                    <option value="1">หัก 1%</option>
-                    <option value="3">หัก 3%</option>
-                  </select>
+                  <WhtRateInput value={whtRate} onChange={setWhtRate} />
                 </div>
               </div>
 
@@ -1831,9 +1839,9 @@ export default function QuotationForm() {
                     {taxType === 'vat_included' ? '' : '+ '}{baht(vatAmount)} {currency}
                   </span>
                 </div>
-                {Number(whtRate) > 0 && (
+                {whtParsed.rate > 0 && (
                   <div className="flex justify-between text-amber-700 dark:text-amber-400 font-semibold">
-                    <span>หักภาษี ณ ที่จ่าย ({whtRate}%):</span>
+                    <span>หักภาษี ณ ที่จ่าย ({whtParsed.rate}%):</span>
                     <span className="font-sans tabular-nums font-bold">{baht(whtAmount)} {currency}</span>
                   </div>
                 )}
@@ -1860,7 +1868,6 @@ export default function QuotationForm() {
           lockedSeqs={billedSeqs}
           onChange={handlePlanChange}
         />
-        <FieldError error={errors.paymentPlan} />
       </div>
 
       {/* การ์ดที่ 5: เงื่อนไข หมายเหตุ และลายเซ็น/ตราประทับ */}

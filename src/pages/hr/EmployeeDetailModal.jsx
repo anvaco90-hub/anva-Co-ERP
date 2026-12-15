@@ -18,6 +18,7 @@ import CurrencyInput from '../../components/CurrencyInput'
 import { X, Save, Upload, FileText, Trash2, ExternalLink, UserCheck, Camera, User, Calendar, Building2, AlertCircle, History, ChevronDown, Search, Filter, HeartPulse, Clock, CheckCircle2, XCircle } from 'lucide-react'
 import R2Image, { FileLink } from '../../components/R2Image'
 import Modal from '../../components/common/Modal'
+import { localToday } from '../../lib/dates'
 
 let employeeHistoryTableUnavailable = false
 
@@ -51,7 +52,7 @@ export default function EmployeeDetailModal({
     email: employee?.email || '',
     id_card_no: employee?.id_card_no || '',
     address: employee?.address || '',
-    start_date: employee?.start_date || new Date().toISOString().slice(0, 10),
+    start_date: employee?.start_date || localToday(),
     status: employee?.status || 'active',
     avatar_url: employee?.avatar_url || '',
     bank_name: employee?.bank_name || '',
@@ -146,7 +147,7 @@ export default function EmployeeDetailModal({
         position: form.position.trim() || 'พนักงาน',
         salary: Number(form.salary || 0),
         phone: form.phone.trim() || null,
-        start_date: form.start_date || new Date().toISOString().slice(0, 10),
+        start_date: form.start_date || localToday(),
         status: form.status || 'active',
       }
       const extPayload = {
@@ -214,7 +215,7 @@ export default function EmployeeDetailModal({
               new_salary: newSal,
               old_status: oldStat,
               new_status: newStat,
-              effective_date: new Date().toISOString().slice(0, 10),
+              effective_date: localToday(),
             })
             .then(() => {})
         }

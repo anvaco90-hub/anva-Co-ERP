@@ -1,4 +1,5 @@
-import { COMPANY_BANKS } from '../../lib/companyAccounts'
+import { usePaymentAccounts } from '../../components/usePaymentAccounts'
+import { paymentAccountLabel, NO_PAYMENT_ACCOUNTS_MSG } from '../../lib/paymentAccountOptions'
 import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { toast } from '../../lib/toast'
 import { escHtml } from '../../lib/printElement'
@@ -79,6 +80,13 @@ const EXPENSE_BUSINESS_STATUS_META = {
     dotCls: 'bg-orange-500',
     menuItemCls: 'text-orange-800 hover:bg-orange-50/70',
   },
+  // derived from the view's pay_status (deriveExpenseRow), never a stored status
+  'ชำระบางส่วน': {
+    Icon: CreditCard,
+    pillCls: 'bg-sky-50 text-sky-800 border-sky-300 hover:bg-sky-100',
+    dotCls: 'bg-sky-500',
+    menuItemCls: 'text-sky-800 hover:bg-sky-50/70',
+  },
   'รอคืนเงินสำรองจ่าย': {
     Icon: ArrowRightLeft,
     pillCls: 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100',
@@ -157,7 +165,11 @@ export default function ExpensesPage() {
   const [importErrors, setImportErrors] = useState([])
   const [importing, setImporting] = useState(false)
   const [reimburseTarget, setReimburseTarget] = useState(null)
-  const [reimburseBank, setReimburseBank] = useState('1110-02')
+  const [reimburseBank, setReimburseBank] = useState('')
+  const payAccounts = usePaymentAccounts()
+  useEffect(() => {
+    if (!payAccounts.loading) setReimburseBank((v) => v || payAccounts.banks[0]?.code || '')
+  }, [payAccounts.loading, payAccounts.banks])
   const [reimburseDate, setReimburseDate] = useState(localToday())
   const [reimburseSlip, setReimburseSlip] = useState('')
   const [reimburseFile, setReimburseFile] = useState(null)
@@ -225,6 +237,7 @@ export default function ExpensesPage() {
   const handleConfirmReimburse = async (e) => {
     e.preventDefault()
     if (!reimburseTarget) return
+    if (!reimburseBank) return toast(payAccounts.banks.length ? 'กรุณาเลือกบัญชีธนาคารที่ใช้โอนคืน' : NO_PAYMENT_ACCOUNTS_MSG)
 
     setReimbursing(true)
     try {
@@ -417,7 +430,7 @@ export default function ExpensesPage() {
     if (statusFilter === 'pending_reimburse') {
       if (e.status !== 'รอคืนเงินสำรองจ่าย' && e.reimbursement_status !== 'รอคืนเงินสำรองจ่าย') return false
     } else if (statusFilter === 'waiting_payment') {
-      if (e.status !== 'รอชำระเงิน') return false
+      if (e.status !== 'รอชำระเงิน' && e.status !== 'ชำระบางส่วน') return false // partly paid still owes money
     } else if (statusFilter === 'paid') {
       if (!isPaid(e)) return false
     } else if (statusFilter === 'pending') {
@@ -1638,15 +1651,19 @@ export default function ExpensesPage() {
                 <label className="font-bold text-slate-700 block mb-1 text-sm dark:text-slate-300">
                   เลือกบัญชีธนาคารบริษัทที่ใช้โอนคืน *
                 </label>
-                <select
-                  value={reimburseBank}
-                  onChange={(e) => setReimburseBank(e.target.value)}
-                  className="w-full p-2 border border-slate-300 rounded-lg bg-white font-medium text-sm dark:bg-slate-900 dark:border-slate-700"
-                >
-                  {COMPANY_BANKS.map((b) => (
-                    <option key={b.code} value={b.code}>{b.name} {b.accountNo} {b.accountName} ({b.code})</option>
-                  ))}
-                </select>
+                {!payAccounts.loading && !payAccounts.banks.length ? (
+                  <div className="p-2 rounded-lg border border-rose-300 bg-rose-50 text-sm text-rose-800">{NO_PAYMENT_ACCOUNTS_MSG}</div>
+                ) : (
+                  <select
+                    value={reimburseBank}
+                    onChange={(e) => setReimburseBank(e.target.value)}
+                    className="w-full p-2 border border-slate-300 rounded-lg bg-white font-medium text-sm dark:bg-slate-900 dark:border-slate-700"
+                  >
+                    {payAccounts.banks.map((b) => (
+                      <option key={b.code} value={b.code}>{paymentAccountLabel(b)}</option>
+                    ))}
+                  </select>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-2.5 text-sm">

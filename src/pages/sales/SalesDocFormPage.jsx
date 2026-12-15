@@ -7,10 +7,13 @@ import SearchableSelect from '../../components/SearchableSelect'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import CustomerSelectField from '../../components/CustomerSelectField'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
+import WhtRateInput from '../../components/WhtRateInput'
+import { parseWhtRate, whtRateToInput } from '../../lib/whtRate'
 import DocItemsEditor from '../../components/sales/DocItemsEditor'
 import CreditNoteModal from '../../components/accounting/CreditNoteModal'
 import { DOC_META } from '../../components/sales/docMeta'
-import { COMPANY_BANKS, CASH_SOURCES } from '../../lib/companyAccounts'
+import { usePaymentAccounts } from '../../components/usePaymentAccounts'
+import { paymentAccountLabel, NO_PAYMENT_ACCOUNTS_MSG } from '../../lib/paymentAccountOptions'
 import { ACCEPT_ALL, MAX_SIZE, uploadPaymentSlip } from '../../lib/files'
 import { fetchUnifiedCustomers } from '../../lib/contactsSync'
 import { normalizeName } from '../../lib/contactsUtils'
@@ -30,12 +33,13 @@ import { loadQuotationInstallments } from '../../lib/salesBilling'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
 import { round2 } from '../../lib/tax'
+import { localToday, localYmd } from '../../lib/dates'
 
-const today = () => new Date().toISOString().split('T')[0]
+const today = () => localToday()
 const addDays = (d, n) => {
   const x = new Date(`${d}T00:00:00`)
   x.setDate(x.getDate() + n)
-  return x.toISOString().split('T')[0]
+  return localYmd(x)
 }
 const daysBetween = (a, b) => Math.round((new Date(`${b}T00:00:00`) - new Date(`${a}T00:00:00`)) / 86400000)
 
@@ -100,15 +104,23 @@ export default function SalesDocFormPage({ docType }) {
       vatPoint: defaultVatPoint('project'),
       taxType: 'vat_excluded',
       vatRate: 7,
-      whtRate: 0,
+      whtRate: '',
       discountAmount: 0,
       notes: '',
       items: [emptyItem()],
-      receiveAccountCode: COMPANY_BANKS[0]?.code || '',
+      receiveAccountCode: '',
       slipKeys: [],
     }
   })
   const set = (patch) => setForm((f) => ({ ...f, ...patch }))
+
+  const payAccounts = usePaymentAccounts()
+  // receive accounts come from account settings; preselect the first (bank, else cash) once loaded
+  useEffect(() => {
+    if (payAccounts.loading) return
+    const first = (payAccounts.banks[0] || payAccounts.cash[0])?.code || ''
+    setForm((f) => (f.receiveAccountCode ? f : { ...f, receiveAccountCode: first }))
+  }, [payAccounts.loading, payAccounts.banks, payAccounts.cash])
 
   const [candidates, setCandidates] = useState([])
   const [projects, setProjects] = useState([])
@@ -184,7 +196,7 @@ export default function SalesDocFormPage({ docType }) {
           const items = await fetchDocItems(docType === 'INV' ? 'BL' : 'INV', data)
           if (!alive) return
           setRefItems(items)
-          if (docType === 'INV') set({ whtRate: Number(data.wht_rate) || 0 })
+          if (docType === 'INV') set({ whtRate: whtRateToInput(data.wht_rate) })
         }
       })().catch((e) => alive && setSubmitError(e.message))
     return () => { alive = false }
@@ -201,12 +213,13 @@ export default function SalesDocFormPage({ docType }) {
   }, [docType, candidates, refDoc])
 
   const selectedInstallment = installments.find((r) => r.seq === Number(form.installmentSeq))
+  const whtParsed = parseWhtRate(form.whtRate)
   const unreferencedTotals = computeDocTotals({
     items: form.items,
     taxType: form.taxType,
     vatRate: form.vatRate,
     discountAmount: form.discountAmount,
-    whtRate: form.whtRate,
+    whtRate: whtParsed.rate,
   })
   const grossBeforeItemDiscount = useMemo(
     () =>
@@ -219,7 +232,7 @@ export default function SalesDocFormPage({ docType }) {
     [form.items]
   )
   const perItemDiscountAmount = round2(Math.max(0, grossBeforeItemDiscount - unreferencedTotals.gross))
-  const receiptAmounts = docType === 'INV' && referenced && refDoc ? computeReceiptAmounts({ billing: refDoc, whtRate: form.whtRate }) : null
+  const receiptAmounts = docType === 'INV' && referenced && refDoc ? computeReceiptAmounts({ billing: refDoc, whtRate: whtParsed.rate }) : null
 
   const computeWholeBillDiscountBaht = (mode, type, rawVal, gross) => {
     if (mode !== 'whole_bill') return 0
@@ -269,6 +282,14 @@ export default function SalesDocFormPage({ docType }) {
   const submit = async () => {
     setSubmitError('')
     const check = validateSalesDocForm(docType, form)
+    if (docType === 'INV' && !payAccounts.loading && !payAccounts.all.length) {
+      check.ok = false
+      check.errors = { ...check.errors, receiveAccountCode: NO_PAYMENT_ACCOUNTS_MSG }
+    }
+    if (!whtParsed.ok) {
+      check.ok = false
+      check.errors = { ...check.errors, whtRate: whtParsed.error }
+    }
     setErrors(check.errors)
     if (!check.ok) {
       requestAnimationFrame(() => summaryRef.current?.focus())
@@ -297,7 +318,7 @@ export default function SalesDocFormPage({ docType }) {
           issueDate: form.issueDate,
           receivedDate: form.receivedDate,
           receiveAccountCode: form.receiveAccountCode,
-          whtRate: Number(form.whtRate) || 0,
+          whtRate: whtParsed.rate,
           slipKeys: form.slipKeys,
           notes: form.notes || null,
         })
@@ -324,7 +345,7 @@ export default function SalesDocFormPage({ docType }) {
             header,
             items,
             receiveAccountCode: form.receiveAccountCode,
-            whtRate: Number(form.whtRate) || 0,
+            whtRate: whtParsed.rate,
             slipKeys: form.slipKeys,
           })
       }
@@ -602,12 +623,7 @@ export default function SalesDocFormPage({ docType }) {
                     </Field>
                   )}
                   <Field id="wht" title="หักภาษี ณ ที่จ่าย (WHT)">
-                    <select id="wht" value={String(form.whtRate)} onChange={(e) => set({ whtRate: Number(e.target.value) })} className={input}>
-                      <option value="0">ไม่หัก ณ ที่จ่าย</option>
-                      <option value="1">หัก 1%</option>
-                      <option value="3">หัก 3%</option>
-                      <option value="5">หัก 5%</option>
-                    </select>
+                    <WhtRateInput id="wht" value={form.whtRate} onChange={(v) => set({ whtRate: v })} className={input} />
                   </Field>
                 </div>
               )}
@@ -653,7 +669,7 @@ export default function SalesDocFormPage({ docType }) {
                     {unreferencedTotals.wht_amount > 0 && (
                       <>
                         <div className="flex justify-between text-amber-700 dark:text-amber-400 font-semibold border-t border-slate-200 dark:border-slate-700 pt-2">
-                          <span>หักภาษี ณ ที่จ่าย ({form.whtRate}%):</span>
+                          <span>หักภาษี ณ ที่จ่าย ({whtParsed.rate}%):</span>
                           <span className="font-sans tabular-nums font-bold">{baht(unreferencedTotals.wht_amount)} บาท</span>
                         </div>
                         <div className="flex justify-between font-bold text-sm text-emerald-800 dark:text-emerald-300">
@@ -684,7 +700,7 @@ export default function SalesDocFormPage({ docType }) {
                     </div>
                     {receiptAmounts.wht_amount > 0 && (
                       <div className="flex justify-between text-amber-700 dark:text-amber-400 font-semibold border-t border-slate-200 dark:border-slate-700 pt-2">
-                        <span>หัก ณ ที่จ่าย ({form.whtRate}%):</span>
+                        <span>หัก ณ ที่จ่าย ({whtParsed.rate}%):</span>
                         <span className="font-sans tabular-nums font-bold">{baht(receiptAmounts.wht_amount)} บาท</span>
                       </div>
                     )}
@@ -708,14 +724,18 @@ export default function SalesDocFormPage({ docType }) {
               <input id="received" type="date" value={form.receivedDate} onChange={(e) => set({ receivedDate: e.target.value })} className={fieldErrorClass(errors.receivedDate, input)} />
             </Field>
             <Field id="account" title="บัญชีที่รับเงิน *" error={errors.receiveAccountCode}>
-              <select id="account" value={form.receiveAccountCode} onChange={(e) => set({ receiveAccountCode: e.target.value })} className={fieldErrorClass(errors.receiveAccountCode, input)}>
-                <optgroup label="ธนาคาร">
-                  {COMPANY_BANKS.map((a) => <option key={a.code} value={a.code}>{a.name}</option>)}
-                </optgroup>
-                <optgroup label="เงินสด">
-                  {CASH_SOURCES.map((a) => <option key={a.code} value={a.code}>{a.name}</option>)}
-                </optgroup>
-              </select>
+              {!payAccounts.loading && !payAccounts.all.length ? (
+                <p className="text-sm text-rose-600">{NO_PAYMENT_ACCOUNTS_MSG}</p>
+              ) : (
+                <select id="account" value={form.receiveAccountCode} onChange={(e) => set({ receiveAccountCode: e.target.value })} className={fieldErrorClass(errors.receiveAccountCode, input)}>
+                  <optgroup label="ธนาคาร">
+                    {payAccounts.banks.map((a) => <option key={a.code} value={a.code}>{paymentAccountLabel(a)}</option>)}
+                  </optgroup>
+                  <optgroup label="เงินสด">
+                    {payAccounts.cash.map((a) => <option key={a.code} value={a.code}>{paymentAccountLabel(a)}</option>)}
+                  </optgroup>
+                </select>
+              )}
             </Field>
             <Field id="slips" title="สลิปการโอน * (อย่างน้อย 1 ไฟล์)" error={errors.slipKeys}>
               <input

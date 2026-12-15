@@ -30,6 +30,7 @@ import Pagination from '../../components/Pagination'
 import TableSortFilter from '../../components/TableSortFilter'
 import GoodsReceiptReportModal from '../../components/reports/GoodsReceiptReportModal'
 import Modal from '../../components/common/Modal'
+import { localToday, localYmd } from '../../lib/dates'
 
 const TYPE = { receipt: 'รับเข้าสโตร์', adjustment: 'ปรับปรุงสต็อก', migration: 'ยกมา' }
 
@@ -98,7 +99,7 @@ export default function ReceiptsList() {
   const handleDatePreset = (preset) => {
     setDatePreset(preset)
     const today = new Date()
-    const formatDate = (d) => d.toISOString().slice(0, 10)
+    const formatDate = localYmd
 
     if (preset === 'all') {
       setStartDate('')
@@ -133,7 +134,7 @@ export default function ReceiptsList() {
   const [qty, setQty] = useState('')
   const [unitPrice, setUnitPrice] = useState('')
   const [projectId, setProjectId] = useState('')
-  const [taxInvoiceDate, setTaxInvoiceDate] = useState(new Date().toISOString().slice(0, 10))
+  const [taxInvoiceDate, setTaxInvoiceDate] = useState(localToday())
 
   const loadData = useCallback(() => {
     supabase.from('stock_lots')
@@ -332,7 +333,7 @@ export default function ReceiptsList() {
         qty_received: quantity,
         qty_remaining: quantity,
         unit_cost: price,
-        received_date: taxInvoiceDate || new Date().toISOString().split('T')[0],
+        received_date: taxInvoiceDate || localToday(),
       }).select('id').single()
       if (lotErr) throw lotErr
 
@@ -1069,7 +1070,7 @@ export default function ReceiptsList() {
               { id: '7days', label: '7 วันล่าสุด' },
               { id: '30days', label: '30 วันล่าสุด' },
               { id: 'thisMonth', label: 'เดือนนี้' },
-              { id: 'thisYear', label: 'ปีนี้ (2569)' },
+              { id: 'thisYear', label: `ปีนี้ (${new Date().getFullYear() + 543})` },
             ].map((p) => (
               <button
                 key={p.id}

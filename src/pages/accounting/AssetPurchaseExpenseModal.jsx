@@ -21,6 +21,8 @@ import { fetchPaymentAccounts } from '../../lib/accountRoles'
 import { toast } from '../../lib/toast'
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
+import WhtRateInput from '../../components/WhtRateInput'
+import { parseWhtRate } from '../../lib/whtRate'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import {
   FileText,
@@ -41,7 +43,6 @@ import {
 import Modal from '../../components/common/Modal'
 
 const CREDIT_OPTIONS = [0, 7, 15, 30, 45, 60, 90]
-const WHT_RATE_OPTIONS = [1, 2, 3, 5]
 
 const createEmptyAssetRow = (defaultCategory) => ({
   id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -92,7 +93,7 @@ export default function AssetPurchaseExpenseModal({
   const [internalNotes, setInternalNotes] = useState('')
   const [vatEnabled, setVatEnabled] = useState(true)
   const [whtEnabled, setWhtEnabled] = useState(false)
-  const [whtRate, setWhtRate] = useState(3)
+  const [whtRate, setWhtRate] = useState('3') // free input string
 
   // Attachments
   const [generalAttachments, setGeneralAttachments] = useState([])
@@ -136,7 +137,7 @@ export default function AssetPurchaseExpenseModal({
     setInternalNotes('')
     setVatEnabled(true)
     setWhtEnabled(false)
-    setWhtRate(3)
+    setWhtRate('3')
     setGeneralAttachments([])
     setFinanceAttachments([])
     setBottomTab('payment')
@@ -166,6 +167,7 @@ export default function AssetPurchaseExpenseModal({
     if (isOpen && recordPaymentNow && payAccounts.length === 0) fetchPaymentAccounts().then(setPayAccounts).catch(() => setPayAccounts([]))
   }, [isOpen, recordPaymentNow, payAccounts.length])
 
+  const whtParsed = parseWhtRate(whtRate)
   const totals = useMemo(
     () =>
       computeExpenseTotals({
@@ -173,9 +175,9 @@ export default function AssetPurchaseExpenseModal({
         priceType,
         vatEnabled,
         whtEnabled,
-        whtRate,
+        whtRate: whtParsed.rate,
       }),
-    [items, priceType, vatEnabled, whtEnabled, whtRate]
+    [items, priceType, vatEnabled, whtEnabled, whtParsed.rate]
   )
 
   const vendorOptions = useMemo(
@@ -265,6 +267,10 @@ export default function AssetPurchaseExpenseModal({
 
   const handleSave = async (mode = 'close') => {
     setFormError('')
+    if (whtEnabled && !whtParsed.ok) {
+      setFormError(whtParsed.error)
+      return
+    }
     const activeRows = items.filter(
       (r) => String(r.description || '').trim() || Number(r.unit_price || 0) > 0
     )
@@ -898,15 +904,13 @@ export default function AssetPurchaseExpenseModal({
 
                 {whtEnabled && (
                   <div className="flex items-center gap-2">
-                    <select
-                      value={whtRate}
-                      onChange={(e) => setWhtRate(Number(e.target.value))}
-                      className="rounded border border-slate-300 px-2 py-1 text-sm font-semibold bg-white"
-                    >
-                      {WHT_RATE_OPTIONS.map((r) => (
-                        <option key={r} value={r}>{r}%</option>
-                      ))}
-                    </select>
+                    <div className="w-28">
+                      <WhtRateInput
+                        value={whtRate}
+                        onChange={setWhtRate}
+                        className="w-full rounded border border-slate-300 px-2 py-1 pr-8 text-sm font-semibold bg-white"
+                      />
+                    </div>
                     <select
                       aria-label="แบบ ภ.ง.ด."
                       value={whtForm}

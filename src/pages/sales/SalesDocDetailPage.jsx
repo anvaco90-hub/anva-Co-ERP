@@ -8,7 +8,8 @@ import CancelDocDialog from '../../components/sales/CancelDocDialog'
 import DocItemsEditor from '../../components/sales/DocItemsEditor'
 import SalesDocPrintModal from '../../components/reports/SalesDocPrintModal'
 import { DOC_META, docNo, docStatus, partyOf, statusGroup } from '../../components/sales/docMeta'
-import { COMPANY_BANKS, CASH_SOURCES } from '../../lib/companyAccounts'
+import { usePaymentAccounts } from '../../components/usePaymentAccounts'
+import { accountNameByCode } from '../../lib/paymentAccountOptions'
 import { fetchDocChain, fetchDocItems, fetchQuotationSupplementalDetails, isSummaryInstallmentLine } from '../../lib/salesDocumentsApi'
 import { docTitles, effectiveVatPoint, printTitle } from '../../lib/salesDocuments'
 import { inferQuotationTaxType } from '../../lib/tax'
@@ -18,7 +19,6 @@ import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
 import Modal from '../../components/common/Modal'
 
-const accountName = (code) => [...COMPANY_BANKS, ...CASH_SOURCES].find((a) => a.code === code)?.name || code || '-'
 const taxTypeLabel = (tt) =>
   tt === 'vat_included' ? 'มี VAT รวม 7% แล้ว' : tt === 'vat_exempt' ? 'ไม่มี VAT' : 'มี VAT แยก +7%'
 const saleTypeLabel = (st) => (st === 'product' ? 'ขายสินค้า' : st === 'project' ? 'งานโครงการ' : '-')
@@ -43,6 +43,7 @@ function Row({ k, v, strong }) {
 
 export default function SalesDocDetailPage({ docType }) {
   const { profile } = useAuth()
+  const payAccounts = usePaymentAccounts({ includeInactive: true })
   const canWrite = can(profile?.role, 'sales_docs')
   const { id } = useParams()
   const navigate = useNavigate()
@@ -316,7 +317,7 @@ export default function SalesDocDetailPage({ docType }) {
             <Row k="วันที่ออก" v={doc.issue_date || '-'} />
             {docType === 'BL' && <Row k="ครบกำหนด" v={doc.due_date || '-'} />}
             {docType === 'INV' && <Row k="วันที่รับเงิน" v={doc.received_date || '-'} />}
-            {docType === 'INV' && <Row k="บัญชีรับเงิน" v={accountName(doc.receive_account_code)} />}
+            {docType === 'INV' && <Row k="บัญชีรับเงิน" v={accountNameByCode(payAccounts.all, doc.receive_account_code)} />}
             {docType === 'CN' && doc.refund_method && <Row k="วิธีคืนเงิน" v={doc.refund_method} />}
             {blDoc && (qt || blDoc.installment_seq) && (
               <Row
