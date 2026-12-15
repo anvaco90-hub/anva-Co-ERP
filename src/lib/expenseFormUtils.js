@@ -301,6 +301,7 @@ export function deriveExpenseRow(row, { payStatus, payments = [], vendors = [] }
   if (row.status === 'รอดำเนินการ' || row.status === 'รอชำระเงิน') {
     if (row.reimbursement_status === 'รอคืนเงินสำรองจ่าย') out.status = 'รอคืนเงินสำรองจ่าย'
     else if (payStatus === 'ชำระเงินแล้ว') out.status = 'จ่ายเงินแล้ว'
+    else if (payStatus === 'ชำระบางส่วน') out.status = 'ชำระบางส่วน' // view label, display only: set_expense_status rejects it
   }
 
   const paid = live.filter((p) => ['EXP', 'PO'].includes(p.document_type) && p.payment_stage !== 'advance_reimburse')

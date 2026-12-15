@@ -80,6 +80,13 @@ const EXPENSE_BUSINESS_STATUS_META = {
     dotCls: 'bg-orange-500',
     menuItemCls: 'text-orange-800 hover:bg-orange-50/70',
   },
+  // derived from the view's pay_status (deriveExpenseRow), never a stored status
+  'ชำระบางส่วน': {
+    Icon: CreditCard,
+    pillCls: 'bg-sky-50 text-sky-800 border-sky-300 hover:bg-sky-100',
+    dotCls: 'bg-sky-500',
+    menuItemCls: 'text-sky-800 hover:bg-sky-50/70',
+  },
   'รอคืนเงินสำรองจ่าย': {
     Icon: ArrowRightLeft,
     pillCls: 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100',
@@ -423,7 +430,7 @@ export default function ExpensesPage() {
     if (statusFilter === 'pending_reimburse') {
       if (e.status !== 'รอคืนเงินสำรองจ่าย' && e.reimbursement_status !== 'รอคืนเงินสำรองจ่าย') return false
     } else if (statusFilter === 'waiting_payment') {
-      if (e.status !== 'รอชำระเงิน') return false
+      if (e.status !== 'รอชำระเงิน' && e.status !== 'ชำระบางส่วน') return false // partly paid still owes money
     } else if (statusFilter === 'paid') {
       if (!isPaid(e)) return false
     } else if (statusFilter === 'pending') {

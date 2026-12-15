@@ -212,7 +212,10 @@ test('deriveExpenseRow: RPC doc takes paid state, bank, vendor and slip from rea
     { document_type: 'AP', payment_stage: 'advance_reimburse', amount_paid: 100, slip_keys: ['slip.pdf'] },
   ]
   const d = deriveExpenseRow(row, { payStatus: 'ชำระบางส่วน', payments, vendors: [{ legacyVendorId: 'v1', vendor_name: 'ร้าน A' }] })
-  assert.equal(d.status, 'รอดำเนินการ')
+  // installments: some paid shows the view's partial label (display only, never saved)
+  assert.equal(d.status, 'ชำระบางส่วน')
+  assert.equal(deriveExpenseRow({ ...row, status: 'รอชำระเงิน' }, { payStatus: 'ชำระบางส่วน' }).status, 'ชำระบางส่วน')
+  assert.equal(deriveExpenseRow(row, { payStatus: 'รอชำระเงิน' }).status, 'รอดำเนินการ')
   assert.equal(d.vendors.vendor_name, 'ร้าน A')
   assert.deepEqual(d.bankPaid, { '1110-03': 500 })
   assert.equal(d.cashPaid, 500)
