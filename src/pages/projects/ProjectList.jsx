@@ -5,7 +5,7 @@ import { useAuth } from "../../context/AuthContext";
 import { baht } from "../../lib/projects";
 import { can } from "../../lib/permissions";
 import ProjectStatusControl from "./ProjectStatusControl";
-import { resolveProjectContractInfo } from "../../lib/projectFinancials";
+import { contractOf } from "../../lib/jobCostSheet";
 import { Building2, Calendar, DollarSign, Plus, Search, ArrowRight, Layers } from "lucide-react";
 import Pagination from "../../components/Pagination";
 import TableSortFilter from "../../components/TableSortFilter";
@@ -50,14 +50,10 @@ export default function ProjectList() {
       supabase.from("projects").select("*").order("created_at", { ascending: false }),
       supabase
         .from("quotations")
-        .select("id, project_id, quotation_no, status, grand_total, total_amount")
+        .select("id, project_id, quotation_no, status, tax_type, subtotal, after_discount, vat_amount")
         .order("issue_date", { ascending: false }),
-      supabase
-        .from("boqs")
-        .select("id, project_id, boq_no, status, grand_total")
-        .order("created_at", { ascending: false }),
     ])
-      .then(([pRes, qRes, bRes]) => {
+      .then(([pRes, qRes]) => {
         if (pRes.error) {
           console.error(pRes.error);
           setError("ไม่สามารถโหลดข้อมูลโครงการได้");
@@ -67,7 +63,6 @@ export default function ProjectList() {
         }
         const rawProjects = pRes.data || [];
         const quotes = qRes.error ? [] : qRes.data || [];
-        const boqsList = bRes.error ? [] : bRes.data || [];
 
         const quotesByPrj = {};
         quotes.forEach((qt) => {
@@ -76,23 +71,13 @@ export default function ProjectList() {
           quotesByPrj[qt.project_id].push(qt);
         });
 
-        const boqsByPrj = {};
-        boqsList.forEach((b) => {
-          if (!b.project_id) return;
-          if (!boqsByPrj[b.project_id]) boqsByPrj[b.project_id] = [];
-          boqsByPrj[b.project_id].push(b);
-        });
-
         const enriched = rawProjects.map((p) => {
-          const contractInfo = resolveProjectContractInfo(
-            p,
-            quotesByPrj[p.id] || [],
-            boqsByPrj[p.id] || []
-          );
+          const contract = contractOf(p, quotesByPrj[p.id] || []);
           return {
             ...p,
-            contract_amount: contractInfo.amount,
-            contract_source_label: contractInfo.sourceLabel,
+            contract_amount: contract.total,
+            contract_pre_vat: contract.subtotal,
+            contract_has_vat: contract.vat > 0,
           };
         });
 
@@ -142,7 +127,9 @@ export default function ProjectList() {
     return shown.slice(start, start + pageSize);
   }, [shown, currentPage, pageSize]);
 
-  const totalContractAll = projects.reduce((sum, p) => sum + Number(p.contract_amount || p.budget_total || 0), 0);
+  const totalContractAll = projects.reduce((sum, p) => sum + Number(p.contract_amount || 0), 0);
+  const contracted = projects.filter((p) => Number(p.contract_amount) > 0);
+  const totalVatLabel = contracted.every((p) => p.contract_has_vat) ? "รวม VAT" : contracted.some((p) => p.contract_has_vat) ? "บางโครงการไม่รวม VAT" : "ไม่รวม VAT";
   const activeCount = projects.filter((p) => p.status === 'in_progress' || p.status === 'active').length;
 
   return (
@@ -197,7 +184,7 @@ export default function ProjectList() {
             <span>{baht(totalContractAll)}</span>
             <span className="text-sm font-normal text-emerald-800/80 dark:text-slate-400">บาท</span>
           </div>
-          <div className="mt-1 text-sm text-slate-600 dark:text-slate-400">สัญญาจ้างงานวิศวกรรมและติดตั้ง</div>
+          <div className="mt-1 text-sm text-slate-600 dark:text-slate-400">สัญญาจ้างงานวิศวกรรมและติดตั้ง ({totalVatLabel})</div>
         </div>
 
         {/* Card 3: การคุมงบประมาณ */}
@@ -243,8 +230,9 @@ export default function ProjectList() {
             const displayDate = p.updated_at || p.created_at;
             const contractAmt = Number(p.contract_amount || 0);
             const budgetAmt = Number(p.budget_total || 0);
-            const grossMargin = contractAmt > 0 ? contractAmt - budgetAmt : 0;
-            const grossMarginPct = contractAmt > 0 ? ((grossMargin / contractAmt) * 100).toFixed(1) : "0.0";
+            const preVat = Number(p.contract_pre_vat || 0);
+            const grossMargin = preVat > 0 ? preVat - budgetAmt : 0;
+            const grossMarginPct = preVat > 0 ? ((grossMargin / preVat) * 100).toFixed(1) : "0.0";
 
             return (
               <div
@@ -289,13 +277,16 @@ export default function ProjectList() {
                       <div className="font-bold font-mono text-slate-900 dark:text-white text-sm tabular-nums mt-0.5">
                         {contractAmt > 0 ? `${baht(contractAmt)} บ.` : "-"}
                       </div>
+                      {contractAmt > 0 && (
+                        <div className="text-xs text-slate-500 dark:text-slate-400">{p.contract_has_vat ? "รวม VAT" : "ไม่รวม VAT"}</div>
+                      )}
                     </div>
                     <div>
                       <div className="text-xs text-slate-500 dark:text-slate-400">งบประมาณควบคุม (Budget)</div>
                       <div className="font-bold font-mono text-indigo-700 dark:text-indigo-400 text-sm tabular-nums mt-0.5">{baht(budgetAmt)} บ.</div>
                     </div>
                     <div className="col-span-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between text-xs">
-                      <span className="text-slate-500 dark:text-slate-400">กำไรขั้นต้นคาดการณ์:</span>
+                      <span className="text-slate-500 dark:text-slate-400">กำไรขั้นต้นคาดการณ์ (ก่อน VAT):</span>
                       <span className={`font-bold font-mono tabular-nums ${grossMargin >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
                         {contractAmt > 0 ? `${baht(grossMargin)} บ. (${grossMarginPct}%)` : "รอเชื่อมสัญญา"}
                       </span>

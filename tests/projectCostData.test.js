@@ -1,3 +1,4 @@
+import { retentionPaymentCosts } from '../src/lib/retention.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { loadProjectCost } from '../src/lib/projectCostData.js'
@@ -31,4 +32,13 @@ test('one failing table warns and keeps the rest', async () => {
   assert.equal(warnings.length, 1)
   assert.match(warnings[0], /boom/)
   assert.deepEqual(input.fleet, [])
+})
+
+// a retention payment is net cash (VAT in, WHT out); project cost is the work amount before VAT
+test('retention payments are costed at the pre-VAT work amount, to the satang when paid in parts', () => {
+  const vatAndWht = { contract_amount: 10000, vat_enabled: true, wht_enabled: true }
+  assert.deepEqual(retentionPaymentCosts(vatAndWht, [{ amount: 10400 }]), [10000])
+  const parts = retentionPaymentCosts(vatAndWht, [{ amount: 3466.67 }, { amount: 3466.67 }, { amount: 3466.66 }])
+  assert.equal(Math.round(parts.reduce((a, b) => a + b, 0) * 100) / 100, 10000)
+  assert.deepEqual(retentionPaymentCosts({ contract_amount: 10000, vat_enabled: true, wht_enabled: false }, [{ amount: 5350 }]), [5000])
 })

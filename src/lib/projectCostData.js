@@ -1,4 +1,5 @@
 // Reads everything buildJobCostSheet needs for one project. Used by the summary report and the project page.
+import { retentionPaymentCosts } from './retention.js'
 import { supabase as defaultSupabase } from './supabase.js'
 import { allocateOfficeCost, allocateSalaries, officeCost } from './siteAllocation.js'
 
@@ -23,7 +24,7 @@ export async function loadProjectCost(projectId, { client = defaultSupabase, can
     safe('ค่าใช้จ่าย', eq('expenses', 'id, expense_no, expense_date, status, po_id, subtotal, vat_amount, total_amount, expense_category, account_code, description'), warn),
     safe('ฟีดการ์ด', eq('fleet_card_expenses', 'id, slip_no, vehicle_plate, amount, vat_claim, transaction_date'), warn),
     safe('ค่าแรงรายวัน', eq('daily_labor_lines', 'id, worker_name, amount, end_date, daily_labor_sheets(status)'), warn),
-    safe('ค่าประกันงาน', eq('retention_guarantees', 'id, retention_no, contractor_name, retention_payments(amount, pay_date)'), warn),
+    safe('ค่าประกันงาน', eq('retention_guarantees', 'id, retention_no, contractor_name, contract_amount, vat_enabled, wht_enabled, retention_payments(amount, pay_date)'), warn),
     safe('ลงหน้างาน', client.from('staff_site_logs').select('staff_id, month, project_id, days'), warn),
     safe('ใบเบิกพัสดุ', eq('stock_issues', `id, issue_no, issue_date, approval_status, stock_issue_items(item_id, quantity, unit_cost, ${stockItem})`), warn),
     safe('คืนคลัง', eq('stock_adjustments', `id, adj_no, item_id, qty_before, qty_after, unit_cost, created_at, ${stockItem}`, 'source_project_id'), warn),
@@ -62,7 +63,10 @@ export async function loadProjectCost(projectId, { client = defaultSupabase, can
       expenses,
       fleet,
       laborLines: labor.map((l) => ({ ...l, sheet_status: l.daily_labor_sheets?.status })),
-      retentionPayments: retention.flatMap((r) => (r.retention_payments || []).map((p, n) => ({ ...p, id: `${r.id}-${n}`, retention_no: r.retention_no, contractor_name: r.contractor_name }))),
+      retentionPayments: retention.flatMap((r) => {
+        const costs = retentionPaymentCosts(r, r.retention_payments || [])
+        return (r.retention_payments || []).map((p, n) => ({ ...p, amount: costs[n], id: `${r.id}-${n}`, retention_no: r.retention_no, contractor_name: r.contractor_name }))
+      }),
       officeAllocated,
       salaryAllocated,
       stockIssues,

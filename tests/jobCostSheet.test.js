@@ -125,3 +125,19 @@ it('fuel claimed for input VAT is costed without the VAT', () => {
   const s = buildJobCostSheet({ fleet: [{ id: 'f', amount: 107, vat_claim: true }, { id: 'g', amount: 50 }] })
   assert.equal(s.sources.fleet, 150)
 })
+
+it('every one of the six budget categories receives its own spend', () => {
+  const s = buildJobCostSheet({
+    budgetItems: [],
+    expenses: ['5110-01', '5120-01', '5140-01', '5130-01', '5200-01'].map((account_code, i) => ({ id: `e${i}`, account_code, subtotal: i + 1 })),
+  })
+  assert.deepEqual(s.categories.map((c) => c.actual), [1, 2, 3, 4, 5, 0])
+})
+
+// QuotationForm stores after_discount with VAT inside when prices include VAT, and grand_total net of WHT
+it('contract value: VAT is not added twice, and withholding tax does not shrink it', () => {
+  const inc = contractOf({}, [{ status: 'approved', tax_type: 'vat_included', after_discount: 1070, vat_amount: 70, grand_total: 1060 }])
+  assert.deepEqual([inc.subtotal, inc.vat, inc.total], [1000, 70, 1070])
+  const exempt = contractOf({}, [{ status: 'approved', tax_type: 'vat_exempt', after_discount: 500, vat_amount: 0 }])
+  assert.deepEqual([exempt.subtotal, exempt.vat, exempt.total], [500, 0, 500])
+})

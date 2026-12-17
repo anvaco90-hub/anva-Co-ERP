@@ -107,6 +107,7 @@ export default function ProjectDetail() {
 
   // View Mode: 'categories' (สรุปรายหมวด) | 'itemized' (แจกแจงรายการอุปกรณ์ย่อย)
   const [viewMode, setViewMode] = useState("categories");
+  const [itemFilter, setItemFilter] = useState(null); // category shown in the item table; null = all
 
   // New Item Form State
   const [showAddForm, setShowAddForm] = useState(false);
@@ -276,7 +277,7 @@ export default function ProjectDetail() {
   );
 
   const contractAmount = sheet.contract.subtotal;
-  const contractSourceLabel = sheet.contract.source ? `อ้างอิง: ${sheet.contract.source} (ก่อน VAT)` : "ยังไม่ได้ระบุสัญญาหรือใบเสนอราคา";
+  const contractSourceLabel = sheet.contract.source ? `อ้างอิง: ${sheet.contract.source}` : "ยังไม่ได้ระบุสัญญาหรือใบเสนอราคา";
   const totalBudget = sheet.budget;
   const budgetFromItemsOnly = !(Number(project?.budget_total) > 0) && sheet.budget > 0;
   const allocatedBudget = items.reduce((s, i) => s + Number(i.budgeted_amount || 0), 0);
@@ -295,6 +296,7 @@ export default function ProjectDetail() {
   const activeExpenses = expenses.filter((r) => !isCancelledStatus(r.status));
   const activeInvoices = salesInvoices.filter((r) => !isCancelledStatus(r.status));
   const categorySummary = sheet.categories.map((c) => ({ ...c, actualSpent: c.actual }));
+  const shownItems = itemFilter ? items.filter((i) => normalizeBudgetCategory(i.category) === itemFilter) : items;
 
   const durationDays = calcDurationDays(project?.start_date, project?.end_date);
 
@@ -638,7 +640,8 @@ export default function ProjectDetail() {
           <div className="rounded-xl bg-slate-50/80 dark:bg-slate-800/60 p-3 border border-slate-200/80 dark:border-slate-800">
             <div className="text-slate-500 dark:text-slate-400 font-semibold">มูลค่าสัญญารวม (Contract)</div>
             <div className="text-base font-black font-mono text-slate-900 dark:text-white mt-0.5 tabular-nums">
-              {contractAmount > 0 ? `${baht(contractAmount)} บ.` : "-"}
+              {contractAmount > 0 ? `${baht(sheet.contract.total)} บ.` : "-"}
+              {contractAmount > 0 && <span className="ml-1 text-xs font-semibold text-slate-500 dark:text-slate-400">{sheet.contract.vat > 0 ? "รวม VAT" : "ไม่รวม VAT"}</span>}
             </div>
             <div className="text-xs text-slate-500 dark:text-slate-400 truncate" title={contractSourceLabel}>
               {contractSourceLabel}
@@ -656,7 +659,7 @@ export default function ProjectDetail() {
           </div>
 
           <div className="rounded-xl bg-slate-50/80 dark:bg-slate-800/60 p-3 border border-slate-200/80 dark:border-slate-800">
-            <div className="text-slate-500 dark:text-slate-400 font-semibold">กำไรขั้นต้นคาดการณ์ (Margin)</div>
+            <div className="text-slate-500 dark:text-slate-400 font-semibold">กำไรขั้นต้นคาดการณ์ (ก่อน VAT)</div>
             <div className={`text-base font-black font-mono mt-0.5 tabular-nums ${projectedGrossMargin >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}>
               {contractAmount > 0 ? `${baht(projectedGrossMargin)} บ.` : "-"}
             </div>
@@ -835,7 +838,7 @@ export default function ProjectDetail() {
               </button>
               <button
                 type="button"
-                onClick={() => setViewMode("itemized")}
+                onClick={() => { setItemFilter(null); setViewMode("itemized"); }}
                 className={`rounded-lg px-3 py-1.5 transition ${viewMode === "itemized"
                     ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs"
                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
@@ -991,7 +994,8 @@ export default function ProjectDetail() {
           <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {categorySummary.map((cat, idx) => {
               const catPct = totalBudget > 0 ? ((cat.budgeted / totalBudget) * 100).toFixed(1) : "0.0";
-              const usedPct = cat.budgeted > 0 ? ((cat.actualSpent / cat.budgeted) * 100).toFixed(1) : cat.actualSpent > 0 ? "100.0" : "0.0";
+              const usedPct = cat.budgeted > 0 ? ((cat.actualSpent / cat.budgeted) * 100).toFixed(1) : "0.0";
+              const noBudget = cat.budgeted <= 0 && cat.actualSpent > 0;
               const catRemain = cat.budgeted - cat.actualSpent;
 
               return (
@@ -1019,7 +1023,7 @@ export default function ProjectDetail() {
                     <div className="mt-3 space-y-1">
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-slate-600 dark:text-slate-400">ใช้จริง/สั่งซื้อแล้ว:</span>
-                        <span className="font-bold font-mono text-amber-800 dark:text-amber-400">{baht(cat.actualSpent)} บ. ({usedPct}%)</span>
+                        <span className="font-bold font-mono text-amber-800 dark:text-amber-400">{baht(cat.actualSpent)} บ. ({noBudget ? "ยังไม่ได้ตั้งงบ" : `${usedPct}%`})</span>
                       </div>
                       <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
                         <div
@@ -1028,9 +1032,9 @@ export default function ProjectDetail() {
                         />
                       </div>
                       <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 pt-0.5">
-                        <span>คงเหลือในหมวด:</span>
+                        <span>{catRemain >= 0 ? "คงเหลือในหมวด:" : "เกินงบ:"}</span>
                         <span className={`font-bold ${catRemain >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
-                          {baht(catRemain)} บ.
+                          {baht(Math.abs(catRemain))} บ.
                         </span>
                       </div>
                     </div>
@@ -1039,7 +1043,7 @@ export default function ProjectDetail() {
                   <div className="mt-3 pt-2 border-t border-slate-200/60 dark:border-slate-700/60">
                     <button
                       type="button"
-                      onClick={() => setViewMode("itemized")}
+                      onClick={() => { setItemFilter(cat.name); setViewMode("itemized"); }}
                       className="text-xs font-semibold text-amber-800 dark:text-amber-400 hover:underline flex items-center justify-between w-full"
                     >
                       <span>ดูรายการย่อย ({cat.itemsCount} รายการ)</span>
@@ -1076,6 +1080,17 @@ export default function ProjectDetail() {
             </div>
           </div>
         ) : (
+          <>
+          {itemFilter && (
+            <div className="mt-5 flex items-center justify-between gap-2 text-sm">
+              <span className="font-bold text-slate-900 dark:text-slate-100">
+                {itemFilter} ({shownItems.length} รายการ)
+              </span>
+              <button type="button" onClick={() => setItemFilter(null)} className="font-semibold text-amber-800 dark:text-amber-400 hover:underline">
+                แสดงทุกหมวด
+              </button>
+            </div>
+          )}
           <div className="mt-5 overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
               <table className="table-auto w-full text-left text-sm">
                 <thead className="erp-thead">
@@ -1092,7 +1107,12 @@ export default function ProjectDetail() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
-                  {items.map((item) => {
+                  {shownItems.length === 0 && (
+                    <tr>
+                      <td colSpan={canEdit ? 9 : 8} className="py-6 text-center text-slate-500 dark:text-slate-400">ยังไม่มีรายการย่อยในหมวดนี้</td>
+                    </tr>
+                  )}
+                  {shownItems.map((item) => {
                     const isRowEditing = editingId === item.id;
                     return (
                       <tr key={item.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
@@ -1238,6 +1258,7 @@ export default function ProjectDetail() {
                 </tbody>
               </table>
           </div>
+          </>
         )}
       </div>
 

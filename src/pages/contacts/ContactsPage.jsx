@@ -1,3 +1,4 @@
+import RowActionMenu from '../../components/common/RowActionMenu'
 import { toast } from '../../lib/toast'
 import { confirmDialog } from '../../lib/confirmDialog'
 import { useState, useEffect, useMemo } from 'react'
@@ -42,7 +43,6 @@ export default function ContactsPage() {
   const [selectedContactForEdit, setSelectedContactForEdit] = useState(null)
   const [selectedContactForEnvelope, setSelectedContactForEnvelope] = useState(null)
   const [showAddModal, setShowAddModal] = useState(false)
-  const [actionMenuId, setActionMenuId] = useState(null)
 
   const loadData = async () => {
     setLoading(true)
@@ -125,14 +125,6 @@ export default function ContactsPage() {
     if (r) setRoleFilter(r)
   }, [params])
 
-  // ปิด Action Menu เมื่อคลิกข้างนอก
-  useEffect(() => {
-    function handleClickOutside() {
-      setActionMenuId(null)
-    }
-    window.addEventListener('click', handleClickOutside)
-    return () => window.removeEventListener('click', handleClickOutside)
-  }, [])
 
   // สถิติ KPIs
   const totalCount = contacts.length
@@ -219,7 +211,6 @@ export default function ContactsPage() {
       setContacts((prev) =>
         prev.map((c) => (c.id === contactToToggle.id ? { ...c, is_active: nextState } : c))
       )
-      setActionMenuId(null)
     } catch (err) {
       toast('ไม่สามารถเปลี่ยนสถานะได้: ' + (err.message || ''))
     }
@@ -227,13 +218,6 @@ export default function ContactsPage() {
 
   return (
     <div className="space-y-4 max-w-7xl mx-auto">
-      {/* Invisible backdrop to close action menu on outside click */}
-      {actionMenuId && (
-        <div
-          className="fixed inset-0 z-30 bg-transparent"
-          onClick={() => setActionMenuId(null)}
-        />
-      )}
 
       {/* 1. Header & Title */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -447,7 +431,6 @@ export default function ContactsPage() {
                 </tr>
               ) : (
                 paginatedContacts.map((c, rowIdx) => {
-                  const isMenuOpen = actionMenuId === c.id
                   const bName = c.business_name || c.company_name || 'ไม่ระบุชื่อ'
                   const branchText = c.branch_type === 'head_office' || c.branch_code === '00000'
                     ? 'สำนักงานใหญ่'
@@ -541,7 +524,7 @@ export default function ContactsPage() {
                       </td>
 
                       {/* 4. การจัดการ (ตัดคำว่า 'ดู' ออกตามคำสั่งผู้ใช้ เหลือเฉพาะไอคอนกะทัดรัด) */}
-                      <td className={`py-3 px-3 text-center whitespace-nowrap relative ${isMenuOpen ? 'z-40' : 'z-10'}`}>
+                      <td className="py-3 px-3 text-center whitespace-nowrap">
                         <div className="flex items-center justify-center gap-1">
                           <button
                             type="button"
@@ -551,90 +534,19 @@ export default function ContactsPage() {
                           >
                             <Eye className="h-3.5 w-3.5" />
                           </button>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              setActionMenuId(isMenuOpen ? null : c.id)
-                            }}
-                            className={`inline-flex items-center justify-center h-7 w-7 rounded-lg transition cursor-pointer border ${
-                              isMenuOpen
-                                ? 'bg-sky-50 dark:bg-sky-950/80 text-sky-700 dark:text-sky-300 border-sky-300 dark:border-sky-700 ring-2 ring-sky-400/20'
-                                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border-transparent'
-                            }`}
-                            title="เมนูเพิ่มเติม"
-                          >
-                            <MoreVertical className="h-3.5 w-3.5" />
-                          </button>
+                          <RowActionMenu
+                            icon={MoreVertical}
+                            widthClass="w-60"
+                            actions={[
+                              { label: 'ดูข้อมูล & ประวัติธุรกรรม', icon: Eye, iconClass: 'text-sky-600 dark:text-sky-400', onClick: () => setSelectedContactForDetail(c) },
+                              { label: 'แก้ไขข้อมูลคู่ค้า', icon: Edit3, iconClass: 'text-amber-600 dark:text-amber-400', onClick: () => setSelectedContactForEdit(c) },
+                              { label: 'พิมพ์จ่าหน้าซองจดหมาย', icon: Printer, iconClass: 'text-emerald-600 dark:text-emerald-400', onClick: () => setSelectedContactForEnvelope(c) },
+                              c.is_active !== false
+                                ? { label: 'ระงับการใช้งาน (Soft Delete)', icon: XCircle, danger: true, divider: true, onClick: () => handleToggleActive(c) }
+                                : { label: 'เปิดใช้งานอีกครั้ง', icon: CheckCircle2, iconClass: 'text-emerald-500', divider: true, onClick: () => handleToggleActive(c) },
+                            ]}
+                          />
                         </div>
-
-                        {/* Action Popover Menu */}
-                        {isMenuOpen && (
-                          <div
-                            onClick={(e) => e.stopPropagation()}
-                            className="absolute right-0 top-full mt-1.5 z-50 min-w-[230px] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1.5 shadow-2xl text-sm space-y-1 text-left ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-100"
-                          >
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setActionMenuId(null)
-                                setSelectedContactForDetail(c)
-                              }}
-                              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg hover:bg-sky-50 dark:hover:bg-sky-950/60 hover:text-sky-950 dark:hover:text-sky-200 text-slate-700 dark:text-slate-200 transition cursor-pointer font-medium whitespace-nowrap leading-normal"
-                            >
-                              <Eye className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0" />
-                              <span>ดูข้อมูล &amp; ประวัติธุรกรรม</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setActionMenuId(null)
-                                setSelectedContactForEdit(c)
-                              }}
-                              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950/60 hover:text-amber-950 dark:hover:text-amber-200 text-slate-700 dark:text-slate-200 transition cursor-pointer font-medium whitespace-nowrap leading-normal"
-                            >
-                              <Edit3 className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                              <span>แก้ไขข้อมูลคู่ค้า</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setActionMenuId(null)
-                                setSelectedContactForEnvelope(c)
-                              }}
-                              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/60 hover:text-emerald-950 dark:hover:text-emerald-200 text-slate-700 dark:text-slate-200 transition cursor-pointer font-medium whitespace-nowrap leading-normal"
-                            >
-                              <Printer className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                              <span>พิมพ์จ่าหน้าซองจดหมาย</span>
-                            </button>
-
-                            <div className="border-t border-slate-100 dark:border-slate-800 my-1"></div>
-
-                            <button
-                              type="button"
-                              onClick={() => handleToggleActive(c)}
-                              className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg transition cursor-pointer font-medium whitespace-nowrap leading-normal ${
-                                c.is_active !== false
-                                  ? 'hover:bg-rose-50 dark:hover:bg-rose-950/60 text-rose-700 dark:text-rose-400'
-                                  : 'hover:bg-emerald-50 dark:hover:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400'
-                              }`}
-                            >
-                              {c.is_active !== false ? (
-                                <>
-                                  <XCircle className="h-4 w-4 text-rose-500 shrink-0" />
-                                  <span>ระงับการใช้งาน (Soft Delete)</span>
-                                </>
-                              ) : (
-                                <>
-                                  <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-                                  <span>เปิดใช้งานอีกครั้ง</span>
-                                </>
-                              )}
-                            </button>
-                          </div>
-                        )}
                       </td>
                     </tr>
                   )

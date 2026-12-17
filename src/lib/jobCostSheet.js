@@ -44,7 +44,8 @@ export function contractOf(project, quotations = []) {
   const approved = active.filter((q) => isApprovedQuotationStatus(q.status))
   const qs = approved.length ? approved : active
   if (qs.length) {
-    const subtotal = sum(qs, (q) => (Number(q.after_discount) > 0 ? q.after_discount : q.subtotal))
+    // after_discount / subtotal carry the VAT inside when the quotation's prices include it
+    const subtotal = sum(qs, (q) => Number((Number(q.after_discount) > 0 ? q.after_discount : q.subtotal) || 0) - (q.tax_type === 'vat_included' ? Number(q.vat_amount || 0) : 0))
     const vat = sum(qs, (q) => q.vat_amount)
     return { subtotal, vat, total: r2(subtotal + vat), source: qs.map((q) => q.quotation_no).join(', ') }
   }

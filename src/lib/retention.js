@@ -12,6 +12,18 @@ export function calcRetention({ contract_amount, vat_enabled, wht_enabled, reten
   return { subtotal, vat, wht, total, retention, workPayable: r2(total - retention) }
 }
 
+/** Pre-VAT project cost of each payment (net cash): work amount / net total, rounded on the running total. */
+export function retentionPaymentCosts(header, payments = []) {
+  const { subtotal, total } = calcRetention(header)
+  const k = total > 0 ? subtotal / total : 1
+  let paid = 0
+  return payments.map((p) => {
+    const before = r2(paid * k)
+    paid = r2(paid + r2(p.amount))
+    return r2(r2(paid * k) - before)
+  })
+}
+
 /** Paid / remaining split by payment kind: 'work' pays the work part, 'retention' releases the held amount. */
 export function retentionBalances(calc, payments = []) {
   const sum = (k) => r2(payments.filter((p) => (p.kind || 'work') === k).reduce((s, p) => s + Number(p.amount || 0), 0))

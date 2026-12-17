@@ -13,7 +13,6 @@ import {
 
 import {
   calculateStoreMaterialNetCost,
-  resolveProjectContractInfo,
   normalizeBudgetCategory,
   resolveExpenseBudgetCategory,
   isCancelledStatus,
@@ -78,47 +77,6 @@ test('Goods Receipt Valuation: resolvePoReceiveUnitCost correctly strips VAT for
     po: { tax_type: 'vat_exempt', vat_rate: 0 },
   })
   assert.equal(costExempt, 50)
-})
-
-test('Project Financials: resolveProjectContractInfo priority order', () => {
-  // 1. Explicit project contract_amount has top priority
-  const resExplicit = resolveProjectContractInfo(
-    { contract_amount: 5000000 },
-    [{ quotation_no: 'QT-1', status: 'approved', grand_total: 4500000 }],
-    [{ boq_no: 'BOQ-1', grand_total: 4000000 }]
-  )
-  assert.equal(resExplicit.amount, 5000000)
-  assert.equal(resExplicit.sourceType, 'project')
-
-  // 2. Approved quotation when contract_amount is 0
-  const resApproved = resolveProjectContractInfo(
-    { contract_amount: 0 },
-    [
-      { quotation_no: 'QT-1', status: 'approved', grand_total: 3500000 },
-      { quotation_no: 'QT-2', status: 'ลูกค้าอนุมัติ (Approved)', grand_total: 1500000 },
-    ],
-    [{ boq_no: 'BOQ-1', grand_total: 4000000 }]
-  )
-  assert.equal(resApproved.amount, 5000000)
-  assert.equal(resApproved.sourceType, 'quotation_approved')
-
-  // 3. Latest pending quotation when none is approved
-  const resPending = resolveProjectContractInfo(
-    { contract_amount: 0 },
-    [{ quotation_no: 'QT-9', status: 'sent', grand_total: 2800000 }],
-    [{ boq_no: 'BOQ-1', grand_total: 2500000 }]
-  )
-  assert.equal(resPending.amount, 2800000)
-  assert.equal(resPending.sourceType, 'quotation_pending')
-
-  // 4. BOQ selling price when no quotation exists
-  const resBoq = resolveProjectContractInfo(
-    { contract_amount: 0 },
-    [],
-    [{ boq_no: 'BOQ-1', status: 'approved', grand_total: 2500000 }]
-  )
-  assert.equal(resBoq.amount, 2500000)
-  assert.equal(resBoq.sourceType, 'boq')
 })
 
 test('Project Financials: calculateStoreMaterialNetCost subtracts return transactions correctly', () => {
