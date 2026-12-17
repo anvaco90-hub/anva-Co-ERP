@@ -13,6 +13,7 @@ import {
   saveQuotationWithFallback,
   saveQuotationItemsWithFallback,
 } from '../../lib/boqToQuotation'
+import { categoryName } from '../../lib/boqPresets'
 import { QUOTATION_TYPES, calculateTaxBreakdown, generateTypedQuotationNo } from '../../lib/tax'
 import BOQPrintModal from '../../components/reports/BOQPrintModal'
 import {
@@ -140,11 +141,12 @@ export default function BOQDetail() {
           if (Number(it.labor_unit_cost) > 0 && Number(it.material_unit_cost) === 0) {
             matCat = 'งานบริการและค่าแรงติดตั้ง'
           } else {
-            matCat = it.category || 'วัสดุและอุปกรณ์ทั่วไป'
+            matCat = categoryName(it.category) || 'วัสดุและอุปกรณ์ทั่วไป'
           }
         }
         return {
           ...it,
+          category: categoryName(it.category),
           material_category: matCat,
         }
       })

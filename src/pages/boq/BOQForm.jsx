@@ -16,7 +16,7 @@ import {
   LABOR_RATE_PER_WATT, isLaborOnlyItem
 } from '../../lib/boqLabor'
 import { calculateDocumentPricing } from '../../lib/tax'
-import { belongsToOtherCategory, buildPresets, collectPresetRows, findPresetCategory, findPresetItem, presetKey } from '../../lib/boqPresets'
+import { belongsToOtherCategory, buildPresets, categoryKey, categoryName, collectPresetRows, findPresetCategory, findPresetItem, presetKey } from '../../lib/boqPresets'
 import { toast } from '../../lib/toast'
 import { PROFIT_PRESETS, RADIO, RADIO_LABEL } from '../../lib/formChoices'
 import { ArrowLeft, Calculator, CheckCircle2, ChevronUp, FileSpreadsheet, Plus, Search, Trash2 } from 'lucide-react'
@@ -207,7 +207,7 @@ function parseBoqItemsToState(rawItems) {
         labor_unit_cost: labCost ? String(labCost) : (matCost ? String(matCost) : ''),
       })
     } else {
-      const catName = it.category || 'งานทั่วไป'
+      const catName = categoryName(it.category) || 'งานทั่วไป'
       if (!catMap.has(catName)) {
         catMap.set(catName, [])
       }
@@ -401,7 +401,7 @@ export default function BOQForm() {
   const updateCategoryName = (catId, name) => {
     const current = categories.find((c) => c.id === catId)
     const preset = findPresetCategory(presets, name)
-    const changed = Boolean(name) && presetKey(name) !== presetKey(current.name)
+    const changed = Boolean(name) && categoryKey(name) !== categoryKey(current.name)
     const kept = changed
       ? current.items
         .filter((it) => it.item_name.trim() && !belongsToOtherCategory(presets, name, it.item_name))
@@ -528,7 +528,7 @@ export default function BOQForm() {
   const hidePreset = (category, itemName = '') => {
     // บรรทัดที่ใช้ชื่อนี้อยู่แล้ว ไม่ต้องจำกลับตอนบันทึก
     setCategories((prev) => prev.map((c) => {
-      if (presetKey(c.name) !== presetKey(category)) return c
+      if (categoryKey(c.name) !== categoryKey(category)) return c
       if (!itemName) return { ...c, touched: false }
       return { ...c, items: c.items.map((it) => (presetKey(it.item_name) === presetKey(itemName) ? { ...it, touched: false } : it)) }
     }))
@@ -725,7 +725,7 @@ export default function BOQForm() {
           const totalMat = qty * matUnit
           itemRows.push({
             boq_id: boqId,
-            category: cat.name.trim(),
+            category: categoryName(cat.name),
             item_code: it.item_code || null,
             item_name: it.item_name.trim(),
             description: it.description?.trim() || null,
@@ -748,7 +748,7 @@ export default function BOQForm() {
         const totalLab = calculateLaborLineTotal(qty, labUnit)
         itemRows.push({
           boq_id: boqId,
-          category: '6. งานค่าแรงติดตั้งและทดสอบระบบ (Installation Labor & Test)',
+          category: 'งานค่าแรงติดตั้งและทดสอบระบบ (Installation Labor & Test)',
           item_code: null,
           item_name: l.item_name.trim(),
           description: l.description?.trim() || null,
@@ -787,7 +787,7 @@ export default function BOQForm() {
   }
 
   const isUsedCategory = (name, exceptId) =>
-    categories.some((c) => c.id !== exceptId && presetKey(c.name) === presetKey(name))
+    categories.some((c) => c.id !== exceptId && categoryKey(c.name) === categoryKey(name))
   const errorText = error || Object.values(errors).filter(Boolean).join(' · ')
 
   return (

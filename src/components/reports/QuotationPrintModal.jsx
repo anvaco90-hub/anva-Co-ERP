@@ -16,12 +16,14 @@ import { baht } from '../../lib/projects'
 import {
   buildCustomerPrintGroups,
   buildCustomerQuotationSummary,
+  buildCustomerScopeGroups,
+  buildInternalPrintGroups,
   buildQuotationTaxUpdatePayload,
   getCustomerPrintItems,
   getCustomerPrintMode,
   resolveQuotationType,
 } from '../../lib/quotationPrintUtils'
-import { inferQuotationTaxType, QUOTATION_TYPES } from '../../lib/tax'
+import { inferQuotationTaxType, QUOTATION_TYPES, round2 } from '../../lib/tax'
 import { getCustomerApprovalDisplay } from '../../lib/salesFlowUtils'
 import { printElement } from '../../lib/printElement'
 import R2Image from '../R2Image'
@@ -31,6 +33,12 @@ const VAT_OPTIONS = [
   { value: 'vat_excluded', label: 'แยก VAT +7%', desc: 'ราคาก่อนภาษี + VAT 7%' },
   { value: 'vat_included', label: 'รวม VAT 7% แล้ว', desc: 'ราคาสุทธิรวม VAT' },
   { value: 'vat_exempt', label: 'ไม่มี VAT (0%)', desc: 'ยกเว้นภาษีมูลค่าเพิ่ม' },
+]
+
+// แบบเอกสารเหมือนหน้าพิมพ์ BOQ ค่าเริ่มต้นเป็นแบบลูกค้า เพื่อไม่ให้ต้นทุนหลุดออกไปโดยไม่ตั้งใจ
+const DOC_MODES = [
+  { value: 'customer', label: 'ส่งลูกค้า', hint: 'ไม่มีราคาทุนและกำไร' },
+  { value: 'internal', label: 'ใช้ภายใน', hint: 'แค่หัวข้อ มีราคาทุนและกำไร' },
 ]
 
 export default function QuotationPrintModal({
@@ -49,6 +57,9 @@ export default function QuotationPrintModal({
   const initialTaxType = inferQuotationTaxType(quotation)
   const basePrintMode = getCustomerPrintMode(quotation)
 
+  const [docMode, setDocMode] = useState('customer')
+  const internal = docMode === 'internal'
+
   // 2. Local State สำหรับปรับแต่งเลย์เอาต์ก่อนพิมพ์/พรีวิว
   const [selectedTaxType, setSelectedTaxType] = useState(initialTaxType)
   const [priceDisplayMode, setPriceDisplayMode] = useState(
@@ -63,6 +74,7 @@ export default function QuotationPrintModal({
   // หมวด BOQ: ค่าเริ่มต้นมาจากปุ่มตาที่บันทึกไว้ การเปลี่ยนในหน้านี้ไม่บันทึก
   const [showCategories, setShowCategories] = useState(true)
   const [showCategoryTotal, setShowCategoryTotal] = useState(true)
+  const [showSubItems, setShowSubItems] = useState(false) // แบบใช้ภายใน: ปกติแค่หัวข้อ
   const [openCategories, setOpenCategories] = useState({})
 
   // คำนวณ quotation และ summary จำลองแบบเรียลไทม์ตามโหมดภาษีที่เลือก
@@ -97,12 +109,34 @@ export default function QuotationPrintModal({
       open: openCategories,
     })
   }, [items, effectiveQuotation, isProjectType, showUnitPrice, showLineTotal, priceDisplayMode, selectedTaxType, summary.vatRate, openCategories])
+  const scopeGroups = isProjectType ? buildCustomerScopeGroups(items, effectiveQuotation, openCategories) : []
+  const internalGroups = internal
+    ? buildInternalPrintGroups(items, effectiveQuotation, {
+        priceDisplayMode: selectedTaxType === 'vat_exempt' ? 'pre_vat' : priceDisplayMode,
+        vatRate: summary.vatRate,
+      })
+    : []
   const namedCategories = printGroups.filter((g) => g.category)
   const hasCategories = namedCategories.length > 0
-  const grouped = hasCategories && showCategories
+  // ส่งลูกค้า + มีหมวด = แบบงานเหมา: หนึ่งบรรทัด ราคาก้อนเดียว หัวข้องานอยู่ในรายละเอียด
+  const scopeLayout = !internal && hasCategories
+  const headingsOnly = internal && hasCategories && !showSubItems
+  const grouped = internal && hasCategories && showCategories
+  const flatRows = internal ? internalGroups.flatMap((g) => g.rows) : printableItems
+  const totalCost = round2(
+    (items || []).reduce((sum, it) => sum + Number(it.base_cost || 0) * (Number(it.quantity) || 0), 0) || quotation.total_cost || 0
+  )
+  const profit = round2(summary.amountBeforeVat - totalCost)
+  const scopePrice = summary.discountAmount > 0 ? summary.subtotal : summary.amountBeforeVat
 
   const setAllCategories = (value) =>
-    setOpenCategories(Object.fromEntries(namedCategories.map((g) => [g.category, value])))
+    setOpenCategories(Object.fromEntries(scopeGroups.filter((g) => g.category).map((g) => [g.category, value])))
+
+  const changeDocMode = (mode) => {
+    setDocMode(mode)
+    setShowUnitPrice(mode === 'internal' || basePrintMode.showUnitPrice)
+    setShowLineTotal(mode === 'internal' || basePrintMode.showLineTotal)
+  }
 
   // สลับโหมดภาษี
   const handleTaxChange = (nextTaxType) => {
@@ -123,11 +157,12 @@ export default function QuotationPrintModal({
     setPriceDisplayMode(initialTaxType === 'vat_included' ? 'post_vat' : 'pre_vat')
     setShowQuantity(true)
     setShowUnit(true)
-    setShowUnitPrice(basePrintMode.showUnitPrice)
-    setShowLineTotal(basePrintMode.showLineTotal)
+    setShowUnitPrice(internal || basePrintMode.showUnitPrice)
+    setShowLineTotal(internal || basePrintMode.showLineTotal)
     setShowDiscountCol(basePrintMode.showPerItemDiscount)
     setShowCategories(true)
     setShowCategoryTotal(true)
+    setShowSubItems(false)
     setOpenCategories({})
   }
 
@@ -150,6 +185,9 @@ export default function QuotationPrintModal({
       {showUnit && (
         <td className="py-2.5 px-3 text-center text-neutral-600">{it.unit || '-'}</td>
       )}
+      {internal && (
+        <td className="py-2.5 px-3 text-right font-mono text-neutral-600">{baht(it.base_cost || 0)}</td>
+      )}
       {showUnitPrice && (
         <td className="py-2.5 px-3 text-right font-mono font-medium">
           {baht(it.unit_price || 0)}
@@ -169,7 +207,7 @@ export default function QuotationPrintModal({
   )
 
   const handlePrint = () => {
-    printElement('printable-report', `ใบเสนอราคา-${quotation.quotation_no}`)
+    printElement('printable-report', `ใบเสนอราคา-${quotation.quotation_no}${internal ? '-ใช้ภายใน' : ''}`)
   }
 
   const issueDateStr = quotation.issue_date
@@ -187,6 +225,7 @@ export default function QuotationPrintModal({
     2 +
     (showQuantity ? 1 : 0) +
     (showUnit ? 1 : 0) +
+    (internal ? 1 : 0) +
     (showUnitPrice ? 1 : 0) +
     (showDiscountCol ? 1 : 0) +
     (showLineTotal ? 1 : 0)
@@ -201,6 +240,9 @@ export default function QuotationPrintModal({
         )}
         {showUnit && (
           <th className="py-2 px-3 text-center w-20">หน่วย</th>
+        )}
+        {internal && (
+          <th className="py-2 px-3 text-right w-24">ทุน/หน่วย</th>
         )}
         {showUnitPrice && (
           <th className="py-2 px-3 text-right w-28">
@@ -281,8 +323,28 @@ export default function QuotationPrintModal({
 
         {/* แถบปรับแต่งเลย์เอาต์ก่อนพรีวิว (Modern ERP Customizer Ribbon) */}
         <div className="no-print border-b border-slate-200 bg-slate-50/80 px-6 py-3">
+          <div className="mb-2.5 flex items-center gap-2">
+            <span className="text-xs font-bold text-slate-700">แบบเอกสาร</span>
+            <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5 shadow-2xs">
+              {DOC_MODES.map((m) => (
+                <button
+                  key={m.value}
+                  type="button"
+                  title={m.hint}
+                  aria-pressed={docMode === m.value}
+                  onClick={() => changeDocMode(m.value)}
+                  className={`rounded-md px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                    docMode === m.value ? 'bg-[var(--primary)] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-center">
-            {/* ส่วนที่ 1: เลือกคอลัมน์ที่ต้องการแสดงในตาราง */}
+            {/* ส่วนที่ 1: เลือกคอลัมน์ที่ต้องการแสดงในตาราง (แบบงานเหมาไม่มีคอลัมน์ให้เลือก) */}
+            {!scopeLayout && !headingsOnly && (
             <div className="md:col-span-6 space-y-1.5">
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
@@ -403,6 +465,7 @@ export default function QuotationPrintModal({
                 )}
               </div>
             </div>
+            )}
 
             {/* ส่วนที่ 2: รูปแบบภาษี และราคาก่อน/หลังภาษี */}
             <div className="md:col-span-6 space-y-1.5">
@@ -470,7 +533,14 @@ export default function QuotationPrintModal({
 
           {hasCategories && (
             <div className="mt-2.5 space-y-1.5 text-xs text-slate-700">
+              {internal && (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 font-bold">
+                  <input type="checkbox" checked={showSubItems} onChange={(e) => setShowSubItems(e.target.checked)} />
+                  แสดงรายการย่อย
+                </label>
+                {showSubItems && (
+                <>
                 <label className="inline-flex cursor-pointer items-center gap-1.5 font-bold">
                   <input type="checkbox" checked={showCategories} onChange={(e) => setShowCategories(e.target.checked)} />
                   แสดงหมวด
@@ -479,18 +549,20 @@ export default function QuotationPrintModal({
                   <input type="checkbox" checked={showCategoryTotal} disabled={!showCategories} onChange={(e) => setShowCategoryTotal(e.target.checked)} />
                   ราคารวมหมวด
                 </label>
+                </>
+                )}
               </div>
-              {showCategories && (
+              )}
+              {scopeLayout && (
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                   <span className="font-bold">รายการย่อย:</span>
                   <button type="button" onClick={() => setAllCategories(true)} className="font-medium text-sky-700 hover:underline cursor-pointer">เลือกทั้งหมด</button>
                   <button type="button" onClick={() => setAllCategories(false)} className="font-medium text-sky-700 hover:underline cursor-pointer">ล้าง</button>
-                  {namedCategories.map((g) => (
+                  {scopeGroups.filter((g) => g.category).map((g) => (
                     <label key={g.category} className="inline-flex cursor-pointer items-center gap-1.5">
                       <input
                         type="checkbox"
                         checked={g.rows.length > 0}
-                        disabled={!g.printable}
                         onChange={(e) => setOpenCategories((prev) => ({ ...prev, [g.category]: e.target.checked }))}
                       />
                       {g.category}
@@ -509,7 +581,7 @@ export default function QuotationPrintModal({
           </div>
         </div>
 
-        {/* ส่วนเอกสารที่พิมพ์ (A4 Standard Format — ลูกค้าเห็นเฉพาะข้อมูลที่เลือก ปราศจากต้นทุน/สต็อก 100%) */}
+        {/* ส่วนเอกสารที่พิมพ์ (A4 Standard Format — แบบส่งลูกค้าไม่มีต้นทุน/สต็อก) */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-8 bg-slate-200/70">
           <div
             id="printable-report"
@@ -525,7 +597,7 @@ export default function QuotationPrintModal({
               <div className="text-right">
                 <div className="rounded border-2 border-black bg-neutral-100 px-4 py-2 inline-block text-center">
                   <h2 className="text-base font-extrabold uppercase tracking-wider">ใบเสนอราคา</h2>
-                  <p className="text-[10px] font-bold">QUOTATION</p>
+                  <p className="text-[10px] font-bold">{internal ? 'ใช้ภายใน ห้ามส่งลูกค้า' : 'QUOTATION'}</p>
                 </div>
                 <div className="mt-2 text-xs space-y-0.5">
                   <div>เลขที่: <b className="font-mono text-sm">{quotation.quotation_no}</b></div>
@@ -574,13 +646,69 @@ export default function QuotationPrintModal({
             </div>
 
             {/* ตารางรายการสินค้า / ขอบเขตงาน (ปรับแต่งคอลัมน์และราคาก่อน/หลังภาษีตามที่ผู้ใช้เลือก) */}
-            {grouped ? (
-              // แบ่งกล่องตามหมวดแบบหน้า BOQ เลขลำดับเริ่มใหม่ทุกหมวด
+            {scopeLayout ? (
+              <table className="w-full border-collapse text-xs">
+                <thead>
+                  <tr className="border-y-2 border-black bg-neutral-100 font-bold">
+                    <th className="py-2 px-2 text-center w-10">#</th>
+                    <th className="py-2 px-3 text-left">รายละเอียด</th>
+                    <th className="py-2 px-3 text-right w-20">จำนวน</th>
+                    <th className="py-2 px-3 text-right w-28">ราคาต่อหน่วย</th>
+                    <th className="py-2 px-3 text-right w-28">ยอดรวม</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr className="border-b border-black align-top">
+                    <td className="py-2 px-2 text-center font-mono !align-top">1</td>
+                    <td className="py-2 px-3 !align-top">
+                      <div className="font-bold">{quotation.projects?.project_name || 'งานตามใบเสนอราคา'}</div>
+                      <div>วัสดุอุปกรณ์หลัก ดังนี้</div>
+                      {scopeGroups.map((g) => (
+                        <div key={g.category ?? ''} className="mt-1 break-inside-avoid">
+                          <div className="font-semibold">{g.category || 'รายการอื่นๆ'}</div>
+                          {g.rows.length > 0 ? g.rows.map((it, k) => (
+                            <div key={it.id || k} className="pl-4">
+                              <div>{it.item_name}</div>
+                              {it.description && <div className="whitespace-pre-line text-neutral-600">{it.description}</div>}
+                              <div>จำนวน {Number(it.quantity || 0).toLocaleString('th-TH')} {it.unit}</div>
+                            </div>
+                          )) : (
+                            <div className="pl-4">จำนวน 1 งาน</div>
+                          )}
+                        </div>
+                      ))}
+                    </td>
+                    <td className="py-2 px-3 text-right whitespace-nowrap !align-top">1 งาน</td>
+                    <td className="py-2 px-3 text-right font-mono !align-top">{baht(scopePrice)}</td>
+                    <td className="py-2 px-3 text-right font-mono font-bold !align-top">{baht(scopePrice)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            ) : headingsOnly ? (
+              <table className="w-full border-collapse text-xs">
+                <thead>
+                  <tr className="border-y-2 border-black bg-neutral-100 font-bold">
+                    <th className="py-2 px-3 text-left">รายการ</th>
+                    <th className="py-2 px-3 text-right w-32">ต้นทุน</th>
+                    <th className="py-2 px-3 text-right w-32">ราคาขาย</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {internalGroups.map((g) => (
+                    <tr key={g.category ?? ''} className="border-b border-neutral-200 break-inside-avoid">
+                      <td className="py-2 px-3 font-semibold">{g.category || 'รายการอื่นๆ'}</td>
+                      <td className="py-2 px-3 text-right font-mono text-neutral-600">{baht(g.cost)}</td>
+                      <td className="py-2 px-3 text-right font-mono font-bold">{baht(g.total)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : grouped ? (
+              // แบ่งกล่องตามหมวด เลขลำดับรายการย่อยเริ่มใหม่ทุกหมวด
               <div className="space-y-3">
-                {printGroups.map((g, groupIdx) => (
+                {internalGroups.map((g) => (
                   <div key={g.category ?? ''} className="border border-neutral-400">
                     <div className="flex items-center gap-2 border-b border-neutral-300 bg-neutral-50 px-2 py-1.5 break-after-avoid">
-                      <span className="inline-flex h-5 w-5 items-center justify-center border border-black font-mono text-[10px] font-bold">{groupIdx + 1}</span>
                       <span className="font-bold text-neutral-900">{g.category || 'รายการอื่นๆ'}</span>
                       {g.rows.length > 0 && <span className="text-[10px] text-neutral-500">({g.rows.length} รายการ)</span>}
                       {showCategoryTotal && (
@@ -607,8 +735,8 @@ export default function QuotationPrintModal({
             <table className="w-full border-collapse text-xs">
               {tableHead}
               <tbody>
-                {printableItems.length > 0 ? (
-                  printableItems.map((it, idx) => renderRow(it, idx + 1))
+                {flatRows.length > 0 ? (
+                  flatRows.map((it, idx) => renderRow(it, idx + 1))
                 ) : (
                   <tr className="border-b border-neutral-200">
                     <td
@@ -686,6 +814,19 @@ export default function QuotationPrintModal({
                   <div className="flex justify-between gap-2 text-amber-800">
                     <span>หัก ณ ที่จ่าย ({summary.whtRate}%):</span>
                     <span className="font-mono font-semibold">{baht(summary.whtAmount)} {currency}</span>
+                  </div>
+                )}
+
+                {internal && (
+                  <div className="border-t border-neutral-300 pt-1.5 space-y-1.5 text-neutral-700">
+                    <div className="flex justify-between gap-2">
+                      <span>ต้นทุนรวม:</span>
+                      <span className="font-mono font-semibold">{baht(totalCost)} {currency}</span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span>กำไร{totalCost > 0 ? ` (${round2((profit / totalCost) * 100)}%)` : ''}:</span>
+                      <span className="font-mono font-semibold">{baht(profit)} {currency}</span>
+                    </div>
                   </div>
                 )}
 

@@ -1,5 +1,6 @@
 import { QUOTATION_TYPES, calculateTaxBreakdown, inferQuotationTaxType, round2 } from './tax.js'
 import { isServiceOrLaborItem } from './quotationStockCheck.js'
+import { categoryName, showsCustomerDetail } from './boqPresets.js'
 
 /**
  * Determine quotation type ('project' | 'product') safely with QT-S prefix fallback for legacy rows.
@@ -101,7 +102,7 @@ export function getCustomerPrintItems(items = [], quotation = null, options = {}
 export function groupLinesByCategory(items = []) {
   const groups = new Map()
   ;(items || []).forEach((item, idx) => {
-    const category = String(item?.category || '').trim() || null
+    const category = categoryName(item?.category) || null
     if (!groups.has(category)) groups.set(category, [])
     groups.get(category).push({ item, idx })
   })
@@ -130,6 +131,35 @@ export function buildCustomerPrintGroups(items = [], quotation = null, options =
       : visible.filter((item) => reopened || !item.print_hidden)
     return { category, total, printable: visible.length > 0, rows: printed.map((item) => toCustomerLine(item, quotation, options)) }
   })
+}
+
+/**
+ * ใบส่งลูกค้าแบบงานเหมา: หมวดหลัก 5 หมวดแรกแสดงรายการย่อย หมวดอื่นแค่หัวข้อ ไม่มีราคารายหมวด
+ * หมวดที่มีแต่ค่าแรง/บริการไม่แสดง `open` คือ checkbox ในหน้าพิมพ์ ชนะค่าเริ่มต้น
+ */
+export function buildCustomerScopeGroups(items = [], quotation = null, open = {}) {
+  const defaults = Object.fromEntries(
+    groupLinesByCategory(items)
+      .filter((g) => g.category && !showsCustomerDetail(g.category))
+      .map((g) => [g.category, false])
+  )
+  return buildCustomerPrintGroups(items, quotation, { open: { ...defaults, ...open }, includePricing: false })
+    .filter((g) => g.printable)
+    .map(({ category, rows }) => ({ category, rows }))
+}
+
+/** ใบใช้ภายในเท่านั้น: ทุกบรรทัดรวมที่ปิดตาและค่าแรง พร้อมต้นทุนต่อหน่วย ห้ามใช้กับเอกสารลูกค้า */
+export function buildInternalPrintGroups(items = [], quotation = null, options = {}) {
+  const totals = buildCustomerPrintGroups(items, quotation, options)
+  return groupLinesByCategory(items).map(({ category, rows }, i) => ({
+    category,
+    total: totals[i].total,
+    cost: round2(rows.reduce((sum, { item }) => sum + Number(item.base_cost || 0) * (Number(item.quantity) || 0), 0)),
+    rows: rows.map(({ item }) => ({
+      ...toCustomerLine(item, quotation, { ...options, includePricing: true }),
+      base_cost: round2(item.base_cost || 0),
+    })),
+  }))
 }
 
 /**

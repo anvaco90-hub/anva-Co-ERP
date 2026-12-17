@@ -25,6 +25,7 @@ import {
 } from '../../lib/boqToQuotation'
 import { customerFormFields, findCustomerById, findCustomerByName, isJuristicName, normalizeName, requiredCustomerErrors } from '../../lib/contactsUtils'
 import { groupLinesByCategory, resolveQuotationType } from '../../lib/quotationPrintUtils'
+import { categoryName } from '../../lib/boqPresets'
 import { checkQuotationStock } from '../../lib/quotationStockCheck'
 import { formatIntQty } from '../../lib/store'
 import { uploadQuotationFile, openFile } from '../../lib/files'
@@ -1012,7 +1013,7 @@ export default function QuotationForm() {
               unit_price: lineCalc?.unitSellingPrice ?? round2(it.unit_price || 0),
               discount_percent: lineCalc?.itemDiscountPercent ?? 0,
               total_amount: lineCalc?.lineTotal ?? 0,
-              category: isProductMode ? null : it.category?.trim() || null,
+              category: isProductMode ? null : categoryName(it.category) || null,
               sort_order: idx,
               print_hidden: !isProductMode && Boolean(it.print_hidden),
             }

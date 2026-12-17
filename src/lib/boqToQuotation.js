@@ -9,6 +9,7 @@ import {
 import { normalizeName } from './contactsUtils.js'
 import { localToday } from './dates.js'
 import { baht } from './projects.js'
+import { categoryName } from './boqPresets.js'
 import { isCancelledStatus } from './projectFinancials.js'
 
 /** Latest quotation made from this BOQ that is still alive (not rejected/cancelled), or null. Throws when it cannot be checked. */
@@ -95,7 +96,7 @@ export function buildQuotationItemsFromBoq(boq, boqItems = []) {
       unit_price: sellingPricePerUnit,
       discount_percent: 0,
       total_amount: total,
-      category: it?.category || null,
+      category: categoryName(it?.category) || null,
       sort_order: idx,
       print_hidden: false,
     }

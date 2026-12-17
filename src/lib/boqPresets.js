@@ -1,21 +1,21 @@
 // รายการตั้งต้น 13 หัวข้อ จากชีตถอดแบบของบริษัท: [ชื่อรายการ, ยี่ห้อ, หน่วย, ราคาต่อหน่วย]
 // "ค่าแรง (3 THB/W)" ในหัวข้อ 12 ไม่อยู่ที่นี่ เพราะส่วนค่าแรงของฟอร์มคำนวณจาก kWp ให้แล้ว ใส่ซ้ำยอดจะเบิ้ล
 const DEFAULT_PRESETS = {
-  '1. PV MODULE': [
+  'PV MODULE': [
     ['Longi 650', 'LONGi', 'Panel', 3550],
   ],
-  '2. INVERTER & BATTERY': [
+  'INVERTER & BATTERY': [
     ['S6-EH3P15K03-NV-YD-L', 'Solis', 'Unit', 57900],
     ['Solis-Battery lntelliHome-16kWh-OD', 'Solis', 'Unit', 68000],
   ],
-  '3. OPTIMIZER': [
+  'OPTIMIZER': [
     ['AndSolar AMCP รุ่น 2:1', 'AndSolar', 'Unit', 2500],
   ],
-  '4. GATE WAY': [
+  'GATE WAY': [
     ['AESS-001 Emergency Stop Switch', 'AndSolar', 'Unit', 2385],
     ['ADCU-M0 (10) - 10 String / 200 Modules', 'AndSolar', 'Unit', 4860],
   ],
-  '5. PV MOUNTING STRUCTURE': [
+  'PV MOUNTING STRUCTURE': [
     ['Rail 4.8m', 'MT', 'Unit', 450],
     ['L-Feet Matal Sheet ( สำหรับหลังคาลอนคู่ )', 'MT', 'Unit', 35],
     ['Rail splice kit', 'MT', 'Unit', 40],
@@ -24,14 +24,14 @@ const DEFAULT_PRESETS = {
     ['Mid clamp', 'MT', 'Unit', 25],
     ['End clamp', 'MT', 'Unit', 25],
   ],
-  '6. AC LV & MV': [
+  'AC LV & MV': [
     ['THW 6 Sq.mm For ( AC Solar to Inverter )', 'Bangkok cable', 'Meter', 63],
     ['THW 6 Sq.mm For ( AC Solar to Tie-in Point )', 'Bangkok cable', 'Meter', 63],
     ['THW 6 Sq.mm For ( Back-up Port to ATS )', 'Bangkok cable', 'Meter', 63],
     ['CV 25 Sq.mm For ( CB Box ( Pea meter ) to ATS )', 'Bangkok cable', 'Meter', 189],
     ['CV 25 Sq.mm For ( ATS to MDB ( Customer ) )', 'Bangkok cable', 'Meter', 189],
   ],
-  '7. DC Cable': [
+  'DC Cable': [
     ['Solar Cable 6 Sq.mm. RED ( 2 String )', 'Bangkok cable', 'Meter', 35],
     ['Solar Cable 6 Sq.mm. BLACK ( 2 String )', 'Bangkok cable', 'Meter', 35],
     ['MC4', 'LONGi', 'Pcs', 85],
@@ -43,7 +43,7 @@ const DEFAULT_PRESETS = {
     ['BUSHING ZINC 1"', '', 'Pcs', 250],
     ['Pool box 4"*4" HDG', '', 'Ea', 789],
   ],
-  '8. Electrical Unit': [
+  'Electrical Unit': [
     ['End cap 100*100', 'INDOCHINA', 'Ea', 123],
     ['Wire way 100*100', 'INDOCHINA', 'Ea', 760],
     ['IMC Conduit 1-1/2"', 'Panasonic', 'Ea', 650],
@@ -55,7 +55,7 @@ const DEFAULT_PRESETS = {
     ['Connecter 1"', 'UNION', 'Ea', 139],
     ['flex กันน้ํา 1"', 'UNION', 'Meter', 106],
   ],
-  '9. Ground System': [
+  'Ground System': [
     ['PV Grounding : Cable THW 6 sqmm (G)', 'Bangkok cable', 'Meter', 47],
     ['THW (G) 10 Sq.mm', 'Bangkok cable', 'Meter', 120],
     ['Concrete Inspection Pit', 'Kumwell', 'Pcs', 1680],
@@ -63,7 +63,7 @@ const DEFAULT_PRESETS = {
     ['Ground Rod 5/8" 3m พร้อมเกลียวต่อ', 'Kumwell', 'Pcs', 780],
     ['One Time 16', 'Kumwell', 'set', 260],
   ],
-  '10. AC Solar Combiner': [
+  'AC Solar Combiner': [
     ['ตู้ไฟกันน้ำ ไม่มีหลังคา กว้าง 300 ( Back-Up Box )', 'KJL', 'Unit', 772],
     ['ตู้ไฟกันน้ำ ไม่มีหลังคา กว้าง 400 ( AC Solar Box )', 'KJL', 'Unit', 1843],
     ['ตู้ไฟกันน้ำ ไม่มีหลังคา กว้าง 300 ( Battery Box )', 'KJL', 'Unit', 772],
@@ -85,22 +85,30 @@ const DEFAULT_PRESETS = {
     ['White Lamp', '', 'Unit', 20],
     ['N Bar 100A 4ช่อง พร้อมลูกถ้วย', '', 'Unit', 285],
   ],
-  '11. Comm': [
+  'Comm': [
     ['Cat6 cable Outdoor', '', 'Meter', 8.39],
   ],
-  '12. Cost': [
+  'Cost': [
     ['ค่ายื่นขนานการไฟฟ้า', '', 'Job', 25000],
     ['ค่าเขียนแบบ + เซ็นแบบ ( สามัญ )', '', 'Job', 3500],
     ['น้ำมัน+เดินทาง+ที่พัก ( 1เดือน )', '', 'Job', 7000],
     ['ค่าเครนยกแผง', '', 'Job', 4500],
   ],
-  '13. โครงสร้าง': [
+  'โครงสร้าง': [
     ['Adjustable Front/Rear Feet kit', 'MT', 'Unit', 285],
     ['ลูกปูน ขนาด 30*30*30 น้ำหนัก 65 KG.', '', 'Unit', 480],
   ],
 }
 
+/** ชื่อหมวดที่ไม่มีเลขนำหน้า: BOQ/ใบเสนอราคาเก่าบันทึกเป็น "1. PV MODULE" */
+export const categoryName = (name) => String(name || '').trim().replace(/^\d{1,2}\.\s+/, '')
+
+// 5 หมวดแรก (อุปกรณ์หลัก) แสดงรายการย่อยในใบเสนอราคาที่ส่งลูกค้า หมวดอื่นแสดงแค่หัวข้อ
+const CUSTOMER_DETAIL_KEYS = new Set(Object.keys(DEFAULT_PRESETS).slice(0, 5).map((n) => n.toLowerCase()))
+export const showsCustomerDetail = (category) => CUSTOMER_DETAIL_KEYS.has(categoryKey(category))
+
 export const presetKey = (name) => String(name || '').trim().toLowerCase()
+export const categoryKey = (name) => presetKey(categoryName(name))
 
 /**
  * รวมรายการตั้งต้นกับแถวที่ผู้ใช้จำ/ลบไว้ (ตาราง boq_item_presets) แถวหลังทับแถวก่อน
@@ -110,8 +118,8 @@ export const presetKey = (name) => String(name || '').trim().toLowerCase()
 export function buildPresets(rows = []) {
   const cats = new Map()
   const category = (name) => {
-    const key = presetKey(name)
-    if (!cats.has(key)) cats.set(key, { name, hidden: false, items: new Map() })
+    const key = categoryKey(name)
+    if (!cats.has(key)) cats.set(key, { name: categoryName(name), hidden: false, items: new Map() })
     return cats.get(key)
   }
   for (const [name, items] of Object.entries(DEFAULT_PRESETS)) {
@@ -141,7 +149,7 @@ export function buildPresets(rows = []) {
     .map((c) => ({ name: c.name, items: [...c.items.values()].filter((it) => !it.hidden) }))
 }
 
-export const findPresetCategory = (presets, name) => presets.find((c) => presetKey(c.name) === presetKey(name))
+export const findPresetCategory = (presets, name) => presets.find((c) => categoryKey(c.name) === categoryKey(name))
 export const findPresetItem = (category, name) => category?.items.find((it) => presetKey(it.item_name) === presetKey(name))
 
 /** รายการนี้เป็นของหัวข้ออื่น ไม่ใช่ของหัวข้อนี้ (รายการที่ไม่อยู่ในหัวข้อไหนเลย = ไม่ใช่ของหัวข้ออื่น) */
@@ -155,10 +163,10 @@ export const belongsToOtherCategory = (presets, categoryName, itemName) =>
 export function collectPresetRows(categories, presets) {
   const rows = new Map()
   for (const cat of categories) {
-    const category = cat.name.trim()
+    const category = categoryName(cat.name)
     const known = findPresetCategory(presets, category)
     if (!category || (!known && !cat.touched)) continue
-    const categoryName = known?.name || category
+    const heading = known?.name || category
     if (!known) rows.set(presetKey(category), { category, item_name: '', unit: null, unit_cost: null, is_hidden: false })
     for (const it of cat.items) {
       const name = it.item_name.trim()
@@ -168,7 +176,7 @@ export function collectPresetRows(categories, presets) {
       const unit_cost = Number(it.material_unit_cost) || knownItem?.unit_cost || null
       if (knownItem && unit === (knownItem.unit || null) && unit_cost === (Number(knownItem.unit_cost) || null)) continue
       rows.set(`${presetKey(category)}|${presetKey(name)}`, {
-        category: categoryName, item_name: knownItem?.item_name || name, unit, unit_cost, is_hidden: false,
+        category: heading, item_name: knownItem?.item_name || name, unit, unit_cost, is_hidden: false,
       })
     }
   }

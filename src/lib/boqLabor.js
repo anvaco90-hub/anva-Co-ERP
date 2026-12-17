@@ -1,4 +1,5 @@
 import { round2 } from './tax.js'
+import { categoryName } from './boqPresets.js'
 /**
  * BOQ Labor Calculation Helpers
  * สูตรมาตรฐาน: ค่าแรง (บาท) = (kWp * 1000) * 3 (ปัดเศษทศนิยม 2 ตำแหน่ง)
@@ -80,7 +81,7 @@ export const PRINT_ITEMS_PER_CATEGORY = 2
 export function buildBoqPrintGroups(items = [], { withLabor = false, allItems = false } = {}) {
   const groups = new Map()
   items.filter((it) => withLabor || !isLaborOnlyItem(it)).forEach((it) => {
-    const category = it.category || 'งานทั่วไป'
+    const category = categoryName(it.category) || 'งานทั่วไป'
     if (!groups.has(category)) groups.set(category, [])
     const unitPrice = Number((isLaborOnlyItem(it) && Number(it.labor_unit_cost)) || it.material_unit_cost || 0)
     groups.get(category).push({ ...it, print_unit: unitPrice, print_total: Number(it.quantity || 0) * unitPrice })

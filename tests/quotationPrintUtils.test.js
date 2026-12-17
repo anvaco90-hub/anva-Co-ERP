@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {
   buildCustomerPrintGroups,
   buildCustomerQuotationSummary,
+  buildCustomerScopeGroups,
+  buildInternalPrintGroups,
   buildQuotationTaxUpdatePayload,
   getCustomerPrintItems,
   getCustomerPrintMode,
@@ -305,5 +307,29 @@ describe('Category totals and checkboxes', () => {
     assert.deepEqual(b.rows.map((r) => r.item_name), ['Cable'])
     assert.equal(b.printable, true)
     assert.equal(labor.printable, false)
+  })
+})
+
+describe('customer scope and internal print', () => {
+  const items = [
+    { item_name: 'Longi 650', category: '1. PV MODULE', quantity: 48, unit: 'แผง', unit_price: 100, base_cost: 80 },
+    { item_name: 'ซ่อน', category: 'PV MODULE', quantity: 1, unit: 'แผง', unit_price: 10, base_cost: 5, print_hidden: true },
+    { item_name: 'THW 6', category: '6. AC LV & MV', quantity: 10, unit: 'Meter', unit_price: 5, base_cost: 4 },
+    { item_name: 'ค่าเครนยกแผง', category: '12. Cost', quantity: 1, unit: 'Job', unit_price: 50, base_cost: 45 },
+  ]
+  const quotation = { type: 'project', tax_type: 'vat_excluded' }
+
+  it('customer: main headings list items, others are heading only, service headings and prices stay out', () => {
+    const groups = buildCustomerScopeGroups(items, quotation)
+    assert.deepEqual(groups.map((g) => [g.category, g.rows.map((r) => r.item_name)]), [['PV MODULE', ['Longi 650']], ['AC LV & MV', []]])
+    assert.ok(!/cost|price|total/.test(JSON.stringify(groups)))
+    const opened = buildCustomerScopeGroups(items, quotation, { 'PV MODULE': false, 'AC LV & MV': true })
+    assert.deepEqual(opened.map((g) => g.rows.length), [0, 1])
+  })
+
+  it('internal: every line with its cost, totals add up', () => {
+    const groups = buildInternalPrintGroups(items, quotation)
+    assert.deepEqual(groups.map((g) => [g.rows.length, g.total, g.cost]), [[2, 4810, 3845], [1, 50, 40], [1, 50, 45]])
+    assert.equal(groups[0].rows[0].base_cost, 80)
   })
 })

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { belongsToOtherCategory, buildPresets, collectPresetRows, findPresetCategory, findPresetItem } from '../src/lib/boqPresets.js'
+import { belongsToOtherCategory, buildPresets, categoryName, collectPresetRows, findPresetCategory, findPresetItem } from '../src/lib/boqPresets.js'
 
 const item = (o) => ({ item_name: '', unit: '', material_unit_cost: '', ...o })
 
@@ -9,6 +9,16 @@ test('starts with the 13 headings of the sheet and their items', () => {
   assert.equal(presets.length, 13)
   assert.ok(presets.every((c) => c.items.length > 0))
   assert.equal(findPresetItem(presets[0], 'longi 650').unit_cost, 3550)
+})
+
+test('headings carry no number; numbered rows saved earlier map to the same heading', () => {
+  const presets = buildPresets([{ category: '1. PV MODULE', item_name: 'แผงใหม่', unit: 'แผง' }])
+  assert.equal(presets.length, 13)
+  assert.equal(presets[0].name, 'PV MODULE')
+  assert.ok(presets.every((c) => !/^\d/.test(c.name)))
+  assert.ok(findPresetItem(presets[0], 'แผงใหม่'))
+  assert.equal(categoryName('12. Cost'), 'Cost')
+  assert.equal(categoryName('1.5 kW Pump'), '1.5 kW Pump')
 })
 
 test('remembers a typed heading and item, then shows it for that heading only', () => {
