@@ -24,8 +24,9 @@ import {
 import { baht } from '../../lib/projects'
 import { computeExpenseDashboardData } from '../../lib/expenseDashboardUtils'
 import SearchableSelect from '../SearchableSelect'
+import { Money, PANEL, TONE } from './DashboardKit'
 
-const DONUT_COLORS = ['#68B92E', '#F59E0B', '#1E88E5', '#8B5CF6', '#EC4899']
+const DONUT_COLORS = ['#2E8B62', '#8FD4B1', '#E0A84A', '#FF7049', '#7A8FA6']
 const ROW_LIMIT_OPTIONS = [
   { id: '5', label: '5 รายการ' },
   { id: '10', label: '10 รายการ' },
@@ -36,12 +37,28 @@ const ROW_LIMIT_OPTIONS = [
 function InfoTip({ text }) {
   return (
     <span className="group relative inline-flex items-center ml-1 align-middle">
-      <Info className="h-3.5 w-3.5 text-slate-400 hover:text-[#1E88E5] cursor-help" aria-label={text} />
+      <Info className="h-3.5 w-3.5 text-slate-400 hover:text-[var(--primary-hover)] cursor-help" aria-label={text} />
       <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-60 rounded-lg bg-slate-800 px-3 py-2 text-xs font-normal leading-relaxed text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 z-40">
         {text}
       </span>
     </span>
   )
+}
+
+/** KPI card: the whole card is one link or button. */
+function Kpi({ icon: Icon, title, sub, tip, value, tone, note, action, to, onClick }) {
+  const cls = 'group flex flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 text-left transition-colors hover:border-[var(--primary)]'
+  const body = (
+    <>
+      <span className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100"><Icon className="h-5 w-5 shrink-0 text-[var(--primary)]" /><span>{title}<InfoTip text={tip} /></span></span>
+      <span className="mt-1 text-sm text-[var(--text-muted)]">{sub}</span>
+      <span className="mt-4"><Money value={value} tone={tone} size="text-2xl" /></span>
+      <span className="mt-4 flex w-full flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3 text-sm text-[var(--text-muted)]">
+        <span>{note}</span><span className="font-semibold text-[var(--primary-hover)] group-hover:underline">{action}</span>
+      </span>
+    </>
+  )
+  return to ? <Link to={to} className={cls}>{body}</Link> : <button type="button" onClick={onClick} className={cls}>{body}</button>
 }
 
 function SvgDonutChart({ items = [], total = 0 }) {
@@ -98,6 +115,7 @@ function SvgDonutChart({ items = [], total = 0 }) {
 
 export default function ExpenseDashboardSection({
   id = 'expense-dashboard',
+  standalone = false, // true on the expense module page, which has its own title and page background
   expenses = [],
   allExpenses = [],
   apList = [],
@@ -168,7 +186,7 @@ export default function ExpenseDashboardSection({
     data.assetsSummary.grossCost > 0
       ? Math.round((data.assetsSummary.netBookValue / data.assetsSummary.grossCost) * 1000) / 10
       : 0
-  const deprAssetPct = Math.max(0, Math.round((100 - remainingAssetPct) * 10) / 10)
+  const deprAssetPct = data.assetsSummary.grossCost > 0 ? Math.max(0, Math.round((100 - remainingAssetPct) * 10) / 10) : 0
 
   const yTicks = [data.maxTrendValue, Math.round(data.maxTrendValue * 0.5), 0]
 
@@ -180,26 +198,23 @@ export default function ExpenseDashboardSection({
   return (
     <section
       id={id}
-      className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-sm space-y-6"
+      className={standalone ? 'space-y-5' : `${PANEL} space-y-6 p-5 sm:p-6`}
     >
       {/* Header & Global Controls (แยกแถวหัวข้อ-ปุ่มดำเนินการ และแถบกรองโครงการให้อ่านชัดไม่ถูกบีบ) */}
-      <div className="space-y-4 border-b border-slate-100 dark:border-slate-800 pb-4">
+      <div className={standalone ? 'space-y-4' : 'space-y-4 border-b border-[var(--border)] pb-4'}>
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#E3F2FD] dark:bg-sky-950/70 text-[#1E88E5] dark:text-sky-400 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] text-[var(--primary-hover)] flex items-center justify-center shrink-0">
               <Receipt className="h-5 w-5" />
             </div>
             <div className="space-y-0.5">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-base sm:text-lg font-bold text-[#1E88E5] dark:text-sky-400">
-                  แดชบอร์ดสรุปผลค่าใช้จ่าย
+                <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
+                  {standalone ? 'รายละเอียดค่าใช้จ่าย' : 'ค่าใช้จ่าย'}
                 </h2>
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                  อัปเดตเรียลไทม์
-                </span>
               </div>
               <p className="text-sm text-slate-500 dark:text-slate-400">
-                สรุปค่าใช้จ่าย เกณฑ์คงค้างและเกณฑ์เงินสด ภาษีหัก ณ ที่จ่าย และสินทรัพย์ถาวร
+                ยอดตามเอกสาร ยอดที่จ่ายจริง งานที่ต้องจัดการ และสินทรัพย์
               </p>
             </div>
           </div>
@@ -228,9 +243,9 @@ export default function ExpenseDashboardSection({
                   <Link
                     to="/accounting/internal-expenses"
                     onClick={() => setQuickMenuOpen(false)}
-                    className="px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-[#E3F2FD] dark:hover:bg-slate-800 hover:text-[#1E88E5] flex items-center gap-2.5"
+                    className="px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-[var(--surface-2)] dark:hover:bg-slate-800 hover:text-[var(--primary-hover)] flex items-center gap-2.5"
                   >
-                    <Building2 className="h-4 w-4 text-amber-500 shrink-0" />
+                    <Building2 className="h-4 w-4 text-[var(--primary)] shrink-0" />
                     <div>
                       <div className="font-semibold">ค่าใช้จ่ายสำนักงาน</div>
                       <div className="text-xs text-slate-400">บันทึกค่าน้ำ ไฟ ซ่อมบำรุง ออฟฟิศ</div>
@@ -239,9 +254,9 @@ export default function ExpenseDashboardSection({
                   <Link
                     to="/accounting/payment-prep"
                     onClick={() => setQuickMenuOpen(false)}
-                    className="px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-[#E3F2FD] dark:hover:bg-slate-800 hover:text-[#1E88E5] flex items-center gap-2.5"
+                    className="px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-[var(--surface-2)] dark:hover:bg-slate-800 hover:text-[var(--primary-hover)] flex items-center gap-2.5"
                   >
-                    <FileCheck2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                    <FileCheck2 className="h-4 w-4 text-[var(--primary)] shrink-0" />
                     <div>
                       <div className="font-semibold">เตรียมจ่ายเงิน (PAY)</div>
                       <div className="text-xs text-slate-400">รวมบิลขออนุมัติจ่ายและส่งออกโอนเงิน</div>
@@ -250,9 +265,9 @@ export default function ExpenseDashboardSection({
                   <Link
                     to="/accounting/ap-aging"
                     onClick={() => setQuickMenuOpen(false)}
-                    className="px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-[#E3F2FD] dark:hover:bg-slate-800 hover:text-[#1E88E5] flex items-center gap-2.5"
+                    className="px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-[var(--surface-2)] dark:hover:bg-slate-800 hover:text-[var(--primary-hover)] flex items-center gap-2.5"
                   >
-                    <Clock className="h-4 w-4 text-sky-600 shrink-0" />
+                    <Clock className="h-4 w-4 text-[var(--primary)] shrink-0" />
                     <div>
                       <div className="font-semibold">จัดการเจ้าหนี้การค้า</div>
                       <div className="text-xs text-slate-400">ตรวจสอบบิลค้างจ่ายและบันทึกจ่าย</div>
@@ -262,9 +277,9 @@ export default function ExpenseDashboardSection({
                   <Link
                     to="/accounting/withholding-tax"
                     onClick={() => setQuickMenuOpen(false)}
-                    className="px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-[#E3F2FD] dark:hover:bg-slate-800 hover:text-[#1E88E5] flex items-center gap-2.5"
+                    className="px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-[var(--surface-2)] dark:hover:bg-slate-800 hover:text-[var(--primary-hover)] flex items-center gap-2.5"
                   >
-                    <Percent className="h-4 w-4 text-purple-500 shrink-0" />
+                    <Percent className="h-4 w-4 text-[var(--primary)] shrink-0" />
                     <div>
                       <div className="font-semibold">ภาษีหัก ณ ที่จ่าย</div>
                       <div className="text-xs text-slate-400">ดูรายการภาษีหัก ณ ที่จ่าย ภ.ง.ด.3/53</div>
@@ -329,164 +344,48 @@ export default function ExpenseDashboardSection({
         </div>
       </div>
 
-      {/* ROW 1: 4 Balanced KPI Cards (แยกบรรทัดภาษาไทยสม่ำเสมอ) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {/* KPI 1 */}
-        <Link
+      {/* ROW 1: KPI */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Kpi
           to={`/accounting/expenses?status=all${projectQuery}`}
-          className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 p-4 hover:bg-white dark:hover:bg-slate-800/70 hover:shadow-sm transition flex flex-col justify-between group"
-        >
-          <div>
-            <div className="flex items-start justify-between gap-2">
-              <div className="space-y-0.5">
-                <div className="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center">
-                  <span>ยอดค่าใช้จ่ายรวม</span>
-                  <InfoTip text="คำนวณจากยอดก่อนภาษีมูลค่าเพิ่ม ของเอกสารค่าใช้จ่ายทั้งหมดที่ไม่ถูกยกเลิกในช่วงเวลาที่เลือก" />
-                </div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">เกณฑ์คงค้าง (ก่อน VAT)</div>
-              </div>
-              <div className="w-8 h-8 rounded-lg bg-[#E3F2FD] dark:bg-sky-950/70 text-[#1E88E5] dark:text-sky-400 flex items-center justify-center shrink-0">
-                <Receipt className="h-4 w-4" />
-              </div>
-            </div>
-            <div className="mt-3 flex items-baseline gap-1.5">
-              <span className="text-xl xl:text-2xl font-bold font-sans tabular-nums text-slate-900 dark:text-white whitespace-nowrap">
-                {baht(data.totalAccrualExpense)}
-              </span>
-              <span className="text-sm font-medium text-slate-400">บาท</span>
-            </div>
-          </div>
-          <div className="mt-3 pt-2.5 border-t border-slate-200/70 dark:border-slate-700/60 flex items-center justify-between gap-2 text-xs">
-            {data.momChangePct !== null ? (
-              <span
-                className={`inline-flex items-center gap-1 font-semibold px-2 py-0.5 rounded-md tabular-nums ${
-                  data.momChangePct > 0
-                    ? 'text-rose-700 bg-rose-50 dark:bg-rose-950/60 dark:text-rose-300'
-                    : 'text-emerald-700 bg-emerald-50 dark:bg-emerald-950/60 dark:text-emerald-300'
-                }`}
-              >
-                {data.momChangePct > 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-                {data.momChangePct > 0 ? '+' : ''}{data.momChangePct}% เดือนก่อน
-              </span>
-            ) : (
-              <span className="text-slate-500">รวม VAT {baht(data.totalGrossExpense)} บ.</span>
-            )}
-            <span className="text-slate-400 shrink-0">{data.expenseCount} เอกสาร</span>
-          </div>
-        </Link>
-
-        {/* KPI 2 */}
-        <button
-          type="button"
+          icon={Receipt} title="ค่าใช้จ่ายรวม" sub="ตามเอกสาร ก่อน VAT" value={data.totalAccrualExpense}
+          tip="คำนวณจากยอดก่อนภาษีมูลค่าเพิ่ม ของเอกสารค่าใช้จ่ายทั้งหมดที่ไม่ถูกยกเลิกในช่วงเวลาที่เลือก"
+          note={data.momChangePct !== null ? (
+            <span className={`inline-flex items-center gap-1 font-semibold tabular-nums ${data.momChangePct > 0 ? TONE.alert : TONE.good}`}>
+              {data.momChangePct > 0 ? <TrendingUp className="h-4 w-4" /> : <TrendingDown className="h-4 w-4" />}
+              {data.momChangePct > 0 ? '+' : ''}{data.momChangePct}% จากเดือนก่อน
+            </span>
+          ) : `รวม VAT ${baht(data.totalGrossExpense)}`}
+          action={`${data.expenseCount} เอกสาร`}
+        />
+        <Kpi
           onClick={() => jumpToTodo('due')}
-          className="text-left rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 p-4 hover:bg-white dark:hover:bg-slate-800/70 hover:border-amber-300 hover:shadow-sm transition flex flex-col justify-between cursor-pointer group"
-        >
-          <div className="w-full">
-            <div className="flex items-start justify-between gap-2">
-              <div className="space-y-0.5">
-                <div className="text-sm font-bold text-slate-800 dark:text-slate-100 group-hover:text-amber-700 transition flex items-center">
-                  <span>ยอดค้างชำระทั้งหมด</span>
-                  <InfoTip text="ยอดสุทธิของค่าใช้จ่ายสถานะรอชำระ/รอคืนเงินสำรองจ่าย และเจ้าหนี้การค้าค้างจ่าย" />
-                </div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">ค่าใช้จ่ายรอจ่าย และเจ้าหนี้การค้า</div>
-              </div>
-              <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-500 flex items-center justify-center shrink-0">
-                <Clock className="h-4 w-4" />
-              </div>
-            </div>
-            <div className="mt-3 flex items-baseline gap-1.5">
-              <span className="text-xl xl:text-2xl font-bold font-sans tabular-nums text-amber-600 dark:text-amber-400 whitespace-nowrap">
-                {baht(data.totalOutstandingPayables)}
-              </span>
-              <span className="text-sm font-medium text-slate-400">บาท</span>
-            </div>
-          </div>
-          <div className="w-full mt-3 pt-2.5 border-t border-slate-200/70 dark:border-slate-700/60 flex items-center justify-between gap-2 text-xs">
-            <span className="font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 px-2 py-0.5 rounded-md">
-              รอชำระ {data.unpaidExpCount + data.unpaidApCount} บิล
-            </span>
-            <span className="text-[#1E88E5] font-semibold group-hover:underline inline-flex items-center gap-0.5 shrink-0">
-              ดูรายการ <ArrowRight className="h-3 w-3" />
-            </span>
-          </div>
-        </button>
-
-        {/* KPI 3 */}
-        <Link
+          icon={Clock} title="ค้างชำระ" sub="ค่าใช้จ่ายรอจ่าย และเจ้าหนี้" value={data.totalOutstandingPayables}
+          tone={data.totalOutstandingPayables > 0 ? 'alert' : 'plain'}
+          tip="ยอดสุทธิของค่าใช้จ่ายสถานะรอชำระ/รอคืนเงินสำรองจ่าย และเจ้าหนี้การค้าค้างจ่าย"
+          note={`รอชำระ ${data.unpaidExpCount + data.unpaidApCount} บิล`} action="ดูรายการ"
+        />
+        <Kpi
           to={`/accounting/expenses?status=paid${projectQuery}`}
-          className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 p-4 hover:bg-white dark:hover:bg-slate-800/70 hover:border-sky-300 hover:shadow-sm transition flex flex-col justify-between group"
-        >
-          <div>
-            <div className="flex items-start justify-between gap-2">
-              <div className="space-y-0.5">
-                <div className="text-sm font-bold text-slate-800 dark:text-slate-100 group-hover:text-[#1E88E5] transition flex items-center">
-                  <span>ยอดจ่ายเงินจริงแล้ว</span>
-                  <InfoTip text="ยอดเงินที่โอนจ่ายออกจริงแล้ว (เกณฑ์เงินสด) แยกจากยอดเอกสารที่ยังรออนุมัติลงบัญชี" />
-                </div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">เกณฑ์เงินสด (โอนจ่ายแล้ว)</div>
-              </div>
-              <div className="w-8 h-8 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
-                <FileCheck2 className="h-4 w-4" />
-              </div>
-            </div>
-            <div className="mt-3 flex items-baseline gap-1.5">
-              <span className="text-xl xl:text-2xl font-bold font-sans tabular-nums text-slate-900 dark:text-white whitespace-nowrap">
-                {baht(data.paidExpensesTotal)}
-              </span>
-              <span className="text-sm font-medium text-slate-400">บาท</span>
-            </div>
-          </div>
-          <div className="mt-3 pt-2.5 border-t border-slate-200/70 dark:border-slate-700/60 flex items-center justify-between gap-2 text-xs">
-            <span className="font-semibold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/60 px-2 py-0.5 rounded-md">
-              รออนุมัติ {data.pendingApprovalCount} รายการ
-            </span>
-            <span className="text-[#1E88E5] font-semibold group-hover:underline inline-flex items-center gap-0.5 shrink-0">
-              ดูรายการ <ArrowRight className="h-3 w-3" />
-            </span>
-          </div>
-        </Link>
-
-        {/* KPI 4 */}
-        <Link
+          icon={FileCheck2} title="จ่ายเงินจริงแล้ว" sub="เฉพาะที่โอนออกแล้ว" value={data.paidExpensesTotal} tone="good"
+          tip="ยอดเงินที่โอนจ่ายออกจริงแล้ว (เกณฑ์เงินสด) แยกจากยอดเอกสารที่ยังรออนุมัติลงบัญชี"
+          note={`รออนุมัติ ${data.pendingApprovalCount} รายการ`} action="ดูรายการ"
+        />
+        <Kpi
           to="/accounting/withholding-tax"
-          className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 p-4 hover:bg-white dark:hover:bg-slate-800/70 hover:border-purple-300 hover:shadow-sm transition flex flex-col justify-between group"
-        >
-          <div>
-            <div className="flex items-start justify-between gap-2">
-              <div className="space-y-0.5">
-                <div className="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center">
-                  <span>ภาษีหัก ณ ที่จ่าย</span>
-                  <InfoTip text="ยอดรวมภาษีที่หักไว้จากคู่ค้า (ภ.ง.ด.3 และ ภ.ง.ด.53) เพื่อเตรียมยื่นแบบออนไลน์ภายในวันที่ 7 ของเดือนถัดไป" />
-                </div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">ยอดรอนำส่งกรมสรรพากร</div>
-              </div>
-              <div className="w-8 h-8 rounded-lg bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
-                <Landmark className="h-4 w-4" />
-              </div>
-            </div>
-            <div className="mt-3 flex items-baseline gap-1.5">
-              <span className="text-xl xl:text-2xl font-bold font-sans tabular-nums text-purple-700 dark:text-purple-300 whitespace-nowrap">
-                {baht(data.whtTotalPayable)}
-              </span>
-              <span className="text-sm font-medium text-slate-400">บาท</span>
-            </div>
-          </div>
-          <div className="mt-3 pt-2.5 border-t border-slate-200/70 dark:border-slate-700/60 flex items-center justify-between gap-2 text-xs">
-            <span className="text-slate-500 dark:text-slate-400">หักไว้ {data.whtCount} รายการ</span>
-            <span className="text-purple-600 dark:text-purple-300 font-semibold group-hover:underline">
-              เตรียมยื่นแบบ
-            </span>
-          </div>
-        </Link>
+          icon={Landmark} title="ภาษีหัก ณ ที่จ่าย" sub="รอนำส่งสรรพากร" value={data.whtTotalPayable}
+          tip="ยอดรวมภาษีที่หักไว้จากคู่ค้า (ภ.ง.ด.3 และ ภ.ง.ด.53) เพื่อเตรียมยื่นแบบออนไลน์ภายในวันที่ 7 ของเดือนถัดไป"
+          note={`หักไว้ ${data.whtCount} รายการ`} action="เตรียมยื่นแบบ"
+        />
       </div>
 
       {/* ROW 2: Balanced Charts (7 cols Bar Chart | 5 cols Donut Chart) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         {/* Left (7 cols): Monthly Bar Chart */}
-        <div className="lg:col-span-7 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/25 p-4 sm:p-5 flex flex-col justify-between">
+        <div className="lg:col-span-7 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 flex flex-col justify-between">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
             <div className="space-y-0.5">
-              <h3 className="text-sm font-bold text-slate-800 dark:text-white">
+              <h3 className="text-base font-semibold text-slate-800 dark:text-white">
                 แนวโน้มรายจ่ายรายเดือน ปี {Number(trendYear) + 543}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -495,10 +394,10 @@ export default function ExpenseDashboardSection({
             </div>
             <div className="flex items-center gap-3 text-xs font-medium shrink-0">
               <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-                <span className="w-2.5 h-2.5 rounded-sm bg-[#68B92E]" /> ชำระแล้ว
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#2E8B62]" /> ชำระแล้ว
               </span>
               <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-                <span className="w-2.5 h-2.5 rounded-sm bg-[#F59E0B]" /> รอชำระ
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#E0A84A]" /> รอชำระ
               </span>
             </div>
           </div>
@@ -525,20 +424,20 @@ export default function ExpenseDashboardSection({
                     <div key={m.monthIndex} className="group relative flex-1 flex flex-col items-center h-full justify-end z-10">
                       <div className="pointer-events-none absolute -top-14 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs text-white opacity-0 group-hover:opacity-100 transition-opacity z-20 shadow-lg">
                         <div className="font-semibold">{m.label}: {baht(m.total)} บาท</div>
-                        <div className="text-[#9ae66e]">ชำระแล้ว: {baht(m.paid)}</div>
+                        <div className="text-[#8FD4B1]">ชำระแล้ว: {baht(m.paid)}</div>
                         <div className="text-amber-300">รอชำระ: {baht(m.unpaid)}</div>
                       </div>
 
                       <div className="w-full max-w-[24px] flex flex-col justify-end h-full rounded-t-md overflow-hidden">
                         {m.unpaid > 0 && (
                           <div
-                            className="w-full bg-[#F59E0B] transition-all duration-300"
+                            className="w-full bg-[#E0A84A] transition-all duration-300"
                             style={{ height: `${Math.max(unpaidPct, 3)}%` }}
                           />
                         )}
                         {m.paid > 0 && (
                           <div
-                            className="w-full bg-[#68B92E] transition-all duration-300"
+                            className="w-full bg-[#2E8B62] transition-all duration-300"
                             style={{ height: `${Math.max(paidPct, 3)}%` }}
                           />
                         )}
@@ -560,10 +459,10 @@ export default function ExpenseDashboardSection({
         </div>
 
         {/* Right (5 cols): Donut Chart Breakdown */}
-        <div className="lg:col-span-5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/25 p-4 sm:p-5 flex flex-col justify-between">
+        <div className="lg:col-span-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 flex flex-col justify-between">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div className="space-y-0.5">
-              <h3 className="text-sm font-bold text-slate-800 dark:text-white">สัดส่วนค่าใช้จ่าย</h3>
+              <h3 className="text-base font-semibold text-slate-800 dark:text-white">สัดส่วนค่าใช้จ่าย</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 จำแนกตามหมวดหมู่หรือโครงการ
               </p>
@@ -628,13 +527,13 @@ export default function ExpenseDashboardSection({
       {/* ROW 3 (Full Width): Actionable To-Do Table + ตัวเลือกจำนวนแถวเมื่อมากกว่า 5 */}
       <div
         ref={todoSectionRef}
-        className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/25 overflow-hidden"
+        className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden"
       >
         <div className="p-4 sm:p-5 border-b border-slate-200/70 dark:border-slate-800 bg-white/80 dark:bg-slate-900/60 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="space-y-0.5">
-              <h3 className="text-sm font-bold text-slate-800 dark:text-white flex items-center gap-2">
-                <ListChecks className="h-4 w-4 text-[#1E88E5]" />
+              <h3 className="text-base font-semibold text-slate-800 dark:text-white flex items-center gap-2">
+                <ListChecks className="h-4 w-4 text-[var(--primary-hover)]" />
                 <span>รายการที่ต้องจัดการด่วน</span>
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -664,7 +563,7 @@ export default function ExpenseDashboardSection({
               )}
               <Link
                 to="/accounting/expenses"
-                className="text-sm font-semibold text-[#1E88E5] hover:underline inline-flex items-center gap-1"
+                className="text-sm font-semibold text-[var(--primary-hover)] hover:underline inline-flex items-center gap-1"
               >
                 <span>ไปหน้าจัดการทั้งหมด</span>
                 <ArrowRight className="h-3 w-3" />
@@ -750,7 +649,7 @@ export default function ExpenseDashboardSection({
                         <div className="flex items-center gap-2">
                           <span
                             className={`inline-block w-2 h-2 rounded-full shrink-0 ${
-                              isOverdue ? 'bg-rose-500' : 'bg-amber-400'
+                              isOverdue ? 'bg-[#FF7049]' : 'bg-[#E0A84A]'
                             }`}
                           />
                           <span className="font-semibold text-slate-800 dark:text-slate-100 truncate">
@@ -761,7 +660,7 @@ export default function ExpenseDashboardSection({
                           {item.subLabel}
                         </div>
                       </td>
-                      <td className="py-3 px-4 font-mono font-bold text-[#1E88E5] whitespace-nowrap">
+                      <td className="py-3 px-4 font-mono font-bold text-[var(--primary-hover)] whitespace-nowrap">
                         {item.docNo}
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
@@ -783,7 +682,7 @@ export default function ExpenseDashboardSection({
                         {item.kind === 'missing_tax' ? (
                           <Link
                             to={item.to}
-                            className="inline-flex items-center gap-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-[#1E88E5] text-slate-700 dark:text-slate-200 hover:text-[#1E88E5] text-xs font-semibold px-3 py-1.5 rounded-lg transition"
+                            className="inline-flex items-center gap-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-[var(--primary)] text-slate-700 dark:text-slate-200 hover:text-[var(--primary-hover)] text-xs font-semibold px-3 py-1.5 rounded-lg transition"
                           >
                             <Paperclip className="h-3 w-3" />
                             <span>แนบข้อมูล</span>
@@ -810,40 +709,40 @@ export default function ExpenseDashboardSection({
           <span>
             กำลังแสดง {displayedTodos.length} จากทั้งหมด {activeTodos.length} รายการ
           </span>
-          <Link to="/accounting/expenses" className="text-[#1E88E5] font-semibold hover:underline">
+          <Link to="/accounting/expenses" className="text-[var(--primary-hover)] font-semibold hover:underline">
             เปิดหน้าจัดการค่าใช้จ่าย &rarr;
           </Link>
         </div>
       </div>
 
       {/* ROW 4 (Full-Width Compact Strip): ภาพรวมสินทรัพย์ถาวรและค่าเสื่อม */}
-      <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/25 p-4 sm:p-5">
+      <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
           {/* Col 1: Header + Net Book Value Gradient */}
-          <div className="lg:col-span-5 bg-gradient-to-br from-[#1B6CA8] to-[#1E88E5] rounded-xl p-4 text-white shadow-sm flex flex-col justify-between gap-3 h-full">
+          <div className="lg:col-span-5 bg-[#07382A] rounded-xl p-5 text-[#F5F4EC] flex flex-col justify-between gap-3 h-full">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-blue-100 shrink-0" />
-                <span className="text-sm font-semibold text-blue-50">
+                <ShieldCheck className="h-4 w-4 text-[#A9C4B6] shrink-0" />
+                <span className="text-sm font-semibold text-[#F5F4EC]">
                   ภาพรวมสินทรัพย์ถาวร ({data.assetsSummary.count} รายการ)
                 </span>
               </div>
-              <Scale className="h-4 w-4 text-blue-100 opacity-80 shrink-0" />
+              <Scale className="h-4 w-4 text-[#A9C4B6] shrink-0" />
             </div>
             <div>
-              <div className="text-xs text-blue-100">มูลค่าทางบัญชีคงเหลือสุทธิ</div>
+              <div className="text-xs text-[#A9C4B6]">มูลค่าทางบัญชีคงเหลือสุทธิ</div>
               <div className="text-2xl font-bold font-sans tabular-nums mt-0.5">
-                {baht(data.assetsSummary.netBookValue)} <span className="text-sm font-normal text-blue-100">บาท</span>
+                {baht(data.assetsSummary.netBookValue)} <span className="text-sm font-normal text-[#A9C4B6]">บาท</span>
               </div>
             </div>
             <div>
-              <div className="flex justify-between text-xs text-blue-100 mb-1">
+              <div className="flex justify-between text-xs text-[#A9C4B6] mb-1">
                 <span>คงเหลือ {remainingAssetPct}%</span>
                 <span>หักค่าเสื่อมแล้ว {deprAssetPct}%</span>
               </div>
               <div className="w-full h-2 bg-black/20 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-[#68B92E] rounded-full transition-all duration-300"
+                  className="h-full bg-[#8FD4B1] rounded-full transition-all duration-300"
                   style={{ width: `${Math.min(100, Math.max(0, remainingAssetPct))}%` }}
                 />
               </div>
@@ -860,8 +759,8 @@ export default function ExpenseDashboardSection({
             </div>
             <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-3.5 flex flex-col justify-center">
               <div className="text-xs text-slate-500 dark:text-slate-400">ค่าเสื่อมราคาสะสม (ประมาณการ 20%/ปี)</div>
-              <div className="text-base font-bold font-sans tabular-nums text-amber-600 dark:text-amber-400 mt-0.5">
-                -{baht(data.assetsSummary.accumulatedDepreciation)} บาท
+              <div className="text-base font-bold font-sans tabular-nums text-slate-900 dark:text-white mt-0.5">
+                {baht(data.assetsSummary.accumulatedDepreciation)} บาท
               </div>
             </div>
           </div>
@@ -876,7 +775,7 @@ export default function ExpenseDashboardSection({
             </div>
             <Link
               to="/accounting/assets"
-              className="w-full bg-[#E3F2FD] dark:bg-sky-950/60 hover:bg-[#1E88E5] text-[#1E88E5] dark:text-sky-300 hover:text-white font-semibold text-sm py-2.5 px-3.5 rounded-lg transition flex items-center justify-center gap-2 whitespace-nowrap"
+              className="w-full bg-[var(--primary-soft)] text-[var(--primary-hover)] hover:bg-[var(--surface-2)] font-semibold text-sm py-2.5 px-3.5 rounded-lg transition flex items-center justify-center gap-2 whitespace-nowrap"
             >
               <Calculator className="h-4 w-4 shrink-0" />
               <span>จัดการสินทรัพย์ &amp; ค่าเสื่อม</span>
