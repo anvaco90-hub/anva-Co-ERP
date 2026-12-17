@@ -22,7 +22,7 @@ export default function ContactsPage() {
   const [contacts, setContacts] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
-  const [sortBy, setSortBy] = useState('name_asc')
+  const [sortBy, setSortBy] = useState('date_desc')
   const [roleFilter, setRoleFilter] = useState(initialRole)
   const [entityFilter, setEntityFilter] = useState('all') // 'all' | 'corporate' | 'individual'
 
@@ -176,7 +176,7 @@ export default function ContactsPage() {
   // รีเซ็ตหน้ากลับไปหน้าที่ 1 เมื่อตัวกรองหรือคำค้นหาเปลี่ยน
   useEffect(() => {
     setCurrentPage(1)
-  }, [roleFilter, entityFilter, showInactive, search])
+  }, [roleFilter, entityFilter, showInactive, search, sortBy])
 
   // จัดเรียงรายการผู้ติดต่อตามมาตรฐาน (A-Z / รหัส / วันที่)
   const sortedContacts = useMemo(() => {
@@ -678,7 +678,7 @@ export default function ContactsPage() {
         <ContactFormModal
           initialRole={roleFilter === 'customer' ? 'customer' : roleFilter === 'vendor' ? 'vendor' : 'both'}
           onClose={() => setShowAddModal(false)}
-          onSaved={loadData}
+          onSaved={() => { setCurrentPage(1); loadData() }}
         />
       )}
 

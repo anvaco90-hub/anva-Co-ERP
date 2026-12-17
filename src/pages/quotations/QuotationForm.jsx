@@ -1,4 +1,5 @@
 import { toast } from '../../lib/toast'
+import { digitsInput, normalizeTaxIdInput } from '../../lib/taxId'
 import { useEffect, useState, useRef, useMemo } from 'react'
 import { useNavigate, useParams, Link, useSearchParams } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
@@ -1241,10 +1242,9 @@ export default function QuotationForm() {
             </label>
             <input
               className={fieldErrorClass(customerErrors.taxId, 'input text-sm font-mono')}
-              placeholder="เลข 13 หลัก"
-              maxLength={13}
+              inputMode="numeric"
               value={customerTaxId}
-              onChange={(e) => setCustomerTaxId(e.target.value)}
+              onChange={(e) => setCustomerTaxId(normalizeTaxIdInput(e.target.value))}
             />
             <FieldError error={customerErrors.taxId} />
           </div>
@@ -1255,7 +1255,6 @@ export default function QuotationForm() {
             </label>
             <input
               className={fieldErrorClass(customerErrors.address, 'input text-sm')}
-              placeholder="เลขที่ อาคาร ถนน ตำบล/แขวง อำเภอ/เขต จังหวัด"
               value={customerAddress}
               onChange={(e) => setCustomerAddress(e.target.value)}
             />
@@ -1273,10 +1272,9 @@ export default function QuotationForm() {
             </label>
             <input
               className={fieldErrorClass(customerErrors.postalCode, 'input text-sm w-full font-mono')}
-              placeholder="เช่น 10330"
-              maxLength={5}
+              inputMode="numeric"
               value={customerPostalCode}
-              onChange={(e) => setCustomerPostalCode(e.target.value)}
+              onChange={(e) => setCustomerPostalCode(digitsInput(e.target.value, 5))}
             />
             <FieldError error={customerErrors.postalCode} />
           </div>
@@ -1287,7 +1285,6 @@ export default function QuotationForm() {
             </label>
             <input
               className="input text-sm"
-              placeholder="สำนักงานใหญ่ หรือ สาขาที่ 00001"
               value={customerBranch}
               onChange={(e) => setCustomerBranch(e.target.value)}
             />

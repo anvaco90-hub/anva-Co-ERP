@@ -159,6 +159,7 @@ export function mergeUnifiedEntities(contactRows = [], legacyRows = [], role = '
       bank_account_name: c.bank_account_name || '',
       promptpay_no: c.promptpay_no || '',
       is_active: c.is_active !== false,
+      created_at: c.created_at || leg?.created_at || '',
     })
   }
 
@@ -210,10 +211,16 @@ export function mergeUnifiedEntities(contactRows = [], legacyRows = [], role = '
       bank_account_name: '',
       promptpay_no: '',
       is_active: true,
+      created_at: leg.created_at || '',
     })
   }
 
-  return unified.sort((a, b) => a.name.localeCompare(b.name, 'th'))
+  // ลูกค้า: รายที่เพิ่มล่าสุดอยู่บนสุด / ผู้ขาย: เรียงตามชื่อ
+  return unified.sort(
+    (a, b) =>
+      (isCustomer ? String(b.created_at).localeCompare(String(a.created_at)) : 0) ||
+      a.name.localeCompare(b.name, 'th')
+  )
 }
 
 /**
@@ -298,6 +305,16 @@ export function requiredContactErrors(c) {
   })
   if (![c?.contact_person_mobile, c?.office_phone, c?.phone].some((p) => String(p || '').trim())) {
     errors.phone = 'กรุณากรอกเบอร์มือถือหรือเบอร์สำนักงานอย่างน้อย 1 เบอร์'
+  }
+  if (c?.location_type !== 'international') {
+    // ตรวจเฉพาะเบอร์ที่สั้นไป: เบอร์เก่าที่มีเลขต่อ (ต่อ 12) ยาวเกินได้
+    const digits = (v) => String(v || '').replace(/\D/g, '').length
+    if (String(c?.contact_person_mobile || '').trim() && digits(c.contact_person_mobile) < 10) {
+      errors.phone = 'เบอร์มือถือต้องมี 10 หลัก'
+    }
+    if (String(c?.office_phone || '').trim() && digits(c.office_phone) < 9) {
+      errors.officePhone = 'เบอร์สำนักงานต้องมี 9-10 หลัก'
+    }
   }
   return errors
 }

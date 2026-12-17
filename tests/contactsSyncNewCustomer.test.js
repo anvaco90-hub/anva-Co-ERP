@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ensureCustomerByName, syncContactToLegacyTables } from '../src/lib/contactsSync.js'
-import { customerFormFields, draftCustomerPatch, findRenamedCustomer, requiredCustomerErrors, findCustomerByName, findTaxIdConflict, mergeUnifiedEntities } from '../src/lib/contactsUtils.js'
+import { customerFormFields, draftCustomerPatch, findRenamedCustomer, requiredContactErrors, requiredCustomerErrors, findCustomerByName, findTaxIdConflict, mergeUnifiedEntities } from '../src/lib/contactsUtils.js'
 
 // In-memory fake of the supabase query builder calls contactsSync makes.
 function fakeDb(tables = {}) {
@@ -167,4 +167,22 @@ test('a quotation with a name gone from the registry finds its customer by id, t
   assert.equal(findRenamedCustomer(customers, { customer_name: 'เก่า', customer_tax_id: '0105559999999' }).customer, null)
   assert.equal(findRenamedCustomer(customers, { customer_id: 'l-1', customer_name: 'ใหม่' }), null)
   assert.equal(findRenamedCustomer([], { customer_name: 'เก่า' }), null)
+})
+
+test('a short phone number is rejected, a full one or a foreign one is not', () => {
+  const ok = { entity_type: 'individual', registered_address: 'A', postal_code: '10110' }
+  assert.ok(requiredContactErrors({ ...ok, contact_person_mobile: '081234567' }).phone)
+  assert.ok(requiredContactErrors({ ...ok, office_phone: '0212345' }).officePhone)
+  assert.deepEqual(requiredContactErrors({ ...ok, contact_person_mobile: '081-234-5678', office_phone: '021234567' }), {})
+  assert.deepEqual(requiredContactErrors({ ...ok, location_type: 'international', office_phone: '1234567' }), {})
+})
+
+test('customers come newest first, vendors by name', () => {
+  const rows = [
+    { id: '1', business_name: 'ก', contact_type: 'both', created_at: '2026-01-01T00:00:00Z' },
+    { id: '2', business_name: 'ข', contact_type: 'both', created_at: '2026-12-01T00:00:00Z' },
+  ]
+  const names = (role, legacy = []) => mergeUnifiedEntities(rows, legacy, role).map((c) => c.name)
+  assert.deepEqual(names('customer', [{ id: '3', customer_name: 'ค', created_at: '2026-06-01T00:00:00Z' }]), ['ข', 'ค', 'ก'])
+  assert.deepEqual(names('vendor'), ['ก', 'ข'])
 })

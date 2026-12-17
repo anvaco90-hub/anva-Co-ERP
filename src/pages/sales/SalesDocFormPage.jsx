@@ -9,6 +9,7 @@ import CustomerSelectField from '../../components/CustomerSelectField'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import WhtRateInput from '../../components/WhtRateInput'
 import { parseWhtRate, whtRateToInput } from '../../lib/whtRate'
+import { normalizeTaxIdInput } from '../../lib/taxId'
 import DocItemsEditor from '../../components/sales/DocItemsEditor'
 import CreditNoteModal from '../../components/accounting/CreditNoteModal'
 import { DOC_META } from '../../components/sales/docMeta'
@@ -476,7 +477,7 @@ export default function SalesDocFormPage({ docType }) {
                 <CustomerSelectField id="customer" value={form.customerName} onChange={pickCustomer} className={errors.customerName ? 'ring-2 ring-rose-200 rounded-xl' : ''} />
               </Field>
               <Field id="taxid" title="เลขประจำตัวผู้เสียภาษี">
-                <input id="taxid" value={form.customerTaxId} onChange={(e) => set({ customerTaxId: e.target.value })} className={input} />
+                <input id="taxid" value={form.customerTaxId} onChange={(e) => set({ customerTaxId: normalizeTaxIdInput(e.target.value) })} className={input} />
               </Field>
             </div>
             <Field id="address" title="ที่อยู่">

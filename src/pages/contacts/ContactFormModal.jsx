@@ -5,13 +5,14 @@ import { syncContactToLegacyTables } from '../../lib/contactsSync'
 import { draftCustomerPatch, findTaxIdConflict, getEntityDisplayName, requiredContactErrors } from '../../lib/contactsUtils'
 import { confirmDialog } from '../../lib/confirmDialog'
 import { toast } from '../../lib/toast'
+import { digitsInput, PHONE_DIGITS } from '../../lib/taxId'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import Modal from '../../components/common/Modal'
 import Button from '../../components/common/Button'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 
-const SECTION = 'grid grid-cols-1 gap-x-4 gap-y-3 py-4 sm:grid-cols-6'
-const SECTION_TITLE = 'text-sm font-bold text-slate-900 dark:text-slate-100 sm:col-span-6'
+const SECTION = 'grid grid-cols-1 gap-x-4 gap-y-3 py-4 sm:grid-cols-12'
+const SECTION_TITLE = 'text-sm font-bold text-slate-900 dark:text-slate-100 sm:col-span-12'
 const CHOICE = 'inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-slate-700 dark:text-slate-200'
 
 function Field({ label, error = '', className = '', children }) {
@@ -86,13 +87,19 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
     account_type: 'savings',
   })
 
-  const [sameAsRegistered, setSameAsRegistered] = useState(false)
+  const [sameAsRegistered, setSameAsRegistered] = useState(!isEdit)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [showMissing, setShowMissing] = useState(false)
 
   useEffect(() => {
     if (contact) {
+      // ข้อมูลเก่ามีช่อง phone ช่องเดียว: 10 หลักเป็นมือถือ นอกนั้นเป็นเบอร์สำนักงาน
+      const oldPhone = contact.office_phone || contact.contact_person_mobile ? '' : contact.phone || ''
+      const oldIsMobile = oldPhone.replace(/\D/g, '').length === PHONE_DIGITS
+      const registered = contact.registered_address || contact.address || ''
+      const shipping = contact.shipping_address || ''
+      setSameAsRegistered(!shipping || shipping.trim() === registered.trim())
       setForm({
         contact_code: contact.contact_code || '',
         entity_type: contact.entity_type || 'corporate',
@@ -106,12 +113,12 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
         registered_address: contact.registered_address || contact.address || '',
         postal_code: contact.postal_code || '',
         shipping_address: contact.shipping_address || contact.address || '',
-        office_phone: contact.office_phone || contact.phone || '',
+        office_phone: contact.office_phone || (oldIsMobile ? '' : oldPhone),
         fax: contact.fax || '',
         website: contact.website || '',
         contact_person_name: contact.contact_person_name || contact.contact_person || '',
         contact_person_email: contact.contact_person_email || contact.email || '',
-        contact_person_mobile: contact.contact_person_mobile || contact.phone || '',
+        contact_person_mobile: contact.contact_person_mobile || (oldIsMobile ? oldPhone : ''),
         credit_days: contact.credit_days ?? 30,
         notes: contact.notes || '',
         is_active: contact.is_active !== false,
@@ -136,6 +143,22 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
       return updated
     })
   }
+
+  const textProps = (field) => ({
+    type: 'text',
+    value: form[field],
+    onChange: (e) => handleChange(field, e.target.value),
+    className: 'input',
+  })
+  // ช่องตัวเลข: รับเฉพาะตัวเลขตามจำนวนหลักที่กำหนด เบอร์/เลขภาษีต่างประเทศยาวกว่าได้
+  const digitProps = (field, max, error = '') => ({
+    type: 'text',
+    inputMode: 'numeric',
+    value: form[field],
+    onChange: (e) => handleChange(field, digitsInput(e.target.value, max)),
+    className: fieldErrorClass(error, 'input tabular-nums'),
+  })
+  const phoneMax = isForeign ? 15 : PHONE_DIGITS
 
   const handleCopyRegisteredAddress = () => {
     setSameAsRegistered(true)
@@ -278,7 +301,7 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
         <div className="min-h-0 flex-1 divide-y divide-slate-200 overflow-y-auto px-5 dark:divide-slate-700">
           <section className={SECTION}>
             <h4 className={SECTION_TITLE}>ข้อมูลหลัก</h4>
-            <div className="flex flex-wrap items-center gap-x-8 gap-y-2 sm:col-span-6">
+            <div className="flex flex-wrap items-center gap-x-8 gap-y-2 sm:col-span-12">
               <div role="radiogroup" aria-label="ประเภท" className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
                 <span className="font-semibold text-slate-700 dark:text-slate-300">ประเภท</span>
                 {[
@@ -325,84 +348,49 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
               </div>
             </div>
 
-            <Field label="ชื่อบริษัท / ร้าน / ชื่อ-นามสกุล *" error={showMissing && !form.business_name.trim() ? 'กรุณากรอกชื่อ' : ''} className="sm:col-span-4">
-              <input
-                type="text"
-                required
-                placeholder="เช่น บริษัท ตัวอย่าง จำกัด"
-                value={form.business_name}
-                onChange={(e) => handleChange('business_name', e.target.value)}
-                className="input font-semibold"
-              />
+            <Field label="ชื่อบริษัท / ร้าน / ชื่อ-นามสกุล *" error={showMissing && !form.business_name.trim() ? 'กรุณากรอกชื่อ' : ''} className="sm:col-span-12 lg:col-span-6">
+              <input {...textProps('business_name')} required className="input font-semibold" />
             </Field>
-            <Field label="รหัส (เว้นว่างให้ระบบออกให้)" className="sm:col-span-2">
-              <input
-                type="text"
-                placeholder="เช่น CUST-0004"
-                value={form.contact_code}
-                onChange={(e) => handleChange('contact_code', e.target.value)}
-                className="input"
-              />
+            <Field label={`เลขประจำตัวผู้เสียภาษี${form.entity_type === 'corporate' && !isForeign ? ' *' : ''}`} error={fieldErrors.taxId} className="sm:col-span-6 lg:col-span-3">
+              <input {...digitProps('tax_id', isForeign ? 20 : 13, fieldErrors.taxId)} />
             </Field>
-            <Field label={`เลขประจำตัวผู้เสียภาษี${form.entity_type === 'corporate' && !isForeign ? ' *' : ''}`} error={fieldErrors.taxId} className="sm:col-span-2">
-              <input
-                type="text"
-                inputMode="numeric"
-                maxLength={isForeign ? 20 : 13}
-                placeholder="เลข 13 หลัก"
-                value={form.tax_id}
-                onChange={(e) => handleChange('tax_id', e.target.value.replace(/\D/g, ''))}
-                className={fieldErrorClass(fieldErrors.taxId, 'input tabular-nums')}
-              />
-            </Field>
-            <Field label="สำนักงาน / สาขา" className="sm:col-span-2">
-              <select
-                value={form.branch_type}
-                onChange={(e) => handleChange('branch_type', e.target.value)}
-                className="input"
-              >
-                <option value="head_office">สำนักงานใหญ่</option>
-                <option value="branch">สาขา</option>
-              </select>
-            </Field>
-            <Field label="รหัสสาขา" className="sm:col-span-2">
-              <input
-                type="text"
-                inputMode="numeric"
-                maxLength={5}
-                placeholder="00001"
-                disabled={form.branch_type === 'head_office'}
-                value={form.branch_type === 'head_office' ? '00000' : form.branch_code}
-                onChange={(e) => handleChange('branch_code', e.target.value.replace(/\D/g, ''))}
-                className="input tabular-nums disabled:bg-slate-100 disabled:text-slate-400 dark:disabled:bg-slate-800"
-              />
-            </Field>
+            <div className="min-w-0 sm:col-span-6 lg:col-span-3">
+              <span className="mb-1 block font-semibold text-slate-700 dark:text-slate-300">สำนักงาน / สาขา</span>
+              <div className="flex gap-2">
+                <select
+                  aria-label="สำนักงาน / สาขา"
+                  value={form.branch_type}
+                  onChange={(e) => {
+                    handleChange('branch_type', e.target.value)
+                    if (form.branch_code === '00000') handleChange('branch_code', '')
+                  }}
+                  className="input min-w-0 flex-1"
+                >
+                  <option value="head_office">สำนักงานใหญ่</option>
+                  <option value="branch">สาขา</option>
+                </select>
+                {form.branch_type === 'branch' && (
+                  <input {...digitProps('branch_code', 5)} aria-label="รหัสสาขา" className="input !w-20 shrink-0 tabular-nums" />
+                )}
+              </div>
+            </div>
           </section>
 
           <section className={SECTION}>
             <h4 className={SECTION_TITLE}>ที่อยู่</h4>
-            <Field label="ที่อยู่จดทะเบียน *" error={fieldErrors.address} className="sm:col-span-5">
+            <Field label="ที่อยู่จดทะเบียน *" error={fieldErrors.address} className="sm:col-span-9">
               <textarea
                 rows={2}
-                placeholder="เลขที่ อาคาร ถนน ตำบล/แขวง อำเภอ/เขต จังหวัด"
                 value={form.registered_address}
                 onChange={(e) => handleChange('registered_address', e.target.value)}
                 className={fieldErrorClass(fieldErrors.address, 'input resize-none')}
               />
             </Field>
-            <Field label={`รหัสไปรษณีย์${isForeign ? '' : ' *'}`} error={fieldErrors.postalCode} className="sm:col-span-1">
-              <input
-                type="text"
-                inputMode="numeric"
-                maxLength={5}
-                placeholder="10330"
-                value={form.postal_code}
-                onChange={(e) => handleChange('postal_code', e.target.value.replace(/\D/g, ''))}
-                className={fieldErrorClass(fieldErrors.postalCode, 'input tabular-nums')}
-              />
+            <Field label={`รหัสไปรษณีย์${isForeign ? '' : ' *'}`} error={fieldErrors.postalCode} className="sm:col-span-3">
+              <input {...digitProps('postal_code', isForeign ? 10 : 5, fieldErrors.postalCode)} />
             </Field>
-            <div className="sm:col-span-6">
-              <label className={`${CHOICE} mb-1.5`}>
+            <div className="sm:col-span-12">
+              <label className={CHOICE}>
                 <input
                   type="checkbox"
                   className="h-4 w-4 cursor-pointer accent-emerald-600"
@@ -415,104 +403,51 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                 <textarea
                   rows={2}
                   aria-label="ที่อยู่จัดส่ง / วางบิล"
-                  placeholder="ที่อยู่จัดส่ง / วางบิล (เว้นว่าง = ใช้ที่อยู่จดทะเบียน)"
                   value={form.shipping_address}
                   onChange={(e) => handleChange('shipping_address', e.target.value)}
-                  className="input resize-none"
+                  className="input mt-1.5 resize-none"
                 />
               )}
             </div>
           </section>
 
           <section className={SECTION}>
-            <h4 className={SECTION_TITLE}>การติดต่อ</h4>
-            <Field label="ชื่อผู้ติดต่อ" className="sm:col-span-2">
-              <input
-                type="text"
-                placeholder="ชื่อ-นามสกุล"
-                value={form.contact_person_name}
-                onChange={(e) => handleChange('contact_person_name', e.target.value)}
-                className="input"
-              />
+            <h4 className={SECTION_TITLE}>การติดต่อ (กรอกเบอร์อย่างน้อย 1 เบอร์) *</h4>
+            <Field label="ชื่อผู้ติดต่อ" className="sm:col-span-6 lg:col-span-3">
+              <input {...textProps('contact_person_name')} />
             </Field>
-            <Field label="เบอร์มือถือ *" error={fieldErrors.phone} className="sm:col-span-2">
-              <input
-                type="text"
-                placeholder="08x-xxx-xxxx"
-                value={form.contact_person_mobile}
-                onChange={(e) => handleChange('contact_person_mobile', e.target.value)}
-                className={fieldErrorClass(fieldErrors.phone, 'input')}
-              />
+            <Field label="เบอร์มือถือ" error={fieldErrors.phone} className="sm:col-span-6 lg:col-span-3">
+              <input {...digitProps('contact_person_mobile', phoneMax, fieldErrors.phone)} />
             </Field>
-            <Field label="อีเมล" className="sm:col-span-2">
-              <input
-                type="email"
-                placeholder="contact@company.com"
-                value={form.contact_person_email}
-                onChange={(e) => handleChange('contact_person_email', e.target.value)}
-                className="input"
-              />
+            <Field label="เบอร์สำนักงาน" error={fieldErrors.officePhone} className="sm:col-span-6 lg:col-span-3">
+              <input {...digitProps('office_phone', phoneMax, fieldErrors.officePhone)} />
             </Field>
-            <Field label="เบอร์สำนักงาน (ใช้แทนมือถือได้)" className="sm:col-span-2">
-              <input
-                type="text"
-                placeholder="02-xxx-xxxx"
-                value={form.office_phone}
-                onChange={(e) => handleChange('office_phone', e.target.value)}
-                className="input"
-              />
-            </Field>
-            <Field label="เว็บไซต์" className="sm:col-span-2">
-              <input
-                type="text"
-                placeholder="www.example.com"
-                value={form.website}
-                onChange={(e) => handleChange('website', e.target.value)}
-                className="input"
-              />
-            </Field>
-            <Field label="เครดิตเทอม (วัน)" className="sm:col-span-2">
-              <input
-                type="number"
-                min="0"
-                placeholder="30"
-                value={form.credit_days}
-                onChange={(e) => handleChange('credit_days', e.target.value)}
-                className="input tabular-nums"
-              />
+            <Field label="อีเมล" className="sm:col-span-6 lg:col-span-3">
+              <input {...textProps('contact_person_email')} type="email" />
             </Field>
           </section>
 
           <section className={SECTION}>
-            <h4 className={SECTION_TITLE}>บัญชีธนาคารและบันทึก</h4>
-            <Field label="ธนาคาร" className="sm:col-span-2">
-              <input
-                type="text"
-                placeholder="เช่น กสิกรไทย"
-                value={form.bank_name}
-                onChange={(e) => handleChange('bank_name', e.target.value)}
-                className="input"
-              />
+            <h4 className={SECTION_TITLE}>การเงินและอื่น ๆ</h4>
+            <Field label="ธนาคาร" className="sm:col-span-6 lg:col-span-3">
+              <input {...textProps('bank_name')} />
             </Field>
-            <Field label="เลขที่บัญชี" className="sm:col-span-2">
-              <input
-                type="text"
-                placeholder="xxx-x-xxxxx-x"
-                value={form.bank_account_no}
-                onChange={(e) => handleChange('bank_account_no', e.target.value)}
-                className="input tabular-nums"
-              />
+            <Field label="เลขที่บัญชี" className="sm:col-span-6 lg:col-span-3">
+              <input {...textProps('bank_account_no')} className="input tabular-nums" />
             </Field>
-            <Field label="ชื่อบัญชี" className="sm:col-span-2">
-              <input
-                type="text"
-                placeholder="ชื่อบัญชีรับเงิน"
-                value={form.bank_account_name}
-                onChange={(e) => handleChange('bank_account_name', e.target.value)}
-                className="input"
-              />
+            <Field label="ชื่อบัญชี" className="sm:col-span-6 lg:col-span-3">
+              <input {...textProps('bank_account_name')} />
             </Field>
-            <CollapsibleDetailField className="sm:col-span-6" value={form.notes} onChange={(v) => handleChange('notes', v)} addLabel="เพิ่มบันทึกข้อความภายใน" editLabel="บันทึกข้อความภายใน" placeholder="หมายเหตุเพิ่มเติมเกี่ยวกับคู่ค้ารายนี้..." />
+            <Field label="เครดิตเทอม (วัน)" className="sm:col-span-6 lg:col-span-3">
+              <input {...textProps('credit_days')} type="number" min="0" className="input tabular-nums" />
+            </Field>
+            <Field label="รหัสคู่ค้า (ว่าง = ออกให้)" className="sm:col-span-6 lg:col-span-3">
+              <input {...textProps('contact_code')} />
+            </Field>
+            <Field label="เว็บไซต์" className="sm:col-span-6 lg:col-span-3">
+              <input {...textProps('website')} />
+            </Field>
+            <CollapsibleDetailField className="self-end sm:col-span-12 lg:col-span-6" value={form.notes} onChange={(v) => handleChange('notes', v)} addLabel="เพิ่มบันทึกข้อความภายใน" editLabel="บันทึกข้อความภายใน" placeholder="" />
           </section>
         </div>
 

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { digitsInput, PHONE_DIGITS, normalizeTaxIdInput } from '../../lib/taxId'
 import { uploadFile } from '../../lib/files'
 import { baht } from '../../lib/projects'
 import { formatThaiDate } from '../../lib/accounting'
@@ -379,10 +380,9 @@ export default function EmployeeDetailModal({
               <input
                 type="text"
                 inputMode="numeric"
-                maxLength={17}
                 disabled={!canEdit}
                 value={form.id_card_no}
-                onChange={(e) => setForm({ ...form, id_card_no: e.target.value })}
+                onChange={(e) => setForm({ ...form, id_card_no: normalizeTaxIdInput(e.target.value) })}
                 className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono font-normal"
               />
             </label>
@@ -440,7 +440,7 @@ export default function EmployeeDetailModal({
                   type="text"
                   disabled={!canEdit}
                   value={form.phone}
-                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                  onChange={(e) => setForm({ ...form, phone: digitsInput(e.target.value, PHONE_DIGITS) })}
                   className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2"
                 />
               </div>
