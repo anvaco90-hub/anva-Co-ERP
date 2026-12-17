@@ -315,21 +315,52 @@ const contactDocFields = (c) => {
 
 /**
  * Customer columns a draft quotation should take after its contact was edited. A value typed only on
- * that quotation (different from the old contact) is kept. Null when the draft is not this customer's
- * or nothing changes.
+ * that quotation (different from the old contact) is kept. A draft linked by id that still carries a
+ * name from an earlier rename is stale as a whole, so it takes every field. Null when the draft is not
+ * this customer's or nothing changes.
  */
 export function draftCustomerPatch(quotation, before, after, customerId) {
   const old = contactDocFields(before)
   const next = contactDocFields(after)
   if (quotation.customer_id && customerId && quotation.customer_id !== customerId) return null
-  if (normalizeName(quotation.customer_name) !== normalizeName(old.customer_name)) return null
+  const stale = normalizeName(quotation.customer_name) !== normalizeName(old.customer_name)
+  if (stale && !(customerId && quotation.customer_id === customerId)) return null
   const patch = {}
   for (const key of Object.keys(next)) {
     const current = String(quotation[key] || '').trim()
-    if (key !== 'customer_name' && current && current !== old[key].trim()) continue
+    if (!stale && key !== 'customer_name' && current && current !== old[key].trim()) continue
     if (next[key].trim() && current !== next[key].trim()) patch[key] = next[key].trim()
   }
   return Object.keys(patch).length ? patch : null
+}
+
+/**
+ * A quotation whose customer name is no longer in the registry: { customer } with the current row
+ * (linked id first, then a tax ID only one customer has), or { customer: null } when none is found.
+ * Null when the name is still there. Pass customers including inactive ones.
+ */
+export function findRenamedCustomer(customers, quotation) {
+  if (!customers?.length || !normalizeName(quotation?.customer_name)) return null
+  if (findCustomerByName(customers, quotation.customer_name)) return null
+  const linked = findCustomerById(customers, quotation.customer_id)
+  if (linked) return { customer: linked }
+  const tax = normalizeTaxId(quotation.customer_tax_id)
+  const sameTax = tax && !/^0+$/.test(tax) ? customers.filter((c) => normalizeTaxId(c.tax_id) === tax) : []
+  return { customer: sameTax.length === 1 ? sameTax[0] : null }
+}
+
+/** Customer columns of a quotation taken from a unified customer row; blanks are left out. */
+export function quotationCustomerPatch(customer) {
+  const f = customerFormFields(customer)
+  return Object.fromEntries(
+    Object.entries({
+      customer_name: customer.customer_name,
+      customer_address: f.address,
+      customer_postal_code: f.postalCode,
+      customer_tax_id: f.taxId,
+      customer_branch: f.branch,
+    }).filter(([, v]) => String(v || '').trim())
+  )
 }
 
 /** Customer a saved document is linked to, by any known id, even after the customer was renamed. */

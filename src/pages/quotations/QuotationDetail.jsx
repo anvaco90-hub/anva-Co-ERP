@@ -11,6 +11,8 @@ import {
 } from 'lucide-react'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { canBillQuotation } from '../../lib/salesDocuments'
+import { fetchUnifiedCustomers } from '../../lib/contactsSync'
+import { findRenamedCustomer, quotationCustomerPatch } from '../../lib/contactsUtils'
 import { useAuth } from '../../context/AuthContext'
 import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
@@ -64,6 +66,8 @@ export default function QuotationDetail() {
 
   const [quotation, setQuotation] = useState(null)
   const [items, setItems] = useState([])
+  const [customers, setCustomers] = useState([])
+  const [updatingCustomer, setUpdatingCustomer] = useState(false)
   const [inventoryItems, setInventoryItems] = useState([])
   const [stockLots, setStockLots] = useState([])
   const [sourceBoq, setSourceBoq] = useState(null)
@@ -305,7 +309,34 @@ export default function QuotationDetail() {
 
   useEffect(() => {
     fetchDetail()
+    fetchUnifiedCustomers({ includeInactive: true }).then(setCustomers).catch(() => setCustomers([]))
   }, [id])
+
+  const renamed = findRenamedCustomer(customers, quotation)
+
+  const handleUseLatestCustomer = async () => {
+    const latest = renamed?.customer
+    if (!latest || updatingCustomer) return
+    const issued = quotation.status !== 'draft'
+    const ok = await confirmDialog(
+      `เปลี่ยนลูกค้าในใบนี้จาก "${quotation.customer_name}" เป็น "${latest.customer_name}" พร้อมที่อยู่และเลขภาษีตามทะเบียน${
+        issued ? ' ใบนี้ออกแล้ว ควรส่งฉบับใหม่ให้ลูกค้า ใบวางบิลและใบแจ้งหนี้ที่ออกแล้วจะไม่เปลี่ยน' : ''
+      }`,
+      { title: 'ใช้ข้อมูลลูกค้าล่าสุด', confirmLabel: 'เปลี่ยน', cancelLabel: 'ไม่เปลี่ยน' }
+    )
+    if (!ok) return
+    setUpdatingCustomer(true)
+    try {
+      const patch = quotationCustomerPatch(latest)
+      await saveQuotationWithFallback(supabase, patch, quotation.id)
+      setQuotation((prev) => ({ ...prev, ...patch }))
+      toast('ปรับข้อมูลลูกค้าในใบเสนอราคาแล้ว')
+    } catch (err) {
+      toast('ปรับข้อมูลลูกค้าไม่สำเร็จ: ' + (err.message || ''), 'error')
+    } finally {
+      setUpdatingCustomer(false)
+    }
+  }
 
   const handleStatusChange = async (newStatus) => {
     if (!quotation) return
@@ -949,6 +980,30 @@ export default function QuotationDetail() {
               <div className="font-bold text-slate-900 dark:text-white text-base mt-0.5">
                 {quotation.customer_name}
               </div>
+              {renamed && (
+                <p className="no-print mt-1 text-xs text-amber-700 dark:text-amber-400">
+                  {renamed.customer ? (
+                    <>
+                      ชื่อปัจจุบันในทะเบียน: &quot;{renamed.customer.customer_name}&quot;{' '}
+                      <button
+                        type="button"
+                        onClick={handleUseLatestCustomer}
+                        disabled={updatingCustomer}
+                        className="font-semibold underline cursor-pointer disabled:opacity-50"
+                      >
+                        ใช้ข้อมูลล่าสุด
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      ไม่พบชื่อนี้ในทะเบียนลูกค้า{' '}
+                      <Link to={`/quotations/${quotation.id}/edit`} className="font-semibold underline">
+                        แก้ไขใบเพื่อเลือกลูกค้า
+                      </Link>
+                    </>
+                  )}
+                </p>
+              )}
             </div>
 
             <div>

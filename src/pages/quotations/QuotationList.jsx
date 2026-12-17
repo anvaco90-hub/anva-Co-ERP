@@ -3,6 +3,8 @@ import { confirmDanger } from '../../lib/confirmDialog'
 import { useEffect, useState, useMemo } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { fetchUnifiedCustomers } from '../../lib/contactsSync'
+import { findRenamedCustomer } from '../../lib/contactsUtils'
 import { useAuth } from '../../context/AuthContext'
 import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
@@ -118,6 +120,7 @@ export default function QuotationList() {
   const [searchParams, setSearchParams] = useSearchParams()
 
   const [quotations, setQuotations] = useState([])
+  const [customers, setCustomers] = useState([])
   const [projects, setProjects] = useState([])
   const [linkedPrs, setLinkedPrs] = useState([])
   const [linkedPos, setLinkedPos] = useState([])
@@ -234,6 +237,12 @@ export default function QuotationList() {
 
   const hasFilter = Boolean(search || filterProject || filterType !== 'all' || filterStatus !== 'all' || dateFrom || dateTo)
 
+  // ชื่อในใบที่ไม่ตรงทะเบียนแล้ว (ลูกค้าถูกเปลี่ยนชื่อ) แสดงชื่อปัจจุบันกำกับไว้
+  const renamedById = useMemo(
+    () => new Map(quotations.map((q) => [q.id, findRenamedCustomer(customers, q)?.customer?.customer_name])),
+    [quotations, customers]
+  )
+
   const fetchQuotations = async () => {
     setLoading(true)
     try {
@@ -278,6 +287,7 @@ export default function QuotationList() {
 
   useEffect(() => {
     fetchQuotations()
+    fetchUnifiedCustomers({ includeInactive: true }).then(setCustomers).catch(() => setCustomers([]))
   }, [])
 
   const handleOpenPrint = async (q) => {
@@ -825,6 +835,11 @@ export default function QuotationList() {
                         <div className="font-bold text-slate-900 dark:text-slate-100 truncate max-w-[280px]" title={q.customer_name}>
                           {q.customer_name || '-'}
                         </div>
+                        {renamedById.get(q.id) && (
+                          <div className="text-xs text-amber-700 dark:text-amber-400 truncate max-w-[280px]" title={renamedById.get(q.id)}>
+                            ชื่อปัจจุบัน: {renamedById.get(q.id)}
+                          </div>
+                        )}
 
                         {/* บรรทัดที่ 2 & 3: แยกบรรทัดใหม่ รหัสโครงการ (ลิงก์ได้) และ ชื่อโครงการ ไม่ทับซ้อนกัน */}
                         {q.projects ? (

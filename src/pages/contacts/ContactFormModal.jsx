@@ -35,7 +35,7 @@ async function offerDraftQuotationUpdate(before, after, customerId) {
     .map((q) => ({ q, patch: draftCustomerPatch(q, before, after, customerId) }))
     .filter((x) => x.patch)
   if (changes.length === 0) return
-  const list = changes.slice(0, 5).map((x) => x.q.quotation_no).join(', ') + (changes.length > 5 ? ' ...' : '')
+  const list = changes.slice(0, 5).map((x) => `${x.q.quotation_no} "${x.q.customer_name}"`).join(', ') + (changes.length > 5 ? ' ...' : '')
   const ok = await confirmDialog(
     `มีใบเสนอราคาฉบับร่างของลูกค้ารายนี้ ${changes.length} ใบ (${list}) ปรับข้อมูลลูกค้าตามทะเบียนด้วยหรือไม่ ใบที่ออกแล้วจะไม่เปลี่ยน`,
     { title: 'ปรับใบเสนอราคาฉบับร่าง', confirmLabel: 'ปรับตาม', cancelLabel: 'ไม่ปรับ' }

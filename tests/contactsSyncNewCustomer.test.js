@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ensureCustomerByName, syncContactToLegacyTables } from '../src/lib/contactsSync.js'
-import { customerFormFields, draftCustomerPatch, requiredCustomerErrors, findCustomerByName, findTaxIdConflict, mergeUnifiedEntities } from '../src/lib/contactsUtils.js'
+import { customerFormFields, draftCustomerPatch, findRenamedCustomer, requiredCustomerErrors, findCustomerByName, findTaxIdConflict, mergeUnifiedEntities } from '../src/lib/contactsUtils.js'
 
 // In-memory fake of the supabase query builder calls contactsSync makes.
 function fakeDb(tables = {}) {
@@ -149,6 +149,22 @@ test('draft quotation follows a renamed customer but keeps what was typed on it'
   assert.deepEqual(draftCustomerPatch(q, before, after, 'l-1'), { customer_name: 'ข', customer_address: 'B' })
   assert.deepEqual(draftCustomerPatch({ ...q, customer_address: 'ไซต์งาน' }, before, after, 'l-1'), { customer_name: 'ข' })
   assert.equal(draftCustomerPatch({ ...q, customer_id: 'l-2' }, before, after, 'l-1'), null)
-  assert.equal(draftCustomerPatch({ ...q, customer_name: 'อื่น' }, before, after, 'l-1'), null)
+  assert.equal(draftCustomerPatch({ ...q, customer_id: null, customer_name: 'อื่น' }, before, after, 'l-1'), null)
+  // linked by id but still carrying a name from an earlier rename: refreshed even if nothing changed now
+  const stale = { ...q, customer_name: 'เก่ามาก', customer_address: 'เก่า' }
+  assert.deepEqual(draftCustomerPatch(stale, before, before, 'l-1'), { customer_name: 'ก', customer_address: 'A' })
   assert.equal(draftCustomerPatch(q, before, before, 'l-1'), null)
+})
+
+test('a quotation with a name gone from the registry finds its customer by id, then by unique tax ID', () => {
+  const customers = [
+    { id: 'l-1', contactId: 'c-1', customer_name: 'ใหม่', tax_id: '0105551234567' },
+    { id: 'l-2', customer_name: 'สาขา 1', tax_id: '0105559999999' },
+    { id: 'l-3', customer_name: 'สาขา 2', tax_id: '0105559999999' },
+  ]
+  assert.equal(findRenamedCustomer(customers, { customer_id: 'l-1', customer_name: 'เก่า' }).customer.id, 'l-1')
+  assert.equal(findRenamedCustomer(customers, { customer_name: 'เก่า', customer_tax_id: '0105551234567' }).customer.id, 'l-1')
+  assert.equal(findRenamedCustomer(customers, { customer_name: 'เก่า', customer_tax_id: '0105559999999' }).customer, null)
+  assert.equal(findRenamedCustomer(customers, { customer_id: 'l-1', customer_name: 'ใหม่' }), null)
+  assert.equal(findRenamedCustomer([], { customer_name: 'เก่า' }), null)
 })
