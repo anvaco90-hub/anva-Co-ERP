@@ -42,7 +42,7 @@ const salesNavItems = [
   {
     to: '/boq',
     matchPrefix: '/boq',
-    label: 'ประมาณการโครงการ (BOQ)',
+    label: 'BOQ',
     icon: Calculator,
     roles: ['admin', 'management', 'accounting', 'purchasing', 'store'],
   },

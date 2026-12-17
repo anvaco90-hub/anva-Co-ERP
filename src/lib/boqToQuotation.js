@@ -8,6 +8,40 @@ import {
 } from './tax.js'
 import { normalizeName } from './contactsUtils.js'
 import { localToday } from './dates.js'
+import { baht } from './projects.js'
+import { isCancelledStatus } from './projectFinancials.js'
+
+/** Latest quotation made from this BOQ that is still alive (not rejected/cancelled), or null. Throws when it cannot be checked. */
+export async function findLiveBoqQuotation(client, boq) {
+  if (!boq?.id && !boq?.boq_no) return null
+  const query = () => client
+    .from('quotations')
+    .select('id, quotation_no, status')
+  const newest = { ascending: false }
+
+  // Try boq_id OR ref_no first; fall back to ref_no if the boq_id column isn't migrated yet
+  let res = boq.id && boq.boq_no
+    ? await query().or(`boq_id.eq.${boq.id},ref_no.eq.${boq.boq_no}`).order('created_at', newest)
+    : null
+  if (!res || res.error) res = await query().eq('ref_no', boq.boq_no).order('created_at', newest)
+  if (res.error) throw res.error
+  return (res.data || []).find((q) => !isCancelledStatus(q.status)) || null
+}
+
+/** Chat text for sharing a BOQ: selling price only, never cost or markup. */
+export function buildBoqShareMessage(boq, url) {
+  const kwp = Number(boq.system_size_kwp) || 0
+  return [
+    '*BOQ - ANVA & Co.*',
+    `• เลขที่: ${boq.boq_no}`,
+    `• งาน: ${boq.title || '-'}`,
+    `• ลูกค้า: ${boq.customer_name || '-'}`,
+    boq.projects && `• โครงการ: ${boq.projects.project_code} ${boq.projects.project_name}`,
+    kwp > 0 && `• ขนาดติดตั้ง: ${kwp.toLocaleString()} kWp`,
+    `• ราคาเสนอขาย: ${baht(boq.grand_total || 0)} บาท`,
+    `• ลิงก์ตรวจสอบเอกสาร: ${url}`,
+  ].filter(Boolean).join('\n')
+}
 
 /**
  * Find the best matching unified customer record for a BOQ (by `boq.customer_name` or `boq.projects?.client_name`).

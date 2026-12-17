@@ -1,25 +1,30 @@
 import { useState } from 'react'
+import { buildBoqShareMessage } from '../../lib/boqToQuotation'
 import { baht } from '../../lib/projects'
 import { buildCustomerQuotationSummary } from '../../lib/quotationPrintUtils'
 import { getCustomerApprovalDisplay } from '../../lib/salesFlowUtils'
 import { Check, Copy, Share2, MessageCircle, ExternalLink, X } from 'lucide-react'
 import Modal from '../common/Modal'
 
-export default function QuotationShareModal({ quotation, onClose }) {
+/** Share a quotation, or a BOQ when `boq` is given. */
+export default function QuotationShareModal({ quotation: quotationProp, boq, onClose }) {
+  const quotation = quotationProp || boq
   if (!quotation) return null
 
   const [copiedLink, setCopiedLink] = useState(false)
   const [copiedText, setCopiedText] = useState(false)
 
-  const qtUrl = `${window.location.origin}/quotations/${quotation.id}`
+  const docName = boq ? 'BOQ' : 'ใบเสนอราคา'
+  const docNo = boq ? boq.boq_no : quotation.quotation_no
+  const qtUrl = `${window.location.origin}/${boq ? 'boq' : 'quotations'}/${quotation.id}`
   const customerName = quotation.customer_name || 'ลูกค้า'
-  const projectInfo = quotation.projects ? `${quotation.projects.project_code} ${quotation.projects.project_name}` : (quotation.ref_no || 'โครงการทั่วไป')
+  const projectInfo = quotation.projects ? `${quotation.projects.project_code} ${quotation.projects.project_name}` : (boq?.title || quotation.ref_no || 'โครงการทั่วไป')
   const validUntilStr = quotation.valid_until || quotation.expiry_date || 'ตามเงื่อนไขในเอกสาร'
   const summary = buildCustomerQuotationSummary(quotation)
   const approval = getCustomerApprovalDisplay(quotation)
-  const totalAmountStr = baht(summary.grandTotal || 0)
+  const totalAmountStr = baht((boq ? boq.grand_total : summary.grandTotal) || 0)
 
-  const summaryMessage = `*ใบเสนอราคา (Quotation) - ANVA & Co.*
+  const summaryMessage = boq ? buildBoqShareMessage(boq, qtUrl) : `*ใบเสนอราคา (Quotation) - ANVA & Co.*
 • เลขที่: ${quotation.quotation_no}
 • ลูกค้า: ${customerName}
 • โครงการ: ${projectInfo}
@@ -46,7 +51,7 @@ ${approval.isApproved && approval.shortLabel ? `• ${approval.shortLabel}\n` : 
     if (navigator.share) {
       try {
         await navigator.share({
-          title: `ใบเสนอราคา ${quotation.quotation_no} - ANVA & Co.`,
+          title: `${docName} ${docNo} - ANVA & Co.`,
           text: summaryMessage,
           url: qtUrl,
         })
@@ -69,12 +74,12 @@ ${approval.isApproved && approval.shortLabel ? `• ${approval.shortLabel}\n` : 
             <Share2 className="h-5 w-5 text-hivis" />
             <div>
               <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <span>แชร์ใบเสนอราคา</span>
+                <span>แชร์{boq ? ' BOQ' : docName}</span>
                 <span className="rounded bg-hivis px-2 py-0.5 text-xs font-black text-slate-900 font-mono dark:text-slate-100">
-                  {quotation.quotation_no}
+                  {docNo}
                 </span>
               </h3>
-              <p className="text-xs text-slate-400 dark:text-slate-500">ส่งต่อให้ลูกค้า ทีมงาน หรือฝ่ายจัดซื้อเพื่อเปิด PO</p>
+              <p className="text-xs text-slate-400 dark:text-slate-500">{boq ? 'ส่งต่อให้ทีมงาน (ต้องเข้าสู่ระบบจึงเปิดลิงก์ได้)' : 'ส่งต่อให้ลูกค้า ทีมงาน หรือฝ่ายจัดซื้อเพื่อเปิด PO'}</p>
             </div>
           </div>
           <button
@@ -132,7 +137,7 @@ ${approval.isApproved && approval.shortLabel ? `• ${approval.shortLabel}\n` : 
           {/* ช่องแชร์ 2: ข้อความสรุปสำหรับแชท */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-sm font-bold text-slate-700 dark:text-slate-300">ข้อความสรุปใบเสนอราคา</label>
+              <label className="text-sm font-bold text-slate-700 dark:text-slate-300">ข้อความสรุป{boq ? ' BOQ' : docName}</label>
               <button
                 type="button"
                 onClick={() => copyToClipboard(summaryMessage, 'text')}

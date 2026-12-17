@@ -21,7 +21,7 @@ export const NAV_ITEMS = [
       { path: '/sales/billing', label: 'ใบวางบิล (BL)', roles: ALL_ROLES },
       { path: '/sales/receipts', label: 'ใบกำกับภาษี/ใบเสร็จ (INV)', roles: ALL_ROLES },
       { path: '/sales/credit-notes', label: 'ใบลดหนี้ (CN)', roles: ALL_ROLES },
-      { path: '/boq', label: 'ประมาณการโครงการ (BOQ)', roles: ALL_ROLES },
+      { path: '/boq', label: 'BOQ', roles: ALL_ROLES },
       { path: '/contacts?role=customer', label: 'ทะเบียนลูกค้า (Customers)', roles: ALL_ROLES },
     ],
   },

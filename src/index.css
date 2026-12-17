@@ -11,7 +11,7 @@
   --bg: #F6F8F7;
   --surface: #FFFFFF;
   --surface-2: #EEF3F0;
-  --border: #DDE5E0;
+  --border: #AEBBB4;
   --text: #14201A;
   --text-muted: #5B6B63;
   --primary: #16A34A;
@@ -42,6 +42,12 @@
   --slate-800: 30 41 59;
   --slate-900: 15 23 42;
   --slate-950: 2 6 23;
+
+  /* สีเส้นทั้งระบบ (border-slate-*, divide-slate-*) เข้มกว่าสเกลพื้นหนึ่งขั้นให้เห็นชัด เลขที่ไม่กำหนดใช้ค่า --slate-* */
+  --line-100: 203 213 225;
+  --line-200: 168 180 198;
+  --line-300: 148 163 184;
+  --line-400: 120 136 158;
 }
 
 /* โหมดกลางคืนถนอมสายตา: พื้นไม่ดำสนิท, ชั้นพื้นแยกชัด (bg < card < ยกขึ้น), ตัวอักษรไม่ขาวจ้า, สีเน้นลดความสด */
@@ -49,7 +55,7 @@ html.dark, .dark {
   --bg: #111419;
   --surface: #191D23;
   --surface-2: #22272F;
-  --border: #343B45;
+  --border: #4C5460;
   --text: #E2E6EA;
   --text-muted: #949CA6;
   --primary: #3BB273;
@@ -79,6 +85,24 @@ html.dark, .dark {
   --slate-800: 34 39 47;
   --slate-900: 25 29 35;
   --slate-950: 17 20 25;
+
+  --line-100: 76 84 96;
+  --line-200: 76 84 96;
+  --line-300: var(--slate-300);
+  --line-400: var(--slate-400);
+  --line-600: 92 101 114;
+  --line-700: 76 84 96;
+  --line-800: 76 84 96;
+}
+
+/* กระดาษพิมพ์ใช้เส้นบางแบบเดิม */
+@media print {
+  :root, html.dark {
+    --line-100: var(--slate-100);
+    --line-200: var(--slate-200);
+    --line-300: var(--slate-300);
+    --line-400: var(--slate-400);
+  }
 }
 
 html {
@@ -168,7 +192,7 @@ html.dark select,
 html.dark textarea {
   color: rgb(var(--slate-100)) !important;
   background-color: rgb(var(--slate-900));
-  border-color: rgb(var(--slate-700));
+  border-color: rgb(var(--line-700));
 }
 
 input::placeholder, textarea::placeholder {
@@ -231,7 +255,7 @@ html.dark [class*="bg-zinc-100"]:not([class*="dark:bg-"]):not(.paper-sheet *) {
 html.dark .border-slate-200, html.dark .border-steel-200, 
 html.dark .border-slate-100, html.dark .border-steel-100,
 html.dark .border-gray-200, html.dark .border-gray-100 {
-  border-color: rgb(var(--slate-700)) !important;
+  border-color: rgb(var(--line-700)) !important;
 }
 
 html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
@@ -240,7 +264,7 @@ html.dark .divide-steel-100 > :not([hidden]) ~ :not([hidden]),
 html.dark .divide-steel-200 > :not([hidden]) ~ :not([hidden]),
 html.dark .divide-gray-100 > :not([hidden]) ~ :not([hidden]),
 html.dark .divide-gray-200 > :not([hidden]) ~ :not([hidden]) {
-  border-color: rgb(var(--slate-700)) !important;
+  border-color: rgb(var(--line-700)) !important;
 }
 
 /* ตารางข้อมูลในโหมดกลางคืน: ให้หัวตารางและเนื้อหาตารางสว่างอ่านง่าย */
@@ -250,7 +274,7 @@ html.dark table thead tr {
 }
 html.dark table tbody tr {
   background-color: rgb(var(--slate-900)) !important;
-  border-color: rgb(var(--slate-700)) !important;
+  border-color: rgb(var(--line-700)) !important;
   color: rgb(var(--slate-100)) !important;
 }
 html.dark table tbody tr:hover {

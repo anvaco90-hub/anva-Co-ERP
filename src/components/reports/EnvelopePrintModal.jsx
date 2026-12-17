@@ -4,7 +4,8 @@ import { useState } from 'react'
 import { Mail, Printer, X } from 'lucide-react'
 import Modal from '../common/Modal'
 
-export default function EnvelopePrintModal({ po, quotation, contact, onClose }) {
+// docName/docCode: label for a quotation-shaped document that is not a quotation (e.g. BOQ)
+export default function EnvelopePrintModal({ po, quotation, contact, onClose, docName = 'ใบเสนอราคา', docCode = 'QT' }) {
   const company = useCompanyProfile()
   const doc = quotation || po || contact
   if (!doc) return null
@@ -12,13 +13,13 @@ export default function EnvelopePrintModal({ po, quotation, contact, onClose }) 
   const isQuotation = Boolean(quotation)
   const isContact = Boolean(contact)
   const docBadge = isQuotation
-    ? `QT: ${quotation.quotation_no || ''}`
+    ? `${docCode}: ${quotation.quotation_no || ''}`
     : isContact
     ? `คู่ค้า: ${contact.contact_code || contact.business_name || ''}`
     : `PO: ${po?.po_no || ''}`
 
   const docSubtitle = isQuotation
-    ? 'จ่าหน้าซองจดหมายส่งใบเสนอราคา สัญญาจ้าง หรือเอกสารวางบิลถึงลูกค้า'
+    ? `จ่าหน้าซองจดหมายส่ง ${docName} สัญญาจ้าง หรือเอกสารวางบิลถึงลูกค้า`
     : isContact
     ? 'จ่าหน้าซองจดหมายส่งเอกสาร สัญญา หรือจดหมายทางการถึงคู่ค้า'
     : 'จ่าหน้าซองจดหมายส่งใบสั่งซื้อ เช็คชำระเงิน หรือเอกสารสัญญาถึงคู่ค้า'
@@ -226,7 +227,7 @@ export default function EnvelopePrintModal({ po, quotation, contact, onClose }) 
               <div>
                 {isQuotation ? (
                   <>
-                    <b>เอกสารแนบ:</b> ใบเสนอราคาเลขที่ <b>{quotation.quotation_no || '-'}</b>
+                    <b>เอกสารแนบ:</b> {docName} เลขที่ <b>{quotation.quotation_no || '-'}</b>
                     {quotation.project_name && ` · โครงการ: ${quotation.project_name}`}
                   </>
                 ) : isContact ? (

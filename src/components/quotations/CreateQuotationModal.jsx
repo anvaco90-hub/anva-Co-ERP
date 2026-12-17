@@ -34,7 +34,7 @@ export default function CreateQuotationModal({ isOpen, onClose }) {
       .then(([projRes, boqRes]) => {
         if (!active) return
         setProjects(projRes.data || [])
-        setBoqs(boqRes.data || [])
+        setBoqs((boqRes.data || []).filter((b) => b.status !== 'cancelled'))
         setLoadingData(false)
       })
       .catch(() => {

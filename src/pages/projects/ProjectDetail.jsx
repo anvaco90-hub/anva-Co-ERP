@@ -388,11 +388,12 @@ export default function ProjectDetail() {
     }
   };
 
+  const activeBoq = boqs.find((b) => !isCancelledStatus(b.status));
+
   // Handle importing budget items directly from latest active BOQ
   const handleImportFromBoq = async () => {
-    if (isSimulation || boqs.length === 0) return;
-    const targetBoq = boqs.find((b) => !isCancelledStatus(b.status)) || boqs[0];
-    if (!targetBoq) return;
+    const targetBoq = activeBoq;
+    if (isSimulation || !targetBoq) return;
 
     setImportingBoq(true);
     setActionError("");
@@ -829,7 +830,7 @@ export default function ProjectDetail() {
               </button>
             </div>
 
-            {canEdit && !isSimulation && boqs.length > 0 && (
+            {canEdit && !isSimulation && activeBoq && (
               <button
                 type="button"
                 disabled={importingBoq}
@@ -1047,14 +1048,14 @@ export default function ProjectDetail() {
                   + เพิ่มรายการงบประมาณ
                 </button>
               )}
-              {canEdit && !isSimulation && boqs.length > 0 && (
+              {canEdit && !isSimulation && activeBoq && (
                 <button
                   type="button"
                   disabled={importingBoq}
                   onClick={handleImportFromBoq}
                   className="rounded-lg border border-sky-300 bg-white px-3 py-1.5 font-semibold text-sky-800 hover:bg-sky-50 dark:bg-slate-900"
                 >
-                  ดึงงบจาก {boqs[0].boq_no}
+                  ดึงงบจาก {activeBoq.boq_no}
                 </button>
               )}
             </div>
@@ -1322,6 +1323,7 @@ export default function ProjectDetail() {
                       <div className="flex items-center gap-1.5">
                         <span className="rounded bg-amber-100 dark:bg-amber-950 px-1.5 py-0.5 text-xs font-black text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">BOQ</span>
                         <span className="font-mono text-sm font-bold text-slate-900 dark:text-slate-200">{b.boq_no}</span>
+                        {isCancelledStatus(b.status) && <span className="text-xs font-semibold text-rose-600 dark:text-rose-400">ยกเลิก</span>}
                       </div>
                       <div className="text-sm font-semibold text-slate-700 dark:text-slate-300 mt-1 truncate">{b.title}</div>
                     </div>

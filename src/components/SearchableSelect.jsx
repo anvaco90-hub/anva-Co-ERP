@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import { createPortal } from 'react-dom'
-import { Search, X, ChevronDown, Check, Plus } from 'lucide-react'
+import { Search, X, ChevronDown, Check, Plus, Trash2 } from 'lucide-react'
 
 /**
  * SearchableSelect / Combobox Component
@@ -16,6 +16,7 @@ export default function SearchableSelect({
   placeholder = 'พิมพ์เพื่อค้นหา หรือเลือกจากรายการ...',
   allowCustom = false,
   customPlaceholder = 'กด Enter เพื่อใช้ข้อความนี้',
+  customLabel = (text) => `ใช้ "${text}" เป็นค่าใหม่ (พิมพ์เอง)`,
   error = '',
   disabled = false,
   icon: Icon = null,
@@ -24,6 +25,8 @@ export default function SearchableSelect({
   placement = 'auto', // 'auto' | 'top' | 'bottom'
   emptyActionLabel = '',
   onEmptyAction = null,
+  onDeleteOption = null, // (opt) => void แสดงไอคอนลบท้ายรายการที่ opt.deletable เมื่อเมาส์ชี้
+  maxOptions = Infinity, // จำกัดจำนวนที่แสดงต่อครั้ง สำหรับรายการยาว (พิมพ์ค้นหาเพื่อดูที่เหลือ)
 }) {
   const [isOpen, setIsOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -113,7 +116,7 @@ export default function SearchableSelect({
 
   // กรองรายการตาม query
   const filteredOptions = useMemo(() => {
-    if (!query.trim()) return normalizedOptions
+    if (!query.trim()) return normalizedOptions.slice(0, maxOptions)
     const q = query.toLowerCase().trim()
     return normalizedOptions.filter((opt) => {
       const matchLabel = String(opt.label || '').toLowerCase().includes(q)
@@ -121,8 +124,8 @@ export default function SearchableSelect({
       const matchBadge = String(opt.badge || '').toLowerCase().includes(q)
       const matchKeywords = String(opt.keywords || '').toLowerCase().includes(q)
       return matchLabel || matchSub || matchBadge || matchKeywords
-    })
-  }, [normalizedOptions, query])
+    }).slice(0, maxOptions)
+  }, [normalizedOptions, query, maxOptions])
 
   // รีเซ็ต highlight index เมื่อผลการค้นหาเปลี่ยน
   useEffect(() => {
@@ -376,14 +379,19 @@ export default function SearchableSelect({
               const isHighlighted = idx === highlightedIndex
               const OptIcon = opt.icon
 
+              const canDelete = Boolean(onDeleteOption && opt.deletable)
+
               return (
-                <button
+                <div
                   key={opt.value ?? idx}
+                  className="group relative border-b border-slate-100 dark:border-slate-800/70 last:border-b-0"
+                >
+                <button
                   ref={(el) => { optionRefs.current[idx] = el }}
                   type="button"
                   onClick={() => handleSelect(opt)}
                   onMouseEnter={() => setHighlightedIndex(idx)}
-                  className={`w-full text-left px-3 py-2 rounded-lg text-sm sm:text-sm transition flex items-center justify-between gap-2 cursor-pointer border-b border-slate-100 dark:border-slate-800/70 last:border-b-0 ${
+                  className={`w-full text-left px-3 py-2 rounded-lg text-sm sm:text-sm transition flex items-center justify-between gap-2 cursor-pointer ${canDelete ? 'pr-11' : ''} ${
                     isSelected
                       ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 font-semibold border border-emerald-200 dark:border-emerald-800'
                       : isHighlighted
@@ -416,6 +424,18 @@ export default function SearchableSelect({
                     <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 ml-2" />
                   )}
                 </button>
+                {canDelete && (
+                  <button
+                    type="button"
+                    onClick={() => onDeleteOption(opt)}
+                    aria-label={`ลบ ${opt.label} ออกจากรายการ`}
+                    title="ลบออกจากรายการที่จำไว้"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-slate-400 opacity-0 transition hover:bg-rose-50 hover:text-rose-600 focus-visible:opacity-100 group-hover:opacity-100 dark:hover:bg-rose-950/60 dark:hover:text-rose-400 [@media(hover:none)]:opacity-100 cursor-pointer"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                )}
+                </div>
               )
             })}
 
@@ -433,7 +453,7 @@ export default function SearchableSelect({
                 <Plus className="h-4 w-4 text-sky-600 shrink-0" />
                 <div className="min-w-0">
                   <div className="font-bold text-sky-900">
-                    ใช้ "{query}" เป็นค่าใหม่ (พิมพ์เอง)
+                    {customLabel(query.trim())}
                   </div>
                   <div className="text-xs text-sky-700">
                     {customPlaceholder}

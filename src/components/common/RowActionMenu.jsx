@@ -1,11 +1,12 @@
-import { useState, useEffect, useRef } from 'react'
+import { Fragment, useState, useEffect, useRef } from 'react'
 import { MoreHorizontal } from 'lucide-react'
 
 /**
  * Shared "..." Row Action Menu used across ERP tables.
  * Uses fixed positioning from the button rect so menus are never clipped by overflow-x-auto tables.
+ * Action: { label, icon, onClick, hidden, danger, warning, divider (line above), iconClass }.
  */
-export default function RowActionMenu({ actions = [] }) {
+export default function RowActionMenu({ actions = [], icon: TriggerIcon = MoreHorizontal, widthClass = 'w-48' }) {
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState({ top: 0, right: 0 })
   const btnRef = useRef(null)
@@ -58,21 +59,22 @@ export default function RowActionMenu({ actions = [] }) {
         aria-label="จัดการรายการ"
         title="จัดการ"
       >
-        <MoreHorizontal className="h-4 w-4" />
+        <TriggerIcon className="h-4 w-4" />
       </button>
 
       {open && (
         <div
           ref={menuRef}
           style={{ position: 'fixed', top: `${pos.top}px`, right: `${pos.right}px` }}
-          className="z-50 w-48 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl py-1.5 text-left text-sm"
+          className={`z-50 ${widthClass} rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl py-1.5 text-left text-sm`}
           onClick={(e) => e.stopPropagation()}
         >
           {visibleActions.map((act, idx) => {
             const Icon = act.icon
             return (
+              <Fragment key={`${act.label}-${idx}`}>
+              {act.divider && idx > 0 && <div className="my-1 border-t border-slate-200 dark:border-slate-700" />}
               <button
-                key={`${act.label}-${idx}`}
                 type="button"
                 onClick={() => {
                   setOpen(false)
@@ -86,9 +88,10 @@ export default function RowActionMenu({ actions = [] }) {
                       : 'text-slate-700 dark:text-slate-200'
                 }`}
               >
-                {Icon && <Icon className="h-3.5 w-3.5 shrink-0" />}
+                {Icon && <Icon className={`h-3.5 w-3.5 shrink-0 ${act.iconClass || ''}`} />}
                 <span>{act.label}</span>
               </button>
+              </Fragment>
             )
           })}
         </div>

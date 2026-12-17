@@ -1,13 +1,14 @@
-import { useEffect, useState, useMemo, Fragment } from 'react'
-import { useNavigate, useParams, Link } from 'react-router-dom'
+import { useEffect, useState, useMemo } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import CustomerSelectField from '../../components/CustomerSelectField'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import SearchableSelect from '../../components/SearchableSelect'
-import SearchableItemSelect from '../../components/SearchableItemSelect'
-import { fetchUnifiedCustomers, ensureCustomerByName } from '../../lib/contactsSync'
+import PageHeader from '../../components/common/PageHeader'
+import Button from '../../components/common/Button'
+import { ensureCustomerByName } from '../../lib/contactsSync'
 import {
   calculateKwLaborCost,
   calculateLaborLineTotal,
@@ -15,37 +16,9 @@ import {
   LABOR_RATE_PER_WATT,
 } from '../../lib/boqLabor'
 import { calculateDocumentPricing } from '../../lib/tax'
-import {
-  FileSpreadsheet,
-  Plus,
-  Trash2,
-  ArrowLeft,
-  CheckCircle2,
-  Sun,
-  Wrench,
-  Package,
-  Layers,
-  Calculator,
-  Building2,
-  User,
-  Info,
-  DollarSign,
-  FolderPlus,
-  ChevronRight,
-  ListPlus,
-} from 'lucide-react'
-
-export const SOLAR_BOQ_CATEGORIES = [
-  '1. งานแผงโซล่าเซลล์ (Solar PV Modules)',
-  '2. งานอินเวอร์เตอร์ (Inverters)',
-  '3. งานโครงสร้างติดตั้งและอุปกรณ์ยึด (Mounting & Support)',
-  '4. งานระบบไฟฟ้า AC/DC และตู้ MDB (AC/DC BOS & Protection)',
-  '5. งานสายไฟ ท่อร้อยสาย และอุปกรณ์ประกอบ (Cables & Conduits)',
-  '6. งานวิศวกรรมและขออนุญาตภาครัฐ (Engineering & Grid Permitting)',
-  '7. งานระบบประปาและสุขาภิบาล (Plumbing & Sanitation)',
-  '8. งานโครงสร้างและงานโยธา (Civil & Structure)',
-  '9. งานอื่น ๆ และบริการทั่วไป (Other Materials & Services)',
-]
+import { belongsToOtherCategory, buildPresets, collectPresetRows, findPresetCategory, findPresetItem, presetKey } from '../../lib/boqPresets'
+import { toast } from '../../lib/toast'
+import { ArrowLeft, Calculator, CheckCircle2, ChevronUp, FileSpreadsheet, Plus, Search, Trash2 } from 'lucide-react'
 
 export const COMMON_UNITS = [
   'ชุด',
@@ -62,35 +35,155 @@ export const COMMON_UNITS = [
   'งาน',
   'กล่อง',
   'เหมา',
+  'Watt',
+  'Panel',
+  'Unit',
+  'Meter',
+  'Pcs',
+  'Ea',
+  'set',
+  'Job',
 ]
 
-const EMPTY_MATERIAL_ITEM = {
+const DEFAULT_LABOR_NAME = 'ค่าแรง Inverter + PV + Battery + Back-up'
+
+const newId = (prefix) => `${prefix}_${Math.random().toString(36).slice(2, 9)}`
+
+const createItem = () => ({
+  id: newId('item'),
   item_code: '',
   item_name: '',
   description: '',
   quantity: '', // user fills; no preset
   unit: '', // user picks; no preset
   material_unit_cost: '',
-}
+})
 
-const EMPTY_LABOR_ITEM = {
+const createLabor = () => ({
+  id: newId('labor'),
   item_name: '',
   description: '',
   quantity: '',
   unit: '',
   labor_unit_cost: '',
-}
+})
 
 const createCategory = (name = '') => ({
-  id: 'cat_' + Math.random().toString(36).slice(2, 9),
+  id: newId('cat'),
   name, // empty on a new BOQ: the user picks the category
-  items: [
-    {
-      ...EMPTY_MATERIAL_ITEM,
-      id: 'item_' + Math.random().toString(36).slice(2, 9),
-    },
-  ],
+  items: [createItem()],
 })
+
+const fillFromPreset = (item, preset) => ({
+  ...item,
+  item_name: preset.item_name,
+  unit: preset.unit || item.unit,
+  material_unit_cost: preset.unit_cost != null ? String(preset.unit_cost) : item.material_unit_cost,
+  // เปลี่ยนรายการแล้วยี่ห้อเดิมต้องไม่ค้าง แต่รายละเอียดที่พิมพ์เองไม่ทับ
+  description: !item.description || /^ยี่ห้อ: .*$/.test(item.description) ? preset.description || '' : item.description,
+  touched: true,
+})
+
+const CARD = 'rounded-xl border border-slate-300 bg-white p-4 shadow-sm dark:border-slate-600 dark:bg-slate-900 sm:p-5'
+const ROW_GRID =
+  'grid-cols-2 gap-2 lg:grid-cols-[2.75rem_minmax(0,1fr)_6rem_8.5rem_8.5rem_8.5rem_4.5rem] lg:items-start'
+
+const isActiveLabor = (l) => Boolean(l.item_name?.trim() || Number(l.labor_unit_cost) > 0)
+
+function LineHeader({ nameLabel, costLabel }) {
+  return (
+    <div className={`hidden lg:grid ${ROW_GRID} erp-thead border-t !border-slate-300 px-3 py-2 dark:!border-slate-600`}>
+      <span className="text-center">#</span>
+      <span>{nameLabel}</span>
+      <span>จำนวน</span>
+      <span>หน่วย</span>
+      <span>{costLabel}</span>
+      <span className="text-right">รวม (บาท)</span>
+      <span />
+    </div>
+  )
+}
+
+/** หนึ่งบรรทัดของ BOQ ใช้ร่วมกันทั้งพัสดุและค่าแรง รายละเอียดซ่อนไว้ กด + ค่อยเปิด */
+function LineRow({ no, nameField, quantity, qtyStep = '1', unit, unitCost, total, description, descriptionShown = false, invalidQty, invalidUnit, warning, onField, costField, onRemove }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className={`border-t border-slate-300 px-3 py-2 dark:border-slate-600 ${warning ? 'bg-amber-50/50 dark:bg-amber-950/20' : ''}`}>
+      <div className={`grid ${ROW_GRID}`}>
+        <span className="hidden h-9 items-center justify-center font-mono text-xs text-slate-500 dark:text-slate-400 lg:flex">{no}</span>
+        <div className="col-span-2 min-w-0 lg:col-span-1">{nameField}</div>
+        <input
+          type="number"
+          step={qtyStep}
+          min="0"
+          aria-label={`จำนวน รายการ ${no}`}
+          placeholder="จำนวน"
+          className={fieldErrorClass(invalidQty, 'input !px-2.5 !py-1.5 text-right tabular-nums')}
+          value={quantity}
+          onChange={(e) => onField('quantity', e.target.value)}
+        />
+        <SearchableSelect
+          size="sm"
+          allowCustom
+          options={COMMON_UNITS}
+          placeholder="หน่วย"
+          value={unit}
+          error={invalidUnit ? 'เลือกหน่วย' : ''}
+          onChange={(v) => onField('unit', v)}
+          onCustomChange={(v) => onField('unit', v)}
+        />
+        <input
+          type="number"
+          min="0"
+          step="0.01"
+          aria-label={`ราคาต่อหน่วย รายการ ${no}`}
+          placeholder="ราคา/หน่วย"
+          className="input !px-2.5 !py-1.5 text-right tabular-nums"
+          value={unitCost}
+          onChange={(e) => onField(costField, e.target.value)}
+        />
+        <span className="flex h-9 items-center justify-end text-sm font-bold tabular-nums text-slate-900 dark:text-slate-100">{baht(total)}</span>
+        <div className="col-span-2 flex h-9 items-center justify-end gap-1 lg:col-span-1">
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            aria-label={`รายละเอียด รายการ ${no}`}
+            title={open ? 'ซ่อนรายละเอียด' : 'เพิ่ม / แก้ไขรายละเอียด'}
+            className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-emerald-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-emerald-400 cursor-pointer"
+          >
+            {open ? <ChevronUp className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+          </button>
+          <button
+            type="button"
+            onClick={onRemove}
+            aria-label={`ลบ รายการ ${no}`}
+            title="ลบบรรทัดนี้"
+            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400 cursor-pointer"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+      {warning && <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-400 lg:pl-[3.25rem]">{warning}</p>}
+      {open ? (
+        <textarea
+          autoFocus
+          rows={2}
+          aria-label={`รายละเอียด รายการ ${no}`}
+          placeholder="รุ่น / สเปก / ขอบเขตงาน (กด Enter ขึ้นบรรทัดใหม่ได้)"
+          className="input mt-2 lg:ml-[3.25rem] lg:w-[calc(100%-3.25rem)]"
+          value={description}
+          onChange={(e) => onField('description', e.target.value)}
+        />
+      ) : (
+        description && !descriptionShown && (
+          <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400 lg:pl-[3.75rem]">{description.replace(/\s+/g, ' ')}</p>
+        )
+      )}
+    </div>
+  )
+}
 
 /**
  * แปลงรายการ boq_items จากฐานข้อมูลเข้าสู่โครงสร้าง State ที่แยกหมวดหมู่และค่าแรง
@@ -117,7 +210,7 @@ function parseBoqItemsToState(rawItems) {
         labor_unit_cost: labCost ? String(labCost) : (matCost ? String(matCost) : ''),
       })
     } else {
-      const catName = it.category || SOLAR_BOQ_CATEGORIES[0]
+      const catName = it.category || 'งานทั่วไป'
       if (!catMap.has(catName)) {
         catMap.set(catName, [])
       }
@@ -160,12 +253,20 @@ function parseBoqItemsToState(rawItems) {
 
 export default function BOQForm() {
   const { id } = useParams()
+  const [searchParams] = useSearchParams()
+  const duplicateFromId = id ? null : searchParams.get('duplicate_from')
+  const [duplicatedFromNo, setDuplicatedFromNo] = useState('')
   const navigate = useNavigate()
   const isEdit = Boolean(id)
 
   const [projects, setProjects] = useState([])
-  const [contacts, setContacts] = useState([])
   const [catalog, setCatalog] = useState([])
+  const [presetRows, setPresetRows] = useState([])
+  const presets = useMemo(() => buildPresets(presetRows), [presetRows])
+  const catalogOptions = useMemo(
+    () => catalog.map((c) => ({ value: c.item_name, label: c.item_name, badge: c.item_code, subLabel: 'จากคลังสินค้า' })),
+    [catalog]
+  )
 
   // Header State
   const [boqNo, setBoqNo] = useState('')
@@ -180,12 +281,7 @@ export default function BOQForm() {
   const [categories, setCategories] = useState([createCategory()])
 
   // Labor Items State (แยกรายการค่าแรงออกมาต่างหาก ไม่ปนกับพัสดุ)
-  const [laborItems, setLaborItems] = useState([
-    {
-      ...EMPTY_LABOR_ITEM,
-      id: 'labor_' + Math.random().toString(36).slice(2, 9),
-    },
-  ])
+  const [laborItems, setLaborItems] = useState([createLabor()])
   const [isLaborManualOverride, setIsLaborManualOverride] = useState(false)
 
   const [busy, setBusy] = useState(false)
@@ -201,9 +297,16 @@ export default function BOQForm() {
       .order('project_code')
       .then(({ data }) => setProjects(data ?? []))
 
-    fetchUnifiedCustomers()
-      .then((list) => setContacts(list ?? []))
-      .catch(() => {})
+    // ตารางยังไม่มี/อ่านไม่ได้: ใช้เฉพาะรายการตั้งต้น ฟอร์มยังทำงานได้
+    fetchAll(() => supabase
+      .from('boq_item_presets')
+      .select('category, item_name, unit, unit_cost, is_hidden')
+      .order('updated_at')
+      .order('id'))
+      .then(({ data, error: presetErr }) => {
+        if (presetErr) console.warn('boq_item_presets:', presetErr.message)
+        setPresetRows(data ?? [])
+      })
 
     fetchAll(() => supabase
       .from('inventory_items')
@@ -217,21 +320,23 @@ export default function BOQForm() {
       const month = String(d.getMonth() + 1).padStart(2, '0')
       const rand = Math.floor(1000 + Math.random() * 9000)
       setBoqNo(`BOQ-${year}${month}-${rand}`)
-      return
     }
+    const sourceId = id || duplicateFromId
+    if (!sourceId) return
 
-    // โหมดแก้ไข
+    // โหมดแก้ไข หรือทำซ้ำ (ทำซ้ำใช้เลขที่ใหม่ และยังไม่บันทึกจนกว่าจะกดบันทึก)
     Promise.all([
-      supabase.from('boqs').select('*').eq('id', id).single(),
+      supabase.from('boqs').select('*').eq('id', sourceId).single(),
       supabase
         .from('boq_items')
         .select('*')
-        .eq('boq_id', id)
+        .eq('boq_id', sourceId)
         .order('sort_order', { ascending: true }),
     ]).then(([bRes, itemsRes]) => {
       if (bRes.error) return setError('ไม่พบเอกสาร BOQ นี้')
       const b = bRes.data
-      setBoqNo(b.boq_no || '')
+      if (id) setBoqNo(b.boq_no || '')
+      else setDuplicatedFromNo(b.boq_no || '')
       setTitle(b.title || '')
       setProjectId(b.project_id || '')
       setCustomerName(b.customer_name || '')
@@ -255,16 +360,11 @@ export default function BOQForm() {
             setIsLaborManualOverride(true)
           }
         } else {
-          setLaborItems([
-            {
-              ...EMPTY_LABOR_ITEM,
-              id: 'labor_' + Math.random().toString(36).slice(2, 9),
-            },
-          ])
+          setLaborItems([createLabor()])
         }
       }
     })
-  }, [id])
+  }, [id, duplicateFromId])
 
   // จัดการเมื่อเปลี่ยนโครงการ
   const handleProjectChange = (selectedId) => {
@@ -281,7 +381,7 @@ export default function BOQForm() {
 
   // ── Category Actions ────────────────────────────────────────────────────────
   const addCategory = () => {
-    setCategories([...categories, createCategory()])
+    setCategories((prev) => [...prev, createCategory()])
   }
 
   const removeCategory = (catId) => {
@@ -292,8 +392,24 @@ export default function BOQForm() {
     }
   }
 
-  const updateCategoryName = (catId, newName) => {
-    setCategories(categories.map((c) => (c.id === catId ? { ...c, name: newName } : c)))
+  // เปลี่ยนหัวข้อ: รายการของหัวข้อเดิมออก รายการที่มีในหัวข้อใหม่ใช้ราคาใหม่ รายการที่ไม่อยู่ในหัวข้อไหนคงไว้
+  const updateCategoryName = (catId, name) => {
+    const current = categories.find((c) => c.id === catId)
+    const preset = findPresetCategory(presets, name)
+    const changed = Boolean(name) && presetKey(name) !== presetKey(current.name)
+    const kept = changed
+      ? current.items
+        .filter((it) => it.item_name.trim() && !belongsToOtherCategory(presets, name, it.item_name))
+        .map((it) => {
+          const match = findPresetItem(preset, it.item_name)
+          return match ? fillFromPreset(it, match) : it
+        })
+      : current.items
+    const removed = current.items.filter((it) => it.item_name.trim()).length - kept.filter((it) => it.item_name.trim()).length
+    if (removed > 0) toast(`เปลี่ยนหัวข้อแล้ว เอารายการของหัวข้อเดิมออก ${removed} รายการ`, 'info')
+    setCategories((prev) => prev.map((c) => (
+      c.id === catId ? { ...c, name, touched: true, items: kept.length > 0 ? kept : [createItem()] } : c
+    )))
   }
 
   // ── Item Actions under a Category ──────────────────────────────────────────
@@ -305,7 +421,7 @@ export default function BOQForm() {
           ...c,
           items: [
             ...c.items,
-            { ...EMPTY_MATERIAL_ITEM, id: 'item_' + Math.random().toString(36).slice(2, 9) },
+            createItem(),
           ],
         }
       })
@@ -319,9 +435,7 @@ export default function BOQForm() {
         if (c.items.length <= 1) {
           return {
             ...c,
-            items: [
-              { ...EMPTY_MATERIAL_ITEM, id: 'item_' + Math.random().toString(36).slice(2, 9) },
-            ],
+            items: [createItem()],
           }
         }
         return {
@@ -345,40 +459,88 @@ export default function BOQForm() {
               const parsed = parseInt(value, 10)
               processedVal = isNaN(parsed) ? '' : String(Math.max(1, parsed))
             }
-            const updated = { ...it, [field]: processedVal }
-
-            if (field === 'item_name') {
-              const found = catalog.find(
-                (catItem) => catItem.item_name.toLowerCase() === String(value).trim().toLowerCase()
-              )
-              if (found) {
-                if (!updated.unit && found.unit) updated.unit = found.unit
-                if (!Number(updated.material_unit_cost) && found.avg_unit_cost) {
-                  updated.material_unit_cost = String(found.avg_unit_cost)
-                }
-                if (found.item_code) updated.item_code = found.item_code
-              }
-            }
-            return updated
+            return { ...it, [field]: processedVal }
           }),
         }
       })
     )
   }
 
+  const setItem = (catId, itemId, change) => {
+    setCategories((prev) => prev.map((c) => (
+      c.id !== catId ? c : { ...c, items: c.items.map((it) => (it.id === itemId ? change(it) : it)) }
+    )))
+  }
+
+  const findStockItem = (name) => catalog.find((c) => presetKey(c.item_name) === presetKey(name))
+
+  const renameItem = (catId, itemId, name) =>
+    setItem(catId, itemId, (it) => ({ ...it, item_name: name, item_code: findStockItem(name)?.item_code || '', touched: true }))
+
+  // เลือกจากรายการ: เติมหน่วย ราคา ยี่ห้อ ให้ทันที
+  const pickItem = (catId, itemId, name) => {
+    const cat = categories.find((c) => c.id === catId)
+    const stock = findStockItem(name)
+    const preset = findPresetItem(findPresetCategory(presets, cat?.name), name)
+      || (stock && { item_name: stock.item_name, unit: stock.unit, unit_cost: Number(stock.avg_unit_cost) || null })
+    if (!preset) {
+      renameItem(catId, itemId, name)
+      return
+    }
+    setItem(catId, itemId, (it) => ({ ...fillFromPreset(it, preset), item_code: stock?.item_code || '' }))
+  }
+
+  // แทนบรรทัดว่างก่อน แล้วต่อท้าย
+  const addPresetItems = (catId, list) => {
+    const rows = list.map((p) => ({ ...fillFromPreset(createItem(), p), item_code: findStockItem(p.item_name)?.item_code || '' }))
+    setCategories((prev) => prev.map((c) => (
+      c.id !== catId ? c : { ...c, items: [...c.items.filter((it) => it.item_name.trim() || it.quantity || it.material_unit_cost || it.description), ...rows] }
+    )))
+  }
+
+  const savePreset = async (row, action) => {
+    const stamped = { ...row, updated_at: new Date().toISOString() }
+    setPresetRows((prev) => [...prev, stamped])
+    const { error: presetErr } = await supabase.from('boq_item_presets').upsert(stamped, { onConflict: 'category,item_name' })
+    if (presetErr) {
+      setPresetRows((prev) => prev.filter((r) => r !== stamped))
+      toast(`${action} "${row.item_name || row.category}" ในรายการที่จำไว้ไม่สำเร็จ: ${presetErr.message}`, 'error')
+    }
+  }
+
+  // กด "เพิ่ม" ในช่องค้นหา: ใช้ใน BOQ นี้และจำไว้ทันที
+  const addPresetCategory = (catId, name) => {
+    updateCategoryName(catId, name)
+    savePreset({ category: name, item_name: '', is_hidden: false }, 'เพิ่ม')
+  }
+  const addPresetItem = (catId, itemId, name) => {
+    renameItem(catId, itemId, name)
+    const category = findPresetCategory(presets, categories.find((c) => c.id === catId)?.name)
+    if (category) savePreset({ category: category.name, item_name: name, is_hidden: false }, 'เพิ่ม')
+  }
+
+  // ลบหัวข้อ/รายการออกจากที่จำไว้ (ซ่อน ไม่กระทบ BOQ ที่บันทึกแล้ว) เพิ่มชื่อเดิมอีกครั้งเพื่อเอากลับ
+  const hidePreset = (category, itemName = '') => {
+    // บรรทัดที่ใช้ชื่อนี้อยู่แล้ว ไม่ต้องจำกลับตอนบันทึก
+    setCategories((prev) => prev.map((c) => {
+      if (presetKey(c.name) !== presetKey(category)) return c
+      if (!itemName) return { ...c, touched: false }
+      return { ...c, items: c.items.map((it) => (presetKey(it.item_name) === presetKey(itemName) ? { ...it, touched: false } : it)) }
+    }))
+    savePreset({ category, item_name: itemName, is_hidden: true }, 'ลบ')
+  }
+
   // ── Labor Actions ─────────────────────────────────────────────────────────
   const addLaborItem = () => {
     setLaborItems([
       ...laborItems,
-      { ...EMPTY_LABOR_ITEM, id: 'labor_' + Math.random().toString(36).slice(2, 9) },
+      createLabor(),
     ])
   }
 
   const removeLaborItem = (laborId) => {
     if (laborItems.length <= 1) {
-      setLaborItems([
-        { ...EMPTY_LABOR_ITEM, id: 'labor_' + Math.random().toString(36).slice(2, 9) },
-      ])
+      setLaborItems([createLabor()])
     } else {
       setLaborItems(laborItems.filter((l) => l.id !== laborId))
     }
@@ -386,7 +548,9 @@ export default function BOQForm() {
 
   const handleSystemSizeChange = (val) => {
     setSystemSizeKwp(val)
-    setLaborItems((prev) => syncLaborItemsWithKwp(prev, val, isLaborManualOverride))
+    setLaborItems((prev) => syncLaborItemsWithKwp(prev, val, isLaborManualOverride).map((l, idx) => (
+      idx === 0 && Number(val) > 0 && !l.item_name.trim() ? { ...l, item_name: DEFAULT_LABOR_NAME } : l
+    )))
   }
 
   const resetLaborFromKwp = () => {
@@ -484,9 +648,7 @@ export default function BOQForm() {
       return new Set(names).size !== names.length
     })
 
-    const activeLaborItems = laborItems.filter(
-      (l) => l.item_name?.trim() || Number(l.labor_unit_cost) > 0
-    )
+    const activeLaborItems = laborItems.filter(isActiveLabor)
     const hasInvalidLaborQty = activeLaborItems.some(
       (l) => !l.quantity || Number(l.quantity) <= 0
     )
@@ -495,7 +657,7 @@ export default function BOQForm() {
     const hasEmptyUnit = allMaterialItems.some((it) => !it.unit?.trim()) || activeLaborItems.some((l) => !l.unit?.trim())
     if (hasEmptyCat || hasEmptyUnit) {
       setShowItemErrors(true)
-      newErrors.items = hasEmptyCat ? 'กรุณาเลือกหมวดหมู่งานให้ครบทุกหมวด' : 'กรุณาเลือกหน่วยให้ครบทุกรายการ'
+      newErrors.items = hasEmptyCat ? 'กรุณาเลือกหัวข้องานให้ครบ' : 'กรุณาเลือกหน่วยให้ครบทุกรายการ'
     } else if (hasEmptyMatName || hasInvalidMatQty || hasInvalidLaborQty) {
       setShowItemErrors(true)
       newErrors.items = 'กรุณาระบุชื่อรายการและจำนวนที่มากกว่า 0 ให้ครบถ้วน'
@@ -504,8 +666,8 @@ export default function BOQForm() {
       newErrors.items = 'พบรายการซ้ำในหมวดงานเดียวกัน กรุณาปรับเปลี่ยนจำนวนที่รายการเดิมแทนการเลือกรายการซ้ำ'
     }
 
+    setErrors(newErrors)
     if (Object.keys(newErrors).length > 0) {
-      setErrors(newErrors)
       return
     }
 
@@ -558,7 +720,7 @@ export default function BOQForm() {
           const totalMat = qty * matUnit
           itemRows.push({
             boq_id: boqId,
-            category: cat.name.trim() || SOLAR_BOQ_CATEGORIES[0],
+            category: cat.name.trim(),
             item_code: it.item_code || null,
             item_name: it.item_name.trim(),
             description: it.description?.trim() || null,
@@ -601,6 +763,15 @@ export default function BOQForm() {
         if (itemsErr) throw itemsErr
       }
 
+      const remembered = collectPresetRows(categories, presets)
+      if (remembered.length > 0) {
+        const updated_at = new Date().toISOString()
+        const { error: presetErr } = await supabase
+          .from('boq_item_presets')
+          .upsert(remembered.map((r) => ({ ...r, updated_at })), { onConflict: 'category,item_name' })
+        if (presetErr) toast(`BOQ บันทึกแล้ว แต่จำรายการใหม่ไม่สำเร็จ: ${presetErr.message}`, 'error')
+      }
+
       navigate(`/boq/${boqId}`)
     } catch (err) {
       console.error(err)
@@ -610,692 +781,329 @@ export default function BOQForm() {
     }
   }
 
+  const isUsedCategory = (name, exceptId) =>
+    categories.some((c) => c.id !== exceptId && presetKey(c.name) === presetKey(name))
+  const errorText = error || Object.values(errors).filter(Boolean).join(' · ')
+
   return (
-    <div className="w-full space-y-6 font-sans text-slate-800 dark:text-slate-100 transition-colors">
-      {/* 1. Header Banner */}
-      <div className="rounded-2xl bg-[#0f172a] p-5 sm:p-6 text-white shadow-sm border border-slate-800">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="flex items-start gap-3.5">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/15 border border-amber-400/25 text-amber-300 shrink-0 mt-0.5">
-              <FileSpreadsheet className="h-5 w-5" />
-            </div>
-            <div className="space-y-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-amber-300 font-mono font-semibold text-xs">
-                  BOQ ESTIMATOR
-                </span>
-                <span className="text-sm text-slate-400">
-                  {isEdit ? 'แก้ไขเอกสาร BOQ' : 'สร้างรายการประเมินราคา BOQ ใหม่'}
-                </span>
-              </div>
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
-                {isEdit ? `แก้ไข BOQ: ${boqNo}` : 'ถอดแบบและประมาณราคา (BOQ Form)'}
-              </h1>
-              <p className="text-sm text-slate-400">
-                จัดกลุ่มรายการตามหมวดหมู่งาน เพิ่มรายการในงานเดิมได้ทันที และแยกส่วนค่าแรงออกต่างหากอย่างชัดเจน
-              </p>
-            </div>
-          </div>
+    <div className="w-full space-y-4 text-slate-800 dark:text-slate-100">
+      <PageHeader
+        icon={FileSpreadsheet}
+        title={isEdit ? `แก้ไข BOQ: ${boqNo}` : 'สร้าง BOQ'}
+        subtitle="เลือกหัวข้องาน ค้นหารายการ แล้วใส่จำนวน"
+        actions={
+          <Button variant="secondary" icon={<ArrowLeft className="h-4 w-4" />} onClick={() => navigate(-1)}>
+            ย้อนกลับ
+          </Button>
+        }
+      />
 
-          <button
-            type="button"
-            onClick={() => navigate(-1)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3.5 py-2 text-sm font-semibold transition cursor-pointer self-start sm:self-center shrink-0"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>ย้อนกลับ</span>
-          </button>
-        </div>
-      </div>
-
-      {error && (
-        <div className="rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 p-4 text-sm font-semibold text-rose-800 dark:text-rose-300">
-          {error}
+      {duplicatedFromNo && (
+        <div className="rounded-xl border border-sky-200 dark:border-sky-900/60 bg-sky-50 dark:bg-sky-950/40 px-4 py-2.5 text-sm text-sky-900 dark:text-sky-300">
+          กำลังสร้าง BOQ ใหม่โดยคัดลอกจาก <strong className="font-mono">{duplicatedFromNo}</strong> ยังไม่บันทึกจนกว่าจะกดบันทึก BOQ
         </div>
       )}
 
-      {/* 2. Main Form Card */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-8">
-        {/* ส่วนที่ 1: ข้อมูลหัวเอกสารและโครงการ */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
-            <h2 className="font-bold text-sm text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <Building2 className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-              <span>1. ข้อมูลหัวเอกสารและโครงการ</span>
-            </h2>
-            <span className="text-sm text-slate-400 dark:text-slate-500">
-              ช่องที่มีเครื่องหมาย <span className="text-rose-500 font-bold">*</span> จำเป็นต้องระบุ
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {/* เลขที่ BOQ */}
-            <div>
-              <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
-                เลขที่เอกสาร BOQ *
-              </label>
-              <input
-                type="text"
-                className={fieldErrorClass(
-                  errors.boqNo,
-                  'input font-mono font-bold text-sm w-full bg-slate-50 dark:bg-slate-800/80'
-                )}
-                value={boqNo}
-                onChange={(e) => setBoqNo(e.target.value)}
-                placeholder="BOQ-202611-001"
-              />
-              <FieldError error={errors.boqNo} />
-            </div>
-
-            {/* ชื่องาน / รายละเอียดงานติดตั้ง */}
-            <div className="sm:col-span-2">
-              <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
-                ชื่องาน / รายละเอียดงานติดตั้ง *
-              </label>
-              <SearchableSelect
-                value={title}
-                onChange={(v) => setTitle(v)}
-                onCustomChange={(v) => setTitle(v)}
-                allowCustom
-                customPlaceholder="ใช้ชื่องานนี้โดยตรง"
-                placeholder="เช่น งานติดตั้งระบบ Solar Rooftop 100 kWp หรือคลิกเลือกจากโครงการ"
-                error={errors.title}
-                options={projects.map((p) => ({
-                  value: `งานติดตั้งและประมาณราคา: ${p.project_name}`,
-                  badge: p.project_code,
-                  label: `งานติดตั้งและประมาณราคา: ${p.project_name}`,
-                  keywords: `${p.project_code} ${p.project_name}`,
-                }))}
-              />
-            </div>
-
-            {/* เชื่อมโยงโครงการ */}
-            <div>
-              <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
-                เชื่อมโยงโครงการ (ถ้ามี)
-              </label>
-              <SearchableSelect
-                value={projectId}
-                onChange={(v) => handleProjectChange(v)}
-                placeholder="-- ไม่ระบุโครงการ / ถอดแบบก่อนขาย --"
-                options={projects.map((p) => ({
-                  value: p.id,
-                  badge: p.project_code,
-                  label: p.project_name,
-                  keywords: `${p.project_code} ${p.project_name}`,
-                }))}
-              />
-            </div>
-
-            {/* ชื่อลูกค้า / เจ้าของโครงการ */}
-            <div>
-              <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between">
-                <span>ชื่อลูกค้า / เจ้าของโครงการ</span>
-                <span className="text-xs text-sky-600 dark:text-sky-400 font-normal">
-                  ค้นหาจากสมุดรายชื่อได้
-                </span>
-              </label>
-              <CustomerSelectField
-                value={customerName}
-                onChange={(val) => setCustomerName(val)}
-                placeholder="ค้นหาชื่อลูกค้า หรือพิมพ์ชื่อใหม่..."
-              />
-            </div>
-
-            {/* กำลังผลิตติดตั้ง */}
-            <div>
-              <label className="block text-sm font-bold text-amber-600 dark:text-amber-400 mb-1 flex items-center gap-1">
-                <Sun className="h-3.5 w-3.5 text-amber-500" />
-                <span>กำลังผลิตติดตั้ง (kWp) - ถ้ามี</span>
-              </label>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                className="input text-sm font-mono font-bold w-full text-amber-800 dark:text-amber-300"
-                placeholder="เช่น 100 หรือ 150.5"
-                value={systemSizeKwp}
-                onChange={(e) => handleSystemSizeChange(e.target.value)}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* ส่วนที่ 2: รายการถอดแบบพัสดุและอุปกรณ์ (จัดกลุ่มตามหมวดหมู่งาน ตัดค่าแรงออก) */}
-        <div className="space-y-5 pt-4 border-t border-slate-100 dark:border-slate-800">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
-              <h2 className="font-bold text-sm text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <Layers className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-                <span>2. รายการถอดแบบพัสดุและอุปกรณ์ (Material Items by Category)</span>
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                จัดกลุ่มรายการตามหมวดหมู่งาน ตัดช่องค่าแรงออกจากพัสดุ และสามารถเพิ่มรายการอื่นต่อในงานเดิมได้ทันที
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={addCategory}
-              className="rounded-lg border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 text-sky-800 dark:text-sky-300 px-3.5 py-1.5 text-sm font-semibold shadow-2xs flex items-center gap-1.5 cursor-pointer self-start sm:self-auto transition"
-            >
-              <FolderPlus className="h-3.5 w-3.5" />
-              <span>+ เพิ่มหมวดหมู่งานใหม่</span>
-            </button>
-          </div>
-
-          {/* รายการหมวดหมู่งาน (แต่ละหมวดมีรายการย่อยอยู่ภายใน) */}
-          <div className="space-y-6">
-            {categories.map((cat, catIdx) => {
-              const catCalc = categoryCalculations[catIdx]
-
-              return (
-                <div
-                  key={cat.id}
-                  className="rounded-2xl border-2 border-sky-200 dark:border-sky-900/60 bg-white dark:bg-slate-900/95 overflow-hidden shadow-sm"
-                >
-                  {/* แถบหัวหมวดหมู่งาน */}
-                  <div className="p-3.5 sm:p-4 bg-sky-50/70 dark:bg-sky-950/40 border-b border-sky-200 dark:border-sky-900/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5 flex-1 min-w-[280px]">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-700 text-white font-bold text-sm shrink-0 shadow-xs">
-                        #{catIdx + 1}
-                      </span>
-                      <div className="flex-1">
-                        <SearchableSelect
-                          value={cat.name}
-                          onChange={(v) => updateCategoryName(cat.id, v)}
-                          onCustomChange={(v) => updateCategoryName(cat.id, v)}
-                          allowCustom
-                          customPlaceholder="ใช้ชื่อหมวดหมู่งานนี้โดยตรง"
-                          placeholder="เลือกหรือพิมพ์ชื่อหมวดหมู่งาน เช่น 1. งานแผงโซล่าเซลล์..."
-                          options={SOLAR_BOQ_CATEGORIES.filter((catOption) => {
-                            // ตัดหมวดหมู่งานที่ถูกเลือกไปแล้วในหมวดอื่นออก
-                            return !categories.some(
-                              (otherCat) =>
-                                otherCat.id !== cat.id &&
-                                otherCat.name.trim().toLowerCase() === catOption.trim().toLowerCase()
-                            )
-                          })}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                      <div className="text-right">
-                        <span className="text-xs text-slate-500 dark:text-slate-400 block font-normal">
-                          รวมเฉพาะหมวด:
-                        </span>
-                        <span className="font-mono font-bold text-sm text-sky-800 dark:text-sky-300">
-                          {baht(catCalc?.catTotal || 0)} บ.
-                        </span>
-                      </div>
-
-                      {categories.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => removeCategory(cat.id)}
-                          className="p-1.5 text-rose-500 hover:text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 rounded-lg transition border border-rose-200 dark:border-rose-900 shadow-2xs"
-                          title="ลบหมวดหมู่งานนี้ทั้งหมด"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* รายการพัสดุ / อุปกรณ์ภายในหมวดนี้ */}
-                  <div className="p-4 space-y-3.5 bg-slate-50/40 dark:bg-slate-900/40">
-                    {cat.items.map((it, itemIdx) => {
-                      const itemCalc = catCalc?.itemCalcs[itemIdx]
-                      const nameEmpty = showItemErrors && !it.item_name?.trim()
-                      const qtyEmpty =
-                        showItemErrors && (!it.quantity || parseInt(it.quantity, 10) <= 0)
-                      const isDuplicate = cat.items.some(
-                        (other) =>
-                          other.id !== it.id &&
-                          other.item_name?.trim().toLowerCase() === it.item_name?.trim().toLowerCase() &&
-                          it.item_name?.trim()
-                      )
-
-                      return (
-                        <div
-                          key={it.id}
-                          className={`rounded-xl border p-3.5 space-y-3 transition shadow-2xs bg-white dark:bg-slate-900 ${
-                            isDuplicate
-                              ? 'border-amber-400 dark:border-amber-600 bg-amber-50/20 dark:bg-amber-950/20 ring-1 ring-amber-400/50'
-                              : nameEmpty || qtyEmpty
-                              ? 'border-rose-300 dark:border-rose-800 bg-rose-50/30 dark:bg-rose-950/20'
-                              : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
-                          }`}
-                        >
-                          {/* บรรทัดที่ 1: ลำดับ, ชื่อพัสดุ / บริการ, และปุ่มลบ */}
-                          <div className="flex items-center gap-2.5">
-                            <span className="flex h-8 w-14 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800 font-mono font-bold text-xs text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
-                              #{catIdx + 1}.{itemIdx + 1}
-                            </span>
-
-                            <div className="flex-1 min-w-[200px]">
-                              <SearchableItemSelect
-                                items={catalog}
-                                value={catalog.find((c) => c.item_name.trim().toLowerCase() === String(it.item_name || '').trim().toLowerCase())?.id || ''}
-                                onChange={(id) =>
-                                  updateItemInCategory(cat.id, it.id, 'item_name', catalog.find((c) => c.id === id)?.item_name || '')
-                                }
-                                allowCustom
-                                customValue={it.item_name}
-                                onCustom={(name) => updateItemInCategory(cat.id, it.id, 'item_name', name)}
-                                disabledItemIds={catalog
-                                  .filter((c) =>
-                                    cat.items.some(
-                                      (other) => other.id !== it.id && other.item_name?.trim().toLowerCase() === c.item_name.trim().toLowerCase()
-                                    )
-                                  )
-                                  .map((c) => c.id)}
-                                placeholder="พิมพ์ชื่อพัสดุ / อุปกรณ์ หรือเลือกจากคลังสินค้า..."
-                                error={nameEmpty ? 'กรุณาระบุชื่อพัสดุ' : ''}
-                              />
-
-                              {isDuplicate && (
-                                <span className="block text-xs text-amber-700 dark:text-amber-400 font-bold mt-1">
-                                  ⚠️ รายการนี้ถูกเลือกในหมวดนี้แล้ว กรุณาปรับเปลี่ยนจำนวนที่รายการเดิมแทน
-                                </span>
-                              )}
-                            </div>
-
-                            <button
-                              type="button"
-                              onClick={() => removeItemFromCategory(cat.id, it.id)}
-                              className="h-8 px-2.5 text-rose-500 hover:text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 rounded-lg transition border border-rose-200 dark:border-rose-900 shadow-2xs flex items-center gap-1 font-semibold text-sm shrink-0"
-                              title={
-                                cat.items.length <= 1 ? 'ล้างข้อมูลเป็นค่าว่าง' : 'ลบรายการนี้'
-                              }
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                              <span className="hidden sm:inline">ลบ</span>
-                            </button>
-                          </div>
-
-                          {/* บรรทัดที่ 2: ช่องคำนวณ (จำนวน, หน่วย, ค่าวัสดุ, รวมเงิน) - ตัดค่าแรงออก */}
-                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80">
-                            {/* ช่องที่ 1: จำนวน & หน่วยนับ */}
-                            <div className="rounded-lg p-2.5 bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700">
-                              <span className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                                จำนวน &amp; หน่วย
-                              </span>
-                              <div className="grid grid-cols-2 gap-1.5">
-                                <input
-                                  type="number"
-                                  step="1"
-                                  min="1"
-                                  className={fieldErrorClass(
-                                    qtyEmpty,
-                                    'input text-sm w-full font-mono font-bold bg-white dark:bg-slate-900'
-                                  )}
-                                  placeholder="จำนวน"
-                                  value={it.quantity}
-                                  onChange={(e) =>
-                                    updateItemInCategory(cat.id, it.id, 'quantity', e.target.value)
-                                  }
-                                />
-                                <SearchableSelect
-                                  size="sm"
-                                  allowCustom
-                                  options={COMMON_UNITS}
-                                  placeholder="หน่วย"
-                                  value={it.unit}
-                                  onChange={(v) => updateItemInCategory(cat.id, it.id, 'unit', v)}
-                                  onCustomChange={(v) => updateItemInCategory(cat.id, it.id, 'unit', v)}
-                                />
-                              </div>
-                            </div>
-
-                            {/* ช่องที่ 2: ค่าวัสดุ/หน่วย (บ.) */}
-                            <div className="rounded-lg p-2.5 bg-sky-50/40 dark:bg-sky-950/20 border border-sky-200/80 dark:border-sky-800">
-                              <span className="block text-xs font-bold text-sky-800 dark:text-sky-300 mb-1 flex items-center gap-1">
-                                <Package className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
-                                <span>ค่าวัสดุ/หน่วย (บ.)</span>
-                              </span>
-                              <input
-                                type="number"
-                                min="0"
-                                step="0.01"
-                                className="input text-sm w-full font-mono text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900"
-                                placeholder="0.00"
-                                value={it.material_unit_cost}
-                                onChange={(e) =>
-                                  updateItemInCategory(
-                                    cat.id,
-                                    it.id,
-                                    'material_unit_cost',
-                                    e.target.value
-                                  )
-                                }
-                              />
-                            </div>
-
-                            {/* ช่องที่ 3: รวมเงินสุทธิของรายการ (เฉพาะค่าวัสดุ) */}
-                            <div className="rounded-lg p-2.5 bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800 flex flex-col justify-between">
-                              <span className="block text-xs font-bold text-emerald-800 dark:text-emerald-300 mb-1">
-                                รวมเงินวัสดุ (บ.)
-                              </span>
-                              <div className="h-8 px-2.5 flex items-center justify-start font-mono font-black text-sm text-slate-900 dark:text-emerald-400 bg-white dark:bg-slate-900 rounded-lg border border-emerald-200 dark:border-emerald-800 shadow-2xs">
-                                {baht(itemCalc?.totalMat || 0)} บาท
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* บรรทัดที่ 3: สเปกวิศวกรรมและเงื่อนไขเทคนิค (พับซ่อนได้เพื่อความมินิมอล) */}
-                          <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800/80">
-                            <CollapsibleDetailField
-                              value={it.description || ''}
-                              onChange={(val) =>
-                                updateItemInCategory(cat.id, it.id, 'description', val)
-                              }
-                              addLabel="เพิ่มรายละเอียด"
-                              editLabel="สเปกเทคนิค / รุ่น"
-                              placeholder="เช่น • แผง Tier-1 Half-cell&#10;• รางอลูมิเนียม 6005-T5"
-                              hint="กด Enter ขึ้นบรรทัดใหม่ได้อิสระ"
-                              rows={2}
-                            />
-                          </div>
-                        </div>
-                      )
-                    })}
-
-                    {/* ปุ่มเพิ่มรายการในงานเดิมต่อได้ทันที โดยไม่ต้องเลือกหรือพิมพ์หมวดงานเดิมซ้ำอีก */}
-                    <button
-                      type="button"
-                      onClick={() => addItemToCategory(cat.id)}
-                      className="rounded-lg border-2 border-dashed border-sky-300 dark:border-sky-800 hover:border-sky-400 dark:hover:border-sky-700 bg-sky-50/60 dark:bg-sky-950/30 hover:bg-sky-100 dark:hover:bg-sky-900/40 text-sky-800 dark:text-sky-300 w-full py-2.5 text-sm font-semibold transition flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
-                    >
-                      <Plus className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-                      <span>
-                        + เพิ่มรายการในหมวดนี้ ({cat.name ? cat.name.split(' ')[1] || cat.name.slice(0, 25) : 'งานนี้'}) ต่อ
-                      </span>
-                    </button>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-
-          <FieldError error={errors.items} />
-
-          {/* ปุ่มเพิ่มหมวดหมู่งานใหม่ */}
-          <button
-            type="button"
-            onClick={addCategory}
-            className="rounded-lg border-2 border-dashed border-slate-300 dark:border-slate-700 w-full py-3.5 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:border-slate-400 transition flex items-center justify-center gap-2 cursor-pointer shadow-xs"
-          >
-            <FolderPlus className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-            <span>+ เพิ่มหมวดหมู่งานใหม่ (Add New Work Category)</span>
-          </button>
-        </div>
-
-        {/* ส่วนที่ 3: หมวดหมู่ค่าแรงและบริการติดตั้ง (คำนวณจาก kWp อัตโนมัติ + แก้ไขเองได้) */}
-        <div className="space-y-4 pt-6 border-t-2 border-amber-200 dark:border-amber-900/60">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-amber-50/50 dark:bg-amber-950/20 p-4 rounded-2xl border border-amber-200 dark:border-amber-800">
-            <div>
-              <h2 className="font-bold text-sm text-amber-900 dark:text-amber-200 flex items-center gap-2 flex-wrap">
-                <Wrench className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-                <span>3. หมวดหมู่ค่าแรงและบริการติดตั้ง (Labor &amp; Installation Category)</span>
-                <span className="text-xs font-mono font-semibold text-amber-950 dark:text-amber-200">
-                  สูตร: ({Number(systemSizeKwp) || 0} kWp × 1,000) × {Number(laborItems[0]?.labor_unit_cost) || LABOR_RATE_PER_WATT} = {baht(laborCalculations[0]?.totalLab ?? calculateKwLaborCost(systemSizeKwp))} บ.
-                </span>
-              </h2>
-              <p className="text-xs text-amber-700/80 dark:text-amber-300/80 mt-0.5">
-                {isLaborManualOverride
-                  ? 'แก้ไขตัวเลขค่าแรงด้วยตนเองอยู่ (กดปุ่มคำนวณจาก kWp เพื่อรีเซ็ตกลับตามสูตร)'
-                  : 'คำนวณค่าแรงอัตโนมัติจากขนาดระบบ (kWp) ด้านบน และสามารถพิมพ์แก้ไขตัวเลขเองได้'}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-              {isLaborManualOverride && (
-                <button
-                  type="button"
-                  onClick={resetLaborFromKwp}
-                  className="rounded-lg border border-sky-300 dark:border-sky-700 bg-sky-50 hover:bg-sky-100 text-sky-800 dark:text-sky-200 dark:bg-sky-950/60 px-3 py-1.5 text-sm font-semibold shadow-sm flex items-center gap-1.5 cursor-pointer transition"
-                >
-                  <Calculator className="h-3.5 w-3.5" />
-                  <span>คำนวณจาก kWp ใหม่</span>
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={addLaborItem}
-                className="rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-100 hover:bg-amber-200 text-amber-900 dark:text-amber-200 dark:bg-amber-900/60 dark:hover:bg-amber-900 px-3.5 py-1.5 text-sm font-semibold shadow-sm flex items-center gap-1.5 cursor-pointer transition"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>+ เพิ่มรายการค่าแรง</span>
-              </button>
-            </div>
-          </div>
-
-          {/* รายการค่าแรง */}
-          <div className="space-y-3">
-            {laborItems.map((l, lIdx) => {
-              const lCalc = laborCalculations[lIdx]
-
-              return (
-                <div
-                  key={l.id}
-                  className="rounded-xl border border-amber-200 dark:border-amber-800/80 bg-amber-50/25 dark:bg-amber-950/20 p-3.5 space-y-3 transition shadow-2xs hover:border-amber-300"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span className="flex h-8 px-2.5 items-center justify-center rounded-lg bg-amber-500 text-slate-950 font-bold text-sm shrink-0 shadow-2xs">
-                      ค่าแรง #{lIdx + 1}
-                    </span>
-
-                    <div className="flex-1 min-w-[200px]">
-                      <input
-                        type="text"
-                        className="input text-sm w-full font-bold text-amber-950 dark:text-amber-100 bg-white dark:bg-slate-900 border-amber-300 dark:border-amber-700 focus:ring-1 focus:ring-amber-500"
-                        placeholder="ระบุชื่องานค่าแรง / บริการติดตั้ง เช่น ค่าแรงติดตั้งแผงโซล่าเซลล์, ค่าทดสอบระบบ..."
-                        value={l.item_name}
-                        onChange={(e) => updateLaborItem(l.id, 'item_name', e.target.value)}
-                      />
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => removeLaborItem(l.id)}
-                      className="h-8 px-2.5 text-rose-500 hover:text-rose-700 dark:text-rose-400 bg-white dark:bg-slate-900 hover:bg-rose-50 rounded-lg transition border border-rose-200 dark:border-rose-900 shadow-2xs flex items-center gap-1 font-semibold text-sm shrink-0"
-                      title="ลบรายการค่าแรงนี้"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">ลบ</span>
-                    </button>
-                  </div>
-
-                  {/* ช่องตัวเลขค่าแรง */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-amber-100 dark:border-amber-900/60">
-                    <div className="rounded-lg p-2.5 bg-white dark:bg-slate-900 border border-amber-200/80 dark:border-amber-800">
-                      <span className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        จำนวน &amp; หน่วย
-                      </span>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <input
-                          type="number"
-                          step="any"
-                          min="0"
-                          className="input text-sm w-full font-mono font-bold bg-white dark:bg-slate-900"
-                          placeholder="จำนวน"
-                          value={l.quantity}
-                          onChange={(e) => updateLaborItem(l.id, 'quantity', e.target.value)}
-                        />
-                        <SearchableSelect
-                          size="sm"
-                          allowCustom
-                          options={COMMON_UNITS}
-                          placeholder="หน่วย"
-                          value={l.unit}
-                          onChange={(v) => updateLaborItem(l.id, 'unit', v)}
-                          onCustomChange={(v) => updateLaborItem(l.id, 'unit', v)}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="rounded-lg p-2.5 bg-white dark:bg-slate-900 border border-amber-200/80 dark:border-amber-800">
-                      <span className="block text-xs font-bold text-amber-800 dark:text-amber-300 mb-1 flex items-center gap-1">
-                        <Wrench className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-                        <span>ค่าแรง/หน่วย (บ.)</span>
-                      </span>
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        className="input text-sm w-full font-mono font-bold text-amber-800 dark:text-amber-300 bg-white dark:bg-slate-900"
-                        placeholder="0.00"
-                        value={l.labor_unit_cost}
-                        onChange={(e) => updateLaborItem(l.id, 'labor_unit_cost', e.target.value)}
-                      />
-                    </div>
-
-                    <div className="rounded-lg p-2.5 bg-white dark:bg-slate-900 border border-amber-200/80 dark:border-amber-800 flex flex-col justify-between">
-                      <span className="block text-xs font-bold text-amber-900 dark:text-amber-300 mb-1">
-                        รวมเงินค่าแรง (บ.)
-                      </span>
-                      <div className="h-8 px-2.5 flex items-center justify-start font-mono font-black text-sm text-amber-900 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 rounded-lg border border-amber-200 dark:border-amber-800 shadow-2xs">
-                        {baht(lCalc?.totalLab || 0)} บาท
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* รายละเอียด/ขอบเขตงานค่าแรง (พับซ่อนได้เพื่อความมินิมอล) */}
-                  <div className="pt-1.5 border-t border-amber-100 dark:border-amber-900/60">
-                    <CollapsibleDetailField
-                      value={l.description || ''}
-                      onChange={(val) => updateLaborItem(l.id, 'description', val)}
-                      accent="amber"
-                      addLabel="เพิ่มรายละเอียด"
-                      editLabel="ขอบเขตงานค่าแรง / เงื่อนไขติดตั้ง"
-                      placeholder="เช่น รวมเดินท่อ EMT, ทดสอบ Megger และ Commissioning..."
-                      hint="กด Enter ขึ้นบรรทัดใหม่ได้อิสระ"
-                      rows={2}
-                    />
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-
-          <button
-            type="button"
-            onClick={addLaborItem}
-            className="rounded-lg border border-dashed border-amber-300 dark:border-amber-700 w-full py-2.5 text-sm font-semibold text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            <span>+ เพิ่มรายการค่าแรง / บริการติดตั้ง</span>
-          </button>
-        </div>
-
-        {/* ส่วนที่ 4: สรุปต้นทุน กำไร และราคาเสนอขาย (Financial Summary) */}
-        <div className="pt-6 border-t border-slate-100 dark:border-slate-800 space-y-5">
-          {/* หมายเหตุ (พับซ่อนได้เพื่อลดความรก) */}
-          <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 p-3.5">
-            <CollapsibleDetailField
-              value={notes}
-              onChange={setNotes}
-              addLabel="เพิ่มหมายเหตุ / เงื่อนไขทั่วไปใน BOQ"
-              editLabel="หมายเหตุ / เงื่อนไขทั่วไปใน BOQ"
-              placeholder="เช่น กำหนดยืนราคา 30 วัน, ไม่รวมงานปรับปรุงโครงสร้างหลังคาเดิม, การชำระเงินแบ่ง 3 งวด..."
-              hint="กด Enter ขึ้นบรรทัดใหม่ได้อิสระ"
-              rows={4}
+      {/* 1. หัวเอกสาร */}
+      <section className={CARD}>
+        <h2 className="mb-3 text-sm font-bold text-slate-900 dark:text-slate-100">1. ข้อมูลเอกสาร</h2>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="lg:col-span-2">
+            <span className="erp-label">โครงการ (ถ้ามี)</span>
+            <SearchableSelect
+              value={projectId}
+              onChange={(v) => handleProjectChange(v)}
+              placeholder="เลือกแล้วเติมชื่องานและลูกค้าให้"
+              options={projects.map((p) => ({
+                value: p.id,
+                badge: p.project_code,
+                label: p.project_name,
+                keywords: `${p.project_code} ${p.project_name}`,
+              }))}
             />
           </div>
-
-          {/* สรุปตัวเลขทางการเงิน แยกค่าวัสดุ vs ค่าแรง ชัดเจน */}
-          <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-5 space-y-3.5 text-sm">
-            {/* กล่องแยกค่าวัสดุ vs ค่าแรง */}
-            <div className="grid grid-cols-2 gap-2.5 pb-1">
-              {/* ค่าวัสดุ */}
-              <div className="rounded-xl bg-white dark:bg-slate-800 p-3.5 border border-sky-200 dark:border-sky-900/60 shadow-2xs">
-                <div className="flex items-center gap-1.5 text-sky-800 dark:text-sky-300 font-bold text-xs mb-1">
-                  <Package className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
-                  <span>รวมต้นทุนค่าวัสดุ</span>
-                </div>
-                <div className="font-mono font-bold text-base text-slate-900 dark:text-slate-100">
-                  {baht(totalMaterialCost)}{' '}
-                  <span className="text-xs font-normal text-slate-500">บ.</span>
-                </div>
-              </div>
-
-              {/* ค่าแรง */}
-              <div className="rounded-xl bg-amber-50/70 dark:bg-amber-950/40 p-3.5 border border-amber-300 dark:border-amber-900/80 shadow-2xs">
-                <div className="flex items-center gap-1.5 text-amber-900 dark:text-amber-300 font-bold text-xs mb-1">
-                  <Wrench className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-                  <span>รวมต้นทุนค่าแรง</span>
-                </div>
-                <div className="font-mono font-bold text-base text-amber-900 dark:text-amber-300">
-                  {baht(totalLaborCost)}{' '}
-                  <span className="text-xs font-normal text-amber-700 dark:text-amber-400">
-                    บ.
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* รวมต้นทุนตรง */}
-            <div className="flex justify-between items-center text-slate-800 dark:text-slate-200 pt-2 border-t border-slate-200 dark:border-slate-700 font-bold">
-              <span>รวมต้นทุนตรงทั้งหมด (วัสดุ + แรง):</span>
-              <span className="font-mono text-sm">{baht(totalCost)} บาท</span>
-            </div>
-
-            {/* อัตรามาร์กอัปกำไร */}
-            <div className="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-700">
-              <span className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                <Calculator className="h-3.5 w-3.5 text-slate-500" />
-                <span>กำไรส่วนเพิ่ม (Markup %):</span>
-              </span>
-              <div className="flex items-center gap-1.5">
-                <input
-                  type="number"
-                  min="0"
-                  max="200"
-                  step="0.5"
-                  className="input w-16 text-right font-mono font-bold text-sm py-1"
-                  value={markupPercent}
-                  onChange={(e) => setMarkupPercent(e.target.value)}
-                />
-                <span className="font-bold">%</span>
-              </div>
-            </div>
-
-            <div className="flex justify-between text-emerald-800 dark:text-emerald-400">
-              <span>จำนวนเงินกำไร (Markup Amount):</span>
-              <span className="font-mono font-bold">+{baht(markupAmount)} บาท</span>
-            </div>
-
-            {/* ราคารวมเสนอขายสุทธิ */}
-            <div className="pt-3 border-t-2 border-slate-300 dark:border-slate-600 flex justify-between items-center text-sm font-black text-slate-900 dark:text-slate-100">
-              <span>ราคารวมเสนอขายสุทธิ (Selling Price):</span>
-              <span className="text-xl font-mono text-emerald-700 dark:text-emerald-400">
-                {baht(grandTotal)} <span className="text-sm font-normal text-slate-500">บาท</span>
-              </span>
-            </div>
+          <div className="lg:col-span-2">
+            <span className="erp-label">ลูกค้า / เจ้าของโครงการ</span>
+            <CustomerSelectField
+              value={customerName}
+              onChange={(val) => setCustomerName(val)}
+              placeholder="ค้นหาชื่อลูกค้า หรือพิมพ์ชื่อใหม่..."
+            />
+          </div>
+          <div className="lg:col-span-2">
+            <span className="erp-label">ชื่องาน <span className="text-rose-500">*</span></span>
+            <SearchableSelect
+              value={title}
+              onChange={(v) => setTitle(v)}
+              onCustomChange={(v) => setTitle(v)}
+              allowCustom
+              customPlaceholder="ใช้ชื่องานนี้โดยตรง"
+              placeholder="เช่น งานติดตั้งระบบ Solar Rooftop 100 kWp"
+              error={errors.title}
+              options={projects.map((p) => ({
+                value: `งานติดตั้งและประมาณราคา: ${p.project_name}`,
+                badge: p.project_code,
+                label: `งานติดตั้งและประมาณราคา: ${p.project_name}`,
+                keywords: `${p.project_code} ${p.project_name}`,
+              }))}
+            />
+          </div>
+          <div>
+            <label htmlFor="boq-kwp" className="erp-label">กำลังติดตั้ง (kWp)</label>
+            <input
+              id="boq-kwp"
+              type="number"
+              min="0"
+              step="0.01"
+              className="input tabular-nums"
+              placeholder="ใส่แล้วคิดค่าแรงให้"
+              value={systemSizeKwp}
+              onChange={(e) => handleSystemSizeChange(e.target.value)}
+            />
+          </div>
+          <div>
+            <label htmlFor="boq-no" className="erp-label">เลขที่ BOQ <span className="text-rose-500">*</span></label>
+            <input
+              id="boq-no"
+              type="text"
+              className={fieldErrorClass(errors.boqNo, 'input font-mono')}
+              value={boqNo}
+              onChange={(e) => setBoqNo(e.target.value)}
+            />
+            <FieldError error={errors.boqNo} />
           </div>
         </div>
+      </section>
 
-        {/* Action Buttons */}
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
-          <button
-            type="button"
-            onClick={() => navigate('/boq')}
-            className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-5 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-300 transition cursor-pointer"
-          >
-            ยกเลิก
-          </button>
+      {/* 2. พัสดุและอุปกรณ์ แยกตามหัวข้อ */}
+      <section className={CARD}>
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">2. รายการถอดแบบพัสดุและอุปกรณ์</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">เพิ่มหรือลบหัวข้อและรายการได้ในช่องค้นหา ชี้เมาส์ที่ชื่อเพื่อลบ</p>
+        </div>
 
-          <button
-            type="button"
-            disabled={busy}
-            onClick={save}
-            className="rounded-lg bg-slate-900 dark:bg-amber-500 hover:bg-slate-800 dark:hover:bg-amber-400 text-amber-300 dark:text-slate-950 font-semibold px-6 py-2.5 text-sm transition shadow-sm disabled:opacity-50 flex items-center gap-2 cursor-pointer"
-          >
-            <CheckCircle2 className="h-4 w-4" />
-            <span>
-              {busy ? 'กำลังบันทึก...' : isEdit ? 'บันทึกการแก้ไข BOQ' : 'บันทึกเอกสาร BOQ'}
+        <div className="space-y-4">
+          {categories.map((cat, catIdx) => {
+            const catCalc = categoryCalculations[catIdx]
+            const preset = findPresetCategory(presets, cat.name)
+            const isUsedItem = (name, exceptId) =>
+              cat.items.some((it) => it.id !== exceptId && presetKey(it.item_name) === presetKey(name))
+            const suggestions = (preset?.items || []).filter((p) => !isUsedItem(p.item_name))
+
+            return (
+              <div key={cat.id} className="rounded-xl border border-slate-300 dark:border-slate-600">
+                <div className="flex flex-wrap items-center gap-3 rounded-t-xl bg-emerald-50/60 px-3 py-2.5 dark:bg-emerald-950/20">
+                  <div className="min-w-[220px] flex-1">
+                    <SearchableSelect
+                      value={cat.name}
+                      onChange={(v, opt) => (opt?.isCustom ? addPresetCategory(cat.id, v) : updateCategoryName(cat.id, v))}
+                      allowCustom
+                      customLabel={(text) => `เพิ่มหัวข้อ "${text}"`}
+                      customPlaceholder="ระบบจำหัวข้อนี้ไว้ให้ครั้งต่อไป"
+                      icon={Search}
+                      placeholder="ค้นหาหัวข้องาน หรือพิมพ์เพื่อเพิ่มหัวข้อใหม่..."
+                      error={showItemErrors && !cat.name.trim() ? 'กรุณาเลือกหัวข้องาน' : ''}
+                      onDeleteOption={(opt) => hidePreset(opt.value)}
+                      options={presets
+                        .filter((c) => !isUsedCategory(c.name, cat.id))
+                        .map((c) => ({ value: c.name, label: c.name, deletable: true }))}
+                    />
+                  </div>
+                  <span className="text-sm text-slate-600 dark:text-slate-300">
+                    รวม <b className="tabular-nums text-slate-900 dark:text-slate-100">{baht(catCalc?.catTotal || 0)}</b> บาท
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => removeCategory(cat.id)}
+                    aria-label={`เอาหัวข้อ ${cat.name || catIdx + 1} ออกจาก BOQ`}
+                    title="เอาหัวข้อนี้ออกจาก BOQ"
+                    className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400 cursor-pointer"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <LineHeader nameLabel="รายการ" costLabel="ราคา/หน่วย (บาท)" />
+                {cat.items.map((it, itemIdx) => (
+                  <LineRow
+                    key={it.id}
+                    no={`${catIdx + 1}.${itemIdx + 1}`}
+                    nameField={
+                      <SearchableSelect
+                        size="sm"
+                        value={it.item_name}
+                        onChange={(v, opt) => (opt?.isCustom ? addPresetItem(cat.id, it.id, v) : pickItem(cat.id, it.id, v))}
+                        allowCustom
+                        customLabel={(text) => `เพิ่มรายการ "${text}"`}
+                        customPlaceholder="ระบบจำไว้ในหัวข้อนี้ให้ครั้งต่อไป"
+                        icon={Search}
+                        placeholder="ค้นหารายการ หรือพิมพ์เพื่อเพิ่มรายการใหม่..."
+                        error={showItemErrors && !it.item_name?.trim() ? 'กรุณาระบุชื่อรายการ' : ''}
+                        maxOptions={60}
+                        onDeleteOption={(opt) => hidePreset(preset.name, opt.value)}
+                        options={[
+                          ...(preset?.items || []).map((p) => ({ value: p.item_name, label: p.item_name, subLabel: p.description, deletable: true })),
+                          ...catalogOptions.filter((o) => !findPresetItem(preset, o.value)),
+                        ].filter((o) => !isUsedItem(o.value, it.id))}
+                      />
+                    }
+                    quantity={it.quantity}
+                    unit={it.unit}
+                    unitCost={it.material_unit_cost}
+                    costField="material_unit_cost"
+                    total={catCalc?.itemCalcs[itemIdx]?.totalMat || 0}
+                    description={it.description || ''}
+                    descriptionShown={it.description === findPresetItem(preset, it.item_name)?.description}
+                    invalidQty={showItemErrors && !(parseInt(it.quantity, 10) > 0)}
+                    invalidUnit={showItemErrors && !it.unit?.trim()}
+                    warning={it.item_name?.trim() && isUsedItem(it.item_name, it.id) ? 'รายการนี้มีในหัวข้อแล้ว ให้แก้จำนวนที่บรรทัดเดิม' : ''}
+                    onField={(field, value) => updateItemInCategory(cat.id, it.id, field, value)}
+                    onRemove={() => removeItemFromCategory(cat.id, it.id)}
+                  />
+                ))}
+                <div className="flex flex-wrap items-center gap-2 border-t border-slate-300 px-3 py-1.5 dark:border-slate-600">
+                  <Button variant="ghost" size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => addItemToCategory(cat.id)}>
+                    เพิ่มบรรทัด
+                  </Button>
+                  {suggestions.length > 0 && (
+                    <Button variant="ghost" size="sm" onClick={() => addPresetItems(cat.id, suggestions)}>
+                      ใส่ทุกรายการของหัวข้อนี้ ({suggestions.length})
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+
+        <FieldError error={errors.items} />
+
+        <Button variant="secondary" className="mt-4" icon={<Plus className="h-4 w-4" />} onClick={addCategory}>
+          เพิ่มหัวข้องาน
+        </Button>
+      </section>
+
+      {/* 3. ค่าแรง */}
+      <section className={CARD}>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">3. ค่าแรงและบริการติดตั้ง</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {isLaborManualOverride
+                ? 'แก้จำนวนเองอยู่ ไม่คิดตาม kWp'
+                : `คิดจาก kWp ให้: ${Number(systemSizeKwp) || 0} × 1,000 × ${Number(laborItems[0]?.labor_unit_cost) || LABOR_RATE_PER_WATT} = ${baht(laborCalculations[0]?.totalLab ?? calculateKwLaborCost(systemSizeKwp))} บาท`}
+            </p>
+          </div>
+          {isLaborManualOverride && (
+            <Button variant="secondary" size="sm" icon={<Calculator className="h-4 w-4" />} onClick={resetLaborFromKwp}>
+              คิดจาก kWp ใหม่
+            </Button>
+          )}
+        </div>
+        <div className="overflow-hidden rounded-xl border border-slate-300 dark:border-slate-600">
+          <LineHeader nameLabel="งานค่าแรง / บริการ" costLabel="ค่าแรง/หน่วย (บาท)" />
+          {laborItems.map((l, lIdx) => (
+            <LineRow
+              key={l.id}
+              no={lIdx + 1}
+              nameField={
+                <input
+                  type="text"
+                  aria-label={`ชื่องานค่าแรง รายการ ${lIdx + 1}`}
+                  className="input !py-1.5"
+                  placeholder="เช่น ค่าแรงติดตั้งแผงโซล่าเซลล์, ค่าทดสอบระบบ"
+                  value={l.item_name}
+                  onChange={(e) => updateLaborItem(l.id, 'item_name', e.target.value)}
+                />
+              }
+              quantity={l.quantity}
+              qtyStep="any"
+              unit={l.unit}
+              unitCost={l.labor_unit_cost}
+              costField="labor_unit_cost"
+              total={laborCalculations[lIdx]?.totalLab || 0}
+              description={l.description || ''}
+              invalidQty={showItemErrors && isActiveLabor(l) && !(Number(l.quantity) > 0)}
+              invalidUnit={showItemErrors && isActiveLabor(l) && !l.unit?.trim()}
+              onField={(field, value) => updateLaborItem(l.id, field, value)}
+              onRemove={() => removeLaborItem(l.id)}
+            />
+          ))}
+          <div className="flex flex-wrap items-center gap-2 border-t border-slate-300 px-3 py-1.5 dark:border-slate-600">
+            <Button variant="ghost" size="sm" icon={<Plus className="h-4 w-4" />} onClick={addLaborItem}>
+              เพิ่มค่าแรง
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* 4. กำไรและหมายเหตุ */}
+      <section className={`${CARD} grid grid-cols-1 gap-4 lg:grid-cols-2`}>
+        <div className="space-y-3">
+          <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">4. กำไรและหมายเหตุ</h2>
+          <CollapsibleDetailField
+            value={notes}
+            onChange={setNotes}
+            addLabel="เพิ่มหมายเหตุ / เงื่อนไข"
+            editLabel="หมายเหตุ / เงื่อนไข"
+            placeholder="เช่น กำหนดยืนราคา 30 วัน, ไม่รวมงานปรับปรุงโครงสร้างหลังคาเดิม..."
+            rows={4}
+          />
+        </div>
+        <div className="space-y-2 text-sm">
+          <div className="flex justify-between font-bold">
+            <span>รวมต้นทุน (วัสดุ + ค่าแรง)</span>
+            <span className="tabular-nums">{baht(totalCost)} บาท</span>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <label htmlFor="boq-markup">กำไร (%)</label>
+              <input
+                id="boq-markup"
+                type="number"
+                min="0"
+                max="200"
+                step="0.5"
+                className="input !w-20 !py-1.5 text-right tabular-nums"
+                value={markupPercent}
+                onChange={(e) => setMarkupPercent(e.target.value)}
+              />
+              {[10, 15, 20].map((pct) => (
+                <button
+                  key={pct}
+                  type="button"
+                  onClick={() => setMarkupPercent(String(pct))}
+                  className="rounded-full border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-600 transition hover:border-emerald-400 hover:text-emerald-800 dark:border-slate-600 dark:text-slate-300 dark:hover:text-emerald-300 cursor-pointer"
+                >
+                  {pct}%
+                </button>
+              ))}
+            </div>
+            <span className="tabular-nums text-emerald-700 dark:text-emerald-400">+{baht(markupAmount)} บาท</span>
+          </div>
+        </div>
+      </section>
+
+      {/* แถบสรุป + บันทึก ติดล่างจอตลอด ไม่ต้องเลื่อนหา */}
+      <div className="sticky bottom-0 z-30 rounded-xl border border-slate-300 bg-white px-4 py-3 shadow-lg dark:border-slate-600 dark:bg-slate-900">
+        {errorText && (
+          <p role="alert" className="mb-2 text-sm font-semibold text-rose-700 dark:text-rose-300">{errorText}</p>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm text-slate-500 dark:text-slate-400">
+            <span>วัสดุ <b className="tabular-nums text-slate-800 dark:text-slate-200">{baht(totalMaterialCost)}</b></span>
+            <span>ค่าแรง <b className="tabular-nums text-slate-800 dark:text-slate-200">{baht(totalLaborCost)}</b></span>
+            <span>กำไร <b className="tabular-nums text-slate-800 dark:text-slate-200">{baht(markupAmount)}</b></span>
+            <span className="font-semibold text-slate-700 dark:text-slate-200">
+              ราคาเสนอขาย <b className="text-xl tabular-nums text-emerald-700 dark:text-emerald-400">{baht(grandTotal)}</b> บาท
             </span>
-          </button>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" onClick={() => navigate('/boq')}>ยกเลิก</Button>
+            <Button loading={busy} icon={<CheckCircle2 className="h-4 w-4" />} onClick={save}>
+              {busy ? 'กำลังบันทึก...' : isEdit ? 'บันทึกการแก้ไข' : 'บันทึก BOQ'}
+            </Button>
+          </div>
         </div>
       </div>
     </div>
