@@ -4,6 +4,12 @@
 @tailwind components;
 @tailwind utilities;
 
+/* รายการ/ปฏิทินของเบราว์เซอร์ (datalist, select, date) ให้สีตามธีมของระบบ ไม่ใช่ตามเครื่อง */
+@media screen {
+  :root { color-scheme: only light; }
+  :root.dark { color-scheme: dark; }
+}
+
 /* ============================================================== */
 /* ANVA & CO. SOLAR ERP DESIGN TOKENS (LIGHT & DARK THEMES)      */
 /* ============================================================== */
@@ -495,7 +501,8 @@ html.dark #printable-envelope * {
     transform: none !important;
   }
   /* hide the rest only when a printable block exists; otherwise (no id) the page printed blank */
-  body:has(#printable-report, #printable-envelope) * {
+  /* :where keeps specificity at 0: :has(#id) would count as an id and beat the visible rule below, printing a blank page */
+  :where(body:has(#printable-report, #printable-envelope)) * {
     visibility: hidden;
   }
   /* a portaled Modal (direct child of body) prints alone, not after the whole app */

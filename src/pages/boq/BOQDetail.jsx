@@ -823,6 +823,9 @@ export default function BOQDetail() {
           const catMatCost = catItems.reduce((s, it) => s + (Number(it.material_unit_cost || 0) * Number(it.quantity || 0)), 0)
           const catLabCost = catItems.reduce((s, it) => s + (Number(it.labor_unit_cost || 0) * Number(it.quantity || 0)), 0)
           const catTotal = catItems.reduce((s, it) => s + Number(it.total_amount || 0), 0)
+          // แสดงเฉพาะคอลัมน์ที่หมวดนี้มีจริง: หมวดพัสดุไม่มีค่าแรง หมวดค่าแรงไม่มีค่าวัสดุ
+          const showLab = catLabCost > 0
+          const showMat = catMatCost > 0 || !showLab
           const isCollapsed = Boolean(collapsedCategories[category])
 
           return (
@@ -870,8 +873,12 @@ export default function BOQDetail() {
                         <th className="py-2.5 px-4 min-w-[240px] text-left border-r border-slate-300 dark:border-slate-600">รายการพัสดุและบริการ</th>
                         <th className="py-2.5 px-3 text-right w-24 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">จำนวน</th>
                         <th className="py-2.5 px-3 text-center w-20 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">หน่วย</th>
-                        <th className="py-2.5 px-3.5 text-right w-32 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ค่าวัสดุ/หน่วย</th>
-                        <th className="py-2.5 px-3.5 text-right w-32 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ค่าแรง/หน่วย</th>
+                        {showMat && (
+                          <th className="py-2.5 px-3.5 text-right w-32 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ค่าวัสดุ/หน่วย</th>
+                        )}
+                        {showLab && (
+                          <th className="py-2.5 px-3.5 text-right w-32 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ค่าแรง/หน่วย</th>
+                        )}
                         <th className="py-2.5 px-4 text-right w-36 whitespace-nowrap">รวมเป็นเงิน</th>
                       </tr>
                     </thead>
@@ -902,12 +909,16 @@ export default function BOQDetail() {
                           <td className="py-3 px-3 text-center text-slate-600 dark:text-slate-400 align-middle border-r border-slate-300 dark:border-slate-600">
                             {it.unit}
                           </td>
-                          <td className="py-3 px-3.5 text-right font-mono text-slate-700 dark:text-slate-300 align-middle border-r border-slate-300 dark:border-slate-600 tabular-nums">
-                            {baht(it.material_unit_cost || 0)}
-                          </td>
-                          <td className="py-3 px-3.5 text-right font-mono text-amber-800 dark:text-amber-400 align-middle border-r border-slate-300 dark:border-slate-600 tabular-nums font-semibold">
-                            {baht(it.labor_unit_cost || 0)}
-                          </td>
+                          {showMat && (
+                            <td className="py-3 px-3.5 text-right font-mono text-slate-700 dark:text-slate-300 align-middle border-r border-slate-300 dark:border-slate-600 tabular-nums">
+                              {baht(it.material_unit_cost || 0)}
+                            </td>
+                          )}
+                          {showLab && (
+                            <td className="py-3 px-3.5 text-right font-mono text-amber-800 dark:text-amber-400 align-middle border-r border-slate-300 dark:border-slate-600 tabular-nums font-semibold">
+                              {baht(it.labor_unit_cost || 0)}
+                            </td>
+                          )}
                           <td className="py-3 px-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100 align-middle tabular-nums">
                             {baht(it.total_amount || 0)}
                           </td>
@@ -919,12 +930,16 @@ export default function BOQDetail() {
                         <td colSpan={4} className="py-2.5 px-4 text-right text-slate-500 dark:text-slate-400 font-medium border-r border-slate-300 dark:border-slate-600">
                           รวมเฉพาะหมวด ({category}):
                         </td>
-                        <td className="py-2.5 px-3.5 text-right font-mono text-slate-800 dark:text-slate-200 border-r border-slate-300 dark:border-slate-600 tabular-nums">
-                          {baht(catMatCost)}
-                        </td>
-                        <td className="py-2.5 px-3.5 text-right font-mono text-amber-800 dark:text-amber-400 border-r border-slate-300 dark:border-slate-600 tabular-nums font-semibold">
-                          {baht(catLabCost)}
-                        </td>
+                        {showMat && (
+                          <td className="py-2.5 px-3.5 text-right font-mono text-slate-800 dark:text-slate-200 border-r border-slate-300 dark:border-slate-600 tabular-nums">
+                            {baht(catMatCost)}
+                          </td>
+                        )}
+                        {showLab && (
+                          <td className="py-2.5 px-3.5 text-right font-mono text-amber-800 dark:text-amber-400 border-r border-slate-300 dark:border-slate-600 tabular-nums font-semibold">
+                            {baht(catLabCost)}
+                          </td>
+                        )}
                         <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                           ฿{baht(catTotal)}
                         </td>
