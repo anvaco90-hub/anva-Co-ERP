@@ -1,6 +1,7 @@
 import { toast } from '../../lib/toast'
 import { confirmDialog } from '../../lib/confirmDialog'
 import { useState, useEffect, useMemo } from 'react'
+import FloatingMenu from '../../components/common/FloatingMenu'
 import { useSearchParams, Link } from 'react-router-dom'
 import {
   Building2, User, Search, Plus, MoreVertical, Eye, Edit3, Trash2,
@@ -581,9 +582,9 @@ export default function ContactsPage() {
 
                         {/* Action Popover Menu */}
                         {isMenuOpen && (
-                          <div
+                          <FloatingMenu
                             onClick={(e) => e.stopPropagation()}
-                            className="absolute right-0 top-full mt-1.5 z-50 min-w-[230px] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1.5 shadow-2xl text-sm space-y-1 text-left ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-100"
+                            className="min-w-[230px] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1.5 shadow-2xl text-sm space-y-1 text-left ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-100"
                           >
                             <button
                               type="button"
@@ -644,7 +645,7 @@ export default function ContactsPage() {
                                 </>
                               )}
                             </button>
-                          </div>
+                          </FloatingMenu>
                         )}
                       </td>
                     </tr>

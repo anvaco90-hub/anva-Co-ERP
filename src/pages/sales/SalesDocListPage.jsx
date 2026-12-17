@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import FloatingMenu from '../../components/common/FloatingMenu'
 import { Link, useNavigate } from 'react-router-dom'
 import { Ban, Eye, FilePlus2, FileText, MoreVertical, Plus, Printer, Receipt, RefreshCw, Search, X } from 'lucide-react'
 import StatusBadge from '../../components/common/StatusBadge'
@@ -385,9 +386,9 @@ export default function SalesDocListPage({ docType }) {
                             </button>
 
                             {open && (
-                              <div
+                              <FloatingMenu
                                 onClick={(e) => e.stopPropagation()}
-                                className="absolute right-0 top-full mt-1.5 w-60 min-w-[220px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1.5 shadow-2xl z-50 text-left text-sm ring-1 ring-black/5 dark:ring-white/10 space-y-0.5"
+                                className="w-60 min-w-[220px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1.5 shadow-2xl text-left text-sm ring-1 ring-black/5 dark:ring-white/10 space-y-0.5"
                               >
                                 {actions(row).map((a) => {
                                   const Icon = a.icon
@@ -405,7 +406,7 @@ export default function SalesDocListPage({ docType }) {
                                     </div>
                                   )
                                 })}
-                              </div>
+                              </FloatingMenu>
                             )}
                           </div>
                         </div>

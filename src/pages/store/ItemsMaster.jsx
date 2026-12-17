@@ -1,6 +1,7 @@
 import { toast } from '../../lib/toast'
 import { confirmDanger } from '../../lib/confirmDialog'
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react'
+import FloatingMenu from '../../components/common/FloatingMenu'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
@@ -1346,8 +1347,8 @@ export default function ItemsMaster() {
 
                             {/* Action Popover Menu */}
                             {actionMenuId === it.id && (
-                              <div
-                                className="absolute right-0 top-full mt-1.5 z-50 min-w-[170px] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-1.5 shadow-2xl text-sm space-y-1 text-left ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-100"
+                              <FloatingMenu
+                                className="min-w-[170px] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-1.5 shadow-2xl text-sm space-y-1 text-left ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-100"
                               >
                                 <button
                                   type="button"
@@ -1388,7 +1389,7 @@ export default function ItemsMaster() {
                                   <Trash2 className="h-3.5 w-3.5 text-rose-500" />
                                   <span>ลบรายการนี้</span>
                                 </button>
-                              </div>
+                              </FloatingMenu>
                             )}
                           </div>
                         ) : (

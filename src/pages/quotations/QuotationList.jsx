@@ -1,6 +1,7 @@
 import { toast } from '../../lib/toast'
 import { confirmDanger } from '../../lib/confirmDialog'
 import { useEffect, useState, useMemo } from 'react'
+import FloatingMenu from '../../components/common/FloatingMenu'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { fetchUnifiedCustomers } from '../../lib/contactsSync'
@@ -938,7 +939,7 @@ export default function QuotationList() {
                             </button>
 
                             {isMenuOpen && (
-                              <div className="absolute right-0 top-full mt-1.5 w-60 min-w-[220px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1.5 shadow-2xl z-50 text-left text-sm ring-1 ring-black/5 dark:ring-white/10 animate-in fade-in zoom-in-95 duration-100 space-y-0.5">
+                              <FloatingMenu className="w-60 min-w-[220px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1.5 shadow-2xl text-left text-sm ring-1 ring-black/5 dark:ring-white/10 animate-in fade-in zoom-in-95 duration-100 space-y-0.5">
                                 <Link
                                   to={`/quotations/${q.id}/edit`}
                                   className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium transition"
@@ -1048,7 +1049,7 @@ export default function QuotationList() {
                                   <Trash2 className="h-3.5 w-3.5 text-rose-500 dark:text-rose-400" />
                                   <span>ลบใบเสนอราคานี้</span>
                                 </button>
-                              </div>
+                              </FloatingMenu>
                             )}
                           </div>
                         </div>

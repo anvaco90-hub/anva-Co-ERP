@@ -3,6 +3,7 @@ import { toast } from '../../lib/toast'
 import { confirmDanger } from '../../lib/confirmDialog'
 import { Fragment, useCallback, useEffect, useState, useMemo } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import FloatingMenu from '../../components/common/FloatingMenu'
 import { supabase } from '../../lib/supabase'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { useAuth } from '../../context/AuthContext'
@@ -96,7 +97,7 @@ export default function PurchasingHub() {
   const [selectedPoForEnvelope, setSelectedPoForEnvelope] = useState(null)
   const [selectedPoForShare, setSelectedPoForShare] = useState(null)
   const [selectedUsageItem, setSelectedUsageItem] = useState(null)
-  const [activeDropdown, setActiveDropdown] = useState(null) // { type: 'po' | 'pr', id, item, top, right, openUpward }
+  const [activeDropdown, setActiveDropdown] = useState(null) // { type: 'po' | 'pr', id, item, anchorEl }
   const [viewMode, setViewMode] = useState('table') // 'table' | 'cards'
   const [pipelineViewMode, setPipelineViewMode] = useState('flow') // 'flow' | 'table'
 
@@ -328,17 +329,7 @@ export default function PurchasingHub() {
       setActiveDropdown(null)
       return
     }
-    const rect = e.currentTarget.getBoundingClientRect()
-    const spaceBelow = window.innerHeight - rect.bottom
-    const openUpward = spaceBelow < 300
-    setActiveDropdown({
-      type,
-      id: item.id,
-      item,
-      top: openUpward ? rect.top - 6 : rect.bottom + 6,
-      right: window.innerWidth - rect.right,
-      openUpward,
-    })
+    setActiveDropdown({ type, id: item.id, item, anchorEl: e.currentTarget })
   }
 
   // ฟังก์ชันลบ PR จากหน้ารายการ
@@ -2909,15 +2900,8 @@ export default function PurchasingHub() {
 
       {/* Universal Floating Dropdown (Never clipped by table, auto-flips up/down, compact) */}
       {activeDropdown && (
-        <div
-          style={{
-            position: 'fixed',
-            right: `${activeDropdown.right}px`,
-            ...(activeDropdown.openUpward
-              ? { bottom: `${window.innerHeight - activeDropdown.top}px` }
-              : { top: `${activeDropdown.top}px` }),
-            zIndex: 9999,
-          }}
+        <FloatingMenu
+          anchorEl={activeDropdown.anchorEl}
           onClick={(e) => e.stopPropagation()}
           className="w-56 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-1.5 animate-in fade-in zoom-in-95 duration-100 text-sm"
         >
@@ -3111,7 +3095,7 @@ export default function PurchasingHub() {
               </div>
             )
           })()}
-        </div>
+        </FloatingMenu>
       )}
 
       {/* โมดัล 6: ยืนยันยกเลิกใบสั่งซื้อ (Cancel PO Modal) */}

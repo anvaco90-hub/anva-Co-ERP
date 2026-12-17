@@ -177,12 +177,12 @@ test('a short phone number is rejected, a full one or a foreign one is not', () 
   assert.deepEqual(requiredContactErrors({ ...ok, location_type: 'international', office_phone: '1234567' }), {})
 })
 
-test('customers come newest first, vendors by name', () => {
+test('customers and vendors come newest first', () => {
   const rows = [
     { id: '1', business_name: 'ก', contact_type: 'both', created_at: '2026-01-01T00:00:00Z' },
     { id: '2', business_name: 'ข', contact_type: 'both', created_at: '2026-12-01T00:00:00Z' },
   ]
   const names = (role, legacy = []) => mergeUnifiedEntities(rows, legacy, role).map((c) => c.name)
   assert.deepEqual(names('customer', [{ id: '3', customer_name: 'ค', created_at: '2026-06-01T00:00:00Z' }]), ['ข', 'ค', 'ก'])
-  assert.deepEqual(names('vendor'), ['ก', 'ข'])
+  assert.deepEqual(names('vendor'), ['ข', 'ก'])
 })

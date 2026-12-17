@@ -63,7 +63,7 @@ export default function JournalEntriesPage() {
           .order('entry_no', { ascending: false })),
         supabase.from('chart_of_accounts').select('*').eq('is_active', true).order('account_code'),
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
-        supabase.from('contacts').select('id, company_name, contact_type').order('company_name'),
+        supabase.from('contacts').select('id, company_name, contact_type').order('created_at', { ascending: false }),
       ])
 
       const cntMap = new Map((cntRes.data || []).map((c) => [c.id, c]))

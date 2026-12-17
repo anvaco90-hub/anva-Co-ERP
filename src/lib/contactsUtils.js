@@ -215,10 +215,10 @@ export function mergeUnifiedEntities(contactRows = [], legacyRows = [], role = '
     })
   }
 
-  // ลูกค้า: รายที่เพิ่มล่าสุดอยู่บนสุด / ผู้ขาย: เรียงตามชื่อ
+  // รายที่เพิ่มล่าสุดอยู่บนสุด วันที่เท่ากันเรียงตามชื่อ
   return unified.sort(
     (a, b) =>
-      (isCustomer ? String(b.created_at).localeCompare(String(a.created_at)) : 0) ||
+      String(b.created_at).localeCompare(String(a.created_at)) ||
       a.name.localeCompare(b.name, 'th')
   )
 }

@@ -4,6 +4,7 @@ import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { toast } from '../../lib/toast'
 import { escHtml } from '../../lib/printElement'
 import { useState, useEffect, useCallback, useMemo } from 'react'
+import FloatingMenu from '../../components/common/FloatingMenu'
 import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { isCancelledStatus } from '../../lib/projectFinancials'
@@ -1382,7 +1383,7 @@ export default function ExpensesPage() {
                           {statusOptions.length > 0 && <ChevronDown className="h-3 w-3 opacity-70" />}
                         </button>
                         {openStatusRowId === row.id && (
-                          <div className="absolute left-0 mt-1.5 min-w-[220px] w-max rounded-xl border border-slate-200 bg-white shadow-xl z-40 py-1 divide-y divide-slate-100 text-left dark:bg-slate-900 dark:border-slate-700 dark:divide-slate-800">
+                          <FloatingMenu align="left" className="min-w-[220px] w-max rounded-xl border border-slate-200 bg-white shadow-xl py-1 divide-y divide-slate-100 text-left dark:bg-slate-900 dark:border-slate-700 dark:divide-slate-800">
                             {statusOptions.map((opt) => {
                               const optMeta = EXPENSE_BUSINESS_STATUS_META[opt.value] || EXPENSE_BUSINESS_STATUS_META['รอดำเนินการ']
                               const OptIcon = optMeta.Icon
@@ -1409,7 +1410,7 @@ export default function ExpensesPage() {
                                 </button>
                               )
                             })}
-                          </div>
+                          </FloatingMenu>
                         )}
                       </div>
                     </td>
