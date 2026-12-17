@@ -450,3 +450,8 @@ describe('Fix Pass Guardrails: Retries/Throw on Failure & Accurate Issuance Trac
     assert.ok(sentUpdate.issued_at)
   })
 })
+
+it('keeps BOQ category and order on quotation lines', () => {
+  const rows = buildQuotationItemsFromBoq({}, [{ category: 'DC', item_name: 'A' }, { item_name: 'B' }])
+  assert.deepEqual(rows.map((r) => [r.category, r.sort_order, r.print_hidden]), [['DC', 0, false], [null, 1, false]])
+})

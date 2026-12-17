@@ -1,5 +1,5 @@
 import { toast } from '../../lib/toast'
-import { useEffect, useState, useRef, useMemo } from 'react'
+import { Fragment, useEffect, useState, useRef, useMemo } from 'react'
 import { useNavigate, useParams, Link, useSearchParams } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
@@ -21,7 +21,7 @@ import {
   saveQuotationItemsWithFallback,
 } from '../../lib/boqToQuotation'
 import { customerFormFields, findCustomerByName } from '../../lib/contactsUtils'
-import { resolveQuotationType } from '../../lib/quotationPrintUtils'
+import { groupLinesByCategory, resolveQuotationType } from '../../lib/quotationPrintUtils'
 import { checkQuotationStock } from '../../lib/quotationStockCheck'
 import { formatIntQty } from '../../lib/store'
 import { uploadQuotationFile, openFile } from '../../lib/files'
@@ -37,6 +37,7 @@ import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import PageHeader from '../../components/common/PageHeader'
 import Button from '../../components/common/Button'
+import CategoryCard from '../../components/quotations/CategoryCard'
 import {
   DollarSign,
   Plus,
@@ -54,6 +55,8 @@ import {
   RefreshCw,
   Search,
   ChevronUp,
+  Eye,
+  EyeOff,
 } from 'lucide-react'
 import { localToday } from '../../lib/dates'
 
@@ -88,6 +91,8 @@ const EMPTY_ITEM = {
   base_cost: '0',
   unit_price: '0',
   discount_percent: '0',
+  category: '',
+  print_hidden: false,
 }
 
 const CURRENCIES = [
@@ -179,6 +184,7 @@ export default function QuotationForm() {
   })
   const [vatPointTouched, setVatPointTouched] = useState(false)
   const [planLocked, setPlanLocked] = useState(false)
+  const [closedCards, setClosedCards] = useState({})
   // active BL exists: the stored QT row whose pricing must not change (BL amounts derive from it)
   const [lockedSnapshot, setLockedSnapshot] = useState(null)
   const [billedSeqs, setBilledSeqs] = useState(() => new Set())
@@ -292,6 +298,8 @@ export default function QuotationForm() {
           base_cost: String(row.base_cost ?? 0),
           unit_price: String(row.unit_price),
           discount_percent: '0',
+          category: row.category || '',
+          print_hidden: false,
         }))
       )
     }
@@ -331,7 +339,7 @@ export default function QuotationForm() {
       if (duplicateFromId) {
         Promise.all([
           supabase.from('quotations').select('*').eq('id', duplicateFromId).single(),
-          supabase.from('quotation_items').select('*').eq('quotation_id', duplicateFromId).order('id', { ascending: true }),
+          supabase.from('quotation_items').select('*').eq('quotation_id', duplicateFromId).order('sort_order', { ascending: true }).order('id', { ascending: true }),
         ]).then(([qRes, itRes]) => {
           if (!qRes.error && qRes.data) {
             const q = qRes.data
@@ -384,6 +392,8 @@ export default function QuotationForm() {
                     base_cost: String(round2(inferredCost)),
                     unit_price: String(i.unit_price),
                     discount_percent: srcType === QUOTATION_TYPES.PRODUCT ? String(i.discount_percent || 0) : '0',
+                    category: i.category || '',
+                    print_hidden: Boolean(i.print_hidden),
                     ...(i.base_cost != null ? inferLineProfit(i.base_cost, i.unit_price, mkPct) : {}),
                   }
                 })
@@ -396,7 +406,7 @@ export default function QuotationForm() {
       // โหมดแก้ไข (รักษา Snapshot ราคาเดิม ไม่เปลี่ยนตาม Store/BOQ อัตโนมัติ)
       Promise.all([
         supabase.from('quotations').select('*').eq('id', id).single(),
-        supabase.from('quotation_items').select('*').eq('quotation_id', id).order('id', { ascending: true }),
+        supabase.from('quotation_items').select('*').eq('quotation_id', id).order('sort_order', { ascending: true }).order('id', { ascending: true }),
         supabase.from('quotation_installments').select('*').eq('quotation_id', id).order('seq', { ascending: true }),
         supabase.from('sales_invoices').select('status, installment_seq, is_legacy').eq('quotation_id', id),
       ]).then(([qRes, itRes, planRes, blRes]) => {
@@ -488,6 +498,8 @@ export default function QuotationForm() {
                 base_cost: String(round2(inferredCost)),
                 unit_price: String(i.unit_price),
                 discount_percent: loadedType === QUOTATION_TYPES.PRODUCT ? String(i.discount_percent || 0) : '0',
+                category: i.category || '',
+                print_hidden: Boolean(i.print_hidden),
                 ...(i.base_cost != null ? inferLineProfit(i.base_cost, i.unit_price, mkPct) : {}),
               }
             })
@@ -623,10 +635,43 @@ export default function QuotationForm() {
   const isCustomMarkup = customMarkup || !PROFIT_PRESETS.some((p) => Number(p) === Number(markupPercent || 0))
   const unitLabel = currency === 'THB' ? 'บาท' : currency
   const rowGrid = !isProductMode
-    ? 'xl:grid-cols-[2rem_minmax(0,1fr)_6rem_5rem_8rem_8rem_4.25rem]'
+    ? 'xl:grid-cols-[2rem_minmax(0,1fr)_6rem_5rem_8rem_8rem_6rem]'
     : showLineDiscount
       ? 'xl:grid-cols-[2rem_minmax(0,1fr)_4.5rem_4.5rem_6.5rem_8.5rem_6.5rem_4.5rem_7rem_4.25rem]'
       : 'xl:grid-cols-[2rem_minmax(0,1fr)_4.5rem_4.5rem_6.5rem_8.5rem_6.5rem_7rem_4.25rem]'
+  // หมวดจาก BOQ (เฉพาะใบรับงาน) ใบขายสินค้าเป็นกลุ่มเดียวไม่มีหัว
+  const itemGroups = isProductMode
+    ? [{ category: null, rows: items.map((item, idx) => ({ item, idx })) }]
+    : groupLinesByCategory(items)
+  const hasCategories = itemGroups.some((g) => g.category)
+
+  const toggleCategoryHidden = (rows) => {
+    const hide = !rows.every((r) => r.item.print_hidden)
+    const targets = new Set(rows.map((r) => r.idx))
+    setItems((prev) => prev.map((it, i) => (targets.has(i) ? { ...it, print_hidden: hide } : it)))
+  }
+
+  const addItemToCategory = (category, rows) => {
+    const after = rows[rows.length - 1].idx + 1
+    setItems((prev) => [...prev.slice(0, after), { ...EMPTY_ITEM, category: category || '' }, ...prev.slice(after)])
+  }
+
+  // หัวคอลัมน์มาตรฐานสำหรับหน้าจอคอมพิวเตอร์
+  const columnHeader = (
+    <div className={`hidden xl:grid gap-2 erp-thead px-3 py-2 ${rowGrid}`}>
+      <span className="text-center">#</span>
+      <span>{isProductMode ? 'สินค้าจาก Store *' : 'ชื่อสินค้า / รายการงาน *'}</span>
+      <span className="text-right">จำนวน</span>
+      <span className="text-center">หน่วย</span>
+      {isProductMode && <span className="text-right">ต้นทุน/หน่วย</span>}
+      {isProductMode && <span>กำไร/หน่วย</span>}
+      <span className="text-right">{isProductMode ? 'ราคาขาย/หน่วย' : 'ราคา/หน่วย'}</span>
+      {showLineDiscount && <span className="text-right">ลด %</span>}
+      <span className="text-right">รวม ({currency})</span>
+      <span />
+    </div>
+  )
+
   const catalogOptions = useMemo(
     () =>
       catalog.map((c) => ({
@@ -927,6 +972,9 @@ export default function QuotationForm() {
               unit_price: lineCalc?.unitSellingPrice ?? round2(it.unit_price || 0),
               discount_percent: lineCalc?.itemDiscountPercent ?? 0,
               total_amount: lineCalc?.lineTotal ?? 0,
+              category: isProductMode ? null : it.category?.trim() || null,
+              sort_order: idx,
+              print_hidden: !isProductMode && Boolean(it.print_hidden),
             }
           })
           const { error: itErr } = await saveQuotationItemsWithFallback(supabase, itemRows)
@@ -1425,22 +1473,18 @@ export default function QuotationForm() {
             ))}
           </datalist>
 
-          <div className="overflow-hidden rounded-lg border border-slate-300 dark:border-slate-600">
-            {/* หัวคอลัมน์มาตรฐานสำหรับหน้าจอคอมพิวเตอร์ */}
-            <div className={`hidden xl:grid gap-2 erp-thead px-3 py-2 ${rowGrid}`}>
-              <span className="text-center">#</span>
-              <span>{isProductMode ? 'สินค้าจาก Store *' : 'ชื่อสินค้า / รายการงาน *'}</span>
-              <span className="text-right">จำนวน</span>
-              <span className="text-center">หน่วย</span>
-              {isProductMode && <span className="text-right">ต้นทุน/หน่วย</span>}
-              {isProductMode && <span>กำไร/หน่วย</span>}
-              <span className="text-right">{isProductMode ? 'ราคาขาย/หน่วย' : 'ราคา/หน่วย'}</span>
-              {showLineDiscount && <span className="text-right">ลด %</span>}
-              <span className="text-right">รวม ({currency})</span>
-              <span />
-            </div>
+          <div className={hasCategories ? 'space-y-3' : 'overflow-hidden rounded-lg border border-slate-300 dark:border-slate-600'}>
+            {!hasCategories && columnHeader}
 
-            {items.map((it, idx) => {
+            {itemGroups.map(({ category, rows }, groupIdx) => {
+              const allHidden = rows.every((r) => r.item.print_hidden)
+              const groupName = category || 'รายการอื่นๆ'
+              const body = (
+                <>
+                  {hasCategories && columnHeader}
+                  {rows.map(({ item: it, idx }) => {
+              const rowNo = rows.findIndex((r) => r.idx === idx) + 1
+              const hidden = !isProductMode && Boolean(it.print_hidden)
               const calc = lineTotals[idx]
               const stock = liveStockRows[idx]
               const profit = lineProfit(it)
@@ -1461,12 +1505,12 @@ export default function QuotationForm() {
                     nameEmpty || qtyEmpty || costOrPriceEmpty ? 'bg-rose-50/40 dark:bg-rose-950/20' : ''
                   }`}
                 >
-                  <div className={`grid grid-cols-2 sm:grid-cols-4 gap-2 xl:items-start ${rowGrid}`}>
+                  <div className={`grid grid-cols-2 sm:grid-cols-4 gap-2 xl:items-start ${rowGrid} ${hidden ? 'opacity-50' : ''}`}>
                     <span className="hidden h-9 items-center justify-center font-mono text-xs text-slate-500 dark:text-slate-400 xl:flex">
-                      {idx + 1}
+                      {rowNo}
                     </span>
 
-                    <Cell label={`รายการที่ ${idx + 1}`} className="col-span-2 sm:col-span-4 xl:col-span-1">
+                    <Cell label={`รายการที่ ${rowNo}`} className="col-span-2 sm:col-span-4 xl:col-span-1">
                       {isProductMode ? (
                         <SearchableSelect
                           size="sm"
@@ -1634,6 +1678,18 @@ export default function QuotationForm() {
                     </Cell>
 
                     <div className="col-span-full flex h-9 items-center justify-end gap-1 xl:col-span-1">
+                      {!isProductMode && (
+                        <button
+                          type="button"
+                          onClick={() => updItem(idx, 'print_hidden', !it.print_hidden)}
+                          aria-pressed={hidden}
+                          aria-label={`ซ่อนจากใบพิมพ์ลูกค้า รายการ ${idx + 1}`}
+                          title={hidden ? 'ลูกค้าไม่เห็นรายการนี้ (กดเพื่อแสดง)' : 'ลูกค้าเห็นรายการนี้ (กดเพื่อซ่อน)'}
+                          className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-emerald-700 dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                        >
+                          {hidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => updItem(idx, 'detailOpen', !it.detailOpen)}
@@ -1674,6 +1730,42 @@ export default function QuotationForm() {
                     )
                   )}
                 </div>
+              )
+            })}
+                </>
+              )
+              if (!hasCategories) return <Fragment key="all">{body}</Fragment>
+              const key = category ?? ''
+              return (
+                <CategoryCard
+                  key={key}
+                  no={groupIdx + 1}
+                  name={groupName}
+                  count={rows.length}
+                  total={rows.reduce((sum, r) => sum + (lineTotals[r.idx]?.lineTotal || 0), 0)}
+                  // ช่องที่กรอกไม่ครบต้องมองเห็น จึงไม่ให้พับตอนแจ้งเตือน
+                  open={showItemErrors || !closedCards[key]}
+                  onToggle={() => setClosedCards((prev) => ({ ...prev, [key]: !prev[key] }))}
+                  leading={
+                    <button
+                      type="button"
+                      onClick={() => toggleCategoryHidden(rows)}
+                      aria-pressed={allHidden}
+                      aria-label={`ซ่อนรายการในหมวด ${groupName} จากใบพิมพ์ลูกค้า`}
+                      title={allHidden ? 'ลูกค้าไม่เห็นรายการในหมวดนี้ (กดเพื่อแสดง)' : 'ลูกค้าเห็นรายการในหมวดนี้ (กดเพื่อซ่อน)'}
+                      className="rounded-lg p-1.5 text-slate-500 transition hover:bg-white hover:text-emerald-700 dark:text-slate-400 dark:hover:bg-slate-700 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                    >
+                      {allHidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  }
+                >
+                  {body}
+                  <div className="border-t border-slate-300 px-3 py-1 dark:border-slate-600">
+                    <Button variant="ghost" size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => addItemToCategory(category, rows)}>
+                      เพิ่มรายการในหมวด
+                    </Button>
+                  </div>
+                </CategoryCard>
               )
             })}
 

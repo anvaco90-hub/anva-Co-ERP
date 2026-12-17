@@ -287,6 +287,8 @@ export default function QuotationList() {
         .from('quotation_items')
         .select('*')
         .eq('quotation_id', q.id)
+        .order('sort_order', { ascending: true })
+        .order('id', { ascending: true })
       setPrintTarget(q)
       setPrintItems(items && items.length > 0 ? items : [
         { item_name: 'แผงโซลาร์เซลล์ JA Solar 550W Mono Half-Cell', quantity: 280, unit: 'แผง', unit_price: 3200, total_amount: 896000 },

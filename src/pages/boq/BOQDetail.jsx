@@ -242,18 +242,11 @@ export default function BOQDetail() {
 
       const qData = await saveQuotationWithFallback(supabase, quotationPayload)
 
+      // spread ทั้งแถว: เลือกคัดลอกทีละช่องเคยทำให้หมวดและลำดับหาย
       const qItemRows = itemRows.map((row) => ({
+        ...row,
         quotation_id: qData.id,
-        item_id: row.item_id || null,
-        item_code: row.item_code || null,
-        item_name: row.item_name,
         description: row.description || null,
-        quantity: row.quantity,
-        unit: row.unit,
-        base_cost: row.base_cost ?? 0,
-        unit_price: row.unit_price,
-        discount_percent: 0,
-        total_amount: row.total_amount,
       }))
 
       const { error: itemsErr } = await saveQuotationItemsWithFallback(supabase, qItemRows)

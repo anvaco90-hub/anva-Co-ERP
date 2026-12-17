@@ -1,10 +1,12 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  buildCustomerPrintGroups,
   buildCustomerQuotationSummary,
   buildQuotationTaxUpdatePayload,
   getCustomerPrintItems,
   getCustomerPrintMode,
+  groupLinesByCategory,
   resolveQuotationType,
 } from '../src/lib/quotationPrintUtils.js'
 
@@ -231,5 +233,77 @@ describe('Customer Quotation Print Summary & VAT Switch Helpers (src/lib/quotati
     assert.equal(postVatProjectRows[0].unit_price, 38520) // 36000 * 1.07
     assert.equal(postVatProjectRows[0].total_amount, 77040)
     assert.equal('base_cost' in postVatProjectRows[0], false)
+  })
+
+  it('does not add VAT twice when stored unit prices already include VAT', () => {
+    const quotation = { type: 'product', tax_type: 'vat_included' }
+    const price = (priceDisplayMode) =>
+      getCustomerPrintItems([{ item_name: 'A', quantity: 2, unit_price: 107 }], quotation, { priceDisplayMode, vatRate: 7 })[0]
+
+    assert.equal(price('post_vat').unit_price, 107)
+    assert.equal(price('post_vat').total_amount, 214)
+    assert.equal(price('pre_vat').unit_price, 100)
+    assert.equal(price('pre_vat').total_amount, 200)
+  })
+})
+
+describe('Category grouping and hidden lines', () => {
+  const project = { type: 'project', tax_type: 'vat_excluded' }
+  const lines = [
+    { item_name: 'สายไฟ', category: 'DC', quantity: 2, unit: 'M', unit_price: 100 },
+    { item_name: 'ค่าแรงเดินสาย', category: 'DC', quantity: 1, unit: 'งาน', unit_price: 50 },
+    { item_name: 'อื่นๆ', quantity: 1, unit: 'ชิ้น', unit_price: 5 },
+    { item_name: 'MC4', category: 'DC', quantity: 1, unit: 'ชิ้น', unit_price: 30, print_hidden: true },
+  ]
+
+  it('groups by first appearance, keeps original indexes, blank category is null', () => {
+    assert.deepEqual(
+      groupLinesByCategory(lines).map((g) => [g.category, g.rows.map((r) => r.idx)]),
+      [['DC', [0, 1, 3]], [null, [2]]]
+    )
+  })
+
+  it('category total includes hidden and labor lines', () => {
+    const [dc, none] = buildCustomerPrintGroups(lines, project)
+    assert.equal(dc.total, 280)
+    assert.deepEqual(dc.rows.map((r) => r.item_name), ['สายไฟ'])
+    assert.equal(none.category, null)
+    assert.equal(dc.total + none.total, 285)
+  })
+
+  it('open=false hides a category; open=true reopens a fully closed one', () => {
+    assert.equal(buildCustomerPrintGroups(lines, project, { open: { DC: false } })[0].rows.length, 0)
+    const closed = lines.map((l) => ({ ...l, print_hidden: true }))
+    assert.equal(buildCustomerPrintGroups(closed, project)[0].rows.length, 0)
+    // labor lines stay off the customer print even when the category is reopened
+    assert.equal(buildCustomerPrintGroups(closed, project, { open: { DC: true } })[0].rows.length, 2)
+  })
+
+  it('getCustomerPrintItems drops hidden lines on project quotations only', () => {
+    assert.deepEqual(getCustomerPrintItems(lines, project).map((r) => r.item_name), ['สายไฟ', 'อื่นๆ'])
+    assert.equal(getCustomerPrintItems(lines, { type: 'product' }).length, 4)
+  })
+})
+
+describe('Category totals and checkboxes', () => {
+  const line = [{ item_name: 'A', category: 'X', quantity: 100, unit: 'ชิ้น', unit_price: 33.33 }]
+  const total = (tax_type, priceDisplayMode) =>
+    buildCustomerPrintGroups(line, { type: 'project', tax_type }, { priceDisplayMode, vatRate: 7 })[0].total
+
+  it('converts VAT once on the category total, matching the document footer', () => {
+    assert.equal(total('vat_excluded', 'post_vat'), 3566.31)
+    assert.equal(total('vat_included', 'pre_vat'), 3114.95)
+  })
+
+  it('reopens a category whose customer lines are all closed, even with labor lines', () => {
+    const lines = [
+      { item_name: 'ค่าแรงติดตั้ง', category: 'B', unit: 'งาน', quantity: 1 },
+      { item_name: 'Cable', category: 'B', unit: 'M', quantity: 1, print_hidden: true },
+      { item_name: 'ค่าแรงเดินสาย', category: 'L', unit: 'งาน', quantity: 1 },
+    ]
+    const [b, labor] = buildCustomerPrintGroups(lines, { type: 'project' }, { open: { B: true } })
+    assert.deepEqual(b.rows.map((r) => r.item_name), ['Cable'])
+    assert.equal(b.printable, true)
+    assert.equal(labor.printable, false)
   })
 })

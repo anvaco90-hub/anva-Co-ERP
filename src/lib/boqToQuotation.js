@@ -65,7 +65,7 @@ export function matchBoqCustomer(boq, unifiedCustomers = []) {
 export function buildQuotationItemsFromBoq(boq, boqItems = []) {
   const markupPct = Math.max(0, Number(boq?.markup_percent) || 0)
 
-  return (boqItems || []).map((it) => {
+  return (boqItems || []).map((it, idx) => {
     const numericQty = Number(it?.quantity)
     const qty = Number.isFinite(numericQty) && numericQty > 0 ? numericQty : 1
     let rawUnitCost =
@@ -95,6 +95,9 @@ export function buildQuotationItemsFromBoq(boq, boqItems = []) {
       unit_price: sellingPricePerUnit,
       discount_percent: 0,
       total_amount: total,
+      category: it?.category || null,
+      sort_order: idx,
+      print_hidden: false,
     }
   })
 }

@@ -37,6 +37,47 @@ export function getCustomerPrintMode(quotation) {
   }
 }
 
+// ลูกค้าเห็นได้หรือไม่ (ไม่นับการปิดตา): ใบรับงานซ่อนบรรทัดค่าแรง/บริการ
+function isCustomerLine(item, mode) {
+  return Boolean(item) && !(mode.type === QUOTATION_TYPES.PROJECT && isServiceOrLaborItem(item))
+}
+
+// แปลงหนึ่งบรรทัดเป็นข้อมูลสำหรับลูกค้า (ไม่มีต้นทุน/สต็อก)
+function toCustomerLine(item, quotation, options) {
+  const mode = getCustomerPrintMode(quotation)
+  const includePricing = options.includePricing ?? (mode.type === QUOTATION_TYPES.PRODUCT)
+  const priceDisplayMode = options.priceDisplayMode || 'pre_vat'
+  const vatRate = Number(options.vatRate || 7)
+  // unit_price is stored as entered: it already carries VAT on vat_included quotations
+  const storedInclVat = inferQuotationTaxType(quotation) === 'vat_included'
+  const vatFactor = storedInclVat === (priceDisplayMode === 'post_vat') ? 1 : 1 + vatRate / 100
+
+  const sanitized = {
+    id: item.id,
+    item_code: item.item_code || null,
+    item_name: item.item_name,
+    description: item.description || '',
+    quantity: item.quantity,
+    unit: item.unit || '',
+  }
+  if (includePricing) {
+    const rawUnitPrice = round2(item.unit_price || 0)
+    const unitPrice = round2(storedInclVat ? rawUnitPrice / vatFactor : rawUnitPrice * vatFactor)
+
+    sanitized.unit_price = unitPrice
+    sanitized.discount_percent = mode.showPerItemDiscount
+      ? Number(item.discount_percent || 0)
+      : 0
+    const gross = round2(unitPrice * (Number(item.quantity) || 0))
+    const discountAmt =
+      sanitized.discount_percent > 0
+        ? round2((gross * sanitized.discount_percent) / 100)
+        : 0
+    sanitized.total_amount = round2(gross - discountAmt)
+  }
+  return sanitized
+}
+
 /**
  * คัดกรองและทำความสะอาดรายการสินค้าสำหรับพิมพ์ใบเสนอราคาส่งลูกค้า:
  *  - ห้ามเปิดเผยต้นทุน (base_cost / total_cost / markup_percent) และสถานะสต็อกในทุกกรณี
@@ -49,47 +90,46 @@ export function getCustomerPrintMode(quotation) {
  */
 export function getCustomerPrintItems(items = [], quotation = null, options = {}) {
   const mode = getCustomerPrintMode(quotation)
-  const includePricing = options.includePricing ?? (mode.type === QUOTATION_TYPES.PRODUCT)
-  const priceDisplayMode = options.priceDisplayMode || 'pre_vat'
-  const vatRate = Number(options.vatRate || 7)
-
   return (items || [])
-    .filter((item) => {
-      if (!item) return false
-      if (mode.type === QUOTATION_TYPES.PROJECT && isServiceOrLaborItem(item)) {
-        return false
-      }
-      return true
-    })
-    .map((item) => {
-      const sanitized = {
-        id: item.id,
-        item_code: item.item_code || null,
-        item_name: item.item_name,
-        description: item.description || '',
-        quantity: item.quantity,
-        unit: item.unit || '',
-      }
-      if (includePricing) {
-        const rawUnitPrice = round2(item.unit_price || 0)
-        const unitPrice =
-          priceDisplayMode === 'post_vat' && vatRate > 0
-            ? round2(rawUnitPrice * (1 + vatRate / 100))
-            : rawUnitPrice
+    .filter((item) => isCustomerLine(item, mode) && !(mode.type === QUOTATION_TYPES.PROJECT && item.print_hidden))
+    .map((item) => toCustomerLine(item, quotation, options))
+}
 
-        sanitized.unit_price = unitPrice
-        sanitized.discount_percent = mode.showPerItemDiscount
-          ? Number(item.discount_percent || 0)
-          : 0
-        const gross = round2(unitPrice * (Number(item.quantity) || 0))
-        const discountAmt =
-          sanitized.discount_percent > 0
-            ? round2((gross * sanitized.discount_percent) / 100)
-            : 0
-        sanitized.total_amount = round2(gross - discountAmt)
-      }
-      return sanitized
-    })
+/**
+ * จัดกลุ่มรายการตามหมวด เรียงตามที่พบครั้งแรก `idx` คือตำแหน่งเดิมใน items; ไม่มีหมวด = null
+ */
+export function groupLinesByCategory(items = []) {
+  const groups = new Map()
+  ;(items || []).forEach((item, idx) => {
+    const category = String(item?.category || '').trim() || null
+    if (!groups.has(category)) groups.set(category, [])
+    groups.get(category).push({ item, idx })
+  })
+  return [...groups].map(([category, rows]) => ({ category, rows }))
+}
+
+/**
+ * กลุ่มสำหรับใบพิมพ์ลูกค้า: `total` รวมทุกบรรทัดในหมวด (รวมที่ซ่อนและค่าแรง) จึงบวกลงตัวกับยอดรวม
+ * `open[หมวด]` คือ checkbox ในหน้าพิมพ์: false = ซ่อนทั้งหมวด, true = เปิดหมวดที่ปิดตาไว้ทั้งหมด
+ */
+export function buildCustomerPrintGroups(items = [], quotation = null, options = {}) {
+  const mode = getCustomerPrintMode(quotation)
+  const open = options.open || {}
+  return groupLinesByCategory(items).map(({ category, rows }) => {
+    const lines = rows.map((r) => r.item)
+    // รวมยอดตามที่เก็บก่อน แล้วแปลง VAT ครั้งเดียว (แปลงรายบรรทัดจะเพี้ยนตามจำนวน)
+    const storedTotal = round2(
+      lines.reduce((sum, item) => sum + round2(round2(item.unit_price || 0) * (Number(item.quantity) || 0)), 0)
+    )
+    const total = toCustomerLine({ quantity: 1, unit_price: storedTotal }, quotation, { ...options, includePricing: true }).total_amount
+    const wanted = category === null ? undefined : open[category]
+    const visible = lines.filter((item) => isCustomerLine(item, mode))
+    const reopened = wanted === true && visible.every((item) => item.print_hidden)
+    const printed = wanted === false
+      ? []
+      : visible.filter((item) => reopened || !item.print_hidden)
+    return { category, total, printable: visible.length > 0, rows: printed.map((item) => toCustomerLine(item, quotation, options)) }
+  })
 }
 
 /**

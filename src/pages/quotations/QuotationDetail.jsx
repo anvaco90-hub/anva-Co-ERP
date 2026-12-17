@@ -5,7 +5,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom'
 import {
   FileText, Send, CheckCircle2, ShoppingCart, Truck, FileCheck, Printer,
   Edit3, Trash2, ExternalLink, X, Building2, User, FolderGit2,
-  Calendar, AlertCircle, AlertTriangle, Eye, Plus, Check,
+  Calendar, AlertCircle, AlertTriangle, Eye, EyeOff, Plus, Check,
   ArrowLeft, ArrowUpFromLine, Clock, Package, PackageCheck, Paperclip, ReceiptText,
   Warehouse, FileSpreadsheet, MapPin, MoreVertical, Copy
 } from 'lucide-react'
@@ -29,7 +29,8 @@ import {
 } from '../../lib/quotationStockCheck'
 import { buildReceivePayloadItems } from '../../lib/goodsReceiptUtils'
 import { executePoGoodsReceipt } from '../../lib/goodsReceiptAccounting'
-import { buildQuotationTaxUpdatePayload, resolveQuotationType } from '../../lib/quotationPrintUtils'
+import CategoryCard from '../../components/quotations/CategoryCard'
+import { buildQuotationTaxUpdatePayload, groupLinesByCategory, resolveQuotationType } from '../../lib/quotationPrintUtils'
 import { getQuotationTypeMeta } from '../../lib/quotationListUtils'
 import {
   buildQuotationStatusTransitionPayload,
@@ -64,6 +65,7 @@ export default function QuotationDetail() {
 
   const [quotation, setQuotation] = useState(null)
   const [items, setItems] = useState([])
+  const [closedCards, setClosedCards] = useState({})
   const [inventoryItems, setInventoryItems] = useState([])
   const [stockLots, setStockLots] = useState([])
   const [sourceBoq, setSourceBoq] = useState(null)
@@ -252,6 +254,7 @@ export default function QuotationDetail() {
           .from('quotation_items')
           .select('*')
           .eq('quotation_id', id)
+          .order('sort_order', { ascending: true })
           .order('id', { ascending: true }),
       ])
 
@@ -1171,22 +1174,14 @@ export default function QuotationDetail() {
           </div>
         )}
 
-        <div className="overflow-x-auto">
-            <table className="table-auto w-full text-left text-sm text-slate-600 dark:text-slate-300">
-              <thead className="erp-thead">
-                <tr>
-                  <th className="px-4 py-3 text-center w-12">#</th>
-                  <th className="px-4 py-3 min-w-[200px]">ชื่อสินค้า / สเปกวิศวกรรม</th>
-                  <th className="px-4 py-3 text-right whitespace-nowrap">จำนวน</th>
-                  <th className="px-4 py-3 text-center whitespace-nowrap">หน่วย</th>
-                  <th className="px-4 py-3 text-right whitespace-nowrap">ราคาขาย/หน่วย</th>
-                  {showPerItemDiscountCol && <th className="px-4 py-3 text-right whitespace-nowrap">ส่วนลด (%)</th>}
-                  <th className="px-4 py-3 text-right whitespace-nowrap">ราคารวม ({quotation.currency || 'THB'})</th>
-                  <th className="px-4 py-3 text-right whitespace-nowrap no-print">เช็กสต็อกภายใน</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {items.map((it, idx) => {
+        {(() => {
+          const isProject = resolveQuotationType(quotation) === 'project'
+          const groups = isProject
+            ? groupLinesByCategory(items)
+            : [{ category: null, rows: items.map((item, idx) => ({ item, idx })) }]
+          const hasCategories = groups.some((g) => g.category)
+          const renderRow = ({ item: it, idx }, no) => {
+                  const hidden = isProject && Boolean(it.print_hidden)
                   const stock = stockRows[idx]
                   const projectQuery = quotation.project_id ? `&project_id=${quotation.project_id}` : ''
                   const issuedQty = Number(alreadyIssuedQtyByItemId.get(stock?.itemId) || 0)
@@ -1199,9 +1194,14 @@ export default function QuotationDetail() {
 
                   return (
                     <tr key={it.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
-                      <td className="px-4 py-3.5 text-center text-sm font-mono text-slate-400">{idx + 1}</td>
+                      <td className="px-4 py-3.5 text-center text-sm font-mono text-slate-400">{no}</td>
                       <td className="px-4 py-3.5">
-                        <div className="font-bold text-slate-900 dark:text-white">{it.item_name}</div>
+                        <div className={`font-bold text-slate-900 dark:text-white ${hidden ? 'opacity-50' : ''}`}>{it.item_name}</div>
+                        {hidden && (
+                          <span className="no-print mt-1 inline-flex items-center gap-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                            <EyeOff className="h-3 w-3" /> ลูกค้าไม่เห็นในใบพิมพ์
+                          </span>
+                        )}
                         {it.description && (
                           <div className="text-sm text-slate-600 dark:text-slate-300 mt-1 whitespace-pre-line leading-relaxed font-normal bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700">
                             {it.description}
@@ -1322,10 +1322,50 @@ export default function QuotationDetail() {
                       </td>
                     </tr>
                   )
-                })}
+          }
+          const renderTable = (rows) => (
+            <div className="overflow-x-auto">
+              <table className="table-auto w-full text-left text-sm text-slate-600 dark:text-slate-300">
+              <thead className="erp-thead">
+                <tr>
+                  <th className="px-4 py-3 text-center w-12">#</th>
+                  <th className="px-4 py-3 min-w-[200px]">ชื่อสินค้า / สเปกวิศวกรรม</th>
+                  <th className="px-4 py-3 text-right whitespace-nowrap">จำนวน</th>
+                  <th className="px-4 py-3 text-center whitespace-nowrap">หน่วย</th>
+                  <th className="px-4 py-3 text-right whitespace-nowrap">ราคาขาย/หน่วย</th>
+                  {showPerItemDiscountCol && <th className="px-4 py-3 text-right whitespace-nowrap">ส่วนลด (%)</th>}
+                  <th className="px-4 py-3 text-right whitespace-nowrap">ราคารวม ({quotation.currency || 'THB'})</th>
+                  <th className="px-4 py-3 text-right whitespace-nowrap no-print">เช็กสต็อกภายใน</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {rows.map((row, i) => renderRow(row, i + 1))}
               </tbody>
-            </table>
-        </div>
+              </table>
+            </div>
+          )
+          if (!hasCategories) return renderTable(groups.flatMap((g) => g.rows))
+          return (
+            <div className="space-y-3 p-4">
+              {groups.map(({ category, rows }, groupIdx) => {
+                const key = category ?? ''
+                return (
+                  <CategoryCard
+                    key={key}
+                    no={groupIdx + 1}
+                    name={category || 'รายการอื่นๆ'}
+                    count={rows.length}
+                    total={rows.reduce((sum, r) => sum + Number(r.item.total_amount || 0), 0)}
+                    open={!closedCards[key]}
+                    onToggle={() => setClosedCards((prev) => ({ ...prev, [key]: !prev[key] }))}
+                  >
+                    {renderTable(rows)}
+                  </CategoryCard>
+                )
+              })}
+            </div>
+          )
+        })()}
 
         {/* สรุปการเงินระดับบริหาร (Financial Summary Calculation Panel) */}
         <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-6">

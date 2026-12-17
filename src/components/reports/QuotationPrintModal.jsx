@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { baht } from '../../lib/projects'
 import {
+  buildCustomerPrintGroups,
   buildCustomerQuotationSummary,
   buildQuotationTaxUpdatePayload,
   getCustomerPrintItems,
@@ -59,6 +60,11 @@ export default function QuotationPrintModal({
   const [showLineTotal, setShowLineTotal] = useState(basePrintMode.showLineTotal)
   const [showDiscountCol, setShowDiscountCol] = useState(basePrintMode.showPerItemDiscount)
 
+  // หมวด BOQ: ค่าเริ่มต้นมาจากปุ่มตาที่บันทึกไว้ การเปลี่ยนในหน้านี้ไม่บันทึก
+  const [showCategories, setShowCategories] = useState(true)
+  const [showCategoryTotal, setShowCategoryTotal] = useState(true)
+  const [openCategories, setOpenCategories] = useState({})
+
   // คำนวณ quotation และ summary จำลองแบบเรียลไทม์ตามโหมดภาษีที่เลือก
   const effectiveQuotation = useMemo(() => {
     if (selectedTaxType === initialTaxType) return quotation
@@ -82,6 +88,22 @@ export default function QuotationPrintModal({
     })
   }, [items, effectiveQuotation, showUnitPrice, showLineTotal, priceDisplayMode, selectedTaxType, summary.vatRate])
 
+  const printGroups = useMemo(() => {
+    if (!isProjectType) return []
+    return buildCustomerPrintGroups(items, effectiveQuotation, {
+      includePricing: showUnitPrice || showLineTotal,
+      priceDisplayMode: selectedTaxType === 'vat_exempt' ? 'pre_vat' : priceDisplayMode,
+      vatRate: summary.vatRate,
+      open: openCategories,
+    })
+  }, [items, effectiveQuotation, isProjectType, showUnitPrice, showLineTotal, priceDisplayMode, selectedTaxType, summary.vatRate, openCategories])
+  const namedCategories = printGroups.filter((g) => g.category)
+  const hasCategories = namedCategories.length > 0
+  const grouped = hasCategories && showCategories
+
+  const setAllCategories = (value) =>
+    setOpenCategories(Object.fromEntries(namedCategories.map((g) => [g.category, value])))
+
   // สลับโหมดภาษี
   const handleTaxChange = (nextTaxType) => {
     setSelectedTaxType(nextTaxType)
@@ -104,7 +126,47 @@ export default function QuotationPrintModal({
     setShowUnitPrice(basePrintMode.showUnitPrice)
     setShowLineTotal(basePrintMode.showLineTotal)
     setShowDiscountCol(basePrintMode.showPerItemDiscount)
+    setShowCategories(true)
+    setShowCategoryTotal(true)
+    setOpenCategories({})
   }
+
+  const renderRow = (it, no) => (
+    <tr key={it.id || no} className="border-b border-neutral-200">
+      <td className="py-2.5 px-2 text-center text-neutral-500 font-mono">{no}</td>
+      <td className="py-2.5 px-3">
+        <div className="font-semibold text-neutral-900">{it.item_name}</div>
+        {it.description && (
+          <div className="text-[10px] text-neutral-600 mt-1 whitespace-pre-line leading-relaxed">
+            {it.description}
+          </div>
+        )}
+      </td>
+      {showQuantity && (
+        <td className="py-2.5 px-3 text-right font-semibold font-mono">
+          {Number(it.quantity || 0).toLocaleString('th-TH')}
+        </td>
+      )}
+      {showUnit && (
+        <td className="py-2.5 px-3 text-center text-neutral-600">{it.unit || '-'}</td>
+      )}
+      {showUnitPrice && (
+        <td className="py-2.5 px-3 text-right font-mono font-medium">
+          {baht(it.unit_price || 0)}
+        </td>
+      )}
+      {showDiscountCol && (
+        <td className="py-2.5 px-2 text-right font-mono text-neutral-600">
+          {Number(it.discount_percent || 0) > 0 ? `${it.discount_percent}%` : '-'}
+        </td>
+      )}
+      {showLineTotal && (
+        <td className="py-2.5 px-3 text-right font-mono font-bold text-neutral-900">
+          {baht(it.total_amount || 0)}
+        </td>
+      )}
+    </tr>
+  )
 
   const handlePrint = () => {
     printElement('printable-report', `ใบเสนอราคา-${quotation.quotation_no}`)
@@ -128,6 +190,42 @@ export default function QuotationPrintModal({
     (showUnitPrice ? 1 : 0) +
     (showDiscountCol ? 1 : 0) +
     (showLineTotal ? 1 : 0)
+
+  const tableHead = (
+    <thead>
+      <tr className="border-y-2 border-black bg-neutral-100 font-bold">
+        <th className="py-2 px-2 text-center w-12">ลำดับ</th>
+        <th className="py-2 px-3 text-left">รายการสินค้า / รายละเอียด</th>
+        {showQuantity && (
+          <th className="py-2 px-3 text-right w-20">จำนวน</th>
+        )}
+        {showUnit && (
+          <th className="py-2 px-3 text-center w-20">หน่วย</th>
+        )}
+        {showUnitPrice && (
+          <th className="py-2 px-3 text-right w-28">
+            {summary.taxType === 'vat_exempt'
+              ? 'ราคา/หน่วย'
+              : priceDisplayMode === 'post_vat'
+              ? 'ราคา/หน่วย (รวม VAT)'
+              : 'ราคา/หน่วย (ก่อน VAT)'}
+          </th>
+        )}
+        {showDiscountCol && (
+          <th className="py-2 px-2 text-right w-20">ส่วนลด %</th>
+        )}
+        {showLineTotal && (
+          <th className="py-2 px-3 text-right w-28">
+            {summary.taxType === 'vat_exempt'
+              ? `จำนวนเงิน (${currency})`
+              : priceDisplayMode === 'post_vat'
+              ? `จำนวนเงินรวม VAT (${currency})`
+              : `จำนวนเงินก่อน VAT (${currency})`}
+          </th>
+        )}
+      </tr>
+    </thead>
+  )
 
   return (
     <Modal onClose={onClose} size="lg" className="flex max-h-[96vh] flex-col bg-slate-100 overflow-hidden">
@@ -370,6 +468,39 @@ export default function QuotationPrintModal({
             </div>
           </div>
 
+          {hasCategories && (
+            <div className="mt-2.5 space-y-1.5 text-xs text-slate-700">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 font-bold">
+                  <input type="checkbox" checked={showCategories} onChange={(e) => setShowCategories(e.target.checked)} />
+                  แสดงหมวด
+                </label>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 font-bold">
+                  <input type="checkbox" checked={showCategoryTotal} disabled={!showCategories} onChange={(e) => setShowCategoryTotal(e.target.checked)} />
+                  ราคารวมหมวด
+                </label>
+              </div>
+              {showCategories && (
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <span className="font-bold">รายการย่อย:</span>
+                  <button type="button" onClick={() => setAllCategories(true)} className="font-medium text-sky-700 hover:underline cursor-pointer">เลือกทั้งหมด</button>
+                  <button type="button" onClick={() => setAllCategories(false)} className="font-medium text-sky-700 hover:underline cursor-pointer">ล้าง</button>
+                  {namedCategories.map((g) => (
+                    <label key={g.category} className="inline-flex cursor-pointer items-center gap-1.5">
+                      <input
+                        type="checkbox"
+                        checked={g.rows.length > 0}
+                        disabled={!g.printable}
+                        onChange={(e) => setOpenCategories((prev) => ({ ...prev, [g.category]: e.target.checked }))}
+                      />
+                      {g.category}
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="mt-2 flex items-center gap-1.5 text-[11px] text-slate-500">
             <Info className="h-3.5 w-3.5 text-sky-600 shrink-0" />
             <span>
@@ -443,78 +574,41 @@ export default function QuotationPrintModal({
             </div>
 
             {/* ตารางรายการสินค้า / ขอบเขตงาน (ปรับแต่งคอลัมน์และราคาก่อน/หลังภาษีตามที่ผู้ใช้เลือก) */}
-            <table className="w-full border-collapse text-xs">
-              <thead>
-                <tr className="border-y-2 border-black bg-neutral-100 font-bold">
-                  <th className="py-2 px-2 text-center w-12">ลำดับ</th>
-                  <th className="py-2 px-3 text-left">รายการสินค้า / รายละเอียด</th>
-                  {showQuantity && (
-                    <th className="py-2 px-3 text-right w-20">จำนวน</th>
-                  )}
-                  {showUnit && (
-                    <th className="py-2 px-3 text-center w-20">หน่วย</th>
-                  )}
-                  {showUnitPrice && (
-                    <th className="py-2 px-3 text-right w-28">
-                      {summary.taxType === 'vat_exempt'
-                        ? 'ราคา/หน่วย'
-                        : priceDisplayMode === 'post_vat'
-                        ? 'ราคา/หน่วย (รวม VAT)'
-                        : 'ราคา/หน่วย (ก่อน VAT)'}
-                    </th>
-                  )}
-                  {showDiscountCol && (
-                    <th className="py-2 px-2 text-right w-20">ส่วนลด %</th>
-                  )}
-                  {showLineTotal && (
-                    <th className="py-2 px-3 text-right w-28">
-                      {summary.taxType === 'vat_exempt'
-                        ? `จำนวนเงิน (${currency})`
-                        : priceDisplayMode === 'post_vat'
-                        ? `จำนวนเงินรวม VAT (${currency})`
-                        : `จำนวนเงินก่อน VAT (${currency})`}
-                    </th>
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {printableItems.length > 0 ? (
-                  printableItems.map((it, idx) => (
-                    <tr key={it.id || idx} className="border-b border-neutral-200">
-                      <td className="py-2.5 px-2 text-center text-neutral-500 font-mono">{idx + 1}</td>
-                      <td className="py-2.5 px-3">
-                        <div className="font-semibold text-neutral-900">{it.item_name}</div>
-                        {it.description && (
-                          <div className="text-[10px] text-neutral-600 mt-1 whitespace-pre-line leading-relaxed">
-                            {it.description}
+            {grouped ? (
+              // แบ่งกล่องตามหมวดแบบหน้า BOQ เลขลำดับเริ่มใหม่ทุกหมวด
+              <div className="space-y-3">
+                {printGroups.map((g, groupIdx) => (
+                  <div key={g.category ?? ''} className="border border-neutral-400">
+                    <div className="flex items-center gap-2 border-b border-neutral-300 bg-neutral-50 px-2 py-1.5 break-after-avoid">
+                      <span className="inline-flex h-5 w-5 items-center justify-center border border-black font-mono text-[10px] font-bold">{groupIdx + 1}</span>
+                      <span className="font-bold text-neutral-900">{g.category || 'รายการอื่นๆ'}</span>
+                      {g.rows.length > 0 && <span className="text-[10px] text-neutral-500">({g.rows.length} รายการ)</span>}
+                      {showCategoryTotal && (
+                        <span className="ml-auto">รวมเฉพาะหมวดนี้: <b className="font-mono">{baht(g.total)}</b></span>
+                      )}
+                    </div>
+                    {g.rows.length > 0 && (
+                      <>
+                        <table className="w-full border-collapse text-xs">
+                          {tableHead}
+                          <tbody>{g.rows.map((it, idx) => renderRow(it, idx + 1))}</tbody>
+                        </table>
+                        {showCategoryTotal && (
+                          <div className="bg-neutral-50 px-3 py-1.5 text-right font-bold">
+                            รวมเฉพาะหมวด ({g.category || 'รายการอื่นๆ'}): <span className="ml-2 font-mono">{baht(g.total)}</span>
                           </div>
                         )}
-                      </td>
-                      {showQuantity && (
-                        <td className="py-2.5 px-3 text-right font-semibold font-mono">
-                          {Number(it.quantity || 0).toLocaleString('th-TH')}
-                        </td>
-                      )}
-                      {showUnit && (
-                        <td className="py-2.5 px-3 text-center text-neutral-600">{it.unit || '-'}</td>
-                      )}
-                      {showUnitPrice && (
-                        <td className="py-2.5 px-3 text-right font-mono font-medium">
-                          {baht(it.unit_price || 0)}
-                        </td>
-                      )}
-                      {showDiscountCol && (
-                        <td className="py-2.5 px-2 text-right font-mono text-neutral-600">
-                          {Number(it.discount_percent || 0) > 0 ? `${it.discount_percent}%` : '-'}
-                        </td>
-                      )}
-                      {showLineTotal && (
-                        <td className="py-2.5 px-3 text-right font-mono font-bold text-neutral-900">
-                          {baht(it.total_amount || 0)}
-                        </td>
-                      )}
-                    </tr>
-                  ))
+                      </>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+            <table className="w-full border-collapse text-xs">
+              {tableHead}
+              <tbody>
+                {printableItems.length > 0 ? (
+                  printableItems.map((it, idx) => renderRow(it, idx + 1))
                 ) : (
                   <tr className="border-b border-neutral-200">
                     <td
@@ -527,6 +621,7 @@ export default function QuotationPrintModal({
                 )}
               </tbody>
             </table>
+            )}
 
             {/* ส่วนสรุปยอดรวมและเงื่อนไข (แสดงยอดรวมทั้งสิ้น พร้อมระบุชัดเจนว่ามี VAT หรือไม่มี) */}
             <div className="mt-4 grid grid-cols-1 sm:grid-cols-12 gap-4 border-t-2 border-black pt-4">
