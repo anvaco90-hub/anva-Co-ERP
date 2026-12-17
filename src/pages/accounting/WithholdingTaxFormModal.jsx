@@ -756,7 +756,7 @@ export default function WithholdingTaxFormModal({
                 </thead>
                 <tbody className="divide-y divide-slate-200 bg-white">
                   {items.map((row, idx) => (
-                    <tr key={row.id} className="hover:bg-slate-50/70">
+                    <tr key={row.id} className="erp-input-row hover:bg-slate-50/70">
                       <td className="py-2 px-3 text-center text-slate-600 font-semibold">{idx + 1}</td>
                       <td className="py-2 px-3">
                         <SearchableSelect

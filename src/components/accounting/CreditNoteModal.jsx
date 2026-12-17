@@ -708,7 +708,7 @@ export default function CreditNoteModal({
           {mode === 'vat' && (
             /* แก้ภาษี: ลดเฉพาะ VAT ที่เรียกเก็บเกิน */
             <div className="bg-slate-50 dark:bg-slate-800/40 p-4 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
                 <div>
                   <div className="text-xs text-slate-500 dark:text-slate-400">ภาษีที่เรียกเก็บไปแล้ว</div>
                   <div className="font-mono font-semibold text-sm tabular-nums">{formatBaht(selectedInvoice?.vat_amount || 0)}</div>

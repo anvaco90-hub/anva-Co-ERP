@@ -1,16 +1,17 @@
-import { useState } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Plus, Search, Trash2 } from 'lucide-react'
 import { FieldError, fieldErrorClass } from '../FieldError'
-import SearchableItemSelect from '../SearchableItemSelect'
+import SearchableSelect from '../SearchableSelect'
 import { emptyItem, lineTotal } from '../../lib/salesDocForm'
 import { baht } from '../../lib/projects'
+import { formatIntQty } from '../../lib/store'
 import { round2 } from '../../lib/tax'
 
 const cell = 'w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-1 focus:ring-emerald-600/20'
 const th = 'py-2.5 px-2 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap'
 
-/** Line items table of a BL / INV. errors use keys `items.<i>.<field>` (validateSalesDocForm). */
-export default function DocItemsEditor({ items = [], onChange, readOnly = false, errors = {}, catalogItems = [] }) {
+/** Line items table of a BL / INV. With catalogItems the name cell searches the store (free text still allowed). errors use keys `items.<i>.<field>` (validateSalesDocForm). */
+export default function DocItemsEditor({ items = [], onChange, readOnly = false, errors = {}, catalogItems = null, showDiscount = true }) {
   const update = (i, field, value) => onChange(items.map((it, j) => (j === i ? { ...it, [field]: value } : it)))
   const remove = (i) => {
     setOpenDetail((s) => new Set([...s].filter((j) => j !== i).map((j) => (j > i ? j - 1 : j))))
@@ -21,24 +22,28 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
   const [openDetail, setOpenDetail] = useState(() => new Set())
   const showDetail = (it, i) => Boolean(it.description) || openDetail.has(i)
 
-  const addFromCatalog = (invId) => {
-    const found = catalogItems.find((x) => x.id === invId)
-    if (!found) return
-    const nextRow = {
-      item_id: found.id,
-      item_code: found.item_code || '',
-      item_name: found.item_name || '',
-      description: '',
-      quantity: 1,
-      unit: found.unit || '',
-      unit_price: round2(found.avg_unit_cost || 0),
-      discount_percent: 0,
-    }
-    const hasOnlyBlankRow =
-      items.length === 1 &&
-      !String(items[0]?.item_name || '').trim() &&
-      !(Number(items[0]?.unit_price) > 0)
-    onChange(hasOnlyBlankRow ? [nextRow] : [...items, nextRow])
+  const catalogOptions = useMemo(
+    () => (catalogItems || []).map((c) => ({
+      value: c.id,
+      label: c.item_name,
+      badge: c.item_code,
+      subLabel: `คงเหลือ ${formatIntQty(c.qty_on_hand || 0)} ${c.unit || ''}`,
+    })),
+    [catalogItems]
+  )
+  const pickItem = (i, val, opt) => {
+    const found = opt?.isCustom ? null : catalogItems.find((c) => c.id === val)
+    const patch = found
+      ? {
+          item_id: found.id,
+          item_code: found.item_code || '',
+          item_name: found.item_name || '',
+          unit: found.unit || '',
+          unit_price: round2(found.avg_unit_cost || 0),
+        }
+      : { item_id: null, item_code: '', item_name: val }
+    // leaving a store item: its cost must not stay as the price of the typed row
+    onChange(items.map((it, j) => (j === i ? { ...it, ...(!found && it.item_id ? { unit_price: 0 } : {}), ...patch } : it)))
   }
 
   return (
@@ -52,7 +57,7 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
               <th className={`${th} w-24 text-right`}>จำนวน</th>
               <th className={`${th} w-20`}>หน่วย</th>
               <th className={`${th} w-32 text-right`}>ราคา/หน่วย</th>
-              <th className={`${th} w-24 text-right`}>ส่วนลด %</th>
+              {showDiscount && <th className={`${th} w-24 text-right`}>ลด %</th>}
               <th className={`${th} w-32 text-right`}>รวม (บาท)</th>
               {!readOnly && <th className="py-2.5 px-2 w-12" />}
             </tr>
@@ -60,11 +65,11 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
           <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
             {items.length === 0 && (
               <tr>
-                <td colSpan={readOnly ? 7 : 8} className="py-6 text-center text-slate-400">ยังไม่มีรายการ</td>
+                <td colSpan={(readOnly ? 7 : 8) - (showDiscount ? 0 : 1)} className="py-6 text-center text-slate-400">ยังไม่มีรายการ</td>
               </tr>
             )}
             {items.map((it, i) => (
-              <tr key={i} className="align-top">
+              <tr key={i} className={readOnly ? 'align-top' : 'erp-input-row'}>
                 <td className="py-2 px-2 text-center text-slate-500 tabular-nums">{i + 1}</td>
                 {readOnly ? (
                   <>
@@ -82,25 +87,39 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
                     <td className="py-2 px-2 text-right tabular-nums">{Number(it.quantity).toLocaleString('th-TH')}</td>
                     <td className="py-2 px-2">{it.unit || '-'}</td>
                     <td className="py-2 px-2 text-right tabular-nums">{baht(it.unit_price)}</td>
-                    <td className="py-2 px-2 text-right tabular-nums">{Number(it.discount_percent || 0)}</td>
+                    {showDiscount && <td className="py-2 px-2 text-right tabular-nums">{Number(it.discount_percent || 0)}</td>}
                   </>
                 ) : (
                   <>
                     <td className="py-2 px-2 space-y-1">
-                      <div className="flex items-center gap-1.5">
-                        {it.item_code && (
-                          <span className="font-mono text-xs font-semibold text-slate-600 dark:text-slate-300 shrink-0">
-                            {it.item_code}
-                          </span>
-                        )}
-                        <input
-                          aria-label={`ชื่อรายการที่ ${i + 1}`}
-                          value={it.item_name}
-                          onChange={(e) => update(i, 'item_name', e.target.value)}
-                          placeholder="ชื่อสินค้า / บริการ"
-                          className={fieldErrorClass(err(i, 'item_name'), cell)}
+                      {catalogItems ? (
+                        <SearchableSelect
+                          size="sm"
+                          icon={Search}
+                          allowCustom
+                          value={catalogItems.some((c) => c.id === it.item_id) ? it.item_id : it.item_name}
+                          onChange={(val, opt) => pickItem(i, val, opt)}
+                          options={catalogOptions}
+                          maxOptions={60}
+                          customLabel={(text) => `ใช้ "${text}" เป็นชื่อรายการ`}
+                          placeholder="ค้นหาสินค้าจากสโตร์ หรือพิมพ์ชื่อเอง..."
                         />
-                      </div>
+                      ) : (
+                        <div className="flex items-center gap-1.5">
+                          {it.item_code && (
+                            <span className="font-mono text-xs font-semibold text-slate-600 dark:text-slate-300 shrink-0">
+                              {it.item_code}
+                            </span>
+                          )}
+                          <input
+                            aria-label={`ชื่อรายการที่ ${i + 1}`}
+                            value={it.item_name}
+                            onChange={(e) => update(i, 'item_name', e.target.value)}
+                            placeholder="ชื่อสินค้า / บริการ"
+                            className={fieldErrorClass(err(i, 'item_name'), cell)}
+                          />
+                        </div>
+                      )}
                       <FieldError error={err(i, 'item_name')} />
                       {showDetail(it, i) ? (
                         <input
@@ -141,15 +160,17 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
                       />
                       <FieldError error={err(i, 'unit_price')} />
                     </td>
-                    <td className="py-2 px-2">
-                      <input
-                        type="number" min="0" max="100" step="any" inputMode="decimal"
-                        aria-label={`ส่วนลดรายการที่ ${i + 1}`}
-                        value={it.discount_percent}
-                        onChange={(e) => update(i, 'discount_percent', e.target.value)}
-                        className={`${cell} text-right tabular-nums`}
-                      />
-                    </td>
+                    {showDiscount && (
+                      <td className="py-2 px-2">
+                        <input
+                          type="number" min="0" max="100" step="any" inputMode="decimal"
+                          aria-label={`ส่วนลดรายการที่ ${i + 1}`}
+                          value={it.discount_percent}
+                          onChange={(e) => update(i, 'discount_percent', e.target.value)}
+                          className={`${cell} text-right tabular-nums`}
+                        />
+                      </td>
+                    )}
                   </>
                 )}
                 <td className="py-2 px-2 text-right font-bold tabular-nums text-slate-900 dark:text-slate-100">
@@ -181,16 +202,6 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
           >
             <Plus className="h-3.5 w-3.5" /> เพิ่มรายการ
           </button>
-          {catalogItems.length > 0 && (
-            <div className="flex-1 min-w-[240px]">
-              <SearchableItemSelect
-                items={catalogItems}
-                value=""
-                onChange={addFromCatalog}
-                placeholder="หรือเลือกสินค้าจากคลัง/สโตร์ เพื่อเพิ่มลงรายการ..."
-              />
-            </div>
-          )}
         </div>
       )}
     </div>

@@ -197,7 +197,7 @@ export default function BOQPrintModal({ boq, items, onClose }) {
                 </tr>
               </thead>
               <tbody>
-                {groups.map(({ category, shown, hiddenCount, hiddenTotal }) => (
+                {groups.map(({ category, shown }) => (
                   <Fragment key={category}>
                     {show.categories && (
                       <tr className="bg-neutral-50 font-bold border-b border-neutral-300 break-after-avoid">
@@ -227,15 +227,6 @@ export default function BOQPrintModal({ boq, items, onClose }) {
                         )}
                       </tr>
                     ))}
-                    {hiddenCount > 0 && (
-                      <tr className="border-b border-neutral-200 text-neutral-600">
-                        <td />
-                        <td colSpan={columnCount - (show.prices ? 2 : 1)} className="py-2 px-3">
-                          {show.categories ? '' : `${category} `}และอีก {hiddenCount} รายการ
-                        </td>
-                        {show.prices && <td className="py-2 px-3 text-right font-mono">{baht(hiddenTotal)}</td>}
-                      </tr>
-                    )}
                   </Fragment>
                 ))}
               </tbody>

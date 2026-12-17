@@ -47,74 +47,55 @@ export default function SearchableItemSelect({
       )
     : availableItems
 
+  const changeButton = (title) => (
+    <button
+      type="button"
+      onClick={() => {
+        onChange('')
+        setQuery('')
+        setIsOpen(true)
+      }}
+      className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-sm font-semibold text-slate-500 transition hover:text-rose-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:text-rose-400"
+      title={title}
+    >
+      <X className="h-3.5 w-3.5" />
+      <span>เปลี่ยน</span>
+    </button>
+  )
+
   return (
     <div ref={containerRef} className="relative w-full">
       {selectedItem ? (
-        // กล่องแสดงวัสดุที่เลือก
-        <div className="flex items-center justify-between rounded-xl border-2 border-emerald-500/80 dark:border-emerald-500/70 bg-emerald-50/90 dark:bg-slate-900/90 p-2.5 transition shadow-xs">
-          <div className="flex items-center gap-2.5 min-w-0 pr-2">
-            <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-mono text-sm font-black text-white bg-emerald-800 dark:bg-slate-950 dark:text-emerald-300 px-2 py-0.5 rounded-md border border-emerald-600 dark:border-emerald-500/60 shadow-xs tracking-wide">
-                  {selectedItem.item_code}
-                </span>
-                <span className="text-sm sm:text-sm font-bold text-slate-900 dark:text-white truncate">
-                  {selectedItem.item_name}
-                </span>
-              </div>
-              <div className="text-xs text-slate-700 dark:text-slate-300 font-mono mt-1">
-                {selectedItem.qty_on_hand != null ? (
-                  <>คงเหลือในสโตร์: <b className="text-emerald-800 dark:text-emerald-400 font-bold">{formatIntQty(selectedItem.qty_on_hand)}</b> {selectedItem.unit || ''}</>
-                ) : (
-                  <>หน่วย: {selectedItem.unit || '-'}</>
-                )}
-              </div>
+        // กล่องแสดงวัสดุที่เลือก: บรรทัดเดียว สูงเท่าช่องกรอกอื่น ยอดคงเหลืออยู่ใต้กล่อง
+        <>
+          <div className="flex h-[38px] items-center justify-between gap-2 rounded-xl border border-emerald-500/80 dark:border-emerald-500/70 bg-emerald-50/90 dark:bg-slate-900/90 pl-2.5 pr-1 transition shadow-2xs">
+            <div className="flex min-w-0 items-center gap-2" title={`${selectedItem.item_code || ''} ${selectedItem.item_name || ''}`}>
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <span className="shrink-0 font-mono text-xs font-semibold text-emerald-800 dark:text-emerald-300">{selectedItem.item_code}</span>
+              <span className="truncate text-sm font-bold text-slate-900 dark:text-white">{selectedItem.item_name}</span>
             </div>
+            {changeButton('เปลี่ยนรายการวัสดุ')}
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              onChange('')
-              setQuery('')
-              setIsOpen(true)
-            }}
-            className="rounded-lg bg-white dark:bg-slate-800 p-1 text-slate-500 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 border border-emerald-200 dark:border-emerald-800 transition shrink-0 cursor-pointer text-sm font-semibold px-2 py-1 flex items-center gap-1 shadow-2xs"
-            title="เปลี่ยนรายการวัสดุ"
-          >
-            <X className="h-3.5 w-3.5" />
-            <span>เปลี่ยน</span>
-          </button>
-        </div>
+          <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+            {selectedItem.qty_on_hand != null ? (
+              <>คงเหลือในสโตร์: <b className="text-emerald-800 dark:text-emerald-400">{formatIntQty(selectedItem.qty_on_hand)}</b> {selectedItem.unit || ''}</>
+            ) : (
+              <>หน่วย: {selectedItem.unit || '-'}</>
+            )}
+          </div>
+        </>
       ) : customName ? (
         // กล่องแสดงรายการที่พิมพ์เอง (ยังไม่มีในสโตร์)
-        <div className="flex items-center justify-between rounded-xl border-2 border-amber-400/80 dark:border-amber-500/70 bg-amber-50/90 dark:bg-slate-900/90 p-2.5 transition shadow-xs">
-          <div className="flex items-center gap-2.5 min-w-0 pr-2">
-            <Plus className="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-mono text-xs font-semibold text-amber-800 dark:text-amber-300">
-                  รายการใหม่
-                </span>
-                <span className="text-sm sm:text-sm font-bold text-slate-900 dark:text-white truncate">{customName}</span>
-              </div>
-              <div className="text-xs text-slate-600 dark:text-slate-400 mt-1">ยังไม่มีในสโตร์ — ใช้ชื่อนี้เป็นรายการใหม่</div>
+        <>
+          <div className="flex h-[38px] items-center justify-between gap-2 rounded-xl border border-amber-400/80 dark:border-amber-500/70 bg-amber-50/90 dark:bg-slate-900/90 pl-2.5 pr-1 transition shadow-2xs">
+            <div className="flex min-w-0 items-center gap-2" title={customName}>
+              <Plus className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <span className="truncate text-sm font-bold text-slate-900 dark:text-white">{customName}</span>
             </div>
+            {changeButton('เปลี่ยนรายการ')}
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              onChange('')
-              setQuery('')
-              setIsOpen(true)
-            }}
-            className="rounded-lg bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 border border-amber-200 dark:border-amber-800 transition shrink-0 cursor-pointer text-sm font-semibold px-2 py-1 flex items-center gap-1 shadow-2xs"
-            title="เปลี่ยนรายการ"
-          >
-            <X className="h-3.5 w-3.5" />
-            <span>เปลี่ยน</span>
-          </button>
-        </div>
+          <div className="mt-1 text-xs text-slate-600 dark:text-slate-400">รายการใหม่ ยังไม่มีในสโตร์</div>
+        </>
       ) : (
         // กล่องค้นหาวัสดุ
         <div className="relative">
@@ -140,7 +121,7 @@ export default function SearchableItemSelect({
               setQuery(e.target.value)
               setIsOpen(true)
             }}
-            className={`w-full rounded-xl border pl-9 pr-8 py-2.5 text-sm sm:text-sm font-semibold text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none transition shadow-2xs ${
+            className={`w-full rounded-xl border pl-9 pr-8 py-2 text-sm sm:text-sm font-semibold text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none transition shadow-2xs ${
               error
                 ? 'border-rose-400 bg-rose-50/30 dark:bg-rose-950/20 focus:border-rose-600'
                 : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:border-slate-900 dark:focus:border-amber-400'

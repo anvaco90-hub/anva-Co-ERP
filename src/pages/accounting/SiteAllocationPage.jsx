@@ -196,7 +196,7 @@ function LogTab({ staff, projects, logs, month, setMonth, canWrite, reload }) {
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {rows.length === 0 && <tr><td colSpan={5} className="erp-empty">ยังไม่มีการลงหน้างานเดือนนี้</td></tr>}
             {rows.map((r, i) => (
-              <tr key={i} className={rowCls}>
+              <tr key={i} className={`erp-input-row ${rowCls}`}>
                 <td className="px-3 py-2.5">
                   <select className={inputCls} value={r.staff_id} onChange={(e) => setRow(i, { staff_id: e.target.value })}>
                     <option value="">-- เลือก --</option>

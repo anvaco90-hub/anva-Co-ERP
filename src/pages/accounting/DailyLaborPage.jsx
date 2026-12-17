@@ -381,7 +381,7 @@ function LaborSheetModal({ draft, projects, canWrite, onClose, onSaved }) {
               {sheet.lines.map((l, i) => {
                 const range = workDays(l.start_date, l.end_date)
                 return (
-                  <tr key={i}>
+                  <tr key={i} className="erp-input-row">
                     <td className="px-3 py-2.5 text-center text-slate-500">{i + 1}</td>
                     <td className="px-3 py-2.5"><input className={inputCls} value={l.worker_name} onChange={(e) => setLine(i, { worker_name: e.target.value })} /></td>
                     <td className="px-3 py-2.5">
@@ -404,7 +404,7 @@ function LaborSheetModal({ draft, projects, canWrite, onClose, onSaved }) {
                     <td className="px-3 py-2.5"><CurrencyInput className="!h-10 !py-2 !text-sm" value={l.daily_rate} showScaleHelper={false} onChange={(v) => setLine(i, { daily_rate: v })} /></td>
                     <td className="px-3 py-2.5 text-right tabular-nums font-semibold">
                       {baht(lineAmount(l))}
-                      <div className="text-sm font-normal text-slate-400">{lineDays(l)} วัน</div>
+                      <span className="block text-sm font-normal text-slate-400">{lineDays(l)} วัน</span>
                     </td>
                     <td className="px-3 py-2.5 text-center">
                       <input type="checkbox" checked={Boolean(l.pay_via_lead)} onChange={(e) => setLine(i, { pay_via_lead: e.target.checked })} />

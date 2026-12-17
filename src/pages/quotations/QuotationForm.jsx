@@ -13,6 +13,8 @@ import {
   inferQuotationTaxType,
   round2,
 } from '../../lib/tax'
+import { PROFIT_PRESETS, RADIO, RADIO_LABEL, clampDiscount } from '../../lib/formChoices'
+import CommercialDiscountCard from '../../components/sales/CommercialDiscountCard'
 import { fetchUnifiedCustomers, ensureLegacyCustomerId, ensureCustomerByName } from '../../lib/contactsSync'
 import {
   buildQuotationItemsFromBoq,
@@ -58,13 +60,7 @@ import {
 } from 'lucide-react'
 import { localToday } from '../../lib/dates'
 
-const PROFIT_PRESETS = ['0', '10', '15', '20', '25', '30']
-
-const RADIO = 'h-4 w-4 cursor-pointer accent-emerald-600'
-const RADIO_LABEL = 'inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap'
 const CELL_INPUT = '!rounded-lg !px-2 !py-1.5 text-right tabular-nums'
-
-const clampDiscount = (raw, max) => (raw === '' ? '' : Number(raw) > max ? String(max) : Number(raw) >= 0 ? raw : '0')
 
 /** ช่องหนึ่งของแถวรายการ: จอเล็กไม่มีหัวตาราง จึงแสดงชื่อช่องกำกับ */
 function Cell({ label, className = '', children }) {
@@ -1406,67 +1402,36 @@ export default function QuotationForm() {
               </div>
               <FieldError error={errors.markupPercent} />
 
-              <div role="radiogroup" aria-label="ส่วนลด" className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-slate-200 pt-2 dark:border-slate-700">
-                <span className="w-24 shrink-0 font-semibold">ส่วนลด (%)</span>
-                {[
-                  ['none', 'ไม่มี'],
-                  ['whole_bill', 'ทั้งใบ'],
-                  ['per_item', 'แยกรายการ'],
-                ].map(([mode, label]) => (
-                  <label key={mode} className={RADIO_LABEL}>
-                    <input
-                      type="radio"
-                      name="discount-mode"
-                      className={RADIO}
-                      checked={discountMode === mode}
-                      onChange={() => {
-                        setDiscountMode(mode)
-                        if (mode !== 'whole_bill') {
-                          setHeaderDiscountValue('0')
-                          setHeaderDiscountType('percent')
-                        }
-                      }}
-                    />
-                    {label}
-                  </label>
-                ))}
-                {discountMode === 'whole_bill' && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <input
-                      type="number"
-                      min="0"
-                      max={headerDiscountType === 'percent' ? '100' : undefined}
-                      step="0.5"
-                      aria-label={headerDiscountType === 'percent' ? 'ส่วนลดทั้งใบ (%)' : `ส่วนลดทั้งใบ (${unitLabel})`}
-                      className={`input ${CELL_INPUT} !w-24`}
-                      value={headerDiscountValue}
-                      onChange={(e) => setHeaderDiscountValue(clampDiscount(e.target.value, headerDiscountType === 'percent' ? 100 : Infinity))}
-                    />
-                    {headerDiscountType === 'percent' ? '%' : unitLabel}
-                    {headerDiscountType === 'amount' && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setHeaderDiscountValue(String(subtotal > 0 ? round2((totalDiscount / subtotal) * 100) : 0))
-                          setHeaderDiscountType('percent')
-                        }}
-                        className="text-xs font-semibold text-emerald-700 underline dark:text-emerald-400 cursor-pointer"
-                        title="เอกสารเดิมลดเป็นจำนวนเงิน เปลี่ยนแล้วยอดอาจต่างเล็กน้อยจากการปัดเศษ"
-                      >
-                        เปลี่ยนเป็น %
-                      </button>
-                    )}
-                  </span>
+              <CommercialDiscountCard
+                className="border-t border-slate-200 pt-2 dark:border-slate-700"
+                discountMode={discountMode}
+                discountType={headerDiscountType}
+                discountValue={headerDiscountValue}
+                discountAmount={totalDiscount}
+                unitLabel={unitLabel}
+                onModeChange={(mode) => {
+                  setDiscountMode(mode)
+                  if (mode !== 'whole_bill') {
+                    setHeaderDiscountValue('0')
+                    setHeaderDiscountType('percent')
+                  }
+                }}
+                onValueChange={setHeaderDiscountValue}
+              >
+                {headerDiscountType === 'amount' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHeaderDiscountValue(String(subtotal > 0 ? round2((totalDiscount / subtotal) * 100) : 0))
+                      setHeaderDiscountType('percent')
+                    }}
+                    className="text-xs font-semibold text-emerald-700 underline dark:text-emerald-400 cursor-pointer"
+                    title="เอกสารเดิมลดเป็นจำนวนเงิน เปลี่ยนแล้วยอดอาจต่างเล็กน้อยจากการปัดเศษ"
+                  >
+                    เปลี่ยนเป็น %
+                  </button>
                 )}
-                {discountMode === 'per_item' && (
-                  <span className="text-xs text-slate-500 dark:text-slate-400">กรอกที่ช่อง “ลด %” ในตาราง</span>
-                )}
-                {totalDiscount > 0 && (
-                  <span className="ml-auto font-semibold tabular-nums text-rose-600 dark:text-rose-400">
-                    -{baht(totalDiscount)} {unitLabel}
-                  </span>
-                )}
-              </div>
+              </CommercialDiscountCard>
             </div>
           )}
 
@@ -1612,7 +1577,7 @@ export default function QuotationForm() {
 
                     {isProductMode && (
                       <Cell label="กำไร/หน่วย">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-start gap-2">
                           <input
                             type="number"
                             min="0"

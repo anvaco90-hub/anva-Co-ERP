@@ -230,6 +230,33 @@ table td div, table td span {
   max-width: 100%;
 }
 
+/* แถวตารางที่มีช่องกรอก (ใส่ erp-input-row ที่ <tr>): ขอบบนทุกช่องตรงกัน ข้อความใต้ช่องยาวแค่ไหนก็ไม่ดันช่องอื่น */
+.erp-input-row > td {
+  vertical-align: top;
+}
+/* เซลล์ที่มีแต่ข้อความหรือปุ่ม: เสาล่องหนสูงเท่าช่องกรอก ให้บรรทัดแรกอยู่กลางช่อง */
+.erp-input-row > td:not(:has(input:not([type="checkbox"]), select, textarea, > div))::before {
+  content: '';
+  display: inline-block;
+  height: 2.25rem;
+  vertical-align: middle;
+}
+.erp-input-row > td > button, .erp-input-row > td > input[type="checkbox"] {
+  vertical-align: middle;
+}
+
+/* ช่องวันที่และ dropdown สูงเท่าช่องข้อความ (เบราว์เซอร์ทำให้สูงกว่า 2-4px) */
+input[type="date"]::-webkit-datetime-edit, input[type="date"]::-webkit-datetime-edit-fields-wrapper {
+  padding-block: 0;
+}
+/* :where = น้ำหนักศูนย์ คลาส h-* ที่หน้าไหนกำหนดเองจึงชนะเสมอ */
+:where(select.py-2, select.input):where(:not([multiple])) {
+  height: 2.375rem;
+}
+:where(select.py-1\.5, select.\!py-1\.5):where(:not([multiple])) {
+  height: 2.125rem;
+}
+
 /* ============================================================== */
 /* 3. DARK MODE HARMONIZATION (ปรับสีฟอนต์และพื้นหลังให้ชัดเจน)     */
 /* ============================================================== */

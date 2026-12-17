@@ -660,7 +660,7 @@ export default function ExpenseFormModal({
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {items.map((it, idx) => (
-                    <tr key={it.id} className="hover:bg-slate-50/60">
+                    <tr key={it.id} className="erp-input-row hover:bg-slate-50/60">
                       <td className="py-2 px-3 text-center text-slate-400 font-mono">{idx + 1}</td>
                       <td className="py-2 px-2">
                         <input

@@ -1080,7 +1080,7 @@ export default function ProjectDetail() {
                   {items.map((item) => {
                     const isRowEditing = editingId === item.id;
                     return (
-                      <tr key={item.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
+                      <tr key={item.id} className={`hover:bg-slate-50 dark:hover:bg-slate-800/60 transition ${isRowEditing ? "erp-input-row" : ""}`}>
                         <td className="py-2.5 px-3 font-semibold text-slate-700 dark:text-slate-300 max-w-[160px]" title={item.category}>
                           {isRowEditing ? (
                             <select

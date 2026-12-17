@@ -889,7 +889,7 @@ export default function PaymentPreparationFormModal({
                     const price = Math.max(0, Number(row.unit_price) || 0)
                     const lineTotal = Math.round(qty * price * 100) / 100
                     return (
-                      <tr key={row.id} className="hover:bg-slate-50/70">
+                      <tr key={row.id} className="erp-input-row hover:bg-slate-50/70">
                         <td className="py-2 px-3 text-center text-slate-600 font-semibold">{idx + 1}</td>
                         <td className="py-2 px-3">
                           <input
@@ -902,7 +902,6 @@ export default function PaymentPreparationFormModal({
                         </td>
                         <td className="py-2 px-3">
                           <SearchableSelect
-                            size="sm"
                             value={row.account_code}
                             onChange={(val) => handleRowChange(row.id, 'account_code', val)}
                             options={accountOptions.map((acc) => ({

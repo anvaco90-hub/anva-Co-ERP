@@ -3,11 +3,11 @@ import { confirmDialog, confirmDanger } from '../../lib/confirmDialog'
 import { useEffect, useState, useRef, useMemo } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import {
-  FileText, Send, CheckCircle2, ShoppingCart, Truck, FileCheck, Printer,
-  Edit3, Trash2, ExternalLink, X, Building2, User, FolderGit2,
-  Calendar, AlertCircle, AlertTriangle, Eye, Plus, Check,
-  ArrowLeft, ArrowUpFromLine, Clock, Package, PackageCheck, Paperclip, ReceiptText,
-  Warehouse, FileSpreadsheet, MapPin, MoreVertical, Copy
+  Send, CheckCircle2, ShoppingCart, Truck, FileCheck, Printer,
+  Edit3, Trash2, X, Building2, 
+  AlertCircle, AlertTriangle, Eye, Plus, Check,
+  ArrowLeft, ArrowUpFromLine, Clock, PackageCheck, Paperclip, 
+  MoreVertical, Copy
 } from 'lucide-react'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { canBillQuotation } from '../../lib/salesDocuments'
@@ -57,6 +57,17 @@ const STATUS_MAP = {
   approved: { label: 'ลูกค้าอนุมัติ (Approved)', color: 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' },
   rejected: { label: 'ปฏิเสธ (Rejected)', color: 'bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800' },
   expired: { label: 'หมดอายุ (Expired)', color: 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800' },
+}
+
+const CARD = 'rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm'
+
+function Info({ label, className = '', children }) {
+  return (
+    <div className={`min-w-0 ${className}`}>
+      <div className="text-xs text-slate-500 dark:text-slate-400">{label}</div>
+      <div className="mt-0.5 font-semibold text-slate-800 dark:text-slate-200">{children}</div>
+    </div>
+  )
 }
 
 export default function QuotationDetail() {
@@ -587,9 +598,7 @@ export default function QuotationDetail() {
   )
 
   const chainActions = {
-    sent: (
-      <>
-        {quotation.status === 'draft' && (
+    sent: quotation.status === 'draft' && (
           <button
             type="button"
             disabled={updatingStatus}
@@ -599,16 +608,6 @@ export default function QuotationDetail() {
             <Send className="h-3 w-3" />
             <span>ส่งลูกค้า</span>
           </button>
-        )}
-        <button
-          type="button"
-          onClick={() => setShowPrintModal(true)}
-          className="text-sky-700 dark:text-sky-400 hover:underline text-xs font-semibold flex items-center gap-1 cursor-pointer"
-        >
-          <Printer className="h-3 w-3" />
-          <span>พิมพ์ PDF</span>
-        </button>
-      </>
     ),
     approved: quotation.customer_po_no ? (
       <button
@@ -626,7 +625,7 @@ export default function QuotationDetail() {
         className="text-amber-800 dark:text-amber-300 hover:underline text-xs font-semibold flex items-center gap-1 cursor-pointer"
       >
         <Plus className="h-3 w-3" />
-        <span>+ บันทึกการเซ็นอนุมัติ</span>
+        <span>บันทึกการเซ็นอนุมัติ</span>
       </button>
     ),
     pr: canRequest && !allItemsFullyIssued && prCoverage.uncoveredCount > 0 && (
@@ -697,7 +696,7 @@ export default function QuotationDetail() {
           </span>
         ) : (
           stockSummary.issuableCount > 0 && userCanIssueStock && (
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5 whitespace-nowrap">
               <button
                 type="button"
                 onClick={handleDirectStockIssue}
@@ -732,57 +731,38 @@ export default function QuotationDetail() {
       </Link>
     ) : (
       <span className="text-xs text-slate-500">
-        {canBillQuotation(quotation) ? 'ออกใบวางบิลตามงวดในตาราง "งวดการวางบิล" ด้านล่าง' : 'ออกใบเสนอราคาก่อน (ยังเป็นฉบับร่าง/ยกเลิก)'}
+        {canBillQuotation(quotation) ? 'วางบิลจากตารางงวดด้านล่าง' : 'ส่งใบเสนอราคาก่อน'}
       </span>
     ),
   }
 
   return (
-    <div className="w-full space-y-6 pb-16">
+    <div className="w-full space-y-3 pb-12">
       {/* 1. Header Card (Modern ERP Clean Design) */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 text-slate-900 dark:text-slate-100 shadow-xs space-y-4">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-slate-900 dark:text-slate-100 shadow-xs space-y-3">
         {/* ชั้นที่ 1: ส่วนหัวเรื่อง + ป้ายกำกับ (ซ้าย) และ แถบเครื่องมือคำสั่ง Action Toolbar (ขวา) */}
-        <div className="flex flex-col xl:flex-row xl:items-start xl:justify-between gap-4">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           {/* ข้อมูลหัวเรื่อง รหัส และป้ายสถานะ */}
-          <div className="flex items-start gap-3.5 min-w-0">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 shrink-0 mt-0.5">
-              <ReceiptText className="h-5 w-5" />
-            </div>
-            <div className="min-w-0 space-y-1.5">
-              {/* แถบป้ายกำกับด้านบน (Badge Row) */}
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                  ใบเสนอราคา
-                </span>
-                <span className={`inline-flex items-center px-2.5 py-0.5 text-sm font-medium rounded-full border whitespace-nowrap ${typeMeta.badgeCls}`}>
-                  {typeMeta.label}
-                </span>
-                <span className={`inline-flex items-center px-2.5 py-0.5 text-sm font-medium rounded-full border shadow-2xs whitespace-nowrap ${statusInfo.color}`}>
-                  {statusInfo.label}
-                </span>
-                {quotation.customer_po_no && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-sm font-medium rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap">
-                    <FileCheck className="h-3 w-3" />
-                    <span>{approval.shortLabel}</span>
-                  </span>
-                )}
-              </div>
-
-              {/* รหัสเอกสารใบเสนอราคา */}
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
-                {quotation.quotation_no}
-              </h1>
-
-              <p className="text-sm text-slate-500 dark:text-slate-400 truncate">
-                {isProductMode
-                  ? 'เอกสารเสนอราคาขายสินค้าและอุปกรณ์จากคลังสโตร์ (Product Sales)'
-                  : 'เอกสารเสนอราคาโครงการวิศวกรรมและติดตั้งระบบโซลาร์เซลล์ (BOQ Project)'}
-              </p>
-            </div>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
+              {quotation.quotation_no}
+            </h1>
+            <span className={`inline-flex items-center px-2.5 py-0.5 text-xs font-semibold rounded-full border whitespace-nowrap ${typeMeta.badgeCls}`}>
+              {typeMeta.label}
+            </span>
+            <span className={`inline-flex items-center px-2.5 py-0.5 text-xs font-semibold rounded-full border whitespace-nowrap ${statusInfo.color}`}>
+              {statusInfo.label}
+            </span>
+            {quotation.customer_po_no && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-semibold rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap">
+                <FileCheck className="h-3 w-3" />
+                <span>{approval.shortLabel}</span>
+              </span>
+            )}
           </div>
 
           {/* แถบปุ่มจัดการเอกสาร */}
-          <div className="flex items-center gap-2 flex-wrap xl:justify-end shrink-0">
+          <div className="flex items-center gap-2 flex-wrap lg:justify-end shrink-0">
             {/* ปุ่มพิมพ์ PDF */}
             <button
               type="button"
@@ -819,14 +799,6 @@ export default function QuotationDetail() {
               <option value="rejected">ปฏิเสธ (Rejected)</option>
               <option value="expired">หมดอายุ (Expired)</option>
             </select>
-
-            <button
-              type="button"
-              onClick={() => setShowCancelDialog(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 h-9 px-3 text-sm font-medium shadow-2xs transition cursor-pointer"
-            >
-              <span>ยกเลิกใบเสนอราคา</span>
-            </button>
 
             {/* ปุ่มแก้ไข */}
             <Link
@@ -869,6 +841,17 @@ export default function QuotationDetail() {
                     type="button"
                     onClick={() => {
                       setShowMoreMenu(false)
+                      setShowCancelDialog(true)
+                    }}
+                    className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15 transition cursor-pointer font-semibold"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    <span>ยกเลิกใบเสนอราคา</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMoreMenu(false)
                       handleDelete()
                     }}
                     disabled={deleting}
@@ -883,103 +866,10 @@ export default function QuotationDetail() {
           </div>
         </div>
 
-        {/* ชั้นที่ 2: แถบข้อมูลสรุปอ้างอิงเต็มความกว้าง */}
-        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-slate-600 dark:text-slate-400">
-          <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-            <Calendar className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-            <span>วันที่ออก: <strong className="text-slate-900 dark:text-white tabular-nums">{quotation.issue_date ? new Date(quotation.issue_date).toLocaleDateString('th-TH') : '-'}</strong></span>
-          </span>
-
-          <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-            <Clock className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-            <span>ยืนราคา: <strong className="text-slate-900 dark:text-white tabular-nums">{quotation.validity_days || '30'} วัน</strong> (ถึง {quotation.expiry_date || '-'})</span>
-          </span>
-
-          <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-            <Building2 className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-            <span>ลูกค้า: <strong className="text-slate-900 dark:text-white">{quotation.customer_name}</strong></span>
-          </span>
-
-          {quotation.projects && (
-            <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-              <FolderGit2 className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-              <span>โครงการ: <strong className="text-slate-900 dark:text-white">[{quotation.projects.project_code}] {quotation.projects.project_name}</strong></span>
-            </span>
-          )}
-
-          {sourceBoq && (
-            <Link
-              to={`/boq/${sourceBoq.id}`}
-              className="flex items-center gap-1.5 shrink-0 whitespace-nowrap rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 px-2.5 py-0.5 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition"
-            >
-              <FileSpreadsheet className="h-3 w-3 shrink-0" />
-              <span>BOQ ต้นทาง: <strong className="tabular-nums">{sourceBoq.boq_no}</strong></span>
-              <ExternalLink className="h-3 w-3 shrink-0" />
-            </Link>
-          )}
-
-          {(quotation.issued_by_name || quotation.sales_person) && (
-            <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-              <User className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-              <span>ผู้ออกใบ: <strong className="text-slate-900 dark:text-white">{quotation.issued_by_name || quotation.sales_person}</strong></span>
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* แจ้งเตือนภายในเมื่อราคาหลังหักส่วนลดต่ำกว่าต้นทุนรวม */}
-      {isBelowCost && (
-        <div className="no-print rounded-2xl border-2 border-amber-400 dark:border-amber-600 bg-amber-50 dark:bg-amber-950/40 px-5 py-3.5 text-sm text-amber-950 dark:text-amber-200 flex flex-wrap items-center justify-between gap-3 shadow-xs">
-          <div className="flex items-center gap-2.5">
-            <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0" />
-            <div>
-              <span className="font-black text-rose-700 dark:text-rose-300">
-                คำเตือน: ราคาหลังหักส่วนลด ({baht(effectiveAfterDiscount)} บ.) ต่ำกว่าต้นทุนรวม ({baht(computedTotalCost)} บ.) ขาดทุน -{baht(belowCostAmount)} บ.
-              </span>
-              <div className="text-xs text-amber-900 dark:text-amber-300 mt-0.5">
-                ออกเอกสารได้โดยไม่ต้องขออนุมัติ · บันทึกผู้ออกใบ: <b>{quotation.issued_by_name || quotation.sales_person || '-'}</b>
-              </div>
-            </div>
-          </div>
-          <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-amber-200/70 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200">
-            Internal Margin Alert (No Print)
-          </span>
-        </div>
-      )}
-
-      {/* 2. ผังลำดับขั้นตอนการทำงาน (ใช้ร่วมกับหน้า PR / PO) */}
-      <DocumentChain
-        steps={chainSteps}
-        statusText={statusInfo.label}
-        actions={chainActions}
-        linkSuffix={fromQtQuery}
-        linkState={fromQtState}
-      />
-
-      <QuotationInstallmentsPanel
-        quotation={quotation}
-        // /sales/billing/new is guarded to these roles (src/lib/roles.js): hide a link others cannot open
-        canBill={canBillQuotation(quotation) && can(profile?.role, 'sales_docs')}
-      />
-
-      {/* 4. ข้อมูลหลัก 2 คอลัมน์ (Master Details Grid) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* คอลัมน์ที่ 1: ข้อมูลลูกค้าและสถานที่ส่งมอบ */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Building2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-              <span>ข้อมูลลูกค้าและสถานที่ส่งมอบ (Customer &amp; Delivery Info)</span>
-            </h2>
-            <span className="text-sm text-slate-400 font-mono">Client Profile</span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-            <div className="sm:col-span-2">
-              <div className="text-slate-400">ชื่อลูกค้า / บริษัทลูกค้า</div>
-              <div className="font-bold text-slate-900 dark:text-white text-base mt-0.5">
-                {quotation.customer_name}
-              </div>
+        {/* ชั้นที่ 2: ข้อมูลลูกค้าและเงื่อนไข รวมไว้ที่เดียว */}
+        <div className="grid grid-cols-2 gap-x-5 gap-y-2.5 border-t border-slate-200 pt-3 text-sm dark:border-slate-700 md:grid-cols-4">
+          <Info label="ลูกค้า" className="col-span-2">
+              <span className="font-bold text-slate-900 dark:text-white">{quotation.customer_name}</span>
               {renamed && (
                 <p className="no-print mt-1 text-xs text-amber-700 dark:text-amber-400">
                   {renamed.customer ? (
@@ -1004,184 +894,89 @@ export default function QuotationDetail() {
                   )}
                 </p>
               )}
-            </div>
-
-            <div>
-              <div className="text-slate-400">สำนักงาน / สาขา</div>
-              <div className="font-medium text-slate-800 dark:text-slate-200 mt-0.5">
-                {quotation.customer_branch || 'สำนักงานใหญ่'}
-              </div>
-            </div>
-
-            <div>
-              <div className="text-slate-400">เลขประจำตัวผู้เสียภาษี (Tax ID)</div>
-              <div className="font-mono font-bold text-slate-800 dark:text-slate-200 mt-0.5">
-                {quotation.customer_tax_id || '-'}
-              </div>
-            </div>
-
-            <div>
-              <div className="text-slate-400">รหัสไปรษณีย์</div>
-              <div className="font-mono text-slate-800 dark:text-slate-200 mt-0.5">
-                {quotation.customer_postal_code || '-'}
-              </div>
-            </div>
-
-            <div>
-              <div className="text-slate-400">คลังสินค้าจ่ายพัสดุ</div>
-              <div className="font-medium text-slate-800 dark:text-slate-200 mt-0.5 flex items-center gap-1">
-                <Warehouse className="h-3.5 w-3.5 text-slate-400" />
-                <span>{quotation.warehouse_name || 'สโตร์หลัก'}</span>
-              </div>
-            </div>
-
-            <div className="sm:col-span-2">
-              <div className="text-slate-400">ที่อยู่สำหรับออกเอกสาร</div>
-              <div className="text-slate-700 dark:text-slate-300 mt-0.5 leading-relaxed flex items-start gap-1">
-                <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0 mt-0.5" />
-                <span>{quotation.customer_address || '-'}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* คอลัมน์ที่ 2: ข้อมูลโครงการและเงื่อนไขเอกสาร */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <FolderGit2 className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-              <span>ข้อมูลโครงการและการเงิน (Project &amp; Commercial Terms)</span>
-            </h2>
-            <span className="text-sm text-slate-400 font-mono">Commercial</span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-            <div className="sm:col-span-2">
-              <div className="text-slate-400">โปรเจกต์งานวิศวกรรม (Project Link)</div>
-              <div className="font-semibold text-slate-900 dark:text-white mt-0.5">
-                {quotation.projects ? (
-                  <span className="text-sky-700 dark:text-sky-400 font-bold">
-                    [{quotation.projects.project_code}] {quotation.projects.project_name}
-                  </span>
-                ) : (
-                  <span className="text-slate-400 font-normal">งานขายทั่วไป / ไม่ได้ระบุโครงการ</span>
-                )}
-              </div>
-            </div>
-
-            <div>
-              <div className="text-slate-400">เลขที่อ้างอิง (Ref No. / BOQ)</div>
-              <div className="font-mono font-bold text-slate-800 dark:text-slate-200 mt-0.5">
-                {sourceBoq ? (
-                  <Link
-                    to={`/boq/${sourceBoq.id}`}
-                    className="inline-flex items-center gap-1 text-sky-700 hover:underline"
-                  >
-                    <span>{sourceBoq.boq_no}</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </Link>
-                ) : (
-                  quotation.ref_no || '-'
-                )}
-              </div>
-            </div>
-
-            <div>
-              <div className="text-slate-400">พนักงานขาย / ผู้เสนอราคา</div>
-              <div className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5 flex items-center gap-1">
-                <User className="h-3.5 w-3.5 text-slate-400" />
-                <span>{quotation.sales_person || '-'}</span>
-              </div>
-            </div>
-
-            <div>
-              <div className="text-slate-400">วันที่เสนอราคา</div>
-              <div className="font-mono font-bold text-slate-800 dark:text-slate-200 mt-0.5">
-                {quotation.issue_date || '-'}
-              </div>
-            </div>
-
-            <div>
-              <div className="text-slate-400">วันครบกำหนดยืนราคา</div>
-              <div className="font-mono font-bold text-amber-700 dark:text-amber-400 mt-0.5">
-                {quotation.expiry_date || '-'} ({quotation.validity_days || 30} วัน)
-              </div>
-            </div>
-
-            <div>
-              <div className="text-slate-400">สกุลเงิน</div>
-              <div className="font-bold text-slate-900 dark:text-white mt-0.5">
-                {quotation.currency || 'THB'}
-              </div>
-            </div>
-
-            <div className="sm:col-span-2">
-              <div className="text-slate-400 mb-1.5 flex items-center justify-between gap-2">
-                <span>การคิดภาษี (สวิตช์เลือก VAT)</span>
-                {flow.latestInvoice && (
-                  <span className="text-xs text-amber-600 dark:text-amber-400 font-semibold">
-                    ออกใบแจ้งหนี้ AR แล้ว (ล็อก VAT)
-                  </span>
-                )}
-              </div>
-              {(() => {
-                const qtTaxType = inferQuotationTaxType(quotation)
-                const vatModes = [
-                  { value: 'vat_excluded', label: 'มี VAT แยก +7%' },
-                  { value: 'vat_included', label: 'มี VAT รวม 7% แล้ว' },
-                  { value: 'vat_exempt', label: 'ไม่มี VAT' },
-                ]
-                return (
-                  <div className="inline-flex flex-wrap gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 p-1">
-                    {vatModes.map((mode) => (
-                      <button
-                        key={mode.value}
-                        type="button"
-                        disabled={updatingVat || Boolean(flow.latestInvoice)}
-                        onClick={() => handleTaxTypeChange(mode.value)}
-                        className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${qtTaxType === mode.value
-                          ? 'bg-[var(--primary)] text-white shadow-2xs'
-                          : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700'
-                          }`}
-                      >
-                        {mode.label}
-                      </button>
-                    ))}
-                  </div>
-                )
-              })()}
-            </div>
-          </div>
+          </Info>
+          <Info label="เลขผู้เสียภาษี / สาขา">
+            <span className="tabular-nums">{quotation.customer_tax_id || '-'}</span> · {quotation.customer_branch || 'สำนักงานใหญ่'}
+          </Info>
+          <Info label="โครงการ">
+            {quotation.projects ? (
+              <Link to={`/projects/${quotation.projects.id}`} className="text-sky-700 dark:text-sky-400 hover:underline">
+                [{quotation.projects.project_code}] {quotation.projects.project_name}
+              </Link>
+            ) : (
+              'งานขายทั่วไป'
+            )}
+          </Info>
+          <Info label="ที่อยู่ออกเอกสาร" className="col-span-2">
+            <span className="font-normal">
+              {[quotation.customer_address, quotation.customer_postal_code].filter(Boolean).join(' ') || '-'}
+            </span>
+          </Info>
+          <Info label="วันที่ออก">
+            <span className="tabular-nums">{quotation.issue_date ? new Date(quotation.issue_date).toLocaleDateString('th-TH') : '-'}</span>
+          </Info>
+          <Info label={`ยืนราคา ${quotation.validity_days || 30} วัน ถึง`}>
+            <span className="tabular-nums">{quotation.expiry_date ? new Date(quotation.expiry_date).toLocaleDateString('th-TH') : '-'}</span>
+          </Info>
+          <Info label="ผู้เสนอราคา / ผู้ออกใบ">
+            {[...new Set([quotation.sales_person, quotation.issued_by_name].filter(Boolean))].join(' / ') || '-'}
+          </Info>
+          <Info label="BOQ / เลขอ้างอิง">
+            {sourceBoq ? (
+              <Link to={`/boq/${sourceBoq.id}`} className="text-sky-700 dark:text-sky-400 hover:underline">{sourceBoq.boq_no}</Link>
+            ) : (
+              quotation.ref_no || '-'
+            )}
+          </Info>
+          <Info label="คลังจ่ายพัสดุ">{quotation.warehouse_name || 'สโตร์หลัก'}</Info>
+          <Info label={flow.latestInvoice ? 'การคิดภาษี (ล็อก: ออกใบแจ้งหนี้แล้ว)' : 'การคิดภาษี'}>
+            <select
+              aria-label="การคิดภาษี"
+              value={inferQuotationTaxType(quotation)}
+              disabled={updatingVat || Boolean(flow.latestInvoice)}
+              onChange={(e) => handleTaxTypeChange(e.target.value)}
+              className="h-8 w-full max-w-[190px] rounded-lg border border-slate-300 bg-white px-2 text-sm dark:border-slate-600 dark:bg-slate-800 disabled:opacity-60 cursor-pointer disabled:cursor-not-allowed"
+            >
+              <option value="vat_excluded">มี VAT แยก +7%</option>
+              <option value="vat_included">มี VAT รวม 7% แล้ว</option>
+              <option value="vat_exempt">ไม่มี VAT</option>
+            </select>
+          </Info>
         </div>
       </div>
 
+      {/* แจ้งเตือนภายในเมื่อราคาหลังหักส่วนลดต่ำกว่าต้นทุนรวม */}
+      {isBelowCost && (
+        <div role="alert" className="no-print flex items-center gap-2 rounded-xl border border-amber-400 bg-amber-50 px-4 py-2 text-sm font-semibold text-rose-700 dark:border-amber-600 dark:bg-amber-950/40 dark:text-rose-300">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <span>
+            ราคาหลังหักส่วนลด {baht(effectiveAfterDiscount)} บ. ต่ำกว่าต้นทุนรวม {baht(computedTotalCost)} บ. ขาดทุน {baht(belowCostAmount)} บ. (เห็นเฉพาะภายใน)
+          </span>
+        </div>
+      )}
+
+      {/* 2. ผังลำดับขั้นตอนการทำงาน (ใช้ร่วมกับหน้า PR / PO) */}
+      <DocumentChain
+        steps={chainSteps}
+        actions={chainActions}
+        linkSuffix={fromQtQuery}
+        linkState={fromQtState}
+      />
+
+      <QuotationInstallmentsPanel
+        quotation={quotation}
+        // /sales/billing/new is guarded to these roles (src/lib/roles.js): hide a link others cannot open
+        canBill={canBillQuotation(quotation) && can(profile?.role, 'sales_docs')}
+      />
+
       {/* 5. ตารางรายการสินค้าและบริการ (Itemized Table + เช็กสต็อกภายใน) */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden space-y-0">
-        <div className="bg-slate-50 dark:bg-slate-800/80 px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Package className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-              รายการสินค้าและบริการ (Itemized Table)
-            </h2>
-          </div>
-          <div className="flex items-center gap-2 text-sm">
-            <span className="text-slate-500 dark:text-slate-400">
-              คลัง: <b>{quotation.warehouse_name || 'สโตร์หลัก'}</b>
-            </span>
-            <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">
-              {items.length} รายการ
-            </span>
-          </div>
-        </div>
-
         {/* แถบสรุปสต็อกแบบกะทัดรัด (1 บรรทัดชัดเจน — ไม่ซ้ำซ้อนกับผังขั้นตอนด้านบน) */}
         {items.length > 0 && (
-          <div className="no-print bg-slate-50/80 dark:bg-slate-900/90 px-6 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+          <div className="bg-slate-50/80 dark:bg-slate-900/90 px-4 py-2 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5 text-xs">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 font-bold text-slate-700 dark:text-slate-300">
-                <Warehouse className="h-3.5 w-3.5 text-sky-600" />
-                <span>สรุปสต็อกภายใน:</span>
-              </span>
+              <h2 className="mr-2 text-sm font-bold text-slate-900 dark:text-white">รายการสินค้าและบริการ ({items.length})</h2>
+              <span className="text-slate-500 dark:text-slate-400">สต็อก:</span>
               <span className="rounded bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 text-emerald-800 dark:text-emerald-300 font-bold">
                 พร้อมเบิก {stockSummary.enoughCount}
               </span>
@@ -1230,14 +1025,14 @@ export default function QuotationDetail() {
             <table className="table-auto w-full text-left text-sm text-slate-600 dark:text-slate-300">
               <thead className="erp-thead">
                 <tr>
-                  <th className="px-4 py-3 text-center w-12">#</th>
-                  <th className="px-4 py-3 min-w-[200px]">ชื่อสินค้า / สเปกวิศวกรรม</th>
-                  <th className="px-4 py-3 text-right whitespace-nowrap">จำนวน</th>
-                  <th className="px-4 py-3 text-center whitespace-nowrap">หน่วย</th>
-                  <th className="px-4 py-3 text-right whitespace-nowrap">ราคาขาย/หน่วย</th>
-                  {showPerItemDiscountCol && <th className="px-4 py-3 text-right whitespace-nowrap">ส่วนลด (%)</th>}
-                  <th className="px-4 py-3 text-right whitespace-nowrap">ราคารวม ({quotation.currency || 'THB'})</th>
-                  <th className="px-4 py-3 text-right whitespace-nowrap no-print">เช็กสต็อกภายใน</th>
+                  <th className="px-3 py-2 text-center w-12">#</th>
+                  <th className="px-3 py-2 min-w-[200px]">ชื่อสินค้า / สเปกวิศวกรรม</th>
+                  <th className="px-3 py-2 text-right whitespace-nowrap">จำนวน</th>
+                  <th className="px-3 py-2 text-center whitespace-nowrap">หน่วย</th>
+                  <th className="px-3 py-2 text-right whitespace-nowrap">ราคาขาย/หน่วย</th>
+                  {showPerItemDiscountCol && <th className="px-3 py-2 text-right whitespace-nowrap">ส่วนลด (%)</th>}
+                  <th className="px-3 py-2 text-right whitespace-nowrap">ราคารวม ({quotation.currency || 'THB'})</th>
+                  <th className="px-3 py-2 text-right whitespace-nowrap no-print">เช็กสต็อกภายใน</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1254,22 +1049,22 @@ export default function QuotationDetail() {
 
                   return (
                     <tr key={it.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
-                      <td className="px-4 py-3.5 text-center text-sm font-mono text-slate-400">{idx + 1}</td>
-                      <td className="px-4 py-3.5">
+                      <td className="px-3 py-2 text-center text-sm font-mono text-slate-400">{idx + 1}</td>
+                      <td className="px-3 py-2">
                         <div className="font-bold text-slate-900 dark:text-white">{it.item_name}</div>
                         {it.description && (
-                          <div className="text-sm text-slate-600 dark:text-slate-300 mt-1 whitespace-pre-line leading-relaxed font-normal bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700">
+                          <div className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 whitespace-pre-line">
                             {it.description}
                           </div>
                         )}
                       </td>
-                      <td className="px-4 py-3.5 text-right font-mono font-bold text-slate-900 dark:text-white">
+                      <td className="px-3 py-2 text-right font-mono font-bold text-slate-900 dark:text-white">
                         {formatIntQty(it.quantity)}
                       </td>
-                      <td className="px-4 py-3.5 text-center text-sm text-slate-500 dark:text-slate-400">
+                      <td className="px-3 py-2 text-center text-sm text-slate-500 dark:text-slate-400">
                         {it.unit || 'หน่วย'}
                       </td>
-                      <td className="px-4 py-3.5 text-right font-mono text-slate-700 dark:text-slate-300">
+                      <td className="px-3 py-2 text-right font-mono text-slate-700 dark:text-slate-300">
                         <div>{baht(it.unit_price || 0)}</div>
                         {Number(it.base_cost || 0) > 0 && (
                           <div className="no-print text-xs text-amber-700 dark:text-amber-400 font-semibold">
@@ -1278,7 +1073,7 @@ export default function QuotationDetail() {
                         )}
                       </td>
                       {showPerItemDiscountCol && (
-                        <td className="px-4 py-3.5 text-right text-sm">
+                        <td className="px-3 py-2 text-right text-sm">
                           {Number(it.discount_percent || 0) > 0 ? (
                             <span className="text-rose-600 dark:text-rose-400 font-bold">{it.discount_percent}%</span>
                           ) : (
@@ -1286,10 +1081,10 @@ export default function QuotationDetail() {
                           )}
                         </td>
                       )}
-                      <td className="px-4 py-3.5 text-right font-mono font-bold text-slate-900 dark:text-white">
+                      <td className="px-3 py-2 text-right font-mono font-bold text-slate-900 dark:text-white">
                         {baht(it.total_amount || 0)}
                       </td>
-                      <td className="px-4 py-3.5 text-right text-sm no-print">
+                      <td className="px-3 py-2 text-right text-sm no-print">
                         {isItemFullyIssued ? (
                           <div className="flex flex-col items-end gap-1">
                             <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100 dark:bg-emerald-950/80 border border-emerald-300 dark:border-emerald-700 px-2.5 py-0.5 text-xs font-bold text-emerald-800 dark:text-emerald-200">
@@ -1383,8 +1178,8 @@ export default function QuotationDetail() {
         </div>
 
         {/* สรุปการเงินระดับบริหาร (Financial Summary Calculation Panel) */}
-        <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-6">
-          <div className="max-w-md ml-auto space-y-2.5 text-sm">
+        <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 px-4 py-3">
+          <div className="max-w-md ml-auto space-y-1.5 text-sm">
             {computedTotalCost > 0 && (
               <div className="no-print flex justify-between text-amber-800 dark:text-amber-300 pb-2 border-b border-slate-200 dark:border-slate-700">
                 <span>
@@ -1431,7 +1226,7 @@ export default function QuotationDetail() {
                 <span className="font-mono font-bold">{baht(quotation.wht_amount || 0)} {quotation.currency || 'THB'}</span>
               </div>
             )}
-            <div className="border-t-2 border-sky-400 dark:border-sky-600 pt-3 flex justify-between items-center text-sm font-extrabold text-sky-950 dark:text-sky-300">
+            <div className="border-t-2 border-sky-400 dark:border-sky-600 pt-2 flex justify-between items-center text-sm font-extrabold text-sky-950 dark:text-sky-300">
               <span className="text-base">ยอดเงินรวมทั้งสิ้น (Grand Total):</span>
               <span className="text-xl text-sky-800 dark:text-sky-300 font-mono font-black">
                 {baht(quotation.grand_total || 0)} {quotation.currency || 'THB'}
@@ -1441,88 +1236,37 @@ export default function QuotationDetail() {
         </div>
       </div>
 
-      {/* 6. เงื่อนไข หมายเหตุ และลายเซ็น/เอกสารแนบ (Terms, Notes & Attachments) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* หมายเหตุสำหรับลูกค้า & โน้ตภายใน */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
-          <h3 className="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
-            <FileText className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-            <span>หมายเหตุและเงื่อนไข (Notes &amp; Terms)</span>
-          </h3>
-
-          <div className="space-y-3">
-            <div>
-              <span className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                หมายเหตุที่แสดงให้ลูกค้าเห็น:
-              </span>
-              <div className="whitespace-pre-line text-sm text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700 min-h-[70px]">
-                {quotation.customer_notes || 'ไม่มีข้อกำหนดเพิ่มเติม'}
-              </div>
-            </div>
-
-            <div>
-              <span className="block text-sm font-semibold text-amber-800 dark:text-amber-400 mb-1">
-                โน้ตภายในบริษัท (ทีมงานเห็นเท่านั้น):
-              </span>
-              <div className="whitespace-pre-line text-sm text-amber-900 dark:text-amber-300 bg-amber-50/60 dark:bg-amber-950/20 p-3.5 rounded-xl border border-amber-200/80 dark:border-amber-900/60 min-h-[70px]">
-                {quotation.internal_notes || 'ไม่มีบันทึกภายใน'}
-              </div>
-            </div>
-          </div>
+      {/* 6. หมายเหตุ ลายเซ็น และไฟล์แนบ: แสดงเฉพาะที่มีข้อมูล */}
+      {(quotation.customer_notes || quotation.internal_notes || quotation.signature_url || quotation.attachment_url) && (
+        <div className={`${CARD} grid grid-cols-1 gap-x-5 gap-y-3 p-4 text-sm md:grid-cols-2`}>
+          {quotation.customer_notes && (
+            <Info label="หมายเหตุที่แสดงให้ลูกค้าเห็น">
+              <p className="whitespace-pre-line font-normal">{quotation.customer_notes}</p>
+            </Info>
+          )}
+          {quotation.internal_notes && (
+            <Info label="โน้ตภายใน (ทีมงานเห็นเท่านั้น)">
+              <p className="whitespace-pre-line font-normal text-amber-900 dark:text-amber-300">{quotation.internal_notes}</p>
+            </Info>
+          )}
+          {quotation.signature_url && (
+            <Info label="ลายเซ็นและตราประทับ">
+              <R2Image fileKey={quotation.signature_url} alt="ลายเซ็น" className="max-h-20 max-w-full object-contain" />
+            </Info>
+          )}
+          {quotation.attachment_url && (
+            <Info label="ไฟล์แนบ">
+              <button
+                type="button"
+                onClick={() => openFile(quotation.attachment_url)}
+                className="inline-flex items-center gap-1.5 text-sky-700 dark:text-sky-400 hover:underline cursor-pointer"
+              >
+                <Paperclip className="h-4 w-4 shrink-0" /> เปิด / ดาวน์โหลดไฟล์แนบ
+              </button>
+            </Info>
+          )}
         </div>
-
-        {/* ลายเซ็นอิเล็กทรอนิกส์และเอกสารแนบ */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
-          <h3 className="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
-            <FileCheck className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-            <span>ลายเซ็นและเอกสารแนบ (Signatures &amp; Files)</span>
-          </h3>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <span className="block text-sm font-semibold text-slate-600 dark:text-slate-400">
-                ลายเซ็นอิเล็กทรอนิกส์ &amp; ตราประทับ
-              </span>
-              {quotation.signature_url ? (
-                <div className="p-3 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 flex items-center justify-center min-h-[90px]">
-                  <R2Image
-                    fileKey={quotation.signature_url}
-                    alt="Signature"
-                    className="max-h-20 max-w-full object-contain"
-                  />
-                </div>
-              ) : (
-                <div className="text-sm text-slate-400 italic bg-slate-50 dark:bg-slate-800 p-4 rounded-xl text-center min-h-[90px] flex items-center justify-center border border-slate-200/80 dark:border-slate-700">
-                  ไม่มีลายเซ็นแนบ
-                </div>
-              )}
-            </div>
-
-            <div className="space-y-1.5">
-              <span className="block text-sm font-semibold text-slate-600 dark:text-slate-400">
-                ไฟล์แนบเอกสารทั่วไป
-              </span>
-              {quotation.attachment_url ? (
-                <div className="min-h-[90px] flex flex-col justify-center">
-                  <button
-                    type="button"
-                    onClick={() => openFile(quotation.attachment_url)}
-                    className="w-full flex items-center gap-2 p-3 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 text-sm font-semibold text-sky-700 dark:text-sky-300 transition cursor-pointer text-left shadow-2xs"
-                  >
-                    <Paperclip className="h-4 w-4 shrink-0 text-sky-600" />
-                    <span className="truncate">เปิด / ดาวน์โหลดไฟล์แนบ</span>
-                  </button>
-                  <p className="text-xs text-slate-400 mt-1 text-center">สเปคสินค้า / แบบร่าง / ใบเสนอราคา</p>
-                </div>
-              ) : (
-                <div className="text-sm text-slate-400 italic bg-slate-50 dark:bg-slate-800 p-4 rounded-xl text-center min-h-[90px] flex items-center justify-center border border-slate-200/80 dark:border-slate-700">
-                  ไม่มีไฟล์แนบ
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
+      )}
 
       {/* Print PDF Modal */}
       {showPrintModal && (

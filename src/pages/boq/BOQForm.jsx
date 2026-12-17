@@ -18,6 +18,7 @@ import {
 import { calculateDocumentPricing } from '../../lib/tax'
 import { belongsToOtherCategory, buildPresets, collectPresetRows, findPresetCategory, findPresetItem, presetKey } from '../../lib/boqPresets'
 import { toast } from '../../lib/toast'
+import { PROFIT_PRESETS, RADIO, RADIO_LABEL } from '../../lib/formChoices'
 import { ArrowLeft, Calculator, CheckCircle2, ChevronUp, FileSpreadsheet, Plus, Search, Trash2 } from 'lucide-react'
 
 export const COMMON_UNITS = [
@@ -271,6 +272,8 @@ export default function BOQForm() {
   const [customerName, setCustomerName] = useState('')
   const [systemSizeKwp, setSystemSizeKwp] = useState('')
   const [markupPercent, setMarkupPercent] = useState('') // empty = no markup until the user types one
+  const [customMarkup, setCustomMarkup] = useState(false)
+  const isCustomMarkup = customMarkup || !PROFIT_PRESETS.includes(String(Number(markupPercent || 0)))
   const [notes, setNotes] = useState('')
 
   // Categories State (จัดกลุ่มตามหมวดหมู่งาน เพิ่มรายการในหมวดเดิมได้ทันที)
@@ -1052,28 +1055,39 @@ export default function BOQForm() {
             <span className="tabular-nums">{baht(totalCost)} บาท</span>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <label htmlFor="boq-markup">กำไร (%)</label>
-              <input
-                id="boq-markup"
-                type="number"
-                min="0"
-                max="200"
-                step="0.5"
-                className="input !w-20 !py-1.5 text-right tabular-nums"
-                value={markupPercent}
-                onChange={(e) => setMarkupPercent(e.target.value)}
-              />
-              {[10, 15, 20].map((pct) => (
-                <button
-                  key={pct}
-                  type="button"
-                  onClick={() => setMarkupPercent(String(pct))}
-                  className="rounded-full border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-600 transition hover:border-emerald-400 hover:text-emerald-800 dark:border-slate-600 dark:text-slate-300 dark:hover:text-emerald-300 cursor-pointer"
-                >
-                  {pct}%
-                </button>
+            <div role="radiogroup" aria-label="กำไร" className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-1.5">
+              <span className="font-semibold">กำไร</span>
+              {PROFIT_PRESETS.map((pct) => (
+                <label key={pct} className={RADIO_LABEL}>
+                  <input
+                    type="radio"
+                    name="boq-profit"
+                    className={RADIO}
+                    checked={!isCustomMarkup && Number(markupPercent || 0) === Number(pct)}
+                    onChange={() => { setCustomMarkup(false); setMarkupPercent(pct) }}
+                  />
+                  {pct === '0' ? 'ไม่บวก' : `${pct}%`}
+                </label>
               ))}
+              <label className={RADIO_LABEL}>
+                <input type="radio" name="boq-profit" className={RADIO} checked={isCustomMarkup} onChange={() => setCustomMarkup(true)} />
+                กำหนดเอง
+              </label>
+              {isCustomMarkup && (
+                <span className="inline-flex items-center gap-1.5">
+                  <input
+                    type="number"
+                    min="0"
+                    max="200"
+                    step="0.5"
+                    aria-label="กำไรกำหนดเอง (%)"
+                    className="input !w-20 !rounded-lg !px-2 !py-1.5 text-right tabular-nums"
+                    value={markupPercent}
+                    onChange={(e) => { setCustomMarkup(true); setMarkupPercent(e.target.value) }}
+                  />
+                  %
+                </span>
+              )}
             </div>
             <span className="tabular-nums text-emerald-700 dark:text-emerald-400">+{baht(markupAmount)} บาท</span>
           </div>

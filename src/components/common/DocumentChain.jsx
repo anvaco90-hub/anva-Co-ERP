@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Check, ExternalLink, Workflow } from 'lucide-react'
+import { Check, ExternalLink } from 'lucide-react'
 
 const THEME = {
   done: {
@@ -28,46 +28,30 @@ const THEME = {
  * ผังขั้นตอน 8 ขั้น ใช้ร่วมกันในหน้าใบเสนอราคา / PR / PO
  * steps มาจาก buildDocumentChain · actions คือปุ่มของหน้านั้น แยกตาม step.key
  */
-export default function DocumentChain({ steps, statusText, actions = {}, linkSuffix = '', linkState }) {
+export default function DocumentChain({ steps, statusText = '', actions = {}, linkSuffix = '', linkState }) {
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
-        <div className="flex items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-100 dark:bg-sky-950 text-sky-700 dark:text-sky-300">
-            <Workflow className="h-4 w-4" />
-          </div>
-          <div>
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white">ลำดับขั้นตอนการทำงาน</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              ใบเสนอราคา → ใบขอซื้อ → ใบสั่งซื้อ → รับของ → ส่งมอบ → บัญชี
-            </p>
-          </div>
-        </div>
-        {statusText && (
-          <div className="text-sm font-mono font-semibold text-slate-700 dark:text-slate-300">
-            สถานะปัจจุบัน: <span className="text-sky-600 dark:text-sky-400 font-bold">{statusText}</span>
-          </div>
-        )}
-      </div>
-
-      <ol className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 shadow-sm">
+      {statusText && (
+        <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">
+          สถานะปัจจุบัน: <b className="text-sky-700 dark:text-sky-400">{statusText}</b>
+        </p>
+      )}
+      <ol aria-label="ลำดับขั้นตอนการทำงาน" className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-8">
         {steps.map((s) => {
           const theme = THEME[s.state]
           return (
-            <li key={s.key} className={`rounded-xl border p-3.5 flex flex-col justify-between ${theme.card}`}>
+            <li key={s.key} className={`min-w-0 rounded-lg border p-2 flex flex-col justify-between ${theme.card}`}>
               <div>
-                <div className="flex items-center justify-between gap-1">
-                  <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-bold text-sm shadow-xs ${theme.circle}`}>
-                    {s.state === 'done' ? <Check className="h-3.5 w-3.5" /> : s.num}
+                <div className="flex items-center gap-1.5">
+                  <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-bold text-xs ${theme.circle}`}>
+                    {s.state === 'done' ? <Check className="h-3 w-3" /> : s.num}
                   </span>
-                  <span className={`text-xs font-bold uppercase tracking-wider truncate ${theme.badge}`}>{s.badge}</span>
+                  <span className="text-sm font-bold leading-tight text-slate-900 dark:text-white">{s.title}</span>
                 </div>
-                <div className="font-bold text-slate-900 dark:text-white mt-2 text-sm">
-                  {s.num}. {s.title}
-                </div>
-                {s.detail && <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">{s.detail}</div>}
+                <div className={`mt-1 truncate text-xs font-semibold ${theme.badge}`} title={s.badge}>{s.badge}</div>
+                {s.detail && <div className="text-xs text-slate-500 dark:text-slate-400">{s.detail}</div>}
                 {s.docs.length > 0 && (
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <div className="mt-1 flex flex-wrap items-center gap-1">
                     {s.docs.map((d) => (
                       <Link
                         key={d.id}
@@ -88,7 +72,7 @@ export default function DocumentChain({ steps, statusText, actions = {}, linkSuf
                 )}
               </div>
               {actions[s.key] && (
-                <div className="mt-3 pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-2 text-xs">
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
                   {actions[s.key]}
                 </div>
               )}

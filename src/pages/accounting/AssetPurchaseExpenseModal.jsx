@@ -692,7 +692,6 @@ export default function AssetPurchaseExpenseModal({
                 <label className="font-semibold text-slate-700 w-16 shrink-0">โปรเจ็ค:</label>
                 <div className="flex-1 min-w-0">
                   <SearchableSelect
-                    size="sm"
                     value={projectId}
                     onChange={setProjectId}
                     options={projects.map((p) => ({
@@ -758,7 +757,7 @@ export default function AssetPurchaseExpenseModal({
                   {items.map((row, idx) => {
                     const lineTotal = calcExpenseLineTotal(row)
                     return (
-                      <tr key={row.id} className="hover:bg-slate-50/70">
+                      <tr key={row.id} className="erp-input-row hover:bg-slate-50/70">
                         <td className="py-2 px-3 text-center text-slate-600 font-semibold">{idx + 1}</td>
                         <td className="py-2 px-3">
                           <input
@@ -771,7 +770,6 @@ export default function AssetPurchaseExpenseModal({
                         </td>
                         <td className="py-2 px-3">
                           <SearchableSelect
-                            size="sm"
                             allowCustom
                             value={row.category_name || defaultCat}
                             onChange={(val) => handleRowChange(row.id, 'category_name', val)}
