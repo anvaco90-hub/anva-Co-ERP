@@ -1,130 +1,197 @@
 import { useCompanyProfile } from '../useCompanyProfile'
+import { companyTaxLine, companyAddressLine } from '../../lib/companyProfile'
 import { Fragment, useState } from 'react'
+import { Check, FileText, Printer, X } from 'lucide-react'
 import { baht } from '../../lib/projects'
 import { buildBoqPrintGroups } from '../../lib/boqLabor'
+import { printElement } from '../../lib/printElement'
 import Modal from '../common/Modal'
 
-const PRINT_OPTIONS = [
-  ['categories', 'หัวข้อหมวด'],
-  ['labor', 'รายการค่าแรง'],
-  ['allItems', 'ทุกรายการ (ไม่ติ๊ก = หมวดละ 2)'],
-  ['quantity', 'จำนวน'],
-  ['prices', 'ราคารายการ'],
-  ['costs', 'ต้นทุน ค่าแรง และกำไรท้ายใบ'],
+// แบบเอกสารสำเร็จรูป: เลือกครั้งเดียวแล้วตั้งราคา/ค่าแรง/ต้นทุนให้
+const DOC_MODES = [
+  { label: 'ใช้ภายใน', hint: 'มีราคาทุนและกำไร', set: { prices: true, labor: false, costs: true } },
+  { label: 'ส่งลูกค้า', hint: 'ไม่มีราคาทุนและกำไร', set: { prices: false, labor: false, costs: false } },
 ]
+const ROW_MODES = [
+  { label: 'หมวดละ 2 รายการ', set: { allItems: false } },
+  { label: 'ทุกรายการ', set: { allItems: true } },
+]
+const PARTS = [
+  ['categories', 'หัวข้อหมวด'],
+  ['quantity', 'จำนวน'],
+  ['prices', 'ราคาทุน'],
+  ['labor', 'ค่าแรง'],
+  ['costs', 'สรุปต้นทุนและกำไร'],
+]
+
+function ModeSwitch({ title, modes, show, onPick }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="text-xs font-bold text-slate-700">{title}</span>
+      <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5 shadow-2xs">
+        {modes.map((m) => {
+          const active = Object.entries(m.set).every(([key, value]) => show[key] === value)
+          return (
+            <button
+              key={m.label}
+              type="button"
+              title={m.hint}
+              aria-pressed={active}
+              onClick={() => onPick(m.set)}
+              className={`rounded-md px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                active ? 'bg-[var(--primary)] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              {m.label}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
 
 export default function BOQPrintModal({ boq, items, onClose }) {
   const company = useCompanyProfile()
-  const [show, setShow] = useState({ categories: true, labor: false, allItems: false, quantity: true, prices: true, costs: true })
+  const [show, setShow] = useState({ categories: true, quantity: true, allItems: false, ...DOC_MODES[0].set })
   if (!boq) return null
 
+  const change = (patch) => setShow((prev) => ({ ...prev, ...patch }))
+
   const handlePrint = () => {
-    window.print()
+    printElement('printable-report', `BOQ-${String(boq.boq_no || '').replace(/^BOQ-/, '')}`)
   }
 
-  // จัดกลุ่มตามหมวดหมู่ ตามตัวเลือกที่ติ๊ก (ยอดค่าแรงอยู่ในสรุปท้ายตาราง)
+  // จัดกลุ่มตามหมวดหมู่ ตามตัวเลือกที่เลือกไว้
   const groups = buildBoqPrintGroups(items ?? [], { withLabor: show.labor, allItems: show.allItems })
   let rowNo = 0
   const columnCount = 2 + (show.quantity ? 2 : 0) + (show.prices ? 2 : 0)
+  const dateStr = new Date(boq.created_at).toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' })
+  const kwp = Number(boq.system_size_kwp || 0)
 
   return (
-    <Modal size="lg" className="flex max-h-[95vh] flex-col overflow-hidden font-sans">
-        {/* แถบควบคุมบน ไม่แสดงตอนพิมพ์ */}
-        <div className="no-print flex items-center justify-between border-b border-steel-200 bg-steel-100 px-6 py-3">
-          <div className="flex items-center gap-2">
-            <span className="text-xl"></span>
-            <span className="font-bold text-ink">พิมพ์เอกสารประมาณราคา BOQ ({boq.boq_no})</span>
-          </div>
+    <Modal onClose={onClose} size="lg" className="flex max-h-[96vh] flex-col bg-slate-100 overflow-hidden">
+        {/* หัวโมดัล ไม่แสดงตอนพิมพ์ */}
+        <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-6 py-3.5">
           <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-700 border border-sky-100">
+              <FileText className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-extrabold text-slate-900 text-sm sm:text-base">พิมพ์ / ส่งออก BOQ</span>
+                <span className="font-mono text-xs font-bold text-sky-800 bg-sky-100 px-2.5 py-0.5 rounded-md">{boq.boq_no}</span>
+              </div>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                ลูกค้า: <span className="font-medium text-slate-700">{boq.customer_name || '-'}</span>
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={handlePrint}
-              className="inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white shadow-md hover:bg-[var(--primary-hover)] transition cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-[var(--primary-hover)] transition cursor-pointer"
             >
-              <span>️</span>
+              <Printer className="h-4 w-4" />
               <span>พิมพ์เอกสาร / บันทึก PDF</span>
             </button>
             <button
+              type="button"
               onClick={onClose}
-              className="rounded-lg border border-steel-300 bg-white px-3 py-2 text-sm font-medium text-steel-700 hover:bg-steel-50 cursor-pointer"
+              className="rounded-lg border border-slate-300 bg-white p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition cursor-pointer"
+              title="ปิดหน้าต่าง"
             >
-              ปิด
+              <X className="h-5 w-5" />
             </button>
           </div>
         </div>
 
-        <div className="no-print flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-steel-200 bg-white px-6 py-2.5 text-sm text-steel-700">
-          <span className="font-semibold">แสดงในใบพิมพ์:</span>
-          {PRINT_OPTIONS.map(([key, label]) => (
-            <label key={key} className="inline-flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                className="h-4 w-4 accent-[var(--primary)]"
-                checked={show[key]}
-                onChange={(e) => setShow((prev) => ({ ...prev, [key]: e.target.checked }))}
-              />
-              {label}
-            </label>
-          ))}
+        {/* ตัวเลือกก่อนพิมพ์ */}
+        <div className="no-print border-b border-slate-200 bg-slate-50 px-6 py-3 space-y-2.5">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <ModeSwitch title="แบบเอกสาร" modes={DOC_MODES} show={show} onPick={change} />
+            <ModeSwitch title="รายการ" modes={ROW_MODES} show={show} onPick={change} />
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-xs font-bold text-slate-700">ส่วนที่แสดง</span>
+            {PARTS.map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={show[key]}
+                onClick={() => change({ [key]: !show[key] })}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
+                  show[key]
+                    ? 'border-sky-300 bg-sky-50 text-sky-800 font-semibold shadow-2xs'
+                    : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-100'
+                }`}
+              >
+                <span className={`flex h-3.5 w-3.5 items-center justify-center rounded-xs ${show[key] ? 'bg-sky-600 text-white' : 'border border-slate-400'}`}>
+                  {show[key] && <Check className="h-3 w-3" />}
+                </span>
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* ส่วนเอกสารที่พิมพ์ (A4) */}
-        <div className="flex-1 overflow-y-auto p-8 bg-steel-50">
+        {/* ส่วนเอกสารที่พิมพ์ (A4) จัดแบบเดียวกับใบเสนอราคา */}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-8 bg-slate-200/70">
           <div
             id="printable-report"
-            className="mx-auto max-w-[210mm] bg-white p-8 shadow-sm border border-steel-200 rounded text-black leading-relaxed text-xs"
+            className="mx-auto max-w-[210mm] bg-white p-8 sm:p-10 shadow-md border border-slate-300 rounded-sm text-black font-sans leading-relaxed text-xs"
           >
-            {/* หัวบริษัท */}
-            <div className="flex justify-between items-start border-b-2 border-black pb-4">
+            {/* หัวบริษัทและชื่อเอกสาร */}
+            <div className="flex justify-between items-start gap-6 border-b-2 border-black pb-4">
               <div>
-                <h1 className="text-base font-bold">{company.name}</h1>
-                <p className="text-[11px] text-neutral-500 mt-1">บริการออกแบบ ติดตั้ง และบำรุงรักษาระบบโซล่าเซลล์ครบวงจร</p>
+                <h1 className="text-lg font-bold">{company.name}</h1>
+                <p className="text-[11px] text-neutral-500 mt-1">{companyAddressLine(company)}</p>
+                <p className="text-[11px] text-neutral-500">{companyTaxLine(company)}</p>
               </div>
-              <div className="text-right">
+              <div className="text-right shrink-0">
                 <div className="rounded border-2 border-black bg-neutral-100 px-4 py-2 inline-block text-center">
-                  <h2 className="text-sm font-black uppercase tracking-wider">ใบถอดแบบและประมาณราคา</h2>
+                  <h2 className="text-base font-extrabold tracking-wider">ใบถอดแบบและประมาณราคา</h2>
                   <p className="text-[10px] font-bold">BILL OF QUANTITIES (BOQ)</p>
                 </div>
                 <div className="mt-2 text-xs space-y-0.5">
-                  <div>เลขที่: <b className="font-mono">{boq.boq_no}</b></div>
-                  <div>วันที่: <b>{new Date(boq.created_at).toLocaleDateString('th-TH')}</b></div>
-                  {Number(boq.system_size_kwp || 0) > 0 && (
-                    <div>ขนาดติดตั้ง: <b>{Number(boq.system_size_kwp).toLocaleString()} kWp</b></div>
-                  )}
+                  <div>เลขที่: <b className="font-mono text-sm">{boq.boq_no}</b></div>
+                  <div>วันที่: <b>{dateStr}</b></div>
                 </div>
               </div>
             </div>
 
-            {/* ข้อมูลโครงการ */}
-            <div className="my-4 rounded border border-neutral-300 p-3 text-xs grid grid-cols-2 gap-4">
-              <div>
-                <span className="font-bold underline text-neutral-700">ชื่องาน / รายละเอียด:</span>
-                <div className="font-bold text-sm mt-0.5">{boq.title}</div>
-                {boq.customer_name && <div>ลูกค้า: <b>{boq.customer_name}</b></div>}
+            {/* ข้อมูลลูกค้า และข้อมูลงาน */}
+            <div className="my-4 grid grid-cols-2 gap-4 rounded border border-neutral-300 p-3 text-xs">
+              <div className="space-y-1">
+                <span className="font-bold text-neutral-700 underline">ลูกค้า / CUSTOMER:</span>
+                <div className="font-bold text-sm">{boq.customer_name || '-'}</div>
               </div>
-              <div>
-                <span className="font-bold underline text-neutral-700">โครงการอ้างอิง:</span>
-                <div>
-                  {boq.projects ? `[${boq.projects.project_code}] ${boq.projects.project_name}` : 'ทั่วไป'}
-                </div>
+              <div className="space-y-1 border-l border-neutral-200 pl-4">
+                <span className="font-bold text-neutral-700 underline">ข้อมูลงาน:</span>
+                <div>ชื่องาน: <b>{boq.title}</b></div>
+                <div>โครงการ: <b>{boq.projects ? `${boq.projects.project_code} ${boq.projects.project_name}` : 'ทั่วไป / ไม่ระบุโครงการ'}</b></div>
+                {kwp > 0 && <div>ขนาดติดตั้ง: <b>{kwp.toLocaleString()} kWp</b></div>}
               </div>
             </div>
 
-            {/* ตารางแสดงรายละเอียดตามหมวด */}
+            {/* ตารางรายการตามหมวด */}
             <table className="w-full border-collapse text-xs">
               <thead>
                 <tr className="border-y-2 border-black bg-neutral-100 font-bold">
-                  <th className="py-2 px-1 text-center w-8">#</th>
-                  <th className="py-2 px-2 text-left">{show.labor ? 'รายการพัสดุและบริการ' : 'รายการพัสดุและอุปกรณ์'}</th>
+                  <th className="py-2 px-2 text-center w-12">ลำดับ</th>
+                  <th className="py-2 px-3 text-left">รายการ / รายละเอียด</th>
                   {show.quantity && (
                     <>
-                      <th className="py-2 px-2 text-right w-16">จำนวน</th>
-                      <th className="py-2 px-1 text-center w-12">หน่วย</th>
+                      <th className="py-2 px-3 text-right w-20">จำนวน</th>
+                      <th className="py-2 px-3 text-center w-20">หน่วย</th>
                     </>
                   )}
                   {show.prices && (
                     <>
-                      <th className="py-2 px-2 text-right w-20">{show.labor ? 'ราคา/หน่วย' : 'ค่าวัสดุ/หน่วย'}</th>
-                      <th className="py-2 px-2 text-right w-24">รวมเป็นเงิน</th>
+                      <th className="py-2 px-3 text-right w-28">ราคาทุน/หน่วย</th>
+                      <th className="py-2 px-3 text-right w-28">จำนวนเงิน (บาท)</th>
                     </>
                   )}
                 </tr>
@@ -133,33 +200,29 @@ export default function BOQPrintModal({ boq, items, onClose }) {
                 {groups.map(({ category, shown, hiddenCount, hiddenTotal }) => (
                   <Fragment key={category}>
                     {show.categories && (
-                      <tr className="bg-neutral-100 font-bold border-y border-neutral-300 break-after-avoid">
-                        <td colSpan={columnCount} className="py-1.5 px-2 text-neutral-900">
-                          {category}
-                        </td>
+                      <tr className="bg-neutral-50 font-bold border-b border-neutral-300 break-after-avoid">
+                        <td colSpan={columnCount} className="py-2 px-2 text-neutral-900">{category}</td>
                       </tr>
                     )}
                     {shown.map((it, idx) => (
-                      <tr key={it.id || idx} className="border-b border-neutral-200">
-                        <td className="py-1.5 px-1 text-center text-neutral-400">{show.categories ? idx + 1 : ++rowNo}</td>
-                        <td className="py-1.5 px-2">
+                      <tr key={it.id || idx} className="border-b border-neutral-200 break-inside-avoid">
+                        <td className="py-2 px-2 text-center text-neutral-500 font-mono">{show.categories ? idx + 1 : ++rowNo}</td>
+                        <td className="py-2 px-3">
                           <div className="font-semibold text-neutral-900">{it.item_name}</div>
                           {it.description && (
-                            <div className="text-[10px] text-neutral-500 whitespace-pre-line leading-relaxed">
-                              {it.description}
-                            </div>
+                            <div className="text-[10px] text-neutral-600 mt-0.5 whitespace-pre-line leading-relaxed">{it.description}</div>
                           )}
                         </td>
                         {show.quantity && (
                           <>
-                            <td className="py-1.5 px-2 text-right font-mono font-medium">{it.quantity}</td>
-                            <td className="py-1.5 px-1 text-center text-neutral-600">{it.unit}</td>
+                            <td className="py-2 px-3 text-right font-mono font-semibold">{Number(it.quantity || 0).toLocaleString('th-TH')}</td>
+                            <td className="py-2 px-3 text-center text-neutral-600">{it.unit || '-'}</td>
                           </>
                         )}
                         {show.prices && (
                           <>
-                            <td className="py-1.5 px-2 text-right font-mono">{baht(it.print_unit)}</td>
-                            <td className="py-1.5 px-2 text-right font-mono font-bold">{baht(it.print_total)}</td>
+                            <td className="py-2 px-3 text-right font-mono">{baht(it.print_unit)}</td>
+                            <td className="py-2 px-3 text-right font-mono font-bold">{baht(it.print_total)}</td>
                           </>
                         )}
                       </tr>
@@ -167,8 +230,10 @@ export default function BOQPrintModal({ boq, items, onClose }) {
                     {hiddenCount > 0 && (
                       <tr className="border-b border-neutral-200 text-neutral-600">
                         <td />
-                        <td colSpan={columnCount - (show.prices ? 2 : 1)} className="py-1.5 px-2">{show.categories ? '' : `${category} `}และอีก {hiddenCount} รายการ</td>
-                        {show.prices && <td className="py-1.5 px-2 text-right font-mono">{baht(hiddenTotal)}</td>}
+                        <td colSpan={columnCount - (show.prices ? 2 : 1)} className="py-2 px-3">
+                          {show.categories ? '' : `${category} `}และอีก {hiddenCount} รายการ
+                        </td>
+                        {show.prices && <td className="py-2 px-3 text-right font-mono">{baht(hiddenTotal)}</td>}
                       </tr>
                     )}
                   </Fragment>
@@ -176,56 +241,50 @@ export default function BOQPrintModal({ boq, items, onClose }) {
               </tbody>
             </table>
 
-            {/* ยอดท้ายใบแยกตาราง: ไม่พิมพ์ซ้ำทุกหน้า และไม่ขึ้นกับคอลัมน์ที่ซ่อน */}
-            <table className="w-full border-collapse text-xs break-inside-avoid">
-              <tbody>
-                {show.costs && (
-                  <>
-                    <tr className="border-t-2 border-neutral-400 font-semibold">
-                      <td colSpan={2} className="py-1.5 px-2 text-right">รวมต้นทุนค่าวัสดุ:</td>
-                      <td className="py-1.5 px-2 text-right font-mono">{baht(boq.total_material_cost)}</td>
-                    </tr>
-                    <tr className="font-semibold">
-                      <td colSpan={2} className="py-1 px-2 text-right">รวมต้นทุนค่าแรง:</td>
-                      <td className="py-1 px-2 text-right font-mono">{baht(boq.total_labor_cost)}</td>
-                    </tr>
-                    <tr className="font-bold border-t border-neutral-300">
-                      <td colSpan={2} className="py-1 px-2 text-right">รวมต้นทุนตรง (Direct Cost):</td>
-                      <td className="py-1 px-2 text-right font-mono">{baht(boq.total_cost)}</td>
-                    </tr>
-                    <tr className="text-neutral-600">
-                      <td colSpan={2} className="py-1 px-2 text-right">กำไร / มาร์กอัป ({boq.markup_percent || 15}%):</td>
-                      <td className="py-1 px-2 text-right font-mono">+{baht(boq.markup_amount)}</td>
-                    </tr>
-                  </>
-                )}
-                <tr className="border-t-2 border-black font-black text-sm bg-neutral-100">
-                  <td className="py-2 px-2 text-left">ราคารวมเสนอขายทั้งสิ้น (สุทธิ)</td>
-                  <td className="py-2 px-2 text-right text-xs">ยอดรวม:</td>
-                  <td className="py-2 px-2 text-right font-mono text-neutral-900 whitespace-nowrap w-32">{baht(boq.grand_total)} บาท</td>
-                </tr>
-              </tbody>
-            </table>
+            {/* สรุปยอด */}
+            <div className="mt-4 ml-auto w-1/2 rounded border border-neutral-300 bg-neutral-50 p-3 space-y-1.5 text-xs break-inside-avoid">
+              {show.costs && (
+                <div className="space-y-1.5 border-b border-neutral-300 pb-2 text-neutral-700">
+                  {[
+                    ['ต้นทุนค่าวัสดุ', boq.total_material_cost],
+                    ['ต้นทุนค่าแรง', boq.total_labor_cost],
+                    ['รวมต้นทุน', boq.total_cost],
+                    [`กำไร (${Number(boq.markup_percent ?? 15)}%)`, boq.markup_amount],
+                  ].map(([label, value]) => (
+                    <div key={label} className="flex justify-between gap-2">
+                      <span>{label}:</span>
+                      <span className="font-mono font-semibold">{baht(value || 0)} บาท</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="flex justify-between items-baseline gap-2">
+                <span className="font-extrabold text-sm">ราคาเสนอขายรวม</span>
+                <span className="font-mono text-base font-extrabold whitespace-nowrap">{baht(boq.grand_total || 0)} บาท</span>
+              </div>
+            </div>
 
             {/* ช่องลงนาม */}
             <div className="mt-10 grid grid-cols-2 gap-8 text-center text-xs break-inside-avoid">
-              <div className="rounded border border-neutral-300 p-3 space-y-4">
-                <p className="font-bold text-neutral-800">ผู้ถอดแบบและประมาณราคา</p>
-                <div className="h-12 border-b border-dotted border-black w-3/5 mx-auto" />
-                <p>(...................................................)</p>
-                <p className="text-[10px] text-neutral-500">วิศวกรผู้ประมาณราคา</p>
-              </div>
-
-              <div className="rounded border border-neutral-300 p-3 space-y-4">
-                <p className="font-bold text-neutral-800">ผู้อนุมัติราคาเสนอขาย</p>
-                <div className="h-12 border-b border-dotted border-black w-3/5 mx-auto" />
-                <p>(...................................................)</p>
-                <p className="text-[10px] text-neutral-500">ผู้จัดการโครงการ / ผู้มีอำนาจลงนาม</p>
-              </div>
+              {[
+                ['ผู้ถอดแบบและประมาณราคา', 'วิศวกรผู้ประมาณราคา'],
+                ['ผู้อนุมัติราคาเสนอขาย', 'ผู้จัดการโครงการ / ผู้มีอำนาจลงนาม'],
+              ].map(([title, role]) => (
+                <div key={title} className="rounded border border-neutral-300 p-4 space-y-4">
+                  <p className="font-bold text-neutral-800">{title}</p>
+                  <div className="h-16 flex items-center justify-center">
+                    <div className="border-b border-dotted border-black w-3/5" />
+                  </div>
+                  <div>
+                    <p className="font-semibold">(...................................................)</p>
+                    <p className="text-[10px] text-neutral-500">{role}</p>
+                    <p className="text-[10px] text-neutral-400">วันที่: ..... / ..... / .........</p>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </div>
     </Modal>
   )
 }
-
