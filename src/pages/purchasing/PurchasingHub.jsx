@@ -10,6 +10,7 @@ import { PR_STATUS, PO_STATUS, formatDateTimeParts } from '../../lib/purchasing'
 import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
 import { computePoTotals } from '../../lib/tax'
+import { computeRemainingPrItems } from '../../lib/purchasingPricing'
 import { extractPrSourceQuotation } from '../../lib/salesFlowUtils'
 import { getPoDueStatus, formatThaiDate } from '../../lib/poDueStatus'
 import PaymentActionModal from '../../components/PaymentActionModal'
@@ -534,6 +535,13 @@ export default function PurchasingHub() {
     }
     return acc
   }, {})
+
+  // ของใน PR ที่ยังไม่มีใน PO ใบไหน (ไม่นับ PO ที่ยกเลิก)
+  const unorderedPrItems = (pr, linkedPos) => {
+    if (!pr || pr.status === 'cancelled') return []
+    const ordered = linkedPos.filter((p) => p.status !== 'cancelled').flatMap((p) => p.purchase_order_items || [])
+    return computeRemainingPrItems(pr.purchase_requisition_items || [], ordered).items
+  }
 
   // ตัวกรอง
   const q = search.trim().toLowerCase()
@@ -2515,6 +2523,8 @@ export default function PurchasingHub() {
                           ? computeProcurementFlow({ mode: 'po', po: primaryPo })
                           : computeProcurementFlow({ mode: 'pr', pr: r, linkedPos })
 
+                        const missing = unorderedPrItems(r, linkedPos)
+
                         return (
                           <div
                             key={entry.id}
@@ -2549,6 +2559,16 @@ export default function PurchasingHub() {
                                 </span>
                               </div>
                             </div>
+
+                            {missing.length > 0 && (
+                              <div role="alert" className="flex items-start gap-2 px-4 sm:px-5 py-2 border-b border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-sm text-rose-800 dark:text-rose-300">
+                                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                                <div className="min-w-0">
+                                  <span className="font-bold">ของขาด ยังไม่ได้สั่งซื้อ {missing.length} รายการ: </span>
+                                  <span>{missing.map((i) => `${i.item_name} ${Number(i.quantity).toLocaleString('th-TH')} ${i.unit}`).join(', ')}</span>
+                                </div>
+                              </div>
+                            )}
 
                             {/* Card Body: Clean 12-Col Split (Left = PR Origin, Right = Linked POs) */}
                             <div className="grid grid-cols-1 md:grid-cols-12 divide-y md:divide-y-0 md:divide-x divide-slate-200 dark:divide-slate-800">
@@ -2745,10 +2765,12 @@ export default function PurchasingHub() {
                             const primaryPo = linkedPos[0] || null
                             const projObj = r?.projects || primaryPo?.projects
                             const customProj = r?.custom_project_name || primaryPo?.custom_project_name
-                            const linkedTotal = linkedPos.reduce((s, p) => s + getPoPayable(p), 0)
+                            const linkedTotal = linkedPos.filter((p) => p.status !== 'cancelled').reduce((s, p) => s + getPoPayable(p), 0)
                             const flow = isDirectPo
                               ? computeProcurementFlow({ mode: 'po', po: primaryPo })
                               : computeProcurementFlow({ mode: 'pr', pr: r, linkedPos })
+
+                            const missing = unorderedPrItems(r, linkedPos)
 
                             return (
                               <tr
@@ -2804,6 +2826,11 @@ export default function PurchasingHub() {
                                     <span className="text-slate-600 dark:text-slate-500 text-sm italic">
                                       ⏳ ยังไม่ออก PO
                                     </span>
+                                  )}
+                                  {missing.length > 0 && (
+                                    <div className="mt-1 text-xs font-bold text-rose-700 dark:text-rose-400" title={missing.map((m) => `${m.item_name} ${m.quantity} ${m.unit}`).join(', ')}>
+                                      ของขาด {missing.length} รายการ ยังไม่ได้สั่งซื้อ
+                                    </div>
                                   )}
                                 </td>
                                 <td className="py-3 px-3 align-middle text-right font-sans tabular-nums font-bold text-slate-900 dark:text-slate-100 border-r border-slate-200/60 dark:border-slate-800/60 whitespace-nowrap">
