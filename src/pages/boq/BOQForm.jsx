@@ -13,7 +13,7 @@ import {
   calculateKwLaborCost,
   calculateLaborLineTotal,
   syncLaborItemsWithKwp,
-  LABOR_RATE_PER_WATT,
+  LABOR_RATE_PER_WATT, isLaborOnlyItem
 } from '../../lib/boqLabor'
 import { calculateDocumentPricing } from '../../lib/tax'
 import { belongsToOtherCategory, buildPresets, collectPresetRows, findPresetCategory, findPresetItem, presetKey } from '../../lib/boqPresets'
@@ -195,12 +195,8 @@ function parseBoqItemsToState(rawItems) {
   rawItems.forEach((it) => {
     const matCost = Number(it.material_unit_cost || 0)
     const labCost = Number(it.labor_unit_cost || 0)
-    const isLaborOnly =
-      (labCost > 0 && matCost === 0) ||
-      String(it.category || '').includes('ค่าแรง') ||
-      String(it.category || '').toLowerCase().includes('labor')
 
-    if (isLaborOnly) {
+    if (isLaborOnlyItem(it)) {
       laborList.push({
         id: it.id || 'labor_' + Math.random().toString(36).slice(2, 9),
         item_name: it.item_name || '',

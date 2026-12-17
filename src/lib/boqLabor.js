@@ -62,3 +62,37 @@ export function syncLaborItemsWithKwp(laborItems = [], kwp, isManualOverride = f
     }
   })
 }
+
+/** แถวที่เป็นค่าแรงล้วน (ไม่ใช่พัสดุ) */
+export function isLaborOnlyItem(it) {
+  const category = String(it.category || '').toLowerCase()
+  return (Number(it.labor_unit_cost || 0) > 0 && Number(it.material_unit_cost || 0) === 0) ||
+    category.includes('ค่าแรง') ||
+    category.includes('labor')
+}
+
+export const PRINT_ITEMS_PER_CATEGORY = 2
+
+/**
+ * จัดกลุ่มรายการสำหรับใบพิมพ์ BOQ: ปกติตัดแถวค่าแรงออก และแสดงไม่เกิน 2 รายการต่อหมวด (เปิดได้ด้วย withLabor / allItems)
+ * ส่วนที่เหลือคืนเป็นจำนวนและยอดรวม เพื่อให้ยอดในใบยังบวกลงตัว
+ */
+export function buildBoqPrintGroups(items = [], { withLabor = false, allItems = false } = {}) {
+  const groups = new Map()
+  items.filter((it) => withLabor || !isLaborOnlyItem(it)).forEach((it) => {
+    const category = it.category || 'งานทั่วไป'
+    if (!groups.has(category)) groups.set(category, [])
+    const unitPrice = Number((isLaborOnlyItem(it) && Number(it.labor_unit_cost)) || it.material_unit_cost || 0)
+    groups.get(category).push({ ...it, print_unit: unitPrice, print_total: Number(it.quantity || 0) * unitPrice })
+  })
+  const limit = allItems ? Infinity : PRINT_ITEMS_PER_CATEGORY
+  return [...groups].map(([category, rows]) => {
+    const rest = rows.slice(limit)
+    return {
+      category,
+      shown: rows.slice(0, limit),
+      hiddenCount: rest.length,
+      hiddenTotal: rest.reduce((sum, it) => sum + it.print_total, 0),
+    }
+  })
+}
