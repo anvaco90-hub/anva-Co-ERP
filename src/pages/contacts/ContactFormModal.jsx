@@ -1,13 +1,27 @@
 import { useState, useEffect } from 'react'
-import { X, Building2, User, CreditCard, MapPin, Mail, Phone, FileText, Check, ShieldCheck, Landmark, Globe } from 'lucide-react'
+import { X, Check } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { syncContactToLegacyTables } from '../../lib/contactsSync'
+import { findTaxIdConflict, getEntityDisplayName } from '../../lib/contactsUtils'
 import Modal from '../../components/common/Modal'
+import Button from '../../components/common/Button'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
+
+const SECTION = 'grid grid-cols-1 gap-x-4 gap-y-3 py-4 sm:grid-cols-6'
+const SECTION_TITLE = 'text-sm font-bold text-slate-900 dark:text-slate-100 sm:col-span-6'
+const CHOICE = 'inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-slate-700 dark:text-slate-200'
+
+function Field({ label, className = '', children }) {
+  return (
+    <label className={`block min-w-0 ${className}`}>
+      <span className="mb-1 block font-semibold text-slate-700 dark:text-slate-300">{label}</span>
+      {children}
+    </label>
+  )
+}
 
 export default function ContactFormModal({ contact = null, initialRole = 'both', onClose, onSaved }) {
   const isEdit = Boolean(contact?.id)
-  const [activeSection, setActiveSection] = useState('all') // 'all' | 'basic' | 'address' | 'contact' | 'bank'
 
   const [form, setForm] = useState({
     contact_code: '',
@@ -53,7 +67,7 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
         is_vendor: Boolean(contact.is_vendor),
         business_name: contact.business_name || contact.company_name || '',
         tax_id: contact.tax_id || '',
-        branch_type: contact.branch_type || (contact.branch_code === '00000' ? 'head_office' : 'branch'),
+        branch_type: contact.branch_type === 'branch' || (contact.branch_code || '00000') !== '00000' ? 'branch' : 'head_office',
         branch_code: contact.branch_code || '00000',
         location_type: contact.location_type || 'thailand',
         registered_address: contact.registered_address || contact.address || '',
@@ -144,6 +158,27 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
         is_active: form.is_active,
       }
 
+      // แก้ไขรายเดิมโดยไม่แตะเลขภาษี/สาขา/ชื่อ ไม่ต้องตรวจ เพื่อให้ข้อมูลเก่าที่ซ้ำอยู่แล้วยังแก้ช่องอื่นได้
+      const identityChanged =
+        !isEdit ||
+        (contact.tax_id || null) !== payload.tax_id ||
+        (contact.branch_code || '00000') !== payload.branch_code ||
+        getEntityDisplayName(contact) !== payload.business_name
+      if (payload.tax_id && identityChanged) {
+        const { data: sameTax, error: taxErr } = await supabase.from('contacts').select('*').eq('tax_id', payload.tax_id)
+        if (taxErr) throw taxErr
+        const conflict = findTaxIdConflict(sameTax, { ...payload, id: contact?.id })
+        if (conflict) {
+          const name = getEntityDisplayName(conflict.row)
+          const inactive = conflict.row.is_active === false ? ' (ปิดใช้งานอยู่)' : ''
+          throw new Error(
+            conflict.sameBranch
+              ? `เลขผู้เสียภาษีและสาขานี้มีในทะเบียนแล้ว: "${name}"${inactive} ให้แก้ไขรายเดิมแทน`
+              : `"${name}"${inactive} มีในทะเบียนแล้วคนละสาขา ให้ใส่สาขาต่อท้ายชื่อ เช่น "${name} (สาขา ${payload.branch_code})"`
+          )
+        }
+      }
+
       let savedRecord = { ...payload, id: isEdit ? contact.id : undefined }
 
       if (isEdit) {
@@ -184,441 +219,264 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
   }
 
   return (
-    <Modal onClose={onClose} size="md" className="flex max-h-[95vh] flex-col overflow-hidden">
-        
-        {/* Header Modal Bar */}
-        <div className="flex items-center justify-between border-b border-slate-700 bg-slate-900 px-6 py-4">
-          <div className="flex items-center gap-3">
-            <div className="rounded-xl bg-amber-500/20 border border-amber-500/30 p-2 text-amber-400">
-              <Building2 className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="font-bold text-base text-white">
-                  {isEdit ? 'แก้ไขข้อมูลคู่ค้า / ผู้ติดต่อ' : 'เพิ่มคู่ค้า / ผู้ติดต่อใหม่'}
-                </h3>
-                <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                  {form.is_customer && form.is_vendor ? 'ลูกค้า & ผู้จำหน่าย' : form.is_customer ? 'ลูกค้า' : 'ผู้จำหน่าย'}
-                </span>
+    <Modal onClose={onClose} size="lg" labelledBy="contact-form-title" className="flex max-h-[95vh] flex-col overflow-hidden">
+      <div className="flex items-center justify-between gap-3 border-b border-slate-300 px-5 py-3.5 dark:border-slate-600">
+        <h3 id="contact-form-title" className="text-base font-bold text-slate-900 dark:text-slate-100">
+          {isEdit ? 'แก้ไขข้อมูลคู่ค้า / ผู้ติดต่อ' : 'เพิ่มคู่ค้า / ผู้ติดต่อใหม่'}
+        </h3>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="ปิด"
+          className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white cursor-pointer"
+        >
+          <X className="h-5 w-5" />
+        </button>
+      </div>
+
+      <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col text-sm">
+        <div className="min-h-0 flex-1 divide-y divide-slate-200 overflow-y-auto px-5 dark:divide-slate-700">
+          <section className={SECTION}>
+            <h4 className={SECTION_TITLE}>ข้อมูลหลัก</h4>
+            <div className="flex flex-wrap items-center gap-x-8 gap-y-2 sm:col-span-6">
+              <div role="radiogroup" aria-label="ประเภท" className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                <span className="font-semibold text-slate-700 dark:text-slate-300">ประเภท</span>
+                {[
+                  ['corporate', 'นิติบุคคล'],
+                  ['individual', 'บุคคลธรรมดา'],
+                ].map(([value, label]) => (
+                  <label key={value} className={CHOICE}>
+                    <input
+                      type="radio"
+                      name="contact-entity-type"
+                      className="h-4 w-4 cursor-pointer accent-emerald-600"
+                      checked={form.entity_type === value}
+                      onChange={() => handleChange('entity_type', value)}
+                    />
+                    {label}
+                  </label>
+                ))}
               </div>
-              <p className="text-sm text-slate-400">
-                สถาปัตยกรรมรวมศูนย์ (Unified Contacts) บันทึกครั้งเดียวใช้ได้ทั้งงานขายและจัดซื้อ
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition cursor-pointer"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        {/* Quick Section Switcher Bar */}
-        <div className="bg-slate-100 dark:bg-slate-800/80 px-6 py-2.5 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-slate-500 dark:text-slate-400 font-semibold text-xs mr-1 hidden sm:inline">หมวดข้อมูล:</span>
-          {[
-            { id: 'all', label: 'แสดงทุกส่วน' },
-            { id: 'basic', label: '1. ข้อมูลหลัก & เลขภาษี' },
-            { id: 'address', label: '2. ที่อยู่ & การจัดส่ง' },
-            { id: 'contact', label: '3. ผู้ประสานงาน' },
-            { id: 'bank', label: '4. บัญชีธนาคาร & โน้ต' },
-          ].map((sec) => (
-            <button
-              key={sec.id}
-              type="button"
-              onClick={() => setActiveSection(sec.id)}
-              className={`px-3 py-1 rounded-lg font-semibold text-sm transition-all cursor-pointer border ${
-                activeSection === sec.id
-                  ? 'bg-[var(--primary)] text-white border-[var(--primary)]  dark:text-slate-950 dark:border-amber-500 shadow-2xs'
-                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-slate-400'
-              }`}
-            >
-              {sec.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-6 text-sm sm:text-sm">
-          {error && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 font-semibold flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-rose-600"></span>
-              <span>{error}</span>
-            </div>
-          )}
-
-          {/* ส่วนที่ 1: การจำแนกประเภทและบทบาทคู่ค้า (Entity & Roles) */}
-          {(activeSection === 'all' || activeSection === 'basic') && (
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
-                <h4 className="font-bold text-sm uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-sky-100 text-sky-700 text-xs font-black">1</span>
-                  <span>ข้อมูลหลักและสถานะภาษี (General & Tax Info)</span>
-                </h4>
-                <span className="text-xs text-slate-400 font-medium">* จำเป็นต้องระบุ</span>
-              </div>
-
-              {/* เลือกประเภทนิติบุคคล / บุคคลธรรมดา + บทบาท */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 dark:bg-slate-800/40 p-4 rounded-xl border border-slate-200/80 dark:border-slate-700/60">
-                <div>
-                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                    สถานะทางกฎหมาย (Legal Entity Type) *
+              <div role="group" aria-label="บทบาท" className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                <span className="font-semibold text-slate-700 dark:text-slate-300">บทบาท *</span>
+                {[
+                  ['is_customer', 'ลูกค้า'],
+                  ['is_vendor', 'ผู้จำหน่าย'],
+                ].map(([field, label]) => (
+                  <label key={field} className={CHOICE}>
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 cursor-pointer accent-emerald-600"
+                      checked={form[field]}
+                      onChange={(e) => handleChange(field, e.target.checked)}
+                    />
+                    {label}
                   </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleChange('entity_type', 'corporate')}
-                      className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold border transition cursor-pointer ${
-                        form.entity_type === 'corporate'
-                          ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-2xs'
-                          : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-100'
-                      }`}
-                    >
-                      <Building2 className="h-3.5 w-3.5" />
-                      <span>นิติบุคคล (Corporate)</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleChange('entity_type', 'individual')}
-                      className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold border transition cursor-pointer ${
-                        form.entity_type === 'individual'
-                          ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-2xs'
-                          : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-100'
-                      }`}
-                    >
-                      <User className="h-3.5 w-3.5" />
-                      <span>บุคคลธรรมดา (Individual)</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                    บทบาทคู่ค้าในระบบ (Business Roles) *
-                  </label>
-                  <div className="flex items-center gap-4 pt-1">
-                    <label className="flex items-center gap-2 cursor-pointer font-bold text-sm text-sky-800 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 px-3 py-1.5 rounded-xl">
-                      <input
-                        type="checkbox"
-                        checked={form.is_customer}
-                        onChange={(e) => handleChange('is_customer', e.target.checked)}
-                        className="rounded border-sky-300 text-sky-600 focus:ring-sky-500 h-4 w-4 cursor-pointer"
-                      />
-                      <span>ลูกค้า (Customer)</span>
-                    </label>
-                    <label className="flex items-center gap-2 cursor-pointer font-bold text-sm text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-3 py-1.5 rounded-xl">
-                      <input
-                        type="checkbox"
-                        checked={form.is_vendor}
-                        onChange={(e) => handleChange('is_vendor', e.target.checked)}
-                        className="rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500 h-4 w-4 cursor-pointer"
-                      />
-                      <span>ผู้จำหน่าย (Vendor)</span>
-                    </label>
-                  </div>
-                </div>
-              </div>
-
-              {/* ชื่อบริษัท & รหัส */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-2">
-                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    ชื่อบริษัท / ชื่อร้านค้า / ชื่อ-นามสกุล *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="เช่น บริษัท เจริญโภคภัณฑ์อาหาร จำกัด (มหาชน)"
-                    value={form.business_name}
-                    onChange={(e) => handleChange('business_name', e.target.value)}
-                    className="input text-sm w-full font-bold"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    รหัสอ้างอิงภายใน (Code)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="เช่น CUST-0004 หรือ VEND-0012"
-                    value={form.contact_code}
-                    onChange={(e) => handleChange('contact_code', e.target.value)}
-                    className="input text-sm font-mono w-full"
-                  />
-                </div>
-              </div>
-
-              {/* ข้อมูลภาษี & สาขา */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    เลขประจำตัวผู้เสียภาษี (Tax ID 13 หลัก)
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={13}
-                    placeholder="เช่น 0107537000249"
-                    value={form.tax_id}
-                    onChange={(e) => handleChange('tax_id', e.target.value.replace(/\D/g, ''))}
-                    className="input text-sm font-mono w-full"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    สถานะสาขา (Branch Type)
-                  </label>
-                  <select
-                    value={form.branch_type}
-                    onChange={(e) => handleChange('branch_type', e.target.value)}
-                    className="input text-sm w-full"
-                  >
-                    <option value="head_office">สำนักงานใหญ่ (Head Office)</option>
-                    <option value="branch">สาขาย่อย (Branch)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    รหัสสาขา 5 หลัก
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={5}
-                    placeholder="00000"
-                    disabled={form.branch_type === 'head_office'}
-                    value={form.branch_type === 'head_office' ? '00000' : form.branch_code}
-                    onChange={(e) => handleChange('branch_code', e.target.value.replace(/\D/g, ''))}
-                    className="input text-sm font-mono w-full disabled:bg-slate-100 dark:disabled:bg-slate-800 disabled:text-slate-400"
-                  />
-                </div>
+                ))}
               </div>
             </div>
-          )}
 
-          {/* ส่วนที่ 2: ที่อยู่จดทะเบียน และ ที่อยู่จัดส่ง (Addresses) */}
-          {(activeSection === 'all' || activeSection === 'address') && (
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
-                <h4 className="font-bold text-sm uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-100 text-amber-800 text-xs font-black">2</span>
-                  <span>ที่อยู่และการติดต่อ (Addresses & Logistics)</span>
-                </h4>
-              </div>
+            <Field label="ชื่อบริษัท / ร้าน / ชื่อ-นามสกุล *" className="sm:col-span-4">
+              <input
+                type="text"
+                required
+                placeholder="เช่น บริษัท ตัวอย่าง จำกัด"
+                value={form.business_name}
+                onChange={(e) => handleChange('business_name', e.target.value)}
+                className="input font-semibold"
+              />
+            </Field>
+            <Field label="รหัส (เว้นว่างให้ระบบออกให้)" className="sm:col-span-2">
+              <input
+                type="text"
+                placeholder="เช่น CUST-0004"
+                value={form.contact_code}
+                onChange={(e) => handleChange('contact_code', e.target.value)}
+                className="input"
+              />
+            </Field>
+            <Field label="เลขประจำตัวผู้เสียภาษี" className="sm:col-span-2">
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={13}
+                placeholder="เลข 13 หลัก"
+                value={form.tax_id}
+                onChange={(e) => handleChange('tax_id', e.target.value.replace(/\D/g, ''))}
+                className="input tabular-nums"
+              />
+            </Field>
+            <Field label="สำนักงาน / สาขา" className="sm:col-span-2">
+              <select
+                value={form.branch_type}
+                onChange={(e) => handleChange('branch_type', e.target.value)}
+                className="input"
+              >
+                <option value="head_office">สำนักงานใหญ่</option>
+                <option value="branch">สาขา</option>
+              </select>
+            </Field>
+            <Field label="รหัสสาขา" className="sm:col-span-2">
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={5}
+                placeholder="00001"
+                disabled={form.branch_type === 'head_office'}
+                value={form.branch_type === 'head_office' ? '00000' : form.branch_code}
+                onChange={(e) => handleChange('branch_code', e.target.value.replace(/\D/g, ''))}
+                className="input tabular-nums disabled:bg-slate-100 disabled:text-slate-400 dark:disabled:bg-slate-800"
+              />
+            </Field>
+          </section>
 
-              <div>
-                <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  ที่อยู่จดทะเบียนตาม ภ.พ.20 / บัตรประชาชน (Registered Address)
-                </label>
-                <textarea
-                  rows={2}
-                  placeholder="เลขที่ อาคาร ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์"
-                  value={form.registered_address}
-                  onChange={(e) => handleChange('registered_address', e.target.value)}
-                  className="input text-sm w-full resize-none"
+          <section className={SECTION}>
+            <h4 className={SECTION_TITLE}>ที่อยู่</h4>
+            <Field label="ที่อยู่จดทะเบียน" className="sm:col-span-5">
+              <textarea
+                rows={2}
+                placeholder="เลขที่ อาคาร ถนน ตำบล/แขวง อำเภอ/เขต จังหวัด"
+                value={form.registered_address}
+                onChange={(e) => handleChange('registered_address', e.target.value)}
+                className="input resize-none"
+              />
+            </Field>
+            <Field label="รหัสไปรษณีย์" className="sm:col-span-1">
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={5}
+                placeholder="10330"
+                value={form.postal_code}
+                onChange={(e) => handleChange('postal_code', e.target.value.replace(/\D/g, ''))}
+                className="input tabular-nums"
+              />
+            </Field>
+            <div className="sm:col-span-6">
+              <label className={`${CHOICE} mb-1.5`}>
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 cursor-pointer accent-emerald-600"
+                  checked={sameAsRegistered}
+                  onChange={(e) => (e.target.checked ? handleCopyRegisteredAddress() : setSameAsRegistered(false))}
                 />
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
-                    ที่อยู่สำหรับจัดส่งสินค้า / วางบิล (Shipping / Billing Address)
-                  </label>
-                  <button
-                    type="button"
-                    onClick={handleCopyRegisteredAddress}
-                    className="text-sm text-sky-600 dark:text-sky-400 hover:underline font-semibold cursor-pointer"
-                  >
-                    คัดลอกจากที่อยู่จดทะเบียน
-                  </button>
-                </div>
+                ที่อยู่จัดส่ง / วางบิล ใช้ที่อยู่จดทะเบียน
+              </label>
+              {!sameAsRegistered && (
                 <textarea
                   rows={2}
-                  placeholder="ที่อยู่สำหรับจัดส่งสินค้าหรือเอกสารวางบิล (กรณีต่างจากสำนักงานใหญ่)"
+                  aria-label="ที่อยู่จัดส่ง / วางบิล"
+                  placeholder="ที่อยู่จัดส่ง / วางบิล (เว้นว่าง = ใช้ที่อยู่จดทะเบียน)"
                   value={form.shipping_address}
                   onChange={(e) => handleChange('shipping_address', e.target.value)}
-                  className="input text-sm w-full resize-none"
+                  className="input resize-none"
                 />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    เบอร์โทรศัพท์สำนักงาน (Office Phone)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="02-xxx-xxxx"
-                    value={form.office_phone}
-                    onChange={(e) => handleChange('office_phone', e.target.value)}
-                    className="input text-sm w-full"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    เว็บไซต์ (Website)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="www.example.com"
-                    value={form.website}
-                    onChange={(e) => handleChange('website', e.target.value)}
-                    className="input text-sm w-full"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    เครดิตเทอม (วัน)
-                  </label>
-                  <input
-                    type="number"
-                    placeholder="30"
-                    value={form.credit_days}
-                    onChange={(e) => handleChange('credit_days', e.target.value)}
-                    className="input text-sm w-full font-mono font-bold"
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ส่วนที่ 3: บุคคลผู้ประสานงาน (Contact Person) */}
-          {(activeSection === 'all' || activeSection === 'contact') && (
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
-                <h4 className="font-bold text-sm uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-emerald-800 text-xs font-black">3</span>
-                  <span>บุคคลผู้ประสานงานหลัก (Primary Contact Person)</span>
-                </h4>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    ชื่อผู้ติดต่อหลัก (Contact Person)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="คุณสมชาย ประสานงาน"
-                    value={form.contact_person_name}
-                    onChange={(e) => handleChange('contact_person_name', e.target.value)}
-                    className="input text-sm w-full"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    เบอร์มือถือตรง (Mobile)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="08x-xxx-xxxx"
-                    value={form.contact_person_mobile}
-                    onChange={(e) => handleChange('contact_person_mobile', e.target.value)}
-                    className="input text-sm w-full"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    อีเมลสำหรับส่งเอกสาร (Email)
-                  </label>
-                  <input
-                    type="email"
-                    placeholder="contact@company.com"
-                    value={form.contact_person_email}
-                    onChange={(e) => handleChange('contact_person_email', e.target.value)}
-                    className="input text-sm w-full"
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ส่วนที่ 4: บัญชีธนาคารสำหรับทำจ่าย & โน้ต (Bank Accounts & Memo) */}
-          {(activeSection === 'all' || activeSection === 'bank') && (
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
-                <h4 className="font-bold text-sm uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-purple-100 text-purple-800 text-xs font-black">4</span>
-                  <span>บัญชีธนาคารและการเงิน (Bank & Payment Info)</span>
-                </h4>
-                <span className="text-xs text-slate-400">สำหรับฝั่งจัดซื้อ/ทำจ่าย PAY</span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    ชื่อธนาคาร (Bank Name)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="เช่น กสิกรไทย, ไทยพาณิชย์, กรุงเทพ"
-                    value={form.bank_name}
-                    onChange={(e) => handleChange('bank_name', e.target.value)}
-                    className="input text-sm w-full"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    เลขที่บัญชี (Account No.)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="xxx-x-xxxxx-x"
-                    value={form.bank_account_no}
-                    onChange={(e) => handleChange('bank_account_no', e.target.value)}
-                    className="input text-sm font-mono w-full"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    ชื่อบัญชี (Account Name)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="ชื่อบัญชีรับเงิน"
-                    value={form.bank_account_name}
-                    onChange={(e) => handleChange('bank_account_name', e.target.value)}
-                    className="input text-sm w-full"
-                  />
-                </div>
-              </div>
-
-              <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
-                <CollapsibleDetailField value={form.notes} onChange={(v) => handleChange('notes', v)} addLabel="เพิ่มบันทึกข้อความภายใน" editLabel="บันทึกข้อความภายใน" placeholder="หมายเหตุเพิ่มเติมเกี่ยวกับคู่ค้ารายนี้..." />
-              </div>
-            </div>
-          )}
-
-          {/* Footer Buttons */}
-          <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-200 dark:border-slate-800">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={busy}
-              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer"
-            >
-              ยกเลิก
-            </button>
-            <button
-              type="submit"
-              disabled={busy}
-              className="rounded-lg bg-[var(--primary)]  px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[var(--primary-hover)] transition cursor-pointer flex items-center gap-1.5"
-            >
-              {busy ? (
-                <span>กำลังบันทึก...</span>
-              ) : (
-                <>
-                  <Check className="h-4 w-4" />
-                  <span>{isEdit ? 'บันทึกการแก้ไข' : 'บันทึกคู่ค้า'}</span>
-                </>
               )}
-            </button>
-          </div>
-        </form>
+            </div>
+          </section>
+
+          <section className={SECTION}>
+            <h4 className={SECTION_TITLE}>การติดต่อ</h4>
+            <Field label="ชื่อผู้ติดต่อ" className="sm:col-span-2">
+              <input
+                type="text"
+                placeholder="ชื่อ-นามสกุล"
+                value={form.contact_person_name}
+                onChange={(e) => handleChange('contact_person_name', e.target.value)}
+                className="input"
+              />
+            </Field>
+            <Field label="เบอร์มือถือ" className="sm:col-span-2">
+              <input
+                type="text"
+                placeholder="08x-xxx-xxxx"
+                value={form.contact_person_mobile}
+                onChange={(e) => handleChange('contact_person_mobile', e.target.value)}
+                className="input"
+              />
+            </Field>
+            <Field label="อีเมล" className="sm:col-span-2">
+              <input
+                type="email"
+                placeholder="contact@company.com"
+                value={form.contact_person_email}
+                onChange={(e) => handleChange('contact_person_email', e.target.value)}
+                className="input"
+              />
+            </Field>
+            <Field label="เบอร์สำนักงาน" className="sm:col-span-2">
+              <input
+                type="text"
+                placeholder="02-xxx-xxxx"
+                value={form.office_phone}
+                onChange={(e) => handleChange('office_phone', e.target.value)}
+                className="input"
+              />
+            </Field>
+            <Field label="เว็บไซต์" className="sm:col-span-2">
+              <input
+                type="text"
+                placeholder="www.example.com"
+                value={form.website}
+                onChange={(e) => handleChange('website', e.target.value)}
+                className="input"
+              />
+            </Field>
+            <Field label="เครดิตเทอม (วัน)" className="sm:col-span-2">
+              <input
+                type="number"
+                min="0"
+                placeholder="30"
+                value={form.credit_days}
+                onChange={(e) => handleChange('credit_days', e.target.value)}
+                className="input tabular-nums"
+              />
+            </Field>
+          </section>
+
+          <section className={SECTION}>
+            <h4 className={SECTION_TITLE}>บัญชีธนาคารและบันทึก</h4>
+            <Field label="ธนาคาร" className="sm:col-span-2">
+              <input
+                type="text"
+                placeholder="เช่น กสิกรไทย"
+                value={form.bank_name}
+                onChange={(e) => handleChange('bank_name', e.target.value)}
+                className="input"
+              />
+            </Field>
+            <Field label="เลขที่บัญชี" className="sm:col-span-2">
+              <input
+                type="text"
+                placeholder="xxx-x-xxxxx-x"
+                value={form.bank_account_no}
+                onChange={(e) => handleChange('bank_account_no', e.target.value)}
+                className="input tabular-nums"
+              />
+            </Field>
+            <Field label="ชื่อบัญชี" className="sm:col-span-2">
+              <input
+                type="text"
+                placeholder="ชื่อบัญชีรับเงิน"
+                value={form.bank_account_name}
+                onChange={(e) => handleChange('bank_account_name', e.target.value)}
+                className="input"
+              />
+            </Field>
+            <CollapsibleDetailField className="sm:col-span-6" value={form.notes} onChange={(v) => handleChange('notes', v)} addLabel="เพิ่มบันทึกข้อความภายใน" editLabel="บันทึกข้อความภายใน" placeholder="หมายเหตุเพิ่มเติมเกี่ยวกับคู่ค้ารายนี้..." />
+          </section>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-300 px-5 py-3 dark:border-slate-600">
+          {error && (
+            <p role="alert" className="mr-auto font-semibold text-rose-700 dark:text-rose-300">{error}</p>
+          )}
+          <Button variant="secondary" onClick={onClose} disabled={busy}>ยกเลิก</Button>
+          <Button type="submit" loading={busy} icon={<Check className="h-4 w-4" />}>
+            {busy ? 'กำลังบันทึก...' : isEdit ? 'บันทึกการแก้ไข' : 'บันทึกคู่ค้า'}
+          </Button>
+        </div>
+      </form>
     </Modal>
   )
 }
-

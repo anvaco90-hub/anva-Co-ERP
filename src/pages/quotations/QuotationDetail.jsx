@@ -14,7 +14,7 @@ import { canBillQuotation } from '../../lib/salesDocuments'
 import { useAuth } from '../../context/AuthContext'
 import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
-import { QUOTATION_TYPES, inferQuotationTaxType, round2 } from '../../lib/tax'
+import { QUOTATION_TYPES, inferLineProfit, inferQuotationTaxType, round2 } from '../../lib/tax'
 import { fetchQuotationLinkedDocs } from '../../lib/salesBilling'
 import { computeQuotationWorkflow, getCustomerApprovalDisplay } from '../../lib/salesFlowUtils'
 import {
@@ -455,6 +455,9 @@ export default function QuotationDetail() {
   const itemBaseCostSum = round2(
     items.reduce((s, it) => s + Number(it.base_cost || 0) * (Number(it.quantity) || 0), 0)
   )
+  const hasOwnLineProfit =
+    isProductMode &&
+    items.some((it) => it.base_cost != null && inferLineProfit(it.base_cost, it.unit_price, quotation.markup_percent).profit_type)
   const computedTotalCost =
     itemBaseCostSum > 0 ? itemBaseCostSum : round2(quotation.total_cost || 0)
   const effectiveAfterDiscount = round2(
@@ -1330,7 +1333,7 @@ export default function QuotationDetail() {
             {computedTotalCost > 0 && (
               <div className="no-print flex justify-between text-amber-800 dark:text-amber-300 pb-2 border-b border-slate-200 dark:border-slate-700">
                 <span>
-                  ต้นทุนรวมภายใน{Number(quotation.markup_percent || 0) > 0 ? ` (Markup +${quotation.markup_percent}%)` : ''}:
+                  ต้นทุนรวมภายใน{hasOwnLineProfit ? ' (กำไรกำหนดรายแถว)' : Number(quotation.markup_percent || 0) > 0 ? ` (Markup +${quotation.markup_percent}%)` : ''}:
                 </span>
                 <span className="font-mono font-bold">
                   {baht(computedTotalCost)} {quotation.currency || 'THB'}

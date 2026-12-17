@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ensureCustomerByName } from '../src/lib/contactsSync.js'
+import { ensureCustomerByName, syncContactToLegacyTables } from '../src/lib/contactsSync.js'
+import { customerFormFields, findCustomerByName, findTaxIdConflict, mergeUnifiedEntities } from '../src/lib/contactsUtils.js'
 
 // In-memory fake of the supabase query builder calls contactsSync makes.
 function fakeDb(tables = {}) {
@@ -71,5 +72,65 @@ test('an existing contact is reused, not duplicated', async () => {
   })
   const out = await ensureCustomerByName('บริษัท ทดสอบ', {}, client)
   assert.equal(db.contacts.length, 1)
+  assert.equal(out.contactId, 'c-1')
+})
+
+test('a new name carrying an existing tax ID never renames the existing customer', async () => {
+  const tax_id = '0105551234567'
+  const { db, client } = fakeDb({
+    contacts: [{ id: 'c-1', business_name: 'บริษัท เดิม', company_name: 'บริษัท เดิม', tax_id, is_customer: true, contact_type: 'customer' }],
+    customers: [{ id: 'l-1', customer_name: 'บริษัท เดิม', tax_id }],
+  })
+  const out = await ensureCustomerByName('บริษัท ใหม่', { tax_id }, client)
+  assert.equal(db.contacts[0].business_name, 'บริษัท เดิม')
+  assert.equal(db.customers[0].customer_name, 'บริษัท เดิม')
+  assert.equal(db.customers.length, 1)
+  assert.equal(out.id, 'l-1')
+  assert.equal(out.matchedByTax, true)
+})
+
+test('customer form fields: known customer fills every field, unknown one leaves nothing behind', () => {
+  const list = [{ customer_name: 'บริษัท  ก', address: 'A', tax_id: '1', postal_code: '10110', branch_no: '00002' }]
+  assert.deepEqual(customerFormFields(findCustomerByName(list, ' บริษัท ก ')), { address: 'A', postalCode: '10110', taxId: '1', branch: 'สาขาที่ 00002' })
+  assert.deepEqual(customerFormFields(findCustomerByName(list, 'ใหม่')), { address: '', postalCode: '', taxId: '', branch: 'สำนักงานใหญ่' })
+})
+
+test('registry: a second branch with the same tax ID gets its own legacy rows, the first keeps its name', async () => {
+  const tax_id = '0105551234567'
+  const a = { id: 'c-1', business_name: 'บริษัท ก', tax_id, branch_code: '00000', is_customer: true, is_vendor: true }
+  const b = { id: 'c-2', business_name: 'บริษัท ก (สาขา 00002)', tax_id, branch_code: '00002', is_customer: true, is_vendor: true }
+  const { db, client } = fakeDb({ customers: [{ id: 'l-1', customer_name: 'บริษัท ก', tax_id }], vendors: [{ id: 'v-1', vendor_name: 'บริษัท ก', tax_id }] })
+  await syncContactToLegacyTables(b, {}, client)
+  assert.deepEqual(db.customers.map((r) => r.customer_name), ['บริษัท ก', 'บริษัท ก (สาขา 00002)'])
+  assert.deepEqual(db.vendors.map((r) => r.vendor_name), ['บริษัท ก', 'บริษัท ก (สาขา 00002)'])
+  // pairing must not depend on row order
+  const merged = mergeUnifiedEntities([b, a], db.customers, 'customer')
+  assert.deepEqual(merged.map((m) => [m.contactId, m.legacyId]).sort(), [['c-1', 'l-1'], ['c-2', db.customers[1].id]])
+  // renaming still updates the same legacy row
+  await syncContactToLegacyTables({ ...a, business_name: 'บริษัท ข' }, { previousName: 'บริษัท ก' }, client)
+  assert.equal(db.customers.length, 2)
+  assert.equal(db.customers[0].customer_name, 'บริษัท ข')
+})
+
+test('findTaxIdConflict: same branch or same name clashes, another branch with its own name does not', () => {
+  const list = [{ id: 'c-1', business_name: 'บริษัท ก', tax_id: '0105551234567', branch_code: '00000' }]
+  const base = { tax_id: '0105551234567', business_name: 'อื่น', branch_code: '00000' }
+  assert.equal(findTaxIdConflict(list, base).sameBranch, true)
+  assert.equal(findTaxIdConflict(list, { ...base, business_name: 'บริษัท ก', branch_code: '00002' }).sameBranch, false)
+  assert.equal(findTaxIdConflict(list, { ...base, branch_code: '00002' }), null)
+  assert.equal(findTaxIdConflict(list, { ...base, id: 'c-1' }), null)
+  assert.equal(findTaxIdConflict(list, { ...base, tax_id: '' }), null)
+})
+
+test('linking an existing customer from a document never changes its stored data', async () => {
+  const contact = { id: 'c-1', business_name: 'บริษัท ก', tax_id: '0105551234567', registered_address: 'เดิม', address: 'เดิม', is_vendor: true, contact_type: 'vendor' }
+  const legacy = { id: 'l-1', customer_name: 'บริษัท ก', address: 'เดิม', phone: '02', tax_id: null }
+  const { db, client } = fakeDb({ contacts: [{ ...contact }], customers: [{ ...legacy }] })
+  const out = await ensureCustomerByName('บริษัท ก', { address: 'ใหม่', tax_id: '0999999999999' }, client)
+  assert.deepEqual(db.customers, [legacy])
+  assert.equal(db.contacts.length, 1)
+  assert.equal(db.contacts[0].tax_id, contact.tax_id)
+  assert.equal(db.contacts[0].registered_address, 'เดิม')
+  assert.equal(db.contacts[0].is_customer, true, 'now listed as a customer too')
   assert.equal(out.contactId, 'c-1')
 })

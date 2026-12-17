@@ -4,6 +4,12 @@
 @tailwind components;
 @tailwind utilities;
 
+/* รายการ/ปฏิทินของเบราว์เซอร์ (datalist, select, date) ให้สีตามธีมของระบบ ไม่ใช่ตามเครื่อง */
+@media screen {
+  :root { color-scheme: only light; }
+  :root.dark { color-scheme: dark; }
+}
+
 /* ============================================================== */
 /* ANVA & CO. SOLAR ERP DESIGN TOKENS (LIGHT & DARK THEMES)      */
 /* ============================================================== */

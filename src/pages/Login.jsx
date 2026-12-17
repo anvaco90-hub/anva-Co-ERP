@@ -33,13 +33,14 @@ export default function Login() {
         <div className="mt-5 space-y-3">
           <label className="block text-sm">
             อีเมล
-            <input className="input mt-1" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input className="input mt-1" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
           </label>
           <label className="block text-sm">
             รหัสผ่าน
             <input
               className="input mt-1"
               type="password"
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleLogin()}

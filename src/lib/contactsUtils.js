@@ -91,17 +91,21 @@ export function mergeUnifiedEntities(contactRows = [], legacyRows = [], role = '
   const unified = []
   const seenKeys = new Set()
 
-  const findMatchingLegacy = (contact) => {
-    for (const key of buildMatchKeys(contact)) {
-      const hit = legacyByKey.get(key)
-      if (hit && !usedLegacyIds.has(hit.id)) return hit
+  // Pair by name first for every contact, then by tax ID: branches share one tax ID, so pairing by
+  // tax ID first could hand a contact the legacy row of another branch.
+  const legacyByContact = new Map()
+  for (const prefix of ['name:', 'tax:']) {
+    for (const c of filteredContacts) {
+      if (legacyByContact.has(c)) continue
+      const hit = legacyByKey.get(buildMatchKeys(c).find((k) => k.startsWith(prefix)))
+      if (!hit || usedLegacyIds.has(hit.id)) continue
+      usedLegacyIds.add(hit.id)
+      legacyByContact.set(c, hit)
     }
-    return null
   }
 
   for (const c of filteredContacts) {
-    const leg = findMatchingLegacy(c)
-    if (leg) usedLegacyIds.add(leg.id)
+    const leg = legacyByContact.get(c) || null
 
     const displayName =
       getEntityDisplayName(c) || getEntityDisplayName(leg) || 'ไม่ระบุชื่อ'
@@ -235,4 +239,38 @@ export function vendorFormFields(v) {
     taxId: (v?.tax_id || '').replace(/\D/g, '').slice(0, 13),
     branchNo: v?.branch_no || '00000',
   }
+}
+
+// ข้อมูลลูกค้าที่แสดงในฟอร์มเอกสาร; ไม่พบในทะเบียน (ลูกค้าใหม่) = ช่องว่างทั้งหมด ไม่ให้ค่าของรายก่อนค้าง
+export function customerFormFields(c) {
+  const branchNo = c?.branch_no || '00000'
+  return {
+    address: c?.address || '',
+    postalCode: c?.postal_code || '',
+    taxId: c?.tax_id || '',
+    branch: branchNo === '00000' ? 'สำนักงานใหญ่' : `สาขาที่ ${branchNo}`,
+  }
+}
+
+export function findCustomerByName(customers, name) {
+  const key = normalizeName(name)
+  return key ? (customers || []).find((c) => normalizeName(c.customer_name) === key) || null : null
+}
+
+/**
+ * Contact with the same tax ID that clashes with the one being saved: same branch (a duplicate) or
+ * same name (document pickers select by name, so two branches need different names). Else null.
+ */
+export function findTaxIdConflict(contacts, { id, tax_id, branch_code, business_name }) {
+  const tax = normalizeTaxId(tax_id)
+  if (!tax || /^0+$/.test(tax)) return null
+  const row = (contacts || []).find(
+    (c) =>
+      c.id !== id &&
+      normalizeTaxId(c.tax_id) === tax &&
+      ((c.branch_code || '00000') === (branch_code || '00000') ||
+        normalizeName(getEntityDisplayName(c)) === normalizeName(business_name))
+  )
+  if (!row) return null
+  return { row, sameBranch: (row.branch_code || '00000') === (branch_code || '00000') }
 }

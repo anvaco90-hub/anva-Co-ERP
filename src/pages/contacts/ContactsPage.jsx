@@ -135,10 +135,12 @@ export default function ContactsPage() {
   }, [])
 
   // สถิติ KPIs
-  const totalCount = contacts.length
-  const customerCount = contacts.filter((c) => c.is_customer).length
-  const vendorCount = contacts.filter((c) => c.is_vendor).length
-  const bothCount = contacts.filter((c) => c.is_customer && c.is_vendor).length
+  // นับเฉพาะรายที่ตารางแสดงได้ (ไม่รวมที่ระงับ เว้นแต่ติ๊กแสดง) ให้ตัวเลขตรงกับรายการ
+  const countedContacts = showInactive ? contacts : contacts.filter((c) => c.is_active !== false)
+  const totalCount = countedContacts.length
+  const customerCount = countedContacts.filter((c) => c.is_customer).length
+  const vendorCount = countedContacts.filter((c) => c.is_vendor).length
+  const bothCount = countedContacts.filter((c) => c.is_customer && c.is_vendor).length
 
   // กรองข้อมูล
   const filteredContacts = useMemo(() => {
