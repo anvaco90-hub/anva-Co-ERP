@@ -5,12 +5,13 @@ import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../context/AuthContext";
 import { BUDGET_CATEGORIES, baht } from "../../lib/projects";
 import { can } from "../../lib/permissions";
+import { buildJobCostSheet } from "../../lib/jobCostSheet";
+import { loadProjectCost } from "../../lib/projectCostData";
 import {
-  computeProjectFinancialSummary,
   isCancelledStatus,
   normalizeBudgetCategory,
 } from "../../lib/projectFinancials";
-import StatusBadge from "./StatusBadge";
+import ProjectStatusControl from "./ProjectStatusControl";
 import { isStockIssuePosted } from "../../lib/quotationStockCheck";
 import { FieldError, fieldErrorClass } from "../../components/FieldError";
 import {
@@ -100,6 +101,8 @@ export default function ProjectDetail() {
   const [actionError, setActionError] = useState("");
   const [actionSuccess, setActionSuccess] = useState("");
   const [loading, setLoading] = useState(true);
+  const [costInput, setCostInput] = useState({});
+  const [costWarnings, setCostWarnings] = useState([]);
   const [importingBoq, setImportingBoq] = useState(false);
 
   // View Mode: 'categories' (สรุปรายหมวด) | 'itemized' (แจกแจงรายการอุปกรณ์ย่อย)
@@ -143,6 +146,7 @@ export default function ProjectDetail() {
           dbIssues,
           dbReturns,
           dbInvoices,
+          cost,
         ] = await Promise.all([
           safeListQuery(
             supabase.from("project_budget_items").select("*").eq("project_id", id).order("category"),
@@ -204,7 +208,10 @@ export default function ProjectDetail() {
               .order("issue_date", { ascending: false }),
             "sales_invoices"
           ),
+          loadProjectCost(id),
         ]);
+        setCostInput(cost.input);
+        setCostWarnings(cost.warnings);
 
         setItems(dbItems);
         setPurchaseRequisitions(dbPRs);
@@ -232,6 +239,12 @@ export default function ProjectDetail() {
         );
         setPurchaseOrders(simPOs);
         setExpenses(SIMULATED_EXPENSES.slice(0, 3));
+        setCostInput({
+          project: simMatch,
+          pos: simPOs,
+          expenses: SIMULATED_EXPENSES.slice(0, 3),
+        });
+        setCostWarnings([]);
         setPurchaseRequisitions([]);
         setQuotations([]);
         setBoqs([]);
@@ -257,47 +270,31 @@ export default function ProjectDetail() {
     load();
   }, [load]);
 
-  const financial = useMemo(
-    () =>
-      computeProjectFinancialSummary({
-        project,
-        budgetItems: items,
-        purchaseOrders,
-        purchaseOrderItems: purchaseOrders.flatMap((po) => po.purchase_order_items || []),
-        expenses,
-        stockIssues,
-        stockAdjustments,
-        quotations,
-        boqs,
-        salesInvoices,
-      }),
-    [project, items, purchaseOrders, expenses, stockIssues, stockAdjustments, quotations, boqs, salesInvoices]
+  const sheet = useMemo(
+    () => buildJobCostSheet({ ...costInput, budgetItems: items }),
+    [costInput, items]
   );
 
-  const {
-    contractAmount,
-    contractSourceLabel,
-    totalBudget,
-    budgetFromItemsOnly,
-    allocatedBudget,
-    poTotalSpent,
-    expTotalSpent,
-    netStoreCost,
-    netStoreDelta,
-    storeIssuedTotal,
-    storeReturnedTotal,
-    totalActualSpent,
-    remainingBudget,
-    budgetUsagePct,
-    projectedGrossMargin,
-    projectedGrossMarginPct,
-    billedTotal,
-    collectedTotal,
-    activePOs,
-    activeExpenses,
-    activeInvoices,
-    categorySummary,
-  } = financial;
+  const contractAmount = sheet.contract.subtotal;
+  const contractSourceLabel = sheet.contract.source ? `อ้างอิง: ${sheet.contract.source} (ก่อน VAT)` : "ยังไม่ได้ระบุสัญญาหรือใบเสนอราคา";
+  const totalBudget = sheet.budget;
+  const budgetFromItemsOnly = !(Number(project?.budget_total) > 0) && sheet.budget > 0;
+  const allocatedBudget = items.reduce((s, i) => s + Number(i.budgeted_amount || 0), 0);
+  const poTotalSpent = sheet.sources.po;
+  const expTotalSpent = sheet.sources.expense;
+  const siteTotalSpent = sheet.sources.fleet + sheet.sources.labor + sheet.sources.retention;
+  const { netStoreCost, netStoreDelta, issuedTotal: storeIssuedTotal, returnedTotal: storeReturnedTotal } = sheet.store;
+  const totalActualSpent = sheet.directCost;
+  const remainingBudget = sheet.remaining;
+  const budgetUsagePct = sheet.usagePct.toFixed(1);
+  const projectedGrossMargin = contractAmount > 0 ? contractAmount - totalBudget : 0;
+  const projectedGrossMarginPct = contractAmount > 0 ? ((projectedGrossMargin / contractAmount) * 100).toFixed(1) : "0.0";
+  const billedTotal = sheet.billed.total;
+  const collectedTotal = sheet.received.total;
+  const activePOs = purchaseOrders.filter((r) => !isCancelledStatus(r.status));
+  const activeExpenses = expenses.filter((r) => !isCancelledStatus(r.status));
+  const activeInvoices = salesInvoices.filter((r) => !isCancelledStatus(r.status));
+  const categorySummary = sheet.categories.map((c) => ({ ...c, actualSpent: c.actual }));
 
   const durationDays = calcDurationDays(project?.start_date, project?.end_date);
 
@@ -612,7 +609,19 @@ export default function ProjectDetail() {
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-center">
-            <StatusBadge status={project.status} />
+            <ProjectStatusControl
+              project={project}
+              canEdit={canEdit && !isSimulation}
+              onChanged={(status, updated_at) => setProject((p) => ({ ...p, status, updated_at }))}
+            />
+            {!isSimulation && (
+              <Link
+                to={`/accounting/job-cost-sheet?project=${id}`}
+                className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-2xs transition"
+              >
+                รายงานสรุป
+              </Link>
+            )}
             {canEdit && !isSimulation && (
               <Link
                 to={`/projects/${id}/edit`}
@@ -670,6 +679,12 @@ export default function ProjectDetail() {
         </div>
       </div>
 
+      {costWarnings.length > 0 && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-950/40 p-3 text-sm text-amber-800 dark:text-amber-300">
+          อ่านข้อมูลบางส่วนไม่สำเร็จ ยอดอาจไม่ครบ: {costWarnings.join(" · ")}
+        </div>
+      )}
+
       {actionError && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800 flex items-center justify-between">
           <span>{actionError}</span>
@@ -726,7 +741,7 @@ export default function ProjectDetail() {
             <span className="font-bold text-amber-800 dark:text-amber-400">{budgetUsagePct}%</span>
           </div>
           <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">
-            PO {baht(poTotalSpent)} · EXP {baht(expTotalSpent)} · สโตร์ {netStoreDelta < 0 ? `-${baht(Math.abs(netStoreDelta))}` : baht(netStoreCost)}
+            PO {baht(poTotalSpent)} · EXP {baht(expTotalSpent)} · สโตร์ {netStoreDelta < 0 ? `-${baht(Math.abs(netStoreDelta))}` : baht(netStoreCost)} · หน้างาน {baht(siteTotalSpent)}
           </div>
           <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-amber-100 dark:bg-amber-950/60">
             <div
@@ -1274,9 +1289,9 @@ export default function ProjectDetail() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2 text-sm font-bold">
-                  <Link to="/boq/new" className="text-sky-700 dark:text-sky-400 hover:underline">+ BOQ</Link>
+                  <Link to={`/boq/new?project_id=${id}`} className="text-sky-700 dark:text-sky-400 hover:underline">+ BOQ</Link>
                   <span className="text-slate-300 dark:text-slate-700">|</span>
-                  <Link to="/quotations/new" className="text-sky-700 dark:text-sky-400 hover:underline">+ ใบเสนอราคา</Link>
+                  <Link to={`/quotations/new?project_id=${id}`} className="text-sky-700 dark:text-sky-400 hover:underline">+ ใบเสนอราคา</Link>
                 </div>
               </div>
 
@@ -1467,7 +1482,7 @@ export default function ProjectDetail() {
 
               <div className="mt-3 space-y-2.5">
                 {(docLimit > 0 ? expenses.slice(0, docLimit) : expenses).map((exp) => (
-                  <div key={exp.id || exp.expense_no} className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition flex items-center justify-between">
+                  <Link key={exp.id || exp.expense_no} to={`/accounting/expenses/${exp.id}`} className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition flex items-center justify-between">
                     <div className="min-w-0 pr-2">
                       <div className="flex items-center gap-1.5">
                         <span className="rounded bg-blue-100 dark:bg-blue-950 px-1.5 py-0.5 text-xs font-black text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">EXP</span>
@@ -1484,7 +1499,7 @@ export default function ProjectDetail() {
                         {exp.status || "จ่ายเงินแล้ว"}
                       </span>
                     </div>
-                  </div>
+                  </Link>
                 ))}
 
                 {(docLimit > 0 && expenses.length < docLimit
@@ -1493,7 +1508,7 @@ export default function ProjectDetail() {
                     ? salesInvoices
                     : []
                 ).map((inv) => (
-                  <div key={inv.id} className="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/30 dark:bg-emerald-950/20 p-3 flex items-center justify-between">
+                  <Link key={inv.id} to={`/sales/billing/${inv.id}`} className="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/30 dark:bg-emerald-950/20 p-3 flex items-center justify-between">
                     <div>
                       <div className="flex items-center gap-1.5">
                         <span className="rounded bg-emerald-100 dark:bg-emerald-950 px-1.5 py-0.5 text-xs font-black text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">INV</span>
@@ -1507,7 +1522,7 @@ export default function ProjectDetail() {
                     <span className="inline-block rounded-full bg-white dark:bg-slate-800 border border-emerald-200 dark:border-emerald-700 px-2 py-0.5 text-[9px] font-bold text-emerald-800 dark:text-emerald-300">
                       {inv.status}
                     </span>
-                  </div>
+                  </Link>
                 ))}
 
                 {expenses.length === 0 && salesInvoices.length === 0 && (

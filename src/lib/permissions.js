@@ -5,7 +5,7 @@ import { toast } from './toast.js'
 const ALL = ['management', 'accounting', 'purchasing', 'store']
 
 export const WRITE_ROLES = {
-  projects: ['management'],
+  projects: ['management', 'purchasing'],
   quotations: ALL,
   sales_docs: ['management', 'accounting'],
   purchasing: ALL,

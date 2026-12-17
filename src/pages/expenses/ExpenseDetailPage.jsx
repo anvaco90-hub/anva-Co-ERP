@@ -186,9 +186,11 @@ export default function ExpenseDetailPage() {
                 แก้ไข
               </Button>
             )}
-            <Button variant="danger" size="sm" icon={<Ban className="h-3.5 w-3.5" />} onClick={() => requireWrite(profile?.role, 'expenses') && setCancelDocOpen(true)}>
-              ยกเลิกเอกสาร
-            </Button>
+            {!(isPurchasing && !e.po_id) && (
+              <Button variant="danger" size="sm" icon={<Ban className="h-3.5 w-3.5" />} onClick={() => requireWrite(profile?.role, 'expenses') && setCancelDocOpen(true)}>
+                ยกเลิกเอกสาร
+              </Button>
+            )}
           </div>
         )}
       </div>

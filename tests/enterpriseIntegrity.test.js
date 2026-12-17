@@ -13,7 +13,6 @@ import {
 
 import {
   calculateStoreMaterialNetCost,
-  computeProjectFinancialSummary,
   resolveProjectContractInfo,
   normalizeBudgetCategory,
   resolveExpenseBudgetCategory,
@@ -155,74 +154,6 @@ test('Project Financials: calculateStoreMaterialNetCost subtracts return transac
   assert.equal(result.netStoreCost, 6500)
 })
 
-test('Project Financials: computeProjectFinancialSummary cross-department aggregation', () => {
-  const project = {
-    id: 'prj-101',
-    project_code: 'PRJ-TEST',
-    contract_amount: 1000000,
-    budget_total: 800000,
-  }
-
-  const purchaseOrders = [
-    { id: 'po-1', grand_total: 300000, paid_amount: 150000, status: 'open' },
-    { id: 'po-2', grand_total: 100000, paid_amount: 100000, status: 'received' },
-    { id: 'po-3', grand_total: 50000, status: 'cancelled' }, // Should be excluded
-  ]
-
-  const expenses = [
-    { id: 'exp-1', total_amount: 50000, status: 'approved', account_code: '5120-01' }, // Labor
-    { id: 'exp-2', total_amount: 20000, status: 'approved', account_code: '5210-01' }, // Admin
-    { id: 'exp-po', total_amount: 99999, status: 'รอดำเนินการ', account_code: '5110-01', po_id: 'po-1' }, // PO owns this cost: excluded
-  ]
-
-  const stockIssues = [
-    {
-      id: 'iss-1',
-      status: 'completed',
-      stock_issue_items: [{ quantity: 10, unit_cost: 1000 }], // 10,000
-    },
-  ]
-
-  const stockAdjustments = [
-    {
-      id: 'adj-1',
-      qty_before: 0,
-      qty_after: 2, // returned 2 units @ 1000 = 2,000
-      unit_cost: 1000,
-    },
-  ]
-
-  const summary = computeProjectFinancialSummary({
-    project,
-    purchaseOrders,
-    expenses,
-    stockIssues,
-    stockAdjustments,
-  })
-
-  // PO active = 400,000
-  assert.equal(summary.poTotalSpent, 400000)
-
-  // EXP active = 70,000
-  assert.equal(summary.expTotalSpent, 70000)
-
-  // Store net = 10,000 - 2,000 = 8,000
-  assert.equal(summary.netStoreDelta, 8000)
-
-  // Total actual = 400,000 + 70,000 + 8,000 = 478,000
-  assert.equal(summary.totalActualSpent, 478000)
-
-  // Remaining budget = 800,000 - 478,000 = 322,000
-  assert.equal(summary.remainingBudget, 322000)
-
-  // Projected Gross Margin = 1,000,000 - 800,000 = 200,000 (20.0%)
-  assert.equal(summary.projectedGrossMargin, 200000)
-  assert.equal(summary.projectedGrossMarginPct, '20.0')
-
-  // Actual Gross Profit = 1,000,000 - 478,000 = 522,000
-  assert.equal(summary.actualGrossProfit, 522000)
-})
-
 test('Accounting & AP: detectWhtFormType identifies corporate vs individual', () => {
   // Corporate -> WHT_53
   const juristic1 = detectWhtFormType({ vendorName: 'บริษัท เอบีซี จำกัด' })
@@ -267,32 +198,4 @@ test('Accounting & AP: computePoPaymentAccountingPlan maintains Debit == Credit 
   assert.equal(paymentPlanWithWht.totalDebit, 100000)
   assert.equal(paymentPlanWithWht.whtForThisPayment, 3000)
   assert.equal(paymentPlanWithWht.whtTaxType, 'WHT_53')
-})
-
-test('Project Financials: store issue of an item bought on the project PO is not counted twice', () => {
-  const summary = computeProjectFinancialSummary({
-    project: { id: 'p1' },
-    purchaseOrders: [
-      { id: 'po1', status: 'received', grand_total: 1000 },
-      { id: 'po2', status: 'cancelled', grand_total: 500 }, // its item does not exempt a store issue
-    ],
-    purchaseOrderItems: [
-      { po_id: 'po1', item_id: 'itemA' },
-      { po_id: 'po2', item_id: 'itemC' },
-    ],
-    stockIssues: [
-      {
-        id: 'iss-1',
-        status: 'completed',
-        stock_issue_items: [
-          { quantity: 2, unit_cost: 100, inventory_items: { id: 'itemA' } }, // bought on po1: skipped
-          { quantity: 3, unit_cost: 100, inventory_items: { id: 'itemB' } }, // from other stock: counted
-          { quantity: 1, unit_cost: 50, inventory_items: { id: 'itemC' } }, // only on a cancelled PO: counted
-        ],
-      },
-    ],
-    stockAdjustments: [{ qty_before: 0, qty_after: 1, unit_cost: 100, inventory_items: { id: 'itemA' } }], // return of itemA: skipped
-  })
-  assert.equal(summary.netStoreDelta, 350)
-  assert.equal(summary.totalActualSpent, 1350)
 })

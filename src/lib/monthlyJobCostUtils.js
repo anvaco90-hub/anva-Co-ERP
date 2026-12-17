@@ -1,3 +1,5 @@
+import { poBoughtItemIdsOf } from './projectFinancials.js'
+
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100
 
 export const THAI_MONTH_SHORT = [
@@ -19,8 +21,9 @@ const matchesYearMonth = (isoDate, year, month) => {
   return true
 }
 
-const sumIssueItems = (iss) =>
+const sumIssueItems = (iss, bought) =>
   (iss?.stock_issue_items || []).reduce((sum, line) => {
+    if (bought?.has(line?.item_id ?? line?.inventory_items?.id)) return sum
     const unitCost =
       Number(line?.unit_cost) > 0 ? Number(line.unit_cost) : Number(line?.inventory_items?.avg_unit_cost || 0)
     return sum + (Number(line?.quantity) || 0) * unitCost
@@ -60,6 +63,13 @@ export function buildMonthlyJobCostRows({
 
   for (const p of projects || []) ensureRow(p)
 
+  // items bought on a project's POs (any month) are already in its PO cost
+  const poBought = new Map()
+  for (const po of purchaseOrders || []) {
+    if (!po?.project_id || isCancelled(po.status)) continue
+    poBought.set(po.project_id, new Set([...(poBought.get(po.project_id) || []), ...poBoughtItemIdsOf([po])]))
+  }
+
   for (const inv of salesInvoices || []) {
     if (!inv?.project_id || isCancelled(inv.status)) continue
     if (!matchesYearMonth(inv.issue_date || inv.created_at, year, month)) continue
@@ -89,13 +99,14 @@ export function buildMonthlyJobCostRows({
     if (iss.approval_status === 'รออนุมัติ' || iss.approval_status === 'ไม่อนุมัติ') continue
     if (!matchesYearMonth(iss.issue_date || iss.created_at, year, month)) continue
     const row = map.get(iss.project_id)
-    if (row) row.storeIssued = round2(row.storeIssued + sumIssueItems(iss))
+    if (row) row.storeIssued = round2(row.storeIssued + sumIssueItems(iss, poBought.get(iss.project_id)))
   }
 
   for (const adj of stockAdjustments || []) {
     if (!adj?.source_project_id) continue
     const delta = Number(adj.qty_after || 0) - Number(adj.qty_before || 0)
     if (delta <= 0) continue
+    if (poBought.get(adj.source_project_id)?.has(adj.item_id ?? adj.inventory_items?.id)) continue
     if (!matchesYearMonth(adj.created_at, year, month)) continue
     const row = map.get(adj.source_project_id)
     if (row) {

@@ -8,7 +8,7 @@ import {
 const ROLES = ['admin', 'management', 'accounting', 'purchasing', 'store']
 const MATRIX = {
   //             admin mgmt  acc   pur   store
-  projects:     [true, true, false, false, false],
+  projects:     [true, true, false, true, false],
   quotations:   [true, true, true, true, true],
   sales_docs:   [true, true, true, false, false],
   purchasing:   [true, true, true, true, true],

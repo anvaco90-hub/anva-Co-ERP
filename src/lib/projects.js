@@ -23,3 +23,16 @@ export const BUDGET_CATEGORIES = [
 
 export const baht = (n) =>
   Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+/** Returns the new updated_at. `.single()` makes a row-level-security refusal (0 rows) an error. */
+export async function setProjectStatus(client, id, status) {
+  if (!Object.hasOwn(STATUS_LABELS, status)) throw new Error('สถานะโครงการไม่ถูกต้อง')
+  const { data, error } = await client
+    .from('projects')
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .select('updated_at')
+    .single()
+  if (error) throw error
+  return data.updated_at
+}

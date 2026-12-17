@@ -1,14 +1,25 @@
 // Per-project cost sheet: contract, billed installments, received, cost buckets, what is left.
 // All cost amounts are pre-VAT (VAT is claimed back, not a project cost).
-import { isApprovedQuotationStatus, isCancelledStatus } from './projectFinancials.js'
+import { fleetVat } from './moduleJournal.js'
+import {
+  calculateStoreMaterialNetCost,
+  isApprovedQuotationStatus,
+  isCancelledStatus,
+  normalizeBudgetCategory,
+  poBoughtItemIdsOf,
+  resolveExpenseBudgetCategory,
+} from './projectFinancials.js'
+import { BUDGET_CATEGORIES } from './projects.js'
 
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100
 const live = (rows = []) => rows.filter((r) => !isCancelledStatus(r?.status))
 const sum = (rows, f) => r2(rows.reduce((s, r) => s + (Number(f(r)) || 0), 0))
-const preVat = (d) => Number(d?.subtotal ?? d?.after_discount ?? d?.total_amount ?? 0)
+// subtotal defaults to 0 in the DB (POForm never writes it), so 0 means "not filled" and the total less VAT is used
+const preVat = (d) => Number(d?.subtotal) || Number(d?.after_discount) || (Number(d?.grand_total) || Number(d?.total_amount) || 0) - Number(d?.vat_amount || 0)
 
 export const COST_BUCKETS = [
   ['materials', 'ค่าของ / วัสดุ'],
+  ['stock', 'เบิกจากสต็อก (สุทธิ)'],
   ['transport', 'ค่าขนส่ง'],
   ['fuel', 'ค่าน้ำมัน'],
   ['labor', 'ค่าแรง / ผู้รับเหมา'],
@@ -42,7 +53,29 @@ export function contractOf(project, quotations = []) {
   return { subtotal, vat: r2(total - subtotal), total, source: total ? 'มูลค่าสัญญาในโครงการ' : '' }
 }
 
+// Stock issued (and returned, negative) for the project. Same filters as calculateStoreMaterialNetCost;
+// inPo rows are already paid for through the project's PO.
+function stockRowsOf(issues, adjustments, poBought) {
+  const row = (line, qty, base) => {
+    const item = line.inventory_items || {}
+    const itemId = line.item_id ?? item.id
+    const unitCost = Number(line.unit_cost) > 0 ? Number(line.unit_cost) : Number(item.avg_unit_cost || 0)
+    return { ...base, itemName: item.item_name || '-', unit: item.unit || '', qty, unitCost, amount: r2(qty * unitCost), inPo: itemId != null && poBought.has(itemId) }
+  }
+  const issued = issues
+    .filter((i) => !isCancelledStatus(i.status) && i.approval_status !== 'รออนุมัติ' && i.approval_status !== 'ไม่อนุมัติ')
+    .flatMap((i) => (i.stock_issue_items || []).map((l, n) => row(l, Number(l.quantity) || 0, { id: `${i.id}-${n}`, no: i.issue_no, date: i.issue_date })))
+  const returned = adjustments
+    .map((a) => ({ a, diff: Number(a.qty_after || 0) - Number(a.qty_before || 0) }))
+    .filter((x) => x.diff > 0)
+    .map(({ a, diff }) => row(a, -diff, { id: a.id, no: a.adj_no, date: a.created_at }))
+  return [...issued, ...returned]
+}
+
 export function buildJobCostSheet({
+  budgetItems = [],
+  stockIssues = [],
+  stockAdjustments = [],
   project = {},
   quotations = [],
   plannedInstallments = [],
@@ -94,35 +127,64 @@ export function buildJobCostSheet({
     net: sum(liveReceipts, (r) => r.net_received ?? Number(r.total_amount || 0) - Number(r.wht_amount || 0)),
   }
 
-  // costs
-  const buckets = Object.fromEntries(COST_BUCKETS.map(([k]) => [k, 0]))
-  const add = (k, v) => (buckets[k] = r2(buckets[k] + (Number(v) || 0)))
+  // costs: every amount becomes one line; buckets, categories and months all come from the lines
+  const livePos = live(pos)
+  const poBought = poBoughtItemIdsOf(livePos)
+  const stockRows = stockRowsOf(stockIssues, stockAdjustments, poBought)
+
+  const lines = []
+  const add = (source, bucket, cat, amount, id, no, date, label) =>
+    lines.push({ source, bucket, category: BUDGET_CATEGORIES[cat] ?? cat, amount: r2(amount), id, no, date, label })
   const byVendor = new Map()
-  for (const po of live(pos)) {
+  const addVendor = (name, amount) => byVendor.set(name, r2((byVendor.get(name) || 0) + amount))
+
+  for (const po of livePos) {
     const amt = r2(preVat(po))
-    add('materials', amt)
     const v = po.vendors?.vendor_name || po.custom_vendor_name || 'ไม่ระบุร้าน'
-    byVendor.set(v, r2((byVendor.get(v) || 0) + amt))
+    add('po', 'materials', 0, amt, po.id, po.po_no, po.order_date, v)
+    addVendor(v, amt)
   }
   // a PO-linked expense is the PO's bill: counted once through the PO
   for (const e of live(expenses).filter((x) => !x.po_id)) {
     const k = expenseBucket(e)
-    add(k, preVat(e))
-    if (k === 'materials') {
-      const v = e.vendor_name || e.expense_category || 'ไม่ระบุร้าน'
-      byVendor.set(v, r2((byVendor.get(v) || 0) + r2(preVat(e))))
-    }
+    add('expense', k, resolveExpenseBudgetCategory(e), preVat(e), e.id, e.expense_no, e.expense_date, e.description || e.expense_category || '-')
+    if (k === 'materials') addVendor(e.vendor_name || e.expense_category || 'ไม่ระบุร้าน', r2(preVat(e)))
   }
-  for (const f of fleet) add('fuel', f.amount)
+  for (const r of stockRows.filter((x) => !x.inPo)) add('stock', 'stock', 0, r.amount, r.id, r.no, r.date, r.itemName)
+  for (const f of fleet) add('fleet', 'fuel', 4, fleetVat(f).base, f.id, f.slip_no, f.transaction_date, f.vehicle_plate || 'ค่าน้ำมัน')
   const laborPaid = laborLines.filter((l) => l.sheet_status === 'จ่ายแล้ว')
-  for (const l of laborPaid) add('labor', l.amount)
-  for (const p of retentionPayments) add('labor', p.amount)
-  add('office', officeAllocated)
-  add('salary', salaryAllocated)
-  const totalCost = r2(Object.values(buckets).reduce((s, v) => s + v, 0))
+  for (const l of laborPaid) add('labor', 'labor', 1, l.amount, l.id, null, l.end_date, l.worker_name || 'ค่าแรงรายวัน')
+  for (const p of retentionPayments) add('retention', 'labor', 3, p.amount, p.id, p.retention_no, p.pay_date, p.contractor_name || 'ค่าประกันงาน')
+
+  const total = (rows) => sum(rows, (l) => l.amount)
+  const buckets = Object.fromEntries(COST_BUCKETS.map(([k]) => [k, total(lines.filter((l) => l.bucket === k))]))
+  buckets.office = r2(officeAllocated)
+  buckets.salary = r2(salaryAllocated)
+  const sources = Object.fromEntries(['po', 'expense', 'stock', 'fleet', 'labor', 'retention'].map((k) => [k, total(lines.filter((l) => l.source === k))]))
+  const directCost = total(lines)
+  const totalCost = r2(directCost + buckets.office + buckets.salary)
+
+  const budgeted = sum(budgetItems, (i) => i.budgeted_amount)
+  const budget = Number(project.budget_total) > 0 ? r2(project.budget_total) : budgeted
+  const categories = BUDGET_CATEGORIES.map((name) => {
+    const items = budgetItems.filter((i) => normalizeBudgetCategory(i.category) === name)
+    return { name, itemsCount: items.length, budgeted: sum(items, (i) => i.budgeted_amount), actual: total(lines.filter((l) => l.category === name)) }
+  })
+  const months = [...new Set(lines.map((l) => String(l.date || '').slice(0, 7)))].sort()
+  const monthly = months.map((month) => ({ month, amount: total(lines.filter((l) => String(l.date || '').slice(0, 7) === month)) }))
 
   return {
     contract,
+    store: calculateStoreMaterialNetCost(stockIssues, stockAdjustments, poBought),
+    stockRows,
+    lines,
+    sources,
+    directCost,
+    budget,
+    remaining: r2(budget - directCost),
+    usagePct: budget > 0 ? Math.round((directCost / budget) * 1000) / 10 : 0,
+    categories,
+    monthly,
     installments,
     billed,
     received,

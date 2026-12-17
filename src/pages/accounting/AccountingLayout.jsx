@@ -28,7 +28,7 @@ const reportTabs = [
   { to: '/accounting/ap-aging', label: 'เจ้าหนี้ (AP)', icon: Building2 },
   { to: '/accounting/ap-by-po', label: 'เจ้าหนี้ตาม PO', icon: Building2 },
   { to: '/accounting/job-cost-report', label: 'ต้นทุนงาน (รายเดือน)', icon: FileText },
-  { to: '/accounting/job-cost-sheet', label: 'ต้นทุนงาน (รายโครงการ)', icon: FileText },
+  { to: '/accounting/job-cost-sheet', label: 'รายงานสรุปโครงการ', icon: FileText },
 ]
 
 const siteWorkTabs = [

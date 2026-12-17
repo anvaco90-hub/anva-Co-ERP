@@ -1,28 +1,54 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { toast } from '../../lib/toast'
 import { baht } from '../../lib/projects'
-import { requireWrite, errorMessage } from '../../lib/permissions'
+import { can, requireWrite, errorMessage } from '../../lib/permissions'
 import { useAuth } from '../../context/AuthContext'
 import { COST_BUCKETS, buildJobCostSheet } from '../../lib/jobCostSheet'
-import { allocateOfficeCost, allocateSalaries, officeCost } from '../../lib/siteAllocation'
+import { loadProjectCost } from '../../lib/projectCostData'
+import { printElement } from '../../lib/printElement'
+import StatusBadge from '../projects/StatusBadge'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import Button from '../../components/common/Button'
-import { formatThaiDate } from '../../lib/accounting'
+import { exportToCSV, formatThaiDate } from '../../lib/accounting'
 import PageHeader from '../../components/common/PageHeader'
-import { Building2, Calculator, Calendar, FileText, Receipt, Save, Store, Wallet } from 'lucide-react'
+import { Building2, Calculator, Calendar, Download, FileText, Layers, Package, Printer, Receipt, Save, ShoppingCart, Store, Wallet } from 'lucide-react'
 
 const card = 'rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm'
 const h2 = 'flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200'
 const ico = 'h-4 w-4 text-slate-400'
 const maxDate = (...ds) => ds.flat().filter(Boolean).map((d) => String(d).slice(0, 10)).sort().pop() || ''
 
-// one source failing (e.g. a migration not applied yet) must not blank the whole sheet
-async function safe(label, q, warn) {
-  const { data, error } = await q
-  if (error) warn.push(`${label}: ${error.message}`)
-  return data || []
+const SOURCES = [
+  ['po', 'สั่งซื้อ (PO)'],
+  ['expense', 'ค่าใช้จ่ายทั่วไป'],
+  ['stock', 'เบิกจากสต็อก (หักของคืนแล้ว)'],
+  ['fleet', 'ค่าน้ำมัน (ฟีดการ์ด)'],
+  ['labor', 'ค่าแรงรายวัน'],
+  ['retention', 'ค่าประกันงาน'],
+]
+const DOC_PATHS = { po: '/purchasing/po/', expense: '/accounting/expenses/' }
+
+function Table({ icon: Icon, title, head, rows, empty }) {
+  return (
+    <div className={`${card} overflow-x-auto`}>
+      <div className={`${h2} px-4 pt-4 pb-2`}><Icon className={ico} />{title}</div>
+      <table className="w-full text-left text-sm">
+        <thead className="erp-thead">
+          <tr>{head.map(([label, right]) => <th key={label} className={`py-3 px-4 ${right ? 'text-right' : ''}`}>{label}</th>)}</tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+          {rows.length === 0 && <tr><td colSpan={head.length} className="erp-empty">{empty}</td></tr>}
+          {rows.map(([key, ...cells]) => (
+            <tr key={key} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+              {cells.map((c, i) => <td key={i} className={`py-2.5 px-4 ${head[i][1] ? 'text-right tabular-nums' : ''}`}>{c}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
 }
 
 export default function JobCostSheetPage() {
@@ -34,6 +60,7 @@ export default function JobCostSheetPage() {
   const [loading, setLoading] = useState(false)
   const [warnings, setWarnings] = useState([])
   const [extension, setExtension] = useState('')
+  const canSeeOffice = can(profile?.role, 'accounting')
 
   useEffect(() => {
     supabase.from('projects').select('id, project_code, project_name').order('project_name').then(({ data }) => setProjects(data || []))
@@ -42,65 +69,15 @@ export default function JobCostSheetPage() {
   const load = useCallback(async () => {
     if (!projectId) return setRaw(null)
     setLoading(true)
-    const warn = []
-    const eq = (t, sel) => supabase.from(t).select(sel).eq('project_id', projectId)
-    const [projectRows, quotations, billings, receipts, pos, expenses, fleet, labor, retention, logs] = await Promise.all([
-      safe('โครงการ', supabase.from('projects').select('*').eq('id', projectId), warn),
-      safe('ใบเสนอราคา', eq('quotations', 'id, quotation_no, status, subtotal, after_discount, vat_amount, grand_total, total_amount, issue_date, created_at'), warn),
-      safe('ใบวางบิล', eq('sales_invoices', 'id, invoice_no, installment_seq, issue_date, subtotal, vat_amount, total_amount, status'), warn),
-      safe('ใบเสร็จ', eq('tax_receipts', 'billing_id, status, issue_date, subtotal, total_amount, wht_amount, wht_rate, net_received'), warn),
-      safe('ใบ PO', eq('purchase_orders', 'id, po_no, order_date, status, subtotal, total_amount, custom_vendor_name, vendors(vendor_name)'), warn),
-      safe('ค่าใช้จ่าย', eq('expenses', 'id, expense_date, status, po_id, subtotal, total_amount, expense_category, description'), warn),
-      safe('ฟีดการ์ด', eq('fleet_card_expenses', 'amount, transaction_date'), warn),
-      safe('ค่าแรงรายวัน', eq('daily_labor_lines', 'amount, end_date, daily_labor_sheets(status)'), warn),
-      safe('ค่าประกันงาน', eq('retention_guarantees', 'id, retention_payments(amount, pay_date)'), warn),
-      safe('ลงหน้างาน', supabase.from('staff_site_logs').select('staff_id, month, project_id, days'), warn),
-    ])
-    const qIds = quotations.map((q) => q.id)
-    const planned = qIds.length ? await safe('แผนงวด', supabase.from('quotation_installments').select('quotation_id, seq').in('quotation_id', qIds), warn) : []
-
-    // office cost share for each month this project has site days
-    const months = [...new Set(logs.filter((l) => l.project_id === projectId).map((l) => l.month))]
-    let officeAllocated = 0
-    let salaryAllocated = 0
-    if (months.length) {
-      const officeExp = await safe('ค่าใช้จ่ายออฟฟิศ', supabase.from('expenses').select('expense_date, status, is_asset, subtotal, total_amount, project_id').is('project_id', null), warn)
-      for (const m of months) {
-        const cost = officeCost(officeExp.filter((e) => String(e.expense_date).startsWith(m)))
-        const row = allocateOfficeCost(cost, logs.filter((l) => l.month === m)).find((r) => r.key === projectId)
-        officeAllocated += row?.amount || 0
-      }
-      const sal = await safe('เงินเดือนออฟฟิศ', supabase.from('staff_salaries').select('staff_id, month, amount').in('month', months), warn)
-      for (const m of months) {
-        const salaries = Object.fromEntries(sal.filter((s) => s.month === m).map((s) => [s.staff_id, s.amount]))
-        salaryAllocated += allocateSalaries(salaries, logs.filter((l) => l.month === m)).find((r) => r.key === projectId)?.amount || 0
-      }
-    }
-
-    setRaw({
-      project: projectRows[0] || {},
-      quotations,
-      planned,
-      billings,
-      receipts,
-      pos,
-      expenses,
-      fleet,
-      laborLines: labor.map((l) => ({ ...l, sheet_status: l.daily_labor_sheets?.status })),
-      retentionPayments: retention.flatMap((r) => r.retention_payments || []),
-      officeAllocated,
-      salaryAllocated,
-    })
-    setExtension(projectRows[0]?.contract_extension_end || '')
+    const { input, warnings: warn } = await loadProjectCost(projectId, { canSeeOffice })
+    setRaw(input)
+    setExtension(input.project.contract_extension_end || '')
     setWarnings(warn)
     setLoading(false)
-  }, [projectId])
+  }, [projectId, canSeeOffice])
   useEffect(() => { load() }, [load])
 
-  const sheet = useMemo(
-    () => raw && buildJobCostSheet({ ...raw, plannedInstallments: raw.planned }),
-    [raw]
-  )
+  const sheet = useMemo(() => raw && buildJobCostSheet(raw), [raw])
   const lastUpdate = raw
     ? maxDate(
         raw.quotations.map((q) => q.issue_date || q.created_at),
@@ -115,7 +92,7 @@ export default function JobCostSheetPage() {
     : ''
 
   const saveExtension = async () => {
-    if (!requireWrite(profile?.role, 'accounting')) return
+    if (!can(profile?.role, 'accounting') && !requireWrite(profile?.role, 'projects')) return
     const { error } = await supabase.rpc('set_project_extension', { p_id: projectId, p_date: extension || null })
     if (error) return toast(errorMessage(error), 'error')
     toast('บันทึกวันต่อสัญญาแล้ว', 'success')
@@ -123,6 +100,19 @@ export default function JobCostSheetPage() {
   }
 
   const p = raw?.project || {}
+  const name = p.project_code ? `${p.project_code} · ${p.project_name}` : p.project_name
+  const sourceLabel = Object.fromEntries(SOURCES)
+  const exportLines = () =>
+    exportToCSV(`ProjectCost_${p.project_code}`, sheet.lines.map((l) => ({
+      ประเภท: sourceLabel[l.source], เลขที่: l.no || '', วันที่: String(l.date || '').slice(0, 10), รายการ: l.label, หมวดงบ: l.category, จำนวนเงิน: l.amount,
+    })))
+  const docRows = (source) => (sheet?.lines || []).filter((l) => l.source === source).map((l) => [
+    l.id,
+    <Link to={`${DOC_PATHS[source]}${l.id}`} className="font-semibold text-sky-600 hover:underline">{l.no || 'เปิดเอกสาร'}</Link>,
+    formatThaiDate(l.date),
+    l.label,
+    baht(l.amount),
+  ])
   const Row = ({ k, v, bold, tone = '' }) => (
     <div className={`flex justify-between gap-3 py-1 ${bold ? 'font-bold' : ''} ${tone}`}><span>{k}</span><span className="tabular-nums">{v}</span></div>
   )
@@ -131,8 +121,8 @@ export default function JobCostSheetPage() {
     <div className="space-y-4 text-sm">
       <PageHeader
         icon={Calculator}
-        title="ต้นทุนงานรายโครงการ"
-        subtitle="ยอดรับตามงวด ค่าของ ค่าแรง ค่าน้ำมัน ค่าใช้จ่ายออฟฟิศที่ปันส่วน และยอดคงเหลือ"
+        title="รายงานสรุปโครงการ"
+        subtitle="งบ ยอดใช้จริง ของเบิกจากสต็อก เอกสารจัดซื้อและค่าใช้จ่าย และการเบิกเงินตามงวด"
         actions={
           <div className="w-full sm:w-96">
             <SearchableProjectSelect projects={projects} value={projectId} onChange={(v) => setParams(v ? { project: v } : {})} />
@@ -149,7 +139,63 @@ export default function JobCostSheetPage() {
       {projectId && loading && <div className={`${card} erp-empty`}>กำลังโหลดข้อมูล...</div>}
 
       {sheet && !loading && (
-        <>
+        <div id="project-report" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2 font-semibold">{name}<StatusBadge status={p.status} /></div>
+            <div className="flex gap-2">
+              <Button variant="secondary" icon={<Download className="h-4 w-4" />} onClick={exportLines}>Excel</Button>
+              <Button variant="secondary" icon={<Printer className="h-4 w-4" />} onClick={() => printElement('project-report', `รายงานสรุปโครงการ ${name}`)}>พิมพ์</Button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {[
+              ['งบประมาณ', sheet.budget],
+              [`ใช้ไป (${sheet.usagePct}%)`, sheet.directCost],
+              ['คงเหลือ', sheet.remaining],
+              ['สัญญา − ต้นทุน (ก่อน VAT)', sheet.contract.subtotal - sheet.directCost],
+            ].map(([k, v]) => (
+              <div key={k} className={`${card} p-4`}>
+                <div className="text-slate-500">{k}</div>
+                <div className={`pt-1 text-xl font-bold tabular-nums ${v < 0 ? 'text-rose-600' : ''}`}>{baht(v)}</div>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className={`${card} p-4`}>
+              <div className={h2}><Wallet className={ico} />ค่าใช้จ่ายตามที่มา (ก่อน VAT)</div>
+              <div className="pt-2">
+                {SOURCES.map(([k, label]) => <Row key={k} k={label} v={baht(sheet.sources[k])} />)}
+                <Row k="ต้นทุนตรงของโครงการ" v={baht(sheet.directCost)} bold />
+                {canSeeOffice && <Row k="ค่าใช้จ่ายออฟฟิศ (ปันส่วน)" v={baht(sheet.buckets.office)} />}
+                {canSeeOffice && <Row k="เงินเดือนออฟฟิศ (ปันส่วน)" v={baht(sheet.buckets.salary)} />}
+              </div>
+            </div>
+            <Table icon={Layers} title="งบเทียบใช้จริงรายหมวด" empty=""
+              head={[['หมวด'], ['งบ', true], ['ใช้จริง', true], ['คงเหลือ', true]]}
+              rows={sheet.categories.map((c) => [c.name, c.name, baht(c.budgeted), baht(c.actual), baht(c.budgeted - c.actual)])} />
+          </div>
+
+          <Table icon={Package} title="ของที่เบิกและคืนสต็อก" empty="ยังไม่มีการเบิกพัสดุ"
+            head={[['วันที่'], ['เลขที่'], ['รายการ'], ['จำนวน', true], ['ราคา/หน่วย', true], ['รวม', true]]}
+            rows={sheet.stockRows.map((r) => [
+              r.id,
+              formatThaiDate(r.date),
+              r.no || '-',
+              <>{r.itemName}{r.inPo && <span className="ml-2 text-xs text-amber-600">นับใน PO แล้ว</span>}</>,
+              `${r.qty} ${r.unit}`,
+              baht(r.unitCost),
+              baht(r.amount),
+            ])} />
+          <Table icon={ShoppingCart} title="ใบสั่งซื้อ (PO)" empty="ยังไม่มี PO"
+            head={[['เลขที่'], ['วันที่'], ['ร้าน / บริษัท'], ['ยอดก่อน VAT', true]]} rows={docRows('po')} />
+          <Table icon={Receipt} title="ใบค่าใช้จ่าย" empty="ยังไม่มีค่าใช้จ่าย"
+            head={[['เลขที่'], ['วันที่'], ['รายการ'], ['ยอดก่อน VAT', true]]} rows={docRows('expense')} />
+          <Table icon={Calendar} title="ใช้จ่ายรายเดือน" empty="ยังไม่มีค่าใช้จ่าย"
+            head={[['เดือน'], ['ยอด', true]]}
+            rows={sheet.monthly.map((m) => [m.month, m.month ? new Date(`${m.month}-01`).toLocaleDateString('th-TH', { year: 'numeric', month: 'long' }) : 'ไม่ระบุวันที่', baht(m.amount)])} />
+
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <div className={`${card} space-y-1 p-4 lg:col-span-2`}>
               <div className={h2}><Building2 className={ico} />{p.project_code ? `${p.project_code} · ` : ''}{p.project_name}</div>
@@ -233,7 +279,7 @@ export default function JobCostSheetPage() {
             <div className={`${card} p-4`}>
               <div className={h2}><Wallet className={ico} />ค่าใช้จ่ายจริง (ก่อน VAT)</div>
               <div className="pt-2">
-                {COST_BUCKETS.map(([k, label]) => <Row key={k} k={label} v={baht(sheet.buckets[k])} />)}
+                {COST_BUCKETS.filter(([k]) => canSeeOffice || (k !== 'office' && k !== 'salary')).map(([k, label]) => <Row key={k} k={label} v={baht(sheet.buckets[k])} />)}
                 <Row k="รวมยอดค่าใช้จ่ายทั้งหมด" v={baht(sheet.totalCost)} bold />
                 {sheet.laborPending > 0 && <div className="pt-1 text-sm text-amber-600">ค่าแรงรายวันที่ยังไม่จ่าย {baht(sheet.laborPending)} (ไม่นับรวม)</div>}
               </div>
@@ -256,7 +302,7 @@ export default function JobCostSheetPage() {
               </div>
             </div>
           </div>
-        </>
+        </div>
       )}
     </div>
   )

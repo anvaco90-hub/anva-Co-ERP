@@ -1,0 +1,72 @@
+// Reads everything buildJobCostSheet needs for one project. Used by the summary report and the project page.
+import { supabase as defaultSupabase } from './supabase.js'
+import { allocateOfficeCost, allocateSalaries, officeCost } from './siteAllocation.js'
+
+// one source failing (e.g. a migration not applied yet) must not blank the whole sheet
+async function safe(label, q, warn) {
+  const { data, error } = await q
+  if (error) warn.push(`${label}: ${error.message}`)
+  return data || []
+}
+
+export async function loadProjectCost(projectId, { client = defaultSupabase, canSeeOffice = false } = {}) {
+  const warn = []
+  const eq = (t, sel, col = 'project_id') => client.from(t).select(sel).eq(col, projectId)
+  const stockItem = 'inventory_items(id, item_name, unit, avg_unit_cost)'
+  const [projectRows, budgetItems, quotations, billings, receipts, pos, expenses, fleet, labor, retention, logs, stockIssues, stockAdjustments] = await Promise.all([
+    safe('โครงการ', eq('projects', '*', 'id'), warn),
+    safe('งบประมาณ', eq('project_budget_items', '*'), warn),
+    safe('ใบเสนอราคา', eq('quotations', 'id, quotation_no, status, subtotal, after_discount, vat_amount, grand_total, total_amount, issue_date, created_at'), warn),
+    safe('ใบวางบิล', eq('sales_invoices', 'id, invoice_no, installment_seq, issue_date, subtotal, vat_amount, total_amount, status'), warn),
+    safe('ใบเสร็จ', eq('tax_receipts', 'billing_id, status, issue_date, subtotal, total_amount, wht_amount, wht_rate, net_received'), warn),
+    safe('ใบ PO', eq('purchase_orders', 'id, po_no, order_date, status, subtotal, total_amount, grand_total, vat_amount, custom_vendor_name, vendors(vendor_name), purchase_order_items(po_id, item_id, goods_receipt_items(stock_lots(item_id)))'), warn),
+    safe('ค่าใช้จ่าย', eq('expenses', 'id, expense_no, expense_date, status, po_id, subtotal, vat_amount, total_amount, expense_category, account_code, description'), warn),
+    safe('ฟีดการ์ด', eq('fleet_card_expenses', 'id, slip_no, vehicle_plate, amount, vat_claim, transaction_date'), warn),
+    safe('ค่าแรงรายวัน', eq('daily_labor_lines', 'id, worker_name, amount, end_date, daily_labor_sheets(status)'), warn),
+    safe('ค่าประกันงาน', eq('retention_guarantees', 'id, retention_no, contractor_name, retention_payments(amount, pay_date)'), warn),
+    safe('ลงหน้างาน', client.from('staff_site_logs').select('staff_id, month, project_id, days'), warn),
+    safe('ใบเบิกพัสดุ', eq('stock_issues', `id, issue_no, issue_date, approval_status, stock_issue_items(item_id, quantity, unit_cost, ${stockItem})`), warn),
+    safe('คืนคลัง', eq('stock_adjustments', `id, adj_no, item_id, qty_before, qty_after, unit_cost, created_at, ${stockItem}`, 'source_project_id'), warn),
+  ])
+  const qIds = quotations.map((q) => q.id)
+  const planned = qIds.length ? await safe('แผนงวด', client.from('quotation_installments').select('quotation_id, seq').in('quotation_id', qIds), warn) : []
+
+  // office cost share for each month this project has site days
+  const months = canSeeOffice ? [...new Set(logs.filter((l) => l.project_id === projectId).map((l) => l.month))] : []
+  let officeAllocated = 0
+  let salaryAllocated = 0
+  if (months.length) {
+    const officeExp = await safe('ค่าใช้จ่ายออฟฟิศ', client.from('expenses').select('expense_date, status, is_asset, subtotal, total_amount, project_id').is('project_id', null), warn)
+    for (const m of months) {
+      const cost = officeCost(officeExp.filter((e) => String(e.expense_date).startsWith(m)))
+      const row = allocateOfficeCost(cost, logs.filter((l) => l.month === m)).find((r) => r.key === projectId)
+      officeAllocated += row?.amount || 0
+    }
+    const sal = await safe('เงินเดือนออฟฟิศ', client.from('staff_salaries').select('staff_id, month, amount').in('month', months), warn)
+    for (const m of months) {
+      const salaries = Object.fromEntries(sal.filter((s) => s.month === m).map((s) => [s.staff_id, s.amount]))
+      salaryAllocated += allocateSalaries(salaries, logs.filter((l) => l.month === m)).find((r) => r.key === projectId)?.amount || 0
+    }
+  }
+
+  return {
+    warnings: warn,
+    input: {
+      project: projectRows[0] || {},
+      budgetItems,
+      quotations,
+      plannedInstallments: planned,
+      billings,
+      receipts,
+      pos,
+      expenses,
+      fleet,
+      laborLines: labor.map((l) => ({ ...l, sheet_status: l.daily_labor_sheets?.status })),
+      retentionPayments: retention.flatMap((r) => (r.retention_payments || []).map((p, n) => ({ ...p, id: `${r.id}-${n}`, retention_no: r.retention_no, contractor_name: r.contractor_name }))),
+      officeAllocated,
+      salaryAllocated,
+      stockIssues,
+      stockAdjustments,
+    },
+  }
+}

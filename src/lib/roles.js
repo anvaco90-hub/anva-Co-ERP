@@ -76,7 +76,7 @@ export const NAV_ITEMS = [
       { path: '/accounting/ap-aging', label: 'รายงานเจ้าหนี้ (AP Aging)', roles: ALL_ROLES },
       { path: '/accounting/ap-by-po', label: 'เจ้าหนี้ตาม PO / ผู้รับเหมา', roles: ALL_ROLES },
       { path: '/accounting/job-cost-report', label: 'รายงานต้นทุนงาน (รายเดือน)', roles: ALL_ROLES },
-      { path: '/accounting/job-cost-sheet', label: 'ต้นทุนงาน (รายโครงการ)', roles: ALL_ROLES },
+      { path: '/accounting/job-cost-sheet', label: 'รายงานสรุปโครงการ', roles: ALL_ROLES },
     ],
   },
   {

@@ -59,3 +59,18 @@ test('buildMonthlyTrendForProject returns 12 months with exact March values', ()
   assert.equal(trend[2].grossProfit, 45000)
   assert.equal(trend[0].totalCost, 0)
 })
+
+test('stock bought on the project PO is not counted again, across months', () => {
+  const rows = buildMonthlyJobCostRows({
+    year: 2026,
+    month: 3,
+    projects: sampleData.projects,
+    purchaseOrders: [
+      { project_id: 'p1', order_date: '2026-02-01', grand_total: 500, status: 'approved', purchase_order_items: [{ item_id: 'A' }] },
+      { project_id: 'p1', order_date: '2026-02-01', grand_total: 500, status: 'cancelled', purchase_order_items: [{ item_id: 'B' }] },
+    ],
+    stockIssues: [{ project_id: 'p1', issue_date: '2026-03-02', stock_issue_items: [{ item_id: 'A', quantity: 2, unit_cost: 100 }, { item_id: 'B', quantity: 1, unit_cost: 100 }] }],
+    stockAdjustments: [{ source_project_id: 'p1', item_id: 'A', qty_before: 0, qty_after: 1, unit_cost: 100, created_at: '2026-03-03' }],
+  })
+  assert.equal(rows[0].storeNetCost, 100)
+})

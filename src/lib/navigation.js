@@ -183,7 +183,7 @@ export function getLocationBreadcrumb(pathname = '/', search = '') {
     return { module: 'บัญชีและภาษี', feature: 'สมุดรายวันทั่วไป (GL)', modulePath: '/accounting' }
   }
   if (pathname.startsWith('/accounting/job-cost-sheet')) {
-    return { module: 'รายงานการเงิน', feature: 'ต้นทุนงาน (รายโครงการ)', modulePath: '/accounting/ar-aging' }
+    return { module: 'รายงานการเงิน', feature: 'รายงานสรุปโครงการ', modulePath: '/accounting/ar-aging' }
   }
   if (pathname.startsWith('/accounting/site-allocation')) {
     return { module: 'งานหน้างาน', feature: 'ลงหน้างาน & ปันส่วนค่าใช้จ่ายออฟฟิศ', modulePath: '/accounting/dashboard' }

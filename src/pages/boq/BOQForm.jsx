@@ -366,6 +366,12 @@ export default function BOQForm() {
     })
   }, [id, duplicateFromId])
 
+  // "+ BOQ" on a project page: preselect that project on a new document
+  const presetProject = !id && !duplicateFromId ? searchParams.get('project_id') : null
+  useEffect(() => {
+    if (presetProject && projects.some((p) => p.id === presetProject)) handleProjectChange(presetProject)
+  }, [presetProject, projects])
+
   // จัดการเมื่อเปลี่ยนโครงการ
   const handleProjectChange = (selectedId) => {
     setProjectId(selectedId)

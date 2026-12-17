@@ -44,21 +44,21 @@ export default function JobCostReportPage() {
     try {
       const [prjRes, poRes, expRes, issRes, adjRes, invRes] = await Promise.all([
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
-        supabase.from('purchase_orders').select('id, project_id, order_date, created_at, total_amount, grand_total, status'),
+        supabase.from('purchase_orders').select('id, project_id, order_date, created_at, total_amount, grand_total, status, purchase_order_items(item_id, goods_receipt_items(stock_lots(item_id)))'),
         supabase.from('expenses').select('id, project_id, po_id, expense_date, created_at, total_amount, status'),
         supabase
           .from('stock_issues')
-          .select('id, project_id, issue_date, created_at, approval_status, stock_issue_items(quantity, unit_cost, inventory_items(avg_unit_cost))')
+          .select('id, project_id, issue_date, created_at, approval_status, stock_issue_items(item_id, quantity, unit_cost, inventory_items(avg_unit_cost))')
           .then((r) =>
             r.error
               ? supabase
                   .from('stock_issues')
-                  .select('id, project_id, issue_date, created_at, stock_issue_items(quantity, unit_cost, inventory_items(avg_unit_cost))')
+                  .select('id, project_id, issue_date, created_at, stock_issue_items(item_id, quantity, unit_cost, inventory_items(avg_unit_cost))')
               : r
           ),
         supabase
           .from('stock_adjustments')
-          .select('id, source_project_id, qty_before, qty_after, unit_cost, created_at, inventory_items(avg_unit_cost)')
+          .select('id, source_project_id, item_id, qty_before, qty_after, unit_cost, created_at, inventory_items(avg_unit_cost)')
           .then((r) => (r.error ? { data: [] } : r)),
         supabase
           .from('sales_invoices')

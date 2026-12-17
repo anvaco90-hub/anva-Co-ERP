@@ -8,3 +8,7 @@ Supabase Snippet Untitled query.csv
 supabase/scripts/reset_transactional_data.sql
 
 .mock-storage/
+load_schema.sql
+preview_schema.sql
+prod_schema.sql
+seed.sql

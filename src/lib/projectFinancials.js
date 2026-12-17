@@ -144,6 +144,16 @@ export function resolveProjectContractInfo(project, quotations = [], boqs = []) 
 }
 
 /**
+ * Inventory items a PO paid for: the line's own item_id, plus whatever its goods receipts put into stock
+ * (a line edited after receipt can lose its item_id; the lot keeps it).
+ */
+export function poBoughtItemIdsOf(purchaseOrders = []) {
+  const lines = purchaseOrders.flatMap((po) => po?.purchase_order_items || [])
+  const lots = lines.flatMap((l) => l.goods_receipt_items || []).flatMap((g) => g.stock_lots || [])
+  return new Set([...lines, ...lots].map((r) => r.item_id).filter(Boolean))
+}
+
+/**
  * Compute warehouse material issue cost minus returns (`stock_adjustments` where qty_after > qty_before).
  */
 export function calculateStoreMaterialNetCost(stockIssues = [], stockAdjustments = [], poBoughtItemIds = new Set()) {
@@ -184,170 +194,5 @@ export function calculateStoreMaterialNetCost(stockIssues = [], stockAdjustments
     returnedTotal: round2(returnedTotal),
     netStoreDelta,
     netStoreCost: Math.max(0, netStoreDelta),
-  }
-}
-
-/**
- * Compute full live financial metrics, cross-module spend breakdown, and 6-category rollup
- * for a real project from live database tables.
- */
-export function computeProjectFinancialSummary({
-  project,
-  budgetItems = [],
-  purchaseOrders = [],
-  purchaseOrderItems = [],
-  expenses = [],
-  stockIssues = [],
-  stockAdjustments = [],
-  quotations = [],
-  boqs = [],
-  salesInvoices = [],
-}) {
-  const activePOs = (purchaseOrders || []).filter((po) => !isCancelledStatus(po?.status))
-  // PO-linked EXP: the PO (counted above) owns that cost, so counting the EXP too would double it
-  const activeExpenses = (expenses || []).filter((exp) => !isCancelledStatus(exp?.status) && !exp?.po_id)
-  const activeInvoices = (salesInvoices || []).filter((inv) => !isCancelledStatus(inv?.status))
-
-  const poTotalSpent = round2(
-    activePOs.reduce(
-      (sum, po) => sum + Number(po?.grand_total > 0 ? po.grand_total : po?.total_amount || 0),
-      0
-    )
-  )
-  const expTotalSpent = round2(
-    activeExpenses.reduce((sum, exp) => sum + Number(exp?.total_amount || 0), 0)
-  )
-  const activePoIds = new Set(activePOs.map((po) => po.id))
-  const poBoughtItemIds = new Set(
-    (purchaseOrderItems || []).filter((it) => it?.item_id && activePoIds.has(it.po_id)).map((it) => it.item_id)
-  )
-  const storeMetrics = calculateStoreMaterialNetCost(stockIssues, stockAdjustments, poBoughtItemIds)
-
-  const allocatedBudget = round2(
-    (budgetItems || []).reduce((sum, item) => sum + Number(item?.budgeted_amount || 0), 0)
-  )
-  const explicitBudget = Number(project?.budget_total || 0)
-  const totalBudget = round2(explicitBudget > 0 ? explicitBudget : allocatedBudget)
-
-  const itemReportedSpent = round2(
-    (budgetItems || []).reduce((sum, item) => sum + Number(item?.actual_spent || 0), 0)
-  )
-  const liveDocumentsSpent = Math.max(
-    0,
-    round2(poTotalSpent + expTotalSpent + storeMetrics.netStoreDelta)
-  )
-  const totalActualSpent = Math.max(itemReportedSpent, liveDocumentsSpent)
-
-  const contractInfo = resolveProjectContractInfo(project, quotations, boqs)
-  const contractAmount = contractInfo.amount
-
-  const remainingBudget = round2(totalBudget - totalActualSpent)
-  const budgetUsagePct =
-    totalBudget > 0 ? ((totalActualSpent / totalBudget) * 100).toFixed(1) : '0.0'
-
-  const hasContract = contractAmount > 0
-  const projectedGrossMargin = hasContract ? round2(contractAmount - totalBudget) : 0
-  const projectedGrossMarginPct = hasContract
-    ? ((projectedGrossMargin / contractAmount) * 100).toFixed(1)
-    : '0.0'
-  const actualGrossProfit = hasContract ? round2(contractAmount - totalActualSpent) : 0
-
-  const billedTotal = round2(
-    activeInvoices.reduce((s, inv) => s + Number(inv?.total_amount || 0), 0)
-  )
-  const collectedTotal = round2(
-    activeInvoices.reduce(
-      (s, inv) =>
-        s +
-        Number(
-          inv?.paid_amount != null
-            ? inv.paid_amount
-            : Math.max(0, Number(inv?.total_amount || 0) - Number(inv?.remaining_amount || 0))
-        ),
-      0
-    )
-  )
-
-  // Category aggregation across planned items + real documents (PO, Store, EXP)
-  const catMap = {}
-  BUDGET_CATEGORIES.forEach((cat) => {
-    catMap[cat] = {
-      name: cat,
-      itemsCount: 0,
-      budgeted: 0,
-      itemReportedSpent: 0,
-      liveDocSpent: 0,
-      actualSpent: 0,
-      itemsList: [],
-    }
-  })
-
-  for (const item of budgetItems || []) {
-    const cat = normalizeBudgetCategory(item?.category)
-    if (!catMap[cat]) {
-      catMap[cat] = {
-        name: cat,
-        itemsCount: 0,
-        budgeted: 0,
-        itemReportedSpent: 0,
-        liveDocSpent: 0,
-        actualSpent: 0,
-        itemsList: [],
-      }
-    }
-    catMap[cat].itemsCount += 1
-    catMap[cat].budgeted = round2(catMap[cat].budgeted + Number(item?.budgeted_amount || 0))
-    catMap[cat].itemReportedSpent = round2(
-      catMap[cat].itemReportedSpent + Number(item?.actual_spent || 0)
-    )
-    catMap[cat].itemsList.push(item)
-  }
-
-  // Attribute real POs & Net Store Material Cost (including return credit) into Material/Equipment category
-  catMap[BUDGET_CATEGORIES[0]].liveDocSpent = Math.max(
-    0,
-    round2(catMap[BUDGET_CATEGORIES[0]].liveDocSpent + poTotalSpent + storeMetrics.netStoreDelta)
-  )
-
-  // Attribute each EXP to its accounting cost category
-  for (const exp of activeExpenses) {
-    const expCat = resolveExpenseBudgetCategory(exp)
-    if (!catMap[expCat]) continue
-    catMap[expCat].liveDocSpent = round2(
-      catMap[expCat].liveDocSpent + Number(exp?.total_amount || 0)
-    )
-  }
-
-  const categorySummary = Object.values(catMap).map((c) => ({
-    ...c,
-    actualSpent: Math.max(c.itemReportedSpent, c.liveDocSpent),
-  }))
-
-  return {
-    contractAmount,
-    contractSourceLabel: contractInfo.sourceLabel,
-    contractSourceType: contractInfo.sourceType,
-    totalBudget,
-    budgetFromItemsOnly: explicitBudget <= 0 && allocatedBudget > 0,
-    allocatedBudget,
-    poTotalSpent,
-    expTotalSpent,
-    storeIssuedTotal: storeMetrics.issuedTotal,
-    storeReturnedTotal: storeMetrics.returnedTotal,
-    netStoreDelta: storeMetrics.netStoreDelta,
-    netStoreCost: storeMetrics.netStoreCost,
-    liveDocumentsSpent,
-    totalActualSpent,
-    remainingBudget,
-    budgetUsagePct,
-    projectedGrossMargin,
-    projectedGrossMarginPct,
-    actualGrossProfit,
-    billedTotal,
-    collectedTotal,
-    activePOs,
-    activeExpenses,
-    activeInvoices,
-    categorySummary,
   }
 }

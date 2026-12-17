@@ -4,7 +4,7 @@ import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../context/AuthContext";
 import { baht } from "../../lib/projects";
 import { can } from "../../lib/permissions";
-import StatusBadge from "./StatusBadge";
+import ProjectStatusControl from "./ProjectStatusControl";
 import { resolveProjectContractInfo } from "../../lib/projectFinancials";
 import { Building2, Calendar, DollarSign, Plus, Search, ArrowRight, Layers } from "lucide-react";
 import Pagination from "../../components/Pagination";
@@ -267,7 +267,13 @@ export default function ProjectList() {
                       </h2>
                     </div>
                     <div className="shrink-0 pt-0.5">
-                      <StatusBadge status={p.status} />
+                      <ProjectStatusControl
+                        project={p}
+                        canEdit={can(profile.role, "projects")}
+                        onChanged={(status, updated_at) =>
+                          setProjects((prev) => prev.map((x) => (x.id === p.id ? { ...x, status, updated_at } : x)))
+                        }
+                      />
                     </div>
                   </div>
 
@@ -312,6 +318,12 @@ export default function ProjectList() {
                     <Layers className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
                     <span>แจกแจง 6 หมวดงบประมาณละเอียด</span>
                   </div>
+                  <Link
+                    to={`/accounting/job-cost-sheet?project=${p.id}`}
+                    className="ml-auto mr-2 rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+                  >
+                    รายงานสรุป
+                  </Link>
                   <Link
                     to={`/projects/${p.id}`}
                     className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)]  hover:bg-[var(--primary-hover)]  px-3 py-1.5 text-sm font-semibold text-white dark:text-slate-950 transition shadow-2xs"
