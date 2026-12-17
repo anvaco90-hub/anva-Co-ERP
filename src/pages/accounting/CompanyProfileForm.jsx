@@ -3,6 +3,7 @@ import { Save } from 'lucide-react'
 import Button from '../../components/common/Button'
 import { useFileUrl } from '../../components/R2Image'
 import { discardFile, uploadFile, ACCEPT_IMAGES } from '../../lib/files'
+import { digitsInput } from '../../lib/taxId'
 import { fromRow, getCompanyProfile, saveCompanyProfile, validateCompanyProfile, normalizeTaxId } from '../../lib/companyProfile'
 import { toast } from '../../lib/toast'
 
@@ -83,10 +84,10 @@ export default function CompanyProfileForm({ canWrite }) {
       <p className="text-slate-500 dark:text-slate-400">ข้อมูลนี้แสดงบนเอกสารพิมพ์ทุกใบ รวมถึงหนังสือรับรองหัก ณ ที่จ่าย (50 ทวิ) ช่องที่เว้นว่างจะไม่แสดง</p>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {input('ชื่อบริษัท (ตามหนังสือรับรอง) *', 'name', {}, 'sm:col-span-2')}
-        {input('เลขประจำตัวผู้เสียภาษี 13 หลัก', 'taxId', { inputMode: 'numeric', maxLength: 17, onBlur: () => set({ taxId: normalizeTaxId(f.taxId) }) })}
-        {input('รหัสสาขา (สำนักงานใหญ่ = 00000)', 'branchCode', { inputMode: 'numeric', maxLength: 5 })}
+        {input('เลขประจำตัวผู้เสียภาษี 13 หลัก', 'taxId', { inputMode: 'numeric', onChange: (e) => set({ taxId: digitsInput(e.target.value, 13) }), onBlur: () => set({ taxId: normalizeTaxId(f.taxId) }) })}
+        {input('รหัสสาขา (สำนักงานใหญ่ = 00000)', 'branchCode', { inputMode: 'numeric', onChange: (e) => set({ branchCode: digitsInput(e.target.value, 5) }) })}
         {input('ที่อยู่', 'address', {}, 'sm:col-span-2')}
-        {input('รหัสไปรษณีย์', 'postcode', { inputMode: 'numeric', maxLength: 5 })}
+        {input('รหัสไปรษณีย์', 'postcode', { inputMode: 'numeric', onChange: (e) => set({ postcode: digitsInput(e.target.value, 5) }) })}
         {input('โทรศัพท์', 'phone')}
         {input('ชื่อผู้มีอำนาจลงนาม', 'signerName')}
       </div>

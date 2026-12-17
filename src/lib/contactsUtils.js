@@ -159,6 +159,7 @@ export function mergeUnifiedEntities(contactRows = [], legacyRows = [], role = '
       bank_account_name: c.bank_account_name || '',
       promptpay_no: c.promptpay_no || '',
       is_active: c.is_active !== false,
+      created_at: c.created_at || leg?.created_at || '',
     })
   }
 
@@ -210,10 +211,16 @@ export function mergeUnifiedEntities(contactRows = [], legacyRows = [], role = '
       bank_account_name: '',
       promptpay_no: '',
       is_active: true,
+      created_at: leg.created_at || '',
     })
   }
 
-  return unified.sort((a, b) => a.name.localeCompare(b.name, 'th'))
+  // รายที่เพิ่มล่าสุดอยู่บนสุด วันที่เท่ากันเรียงตามชื่อ
+  return unified.sort(
+    (a, b) =>
+      String(b.created_at).localeCompare(String(a.created_at)) ||
+      a.name.localeCompare(b.name, 'th')
+  )
 }
 
 /**
@@ -273,4 +280,107 @@ export function findTaxIdConflict(contacts, { id, tax_id, branch_code, business_
   )
   if (!row) return null
   return { row, sameBranch: (row.branch_code || '00000') === (branch_code || '00000') }
+}
+
+/** ช่องที่ต้องมีเพื่อออกใบเสนอราคา/ใบกำกับภาษี คืน { ช่อง: ข้อความ } ว่าง = ครบ */
+export function requiredCustomerErrors({ address, postalCode, taxId, juristic, foreign = false }) {
+  const errors = {}
+  if (!String(address || '').trim()) errors.address = 'กรุณากรอกที่อยู่'
+  if (foreign) return errors
+  if (!/^\d{5}$/.test(String(postalCode || '').trim())) errors.postalCode = 'กรุณากรอกรหัสไปรษณีย์ 5 หลัก'
+  const tax = normalizeTaxId(taxId)
+  if (juristic && !tax) errors.taxId = 'นิติบุคคลต้องมีเลขผู้เสียภาษี'
+  else if (tax && !/^\d{13}$/.test(tax)) errors.taxId = 'เลขผู้เสียภาษีต้องเป็นตัวเลข 13 หลัก'
+  return errors
+}
+
+/** ตรวจแถวใน `contacts` (รวมเบอร์โทร) */
+export function requiredContactErrors(c) {
+  const errors = requiredCustomerErrors({
+    address: c?.registered_address || c?.address,
+    postalCode: c?.postal_code,
+    taxId: c?.tax_id,
+    juristic: (c?.entity_type || 'corporate') === 'corporate',
+    foreign: c?.location_type === 'international',
+  })
+  if (![c?.contact_person_mobile, c?.office_phone, c?.phone].some((p) => String(p || '').trim())) {
+    errors.phone = 'กรุณากรอกเบอร์มือถือหรือเบอร์สำนักงานอย่างน้อย 1 เบอร์'
+  }
+  if (c?.location_type !== 'international') {
+    // ตรวจเฉพาะเบอร์ที่สั้นไป: เบอร์เก่าที่มีเลขต่อ (ต่อ 12) ยาวเกินได้
+    const digits = (v) => String(v || '').replace(/\D/g, '').length
+    if (String(c?.contact_person_mobile || '').trim() && digits(c.contact_person_mobile) < 10) {
+      errors.phone = 'เบอร์มือถือต้องมี 10 หลัก'
+    }
+    if (String(c?.office_phone || '').trim() && digits(c.office_phone) < 9) {
+      errors.officePhone = 'เบอร์สำนักงานต้องมี 9-10 หลัก'
+    }
+  }
+  return errors
+}
+
+const contactDocFields = (c) => {
+  const f = customerFormFields({ ...c, address: c?.registered_address || c?.address, branch_no: c?.branch_code })
+  return {
+    customer_name: getEntityDisplayName(c),
+    customer_address: f.address,
+    customer_postal_code: f.postalCode,
+    customer_tax_id: f.taxId,
+    customer_branch: f.branch,
+  }
+}
+
+/**
+ * Customer columns a draft quotation should take after its contact was edited. A value typed only on
+ * that quotation (different from the old contact) is kept. A draft linked by id that still carries a
+ * name from an earlier rename is stale as a whole, so it takes every field. Null when the draft is not
+ * this customer's or nothing changes.
+ */
+export function draftCustomerPatch(quotation, before, after, customerId) {
+  const old = contactDocFields(before)
+  const next = contactDocFields(after)
+  if (quotation.customer_id && customerId && quotation.customer_id !== customerId) return null
+  const stale = normalizeName(quotation.customer_name) !== normalizeName(old.customer_name)
+  if (stale && !(customerId && quotation.customer_id === customerId)) return null
+  const patch = {}
+  for (const key of Object.keys(next)) {
+    const current = String(quotation[key] || '').trim()
+    if (!stale && key !== 'customer_name' && current && current !== old[key].trim()) continue
+    if (next[key].trim() && current !== next[key].trim()) patch[key] = next[key].trim()
+  }
+  return Object.keys(patch).length ? patch : null
+}
+
+/**
+ * A quotation whose customer name is no longer in the registry: { customer } with the current row
+ * (linked id first, then a tax ID only one customer has), or { customer: null } when none is found.
+ * Null when the name is still there. Pass customers including inactive ones.
+ */
+export function findRenamedCustomer(customers, quotation) {
+  if (!customers?.length || !normalizeName(quotation?.customer_name)) return null
+  if (findCustomerByName(customers, quotation.customer_name)) return null
+  const linked = findCustomerById(customers, quotation.customer_id)
+  if (linked) return { customer: linked }
+  const tax = normalizeTaxId(quotation.customer_tax_id)
+  const sameTax = tax && !/^0+$/.test(tax) ? customers.filter((c) => normalizeTaxId(c.tax_id) === tax) : []
+  return { customer: sameTax.length === 1 ? sameTax[0] : null }
+}
+
+/** Customer columns of a quotation taken from a unified customer row; blanks are left out. */
+export function quotationCustomerPatch(customer) {
+  const f = customerFormFields(customer)
+  return Object.fromEntries(
+    Object.entries({
+      customer_name: customer.customer_name,
+      customer_address: f.address,
+      customer_postal_code: f.postalCode,
+      customer_tax_id: f.taxId,
+      customer_branch: f.branch,
+    }).filter(([, v]) => String(v || '').trim())
+  )
+}
+
+/** Customer a saved document is linked to, by any known id, even after the customer was renamed. */
+export function findCustomerById(customers, id) {
+  return (id && (customers || []).find((c) => [c.id, c.legacyId, c.contactId].includes(id))) || null
 }

@@ -15,7 +15,7 @@ import {
 } from '../../lib/contactsSync'
 import { useAuth } from '../../context/AuthContext'
 import { EMPTY_ITEM, itemsValid } from '../../lib/purchasing'
-import { normalizeTaxIdInput } from '../../lib/taxId'
+import { digitsInput, normalizeTaxIdInput, PHONE_DIGITS } from '../../lib/taxId'
 import { getItemVendorHistory } from '../../lib/purchasingHistory'
 import { baht } from '../../lib/projects'
 import { calculateTaxBreakdown, inferPoTaxType, inferQuotationTaxType } from '../../lib/tax'
@@ -1079,7 +1079,8 @@ export default function POForm() {
                     className="input text-sm"
                     placeholder="เบอร์โทรร้านค้า (ถ้ามี)"
                     value={customVendorPhone}
-                    onChange={(e) => setCustomVendorPhone(e.target.value)}
+                    inputMode="numeric"
+                    onChange={(e) => setCustomVendorPhone(digitsInput(e.target.value, PHONE_DIGITS))}
                   />
                   <input
                     type="text"
@@ -1092,7 +1093,6 @@ export default function POForm() {
                     <input
                       type="text"
                       inputMode="numeric"
-                      maxLength={13}
                       className={fieldErrorClass(errors.customVendorTaxId, 'input text-sm font-mono w-full')}
                       placeholder="เลขภาษี 13 หลัก (ถ้ามี)"
                       value={customVendorTaxId}

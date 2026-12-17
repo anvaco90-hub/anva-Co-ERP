@@ -1,14 +1,14 @@
 import { Fragment, useState, useEffect, useRef } from 'react'
 import { MoreHorizontal } from 'lucide-react'
+import FloatingMenu from './FloatingMenu'
 
 /**
  * Shared "..." Row Action Menu used across ERP tables.
- * Uses fixed positioning from the button rect so menus are never clipped by overflow-x-auto tables.
+ * Uses FloatingMenu so menus are never clipped by overflow-x-auto tables.
  * Action: { label, icon, onClick, hidden, danger, warning, divider (line above), iconClass }.
  */
 export default function RowActionMenu({ actions = [], icon: TriggerIcon = MoreHorizontal, widthClass = 'w-48' }) {
   const [open, setOpen] = useState(false)
-  const [pos, setPos] = useState({ top: 0, right: 0 })
   const btnRef = useRef(null)
   const menuRef = useRef(null)
 
@@ -39,13 +39,6 @@ export default function RowActionMenu({ actions = [], icon: TriggerIcon = MoreHo
 
   const toggleMenu = (e) => {
     e.stopPropagation()
-    if (!open && btnRef.current) {
-      const rect = btnRef.current.getBoundingClientRect()
-      const spaceBelow = window.innerHeight - rect.bottom
-      const estHeight = visibleActions.length * 34 + 16
-      const top = spaceBelow < estHeight ? Math.max(8, rect.top - estHeight - 4) : rect.bottom + 4
-      setPos({ top, right: Math.max(8, window.innerWidth - rect.right) })
-    }
     setOpen((v) => !v)
   }
 
@@ -63,10 +56,9 @@ export default function RowActionMenu({ actions = [], icon: TriggerIcon = MoreHo
       </button>
 
       {open && (
-        <div
-          ref={menuRef}
-          style={{ position: 'fixed', top: `${pos.top}px`, right: `${pos.right}px` }}
-          className={`z-50 ${widthClass} rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl py-1.5 text-left text-sm`}
+        <FloatingMenu
+          menuRef={menuRef}
+          className={`${widthClass} rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl py-1.5 text-left text-sm`}
           onClick={(e) => e.stopPropagation()}
         >
           {visibleActions.map((act, idx) => {
@@ -94,7 +86,7 @@ export default function RowActionMenu({ actions = [], icon: TriggerIcon = MoreHo
               </Fragment>
             )
           })}
-        </div>
+        </FloatingMenu>
       )}
     </div>
   )

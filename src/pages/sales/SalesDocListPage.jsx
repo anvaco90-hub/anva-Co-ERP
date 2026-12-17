@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
+import StatusTabs from '../../components/common/StatusTabs'
+import FloatingMenu from '../../components/common/FloatingMenu'
 import { Link, useNavigate } from 'react-router-dom'
 import { Ban, Eye, FilePlus2, FileText, MoreVertical, Plus, Printer, Receipt, RefreshCw, Search, X } from 'lucide-react'
 import StatusBadge from '../../components/common/StatusBadge'
@@ -12,36 +14,6 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
-
-const SUBTITLE = {
-  BL: 'ใบแจ้งหนี้/ใบวางบิลถึงลูกค้า ออกจากงวดของใบเสนอราคา หรือออกตรงโดยกรอกรายการเอง',
-  INV: 'ใบกำกับภาษี/ใบเสร็จรับเงินหลังรับชำระ ออกจากใบวางบิล หรือขายเงินสดโดยไม่ผ่านใบวางบิล',
-  CN: 'ใบลดหนี้/ใบกำกับภาษี สำหรับคืนเงินลูกค้า ต้องอ้างอิงใบกำกับภาษีเดิมเสมอ',
-}
-
-// card accent per status: [active classes, idle classes, value text]
-const CARD_TONE = {
-  danger: [
-    'border-rose-600 dark:border-rose-400 bg-rose-50/80 dark:bg-rose-950/40 ring-2 ring-rose-500/25',
-    'border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-900/80 hover:border-rose-400 dark:hover:border-rose-700 shadow-2xs',
-    'text-rose-900 dark:text-rose-300',
-  ],
-  success: [
-    'border-emerald-600 dark:border-emerald-400 bg-emerald-50/80 dark:bg-emerald-950/40 ring-2 ring-emerald-500/25',
-    'border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-900/80 hover:border-emerald-400 dark:hover:border-emerald-700 shadow-2xs',
-    'text-emerald-900 dark:text-emerald-300',
-  ],
-  warning: [
-    'border-amber-600 dark:border-amber-400 bg-amber-50/80 dark:bg-amber-950/40 ring-2 ring-amber-500/25',
-    'border-amber-300 dark:border-amber-800 bg-white dark:bg-slate-900/80 hover:border-amber-400 dark:hover:border-amber-700 shadow-2xs',
-    'text-amber-900 dark:text-amber-300',
-  ],
-  all: [
-    'border-slate-800 dark:border-slate-200 bg-slate-100/80 dark:bg-slate-800/70 ring-2 ring-slate-800/20 dark:ring-slate-200/20',
-    'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900/80 hover:border-slate-400 dark:hover:border-slate-600 shadow-2xs',
-    'text-slate-900 dark:text-slate-100',
-  ],
-}
 
 /** Party (snapshot, else QT) and the referenced doc number for each row. */
 async function attachDisplay(docType, rows) {
@@ -181,7 +153,7 @@ export default function SalesDocListPage({ docType }) {
     (a, s) => ({ count: a.count + s.count, total: Math.round((a.total + s.total) * 100) / 100 }),
     { count: 0, total: 0 }
   )
-  const cards = [{ key: '', label: 'ทั้งหมด', tone: 'all', ...all }, ...statuses.map((s) => ({
+  const tabs = [{ key: '', label: 'ทั้งหมด', tone: 'neutral', ...all }, ...statuses.map((s) => ({
     key: s,
     label: s,
     tone: statusGroup(s),
@@ -196,10 +168,7 @@ export default function SalesDocListPage({ docType }) {
     <div className="space-y-4">
       {/* 1. Header & action */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">{meta.title}</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">{SUBTITLE[docType]}</p>
-        </div>
+        <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">{meta.title}</h1>
         {canWrite && (
           <Link
             to={`${meta.base}/new`}
@@ -211,37 +180,15 @@ export default function SalesDocListPage({ docType }) {
         )}
       </div>
 
-      {/* 2. Metric cards = status filter */}
-      <div className={`grid grid-cols-1 sm:grid-cols-2 gap-3 ${cards.length >= 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
-        {cards.map((c) => {
-          const active = status === c.key
-          const [activeCls, idleCls, valueCls] = CARD_TONE[c.tone] || CARD_TONE.all
-          return (
-            <button
-              key={c.key || 'all'}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setStatus(active && c.key ? '' : c.key)}
-              className={`rounded-2xl border p-4 text-left transition-all cursor-pointer ${active ? `${activeCls} shadow-sm` : idleCls}`}
-            >
-              <div className="flex items-center justify-between text-sm font-semibold text-slate-500 dark:text-slate-400">
-                <span className="flex items-center gap-1.5">
-                  <FileText className="h-4 w-4" aria-hidden="true" />
-                  <span>{c.label}</span>
-                </span>
-              </div>
-              <div className={`mt-2 text-2xl font-black tabular-nums tracking-tight flex items-baseline gap-1.5 ${active ? valueCls : 'text-slate-900 dark:text-slate-100'}`}>
-                <span>{c.count}</span>
-                <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">ฉบับ</span>
-              </div>
-              <div className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums">รวมมูลค่า ฿{baht(c.total)}</div>
-            </button>
-          )
-        })}
-      </div>
-
-      {/* 3. Search + date range */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 flex flex-wrap items-center gap-2 text-sm">
+      {/* 2. Status + search + date range */}
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 space-y-2.5">
+        <StatusTabs
+          items={tabs}
+          value={status}
+          onChange={(key) => setStatus(status === key ? '' : key)}
+          summary={<>รวม <b>฿{baht((tabs.find((t) => t.key === status) || tabs[0]).total)}</b></>}
+        />
+        <div className="flex flex-wrap items-center gap-2 text-sm">
         <div className="relative min-w-[220px] max-w-sm flex-1">
           <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
           <input
@@ -281,27 +228,28 @@ export default function SalesDocListPage({ docType }) {
             พบ <strong className="text-slate-800 dark:text-slate-100 tabular-nums">{data.count}</strong> รายการ
           </span>
         </div>
+        </div>
       </div>
 
       {error && <p role="alert" className="text-sm text-rose-600">{error}</p>}
 
-      {/* 4. Table */}
+      {/* 3. Table */}
       {loading ? (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center text-slate-400 dark:text-slate-500">
           <RefreshCw className="mx-auto h-5 w-5 animate-spin mb-2" aria-hidden="true" />
           <p className="text-sm">กำลังโหลดรายการ...</p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs min-h-[360px] pb-24">
+        <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
           <table className="table-auto w-full text-left text-sm divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
             <thead className="erp-thead">
               <tr>
-                <th className="py-3.5 px-3.5 text-center w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">เลขที่ / วันที่</th>
-                <th className="py-3.5 px-4 min-w-[220px] border-r border-slate-200/70 dark:border-slate-700/60">ลูกค้า / โครงการ</th>
-                <th className="py-3.5 px-3 text-center w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">เอกสารอ้างอิง</th>
-                <th className="py-3.5 px-3.5 text-right w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">ยอดรวม (บาท)</th>
-                <th className="py-3.5 px-3 text-center w-32 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">สถานะ</th>
-                <th className="py-3.5 px-3.5 text-center w-28 whitespace-nowrap">การจัดการ</th>
+                <th className="py-2.5 px-3.5 text-center w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">เลขที่ / วันที่</th>
+                <th className="py-2.5 px-4 min-w-[220px] border-r border-slate-200/70 dark:border-slate-700/60">ลูกค้า / โครงการ</th>
+                <th className="py-2.5 px-3 text-center w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">เอกสารอ้างอิง</th>
+                <th className="py-2.5 px-3.5 text-right w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">ยอดรวม (บาท)</th>
+                <th className="py-2.5 px-3 text-center w-32 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">สถานะ</th>
+                <th className="py-2.5 px-3.5 text-center w-28 whitespace-nowrap">การจัดการ</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -323,7 +271,7 @@ export default function SalesDocListPage({ docType }) {
                       onClick={() => navigate(`${meta.base}/${row.id}`)}
                       className={`cursor-pointer transition-colors ${i % 2 === 0 ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/70 dark:bg-slate-800/40'} ${open ? 'relative z-30' : ''} hover:bg-emerald-50/70 dark:hover:bg-slate-800/90`}
                     >
-                      <td className="py-3 px-3.5 text-center align-middle whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
+                      <td className="py-2 px-3.5 text-center align-middle whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
                         <Link
                           to={`${meta.base}/${row.id}`}
                           onClick={(e) => e.stopPropagation()}
@@ -333,11 +281,11 @@ export default function SalesDocListPage({ docType }) {
                         </Link>
                         <div className="mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums">{docDate(row)}</div>
                       </td>
-                      <td className="py-3 px-4 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
+                      <td className="py-2 px-4 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
                         <div className="font-semibold text-slate-900 dark:text-slate-100">{row._party}</div>
                         {row._project && <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{row._project}</div>}
                       </td>
-                      <td className="py-3 px-3 text-center align-middle border-r border-slate-200/60 dark:border-slate-800/60">
+                      <td className="py-2 px-3 text-center align-middle border-r border-slate-200/60 dark:border-slate-800/60">
                         {row._ref ? (
                           <Link to={row._ref.to} onClick={(e) => e.stopPropagation()} className="font-mono text-xs font-bold text-sky-700 dark:text-sky-400 hover:underline">
                             {row._ref.no}
@@ -348,16 +296,16 @@ export default function SalesDocListPage({ docType }) {
                           </span>
                         )}
                       </td>
-                      <td className="py-3 px-3.5 text-right align-middle font-bold text-slate-900 dark:text-slate-100 tabular-nums border-r border-slate-200/60 dark:border-slate-800/60">
+                      <td className="py-2 px-3.5 text-right align-middle font-bold text-slate-900 dark:text-slate-100 tabular-nums border-r border-slate-200/60 dark:border-slate-800/60">
                         {baht(row.total_amount)}
                         {docType === 'INV' && Number(row.wht_amount) > 0 && (
                           <div className="text-xs font-normal text-slate-500 dark:text-slate-400">รับสุทธิ {baht(row.net_received)}</div>
                         )}
                       </td>
-                      <td className="py-3 px-3 text-center align-middle border-r border-slate-200/60 dark:border-slate-800/60">
+                      <td className="py-2 px-3 text-center align-middle border-r border-slate-200/60 dark:border-slate-800/60">
                         <StatusBadge group={statusGroup(st)} label={st} />
                       </td>
-                      <td className="py-3 px-3.5 text-center align-middle whitespace-nowrap">
+                      <td className="py-2 px-3.5 text-center align-middle whitespace-nowrap">
                         <div className="flex items-center justify-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                           <button
                             type="button"
@@ -385,9 +333,9 @@ export default function SalesDocListPage({ docType }) {
                             </button>
 
                             {open && (
-                              <div
+                              <FloatingMenu
                                 onClick={(e) => e.stopPropagation()}
-                                className="absolute right-0 top-full mt-1.5 w-60 min-w-[220px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1.5 shadow-2xl z-50 text-left text-sm ring-1 ring-black/5 dark:ring-white/10 space-y-0.5"
+                                className="w-60 min-w-[220px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1.5 shadow-2xl text-left text-sm ring-1 ring-black/5 dark:ring-white/10 space-y-0.5"
                               >
                                 {actions(row).map((a) => {
                                   const Icon = a.icon
@@ -405,7 +353,7 @@ export default function SalesDocListPage({ docType }) {
                                     </div>
                                   )
                                 })}
-                              </div>
+                              </FloatingMenu>
                             )}
                           </div>
                         </div>

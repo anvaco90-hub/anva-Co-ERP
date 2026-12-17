@@ -1,4 +1,5 @@
 import { toast } from '../../lib/toast'
+import { digitsInput, normalizeTaxIdInput } from '../../lib/taxId'
 import { Fragment, useEffect, useState, useRef, useMemo } from 'react'
 import { useNavigate, useParams, Link, useSearchParams } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
@@ -12,6 +13,8 @@ import {
   inferQuotationTaxType,
   round2,
 } from '../../lib/tax'
+import { PROFIT_PRESETS, RADIO, RADIO_LABEL, clampDiscount } from '../../lib/formChoices'
+import CommercialDiscountCard from '../../components/sales/CommercialDiscountCard'
 import { fetchUnifiedCustomers, ensureLegacyCustomerId, ensureCustomerByName } from '../../lib/contactsSync'
 import {
   buildQuotationItemsFromBoq,
@@ -20,7 +23,7 @@ import {
   saveQuotationWithFallback,
   saveQuotationItemsWithFallback,
 } from '../../lib/boqToQuotation'
-import { customerFormFields, findCustomerByName } from '../../lib/contactsUtils'
+import { customerFormFields, findCustomerById, findCustomerByName, isJuristicName, normalizeName, requiredCustomerErrors } from '../../lib/contactsUtils'
 import { groupLinesByCategory, resolveQuotationType } from '../../lib/quotationPrintUtils'
 import { checkQuotationStock } from '../../lib/quotationStockCheck'
 import { formatIntQty } from '../../lib/store'
@@ -60,13 +63,7 @@ import {
 } from 'lucide-react'
 import { localToday } from '../../lib/dates'
 
-const PROFIT_PRESETS = ['0', '10', '15', '20', '25', '30']
-
-const RADIO = 'h-4 w-4 cursor-pointer accent-emerald-600'
-const RADIO_LABEL = 'inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap'
 const CELL_INPUT = '!rounded-lg !px-2 !py-1.5 text-right tabular-nums'
-
-const clampDiscount = (raw, max) => (raw === '' ? '' : Number(raw) > max ? String(max) : Number(raw) >= 0 ? raw : '0')
 
 /** ช่องหนึ่งของแถวรายการ: จอเล็กไม่มีหัวตาราง จึงแสดงชื่อช่องกำกับ */
 function Cell({ label, className = '', children }) {
@@ -135,6 +132,7 @@ export default function QuotationForm() {
   // 2. ข้อมูลลูกค้า
   const [customers, setCustomers] = useState([])
   const [customerName, setCustomerName] = useState('')
+  const [linkedCustomer, setLinkedCustomer] = useState(null) // { id, name } ตามที่บันทึกไว้ในใบ
   const [customerAddress, setCustomerAddress] = useState('')
   const [customerPostalCode, setCustomerPostalCode] = useState('')
   const [customerTaxId, setCustomerTaxId] = useState('')
@@ -212,6 +210,7 @@ export default function QuotationForm() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [errors, setErrors] = useState({})
+  const [showCustomerErrors, setShowCustomerErrors] = useState(false)
   const [showItemErrors, setShowItemErrors] = useState(false)
   const fileInputRef = useRef(null)
   const sigInputRef = useRef(null)
@@ -348,6 +347,7 @@ export default function QuotationForm() {
             setQuotationNo(generateTypedQuotationNo(srcType))
             setDuplicatedFromNo(q.quotation_no)
             setCustomerName(q.customer_name || '')
+            setLinkedCustomer(q.customer_id ? { id: q.customer_id, name: q.customer_name } : null)
             setCustomerAddress(q.customer_address || '')
             setCustomerPostalCode(q.customer_postal_code || '')
             setCustomerTaxId(q.customer_tax_id || '')
@@ -438,6 +438,7 @@ export default function QuotationForm() {
         setSalesPerson(q.sales_person || '')
         setCurrency(q.currency || 'THB')
         setCustomerName(q.customer_name || '')
+        setLinkedCustomer(q.customer_id ? { id: q.customer_id, name: q.customer_name } : null)
         setCustomerAddress(q.customer_address || '')
         setCustomerPostalCode(q.customer_postal_code || '')
         setCustomerTaxId(q.customer_tax_id || '')
@@ -509,12 +510,46 @@ export default function QuotationForm() {
     }
   }, [id])
 
+  // ใบเดิมผูกลูกค้าด้วย id: ลูกค้าถูกเปลี่ยนชื่อในทะเบียนแล้วก็ยังเป็นรายเดิม ไม่ใช่ลูกค้าใหม่
+  const registryCustomer =
+    findCustomerByName(customers, customerName) ||
+    (linkedCustomer && normalizeName(linkedCustomer.name) === normalizeName(customerName)
+      ? findCustomerById(customers, linkedCustomer.id)
+      : null)
+  const isNewCustomer = Boolean(customerName.trim()) && !registryCustomer
+  const newCustomerErrors = isNewCustomer
+    ? requiredCustomerErrors({
+        address: customerAddress,
+        postalCode: customerPostalCode,
+        taxId: customerTaxId,
+        juristic: isJuristicName(customerName),
+      })
+    : {}
+  const customerErrors = showCustomerErrors ? newCustomerErrors : {}
+  const customerOutdated = []
+  if (registryCustomer && linkedCustomer) {
+    const latest = customerFormFields(registryCustomer)
+    for (const [label, next, current] of [
+      ['ชื่อ', registryCustomer.customer_name, customerName],
+      ['เลขภาษี', latest.taxId, customerTaxId],
+      ['ที่อยู่', latest.address, customerAddress],
+      ['รหัสไปรษณีย์', latest.postalCode, customerPostalCode],
+    ]) {
+      if (next.trim() && next.trim() !== current.trim()) customerOutdated.push(label)
+    }
+  }
+  const applyLatestCustomer = () => {
+    setCustomerName(registryCustomer.customer_name)
+    setLinkedCustomer({ id: registryCustomer.id, name: registryCustomer.customer_name })
+    fillCustomer(registryCustomer)
+  }
+
   // ชื่อที่มีในทะเบียน: เติมข้อมูลให้ครบ / เปลี่ยนจากรายเดิมเป็นชื่อใหม่: ล้างข้อมูลรายเดิมออก
   // (ลูกค้าใหม่ที่กำลังพิมพ์ต่อ ไม่ล้างช่องที่ผู้ใช้กรอกเองแล้ว)
   const handleSelectCustomer = (cName) => {
     setCustomerName(cName)
     const found = findCustomerByName(customers, cName)
-    if (found || findCustomerByName(customers, customerName)) fillCustomer(found)
+    if (found || registryCustomer) fillCustomer(found)
   }
 
   // ตัวเลือกสำหรับ SearchableSelect ของลูกค้า
@@ -766,6 +801,11 @@ export default function QuotationForm() {
     if (!customerName.trim()) {
       newErrors.customerName = 'ช่องนี้ยังไม่กรอก ช่องว่างนะ (กรุณาระบุชื่อลูกค้า/บริษัท)'
     }
+    // ลูกค้าใหม่ต้องมีข้อมูลพอสำหรับออกใบกำกับภาษีก่อนเข้าทะเบียน
+    if (isNewCustomer) {
+      setShowCustomerErrors(true)
+      if (Object.keys(newCustomerErrors).length > 0) newErrors.newCustomer = 'ข้อมูลลูกค้าใหม่ไม่ครบ'
+    }
     if (!issueDate) {
       newErrors.issueDate = 'ช่องนี้ยังไม่กรอก ช่องว่างนะ (ระบุวันที่ออกเอกสาร)'
     }
@@ -824,7 +864,7 @@ export default function QuotationForm() {
 
     const isUUID = (val) => typeof val === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val)
 
-    const matchedCust = findCustomerByName(customers, customerName)
+    const matchedCust = registryCustomer
     // ชื่อที่พิมพ์เองและยังไม่มีในระบบ -> สร้างเป็นลูกค้าใหม่ (รายเก่าที่ยังไม่อยู่ในสมุดรายชื่อก็เพิ่มให้ครบ)
     let resolvedCustomerId = null
     if (matchedCust?.contactId) {
@@ -1225,34 +1265,44 @@ export default function QuotationForm() {
               error={errors.customerName}
             />
             <FieldError error={errors.customerName} />
-            {customerName.trim() && customers.length > 0 && !findCustomerByName(customers, customerName) && (
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">ลูกค้าใหม่: เพิ่มเข้าทะเบียนให้เมื่อบันทึก</p>
+            {isNewCustomer && customers.length > 0 && (
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">ลูกค้าใหม่: กรอกช่องที่มี * ให้ครบ ระบบเพิ่มเข้าทะเบียนให้เมื่อบันทึก</p>
+            )}
+            {customerOutdated.length > 0 && (
+              <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
+                {customerOutdated.includes('ชื่อ') && <>ในทะเบียนชื่อ &quot;{registryCustomer.customer_name}&quot; · </>}
+                ข้อมูลต่างจากทะเบียน: {customerOutdated.join(', ')}{' '}
+                <button type="button" onClick={applyLatestCustomer} className="font-semibold underline cursor-pointer">
+                  ใช้ข้อมูลล่าสุด
+                </button>
+                {existingStatus !== 'draft' && ' (ใบนี้ออกแล้ว ถ้าปรับควรส่งฉบับใหม่ให้ลูกค้า)'}
+              </p>
             )}
           </div>
 
           <div>
             <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-              เลขประจำตัวผู้เสียภาษี
+              เลขประจำตัวผู้เสียภาษี{isNewCustomer && isJuristicName(customerName) && ' *'}
             </label>
             <input
-              className="input text-sm font-mono"
-              placeholder="เลข 13 หลัก"
-              maxLength={13}
+              className={fieldErrorClass(customerErrors.taxId, 'input text-sm font-mono')}
+              inputMode="numeric"
               value={customerTaxId}
-              onChange={(e) => setCustomerTaxId(e.target.value)}
+              onChange={(e) => setCustomerTaxId(normalizeTaxIdInput(e.target.value))}
             />
+            <FieldError error={customerErrors.taxId} />
           </div>
 
           <div className="sm:col-span-2">
             <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-              ที่อยู่สำหรับออกเอกสาร
+              ที่อยู่สำหรับออกเอกสาร{isNewCustomer && ' *'}
             </label>
             <input
-              className="input text-sm"
-              placeholder="เลขที่ อาคาร ถนน ตำบล/แขวง อำเภอ/เขต จังหวัด"
+              className={fieldErrorClass(customerErrors.address, 'input text-sm')}
               value={customerAddress}
               onChange={(e) => setCustomerAddress(e.target.value)}
             />
+            <FieldError error={customerErrors.address} />
             {id && planLocked && (
               <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
                 มีใบวางบิลแล้ว: ที่อยู่ที่แก้ตรงนี้ไม่กระทบใบวางบิล/ใบกำกับภาษีที่ออกไปแล้ว (เอกสารเหล่านั้นเก็บที่อยู่ ณ วันที่ออก)
@@ -1262,15 +1312,15 @@ export default function QuotationForm() {
 
           <div>
             <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-              รหัสไปรษณีย์
+              รหัสไปรษณีย์{isNewCustomer && ' *'}
             </label>
             <input
-              className="input text-sm w-full font-mono"
-              placeholder="เช่น 10330"
-              maxLength={5}
+              className={fieldErrorClass(customerErrors.postalCode, 'input text-sm w-full font-mono')}
+              inputMode="numeric"
               value={customerPostalCode}
-              onChange={(e) => setCustomerPostalCode(e.target.value)}
+              onChange={(e) => setCustomerPostalCode(digitsInput(e.target.value, 5))}
             />
+            <FieldError error={customerErrors.postalCode} />
           </div>
 
           <div>
@@ -1279,7 +1329,6 @@ export default function QuotationForm() {
             </label>
             <input
               className="input text-sm"
-              placeholder="สำนักงานใหญ่ หรือ สาขาที่ 00001"
               value={customerBranch}
               onChange={(e) => setCustomerBranch(e.target.value)}
             />
@@ -1401,67 +1450,36 @@ export default function QuotationForm() {
               </div>
               <FieldError error={errors.markupPercent} />
 
-              <div role="radiogroup" aria-label="ส่วนลด" className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-slate-200 pt-2 dark:border-slate-700">
-                <span className="w-24 shrink-0 font-semibold">ส่วนลด (%)</span>
-                {[
-                  ['none', 'ไม่มี'],
-                  ['whole_bill', 'ทั้งใบ'],
-                  ['per_item', 'แยกรายการ'],
-                ].map(([mode, label]) => (
-                  <label key={mode} className={RADIO_LABEL}>
-                    <input
-                      type="radio"
-                      name="discount-mode"
-                      className={RADIO}
-                      checked={discountMode === mode}
-                      onChange={() => {
-                        setDiscountMode(mode)
-                        if (mode !== 'whole_bill') {
-                          setHeaderDiscountValue('0')
-                          setHeaderDiscountType('percent')
-                        }
-                      }}
-                    />
-                    {label}
-                  </label>
-                ))}
-                {discountMode === 'whole_bill' && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <input
-                      type="number"
-                      min="0"
-                      max={headerDiscountType === 'percent' ? '100' : undefined}
-                      step="0.5"
-                      aria-label={headerDiscountType === 'percent' ? 'ส่วนลดทั้งใบ (%)' : `ส่วนลดทั้งใบ (${unitLabel})`}
-                      className={`input ${CELL_INPUT} !w-24`}
-                      value={headerDiscountValue}
-                      onChange={(e) => setHeaderDiscountValue(clampDiscount(e.target.value, headerDiscountType === 'percent' ? 100 : Infinity))}
-                    />
-                    {headerDiscountType === 'percent' ? '%' : unitLabel}
-                    {headerDiscountType === 'amount' && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setHeaderDiscountValue(String(subtotal > 0 ? round2((totalDiscount / subtotal) * 100) : 0))
-                          setHeaderDiscountType('percent')
-                        }}
-                        className="text-xs font-semibold text-emerald-700 underline dark:text-emerald-400 cursor-pointer"
-                        title="เอกสารเดิมลดเป็นจำนวนเงิน เปลี่ยนแล้วยอดอาจต่างเล็กน้อยจากการปัดเศษ"
-                      >
-                        เปลี่ยนเป็น %
-                      </button>
-                    )}
-                  </span>
+              <CommercialDiscountCard
+                className="border-t border-slate-200 pt-2 dark:border-slate-700"
+                discountMode={discountMode}
+                discountType={headerDiscountType}
+                discountValue={headerDiscountValue}
+                discountAmount={totalDiscount}
+                unitLabel={unitLabel}
+                onModeChange={(mode) => {
+                  setDiscountMode(mode)
+                  if (mode !== 'whole_bill') {
+                    setHeaderDiscountValue('0')
+                    setHeaderDiscountType('percent')
+                  }
+                }}
+                onValueChange={setHeaderDiscountValue}
+              >
+                {headerDiscountType === 'amount' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHeaderDiscountValue(String(subtotal > 0 ? round2((totalDiscount / subtotal) * 100) : 0))
+                      setHeaderDiscountType('percent')
+                    }}
+                    className="text-xs font-semibold text-emerald-700 underline dark:text-emerald-400 cursor-pointer"
+                    title="เอกสารเดิมลดเป็นจำนวนเงิน เปลี่ยนแล้วยอดอาจต่างเล็กน้อยจากการปัดเศษ"
+                  >
+                    เปลี่ยนเป็น %
+                  </button>
                 )}
-                {discountMode === 'per_item' && (
-                  <span className="text-xs text-slate-500 dark:text-slate-400">กรอกที่ช่อง “ลด %” ในตาราง</span>
-                )}
-                {totalDiscount > 0 && (
-                  <span className="ml-auto font-semibold tabular-nums text-rose-600 dark:text-rose-400">
-                    -{baht(totalDiscount)} {unitLabel}
-                  </span>
-                )}
-              </div>
+              </CommercialDiscountCard>
             </div>
           )}
 
@@ -1603,7 +1621,7 @@ export default function QuotationForm() {
 
                     {isProductMode && (
                       <Cell label="กำไร/หน่วย">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-start gap-2">
                           <input
                             type="number"
                             min="0"

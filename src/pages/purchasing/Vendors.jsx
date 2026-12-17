@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { digitsInput, PHONE_DIGITS, normalizeTaxIdInput } from '../../lib/taxId'
 import {
   fetchUnifiedVendors,
   upsertUnifiedContactFromLegacy,
@@ -64,8 +65,8 @@ export default function Vendors() {
 
   useEffect(() => { load() }, [load])
 
-  const set = (k) => (e) => {
-    setForm({ ...form, [k]: e.target.value })
+  const set = (k, clean = (v) => v) => (e) => {
+    setForm({ ...form, [k]: clean(e.target.value) })
     if (formErrors[k]) {
       setFormErrors((prev) => ({ ...prev, [k]: '' }))
     }
@@ -226,8 +227,8 @@ export default function Vendors() {
               <FieldError error={formErrors.vendor_name} />
             </div>
             <input className="input text-sm" placeholder="ผู้ติดต่อ" value={form.contact_person} onChange={set('contact_person')} />
-            <input className="input text-sm" placeholder="เบอร์โทรศัพท์" value={form.phone} onChange={set('phone')} />
-            <input className="input text-sm font-mono" placeholder="เลขประจำตัวผู้เสียภาษี" value={form.tax_id} onChange={set('tax_id')} />
+            <input className="input text-sm" placeholder="เบอร์โทรศัพท์" value={form.phone} inputMode="numeric" onChange={set('phone', (v) => digitsInput(v, PHONE_DIGITS))} />
+            <input className="input text-sm font-mono" placeholder="เลขประจำตัวผู้เสียภาษี" value={form.tax_id} inputMode="numeric" onChange={set('tax_id', normalizeTaxIdInput)} />
             <div className="md:col-span-3">
               <input className="input text-sm w-full" placeholder="ที่อยู่ร้านค้า / จัดส่ง" value={form.address} onChange={set('address')} />
             </div>
@@ -407,7 +408,7 @@ export default function Vendors() {
                   <input
                     className="input w-full"
                     value={editingVendor.phone || ''}
-                    onChange={(e) => setEditingVendor({ ...editingVendor, phone: e.target.value })}
+                    onChange={(e) => setEditingVendor({ ...editingVendor, phone: digitsInput(e.target.value, PHONE_DIGITS) })}
                   />
                 </div>
               </div>
@@ -416,7 +417,7 @@ export default function Vendors() {
                 <input
                   className="input w-full font-mono"
                   value={editingVendor.tax_id || ''}
-                  onChange={(e) => setEditingVendor({ ...editingVendor, tax_id: e.target.value })}
+                  onChange={(e) => setEditingVendor({ ...editingVendor, tax_id: normalizeTaxIdInput(e.target.value) })}
                 />
               </div>
               <div>

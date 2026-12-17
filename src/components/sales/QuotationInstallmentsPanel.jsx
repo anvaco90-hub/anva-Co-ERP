@@ -28,14 +28,14 @@ export default function QuotationInstallmentsPanel({ quotation, canBill }) {
   }, [load])
 
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-sm">
-      <div className="font-bold text-slate-900 dark:text-white mb-2">งวดการวางบิล</div>
+    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 text-sm">
+      <div className="font-bold text-slate-900 dark:text-white mb-1.5">งวดการวางบิล</div>
       <table className="w-full">
         <thead className="erp-thead">
           <tr className="text-left">
             <th className="py-1">งวด</th>
             <th className="py-1 text-right">ยอด</th>
-            <th className="py-1">สถานะ</th>
+            <th className="py-1 pl-6">สถานะ</th>
             <th className="py-1 text-right" />
           </tr>
         </thead>
@@ -43,8 +43,8 @@ export default function QuotationInstallmentsPanel({ quotation, canBill }) {
           {rows.map((r) => (
             <tr key={r.seq} className="border-t border-slate-100 dark:border-slate-800">
               <td className="py-1.5">{r.seq}. {r.label}</td>
-              <td className="py-1.5 text-right">{baht(r.amount)}</td>
-              <td className="py-1.5">
+              <td className="py-1.5 text-right tabular-nums">{baht(r.amount)}</td>
+              <td className="py-1.5 pl-6">
                 <span className={`inline-block rounded-full border px-2 py-0.5 font-bold ${STATUS_CLS[r.status]}`}>{r.status}</span>
               </td>
               <td className="py-1.5 text-right">

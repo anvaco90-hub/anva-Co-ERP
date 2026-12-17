@@ -604,9 +604,9 @@ export default function ReceiptsList() {
           </div>
 
           {/* แถวที่ 2: วัสดุ, จำนวน, ราคา, โครงการ */}
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-4 items-end">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-4 items-start">
             <div className="md:col-span-1">
-              <label className="block text-sm font-semibold text-emerald-950 dark:text-emerald-200 mb-1">
+              <label className="block truncate text-sm font-semibold text-emerald-950 dark:text-emerald-200 mb-1">
                 ค้นหาและเลือกวัสดุที่รับเข้า *
               </label>
               <SearchableItemSelect
@@ -620,7 +620,7 @@ export default function ReceiptsList() {
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-emerald-950 dark:text-emerald-200 mb-1">
+              <label className="block truncate text-sm font-semibold text-emerald-950 dark:text-emerald-200 mb-1">
                 จำนวนที่รับเข้า * {selectedItem?.unit ? `(${selectedItem.unit})` : ''}
               </label>
               <input
@@ -635,7 +635,7 @@ export default function ReceiptsList() {
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-emerald-950 dark:text-emerald-200 mb-1">
+              <label className="block truncate text-sm font-semibold text-emerald-950 dark:text-emerald-200 mb-1">
                 ราคาต่อชิ้น / ต่อหน่วย (บาท) *
               </label>
               <input
@@ -650,7 +650,7 @@ export default function ReceiptsList() {
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-emerald-950 dark:text-emerald-200 mb-1">
+              <label className="block truncate text-sm font-semibold text-emerald-950 dark:text-emerald-200 mb-1">
                 โครงการที่ตัดต้นทุน (ถ้ามี)
               </label>
               <SearchableProjectSelect

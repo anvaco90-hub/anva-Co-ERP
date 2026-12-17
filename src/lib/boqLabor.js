@@ -75,7 +75,7 @@ export const PRINT_ITEMS_PER_CATEGORY = 2
 
 /**
  * จัดกลุ่มรายการสำหรับใบพิมพ์ BOQ: ปกติตัดแถวค่าแรงออก และแสดงไม่เกิน 2 รายการต่อหมวด (เปิดได้ด้วย withLabor / allItems)
- * ส่วนที่เหลือคืนเป็นจำนวนและยอดรวม เพื่อให้ยอดในใบยังบวกลงตัว
+ * รายการที่เกินไม่แสดงในใบ ยอดสรุปท้ายใบยังเป็นยอดเต็มของ BOQ
  */
 export function buildBoqPrintGroups(items = [], { withLabor = false, allItems = false } = {}) {
   const groups = new Map()
@@ -86,13 +86,5 @@ export function buildBoqPrintGroups(items = [], { withLabor = false, allItems = 
     groups.get(category).push({ ...it, print_unit: unitPrice, print_total: Number(it.quantity || 0) * unitPrice })
   })
   const limit = allItems ? Infinity : PRINT_ITEMS_PER_CATEGORY
-  return [...groups].map(([category, rows]) => {
-    const rest = rows.slice(limit)
-    return {
-      category,
-      shown: rows.slice(0, limit),
-      hiddenCount: rest.length,
-      hiddenTotal: rest.reduce((sum, it) => sum + it.print_total, 0),
-    }
-  })
+  return [...groups].map(([category, rows]) => ({ category, shown: rows.slice(0, limit) }))
 }

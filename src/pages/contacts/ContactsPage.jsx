@@ -10,6 +10,7 @@ import {
 import { supabase } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
 import ContactFormModal from './ContactFormModal'
+import { requiredContactErrors } from '../../lib/contactsUtils'
 import ContactDetailModal from './ContactDetailModal'
 import EnvelopePrintModal from '../../components/reports/EnvelopePrintModal'
 import Pagination from '../../components/Pagination'
@@ -22,7 +23,7 @@ export default function ContactsPage() {
   const [contacts, setContacts] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
-  const [sortBy, setSortBy] = useState('name_asc')
+  const [sortBy, setSortBy] = useState('date_desc')
   const [roleFilter, setRoleFilter] = useState(initialRole)
   const [entityFilter, setEntityFilter] = useState('all') // 'all' | 'corporate' | 'individual'
 
@@ -167,7 +168,7 @@ export default function ContactsPage() {
   // รีเซ็ตหน้ากลับไปหน้าที่ 1 เมื่อตัวกรองหรือคำค้นหาเปลี่ยน
   useEffect(() => {
     setCurrentPage(1)
-  }, [roleFilter, entityFilter, showInactive, search])
+  }, [roleFilter, entityFilter, showInactive, search, sortBy])
 
   // จัดเรียงรายการผู้ติดต่อตามมาตรฐาน (A-Z / รหัส / วันที่)
   const sortedContacts = useMemo(() => {
@@ -497,6 +498,14 @@ export default function ContactsPage() {
                           </span>
                           <span>·</span>
                           <span className="font-medium">{branchText}</span>
+                          {Object.keys(requiredContactErrors(c)).length > 0 && (
+                            <span
+                              className="font-semibold text-amber-700 dark:text-amber-400"
+                              title={Object.values(requiredContactErrors(c)).join('\n')}
+                            >
+                              ข้อมูลไม่ครบ
+                            </span>
+                          )}
                           {(c.registered_address || c.address) && (
                             <>
                               <span>·</span>
@@ -581,7 +590,7 @@ export default function ContactsPage() {
         <ContactFormModal
           initialRole={roleFilter === 'customer' ? 'customer' : roleFilter === 'vendor' ? 'vendor' : 'both'}
           onClose={() => setShowAddModal(false)}
-          onSaved={loadData}
+          onSaved={() => { setCurrentPage(1); loadData() }}
         />
       )}
 

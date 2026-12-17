@@ -15,15 +15,11 @@ import EnvelopePrintModal from '../../components/reports/EnvelopePrintModal'
 import QuotationShareModal from '../../components/quotations/QuotationShareModal'
 import Pagination from '../../components/Pagination'
 import SkeletonTable from '../../components/common/SkeletonTable'
-import PageHeader from '../../components/common/PageHeader'
 import Button from '../../components/common/Button'
 import {
-  FileSpreadsheet,
   Plus,
   Search,
   ArrowRight,
-  Sun,
-  Layers,
   CheckCircle2,
   Clock,
   Printer,
@@ -213,53 +209,13 @@ export default function BOQList() {
   return (
     <div className="space-y-4">
       {/* 1. Header & Actions */}
-      <PageHeader
-        icon={FileSpreadsheet}
-        title="BOQ"
-        subtitle="ถอดแบบวัสดุ + ค่าแรง + กำไร แล้วแปลงเป็นใบเสนอราคาได้ทันที"
-        actions={
-          <>
-            <Button as={Link} to="/quotations" variant="secondary">ดูใบเสนอราคา</Button>
-            <Button as={Link} to="/boq/new" icon={<Plus className="h-4 w-4" />}>สร้าง BOQ ใหม่</Button>
-          </>
-        }
-      />
-
-      {/* 2. Key Metrics Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="rounded-2xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 p-4 shadow-2xs">
-          <div className="flex items-center justify-between text-sm text-slate-500 dark:text-slate-400 font-semibold">
-            <span>จำนวน BOQ ทั้งหมด</span>
-            <Layers className="h-4 w-4 text-slate-400 dark:text-slate-500" />
-          </div>
-          <div className="mt-1.5 text-2xl font-bold font-mono text-slate-900 dark:text-white tabular-nums">
-            {activeBoqs.length} <span className="text-sm font-normal text-slate-500 dark:text-slate-400">โครงการ</span>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 p-4 shadow-2xs">
-          <div className="flex items-center justify-between text-sm text-amber-700 dark:text-amber-400 font-semibold">
-            <span>กำลังผลิตติดตั้งรวม (Total kWp)</span>
-            <Sun className="h-4 w-4 text-amber-500" />
-          </div>
-          <div className="mt-1.5 text-2xl font-bold font-mono text-amber-700 dark:text-amber-400 tabular-nums">
-            {totalKwp.toLocaleString()} <span className="text-sm font-normal text-slate-500 dark:text-slate-400">kWp</span>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 p-4 shadow-2xs">
-          <div className="flex items-center justify-between text-sm text-emerald-700 dark:text-emerald-400 font-semibold">
-            <span>มูลค่าเสนอขายรวมทั้งสิ้น</span>
-            <FileSpreadsheet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-          </div>
-          <div className="mt-1.5 text-2xl font-bold font-mono text-emerald-700 dark:text-emerald-400 tabular-nums">
-            {baht(totalValue)} <span className="text-sm font-normal text-slate-500 dark:text-slate-400">บาท</span>
-          </div>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">BOQ</h1>
+        <Button as={Link} to="/boq/new" size="sm" icon={<Plus className="h-4 w-4" />}>สร้าง BOQ ใหม่</Button>
       </div>
 
-      {/* 3. Search and Filters */}
-      <div className="rounded-2xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 p-4 shadow-2xs space-y-3">
+      {/* 2. Search and Filters */}
+      <div className="rounded-2xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 p-3 shadow-2xs space-y-2.5">
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="relative w-full sm:w-80">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -272,7 +228,10 @@ export default function BOQList() {
             />
           </div>
 
-          <div className="flex items-center gap-2 self-stretch sm:self-auto">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 self-stretch sm:self-auto">
+            <span className="text-sm text-slate-600 dark:text-slate-300 tabular-nums">
+              {activeBoqs.length} งาน · <b>{totalKwp.toLocaleString()}</b> kWp · รวม <b>฿{baht(totalValue)}</b>
+            </span>
             <select
               className="input text-sm font-semibold w-auto"
               value={filterStatus}
@@ -307,15 +266,15 @@ export default function BOQList() {
             <table className="table-auto w-full text-sm min-w-[950px] divide-y divide-slate-300 dark:divide-slate-600 border-collapse">
               <thead className="erp-thead">
                 <tr>
-                  <th className="py-3.5 px-3 text-center w-36 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">เลขที่ BOQ</th>
-                  <th className="py-3.5 px-3.5 min-w-[200px] border-r border-slate-300 dark:border-slate-600">ชื่องาน / รายละเอียดโครงการ</th>
-                  <th className="py-3.5 px-3.5 min-w-[180px] border-r border-slate-300 dark:border-slate-600">ลูกค้า / โครงการ</th>
-                  <th className="py-3.5 px-3 text-center w-28 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ขนาด (kWp)</th>
-                  <th className="py-3.5 px-3 text-right w-28 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ค่าวัสดุ</th>
-                  <th className="py-3.5 px-3 text-right w-28 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ค่าแรง</th>
-                  <th className="py-3.5 px-3.5 text-right w-36 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ราคาเสนอขาย (สุทธิ)</th>
-                  <th className="py-3.5 px-3 text-center w-36 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">สถานะ</th>
-                  <th className="py-3.5 px-3 text-center w-28 whitespace-nowrap">การจัดการ</th>
+                  <th className="py-2.5 px-3 text-center w-36 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">เลขที่ BOQ</th>
+                  <th className="py-2.5 px-3.5 min-w-[200px] border-r border-slate-300 dark:border-slate-600">ชื่องาน / รายละเอียดโครงการ</th>
+                  <th className="py-2.5 px-3.5 min-w-[180px] border-r border-slate-300 dark:border-slate-600">ลูกค้า / โครงการ</th>
+                  <th className="py-2.5 px-3 text-center w-28 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ขนาด (kWp)</th>
+                  <th className="py-2.5 px-3 text-right w-28 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ค่าวัสดุ</th>
+                  <th className="py-2.5 px-3 text-right w-28 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ค่าแรง</th>
+                  <th className="py-2.5 px-3.5 text-right w-36 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ราคาเสนอขาย (สุทธิ)</th>
+                  <th className="py-2.5 px-3 text-center w-36 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">สถานะ</th>
+                  <th className="py-2.5 px-3 text-center w-28 whitespace-nowrap">การจัดการ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-300 dark:divide-slate-600 bg-white dark:bg-slate-900">
@@ -335,14 +294,14 @@ export default function BOQList() {
                       } hover:!bg-amber-50/80 dark:hover:!bg-slate-800/90`}
                     >
                       {/* 1. เลขที่ BOQ */}
-                      <td className="py-3 px-3 text-center font-mono font-bold text-sky-800 dark:text-sky-400 whitespace-nowrap align-middle border-r border-slate-300 dark:border-slate-600">
+                      <td className="py-2 px-3 text-center font-mono font-bold text-sky-800 dark:text-sky-400 whitespace-nowrap align-middle border-r border-slate-300 dark:border-slate-600">
                         <span className="hover:underline">
                           {b.boq_no}
                         </span>
                       </td>
 
                       {/* 2. ชื่องาน / รายละเอียดโครงการ */}
-                      <td className="py-3 px-3.5 align-middle border-r border-slate-300 dark:border-slate-600">
+                      <td className="py-2 px-3.5 align-middle border-r border-slate-300 dark:border-slate-600">
                         <div className="font-bold text-slate-900 dark:text-slate-100 truncate max-w-[220px]" title={b.title}>
                           {b.title}
                         </div>
@@ -354,7 +313,7 @@ export default function BOQList() {
                       </td>
 
                       {/* 3. ลูกค้า / โครงการ */}
-                      <td className="py-3 px-3.5 align-middle border-r border-slate-300 dark:border-slate-600">
+                      <td className="py-2 px-3.5 align-middle border-r border-slate-300 dark:border-slate-600">
                         <div className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[200px]" title={b.customer_name}>
                           {b.customer_name || '-'}
                         </div>
@@ -377,36 +336,36 @@ export default function BOQList() {
                       </td>
 
                       {/* 4. ขนาด (kWp) */}
-                      <td className="py-3 px-3 text-center align-middle border-r border-slate-300 dark:border-slate-600 whitespace-nowrap font-mono font-bold text-amber-700 dark:text-amber-400">
+                      <td className="py-2 px-3 text-center align-middle border-r border-slate-300 dark:border-slate-600 whitespace-nowrap font-mono font-bold text-amber-700 dark:text-amber-400">
                         {Number(b.system_size_kwp || 0) > 0
                           ? `${Number(b.system_size_kwp).toLocaleString()} kWp`
                           : '-'}
                       </td>
 
                       {/* 5. ค่าวัสดุ */}
-                      <td className="py-3 px-3 text-right font-mono text-slate-600 dark:text-slate-300 align-middle border-r border-slate-300 dark:border-slate-600 tabular-nums">
+                      <td className="py-2 px-3 text-right font-mono text-slate-600 dark:text-slate-300 align-middle border-r border-slate-300 dark:border-slate-600 tabular-nums">
                         {baht(b.total_material_cost || 0)}
                       </td>
 
                       {/* 6. ค่าแรง */}
-                      <td className="py-3 px-3 text-right font-mono text-amber-800 dark:text-amber-400 align-middle border-r border-slate-300 dark:border-slate-600 tabular-nums">
+                      <td className="py-2 px-3 text-right font-mono text-amber-800 dark:text-amber-400 align-middle border-r border-slate-300 dark:border-slate-600 tabular-nums">
                         {baht(b.total_labor_cost || 0)}
                       </td>
 
                       {/* 7. ราคาเสนอขาย (สุทธิ) */}
-                      <td className="py-3 px-3.5 text-right font-mono font-black text-emerald-700 dark:text-emerald-400 text-sm align-middle border-r border-slate-300 dark:border-slate-600 tabular-nums">
+                      <td className="py-2 px-3.5 text-right font-mono font-black text-emerald-700 dark:text-emerald-400 text-sm align-middle border-r border-slate-300 dark:border-slate-600 tabular-nums">
                         ฿{baht(b.grand_total || 0)}
                       </td>
 
                       {/* 8. สถานะ */}
-                      <td className="py-3 px-3 text-center align-middle border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">
+                      <td className="py-2 px-3 text-center align-middle border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">
                         <span className={`inline-block px-2.5 py-0.5 text-xs font-bold rounded-full border ${st.color}`}>
                           {st.label}
                         </span>
                       </td>
 
                       {/* 9. การจัดการ */}
-                      <td className="py-3 px-3 text-center whitespace-nowrap align-middle" onClick={(e) => e.stopPropagation()}>
+                      <td className="py-2 px-3 text-center whitespace-nowrap align-middle" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-center gap-1.5">
                         <button
                           type="button"

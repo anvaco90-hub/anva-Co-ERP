@@ -63,7 +63,7 @@ export default function JournalEntriesPage() {
           .order('entry_no', { ascending: false })),
         supabase.from('chart_of_accounts').select('*').eq('is_active', true).order('account_code'),
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
-        supabase.from('contacts').select('id, company_name, contact_type').order('company_name'),
+        supabase.from('contacts').select('id, company_name, contact_type').order('created_at', { ascending: false }),
       ])
 
       const cntMap = new Map((cntRes.data || []).map((c) => [c.id, c]))
@@ -1374,7 +1374,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                   </div>
 
                   {/* บรรทัดที่ 2 (แถวล่าง): ยอดเงินเดบิต/เครดิต และจำนวน/หน่วย ไม่ทับซ้อนกับตัวเลือกด้านบน */}
-                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end pt-2 border-t border-slate-100 dark:border-slate-700/60">
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-start pt-2 border-t border-slate-100 dark:border-slate-700/60">
                     {/* Quantity & Unit (When Units Mode Active) */}
                     {showUnitsMode ? (
                       <>
@@ -1448,7 +1448,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                         </div>
 
                         {/* ลบแถว */}
-                        <div className="md:col-span-1 flex justify-end pb-1">
+                        <div className="md:col-span-1 flex justify-end md:pt-5">
                           {lines.length > 2 && (
                             <button
                               type="button"
@@ -1463,7 +1463,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                       </>
                     ) : (
                       <>
-                        <div className="md:col-span-4 text-xs text-slate-500 dark:text-slate-400 font-semibold flex items-center gap-1.5 pb-2">
+                        <div className="md:col-span-4 text-xs text-slate-500 dark:text-slate-400 font-semibold flex items-center gap-1.5 md:pt-6">
                           <span className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-sm font-mono font-bold text-slate-700 dark:text-slate-300">
                             {idx + 1}
                           </span>
@@ -1499,7 +1499,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                         </div>
 
                         {/* ลบแถว */}
-                        <div className="md:col-span-1 flex justify-end pb-1">
+                        <div className="md:col-span-1 flex justify-end md:pt-5">
                           {lines.length > 2 && (
                             <button
                               type="button"
