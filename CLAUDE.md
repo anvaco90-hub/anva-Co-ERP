@@ -8,7 +8,11 @@ Principle: invoke the skill that matches the task before starting work. Direct u
 - User writes Thai. Reply in Thai. Caveman + ponytail style: terse, answer first, end with what was skipped or unverified.
 - NEVER commit, push, merge, or open PRs. The user does all git. Build, then list changed files. (Never `git rm` a file the user did not ask to remove.)
 - Ask before any DB write. Supabase CLI writes need `--yes`; ask first.
-- Supabase project is `uvtwigedoqnjevamcvre`. Never touch `nlcqwnarugheqhlbipfr` (the CLI may be linked to it). RPC 404 = wrong project or schema not reloaded.
+- Supabase projects (name the target one before any SQL or CLI command):
+  - `uvtwigedoqnjevamcvre`: dev. The local app (`.env`) uses it; `dev_schema.sql` is its dump.
+  - `nlcqwnarugheqhlbipfr`: preview on Cloudflare. The CLI is linked to it, so `supabase db push` hits preview, not dev.
+  - `kfvsncpylebtmmdqidty`: production. Never write to it without an explicit yes for that change.
+  - Rollout order: dev, preview, then production (back up first). RPC 404 = wrong project or schema not reloaded.
 - Report outcomes faithfully: say plainly what was not run in a browser or against the DB.
 - `HANDOFF.md` is a scratch file. Do not commit it.
 - Write specs and design docs (`docs/superpowers/specs/`) in English. Chat replies stay in Thai.
@@ -45,7 +49,7 @@ Principle: invoke the skill that matches the task before starting work. Direct u
 - Validate at boundaries (forms, Supabase, external APIs); trust internal types.
 
 ## 4. Migrations
-- Files in `supabase/migrations/NNN_*.sql`. Applied numbers are never renumbered or edited (057-061 are live). New work takes the next free number.
+- Files in `supabase/migrations/NNN_*.sql`. Applied numbers are never renumbered or edited (057-061 are live on dev). New work takes the next free number.
 - Never `CREATE TABLE` a table another migration already owns (the `expense_items` clash). Check columns on the live schema first.
 - RLS: no `USING (true)` on new tables. Scope by role (admin / accounting / management).
 - Apply as one `begin; ... commit;` in the SQL Editor when the CLI is unauthorized. Check that tables an `ALTER` targets exist first.
