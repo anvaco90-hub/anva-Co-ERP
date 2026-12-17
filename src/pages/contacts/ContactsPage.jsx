@@ -9,6 +9,7 @@ import {
 import { supabase } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
 import ContactFormModal from './ContactFormModal'
+import { requiredContactErrors } from '../../lib/contactsUtils'
 import ContactDetailModal from './ContactDetailModal'
 import EnvelopePrintModal from '../../components/reports/EnvelopePrintModal'
 import Pagination from '../../components/Pagination'
@@ -514,6 +515,14 @@ export default function ContactsPage() {
                           </span>
                           <span>·</span>
                           <span className="font-medium">{branchText}</span>
+                          {Object.keys(requiredContactErrors(c)).length > 0 && (
+                            <span
+                              className="font-semibold text-amber-700 dark:text-amber-400"
+                              title={Object.values(requiredContactErrors(c)).join('\n')}
+                            >
+                              ข้อมูลไม่ครบ
+                            </span>
+                          )}
                           {(c.registered_address || c.address) && (
                             <>
                               <span>·</span>

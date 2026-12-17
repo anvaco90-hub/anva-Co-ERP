@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ensureCustomerByName, syncContactToLegacyTables } from '../src/lib/contactsSync.js'
-import { customerFormFields, findCustomerByName, findTaxIdConflict, mergeUnifiedEntities } from '../src/lib/contactsUtils.js'
+import { customerFormFields, draftCustomerPatch, requiredCustomerErrors, findCustomerByName, findTaxIdConflict, mergeUnifiedEntities } from '../src/lib/contactsUtils.js'
 
 // In-memory fake of the supabase query builder calls contactsSync makes.
 function fakeDb(tables = {}) {
@@ -133,4 +133,22 @@ test('linking an existing customer from a document never changes its stored data
   assert.equal(db.contacts[0].registered_address, 'เดิม')
   assert.equal(db.contacts[0].is_customer, true, 'now listed as a customer too')
   assert.equal(out.contactId, 'c-1')
+})
+
+test('required customer data: juristic needs tax ID, individual does not, foreign needs only an address', () => {
+  assert.deepEqual(Object.keys(requiredCustomerErrors({ juristic: true })).sort(), ['address', 'postalCode', 'taxId'])
+  assert.deepEqual(requiredCustomerErrors({ address: 'ก', postalCode: '10110', juristic: false }), {})
+  assert.deepEqual(Object.keys(requiredCustomerErrors({ address: 'ก', postalCode: '10110', taxId: '123' })), ['taxId'])
+  assert.deepEqual(requiredCustomerErrors({ address: 'ก', juristic: true, foreign: true }), {})
+})
+
+test('draft quotation follows a renamed customer but keeps what was typed on it', () => {
+  const before = { business_name: 'ก', registered_address: 'A', tax_id: '1', branch_code: '00000' }
+  const after = { ...before, business_name: 'ข', registered_address: 'B' }
+  const q = { customer_id: 'l-1', customer_name: 'ก', customer_address: 'A', customer_tax_id: '1', customer_branch: 'สำนักงานใหญ่' }
+  assert.deepEqual(draftCustomerPatch(q, before, after, 'l-1'), { customer_name: 'ข', customer_address: 'B' })
+  assert.deepEqual(draftCustomerPatch({ ...q, customer_address: 'ไซต์งาน' }, before, after, 'l-1'), { customer_name: 'ข' })
+  assert.equal(draftCustomerPatch({ ...q, customer_id: 'l-2' }, before, after, 'l-1'), null)
+  assert.equal(draftCustomerPatch({ ...q, customer_name: 'อื่น' }, before, after, 'l-1'), null)
+  assert.equal(draftCustomerPatch(q, before, before, 'l-1'), null)
 })

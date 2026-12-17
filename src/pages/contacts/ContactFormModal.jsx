@@ -2,7 +2,10 @@ import { useState, useEffect } from 'react'
 import { X, Check } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { syncContactToLegacyTables } from '../../lib/contactsSync'
-import { findTaxIdConflict, getEntityDisplayName } from '../../lib/contactsUtils'
+import { draftCustomerPatch, findTaxIdConflict, getEntityDisplayName, requiredContactErrors } from '../../lib/contactsUtils'
+import { confirmDialog } from '../../lib/confirmDialog'
+import { toast } from '../../lib/toast'
+import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import Modal from '../../components/common/Modal'
 import Button from '../../components/common/Button'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
@@ -11,13 +14,42 @@ const SECTION = 'grid grid-cols-1 gap-x-4 gap-y-3 py-4 sm:grid-cols-6'
 const SECTION_TITLE = 'text-sm font-bold text-slate-900 dark:text-slate-100 sm:col-span-6'
 const CHOICE = 'inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-slate-700 dark:text-slate-200'
 
-function Field({ label, className = '', children }) {
+function Field({ label, error = '', className = '', children }) {
   return (
     <label className={`block min-w-0 ${className}`}>
       <span className="mb-1 block font-semibold text-slate-700 dark:text-slate-300">{label}</span>
       {children}
+      <FieldError error={error} />
     </label>
   )
+}
+
+/** แก้ข้อมูลลูกค้าแล้ว: ถามก่อนปรับใบเสนอราคาที่ยังเป็นฉบับร่าง ใบที่ออกแล้วคงข้อมูล ณ วันที่ออก */
+async function offerDraftQuotationUpdate(before, after, customerId) {
+  const { data, error } = await supabase
+    .from('quotations')
+    .select('id, quotation_no, customer_id, customer_name, customer_address, customer_postal_code, customer_tax_id, customer_branch')
+    .eq('status', 'draft')
+  if (error) throw error
+  const changes = (data || [])
+    .map((q) => ({ q, patch: draftCustomerPatch(q, before, after, customerId) }))
+    .filter((x) => x.patch)
+  if (changes.length === 0) return
+  const list = changes.slice(0, 5).map((x) => x.q.quotation_no).join(', ') + (changes.length > 5 ? ' ...' : '')
+  const ok = await confirmDialog(
+    `มีใบเสนอราคาฉบับร่างของลูกค้ารายนี้ ${changes.length} ใบ (${list}) ปรับข้อมูลลูกค้าตามทะเบียนด้วยหรือไม่ ใบที่ออกแล้วจะไม่เปลี่ยน`,
+    { title: 'ปรับใบเสนอราคาฉบับร่าง', confirmLabel: 'ปรับตาม', cancelLabel: 'ไม่ปรับ' }
+  )
+  if (!ok) return
+  let done = 0
+  for (const { q, patch } of changes) {
+    // status ตรวจซ้ำตอนเขียน: ใบที่เพิ่งถูกส่งระหว่างนี้ต้องไม่ถูกแก้
+    const { data: rows, error: updErr } = await supabase
+      .from('quotations').update(patch).eq('id', q.id).eq('status', 'draft').select('id')
+    if (!updErr && rows?.length) done += 1
+  }
+  if (done < changes.length) toast(`ปรับใบเสนอราคาไม่สำเร็จ ${changes.length - done} จาก ${changes.length} ใบ`, 'error')
+  else toast(`ปรับใบเสนอราคาฉบับร่าง ${done} ใบเรียบร้อยแล้ว`)
 }
 
 export default function ContactFormModal({ contact = null, initialRole = 'both', onClose, onSaved }) {
@@ -57,6 +89,7 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
   const [sameAsRegistered, setSameAsRegistered] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [showMissing, setShowMissing] = useState(false)
 
   useEffect(() => {
     if (contact) {
@@ -91,6 +124,9 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
     }
   }, [contact])
 
+  const fieldErrors = showMissing ? requiredContactErrors(form) : {}
+  const isForeign = form.location_type === 'international'
+
   const handleChange = (field, val) => {
     setForm((prev) => {
       const updated = { ...prev, [field]: val }
@@ -109,6 +145,7 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
+    setShowMissing(true)
 
     if (!form.business_name.trim()) {
       return setError('กรุณาระบุชื่อบริษัท / ชื่อร้าน / ชื่อบุคคล')
@@ -118,10 +155,7 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
       return setError('กรุณาเลือกบทบาทคู่ค้าอย่างน้อย 1 รายการ (เป็นลูกค้า หรือ ผู้จำหน่าย)')
     }
 
-    // ตรวจสอบ Tax ID (ถ้ากรอก)
-    if (form.tax_id.trim() && form.tax_id.replace(/\D/g, '').length !== 13) {
-      return setError('เลขประจำตัวผู้เสียภาษีต้องเป็นตัวเลข 13 หลัก')
-    }
+    if (Object.keys(requiredContactErrors(form)).length > 0) return setError('กรอกข้อมูลที่จำเป็นไม่ครบ ดูช่องสีแดง')
 
     setBusy(true)
 
@@ -205,9 +239,15 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
         if (insRow) savedRecord = { ...payload, ...insRow }
       }
 
-      await syncContactToLegacyTables(savedRecord, {
+      const { customerId } = await syncContactToLegacyTables(savedRecord, {
         previousName: isEdit ? (contact.business_name || contact.company_name || '') : '',
       })
+
+      if (isEdit && savedRecord.is_customer) {
+        await offerDraftQuotationUpdate(contact, savedRecord, customerId).catch((e) =>
+          toast('บันทึกคู่ค้าแล้ว แต่ปรับใบเสนอราคาไม่สำเร็จ: ' + (e.message || ''), 'error')
+        )
+      }
 
       onSaved()
       onClose()
@@ -234,7 +274,7 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col text-sm">
+      <form noValidate onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col text-sm">
         <div className="min-h-0 flex-1 divide-y divide-slate-200 overflow-y-auto px-5 dark:divide-slate-700">
           <section className={SECTION}>
             <h4 className={SECTION_TITLE}>ข้อมูลหลัก</h4>
@@ -256,6 +296,15 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                     {label}
                   </label>
                 ))}
+                <label className={CHOICE}>
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 cursor-pointer accent-emerald-600"
+                    checked={isForeign}
+                    onChange={(e) => handleChange('location_type', e.target.checked ? 'international' : 'thailand')}
+                  />
+                  ต่างประเทศ
+                </label>
               </div>
               <div role="group" aria-label="บทบาท" className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
                 <span className="font-semibold text-slate-700 dark:text-slate-300">บทบาท *</span>
@@ -276,7 +325,7 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
               </div>
             </div>
 
-            <Field label="ชื่อบริษัท / ร้าน / ชื่อ-นามสกุล *" className="sm:col-span-4">
+            <Field label="ชื่อบริษัท / ร้าน / ชื่อ-นามสกุล *" error={showMissing && !form.business_name.trim() ? 'กรุณากรอกชื่อ' : ''} className="sm:col-span-4">
               <input
                 type="text"
                 required
@@ -295,15 +344,15 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                 className="input"
               />
             </Field>
-            <Field label="เลขประจำตัวผู้เสียภาษี" className="sm:col-span-2">
+            <Field label={`เลขประจำตัวผู้เสียภาษี${form.entity_type === 'corporate' && !isForeign ? ' *' : ''}`} error={fieldErrors.taxId} className="sm:col-span-2">
               <input
                 type="text"
                 inputMode="numeric"
-                maxLength={13}
+                maxLength={isForeign ? 20 : 13}
                 placeholder="เลข 13 หลัก"
                 value={form.tax_id}
                 onChange={(e) => handleChange('tax_id', e.target.value.replace(/\D/g, ''))}
-                className="input tabular-nums"
+                className={fieldErrorClass(fieldErrors.taxId, 'input tabular-nums')}
               />
             </Field>
             <Field label="สำนักงาน / สาขา" className="sm:col-span-2">
@@ -332,16 +381,16 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
 
           <section className={SECTION}>
             <h4 className={SECTION_TITLE}>ที่อยู่</h4>
-            <Field label="ที่อยู่จดทะเบียน" className="sm:col-span-5">
+            <Field label="ที่อยู่จดทะเบียน *" error={fieldErrors.address} className="sm:col-span-5">
               <textarea
                 rows={2}
                 placeholder="เลขที่ อาคาร ถนน ตำบล/แขวง อำเภอ/เขต จังหวัด"
                 value={form.registered_address}
                 onChange={(e) => handleChange('registered_address', e.target.value)}
-                className="input resize-none"
+                className={fieldErrorClass(fieldErrors.address, 'input resize-none')}
               />
             </Field>
-            <Field label="รหัสไปรษณีย์" className="sm:col-span-1">
+            <Field label={`รหัสไปรษณีย์${isForeign ? '' : ' *'}`} error={fieldErrors.postalCode} className="sm:col-span-1">
               <input
                 type="text"
                 inputMode="numeric"
@@ -349,7 +398,7 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                 placeholder="10330"
                 value={form.postal_code}
                 onChange={(e) => handleChange('postal_code', e.target.value.replace(/\D/g, ''))}
-                className="input tabular-nums"
+                className={fieldErrorClass(fieldErrors.postalCode, 'input tabular-nums')}
               />
             </Field>
             <div className="sm:col-span-6">
@@ -386,13 +435,13 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                 className="input"
               />
             </Field>
-            <Field label="เบอร์มือถือ" className="sm:col-span-2">
+            <Field label="เบอร์มือถือ *" error={fieldErrors.phone} className="sm:col-span-2">
               <input
                 type="text"
                 placeholder="08x-xxx-xxxx"
                 value={form.contact_person_mobile}
                 onChange={(e) => handleChange('contact_person_mobile', e.target.value)}
-                className="input"
+                className={fieldErrorClass(fieldErrors.phone, 'input')}
               />
             </Field>
             <Field label="อีเมล" className="sm:col-span-2">
@@ -404,7 +453,7 @@ export default function ContactFormModal({ contact = null, initialRole = 'both',
                 className="input"
               />
             </Field>
-            <Field label="เบอร์สำนักงาน" className="sm:col-span-2">
+            <Field label="เบอร์สำนักงาน (ใช้แทนมือถือได้)" className="sm:col-span-2">
               <input
                 type="text"
                 placeholder="02-xxx-xxxx"

@@ -20,7 +20,7 @@ import {
   saveQuotationWithFallback,
   saveQuotationItemsWithFallback,
 } from '../../lib/boqToQuotation'
-import { customerFormFields, findCustomerByName } from '../../lib/contactsUtils'
+import { customerFormFields, findCustomerById, findCustomerByName, isJuristicName, normalizeName, requiredCustomerErrors } from '../../lib/contactsUtils'
 import { resolveQuotationType } from '../../lib/quotationPrintUtils'
 import { checkQuotationStock } from '../../lib/quotationStockCheck'
 import { formatIntQty } from '../../lib/store'
@@ -130,6 +130,7 @@ export default function QuotationForm() {
   // 2. ข้อมูลลูกค้า
   const [customers, setCustomers] = useState([])
   const [customerName, setCustomerName] = useState('')
+  const [linkedCustomer, setLinkedCustomer] = useState(null) // { id, name } ตามที่บันทึกไว้ในใบ
   const [customerAddress, setCustomerAddress] = useState('')
   const [customerPostalCode, setCustomerPostalCode] = useState('')
   const [customerTaxId, setCustomerTaxId] = useState('')
@@ -206,6 +207,7 @@ export default function QuotationForm() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [errors, setErrors] = useState({})
+  const [showCustomerErrors, setShowCustomerErrors] = useState(false)
   const [showItemErrors, setShowItemErrors] = useState(false)
   const fileInputRef = useRef(null)
   const sigInputRef = useRef(null)
@@ -340,6 +342,7 @@ export default function QuotationForm() {
             setQuotationNo(generateTypedQuotationNo(srcType))
             setDuplicatedFromNo(q.quotation_no)
             setCustomerName(q.customer_name || '')
+            setLinkedCustomer(q.customer_id ? { id: q.customer_id, name: q.customer_name } : null)
             setCustomerAddress(q.customer_address || '')
             setCustomerPostalCode(q.customer_postal_code || '')
             setCustomerTaxId(q.customer_tax_id || '')
@@ -428,6 +431,7 @@ export default function QuotationForm() {
         setSalesPerson(q.sales_person || '')
         setCurrency(q.currency || 'THB')
         setCustomerName(q.customer_name || '')
+        setLinkedCustomer(q.customer_id ? { id: q.customer_id, name: q.customer_name } : null)
         setCustomerAddress(q.customer_address || '')
         setCustomerPostalCode(q.customer_postal_code || '')
         setCustomerTaxId(q.customer_tax_id || '')
@@ -497,12 +501,46 @@ export default function QuotationForm() {
     }
   }, [id])
 
+  // ใบเดิมผูกลูกค้าด้วย id: ลูกค้าถูกเปลี่ยนชื่อในทะเบียนแล้วก็ยังเป็นรายเดิม ไม่ใช่ลูกค้าใหม่
+  const registryCustomer =
+    findCustomerByName(customers, customerName) ||
+    (linkedCustomer && normalizeName(linkedCustomer.name) === normalizeName(customerName)
+      ? findCustomerById(customers, linkedCustomer.id)
+      : null)
+  const isNewCustomer = Boolean(customerName.trim()) && !registryCustomer
+  const newCustomerErrors = isNewCustomer
+    ? requiredCustomerErrors({
+        address: customerAddress,
+        postalCode: customerPostalCode,
+        taxId: customerTaxId,
+        juristic: isJuristicName(customerName),
+      })
+    : {}
+  const customerErrors = showCustomerErrors ? newCustomerErrors : {}
+  const customerOutdated = []
+  if (registryCustomer && linkedCustomer) {
+    const latest = customerFormFields(registryCustomer)
+    for (const [label, next, current] of [
+      ['ชื่อ', registryCustomer.customer_name, customerName],
+      ['เลขภาษี', latest.taxId, customerTaxId],
+      ['ที่อยู่', latest.address, customerAddress],
+      ['รหัสไปรษณีย์', latest.postalCode, customerPostalCode],
+    ]) {
+      if (next.trim() && next.trim() !== current.trim()) customerOutdated.push(label)
+    }
+  }
+  const applyLatestCustomer = () => {
+    setCustomerName(registryCustomer.customer_name)
+    setLinkedCustomer({ id: registryCustomer.id, name: registryCustomer.customer_name })
+    fillCustomer(registryCustomer)
+  }
+
   // ชื่อที่มีในทะเบียน: เติมข้อมูลให้ครบ / เปลี่ยนจากรายเดิมเป็นชื่อใหม่: ล้างข้อมูลรายเดิมออก
   // (ลูกค้าใหม่ที่กำลังพิมพ์ต่อ ไม่ล้างช่องที่ผู้ใช้กรอกเองแล้ว)
   const handleSelectCustomer = (cName) => {
     setCustomerName(cName)
     const found = findCustomerByName(customers, cName)
-    if (found || findCustomerByName(customers, customerName)) fillCustomer(found)
+    if (found || registryCustomer) fillCustomer(found)
   }
 
   // ตัวเลือกสำหรับ SearchableSelect ของลูกค้า
@@ -721,6 +759,11 @@ export default function QuotationForm() {
     if (!customerName.trim()) {
       newErrors.customerName = 'ช่องนี้ยังไม่กรอก ช่องว่างนะ (กรุณาระบุชื่อลูกค้า/บริษัท)'
     }
+    // ลูกค้าใหม่ต้องมีข้อมูลพอสำหรับออกใบกำกับภาษีก่อนเข้าทะเบียน
+    if (isNewCustomer) {
+      setShowCustomerErrors(true)
+      if (Object.keys(newCustomerErrors).length > 0) newErrors.newCustomer = 'ข้อมูลลูกค้าใหม่ไม่ครบ'
+    }
     if (!issueDate) {
       newErrors.issueDate = 'ช่องนี้ยังไม่กรอก ช่องว่างนะ (ระบุวันที่ออกเอกสาร)'
     }
@@ -779,7 +822,7 @@ export default function QuotationForm() {
 
     const isUUID = (val) => typeof val === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val)
 
-    const matchedCust = findCustomerByName(customers, customerName)
+    const matchedCust = registryCustomer
     // ชื่อที่พิมพ์เองและยังไม่มีในระบบ -> สร้างเป็นลูกค้าใหม่ (รายเก่าที่ยังไม่อยู่ในสมุดรายชื่อก็เพิ่มให้ครบ)
     let resolvedCustomerId = null
     if (matchedCust?.contactId) {
@@ -1177,34 +1220,46 @@ export default function QuotationForm() {
               error={errors.customerName}
             />
             <FieldError error={errors.customerName} />
-            {customerName.trim() && customers.length > 0 && !findCustomerByName(customers, customerName) && (
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">ลูกค้าใหม่: เพิ่มเข้าทะเบียนให้เมื่อบันทึก</p>
+            {isNewCustomer && customers.length > 0 && (
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">ลูกค้าใหม่: กรอกช่องที่มี * ให้ครบ ระบบเพิ่มเข้าทะเบียนให้เมื่อบันทึก</p>
+            )}
+            {customerOutdated.length > 0 && (
+              <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
+                {customerOutdated.includes('ชื่อ') && <>ในทะเบียนชื่อ &quot;{registryCustomer.customer_name}&quot; · </>}
+                ข้อมูลต่างจากทะเบียน: {customerOutdated.join(', ')}{' '}
+                <button type="button" onClick={applyLatestCustomer} className="font-semibold underline cursor-pointer">
+                  ใช้ข้อมูลล่าสุด
+                </button>
+                {existingStatus !== 'draft' && ' (ใบนี้ออกแล้ว ถ้าปรับควรส่งฉบับใหม่ให้ลูกค้า)'}
+              </p>
             )}
           </div>
 
           <div>
             <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-              เลขประจำตัวผู้เสียภาษี
+              เลขประจำตัวผู้เสียภาษี{isNewCustomer && isJuristicName(customerName) && ' *'}
             </label>
             <input
-              className="input text-sm font-mono"
+              className={fieldErrorClass(customerErrors.taxId, 'input text-sm font-mono')}
               placeholder="เลข 13 หลัก"
               maxLength={13}
               value={customerTaxId}
               onChange={(e) => setCustomerTaxId(e.target.value)}
             />
+            <FieldError error={customerErrors.taxId} />
           </div>
 
           <div className="sm:col-span-2">
             <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-              ที่อยู่สำหรับออกเอกสาร
+              ที่อยู่สำหรับออกเอกสาร{isNewCustomer && ' *'}
             </label>
             <input
-              className="input text-sm"
+              className={fieldErrorClass(customerErrors.address, 'input text-sm')}
               placeholder="เลขที่ อาคาร ถนน ตำบล/แขวง อำเภอ/เขต จังหวัด"
               value={customerAddress}
               onChange={(e) => setCustomerAddress(e.target.value)}
             />
+            <FieldError error={customerErrors.address} />
             {id && planLocked && (
               <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
                 มีใบวางบิลแล้ว: ที่อยู่ที่แก้ตรงนี้ไม่กระทบใบวางบิล/ใบกำกับภาษีที่ออกไปแล้ว (เอกสารเหล่านั้นเก็บที่อยู่ ณ วันที่ออก)
@@ -1214,15 +1269,16 @@ export default function QuotationForm() {
 
           <div>
             <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-              รหัสไปรษณีย์
+              รหัสไปรษณีย์{isNewCustomer && ' *'}
             </label>
             <input
-              className="input text-sm w-full font-mono"
+              className={fieldErrorClass(customerErrors.postalCode, 'input text-sm w-full font-mono')}
               placeholder="เช่น 10330"
               maxLength={5}
               value={customerPostalCode}
               onChange={(e) => setCustomerPostalCode(e.target.value)}
             />
+            <FieldError error={customerErrors.postalCode} />
           </div>
 
           <div>

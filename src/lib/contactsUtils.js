@@ -274,3 +274,65 @@ export function findTaxIdConflict(contacts, { id, tax_id, branch_code, business_
   if (!row) return null
   return { row, sameBranch: (row.branch_code || '00000') === (branch_code || '00000') }
 }
+
+/** ช่องที่ต้องมีเพื่อออกใบเสนอราคา/ใบกำกับภาษี คืน { ช่อง: ข้อความ } ว่าง = ครบ */
+export function requiredCustomerErrors({ address, postalCode, taxId, juristic, foreign = false }) {
+  const errors = {}
+  if (!String(address || '').trim()) errors.address = 'กรุณากรอกที่อยู่'
+  if (foreign) return errors
+  if (!/^\d{5}$/.test(String(postalCode || '').trim())) errors.postalCode = 'กรุณากรอกรหัสไปรษณีย์ 5 หลัก'
+  const tax = normalizeTaxId(taxId)
+  if (juristic && !tax) errors.taxId = 'นิติบุคคลต้องมีเลขผู้เสียภาษี'
+  else if (tax && !/^\d{13}$/.test(tax)) errors.taxId = 'เลขผู้เสียภาษีต้องเป็นตัวเลข 13 หลัก'
+  return errors
+}
+
+/** ตรวจแถวใน `contacts` (รวมเบอร์โทร) */
+export function requiredContactErrors(c) {
+  const errors = requiredCustomerErrors({
+    address: c?.registered_address || c?.address,
+    postalCode: c?.postal_code,
+    taxId: c?.tax_id,
+    juristic: (c?.entity_type || 'corporate') === 'corporate',
+    foreign: c?.location_type === 'international',
+  })
+  if (![c?.contact_person_mobile, c?.office_phone, c?.phone].some((p) => String(p || '').trim())) {
+    errors.phone = 'กรุณากรอกเบอร์มือถือหรือเบอร์สำนักงานอย่างน้อย 1 เบอร์'
+  }
+  return errors
+}
+
+const contactDocFields = (c) => {
+  const f = customerFormFields({ ...c, address: c?.registered_address || c?.address, branch_no: c?.branch_code })
+  return {
+    customer_name: getEntityDisplayName(c),
+    customer_address: f.address,
+    customer_postal_code: f.postalCode,
+    customer_tax_id: f.taxId,
+    customer_branch: f.branch,
+  }
+}
+
+/**
+ * Customer columns a draft quotation should take after its contact was edited. A value typed only on
+ * that quotation (different from the old contact) is kept. Null when the draft is not this customer's
+ * or nothing changes.
+ */
+export function draftCustomerPatch(quotation, before, after, customerId) {
+  const old = contactDocFields(before)
+  const next = contactDocFields(after)
+  if (quotation.customer_id && customerId && quotation.customer_id !== customerId) return null
+  if (normalizeName(quotation.customer_name) !== normalizeName(old.customer_name)) return null
+  const patch = {}
+  for (const key of Object.keys(next)) {
+    const current = String(quotation[key] || '').trim()
+    if (key !== 'customer_name' && current && current !== old[key].trim()) continue
+    if (next[key].trim() && current !== next[key].trim()) patch[key] = next[key].trim()
+  }
+  return Object.keys(patch).length ? patch : null
+}
+
+/** Customer a saved document is linked to, by any known id, even after the customer was renamed. */
+export function findCustomerById(customers, id) {
+  return (id && (customers || []).find((c) => [c.id, c.legacyId, c.contactId].includes(id))) || null
+}
