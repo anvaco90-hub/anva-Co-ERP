@@ -11,6 +11,7 @@ import { localToday } from './dates.js'
 import { baht } from './projects.js'
 import { categoryName } from './boqPresets.js'
 import { isCancelledStatus } from './projectFinancials.js'
+import { PROJECT_NOTES } from './quotationDefaults.js'
 
 /** Latest quotation made from this BOQ that is still alive (not rejected/cancelled), or null. Throws when it cannot be checked. */
 export async function findLiveBoqQuotation(client, boq) {
@@ -216,6 +217,8 @@ export function buildQuotationPayloadFromBoq({
   const noteText =
     boq?.notes?.trim() ||
     `อ้างอิงเอกสารถอดแบบและประมาณราคาเลขที่ ${boq?.boq_no || ''}`.trim()
+  // หมายเหตุที่ลูกค้าเห็น: ข้อความตามใบตัวอย่าง (ต่อด้วยหมายเหตุ BOQ ถ้ามี) อ้างอิง BOQ อยู่ในหมายเหตุภายใน
+  const customerNoteText = [PROJECT_NOTES, boq?.notes?.trim()].filter(Boolean).join('\n')
 
   const payload = {
     quotation_no: effectiveQuotationNo,
@@ -252,7 +255,7 @@ export function buildQuotationPayloadFromBoq({
     wht_amount: 0,
     grand_total: taxBreakdown.netPayable,
     total_amount: taxBreakdown.netPayable,
-    customer_notes: noteText,
+    customer_notes: customerNoteText,
     notes: noteText,
     created_by: salesPersonId || null,
     issued_by: null,

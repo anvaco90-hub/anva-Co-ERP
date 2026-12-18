@@ -53,7 +53,7 @@ const label = 'block text-sm font-bold text-slate-700 dark:text-slate-200 mb-1'
 
 function Step({ n, title, children }) {
   return (
-    <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-2xs space-y-4">
+    <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 sm:p-4 shadow-2xs space-y-3">
       <div className="flex items-center gap-2">
         <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 dark:bg-amber-500 text-xs font-black text-white dark:text-slate-950">{n}</span>
         <h3 className="text-sm font-bold text-slate-900 dark:text-white">{title}</h3>
@@ -360,7 +360,7 @@ export default function SalesDocFormPage({ docType }) {
   let n = 0
 
   return (
-    <div className="space-y-4 pb-12">
+    <div className="space-y-3 pb-12">
       {/* header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -375,7 +375,7 @@ export default function SalesDocFormPage({ docType }) {
       </div>
 
       {(errorList.length > 0 || submitError) && (
-        <div ref={summaryRef} tabIndex={-1} role="alert" className="rounded-2xl border border-rose-300 bg-rose-50 dark:border-rose-800 dark:bg-rose-950/40 p-4 text-sm text-rose-800 dark:text-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-400">
+        <div ref={summaryRef} tabIndex={-1} role="alert" className="rounded-2xl border border-rose-300 bg-rose-50 dark:border-rose-800 dark:bg-rose-950/40 p-3 text-sm text-rose-800 dark:text-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-400">
           <p className="font-bold">{submitError ? 'บันทึกไม่สำเร็จ' : `กรุณาแก้ไข ${errorList.length} จุด`}</p>
           {submitError && <p className="mt-1">{submitError}</p>}
           {errorList.length > 0 && (
@@ -388,7 +388,7 @@ export default function SalesDocFormPage({ docType }) {
 
       {/* 1. reference */}
       <Step n={++n} title={`เอกสารอ้างอิง: ${REF_LABEL[docType]}`}>
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-2">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3 space-y-2">
           <SearchableSelect
             options={options}
             value={form.referenceId}
@@ -469,7 +469,7 @@ export default function SalesDocFormPage({ docType }) {
       {/* 2. party (unreferenced BL / INV) */}
       {unreferenced && (
         <Step n={++n} title="ลูกค้าและโครงการ">
-          <div className="space-y-4">
+          <div className="space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Field id="customer" group title="ลูกค้า *" error={errors.customerName}>
                 <CustomerSelectField id="customer" value={form.customerName} onChange={pickCustomer} className={errors.customerName ? 'ring-2 ring-rose-200 rounded-xl' : ''} />
@@ -540,7 +540,7 @@ export default function SalesDocFormPage({ docType }) {
               <FieldError error={errors.items} />
             </>
           ) : docType === 'BL' ? (
-            <div className="space-y-4">
+            <div className="space-y-3">
               {selectedInstallment && (
                 <div className="rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-sm">
                   <span className="font-semibold text-sky-900 dark:text-sky-200">
@@ -576,7 +576,7 @@ export default function SalesDocFormPage({ docType }) {
         <Step n={++n} title="วันที่ ภาษี และสรุปยอดเงิน">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* ฝั่งซ้าย (7 คอลัมน์): แยกหมวดหมู่คนละบรรทัดอ่านง่าย */}
-            <div className="lg:col-span-7 space-y-4">
+            <div className="lg:col-span-7 space-y-3">
               {/* 4.1 วันที่และภาษี */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
                 <Field id="issue" title="วันที่ออกเอกสาร *" error={errors.issueDate}>
@@ -609,7 +609,7 @@ export default function SalesDocFormPage({ docType }) {
 
             {/* ฝั่งขวา (5 คอลัมน์): สรุปยอดเงินสดแบบแยกบรรทัดอ่านง่าย */}
             <div className="lg:col-span-5">
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-5 text-sm space-y-2.5 shadow-2xs">
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-4 text-sm space-y-2.5 shadow-2xs">
                 <div className="flex items-center gap-1.5 pb-2 border-b border-slate-200 dark:border-slate-700 font-bold text-slate-700 dark:text-slate-200">
                   <DollarSign className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                   <span>สรุปยอดเงิน (Summary)</span>

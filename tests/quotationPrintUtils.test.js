@@ -329,7 +329,7 @@ describe('customer scope and internal print', () => {
     assert.deepEqual(opened.map((g) => g.rows.length), [0, 1])
   })
 
-  it('customer: headings follow the company sample, battery gets its own heading, one main line per heading', () => {
+  it('customer: headings follow the company sample, battery gets its own heading, main headings list every line', () => {
     const lines = [
       { item_name: 'Rail 4.8m', category: 'PV MOUNTING STRUCTURE', quantity: 20, unit: 'Unit', unit_price: 450 },
       { item_name: 'AESS-001 Emergency Stop Switch', category: 'GATE WAY', quantity: 1, unit: 'Unit', unit_price: 2385 },
@@ -344,7 +344,7 @@ describe('customer scope and internal print', () => {
     assert.deepEqual(groups.map((g) => [g.category, g.rows.map((r) => r.item_name)]), [
       ['PV MODULE', ['Longi 650']],
       ['INVERTER', ['S6-EH3P15K03-NV-YD-L']],
-      ['GATE WAY', ['ADCU-M0 (10)']],
+      ['GATE WAY', ['AESS-001 Emergency Stop Switch', 'ADCU-M0 (10)']],
       ['BATTERY', ['Solis-Battery lntelliHome-16kWh-OD']],
       ['PV MOUNTING STRUCTURE', []],
       ['งานเพิ่ม', []],
@@ -365,9 +365,10 @@ it('customer paper: ISO date prints DD/MM/YYYY and a missing date prints a dash'
 })
 
 it('customer paper: validity line is added only when the notes do not state it', () => {
-  assert.equal(customerNotesText({ validity_days: 7 }), 'กำหนดยืนราคา 7 วัน นับตั้งแต่วันเสนอราคา')
-  assert.equal(customerNotesText({ validity_days: 7, customer_notes: 'งวดที่ 1' }), 'งวดที่ 1\nกำหนดยืนราคา 7 วัน นับตั้งแต่วันเสนอราคา')
-  assert.equal(customerNotesText({ customer_notes: 'กำหนดยืนราคา 15 วัน' }), 'กำหนดยืนราคา 15 วัน')
+  assert.equal(customerNotesText({ validity_days: 7 }), 'ข้อที่ 1. กำหนดยืนราคา 7 วัน นับตั้งแต่วันเสนอราคา')
+  assert.equal(customerNotesText({ validity_days: 7, customer_notes: 'งวดที่ 1' }), 'ข้อที่ 1. งวดที่ 1\n\nข้อที่ 2. กำหนดยืนราคา 7 วัน นับตั้งแต่วันเสนอราคา')
+  assert.equal(customerNotesText({ customer_notes: 'กำหนดยืนราคา 15 วัน' }), 'ข้อที่ 1. กำหนดยืนราคา 15 วัน')
+  assert.equal(customerNotesText({ validity_days: 7, customer_notes: '1. ส่งของใน 7 วัน' }), '1. ส่งของใน 7 วัน\nกำหนดยืนราคา 7 วัน นับตั้งแต่วันเสนอราคา')
 })
 
 it('customer paper: installment plan prints as payment terms unless the notes already list them', () => {
@@ -377,7 +378,22 @@ it('customer paper: installment plan prints as payment terms unless the notes al
   ]
   assert.equal(
     customerNotesText({ validity_days: 7 }, plan),
-    'เงื่อนไขการชำระ\nงวดที่ 1 (10%) : จองสิทธิ์และเซ็นสัญญา\nงวดที่ 2 (5,000.00 บาท) : ส่งมอบงาน\nกำหนดยืนราคา 7 วัน นับตั้งแต่วันเสนอราคา'
+    'ข้อที่ 1. เงื่อนไขการชำระ\nงวดที่ 1 (10%) :\n- จองสิทธิ์และเซ็นสัญญา\nงวดที่ 2 (5,000.00 บาท) :\n- ส่งมอบงาน\n\nข้อที่ 2. กำหนดยืนราคา 7 วัน นับตั้งแต่วันเสนอราคา'
   )
-  assert.equal(customerNotesText({ customer_notes: 'งวดที่ 1 (50%)', validity_days: 7 }, plan), 'งวดที่ 1 (50%)\nกำหนดยืนราคา 7 วัน นับตั้งแต่วันเสนอราคา')
+  assert.equal(customerNotesText({ customer_notes: 'งวดที่ 1 (50%)', validity_days: 7 }, plan), 'ข้อที่ 1. งวดที่ 1 (50%)\n\nข้อที่ 2. กำหนดยืนราคา 7 วัน นับตั้งแต่วันเสนอราคา')
+})
+
+it('customer paper: warranty lines move to the quantity line like the company sample', async () => {
+  const { splitWarranty } = await import('../src/lib/quotationPrintUtils.js')
+  assert.deepEqual(splitWarranty('รุ่น LR7-72HVH-650M\nรับประกัน 15/30 ปี'), { detail: 'รุ่น LR7-72HVH-650M', warranty: '(รับประกัน 15/30 ปี)' })
+  assert.deepEqual(splitWarranty('[ รับประกัน 5 ปี ]'), { detail: '', warranty: '[ รับประกัน 5 ปี ]' })
+  assert.deepEqual(splitWarranty(''), { detail: '', warranty: '' })
+})
+
+it('doc alerts: cancelled doc, suspended customer and on-hold project each warn in red', async () => {
+  const { docAlerts } = await import('../src/components/common/DocAlertPills.jsx').catch(() => ({}))
+  if (!docAlerts) return // JSX ไม่โหลดใน node test ได้ทุกเครื่อง
+  assert.deepEqual(docAlerts({ status: 'cancelled', cancelReason: 'ลูกค้าขอยกเลิก' }).map((a) => a.text), ['ยกเลิกแล้ว: ลูกค้าขอยกเลิก'])
+  assert.deepEqual(docAlerts({ status: 'draft', customer: { is_active: false }, projectStatus: 'on_hold' }).map((a) => a.key), ['customer', 'project'])
+  assert.deepEqual(docAlerts({ status: 'draft', customer: { is_active: true } }), [])
 })

@@ -262,7 +262,7 @@ export default function ChartOfAccountsPage() {
                                   )}
                                 </td>
                                 <td className="px-4 py-2.5 text-center whitespace-nowrap">
-                                  <StatusBadge group={acc.is_active ? 'success' : 'draft'} label={acc.is_active ? 'ใช้งาน' : 'ปิดใช้งาน'} />
+                                  <StatusBadge group={acc.is_active ? 'success' : 'danger'} label={acc.is_active ? 'ใช้งาน' : 'ปิดใช้งาน'} />
                                 </td>
                                 <td className="px-4 py-2.5 text-center whitespace-nowrap">
                                   <button
@@ -310,7 +310,7 @@ export default function ChartOfAccountsPage() {
               <div><span className="text-slate-400 block dark:text-slate-500">ชื่อภาษาอังกฤษ</span><span className="font-mono text-slate-700 dark:text-slate-300">{selectedAccount.account_name_en || '-'}</span></div>
               <div className="grid grid-cols-2 gap-3 pt-1">
                 <div><span className="text-slate-400 block dark:text-slate-500">หมวดบัญชี</span><span className="font-semibold text-slate-800 dark:text-slate-200">{selectedAccount.account_category || '-'}</span></div>
-                <div><span className="text-slate-400 block dark:text-slate-500">สถานะ</span><span className="font-semibold text-slate-800 dark:text-slate-200">{selectedAccount.is_active ? 'ใช้งาน' : 'ปิดใช้งาน'}</span></div>
+                <div><span className="text-slate-400 block dark:text-slate-500">สถานะ</span><span className={`font-semibold ${selectedAccount.is_active ? 'text-slate-800 dark:text-slate-200' : 'text-rose-700 dark:text-rose-400'}`}>{selectedAccount.is_active ? 'ใช้งาน' : 'ปิดใช้งาน'}</span></div>
               </div>
               {selectedAccount.description && (
                 <div><span className="text-slate-400 block dark:text-slate-500">หมายเหตุ</span><span className="text-slate-700 dark:text-slate-300">{selectedAccount.description}</span></div>

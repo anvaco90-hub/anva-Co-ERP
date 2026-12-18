@@ -85,7 +85,7 @@ const fillFromPreset = (item, preset) => ({
   touched: true,
 })
 
-const CARD = 'rounded-xl border border-slate-300 bg-white p-4 shadow-sm dark:border-slate-600 dark:bg-slate-900 sm:p-5'
+const CARD = 'rounded-xl border border-slate-300 bg-white p-3 shadow-sm dark:border-slate-600 dark:bg-slate-900 sm:p-4'
 const ROW_GRID =
   'grid-cols-2 gap-2 lg:grid-cols-[2.75rem_minmax(0,1fr)_6rem_8.5rem_8.5rem_8.5rem_4.5rem] lg:items-start'
 
@@ -791,7 +791,7 @@ export default function BOQForm() {
   const errorText = error || Object.values(errors).filter(Boolean).join(' · ')
 
   return (
-    <div className="w-full space-y-4 text-slate-800 dark:text-slate-100">
+    <div className="w-full space-y-3 text-slate-800 dark:text-slate-100">
       <PageHeader
         icon={FileSpreadsheet}
         title={isEdit ? `แก้ไข BOQ: ${boqNo}` : 'สร้าง BOQ'}
@@ -887,7 +887,7 @@ export default function BOQForm() {
           <p className="text-xs text-slate-500 dark:text-slate-400">เพิ่มหรือลบหัวข้อและรายการได้ในช่องค้นหา ชี้เมาส์ที่ชื่อเพื่อลบ</p>
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-3">
           {categories.map((cat, catIdx) => {
             const catCalc = categoryCalculations[catIdx]
             const preset = findPresetCategory(presets, cat.name)

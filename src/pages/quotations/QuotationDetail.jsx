@@ -12,6 +12,7 @@ import {
 import { supabase, fetchAll } from '../../lib/supabase'
 import { canBillQuotation } from '../../lib/salesDocuments'
 import { fetchUnifiedCustomers } from '../../lib/contactsSync'
+import DocAlertPills, { docAlerts, docCustomer } from '../../components/common/DocAlertPills'
 import { findRenamedCustomer, quotationCustomerPatch } from '../../lib/contactsUtils'
 import { useAuth } from '../../context/AuthContext'
 import { can } from '../../lib/permissions'
@@ -262,7 +263,7 @@ export default function QuotationDetail() {
       const [qRes, itemsRes] = await Promise.all([
         supabase
           .from('quotations')
-          .select('*, projects(id, project_code, project_name)')
+          .select('*, projects(id, project_code, project_name, status)')
           .eq('id', id)
           .single(),
         supabase
@@ -741,8 +742,9 @@ export default function QuotationDetail() {
 
   return (
     <div className="w-full space-y-3 pb-12">
+      <DocAlertPills alerts={docAlerts({ status: quotation?.status, customer: docCustomer(customers, quotation), projectStatus: quotation?.projects?.status })} />
       {/* 1. Header Card (Modern ERP Clean Design) */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-slate-900 dark:text-slate-100 shadow-xs space-y-3">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 text-slate-900 dark:text-slate-100 shadow-xs space-y-3">
         {/* ชั้นที่ 1: ส่วนหัวเรื่อง + ป้ายกำกับ (ซ้าย) และ แถบเครื่องมือคำสั่ง Action Toolbar (ขวา) */}
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           {/* ข้อมูลหัวเรื่อง รหัส และป้ายสถานะ */}
@@ -1196,7 +1198,7 @@ export default function QuotationDetail() {
           )
           if (!hasCategories) return renderTable(groups.flatMap((g) => g.rows))
           return (
-            <div className="space-y-3 p-4">
+            <div className="space-y-3 p-3">
               {groups.map(({ category, rows }, groupIdx) => {
                 const key = category ?? ''
                 return (
@@ -1278,7 +1280,7 @@ export default function QuotationDetail() {
 
       {/* 6. หมายเหตุ ลายเซ็น และไฟล์แนบ: แสดงเฉพาะที่มีข้อมูล */}
       {(quotation.customer_notes || quotation.internal_notes || quotation.signature_url || quotation.attachment_url) && (
-        <div className={`${CARD} grid grid-cols-1 gap-x-5 gap-y-3 p-4 text-sm md:grid-cols-2`}>
+        <div className={`${CARD} grid grid-cols-1 gap-x-5 gap-y-3 p-3 text-sm md:grid-cols-2`}>
           {quotation.customer_notes && (
             <Info label="หมายเหตุที่แสดงให้ลูกค้าเห็น">
               <p className="whitespace-pre-line font-normal">{quotation.customer_notes}</p>
@@ -1373,7 +1375,7 @@ export default function QuotationDetail() {
       {/* Quick In-Place PO Goods Receipt & Auto-Deliver Modal (เชื่อมโยงจัดซื้อ -> สโตร์ -> ขาย ในคลิกเดียว) */}
       {receivingPoModal && (
         <Modal onClose={() => !receivingPoBusy && setReceivingPoModal(null)} size="sm" dismissOnBackdrop className="relative overflow-hidden">
-              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 p-4 bg-slate-50 dark:bg-slate-800/70 text-slate-900 dark:text-white">
+              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 p-3 bg-slate-50 dark:bg-slate-800/70 text-slate-900 dark:text-white">
                 <div className="flex items-center gap-2 min-w-0">
                     <PackageCheck className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0" />
                     <span className="text-sm font-bold text-slate-900 dark:text-white truncate">
@@ -1391,7 +1393,7 @@ export default function QuotationDetail() {
                 </button>
               </div>
 
-              <form onSubmit={handleConfirmQuickReceive} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto text-sm">
+              <form onSubmit={handleConfirmQuickReceive} className="p-6 space-y-3 max-h-[80vh] overflow-y-auto text-sm">
                 {receivingPoError && (
                   <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
                     <AlertCircle className="h-4 w-4 shrink-0" />

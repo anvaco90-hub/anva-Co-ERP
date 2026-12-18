@@ -1,15 +1,16 @@
-// รายการตั้งต้น 13 หัวข้อ จากชีตถอดแบบของบริษัท: [ชื่อรายการ, ยี่ห้อ, หน่วย, ราคาต่อหน่วย]
+// รายการตั้งต้น 13 หัวข้อ จากชีตถอดแบบของบริษัท: [ชื่อรายการ, ยี่ห้อ, หน่วย, ราคาต่อหน่วย, การรับประกัน]
+// มีการรับประกัน = รายละเอียดเป็น "รับประกัน ..." ตามใบตัวอย่าง (ใบพิมพ์ย้ายไปต่อท้ายบรรทัดจำนวน)
 // "ค่าแรง (3 THB/W)" ในหัวข้อ 12 ไม่อยู่ที่นี่ เพราะส่วนค่าแรงของฟอร์มคำนวณจาก kWp ให้แล้ว ใส่ซ้ำยอดจะเบิ้ล
 const DEFAULT_PRESETS = {
   'PV MODULE': [
-    ['Longi 650', 'LONGi', 'Panel', 3550],
+    ['Longi 650', 'LONGi', 'Panel', 3550, '15/30 ปี'],
   ],
   'INVERTER & BATTERY': [
-    ['S6-EH3P15K03-NV-YD-L', 'Solis', 'Unit', 57900],
-    ['Solis-Battery lntelliHome-16kWh-OD', 'Solis', 'Unit', 68000],
+    ['S6-EH3P15K03-NV-YD-L', 'Solis', 'Unit', 57900, '25 ปี'],
+    ['Solis-Battery lntelliHome-16kWh-OD', 'Solis', 'Unit', 68000, '10 ปี'],
   ],
   'OPTIMIZER': [
-    ['AndSolar AMCP รุ่น 2:1', 'AndSolar', 'Unit', 2500],
+    ['AndSolar AMCP รุ่น 2:1', 'AndSolar', 'Unit', 2500, '25 ปี'],
   ],
   'GATE WAY': [
     ['AESS-001 Emergency Stop Switch', 'AndSolar', 'Unit', 2385],
@@ -121,6 +122,23 @@ export const customerHeadingRank = (category) => {
 }
 export const showsCustomerDetail = (category) => customerHeadingRank(category) < 5
 
+// ชื่อหัวข้อที่พิมพ์บนใบส่งลูกค้า ตามใบตัวอย่างของบริษัท หัวข้อที่ไม่อยู่ในนี้ใช้ชื่อเดิม
+const CUSTOMER_LABELS = {
+  'pv module': 'แผงโซล่าเซลล์',
+  battery: 'ระบบแบตเตอรี่สำรอง (Battery)',
+  'pv mounting structure': 'อุปกรณ์ โครงสร้างยึดแผง',
+  'ac solar combiner': 'ตู้ DC-AC Combiner box',
+  'โครงสร้าง': 'ชุดโครงสร้างยึดแผงโซล่าเซลล์',
+}
+export const customerHeadingLabel = (category) => CUSTOMER_LABELS[categoryKey(category)] || categoryName(category)
+
+// บรรทัดใต้หัวข้อที่ไม่แสดงรายการย่อย ตามใบตัวอย่าง
+const CUSTOMER_TAILS = {
+  'pv mounting structure': 'จำนวน 1 ชุด [ รับประกัน 5 ปี ]',
+  'ac solar combiner': 'จำนวน 1 Set [ รับประกัน 2 ปี ]',
+}
+export const customerHeadingTail = (category) => CUSTOMER_TAILS[categoryKey(category)] || 'จำนวน 1 งาน'
+
 export const presetKey = (name) => String(name || '').trim().toLowerCase()
 export const categoryKey = (name) => presetKey(categoryName(name))
 
@@ -138,8 +156,9 @@ export function buildPresets(rows = []) {
   }
   for (const [name, items] of Object.entries(DEFAULT_PRESETS)) {
     const cat = category(name)
-    for (const [item_name, brand, unit, unit_cost] of items) {
-      cat.items.set(presetKey(item_name), { item_name, unit, unit_cost, description: brand ? `ยี่ห้อ: ${brand}` : '' })
+    for (const [item_name, brand, unit, unit_cost, warranty] of items) {
+      const description = warranty ? `รับประกัน ${warranty}` : brand ? `ยี่ห้อ: ${brand}` : ''
+      cat.items.set(presetKey(item_name), { item_name, unit, unit_cost, description })
     }
   }
   for (const row of rows) {

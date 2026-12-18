@@ -139,7 +139,7 @@ export default function UserAccounts({ accounts, error, reload, callerId, caller
             <td className={td()}>{ROLE_LABELS[a.role] || a.role || '-'}</td>
             <td className={`${td()} tabular-nums`}>{when(a.last_sign_in_at)}</td>
             <td className={td('center')}>
-              <StatusBadge status={a.is_active ? 'success' : 'draft'} label={a.is_active ? 'ใช้งานอยู่' : 'ปิดใช้งาน'} />
+              <StatusBadge group={a.is_active ? 'success' : 'danger'} label={a.is_active ? 'ใช้งานอยู่' : 'ปิดใช้งาน'} />
             </td>
             <td className={`${td('right')} whitespace-nowrap`}>{actions(a)}</td>
           </tr>

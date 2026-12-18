@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { customerHeadingLabel } from '../src/lib/boqPresets.js'
 import { belongsToOtherCategory, buildPresets, categoryName, collectPresetRows, findPresetCategory, findPresetItem } from '../src/lib/boqPresets.js'
 
 const item = (o) => ({ item_name: '', unit: '', material_unit_cost: '', ...o })
@@ -62,4 +63,11 @@ test('changing the heading: items of other headings are foreign, shared and self
   assert.equal(foreign('8. Electrical Unit', 'IMC Coupling 1"'), false)
   assert.equal(foreign('1. PV MODULE', 'ของพิมพ์เอง'), false)
   assert.equal(foreign('หัวข้อใหม่', 'MC4'), true)
+})
+
+test('customer heading labels follow the company sample, unknown headings keep their name', () => {
+  assert.strictEqual(customerHeadingLabel('1. PV MODULE'), 'แผงโซล่าเซลล์')
+  assert.strictEqual(customerHeadingLabel('BATTERY'), 'ระบบแบตเตอรี่สำรอง (Battery)')
+  assert.strictEqual(customerHeadingLabel('GATE WAY'), 'GATE WAY')
+  assert.strictEqual(customerHeadingLabel('งานเพิ่ม'), 'งานเพิ่ม')
 })

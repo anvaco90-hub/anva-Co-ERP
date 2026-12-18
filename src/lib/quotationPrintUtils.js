@@ -134,12 +134,9 @@ export function buildCustomerPrintGroups(items = [], quotation = null, options =
   })
 }
 
-// มูลค่าบรรทัดตามราคาที่เก็บ ใช้เทียบหารายการหลักในหัวข้อเดียวกันเท่านั้น
-const lineValue = (item) => round2(item.unit_price || 0) * (Number(item.quantity) || 0)
-
 /**
  * ใบส่งลูกค้าแบบงานเหมาตามตัวอย่างของบริษัท: เรียงหัวข้อตาม customerHeadingRank ไม่มีราคารายหัวข้อ
- * 5 หัวข้อแรกแสดงรายการหลัก 1 บรรทัด (มูลค่าสูงสุดในหัวข้อ) หัวข้ออื่นแค่ชื่อ บรรทัดที่ไม่มีหัวข้อแสดงรายการหลักเสมอ
+ * 5 หัวข้อแรกแสดงทุกบรรทัดที่ไม่ปิดตา (ตัวอย่าง GATE WAY มี 2 บรรทัด) หัวข้ออื่นแค่ชื่อ บรรทัดที่ไม่มีหัวข้อแสดงเสมอ
  * หัวข้อที่มีแต่ค่าแรง/บริการไม่แสดง `open[หัวข้อ]` คือ checkbox ในหน้าพิมพ์ ชนะค่าเริ่มต้น
  */
 export function buildCustomerScopeGroups(items = [], quotation = null, open = {}) {
@@ -158,8 +155,7 @@ export function buildCustomerScopeGroups(items = [], quotation = null, open = {}
       const shown = lines.filter((item) => !item.print_hidden)
       // ติ๊กหัวข้อที่ปิดตาไว้ทุกบรรทัด = ใช้บรรทัดที่ปิดตาไว้
       const pool = !wanted ? [] : shown.length > 0 || open[category] !== true ? shown : lines
-      const main = pool.reduce((best, item) => (best && lineValue(best) >= lineValue(item) ? best : item), null)
-      return { category, rows: main ? [toCustomerLine(main, quotation, { includePricing: false })] : [] }
+      return { category, rows: pool.map((item) => toCustomerLine(item, quotation, { includePricing: false })) }
     })
 }
 
@@ -283,6 +279,13 @@ export function buildQuotationTaxUpdatePayload(quotation = {}, nextTaxType = 'va
   }
 }
 
+/** รายละเอียดบรรทัดสินค้า: บรรทัดที่มีคำว่า รับประกัน ย้ายไปต่อท้ายบรรทัดจำนวน "(รับประกัน ...)" ตามใบตัวอย่าง */
+export function splitWarranty(description) {
+  const lines = String(description || '').split('\n')
+  const warranty = lines.filter((l) => l.includes('รับประกัน')).map((l) => l.trim()).map((l) => (/^[([]/.test(l) ? l : `(${l})`))
+  return { detail: lines.filter((l) => !l.includes('รับประกัน')).join('\n').trim(), warranty: warranty.join(' ') }
+}
+
 /** 'YYYY-MM-DD...' เป็น 'DD/MM/YYYY' (ค.ศ.) ไม่ผ่าน Date จึงไม่เพี้ยนตามเขตเวลา */
 export function printDate(value) {
   const [, y, m, d] = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})/) || []
@@ -297,8 +300,13 @@ export function customerNotesText(quotation = {}, installments = []) {
   const notes = String(quotation?.customer_notes || '').trim()
   const terms = installments.length > 0 && !notes.includes('งวดที่')
     ? ['เงื่อนไขการชำระ', ...installments.map((r) =>
-        `งวดที่ ${r.seq} (${r.amount_type === 'percent' ? `${Number(r.amount_value)}%` : `${baht(r.amount_value)} บาท`}) : ${r.label || ''}`.trim())]
-    : []
-  const validity = notes.includes('ยืนราคา') ? [] : [`กำหนดยืนราคา ${quotation?.validity_days || 30} วัน นับตั้งแต่วันเสนอราคา`]
-  return [notes, ...terms, ...validity].filter(Boolean).join('\n')
+        [`งวดที่ ${r.seq} (${r.amount_type === 'percent' ? `${Number(r.amount_value)}%` : `${baht(r.amount_value)} บาท`}) :`,
+        // ชื่องวดคั่นหัวข้อย่อยด้วย " / " แต่ละหัวข้อเป็นบรรทัด "- ..." ตามตัวอย่าง
+        ...String(r.label || '').split(' / ').filter((t) => t.trim()).map((t) => `- ${t.trim()}`)].join('\n'))].join('\n')
+    : ''
+  const validity = notes.includes('ยืนราคา') ? '' : `กำหนดยืนราคา ${quotation?.validity_days || 30} วัน นับตั้งแต่วันเสนอราคา`
+  // ตามตัวอย่าง: ถ้าผู้ใช้ไม่ได้ใส่เลขข้อเอง เติม "ข้อที่ N." ให้แต่ละส่วน และเว้นบรรทัดระหว่างข้อ
+  const numbered = !/^(ข้อที่\s*)?\d+\./.test(notes)
+  const sections = [notes, terms, validity].filter(Boolean)
+  return sections.map((t, i) => (numbered ? `ข้อที่ ${i + 1}. ${t}` : t)).join(numbered ? '\n\n' : '\n')
 }

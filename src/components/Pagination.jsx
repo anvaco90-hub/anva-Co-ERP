@@ -90,7 +90,7 @@ export default function Pagination({
             <select
               value={pageSize}
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-sm font-semibold text-slate-800 dark:text-slate-200 shadow-2xs focus:border-slate-900 dark:focus:border-amber-500 focus:outline-none transition cursor-pointer hover:border-slate-400"
+              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-sm font-semibold text-slate-800 dark:text-slate-200 shadow-2xs focus:border-emerald-500 dark:focus:border-emerald-500 focus:outline-none transition cursor-pointer hover:border-slate-400"
             >
               {pageSizeOptions.map((opt) => (
                 <option key={opt} value={opt}>

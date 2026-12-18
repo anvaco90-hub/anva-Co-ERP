@@ -1,17 +1,7 @@
 import { useCompanyProfile } from '../useCompanyProfile'
 import { companyTaxLine, companyAddressLine } from '../../lib/companyProfile'
 import { useState, useMemo } from 'react'
-import {
-  Printer,
-  X,
-  SlidersHorizontal,
-  Check,
-  RotateCcw,
-  Receipt,
-  FileText,
-  Eye,
-  Info,
-} from 'lucide-react'
+import { RotateCcw } from 'lucide-react'
 import { baht } from '../../lib/projects'
 import {
   buildCustomerPrintGroups,
@@ -29,6 +19,7 @@ import { printElement } from '../../lib/printElement'
 import R2Image from '../R2Image'
 import Modal from '../common/Modal'
 import CustomerQuotationPaper from './CustomerQuotationPaper'
+import PrintModalHeader, { PRINT_OPTIONS_BAR, PrintModeSwitch, PrintOptionRow, PrintTextAction, PrintToggleChip } from './PrintModalHeader'
 
 const VAT_OPTIONS = [
   { value: 'vat_excluded', label: 'แยก VAT +7%', desc: 'ราคาก่อนภาษี + VAT 7%' },
@@ -295,313 +286,88 @@ export default function QuotationPrintModal({
   return (
     <Modal onClose={onClose} size="lg" className="flex max-h-[96vh] flex-col bg-slate-100 overflow-hidden">
       {/* กล่องโมดัลหลัก */}
-        {/* หัวโมดัล (Header Bar) */}
-        <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-6 py-3.5">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-700 border border-sky-100">
-              <FileText className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-extrabold text-slate-900 text-sm sm:text-base">
-                  พิมพ์ / ส่งออกใบเสนอราคา
-                </span>
-                <span className="font-mono text-xs font-bold text-sky-800 bg-sky-100 px-2.5 py-0.5 rounded-md">
-                  {quotation.quotation_no}
-                </span>
-                <span
-                  className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                    isProjectType
-                      ? 'bg-amber-100 text-amber-800 border border-amber-200'
-                      : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                  }`}
-                >
-                  {isProjectType ? 'งานโครงการ' : 'งานขายสินค้า'}
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                ลูกค้า: <span className="font-medium text-slate-700">{quotation.customer_name || '-'}</span>
-                {quotation.projects ? ` • โครงการ: ${quotation.projects.project_code || ''} ${quotation.projects.project_name || ''}` : ''}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              onClick={handlePrint}
-              className="inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-[var(--primary-hover)] active:bg-sky-900 transition cursor-pointer"
-            >
-              <Printer className="h-4 w-4" />
-              <span>พิมพ์เอกสาร / บันทึก PDF</span>
-            </button>
-            <button
-              onClick={onClose}
-              className="rounded-lg border border-slate-300 bg-white p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition cursor-pointer"
-              title="ปิดหน้าต่าง"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
-        </div>
+        <PrintModalHeader
+          title="พิมพ์ใบเสนอราคา"
+          docNo={quotation.quotation_no}
+          tag={
+            <span className={`rounded-full border px-2 py-0.5 text-xs font-bold ${isProjectType ? 'border-amber-200 bg-amber-100 text-amber-800' : 'border-emerald-200 bg-emerald-100 text-emerald-800'}`}>
+              {isProjectType ? 'งานโครงการ' : 'งานขายสินค้า'}
+            </span>
+          }
+          subtitle={`ลูกค้า: ${quotation.customer_name || '-'}${quotation.projects ? ` • โครงการ: ${quotation.projects.project_code || ''} ${quotation.projects.project_name || ''}` : ''}`}
+          onPrint={handlePrint}
+          onClose={onClose}
+        />
 
         {/* แถบปรับแต่งเลย์เอาต์ก่อนพรีวิว (Modern ERP Customizer Ribbon) */}
-        <div className="no-print border-b border-slate-200 bg-slate-50/80 px-6 py-3">
-          <div className="mb-2.5 flex items-center gap-2">
-            <span className="text-xs font-bold text-slate-700">แบบเอกสาร</span>
-            <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5 shadow-2xs">
-              {DOC_MODES.map((m) => (
-                <button
-                  key={m.value}
-                  type="button"
-                  title={m.hint}
-                  aria-pressed={docMode === m.value}
-                  onClick={() => changeDocMode(m.value)}
-                  className={`rounded-md px-3 py-1 text-xs font-semibold transition cursor-pointer ${
-                    docMode === m.value ? 'bg-[var(--primary)] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
-                  }`}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-center">
-            {/* ส่วนที่ 1: เลือกคอลัมน์ที่ต้องการแสดงในตาราง (แบบงานเหมาไม่มีคอลัมน์ให้เลือก) */}
-            {internal && !headingsOnly && (
-            <div className="md:col-span-6 space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
-                  <SlidersHorizontal className="h-3.5 w-3.5 text-sky-600" />
-                  <span>คอลัมน์ที่ต้องการแสดงในตาราง:</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={handleReset}
-                  className="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-slate-800 font-medium cursor-pointer"
-                >
-                  <RotateCcw className="h-3 w-3" />
-                  <span>รีเซ็ต</span>
-                </button>
-              </div>
+        <div className={`${PRINT_OPTIONS_BAR} space-y-2`}>
+          <PrintOptionRow label="แบบเอกสาร">
+            <PrintModeSwitch options={DOC_MODES} value={docMode} onChange={changeDocMode} />
+          </PrintOptionRow>
 
-              <div className="flex flex-wrap items-center gap-1.5">
-                {/* ปุ่มเปิด/ปิด: จำนวน */}
-                <button
-                  type="button"
-                  onClick={() => setShowQuantity(!showQuantity)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
-                    showQuantity
-                      ? 'border-sky-300 bg-sky-50 text-sky-800 font-semibold shadow-2xs'
-                      : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-100'
-                  }`}
-                >
-                  <span
-                    className={`flex h-3.5 w-3.5 items-center justify-center rounded-xs text-[10px] ${
-                      showQuantity ? 'bg-sky-600 text-white' : 'border border-slate-400'
-                    }`}
-                  >
-                    {showQuantity && <Check className="h-3 w-3" />}
-                  </span>
-                  <span>จำนวน</span>
-                </button>
-
-                {/* ปุ่มเปิด/ปิด: หน่วย */}
-                <button
-                  type="button"
-                  onClick={() => setShowUnit(!showUnit)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
-                    showUnit
-                      ? 'border-sky-300 bg-sky-50 text-sky-800 font-semibold shadow-2xs'
-                      : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-100'
-                  }`}
-                >
-                  <span
-                    className={`flex h-3.5 w-3.5 items-center justify-center rounded-xs text-[10px] ${
-                      showUnit ? 'bg-sky-600 text-white' : 'border border-slate-400'
-                    }`}
-                  >
-                    {showUnit && <Check className="h-3 w-3" />}
-                  </span>
-                  <span>หน่วย</span>
-                </button>
-
-                {/* ปุ่มเปิด/ปิด: ราคาต่อหน่วย */}
-                <button
-                  type="button"
-                  onClick={() => setShowUnitPrice(!showUnitPrice)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
-                    showUnitPrice
-                      ? 'border-sky-300 bg-sky-50 text-sky-800 font-semibold shadow-2xs'
-                      : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-100'
-                  }`}
-                >
-                  <span
-                    className={`flex h-3.5 w-3.5 items-center justify-center rounded-xs text-[10px] ${
-                      showUnitPrice ? 'bg-sky-600 text-white' : 'border border-slate-400'
-                    }`}
-                  >
-                    {showUnitPrice && <Check className="h-3 w-3" />}
-                  </span>
-                  <span>ราคา/หน่วย</span>
-                </button>
-
-                {/* ปุ่มเปิด/ปิด: จำนวนเงินรวม */}
-                <button
-                  type="button"
-                  onClick={() => setShowLineTotal(!showLineTotal)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
-                    showLineTotal
-                      ? 'border-sky-300 bg-sky-50 text-sky-800 font-semibold shadow-2xs'
-                      : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-100'
-                  }`}
-                >
-                  <span
-                    className={`flex h-3.5 w-3.5 items-center justify-center rounded-xs text-[10px] ${
-                      showLineTotal ? 'bg-sky-600 text-white' : 'border border-slate-400'
-                    }`}
-                  >
-                    {showLineTotal && <Check className="h-3 w-3" />}
-                  </span>
-                  <span>จำนวนเงิน</span>
-                </button>
-
-                {/* ปุ่มเปิด/ปิด: ส่วนลด % (ถ้ามี) */}
-                {basePrintMode.showPerItemDiscount && (
-                  <button
-                    type="button"
-                    onClick={() => setShowDiscountCol(!showDiscountCol)}
-                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
-                      showDiscountCol
-                        ? 'border-sky-300 bg-sky-50 text-sky-800 font-semibold shadow-2xs'
-                        : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-100'
-                    }`}
-                  >
-                    <span
-                      className={`flex h-3.5 w-3.5 items-center justify-center rounded-xs text-[10px] ${
-                        showDiscountCol ? 'bg-sky-600 text-white' : 'border border-slate-400'
-                      }`}
-                    >
-                      {showDiscountCol && <Check className="h-3 w-3" />}
-                    </span>
-                    <span>ส่วนลด %</span>
-                  </button>
-                )}
-              </div>
-            </div>
+          <PrintOptionRow label="ภาษี" aside={updatingVat && <span className="text-xs font-medium text-sky-600 animate-pulse">กำลังบันทึก...</span>}>
+            <PrintModeSwitch
+              options={VAT_OPTIONS.map((o) => ({ value: o.value, label: o.label, hint: o.desc }))}
+              value={summary.taxType}
+              onChange={handleTaxChange}
+              disabled={updatingVat}
+            />
+            {/* ราคาก่อน/หลังภาษีในตาราง (เมื่อเปิดแสดงราคา) */}
+            {(showUnitPrice || showLineTotal) && summary.taxType !== 'vat_exempt' && (
+              <PrintModeSwitch
+                options={[{ value: 'pre_vat', label: 'ราคาก่อนภาษี' }, { value: 'post_vat', label: 'ราคารวมภาษี' }]}
+                value={priceDisplayMode}
+                onChange={setPriceDisplayMode}
+              />
             )}
+          </PrintOptionRow>
 
-            {/* ส่วนที่ 2: รูปแบบภาษี และราคาก่อน/หลังภาษี */}
-            <div className="md:col-span-6 space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
-                  <Receipt className="h-3.5 w-3.5 text-sky-600" />
-                  <span>รูปแบบภาษีมูลค่าเพิ่ม (VAT Mode):</span>
-                </span>
-                {updatingVat && (
-                  <span className="text-[10px] text-sky-600 font-medium animate-pulse">กำลังบันทึก...</span>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {/* กลุ่มปุ่มสลับโหมดภาษี */}
-                <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5 text-xs shadow-2xs">
-                  {VAT_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      disabled={updatingVat}
-                      onClick={() => handleTaxChange(opt.value)}
-                      className={`rounded-md px-2.5 py-1 text-xs font-semibold transition cursor-pointer disabled:opacity-50 ${
-                        summary.taxType === opt.value
-                          ? 'bg-[var(--primary)] text-white shadow-2xs'
-                          : 'text-slate-600 hover:bg-slate-100'
-                      }`}
-                      title={opt.desc}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-
-                {/* สวิตช์สลับราคาก่อน/หลังภาษีในตาราง (เมื่อเปิดแสดงราคา) */}
-                {(showUnitPrice || showLineTotal) && summary.taxType !== 'vat_exempt' && (
-                  <div className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white p-0.5 text-xs shadow-2xs">
-                    <button
-                      type="button"
-                      onClick={() => setPriceDisplayMode('pre_vat')}
-                      className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition cursor-pointer ${
-                        priceDisplayMode === 'pre_vat'
-                          ? 'bg-[var(--primary)] text-white shadow-2xs'
-                          : 'text-slate-600 hover:bg-slate-100'
-                      }`}
-                    >
-                      ราคาก่อนภาษี
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPriceDisplayMode('post_vat')}
-                      className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition cursor-pointer ${
-                        priceDisplayMode === 'post_vat'
-                          ? 'bg-[var(--primary)] text-white shadow-2xs'
-                          : 'text-slate-600 hover:bg-slate-100'
-                      }`}
-                    >
-                      ราคารวมภาษี
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {hasCategories && (
-            <div className="mt-2.5 space-y-1.5 text-xs text-slate-700">
-              {internal && (
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                <label className="inline-flex cursor-pointer items-center gap-1.5 font-bold">
-                  <input type="checkbox" checked={showSubItems} onChange={(e) => setShowSubItems(e.target.checked)} />
-                  แสดงรายการย่อย
-                </label>
-                {showSubItems && (
-                <>
-                <label className="inline-flex cursor-pointer items-center gap-1.5 font-bold">
-                  <input type="checkbox" checked={showCategories} onChange={(e) => setShowCategories(e.target.checked)} />
-                  แสดงหมวด
-                </label>
-                <label className="inline-flex cursor-pointer items-center gap-1.5 font-bold">
-                  <input type="checkbox" checked={showCategoryTotal} disabled={!showCategories} onChange={(e) => setShowCategoryTotal(e.target.checked)} />
-                  ราคารวมหมวด
-                </label>
-                </>
-                )}
-              </div>
+          {/* คอลัมน์ในตาราง (แบบงานเหมาไม่มีคอลัมน์ให้เลือก) */}
+          {internal && !headingsOnly && (
+            <PrintOptionRow label="คอลัมน์" aside={<PrintTextAction icon={RotateCcw} onClick={handleReset}>รีเซ็ต</PrintTextAction>}>
+              <PrintToggleChip checked={showQuantity} onChange={setShowQuantity}>จำนวน</PrintToggleChip>
+              <PrintToggleChip checked={showUnit} onChange={setShowUnit}>หน่วย</PrintToggleChip>
+              <PrintToggleChip checked={showUnitPrice} onChange={setShowUnitPrice}>ราคา/หน่วย</PrintToggleChip>
+              <PrintToggleChip checked={showLineTotal} onChange={setShowLineTotal}>จำนวนเงิน</PrintToggleChip>
+              {basePrintMode.showPerItemDiscount && (
+                <PrintToggleChip checked={showDiscountCol} onChange={setShowDiscountCol}>ส่วนลด %</PrintToggleChip>
               )}
-              {scopeLayout && (
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                  <span className="font-bold">รายการย่อย:</span>
-                  <button type="button" onClick={() => setAllCategories(true)} className="font-medium text-sky-700 hover:underline cursor-pointer">เลือกทั้งหมด</button>
-                  <button type="button" onClick={() => setAllCategories(false)} className="font-medium text-sky-700 hover:underline cursor-pointer">ล้าง</button>
-                  {scopeGroups.filter((g) => g.category).map((g) => (
-                    <label key={g.category} className="inline-flex cursor-pointer items-center gap-1.5">
-                      <input
-                        type="checkbox"
-                        checked={g.rows.length > 0}
-                        onChange={(e) => setOpenCategories((prev) => ({ ...prev, [g.category]: e.target.checked }))}
-                      />
-                      {g.category}
-                    </label>
-                  ))}
-                </div>
-              )}
-            </div>
+            </PrintOptionRow>
           )}
 
-          <div className="mt-2 flex items-center gap-1.5 text-[11px] text-slate-500">
-            <Info className="h-3.5 w-3.5 text-sky-600 shrink-0" />
-            <span>
-              ตัวอย่างเอกสาร A4 ด้านล่างจะปรับเปลี่ยนตามตัวเลือกของคุณทันที เมื่อสั่งพิมพ์หรือบันทึก PDF จะใช้เลย์เอาต์ตามนี้
-            </span>
-          </div>
+          {hasCategories && internal && (
+            <PrintOptionRow label="ส่วนที่แสดง">
+              <PrintToggleChip checked={showSubItems} onChange={setShowSubItems}>รายการย่อย</PrintToggleChip>
+              {showSubItems && (
+                <>
+                  <PrintToggleChip checked={showCategories} onChange={setShowCategories}>หัวข้อหมวด</PrintToggleChip>
+                  <PrintToggleChip checked={showCategoryTotal} onChange={setShowCategoryTotal} disabled={!showCategories}>ราคารวมหมวด</PrintToggleChip>
+                </>
+              )}
+            </PrintOptionRow>
+          )}
+
+          {hasCategories && scopeLayout && (
+            <PrintOptionRow
+              label="รายการย่อย"
+              aside={
+                <>
+                  <PrintTextAction onClick={() => setAllCategories(true)}>เลือกทั้งหมด</PrintTextAction>
+                  <PrintTextAction onClick={() => setAllCategories(false)}>ล้าง</PrintTextAction>
+                </>
+              }
+            >
+              {scopeGroups.filter((g) => g.category).map((g) => (
+                <PrintToggleChip
+                  key={g.category}
+                  checked={g.rows.length > 0}
+                  onChange={(on) => setOpenCategories((prev) => ({ ...prev, [g.category]: on }))}
+                >
+                  {g.category}
+                </PrintToggleChip>
+              ))}
+            </PrintOptionRow>
+          )}
         </div>
 
         {/* ส่วนเอกสารที่พิมพ์ (A4 Standard Format — แบบส่งลูกค้าไม่มีต้นทุน/สต็อก) */}

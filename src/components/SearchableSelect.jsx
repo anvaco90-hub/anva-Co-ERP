@@ -212,7 +212,7 @@ export default function SearchableSelect({
             ? 'bg-slate-100 dark:bg-slate-800 cursor-not-allowed border-slate-200 dark:border-slate-700'
             : isOpen
             ? 'border-emerald-500 dark:border-emerald-500 ring-2 ring-emerald-500/15'
-            : error
+            : error || selectedOption?.danger
             ? 'border-rose-400 bg-rose-50/20 dark:bg-rose-950/20'
             : 'border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600'
         }`}
@@ -280,6 +280,7 @@ export default function SearchableSelect({
                       · {selectedOption.subLabel}
                     </span>
                   )}
+                  {selectedOption.danger && <DangerPill text={selectedOption.danger} />}
                 </span>
               ) : value && allowCustom ? (
                 <span className="flex items-center gap-1.5 min-w-0 pr-1">
@@ -392,7 +393,9 @@ export default function SearchableSelect({
                   onClick={() => handleSelect(opt)}
                   onMouseEnter={() => setHighlightedIndex(idx)}
                   className={`w-full text-left px-3 py-2 rounded-lg text-sm sm:text-sm transition flex items-center justify-between gap-2 cursor-pointer ${canDelete ? 'pr-11' : ''} ${
-                    isSelected
+                    opt.danger
+                      ? `bg-rose-50/70 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200 ${isHighlighted ? 'ring-1 ring-rose-300' : ''}`
+                      : isSelected
                       ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 font-semibold border border-emerald-200 dark:border-emerald-800'
                       : isHighlighted
                       ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100'
@@ -418,6 +421,7 @@ export default function SearchableSelect({
                         <div className="text-xs text-slate-500 dark:text-slate-400 font-normal mt-0.5">{opt.subLabel}</div>
                       )}
                     </div>
+                    {opt.danger && <DangerPill text={opt.danger} />}
                   </div>
 
                   {isSelected && (
@@ -466,8 +470,20 @@ export default function SearchableSelect({
         document.body
       )}
 
+      {selectedOption?.danger && !error && (
+        <p className="mt-1 text-sm text-rose-600 font-medium">รายการนี้{selectedOption.danger} ตรวจสอบก่อนใช้งาน</p>
+      )}
       {error && <p className="mt-1 text-sm text-rose-600 font-medium">{error}</p>}
     </div>
+  )
+}
+
+// opt.danger = ข้อความสถานะ เช่น "ระงับใช้งาน" / "ยกเลิก" แสดงเป็นป้ายแดงเตือนผู้ใช้
+function DangerPill({ text }) {
+  return (
+    <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-700 dark:bg-rose-950/70 dark:text-rose-300">
+      {text}
+    </span>
   )
 }
 

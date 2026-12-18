@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { baht } from '../../lib/projects'
 import { thaiBahtText } from '../../lib/accounting'
-import { customerNotesText, printDate } from '../../lib/quotationPrintUtils'
+import { customerNotesText, printDate, splitWarranty } from '../../lib/quotationPrintUtils'
+import { customerHeadingLabel, customerHeadingTail } from '../../lib/boqPresets'
 import { getCustomerApprovalDisplay } from '../../lib/salesFlowUtils'
 import { supabase } from '../../lib/supabase'
 import R2Image from '../R2Image'
@@ -117,25 +118,29 @@ export default function CustomerQuotationPaper({ quotation, company, summary, sc
                 <tbody>
                   <tr className="border-b border-neutral-300">
                     <td className="px-2 py-1.5 text-center !align-top">1</td>
-                    <td className="px-2 py-2 !align-top space-y-1">
-                      <div className="font-semibold text-neutral-900">{projectName || 'งานตามใบเสนอราคา'}</div>
-                      <div className="font-medium text-neutral-800">วัสดุอุปกรณ์หลัก ดังนี้</div>
-                      <div className="space-y-1.5 pt-0.5">
+                    <td className="px-2 py-2 !align-top">
+                      {/* ตามตัวอย่าง: ทุกบรรทัดชิดซ้าย ตัวปกติ ไม่เว้นระยะระหว่างข้อ */}
+                      <div>{projectName || 'งานตามใบเสนอราคา'}</div>
+                      <div>วัสดุอุปกรณ์หลัก ดังนี้</div>
+                      <div>
                         {scopeGroups.map((g, i) => (
                           <div key={g.category ?? i} className="break-inside-avoid">
-                            <div className="font-medium text-neutral-900">{i + 1}. {g.category || 'รายการอื่นๆ'}</div>
+                            <div>{i + 1}. {g.category ? customerHeadingLabel(g.category) : 'รายการอื่นๆ'}</div>
                             {g.rows.length > 0 ? (
-                              <div className="space-y-1 text-neutral-700">
-                                {g.rows.map((it, k) => (
-                                  <div key={it.id || k}>
-                                    <div>{it.item_name}</div>
-                                    {it.description && <div className="whitespace-pre-line text-neutral-600">{it.description}</div>}
-                                    <div>จำนวน {Number(it.quantity || 0).toLocaleString('th-TH')} {it.unit}</div>
-                                  </div>
-                                ))}
+                              <div>
+                                {g.rows.map((it, k) => {
+                                  const { detail, warranty } = splitWarranty(it.description)
+                                  return (
+                                    <div key={it.id || k}>
+                                      {it.item_name && <div>{it.item_name}</div>}
+                                      {detail && <div className="whitespace-pre-line">{detail}</div>}
+                                      <div>จำนวน {Number(it.quantity || 0).toLocaleString('th-TH')} {it.unit}{warranty && ` ${warranty}`}</div>
+                                    </div>
+                                  )
+                                })}
                               </div>
                             ) : (
-                              <div className="text-neutral-700">จำนวน 1 งาน</div>
+                              <div>{g.category ? customerHeadingTail(g.category) : 'จำนวน 1 งาน'}</div>
                             )}
                           </div>
                         ))}
@@ -185,7 +190,9 @@ export default function CustomerQuotationPaper({ quotation, company, summary, sc
                 </div>
               </div>
               <div className="flex w-28 justify-center">
-                {company.stampKey && <R2Image fileKey={company.stampKey} alt="ตราประทับ" loading="eager" className="max-h-28 object-contain" />}
+                {company.stampKey
+                  ? <R2Image fileKey={company.stampKey} alt="ตราประทับ" loading="eager" className="max-h-28 object-contain" />
+                  : <img src="/company-logo.png" alt={company.name} className="max-h-28 object-contain" />}
               </div>
               <div className="flex-1">
                 <div className="text-right">ในนาม {company.name}</div>

@@ -1,8 +1,9 @@
 import { useCompanyProfile } from '../useCompanyProfile'
 import { companyAddressLine } from '../../lib/companyProfile'
 import { useState } from 'react'
-import { Mail, Printer, X } from 'lucide-react'
+import { Mail } from 'lucide-react'
 import Modal from '../common/Modal'
+import PrintModalHeader, { PRINT_OPTIONS_BAR, PrintModeSwitch, PrintOptionRow } from './PrintModalHeader'
 
 // docName/docCode: label for a quotation-shaped document that is not a quotation (e.g. BOQ)
 export default function EnvelopePrintModal({ po, quotation, contact, onClose, docName = 'ใบเสนอราคา', docCode = 'QT' }) {
@@ -66,97 +67,57 @@ export default function EnvelopePrintModal({ po, quotation, contact, onClose, do
   }
 
   return (
-    <Modal size="lg" className="flex max-h-[96vh] flex-col overflow-hidden">
+    <Modal onClose={onClose} size="lg" className="flex max-h-[96vh] flex-col overflow-hidden">
         
-        {/* แถบควบคุมด้านบน (ไม่แสดงเวลาสั่งพิมพ์) */}
-        <div className="no-print flex flex-wrap items-center justify-between border-b border-steel-200 bg-steel-900 px-6 py-3.5 text-white gap-3">
-          <div className="flex items-center gap-2.5">
-            <Mail className="h-5 w-5 text-hivis shrink-0" />
-            <div>
-              <div className="font-bold text-sm text-white flex items-center gap-2">
-                <span>พิมพ์หน้าจ่าซองเอกสารจัดส่ง</span>
-                <span className="rounded bg-hivis px-2 py-0.5 text-[11px] font-black text-ink font-mono">
-                  {docBadge}
-                </span>
-              </div>
-              <div className="text-[11px] text-steel-400">{docSubtitle}</div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <div className="flex items-center rounded-lg bg-steel-800 p-0.5 text-xs">
-              <button
-                type="button"
-                onClick={() => setEnvelopeSize('c5')}
-                className={`rounded px-2.5 py-1 font-semibold transition ${envelopeSize === 'c5' ? 'bg-hivis text-ink font-semibold' : 'text-steel-300 hover:text-white'}`}
-                title="ซองจดหมาย C5 (162 x 229 มม.) พับครึ่ง A4"
-              >
-                ซอง C5 (มาตรฐาน)
-              </button>
-              <button
-                type="button"
-                onClick={() => setEnvelopeSize('dl')}
-                className={`rounded px-2.5 py-1 font-semibold transition ${envelopeSize === 'dl' ? 'bg-hivis text-ink font-semibold' : 'text-steel-300 hover:text-white'}`}
-                title="ซองจดหมายยาว DL (110 x 220 มม.) พับ 3 ทบ"
-              >
-                ซองยาว DL
-              </button>
-              <button
-                type="button"
-                onClick={() => setEnvelopeSize('label')}
-                className={`rounded px-2.5 py-1 font-semibold transition ${envelopeSize === 'label' ? 'bg-hivis text-ink font-semibold' : 'text-steel-300 hover:text-white'}`}
-                title="ป้ายจ่าหน้ากล่องพัสดุ / สติกเกอร์ A4"
-              >
-                ป้ายพัสดุ A4
-              </button>
-            </div>
-
-            <button
-              onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 text-xs font-semibold text-white shadow-md transition cursor-pointer"
-            >
-              <Printer className="h-3.5 w-3.5" />
-              <span>สั่งพิมพ์จ่าซอง</span>
-            </button>
-
-            <button
-              onClick={onClose}
-              className="rounded-lg border border-steel-700 bg-steel-800 hover:bg-steel-700 px-3 py-2 text-xs font-semibold text-steel-300 hover:text-white transition cursor-pointer"
-            >
-              ปิด
-            </button>
-          </div>
-        </div>
+        <PrintModalHeader
+          icon={Mail}
+          title="พิมพ์หน้าจ่าซอง"
+          docNo={docBadge}
+          subtitle={docSubtitle}
+          onPrint={handlePrint}
+          onClose={onClose}
+        />
 
         {/* ส่วนแก้ไขข้อมูลเบื้องต้นก่อนพิมพ์ (แสดงเฉพาะในหน้าจอ) */}
-        <div className="no-print border-b border-steel-200 bg-slate-50 p-4 text-xs">
+        <div className={`${PRINT_OPTIONS_BAR} space-y-2.5 text-xs`}>
+          <PrintOptionRow label="ขนาด">
+          <PrintModeSwitch
+            value={envelopeSize}
+            onChange={setEnvelopeSize}
+            options={[
+              { value: 'c5', label: 'ซอง C5 (มาตรฐาน)', hint: 'ซองจดหมาย C5 (162 x 229 มม.) พับครึ่ง A4' },
+              { value: 'dl', label: 'ซองยาว DL', hint: 'ซองจดหมายยาว DL (110 x 220 มม.) พับ 3 ทบ' },
+              { value: 'label', label: 'ป้ายพัสดุ A4', hint: 'ป้ายจ่าหน้ากล่องพัสดุ / สติกเกอร์ A4' },
+            ]}
+          />
+          </PrintOptionRow>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <span className="font-bold text-steel-700 block mb-1">ชื่อผู้รับ / บริษัทคู่ค้า (แก้ไขได้):</span>
+              <span className="font-bold text-slate-700 block mb-1">ชื่อผู้รับ / บริษัทคู่ค้า (แก้ไขได้):</span>
               <input
                 type="text"
                 value={recipientName}
                 onChange={(e) => setRecipientName(e.target.value)}
-                className="w-full rounded-lg border border-steel-300 bg-white px-2.5 py-1.5 text-xs text-steel-900 focus:outline-none focus:border-steel-800"
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
               />
             </div>
             <div>
-              <span className="font-bold text-steel-700 block mb-1">ผู้ติดต่อ / แผนก:</span>
+              <span className="font-bold text-slate-700 block mb-1">ผู้ติดต่อ / แผนก:</span>
               <input
                 type="text"
                 value={contactPerson}
                 placeholder="เช่น แผนกขาย หรือ ฝ่ายบัญชี"
                 onChange={(e) => setContactPerson(e.target.value)}
-                className="w-full rounded-lg border border-steel-300 bg-white px-2.5 py-1.5 text-xs text-steel-900 focus:outline-none focus:border-steel-800"
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
               />
             </div>
             <div className="md:col-span-2">
-              <span className="font-bold text-steel-700 block mb-1">ที่อยู่ผู้รับ:</span>
+              <span className="font-bold text-slate-700 block mb-1">ที่อยู่ผู้รับ:</span>
               <input
                 type="text"
                 value={recipientAddress}
                 onChange={(e) => setRecipientAddress(e.target.value)}
-                className="w-full rounded-lg border border-steel-300 bg-white px-2.5 py-1.5 text-xs text-steel-900 focus:outline-none focus:border-steel-800"
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
               />
             </div>
           </div>

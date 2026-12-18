@@ -7,6 +7,7 @@ import { printElement } from '../../lib/printElement'
 import R2Image, { useFileUrl } from '../R2Image'
 import { Printer, X, Edit3, ExternalLink, FileCheck, FileText } from 'lucide-react'
 import Modal from '../common/Modal'
+import PrintModalHeader, { PrintHeaderAction } from './PrintModalHeader'
 
 export default function CustomerPoPrintModal({ quotation, items = [], onClose, onEdit }) {
   const company = useCompanyProfile()
@@ -40,69 +41,23 @@ export default function CustomerPoPrintModal({ quotation, items = [], onClose, o
     <Modal onClose={onClose} size="lg" className="flex max-h-[96vh] flex-col overflow-hidden">
       {/* Modal Container */}
         
-        {/* แถบควบคุมด้านบน (ซ่อนตอนพิมพ์เด็ดขาดด้วย class no-print) */}
-        <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-steel-200 bg-slate-900 px-5 py-3.5 text-white">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs">
-              <FileCheck className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-sm sm:text-base text-white">
-                  {approval.docTitle}
-                </span>
-                <span className="rounded-full bg-emerald-400/20 text-emerald-300 border border-emerald-400/30 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider">
-                  {approval.badgeLabel}
-                </span>
-              </div>
-              <p className="text-xs text-slate-400 font-mono">
-                {approval.shortLabel} | อ้างอิงใบเสนอราคา: {quotation.quotation_no}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {onEdit && (
-              <button
-                type="button"
-                onClick={onEdit}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-200 transition shadow-2xs cursor-pointer"
-              >
-                <Edit3 className="h-3.5 w-3.5 text-amber-400" />
-                <span>แก้ไขข้อมูลการอนุมัติ</span>
-              </button>
-            )}
-
-            {quotation.customer_po_file_url && !quotation.customer_po_file_url.includes('example.com') && (
-              <button
-                type="button"
-                onClick={openAttachedFile}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-sky-800 bg-sky-950/60 hover:bg-sky-900 px-3 py-1.5 text-xs font-semibold text-sky-200 transition shadow-2xs cursor-pointer"
-              >
-                <ExternalLink className="h-3.5 w-3.5 text-sky-400" />
-                <span>เปิดไฟล์แนบต้นฉบับ</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-4 py-1.5 text-xs font-semibold shadow-md transition cursor-pointer"
-            >
-              <Printer className="h-3.5 w-3.5" />
-              <span>พิมพ์เอกสาร PO (A4)</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg border border-slate-700 bg-slate-800 p-1.5 text-slate-400 hover:text-white transition cursor-pointer"
-              title="ปิดหน้าต่าง"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
+        <PrintModalHeader
+          icon={FileCheck}
+          title={approval.docTitle}
+          docNo={approval.refNo}
+          tag={<span className="rounded-full border border-emerald-200 bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">{approval.badgeLabel}</span>}
+          subtitle={`อ้างอิงใบเสนอราคา: ${quotation.quotation_no}`}
+          actions={
+            <>
+              {onEdit && <PrintHeaderAction icon={Edit3} onClick={onEdit}>แก้ไขข้อมูลการอนุมัติ</PrintHeaderAction>}
+              {quotation.customer_po_file_url && !quotation.customer_po_file_url.includes('example.com') && (
+                <PrintHeaderAction icon={ExternalLink} onClick={openAttachedFile}>เปิดไฟล์แนบต้นฉบับ</PrintHeaderAction>
+              )}
+            </>
+          }
+          onPrint={handlePrint}
+          onClose={onClose}
+        />
 
         {/* ส่วนเอกสารที่พิมพ์ (A4 Customer Purchase Order Format) */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-8 bg-slate-100">
