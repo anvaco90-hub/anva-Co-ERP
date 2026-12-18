@@ -151,7 +151,6 @@ export default function StockList() {
         .update({
           item_name: detailEditForm.item_name.trim(),
           category_id: detailEditForm.category_id || null,
-          qty_on_hand: Math.max(0, toIntQty(detailEditForm.qty_on_hand)),
           unit: detailEditForm.unit?.trim() || 'ชิ้น',
           reorder_point: Math.max(0, toIntQty(detailEditForm.reorder_point)),
           avg_unit_cost: editCost,
@@ -1202,14 +1201,13 @@ export default function StockList() {
                         min="0"
                         step="1"
                         value={detailEditForm.qty_on_hand}
-                        onChange={(e) =>
-                          setDetailEditForm({
-                            ...detailEditForm,
-                            qty_on_hand: e.target.value === '' ? '' : String(Math.max(0, parseInt(e.target.value, 10) || 0)),
-                          })
-                        }
-                        className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-sm font-mono font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 shadow-2xs"
+                        readOnly
+                        disabled
+                        className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 text-sm font-mono font-bold text-slate-900 dark:text-slate-100 opacity-70 cursor-not-allowed shadow-2xs"
                       />
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                        แก้ยอดผ่านรับเข้า / เบิก / คืน-ตัดชำรุด เพื่อให้มีประวัติ
+                      </p>
                     </div>
 
                     <div>

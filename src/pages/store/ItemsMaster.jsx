@@ -15,6 +15,8 @@ import R2Image from '../../components/R2Image'
 import TableSortFilter from '../../components/TableSortFilter'
 import SearchableSelect from '../../components/SearchableSelect'
 import { discardFile } from '../../lib/files'
+import { openingLotPayload } from '../../lib/openingLot'
+import { localToday } from '../../lib/dates'
 import {
   Package,
   Layers,
@@ -287,6 +289,7 @@ export default function ItemsMaster() {
       let finalCode = itemCodeToUse
       let insertSuccess = false
       let insertErr = null
+      let newItemId = null
 
       for (let attempt = 0; attempt < 5; attempt++) {
         const res = await supabase.from('inventory_items').insert({
@@ -300,10 +303,11 @@ export default function ItemsMaster() {
           image_url: uploadedUrl,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
-        })
+        }).select('id').single()
 
         if (!res.error) {
           insertSuccess = true
+          newItemId = res.data?.id
           break
         }
 
@@ -324,6 +328,16 @@ export default function ItemsMaster() {
       }
 
       if (!insertSuccess && insertErr) throw insertErr
+
+      // starting qty needs a lot, otherwise the stock exists only as a number on the item
+      const lot = openingLotPayload(newItemId, initialQty, cost, localToday())
+      if (lot) {
+        const { error: lotErr } = await supabase.from('stock_lots').insert(lot)
+        if (lotErr) {
+          await supabase.from('inventory_items').delete().eq('id', newItemId)
+          throw lotErr
+        }
+      }
 
       setSuccess(
         `เพิ่มวัสดุ "${newItem.item_name}" เรียบร้อยแล้ว (รหัส: ${finalCode}, ยอดตั้งต้น: ${initialQty} ${newItem.unit}, ราคา: ${cost} บาท)`

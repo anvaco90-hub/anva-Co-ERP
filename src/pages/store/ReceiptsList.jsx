@@ -31,6 +31,7 @@ import TableSortFilter from '../../components/TableSortFilter'
 import GoodsReceiptReportModal from '../../components/reports/GoodsReceiptReportModal'
 import Modal from '../../components/common/Modal'
 import { localToday, localYmd } from '../../lib/dates'
+import { nextItemCode } from '../../lib/nextItemCode'
 import { dedupeReceiptLots, receiptTotalValue, filterReceiptView, isRealReceipt } from '../../lib/receiptLotDedupe'
 
 const TYPE = { receipt: 'รับเข้าสโตร์', adjustment: 'ปรับปรุงสต็อก', migration: 'ยกมา' }
@@ -224,26 +225,34 @@ export default function ReceiptsList() {
       const selectedCat = categories.find((c) => c.id === quickItemCatId)
       const prefix = selectedCat?.code_prefix || 'ITM'
 
-      const { count } = await supabase
+      const { data: codeRows } = await supabase
         .from('inventory_items')
-        .select('id', { count: 'exact', head: true })
-        .eq('category_id', quickItemCatId)
+        .select('item_code')
+        .ilike('item_code', `${prefix}%`)
+      let genCode = nextItemCode(prefix, (codeRows || []).map((r) => r.item_code))
 
-      const genCode = `${prefix}-${String((count || 0) + 1).padStart(3, '0')}`
-
-      const { data: newIt, error: insErr } = await supabase
-        .from('inventory_items')
-        .insert({
-          item_code: genCode,
-          item_name: quickItemName.trim(),
-          category_id: quickItemCatId,
-          unit: quickItemUnit.trim() || 'ชิ้น',
-          qty_on_hand: 0,
-          avg_unit_cost: 0,
-          reorder_point: 5,
-        })
-        .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost')
-        .single()
+      // another user may take the same code between the read and the insert: retry with the next number
+      let newIt = null
+      let insErr = null
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const res = await supabase
+          .from('inventory_items')
+          .insert({
+            item_code: genCode,
+            item_name: quickItemName.trim(),
+            category_id: quickItemCatId,
+            unit: quickItemUnit.trim() || 'ชิ้น',
+            qty_on_hand: 0,
+            avg_unit_cost: 0,
+            reorder_point: 5,
+          })
+          .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost')
+          .single()
+        newIt = res.data
+        insErr = res.error
+        if (!insErr || insErr.code !== '23505') break
+        genCode = nextItemCode(prefix, [genCode])
+      }
 
       if (insErr) throw insErr
 
@@ -1260,10 +1269,14 @@ export default function ReceiptsList() {
 
                     {/* สถานะบัญชี */}
                     <td className="py-3 px-3 text-center whitespace-nowrap">
-                      {/* only a lot made by a PO receipt has a journal; direct stock-in and adjustments post none (M7) */}
+                      {/* a PO receipt lot has an RI journal; an adjustment lot has an ADJ journal (adjust_stock, migration 043); direct stock-in and opening lots post none */}
                       {r.grn_item_id ? (
                         <span className="bg-emerald-50 text-emerald-800 px-2.5 py-0.5 rounded-md text-xs font-bold border border-emerald-200">
                           ลงบัญชีแล้ว (RI)
+                        </span>
+                      ) : r.lot_type === 'adjustment' ? (
+                        <span className="bg-amber-50 text-amber-800 px-2.5 py-0.5 rounded-md text-xs font-bold border border-amber-200">
+                          ลงบัญชีผ่านใบปรับยอด (ADJ)
                         </span>
                       ) : (
                         <span className="bg-slate-50 text-slate-600 px-2.5 py-0.5 rounded-md text-xs font-bold border border-slate-200">
