@@ -31,7 +31,7 @@ import TableSortFilter from '../../components/TableSortFilter'
 import GoodsReceiptReportModal from '../../components/reports/GoodsReceiptReportModal'
 import Modal from '../../components/common/Modal'
 import { localToday, localYmd } from '../../lib/dates'
-import { dedupeReceiptLots } from '../../lib/receiptLotDedupe'
+import { dedupeReceiptLots, receiptTotalValue } from '../../lib/receiptLotDedupe'
 
 const TYPE = { receipt: 'รับเข้าสโตร์', adjustment: 'ปรับปรุงสต็อก', migration: 'ยกมา' }
 
@@ -462,7 +462,7 @@ export default function ReceiptsList() {
   }, [filteredPendingPos, currentPage, pageSize])
 
   if (!rows) return <p className="text-slate-500 dark:text-slate-400">{error || 'กำลังโหลดประวัติรับเข้า...'}</p>
-  const totalValue = shown.reduce((s, r) => s + Number(r.qty_received) * Number(r.unit_cost), 0)
+  const totalValue = receiptTotalValue(shown)
 
   return (
     <div className="space-y-4">
@@ -1083,7 +1083,7 @@ export default function ReceiptsList() {
       </div>
 
       <div className="text-sm text-slate-700 dark:text-slate-300 flex justify-between items-center font-medium">
-        <span>มูลค่ารับเข้ารวม (ที่แสดง): <b className="text-sky-800 dark:text-amber-400 font-mono text-sm font-bold">{baht(totalValue)}</b> บาท</span>
+        <span>มูลค่ารับเข้าจริง (ที่แสดง ไม่รวมปรับปรุง/ยกมา):<b className="text-sky-800 dark:text-amber-400 font-mono text-sm font-bold">{baht(totalValue)}</b> บาท</span>
         <span className="text-slate-500 dark:text-slate-400">แสดง {shown.length} รายการ</span>
       </div>
 

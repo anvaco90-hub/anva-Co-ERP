@@ -37,3 +37,10 @@ export function dedupeReceiptLots(rows) {
 
   return [...cleanGrn, ...cleanNoGrn]
 }
+
+// Real receipts only: stock returns/scraps (adjustment) and opening balances (migration) are not purchases.
+export function receiptTotalValue(rows) {
+  return (rows || [])
+    .filter((r) => r.lot_type !== 'adjustment' && r.lot_type !== 'migration')
+    .reduce((s, r) => s + Number(r.qty_received) * Number(r.unit_cost), 0)
+}

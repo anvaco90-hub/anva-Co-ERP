@@ -25,3 +25,15 @@ test('two identical direct lots collapse to one', () => {
   const out = dedupeReceiptLots([directLot('a', 30), directLot('b', 30)])
   assert.equal(out.length, 1)
 })
+
+import { receiptTotalValue } from '../src/lib/receiptLotDedupe.js'
+
+test('receiptTotalValue counts only real receipts, not adjustments or opening balances', () => {
+  const rows = [
+    { lot_type: 'receipt', qty_received: 2, unit_cost: 100 },
+    { lot_type: 'adjustment', qty_received: 6, unit_cost: 690 },
+    { lot_type: 'migration', qty_received: 1, unit_cost: 50 },
+    { qty_received: 1, unit_cost: 10 },
+  ]
+  assert.equal(receiptTotalValue(rows), 210)
+})
