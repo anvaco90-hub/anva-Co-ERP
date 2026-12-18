@@ -506,7 +506,7 @@ export default function GoodsReceiptReportModal({
                   placeholder="ชื่อวัสดุ, เลข PO, GRN..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 pl-8 pr-2.5 py-1.5 text-xs shadow-xs focus:ring-1 focus:ring-slate-900"
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 pl-8 pr-2.5 py-1.5 text-xs shadow-xs focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500"
                 />
                 <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
               </div>

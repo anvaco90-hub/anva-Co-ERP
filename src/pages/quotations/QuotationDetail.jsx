@@ -12,6 +12,7 @@ import {
 import { supabase, fetchAll } from '../../lib/supabase'
 import { canBillQuotation } from '../../lib/salesDocuments'
 import { fetchUnifiedCustomers } from '../../lib/contactsSync'
+import DocAlertPills, { docAlerts, docCustomer } from '../../components/common/DocAlertPills'
 import { findRenamedCustomer, quotationCustomerPatch } from '../../lib/contactsUtils'
 import { useAuth } from '../../context/AuthContext'
 import { can } from '../../lib/permissions'
@@ -262,7 +263,7 @@ export default function QuotationDetail() {
       const [qRes, itemsRes] = await Promise.all([
         supabase
           .from('quotations')
-          .select('*, projects(id, project_code, project_name)')
+          .select('*, projects(id, project_code, project_name, status)')
           .eq('id', id)
           .single(),
         supabase
@@ -665,24 +666,36 @@ export default function QuotationDetail() {
           </span>
         )}
         {deliveryProgress.isSplitDeliveryDone && (
-          <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/40 px-2 py-0.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
-            แบ่งจ่าย {flow.activeIssues.length} รอบ ({formatIntQty(deliveryProgress.totalIssued)}/{formatIntQty(deliveryProgress.totalOrdered)}) ครบแล้ว
+          <span
+            className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/40 px-2 py-0.5 text-xs font-bold text-emerald-800 dark:text-emerald-300 whitespace-nowrap"
+            title={`แบ่งจ่าย ${flow.activeIssues.length} รอบ (${formatIntQty(deliveryProgress.totalIssued)}/${formatIntQty(deliveryProgress.totalOrdered)}) ครบแล้ว`}
+          >
+            แบ่งจ่าย {flow.activeIssues.length} รอบ · {formatIntQty(deliveryProgress.totalIssued)}/{formatIntQty(deliveryProgress.totalOrdered)}
           </span>
         )}
-        {flow.activeIssues.map((iss) => {
+        {/* ใบเบิกแสดงสูงสุด 2 ใบ ที่เหลือรวมเป็น +N (ชี้ดูเลขที่ได้) */}
+        {flow.activeIssues.slice(0, 2).map((iss) => {
           const issQty = (iss.stock_issue_items || []).reduce((s, x) => s + Number(x.quantity || 0), 0)
           return (
             <Link
               key={iss.id}
               to={`/store/issues${fromQtQuery}`}
               state={fromQtState}
-              className="inline-flex items-center gap-0.5 rounded bg-teal-100/80 dark:bg-teal-950/60 px-1.5 py-0.5 text-xs font-mono font-bold text-teal-800 dark:text-teal-300 hover:underline"
-              title={iss.notes || 'ใบเบิกสต็อก'}
+              className="inline-flex items-center gap-0.5 rounded bg-teal-100/80 dark:bg-teal-950/60 px-1.5 py-0.5 text-xs font-mono font-bold text-teal-800 dark:text-teal-300 hover:underline whitespace-nowrap"
+              title={iss.notes ? `ใบเบิก · ${iss.notes}` : 'ใบเบิกสต็อก'}
             >
-              <span>เบิก {iss.issue_no}{issQty > 0 ? ` (${formatIntQty(issQty)})` : ''}</span>
+              <span>{iss.issue_no}{issQty > 0 ? ` (${formatIntQty(issQty)})` : ''}</span>
             </Link>
           )
         })}
+        {flow.activeIssues.length > 2 && (
+          <span
+            className="rounded bg-teal-50 dark:bg-teal-950/40 px-1.5 py-0.5 text-xs font-semibold text-teal-800 dark:text-teal-300"
+            title={flow.activeIssues.slice(2).map((iss) => iss.issue_no).join(', ')}
+          >
+            +{flow.activeIssues.length - 2}
+          </span>
+        )}
         {!isCustomerApproved ? (
           <span className="text-xs font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-1">
             <Clock className="h-3 w-3" />
@@ -691,11 +704,7 @@ export default function QuotationDetail() {
         ) : allItemsFullyIssued ? (
           <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
             <Check className="h-3.5 w-3.5" />
-            <span>
-              {flow.activeIssues.length > 1
-                ? `ส่งมอบครบ 100% (แบ่งจ่าย ${flow.activeIssues.length} รอบ · ล็อก)`
-                : 'ส่งมอบครบ 100% (ล็อก)'}
-            </span>
+            <span>ส่งมอบครบ 100% (ล็อก)</span>
           </span>
         ) : (
           stockSummary.issuableCount > 0 && userCanIssueStock && (
@@ -741,8 +750,9 @@ export default function QuotationDetail() {
 
   return (
     <div className="w-full space-y-3 pb-12">
+      <DocAlertPills alerts={docAlerts({ status: quotation?.status, customer: docCustomer(customers, quotation), projectStatus: quotation?.projects?.status })} />
       {/* 1. Header Card (Modern ERP Clean Design) */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-slate-900 dark:text-slate-100 shadow-xs space-y-3">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 text-slate-900 dark:text-slate-100 shadow-xs space-y-2">
         {/* ชั้นที่ 1: ส่วนหัวเรื่อง + ป้ายกำกับ (ซ้าย) และ แถบเครื่องมือคำสั่ง Action Toolbar (ขวา) */}
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           {/* ข้อมูลหัวเรื่อง รหัส และป้ายสถานะ */}
@@ -770,7 +780,7 @@ export default function QuotationDetail() {
             <button
               type="button"
               onClick={() => setShowPrintModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 h-9 px-3.5 text-sm font-medium shadow-2xs transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 h-8 px-3 text-sm font-medium shadow-2xs transition cursor-pointer"
               title="พิมพ์เอกสารใบเสนอราคามาตรฐาน หรือบันทึก PDF"
             >
               <Printer className="h-3.5 w-3.5" />
@@ -781,7 +791,7 @@ export default function QuotationDetail() {
               <button
                 type="button"
                 onClick={() => setShowDeliveryNotes(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 h-9 px-3.5 text-sm font-medium shadow-2xs transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 h-8 px-3 text-sm font-medium shadow-2xs transition cursor-pointer"
                 title="ออก / พิมพ์ใบส่งสินค้า (ส่งบางส่วนได้)"
               >
                 <Truck className="h-3.5 w-3.5" />
@@ -794,7 +804,7 @@ export default function QuotationDetail() {
               value={quotation.status}
               onChange={(e) => handleStatusChange(e.target.value)}
               disabled={updatingStatus}
-              className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 h-9 px-3 text-sm font-medium shadow-2xs focus:outline-none cursor-pointer"
+              className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 h-8 px-2.5 text-sm font-medium shadow-2xs focus:outline-none cursor-pointer"
             >
               <option value="draft">ฉบับร่าง (Draft)</option>
               <option value="sent">ส่งลูกค้าแล้ว (Sent)</option>
@@ -806,7 +816,7 @@ export default function QuotationDetail() {
             {/* ปุ่มแก้ไข */}
             <Link
               to={`/quotations/${quotation.id}/edit`}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 h-9 px-3 text-sm font-medium text-slate-700 dark:text-slate-200 transition shadow-2xs"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 h-8 px-3 text-sm font-medium text-slate-700 dark:text-slate-200 transition shadow-2xs"
             >
               <Edit3 className="h-3.5 w-3.5" />
               <span>แก้ไข</span>
@@ -817,7 +827,7 @@ export default function QuotationDetail() {
               <button
                 type="button"
                 onClick={() => setShowMoreMenu((prev) => !prev)}
-                className={`inline-flex items-center justify-center rounded-lg border h-9 w-9 text-sm transition cursor-pointer shadow-2xs ${showMoreMenu
+                className={`inline-flex items-center justify-center rounded-lg border h-8 w-8 text-sm transition cursor-pointer shadow-2xs ${showMoreMenu
                   ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
                   : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300'
                   }`}
@@ -870,7 +880,7 @@ export default function QuotationDetail() {
         </div>
 
         {/* ชั้นที่ 2: ข้อมูลลูกค้าและเงื่อนไข รวมไว้ที่เดียว */}
-        <div className="grid grid-cols-2 gap-x-5 gap-y-2.5 border-t border-slate-200 pt-3 text-sm dark:border-slate-700 md:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-5 gap-y-2 border-t border-slate-200 pt-2 text-sm dark:border-slate-700 md:grid-cols-4 xl:grid-cols-6">
           <Info label="ลูกค้า" className="col-span-2">
               <span className="font-bold text-slate-900 dark:text-white">{quotation.customer_name}</span>
               {renamed && (
@@ -938,7 +948,7 @@ export default function QuotationDetail() {
               value={inferQuotationTaxType(quotation)}
               disabled={updatingVat || Boolean(flow.latestInvoice)}
               onChange={(e) => handleTaxTypeChange(e.target.value)}
-              className="h-8 w-full max-w-[190px] rounded-lg border border-slate-300 bg-white px-2 text-sm dark:border-slate-600 dark:bg-slate-800 disabled:opacity-60 cursor-pointer disabled:cursor-not-allowed"
+              className="h-7 w-full max-w-[190px] rounded-lg border border-slate-300 bg-white px-2 text-sm dark:border-slate-600 dark:bg-slate-800 disabled:opacity-60 cursor-pointer disabled:cursor-not-allowed"
             >
               <option value="vat_excluded">มี VAT แยก +7%</option>
               <option value="vat_included">มี VAT รวม 7% แล้ว</option>
@@ -1196,7 +1206,7 @@ export default function QuotationDetail() {
           )
           if (!hasCategories) return renderTable(groups.flatMap((g) => g.rows))
           return (
-            <div className="space-y-3 p-4">
+            <div className="space-y-3 p-3">
               {groups.map(({ category, rows }, groupIdx) => {
                 const key = category ?? ''
                 return (
@@ -1278,7 +1288,7 @@ export default function QuotationDetail() {
 
       {/* 6. หมายเหตุ ลายเซ็น และไฟล์แนบ: แสดงเฉพาะที่มีข้อมูล */}
       {(quotation.customer_notes || quotation.internal_notes || quotation.signature_url || quotation.attachment_url) && (
-        <div className={`${CARD} grid grid-cols-1 gap-x-5 gap-y-3 p-4 text-sm md:grid-cols-2`}>
+        <div className={`${CARD} grid grid-cols-1 gap-x-5 gap-y-3 p-3 text-sm md:grid-cols-2`}>
           {quotation.customer_notes && (
             <Info label="หมายเหตุที่แสดงให้ลูกค้าเห็น">
               <p className="whitespace-pre-line font-normal">{quotation.customer_notes}</p>
@@ -1373,7 +1383,7 @@ export default function QuotationDetail() {
       {/* Quick In-Place PO Goods Receipt & Auto-Deliver Modal (เชื่อมโยงจัดซื้อ -> สโตร์ -> ขาย ในคลิกเดียว) */}
       {receivingPoModal && (
         <Modal onClose={() => !receivingPoBusy && setReceivingPoModal(null)} size="sm" dismissOnBackdrop className="relative overflow-hidden">
-              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 p-4 bg-slate-50 dark:bg-slate-800/70 text-slate-900 dark:text-white">
+              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 p-3 bg-slate-50 dark:bg-slate-800/70 text-slate-900 dark:text-white">
                 <div className="flex items-center gap-2 min-w-0">
                     <PackageCheck className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0" />
                     <span className="text-sm font-bold text-slate-900 dark:text-white truncate">
@@ -1391,7 +1401,7 @@ export default function QuotationDetail() {
                 </button>
               </div>
 
-              <form onSubmit={handleConfirmQuickReceive} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto text-sm">
+              <form onSubmit={handleConfirmQuickReceive} className="p-6 space-y-3 max-h-[80vh] overflow-y-auto text-sm">
                 {receivingPoError && (
                   <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
                     <AlertCircle className="h-4 w-4 shrink-0" />

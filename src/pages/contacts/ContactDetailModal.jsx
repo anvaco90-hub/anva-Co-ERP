@@ -140,6 +140,11 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
             </div>
           </div>
 
+          {contact.is_active === false && (
+            <div role="alert" className="border-b border-rose-200 bg-rose-50 px-6 py-2 text-sm font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
+              คู่ค้ารายนี้ถูกระงับใช้งาน · ไม่แสดงในช่องเลือกของเอกสารใหม่ (ใบเสนอราคาแสดงเป็นสีแดง)
+            </div>
+          )}
           {/* Quick Metrics Bar */}
           <div className="grid grid-cols-2 sm:grid-cols-4 border-b border-slate-200 bg-slate-50/70 p-3 text-sm gap-2 dark:bg-slate-800/60 dark:border-slate-700">
             <div className="px-3 border-r border-slate-200 dark:border-slate-700">

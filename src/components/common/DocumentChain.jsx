@@ -40,19 +40,20 @@ export default function DocumentChain({ steps, statusText = '', actions = {}, li
         {steps.map((s) => {
           const theme = THEME[s.state]
           return (
-            <li key={s.key} className={`min-w-0 rounded-lg border p-2 flex flex-col justify-between ${theme.card}`}>
+            <li key={s.key} className={`min-w-0 rounded-lg border px-2 py-1.5 flex flex-col justify-between ${theme.card}`}>
               <div>
                 <div className="flex items-center gap-1.5">
                   <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-bold text-xs ${theme.circle}`}>
                     {s.state === 'done' ? <Check className="h-3 w-3" /> : s.num}
                   </span>
-                  <span className="text-sm font-bold leading-tight text-slate-900 dark:text-white">{s.title}</span>
+                  <span className="truncate text-sm font-bold leading-tight text-slate-900 dark:text-white" title={s.title}>{s.title}</span>
                 </div>
-                <div className={`mt-1 truncate text-xs font-semibold ${theme.badge}`} title={s.badge}>{s.badge}</div>
-                {s.detail && <div className="text-xs text-slate-500 dark:text-slate-400">{s.detail}</div>}
+                <div className={`mt-0.5 truncate text-xs font-semibold ${theme.badge}`} title={s.badge}>{s.badge}</div>
+                {s.detail && <div className="truncate text-xs text-slate-500 dark:text-slate-400" title={s.detail}>{s.detail}</div>}
                 {s.docs.length > 0 && (
                   <div className="mt-1 flex flex-wrap items-center gap-1">
-                    {s.docs.map((d) => (
+                    {/* แสดงสูงสุด 2 ใบ ที่เหลือรวมเป็น +N (ชี้ดูเลขที่ได้) */}
+                    {s.docs.slice(0, 2).map((d) => (
                       <Link
                         key={d.id}
                         to={`${d.to}${linkSuffix}`}
@@ -68,11 +69,19 @@ export default function DocumentChain({ steps, statusText = '', actions = {}, li
                         {!d.current && <ExternalLink className="h-2.5 w-2.5" />}
                       </Link>
                     ))}
+                    {s.docs.length > 2 && (
+                      <span
+                        className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                        title={s.docs.slice(2).map((d) => d.no).join(', ')}
+                      >
+                        +{s.docs.length - 2}
+                      </span>
+                    )}
                   </div>
                 )}
               </div>
               {actions[s.key] && (
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
+                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
                   {actions[s.key]}
                 </div>
               )}

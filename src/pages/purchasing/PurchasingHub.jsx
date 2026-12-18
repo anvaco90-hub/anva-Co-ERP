@@ -25,12 +25,13 @@ import Pagination from '../../components/Pagination'
 import TableSortFilter from '../../components/TableSortFilter'
 import Button from '../../components/common/Button'
 import { isRpcMissing } from '../../lib/rpcErrors'
-import StatusBadge from '../../components/common/StatusBadge'
 import ListToolbar from '../../components/common/ListToolbar'
+import StatusTabs from '../../components/common/StatusTabs'
 import SkeletonTable from '../../components/common/SkeletonTable'
 import {
   computeProcurementFlow,
   CompactProcurementSteps,
+  FlowStatusCell,
 } from '../../components/purchasing/ProcurementWorkflowStepper'
 import {
   Printer,
@@ -42,9 +43,7 @@ import {
   MoreVertical,
   Eye,
   Download,
-  AlertTriangle,
-  Clock,
-  Truck,
+  AlertTriangle,
   CheckCircle2,
   Plus,
   RefreshCw,
@@ -63,8 +62,7 @@ import {
   Boxes,
   ExternalLink,
   Workflow,
-  PackageCheck,
-  Coins,
+  PackageCheck,
   ChevronDown,
   ChevronUp,
   Building2,
@@ -860,19 +858,12 @@ export default function PurchasingHub() {
   }, [pos])
 
   return (
-    <div className="space-y-4">
-      {/* 1. Clean Header & Actions (Modern ERP Design Standard) */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs space-y-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-            จัดซื้อและพัสดุวิศวกรรม (Purchasing Hub)
-          </h1>
-          <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-            บริหารวงจรจัดซื้อ ออกใบขอซื้อ (PR) อนุมัติคำสั่งซื้อ (PO) ตรวจรับเข้าคลัง (มูลค่า PO รวม{' '}
-            <b className="font-sans tabular-nums text-emerald-700 dark:text-emerald-400">{baht(totalPoNetValue)}</b> บาท)
-          </p>
-        </div>
-
+    <div className="space-y-2">
+      {/* 1. หัวเรื่องตามแท็บ + ปุ่มสร้าง (บรรทัดเดียว) ตัวเลขแต่ละแท็บอยู่บนแถบแท็บแล้ว */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight">
+          {{ pr: 'ใบขอซื้อ (PR)', po: 'ใบสั่งซื้อ (PO)', receipts: 'ตรวจรับของ (GR)' }[activeTab] || 'ศูนย์งานจัดซื้อ'}
+        </h1>
         {canCreate && (
           <div className="flex flex-wrap items-center gap-2">
             <Link
@@ -884,7 +875,7 @@ export default function PurchasingHub() {
             </Link>
             <Link
               to="/purchasing/po/new"
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)]  dark:border-amber-600  px-3.5 py-1.5 text-sm font-semibold text-white dark:text-slate-950 shadow-2xs transition"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-1.5 text-sm font-semibold text-white dark:text-slate-950 shadow-2xs transition"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>สร้างใบสั่งซื้อ (PO)</span>
@@ -893,176 +884,21 @@ export default function PurchasingHub() {
         )}
       </div>
 
-      {/* 2. Interactive KPI Strip (คลิกสลับแท็บทันที) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {/* Card 1: ใบขอซื้อ (PR) */}
-        <button
-          type="button"
-          onClick={() => changeTab('pr')}
-          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden ${
-            activeTab === 'pr'
-              ? 'border-sky-600 dark:border-sky-400 bg-sky-50/80 dark:bg-sky-950/40 ring-2 ring-sky-500/25 shadow-sm'
-              : 'border-sky-300 dark:border-sky-800 bg-white dark:bg-slate-900/80 hover:border-sky-400 dark:hover:border-sky-700 shadow-2xs'
-          }`}
-        >
-          <div className="text-sm font-semibold text-sky-700 dark:text-sky-400">ใบขอซื้อ (PR)</div>
-          <div className="mt-1 text-2xl font-bold font-mono text-sky-700 dark:text-sky-400 tabular-nums">
-            {loading ? '–' : prs.length} <span className="text-sm font-normal text-slate-400 dark:text-slate-500">รายการ</span>
-          </div>
-        </button>
-
-        {/* Card 2: ใบสั่งซื้อ (PO) */}
-        <button
-          type="button"
-          onClick={() => changeTab('po')}
-          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden ${
-            activeTab === 'po'
-              ? 'border-amber-600 dark:border-amber-400 bg-amber-50/80 dark:bg-amber-950/40 ring-2 ring-amber-500/25 shadow-sm'
-              : 'border-amber-300 dark:border-amber-800 bg-white dark:bg-slate-900/80 hover:border-amber-400 dark:hover:border-amber-700 shadow-2xs'
-          }`}
-        >
-          <div className="text-sm font-semibold text-amber-700 dark:text-amber-400">ใบสั่งซื้อ (PO)</div>
-          <div className="mt-1 text-2xl font-bold font-mono text-amber-700 dark:text-amber-400 tabular-nums">
-            {loading ? '–' : pos.length} <span className="text-sm font-normal text-slate-400 dark:text-slate-500">รายการ</span>
-          </div>
-        </button>
-
-        {/* Card 3: รอตรวจรับเข้าสโตร์ (Pending Goods Receipts) */}
-        <button
-          type="button"
-          onClick={() => changeTab('receipts')}
-          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden ${
-            activeTab === 'receipts'
-              ? 'border-rose-600 dark:border-rose-400 bg-rose-50/80 dark:bg-rose-950/40 ring-2 ring-rose-500/25 shadow-sm'
-              : 'border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-900/80 hover:border-rose-400 dark:hover:border-rose-700 shadow-2xs'
-          }`}
-        >
-          <div className="text-sm font-semibold text-rose-700 dark:text-rose-400">รอตรวจรับเข้าสโตร์</div>
-          <div className="mt-1 text-2xl font-bold font-mono text-rose-700 dark:text-rose-400 tabular-nums">
-            {loading ? '–' : pendingReceipts.length} <span className="text-sm font-normal text-slate-400 dark:text-slate-500">ใบ</span>
-          </div>
-        </button>
-
-        {/* Card 4: ศูนย์งานจัดซื้อ / วงจรเอกสารครบ (Completed POs) */}
-        <button
-          type="button"
-          onClick={() => changeTab('pipeline')}
-          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden ${
-            activeTab === 'pipeline'
-              ? 'border-emerald-600 dark:border-emerald-400 bg-emerald-50/80 dark:bg-emerald-950/40 ring-2 ring-emerald-500/25 shadow-sm'
-              : 'border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-900/80 hover:border-emerald-400 dark:hover:border-emerald-700 shadow-2xs'
-          }`}
-        >
-          <div className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">วงจรเอกสารครบ</div>
-          <div className="mt-1 text-2xl font-bold font-mono text-emerald-700 dark:text-emerald-400 tabular-nums">
-            {loading ? '–' : completedPos.length} <span className="text-sm font-normal text-slate-400 dark:text-slate-500">ปิดงาน</span>
-          </div>
-        </button>
-      </div>
-
-      {/* 3. รายงานวันครบกำหนดส่งมอบ (Due Date & Delivery Report Banner) สำหรับหน้า PO */}
+      {/* 2. กำหนดส่งมอบ PO: กดเพื่อกรอง กดซ้ำเพื่อยกเลิก */}
       {activeTab === 'po' && (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
-            <div className="flex items-center gap-2">
-              <Clock className="h-4 w-4 text-sky-600 dark:text-amber-400 shrink-0" />
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider">
-                ติดตามวันครบกำหนดส่งมอบสินค้า (PO Due Date)
-              </h3>
-            </div>
-            {filterDueStatus !== 'all' && (
-              <button
-                type="button"
-                onClick={() => setFilterDueStatus('all')}
-                className="text-sm text-rose-600 dark:text-rose-400 hover:underline font-semibold cursor-pointer"
-              >
-                แสดงทุกสถานะกำหนดส่ง
-              </button>
-            )}
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {/* Card 1: เกินกำหนดส่งมอบ (Overdue) */}
-            <button
-              type="button"
-              onClick={() => setFilterDueStatus(filterDueStatus === 'overdue' ? 'all' : 'overdue')}
-              className={`rounded-xl border p-3.5 text-left transition-all cursor-pointer ${filterDueStatus === 'overdue'
-                ? 'border-rose-600 bg-rose-50/80 dark:bg-rose-950/60 ring-2 ring-rose-500/20 shadow-xs'
-                : 'border-rose-200 dark:border-rose-900/60 bg-white dark:bg-slate-900/80 hover:bg-rose-50/50 dark:hover:bg-rose-950/40 hover:border-rose-400'
-                }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-rose-700 dark:text-rose-400 uppercase tracking-wider flex items-center gap-1">
-                  <AlertTriangle className="h-3.5 w-3.5" />
-                  <span>เกินกำหนด</span>
-                </span>
-                {overduePos.length > 0 && (
-                  <span className="h-2 w-2 rounded-full bg-rose-600 animate-ping" />
-                )}
-              </div>
-              <div className="mt-1 text-2xl font-bold font-mono text-rose-800 dark:text-rose-300 tabular-nums">
-                {overduePos.length} <span className="text-sm font-normal text-rose-600 dark:text-rose-400">ใบ</span>
-              </div>
-              <div className="mt-0.5 text-xs text-rose-600 dark:text-rose-400">เลยกำหนด ต้องเร่งรัด</div>
-            </button>
-
-            {/* Card 2: ใกล้ครบกำหนด (Urgent / 7 วัน) */}
-            <button
-              type="button"
-              onClick={() => setFilterDueStatus(filterDueStatus === 'urgent' ? 'all' : 'urgent')}
-              className={`rounded-xl border p-3.5 text-left transition-all cursor-pointer ${filterDueStatus === 'urgent'
-                ? 'border-amber-600 bg-amber-50/80 dark:bg-amber-950/60 ring-2 ring-amber-500/20 shadow-xs'
-                : 'border-amber-200 dark:border-amber-900/60 bg-white dark:bg-slate-900/80 hover:bg-amber-50/50 dark:hover:bg-amber-950/40 hover:border-amber-400'
-                }`}
-            >
-              <div className="text-xs font-bold text-amber-800 dark:text-amber-400 uppercase tracking-wider flex items-center gap-1">
-                <Clock className="h-3.5 w-3.5" />
-                <span>ใกล้ครบกำหนด</span>
-              </div>
-              <div className="mt-1 text-2xl font-bold font-mono text-amber-900 dark:text-amber-300 tabular-nums">
-                {dueSoonPos.length} <span className="text-sm font-normal text-amber-700 dark:text-amber-400">ใบ</span>
-              </div>
-              <div className="mt-0.5 text-xs text-amber-700 dark:text-amber-400">ภายใน 7 วันนี้</div>
-            </button>
-
-            {/* Card 3: รอนำส่งตามกำหนด (On Track) */}
-            <button
-              type="button"
-              onClick={() => setFilterDueStatus(filterDueStatus === 'on_track' ? 'all' : 'on_track')}
-              className={`rounded-xl border p-3.5 text-left transition-all cursor-pointer ${filterDueStatus === 'on_track'
-                ? 'border-sky-600 bg-sky-50/80 dark:bg-sky-950/60 ring-2 ring-sky-500/20 shadow-xs'
-                : 'border-sky-200 dark:border-sky-900/60 bg-white dark:bg-slate-900/80 hover:bg-sky-50/50 dark:hover:bg-sky-950/40 hover:border-sky-400'
-                }`}
-            >
-              <div className="text-xs font-bold text-sky-700 dark:text-sky-400 uppercase tracking-wider flex items-center gap-1">
-                <Truck className="h-3.5 w-3.5" />
-                <span>ตามกำหนด</span>
-              </div>
-              <div className="mt-1 text-2xl font-bold font-mono text-sky-800 dark:text-sky-300 tabular-nums">
-                {onTrackPos.length} <span className="text-sm font-normal text-sky-600 dark:text-sky-400">ใบ</span>
-              </div>
-              <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">อยู่ในกำหนดปกติ</div>
-            </button>
-
-            {/* Card 4: ส่งมอบครบถ้วนแล้ว (Delivered) */}
-            <button
-              type="button"
-              onClick={() => setFilterDueStatus(filterDueStatus === 'completed' ? 'all' : 'completed')}
-              className={`rounded-xl border p-3.5 text-left transition-all cursor-pointer ${filterDueStatus === 'completed'
-                ? 'border-emerald-600 bg-emerald-50/80 dark:bg-emerald-950/60 ring-2 ring-emerald-500/20 shadow-xs'
-                : 'border-emerald-200 dark:border-emerald-900/60 bg-white dark:bg-slate-900/80 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/40 hover:border-emerald-400'
-                }`}
-            >
-              <div className="text-xs font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider flex items-center gap-1">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                <span>ส่งครบแล้ว</span>
-              </div>
-              <div className="mt-1 text-2xl font-bold font-mono text-emerald-800 dark:text-emerald-300 tabular-nums">
-                {completedPos.length} <span className="text-sm font-normal text-emerald-700 dark:text-emerald-400">ใบ</span>
-              </div>
-              <div className="mt-0.5 text-xs text-emerald-700 dark:text-emerald-400">ตรวจรับเข้าคลังเสร็จสิ้น</div>
-            </button>
-          </div>
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2 shadow-2xs">
+          <StatusTabs
+            items={[
+              { key: 'all', label: 'ทุกกำหนดส่ง', count: pos.length, tone: 'neutral' },
+              { key: 'overdue', label: 'เกินกำหนด', count: overduePos.length, tone: 'danger' },
+              { key: 'urgent', label: 'ใกล้ครบ 7 วัน', count: dueSoonPos.length, tone: 'warning' },
+              { key: 'on_track', label: 'ตามกำหนด', count: onTrackPos.length, tone: 'info' },
+              { key: 'completed', label: 'ส่งครบแล้ว', count: completedPos.length, tone: 'success' },
+            ]}
+            value={filterDueStatus}
+            onChange={(key) => setFilterDueStatus(filterDueStatus === key ? 'all' : key)}
+            summary={<>มูลค่า PO รวม <b>฿{baht(totalPoNetValue)}</b></>}
+          />
         </div>
       )}
 
@@ -1121,20 +957,11 @@ export default function PurchasingHub() {
         onToggleColumn={activeTab === 'po' ? togglePoColumn : togglePrColumn}
         activeChips={activeChips}
         onClearAllFilters={clearAllFilters}
-        primaryAction={
-          canCreate
-            ? activeTab === 'po'
-              ? { label: '+ สร้างใบสั่งซื้อ', to: '/purchasing/po/new' }
-              : activeTab === 'pr'
-                ? { label: '+ ออกใบขอซื้อ (PR)', to: '/purchasing/pr/new' }
-                : null
-            : null
-        }
       />
 
       {/* แผงตัวกรองเสริมแบบพับได้ (Collapsible Secondary Filter Panel) */}
       {showFilterDrawer && (
-        <div className="rounded-card bg-[var(--surface)] border border-[var(--border)] p-4 shadow-sm space-y-3 animate-in fade-in duration-150">
+        <div className="rounded-card bg-[var(--surface)] border border-[var(--border)] p-3 shadow-sm space-y-3 animate-in fade-in duration-150">
           <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
             <div className="flex items-center gap-2">
               <Filter className="h-4 w-4 text-[var(--primary)]" />
@@ -1242,7 +1069,7 @@ export default function PurchasingHub() {
           {/* TAB 1: รายการใบสั่งซื้อทั้งหมด (PO) พร้อมระบบ 7 ฟังก์ชัน และรายงานวันครบกำหนด */}
           {activeTab === 'po' && (
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
-              <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50 dark:bg-slate-800/50">
+              <div className="px-3 py-2 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/50 dark:bg-slate-800/50">
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-bold text-slate-600 dark:text-slate-100">
                     รายการใบสั่งซื้อทั้งหมด ({filteredPos.length} รายการ)
@@ -1252,9 +1079,6 @@ export default function PurchasingHub() {
                       กรอง: {filterDueStatus}
                     </span>
                   )}
-                </div>
-                <div className="text-sm text-slate-600 dark:text-slate-400">
-                  คลิกที่ปุ่ม <span className="font-mono font-semibold dark:text-slate-200">⋯</span> เพื่อเลือกคำสั่งพิมพ์, จ่าซอง, แชร์, สร้างซ้ำ หรือลบ
                 </div>
               </div>
 
@@ -1273,14 +1097,14 @@ export default function PurchasingHub() {
                 </div>
               ) : viewMode === 'cards' ? (
                 /* มุมมองการ์ด (Card View): เหมาะกับหน้าจอขนาดกะทัดรัด ไม่ต้องเลื่อนแนวนอน */
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 p-4 bg-slate-/40 dark:bg-slate-900/40">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 p-3 bg-slate-/40 dark:bg-slate-900/40">
                   {paginatedPos.map((r) => {
                     const dueStatus = getPoDueStatus(r)
 
                     return (
                       <div
                         key={r.id}
-                        className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between gap-3 relative"
+                        className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between gap-3 relative"
                       >
                         {/* ส่วนหัวการ์ด: เลขที่ PO + วันที่ + สถานะวงจร */}
                         <div className="flex items-start justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-2.5">
@@ -1430,13 +1254,13 @@ export default function PurchasingHub() {
                   <table className="table-auto w-full text-left text-sm divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
                     <thead className="erp-thead">
                       <tr>
-                        {isPoColVisible('po_no') && <th className="py-3.5 px-3.5 text-center w-36 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">เลขที่ PO / วันที่</th>}
-                        {isPoColVisible('vendor') && <th className="py-3.5 px-3.5 min-w-[150px] border-r border-slate-200/70 dark:border-slate-700/60">ผู้ขาย / ร้านค้า</th>}
-                        {isPoColVisible('project') && <th className="py-3.5 px-3.5 min-w-[150px] border-r border-slate-200/70 dark:border-slate-700/60">โครงการ / ลูกค้า</th>}
-                        {isPoColVisible('due_date') && <th className="py-3.5 px-3 w-36 text-center border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">วันครบกำหนดส่งมอบ</th>}
-                        {isPoColVisible('amount') && <th className="py-3.5 px-3.5 w-32 text-right border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">ยอดรวมสุทธิ (บาท)</th>}
-                        {isPoColVisible('status') && <th className="py-3.5 px-3 w-36 text-center border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">สถานะวงจรเอกสาร</th>}
-                        <th className="py-3.5 px-3.5 w-28 text-center whitespace-nowrap">
+                        {isPoColVisible('po_no') && <th className="py-2 px-3.5 text-center w-36 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">เลขที่ PO / วันที่</th>}
+                        {isPoColVisible('vendor') && <th className="py-2 px-3.5 min-w-[150px] border-r border-slate-200/70 dark:border-slate-700/60">ผู้ขาย / ร้านค้า</th>}
+                        {isPoColVisible('project') && <th className="py-2 px-3.5 min-w-[150px] border-r border-slate-200/70 dark:border-slate-700/60">โครงการ / ลูกค้า</th>}
+                        {isPoColVisible('due_date') && <th className="py-2 px-3 w-36 text-center border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">วันครบกำหนดส่งมอบ</th>}
+                        {isPoColVisible('amount') && <th className="py-2 px-3.5 w-32 text-right border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">ยอดรวมสุทธิ (บาท)</th>}
+                        {isPoColVisible('status') && <th className="py-2 px-3 w-36 text-center border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">สถานะวงจรเอกสาร</th>}
+                        <th className="py-2 px-3.5 w-28 text-center whitespace-nowrap">
                           การจัดการ
                         </th>
                       </tr>
@@ -1460,7 +1284,7 @@ export default function PurchasingHub() {
                           >
                             {/* 1. เลขที่ PO + วันที่สั่งซื้อ (จัดกึ่งกลาง บน-ล่าง ซ้าย-ขวา) */}
                             {isPoColVisible('po_no') && (
-                              <td className="py-3 px-3.5 text-center align-middle whitespace-nowrap sticky left-0 z-10 bg-inherit shadow-[2px_0_4px_-1px_rgba(0,0,0,0.06)] border-r border-slate-200/60 dark:border-slate-800/60">
+                              <td className="py-1.5 px-3.5 text-center align-middle whitespace-nowrap sticky left-0 z-10 bg-inherit shadow-[2px_0_4px_-1px_rgba(0,0,0,0.06)] border-r border-slate-200/60 dark:border-slate-800/60">
                                 <Link
                                   to={`/purchasing/po/${r.id}`}
                                   className="font-bold text-emerald-700 dark:text-emerald-400 hover:underline font-mono inline-flex items-center justify-center gap-1"
@@ -1480,7 +1304,7 @@ export default function PurchasingHub() {
 
                             {/* 2. ผู้ขาย / ร้านค้า (กึ่งกลางบน-ล่าง ย่อข้อความ ไม่ยาวเกิน มี title ให้อ่านได้) */}
                             {isPoColVisible('vendor') && (
-                              <td className="py-3 px-3.5 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
+                              <td className="py-1.5 px-3.5 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
                                 <div className="font-bold text-slate-600 dark:text-slate-100 truncate max-w-[190px]" title={r.custom_vendor_name || r.vendors?.vendor_name}>
                                   {r.custom_vendor_name || r.vendors?.vendor_name || '-'}
                                 </div>
@@ -1494,7 +1318,7 @@ export default function PurchasingHub() {
 
                             {/* 3. โครงการ & ลูกค้า (กึ่งกลางบน-ล่าง ย่อข้อความ มี title ให้อ่านได้ พร้อมลิงก์ไปหน้าโครงการ) */}
                             {isPoColVisible('project') && (
-                              <td className="py-3 px-3.5 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
+                              <td className="py-1.5 px-3.5 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
                                 <div className="flex flex-col gap-0.5 min-w-0">
                                   {r.projects?.id ? (
                                     <Link
@@ -1524,7 +1348,7 @@ export default function PurchasingHub() {
 
                             {/* 4. วันครบกำหนดส่งมอบ + Badge วิเคราะห์กำหนด (จัดกึ่งกลาง บน-ล่าง ซ้าย-ขวา) */}
                             {isPoColVisible('due_date') && (
-                              <td className="py-3 px-3.5 text-center align-middle border-r border-slate-200/60 dark:border-slate-800/60 whitespace-nowrap">
+                              <td className="py-1.5 px-3.5 text-center align-middle border-r border-slate-200/60 dark:border-slate-800/60 whitespace-nowrap">
                                 {r.expected_delivery_date ? (
                                   <div className="font-mono text-sm font-bold text-slate-600 dark:text-slate-200">
                                     {formatThaiDate(r.expected_delivery_date)}
@@ -1543,7 +1367,7 @@ export default function PurchasingHub() {
 
                             {/* 5. ยอดรวมสุทธิ (กึ่งกลางบน-ล่าง ชิดขวาตามแบบการเงิน) */}
                             {isPoColVisible('amount') && (
-                              <td className="py-3 px-3.5 align-middle text-right whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
+                              <td className="py-1.5 px-3.5 align-middle text-right whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
                                 <div className="font-mono font-black text-sm text-slate-600 dark:text-slate-100 tabular-nums">
                                   ฿{baht(getPoPayable(r))}
                                 </div>
@@ -1553,46 +1377,13 @@ export default function PurchasingHub() {
 
                             {/* 6. สถานะวงจร (รับของ & จ่ายเงิน + ขั้นตอน 1-5) (จัดกึ่งกลาง) */}
                             {isPoColVisible('status') && (
-                              <td className="py-3 px-3 align-middle text-center whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
-                                {(() => {
-                                  const poFlow = computeProcurementFlow({ mode: 'po', po: r })
-                                  if (r.status === 'cancelled') {
-                                    return <StatusBadge status="cancelled" label="ยกเลิกคำสั่งซื้อ" />
-                                  }
-                                  if (r.status === 'received') {
-                                    return (
-                                      <div className="flex flex-col items-center gap-0.5">
-                                        <StatusBadge status="success" label="รับครบ · ปิดงานจัดซื้อ" />
-                                        <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
-                                          {poFlow.currentStepLabel}
-                                        </span>
-                                      </div>
-                                    )
-                                  }
-                                  if (r.status === 'partial') {
-                                    return (
-                                      <div className="flex flex-col items-center gap-0.5">
-                                        <StatusBadge status="partial" label="รับบางส่วน" />
-                                        <span className="text-xs text-amber-700 dark:text-amber-400 font-bold">
-                                          {poFlow.currentStepLabel}
-                                        </span>
-                                      </div>
-                                    )
-                                  }
-                                  return (
-                                    <div className="flex flex-col items-center gap-0.5">
-                                      <StatusBadge status="open" label="รอรับของ" />
-                                      <span className="text-xs font-bold text-sky-700 dark:text-sky-400">
-                                        {poFlow.currentStepLabel}
-                                      </span>
-                                    </div>
-                                  )
-                                })()}
+                              <td className="py-1.5 px-3 align-middle text-center whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
+                                <FlowStatusCell flow={computeProcurementFlow({ mode: 'po', po: r })} />
                               </td>
                             )}
 
                             {/* 7. การจัดการ (จัดกึ่งกลาง) */}
-                            <td className="py-3 px-3.5 align-middle text-center whitespace-nowrap">
+                            <td className="py-1.5 px-3.5 align-middle text-center whitespace-nowrap">
                               <div className="inline-flex items-center justify-center gap-1.5 shrink-0">
                                 {['open', 'partial'].includes(r.status) ? (
                                   <Link
@@ -1657,7 +1448,7 @@ export default function PurchasingHub() {
           {/* TAB 2: รายการใบขอซื้อ (PR) */}
           {activeTab === 'pr' && (
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
-              <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50 dark:bg-slate-800/50">
+              <div className="px-3 py-2 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/50 dark:bg-slate-800/50">
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-bold text-slate-600 dark:text-slate-100">
                     รายการใบขอซื้อ (PR) ทั้งหมด ({filteredPrs.length} รายการ)
@@ -1669,15 +1460,6 @@ export default function PurchasingHub() {
                   )}
                 </div>
                 <div className="flex items-center gap-2">
-                  {canCreate && (
-                    <Link
-                      to="/purchasing/pr/new"
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)]   px-3.5 py-1.5 text-sm font-semibold text-white dark:text-slate-950 shadow-xs transition"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      <span>ออกใบขอซื้อ (PR)</span>
-                    </Link>
-                  )}
                 </div>
               </div>
 
@@ -1685,12 +1467,12 @@ export default function PurchasingHub() {
                 <table className="table-auto w-full text-left text-sm divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
                   <thead className="erp-thead">
                     <tr>
-                      {isPrColVisible('pr_no') && <th className="py-3.5 px-3.5 text-center w-36 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">เลขที่ PR / วันที่ขอ</th>}
-                      {isPrColVisible('project') && <th className="py-3.5 px-3.5 min-w-[170px] border-r border-slate-200/70 dark:border-slate-700/60">โครงการ / ลูกค้า / ผู้ขายแนะนำ</th>}
-                      {isPrColVisible('items') && <th className="py-3.5 px-3 w-28 text-center border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">จำนวนรายการ</th>}
-                      {isPrColVisible('status') && <th className="py-3.5 px-3 w-32 text-center border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">สถานะใบขอซื้อ</th>}
-                      {isPrColVisible('linked_po') && <th className="py-3.5 px-3 text-center min-w-[150px] border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">ใบสั่งซื้อที่เกี่ยวข้อง (PO)</th>}
-                      <th className="py-3.5 px-3.5 w-28 text-center whitespace-nowrap">การจัดการ</th>
+                      {isPrColVisible('pr_no') && <th className="py-2 px-3.5 text-center w-36 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">เลขที่ PR / วันที่ขอ</th>}
+                      {isPrColVisible('project') && <th className="py-2 px-3.5 min-w-[170px] border-r border-slate-200/70 dark:border-slate-700/60">โครงการ / ลูกค้า / ผู้ขายแนะนำ</th>}
+                      {isPrColVisible('items') && <th className="py-2 px-3 w-28 text-center border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">จำนวนรายการ</th>}
+                      {isPrColVisible('status') && <th className="py-2 px-3 w-32 text-center border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">สถานะใบขอซื้อ</th>}
+                      {isPrColVisible('linked_po') && <th className="py-2 px-3 text-center min-w-[150px] border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">ใบสั่งซื้อที่เกี่ยวข้อง (PO)</th>}
+                      <th className="py-2 px-3.5 w-28 text-center whitespace-nowrap">การจัดการ</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -1727,7 +1509,7 @@ export default function PurchasingHub() {
                           >
                             {/* 1. เลขที่ PR + วันที่ขอซื้อ (จัดกึ่งกลาง บน-ล่าง ซ้าย-ขวา) */}
                             {isPrColVisible('pr_no') && (
-                              <td className="py-3 px-3.5 text-center align-middle whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
+                              <td className="py-1.5 px-3.5 text-center align-middle whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
                                 <Link
                                   to={`/purchasing/pr/${r.id}`}
                                   className="font-bold text-sky-700 dark:text-sky-400 hover:underline font-mono inline-flex items-center justify-center gap-1"
@@ -1742,7 +1524,7 @@ export default function PurchasingHub() {
 
                             {/* 2. โครงการ / ลูกค้า / ผู้ขายแนะนำ (กึ่งกลางบน-ล่าง ย่อข้อความ มี title ให้อ่านได้ พร้อมลิงก์ไปหน้าโครงการ) */}
                             {isPrColVisible('project') && (
-                              <td className="py-3 px-3.5 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
+                              <td className="py-1.5 px-3.5 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
                                 <div className="flex flex-col gap-0.5 min-w-0">
                                   {r.projects?.id ? (
                                     <Link
@@ -1777,7 +1559,7 @@ export default function PurchasingHub() {
 
                             {/* 3. จำนวนรายการ (จัดกึ่งกลาง บน-ล่าง ซ้าย-ขวา) */}
                             {isPrColVisible('items') && (
-                              <td className="py-3 px-3 align-middle text-center whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
+                              <td className="py-1.5 px-3 align-middle text-center whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
                                 <div className="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 px-2.5 py-0.5 rounded-md border border-slate-200 dark:border-slate-700/60">
                                   <Package className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
                                   <span className="font-mono font-bold text-slate-600 dark:text-slate-100 tabular-nums">
@@ -1792,20 +1574,15 @@ export default function PurchasingHub() {
                             {isPrColVisible('status') && (() => {
                               const prFlow = computeProcurementFlow({ mode: 'pr', pr: r, linkedPos })
                               return (
-                                <td className="py-3 px-3 align-middle text-center whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
-                                  <div className="flex flex-col items-center gap-0.5">
-                                    <StatusBadge status={r.status} />
-                                    <span className={`text-xs font-bold ${prFlow.isComplete ? 'text-emerald-700 dark:text-emerald-400' : prFlow.isCancelled ? 'text-rose-600' : 'text-slate-500 dark:text-slate-400'}`}>
-                                      {prFlow.currentStepLabel}
-                                    </span>
-                                  </div>
+                                <td className="py-1.5 px-3 align-middle text-center whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
+                                  <FlowStatusCell flow={prFlow} />
                                 </td>
                               )
                             })()}
 
                             {/* 5. ใบสั่งซื้อที่เกี่ยวข้อง (PO Link) (จัดกึ่งกลาง บน-ล่าง ซ้าย-ขวา) */}
                             {isPrColVisible('linked_po') && (
-                              <td className="py-3 px-3 align-middle text-center border-r border-slate-200/60 dark:border-slate-800/60">
+                              <td className="py-1.5 px-3 align-middle text-center border-r border-slate-200/60 dark:border-slate-800/60">
                                 {linkedPos.length > 0 ? (
                                   <div className="flex flex-wrap items-center justify-center gap-1.5">
                                     {linkedPos.map((p) => (
@@ -1826,7 +1603,7 @@ export default function PurchasingHub() {
                             )}
 
                             {/* 6. การจัดการ (จัดกึ่งกลาง) */}
-                            <td className="py-3 px-3.5 align-middle text-center whitespace-nowrap">
+                            <td className="py-1.5 px-3.5 align-middle text-center whitespace-nowrap">
                               <div className="inline-flex items-center justify-center gap-1.5 shrink-0">
                                 {r.status === 'pending' && canCreate ? (
                                   <Link
@@ -1902,48 +1679,20 @@ export default function PurchasingHub() {
 
           {/* TAB 3: ตรวจรับของเข้า (GR) & ประวัติพัสดุที่เคยรับเข้ามา */}
           {activeTab === 'receipts' && (
-            <div className="space-y-4">
+            <div className="space-y-3">
               {/* แถบสลับมุมมองระหว่าง ประวัติพัสดุที่เคยรับเข้ามา VS รอรับของเข้าสโตร์ */}
               <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setReceiptSubTab('received_items')
-                      setCurrentPage(1)
-                    }}
-                    className={`px-4 py-2 text-sm font-semibold rounded-lg transition shadow-xs flex items-center gap-2 cursor-pointer ${receiptSubTab === 'received_items'
-                      ? 'bg-[var(--primary)] text-white shadow-sm '
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700'
-                      }`}
-                  >
-                    <span></span>
-                    <span>ประวัติพัสดุที่เคยรับเข้ามา (Received Materials History)</span>
-                    <span className={`px-2 py-0.5 rounded-full text-xs font-mono font-bold ${receiptSubTab === 'received_items' ? 'bg-white/25 text-white dark:bg-slate-900' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-200'
-                      }`}>
-                      {filteredReceivedMaterials.length}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setReceiptSubTab('pending')
-                      setCurrentPage(1)
-                    }}
-                    className={`px-4 py-2 text-sm font-semibold rounded-lg transition shadow-xs flex items-center gap-2 cursor-pointer ${receiptSubTab === 'pending'
-                      ? 'bg-[var(--primary)] text-white shadow-sm '
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700'
-                      }`}
-                  >
-                    <span>⏳</span>
-                    <span>รอตรวจรับเข้าสโตร์ (Pending POs)</span>
-                    <span className={`px-2 py-0.5 rounded-full text-xs font-mono font-bold ${receiptSubTab === 'pending' ? 'bg-white/25 text-white dark:bg-slate-900' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-200'
-                      }`}>
-                      {pendingReceipts.length}
-                    </span>
-                  </button>
-                </div>
+                <StatusTabs
+                  items={[
+                    { key: 'received_items', label: 'ประวัติรับเข้า', count: filteredReceivedMaterials.length, tone: 'success' },
+                    { key: 'pending', label: 'รอตรวจรับเข้าสโตร์', count: pendingReceipts.length, tone: 'danger' },
+                  ]}
+                  value={receiptSubTab}
+                  onChange={(key) => {
+                    setReceiptSubTab(key)
+                    setCurrentPage(1)
+                  }}
+                />
 
                 {receiptSubTab === 'received_items' && (
                   <div className="flex flex-wrap items-center gap-2">
@@ -1982,7 +1731,9 @@ export default function PurchasingHub() {
                       </button>
                     </div>
 
-                    <div className="text-sm text-slate-600 dark:text-slate-300 flex items-center gap-2 pl-1">
+                    {/* สรุปยอดรับเข้า (จำนวนรายการดูที่ป้ายนับบนแท็บ "ประวัติรับเข้า") */}
+                    <div className="text-sm text-slate-600 dark:text-slate-300 flex flex-wrap items-center gap-x-3 gap-y-1 pl-1">
+                      <span>รับเข้ารวม: <b className="text-slate-900 dark:text-slate-100 font-mono font-black text-sm">{totalReceivedQuantity.toLocaleString()}</b> หน่วย</span>
                       <span>มูลค่ารับเข้ารวม: <b className="text-emerald-950 dark:text-emerald-400 font-mono font-black text-sm">{baht(totalReceivedValue)}</b> บาท</span>
                     </div>
 
@@ -2002,62 +1753,23 @@ export default function PurchasingHub() {
 
               {/* มุมมองที่ 1: รายการพัสดุและวัสดุทั้งหมดที่เคยตรวจรับเข้ามา (Received Materials History) */}
               {receiptSubTab === 'received_items' && (
-                <div className="space-y-4">
-                  {/* Summary Metric Stats */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 border-l-4 border-l-sky-500 shadow-xs flex items-center justify-between">
-                      <div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider">รายการวัสดุที่เคยรับเข้า</div>
-                        <div className="text-2xl font-black font-mono text-slate-900 dark:text-slate-100 mt-1">
-                          {filteredReceivedMaterials.length} <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">รายการ</span>
-                        </div>
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 border border-sky-100 dark:border-sky-800">
-                        <PackageCheck className="h-5 w-5" />
-                      </div>
-                    </div>
-
-                    <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 border-l-4 border-l-indigo-500 shadow-xs flex items-center justify-between">
-                      <div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider">จำนวนหน่วยรับเข้ารวม</div>
-                        <div className="text-2xl font-black font-mono text-slate-900 dark:text-slate-100 mt-1">
-                          {totalReceivedQuantity.toLocaleString()} <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">หน่วย/ชิ้น</span>
-                        </div>
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-800">
-                        <Layers className="h-5 w-5" />
-                      </div>
-                    </div>
-
-                    <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 border-l-4 border-l-emerald-500 shadow-xs flex items-center justify-between">
-                      <div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider">มูลค่ารับเข้ารวมตามช่วงเวลา</div>
-                        <div className="text-2xl font-black font-mono text-emerald-600 dark:text-emerald-400 mt-1">
-                          {baht(totalReceivedValue)} <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">บาท</span>
-                        </div>
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-800">
-                        <Coins className="h-5 w-5" />
-                      </div>
-                    </div>
-                  </div>
-
+                <div className="space-y-3">
                   {/* ตารางประวัติพัสดุที่เคยรับเข้า (จัดรูปแบบ Grid ชัดเจน มีแถบสลับสี และเส้นแบ่งเซลล์) */}
                   <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
                     <table className="table-auto w-full text-left text-sm min-w-[1050px] border-collapse">
                       <thead className="erp-thead">
                         <tr>
-                          <th className="py-3.5 px-3.5 text-center w-28 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">วันที่รับเข้า</th>
-                          <th className="py-3.5 px-3.5 text-center w-36 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">เลขที่รับ (GRN)</th>
-                          <th className="py-3.5 px-3.5 text-center w-32 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">เลขที่ PO</th>
-                          <th className="py-3.5 px-4 min-w-[220px] border-r border-slate-200/70 dark:border-slate-700/60">รายการวัสดุ / พัสดุ</th>
-                          <th className="py-3.5 px-3 text-center w-24 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">จำนวนที่รับ</th>
-                          <th className="py-3.5 px-3 text-center w-16 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">หน่วย</th>
-                          <th className="py-3.5 px-3.5 text-right w-28 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">ราคา/หน่วย</th>
-                          <th className="py-3.5 px-3.5 text-right w-32 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">มูลค่ารวม (บาท)</th>
-                          <th className="py-3.5 px-3.5 min-w-[160px] border-r border-slate-200/70 dark:border-slate-700/60">ผู้ขาย / ร้านค้า</th>
-                          <th className="py-3.5 px-3.5 min-w-[160px] border-r border-slate-200/70 dark:border-slate-700/60">โครงการปลายทาง</th>
-                          <th className="py-3.5 px-3 text-center w-28 whitespace-nowrap">สถานะ</th>
+                          <th className="py-2 px-3.5 text-center w-28 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">วันที่รับเข้า</th>
+                          <th className="py-2 px-3.5 text-center w-36 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">เลขที่รับ (GRN)</th>
+                          <th className="py-2 px-3.5 text-center w-32 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">เลขที่ PO</th>
+                          <th className="py-2 px-4 min-w-[220px] border-r border-slate-200/70 dark:border-slate-700/60">รายการวัสดุ / พัสดุ</th>
+                          <th className="py-2 px-3 text-center w-24 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">จำนวนที่รับ</th>
+                          <th className="py-2 px-3 text-center w-16 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">หน่วย</th>
+                          <th className="py-2 px-3.5 text-right w-28 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">ราคา/หน่วย</th>
+                          <th className="py-2 px-3.5 text-right w-32 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">มูลค่ารวม (บาท)</th>
+                          <th className="py-2 px-3.5 min-w-[160px] border-r border-slate-200/70 dark:border-slate-700/60">ผู้ขาย / ร้านค้า</th>
+                          <th className="py-2 px-3.5 min-w-[160px] border-r border-slate-200/70 dark:border-slate-700/60">โครงการปลายทาง</th>
+                          <th className="py-2 px-3 text-center w-28 whitespace-nowrap">สถานะ</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -2085,10 +1797,10 @@ export default function PurchasingHub() {
                                     : 'bg-slate-50/70 dark:bg-slate-800/40'
                                 } hover:!bg-amber-50/70 dark:hover:!bg-slate-750`}
                               >
-                                <td className="py-3 px-3.5 text-center font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap align-middle border-r border-slate-200/60 dark:border-slate-800/60">
+                                <td className="py-1.5 px-3.5 text-center font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap align-middle border-r border-slate-200/60 dark:border-slate-800/60">
                                   {formatThaiDate(m.received_date)}
                                 </td>
-                                <td className="py-3 px-3.5 text-center font-mono font-bold text-sky-800 dark:text-sky-400 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
+                                <td className="py-1.5 px-3.5 text-center font-mono font-bold text-sky-800 dark:text-sky-400 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
                                   {grnItems && grnItems.length > 1 ? (
                                     <div className="flex flex-col gap-1 items-center justify-center">
                                       {grnItems.map((grn, idx) => (
@@ -2109,7 +1821,7 @@ export default function PurchasingHub() {
                                     </span>
                                   )}
                                 </td>
-                                <td className="py-3 px-3.5 text-center font-mono font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap align-middle border-r border-slate-200/60 dark:border-slate-800/60">
+                                <td className="py-1.5 px-3.5 text-center font-mono font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap align-middle border-r border-slate-200/60 dark:border-slate-800/60">
                                   <Link
                                     to={`/purchasing/po/${m.po_id}`}
                                     className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition shadow-2xs"
@@ -2117,7 +1829,7 @@ export default function PurchasingHub() {
                                     <span>{m.po_no}</span>
                                   </Link>
                                 </td>
-                                <td className="py-3 px-4 font-semibold text-slate-900 dark:text-slate-100 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
+                                <td className="py-1.5 px-4 font-semibold text-slate-900 dark:text-slate-100 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
                                   <div className="font-bold text-slate-900 dark:text-white leading-snug truncate max-w-[220px]" title={m.item_name}>{m.item_name}</div>
                                   <button
                                     type="button"
@@ -2127,26 +1839,26 @@ export default function PurchasingHub() {
                                     <span>ดูประวัติโครงการที่เคยใช้</span>
                                   </button>
                                 </td>
-                                <td className="py-3 px-3 text-center align-middle border-r border-slate-200/60 dark:border-slate-800/60">
+                                <td className="py-1.5 px-3 text-center align-middle border-r border-slate-200/60 dark:border-slate-800/60">
                                   <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
                                     {Math.round(Number(m.quantity) || 0)}
                                   </span>
                                 </td>
-                                <td className="py-3 px-3 text-center text-slate-600 dark:text-slate-400 font-medium align-middle border-r border-slate-200/60 dark:border-slate-800/60">
+                                <td className="py-1.5 px-3 text-center text-slate-600 dark:text-slate-400 font-medium align-middle border-r border-slate-200/60 dark:border-slate-800/60">
                                   {m.unit}
                                 </td>
-                                <td className="py-3 px-3.5 text-right font-mono text-slate-700 dark:text-slate-300 align-middle border-r border-slate-200/60 dark:border-slate-800/60 tabular-nums">
+                                <td className="py-1.5 px-3.5 text-right font-mono text-slate-700 dark:text-slate-300 align-middle border-r border-slate-200/60 dark:border-slate-800/60 tabular-nums">
                                   {baht(m.unit_cost)}
                                 </td>
-                                <td className="py-3 px-3.5 text-right font-mono font-black text-emerald-600 dark:text-emerald-400 align-middle border-r border-slate-200/60 dark:border-slate-800/60 tabular-nums">
+                                <td className="py-1.5 px-3.5 text-right font-mono font-black text-emerald-600 dark:text-emerald-400 align-middle border-r border-slate-200/60 dark:border-slate-800/60 tabular-nums">
                                   {baht(m.total_value)}
                                 </td>
-                                <td className="py-3 px-3.5 text-slate-800 dark:text-slate-200 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
+                                <td className="py-1.5 px-3.5 text-slate-800 dark:text-slate-200 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
                                   <div className="truncate max-w-[180px] font-medium" title={m.vendor_name}>
                                     {m.vendor_name}
                                   </div>
                                 </td>
-                                <td className="py-3 px-3.5 text-slate-700 dark:text-slate-300 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
+                                <td className="py-1.5 px-3.5 text-slate-700 dark:text-slate-300 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
                                   <div className="truncate max-w-[180px] font-medium text-slate-900 dark:text-slate-100" title={m.project_name}>
                                     {m.project_name}
                                   </div>
@@ -2156,7 +1868,7 @@ export default function PurchasingHub() {
                                     </div>
                                   )}
                                 </td>
-                                <td className="py-3 px-3 text-center whitespace-nowrap align-middle">
+                                <td className="py-1.5 px-3 text-center whitespace-nowrap align-middle">
                                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-100/80 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 shadow-2xs">
                                     <CheckCircle2 className="h-3 w-3" />
                                     <span>เข้าคลังแล้ว</span>
@@ -2191,8 +1903,8 @@ export default function PurchasingHub() {
 
               {/* มุมมองที่ 2: รายการใบสั่งซื้อที่อยู่ระหว่างรอรับของ (Pending POs) */}
               {receiptSubTab === 'pending' && (
-                <div className="space-y-4">
-                  <div className="rounded-2xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 p-4 text-sm sm:text-sm text-sky-900 dark:text-sky-200 shadow-xs">
+                <div className="space-y-3">
+                  <div className="rounded-2xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 p-3 text-sm sm:text-sm text-sky-900 dark:text-sky-200 shadow-xs">
                     <div className="font-bold flex items-center gap-2">
                       <span className="text-base">⏳</span>
                       <span>รายการใบสั่งซื้อที่อยู่ระหว่างรอสินค้าส่งมอบเข้าสโตร์ (Pending Deliveries)</span>
@@ -2206,10 +1918,10 @@ export default function PurchasingHub() {
                     <table className="table-auto w-full text-left text-sm divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
                       <thead className="erp-thead">
                         <tr>
-                          <th className="py-3 px-3 text-center w-36 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">เลขที่ PO</th>
-                          <th className="py-3 px-4 min-w-[200px] border-r border-slate-200/70 dark:border-slate-700/60">ร้านค้า / ผู้ขาย</th>
-                          <th className="py-3 px-4 text-center w-48 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">กำหนดส่งมอบ</th>
-                          <th className="py-3 px-4 text-center w-48 whitespace-nowrap">การดำเนินการ</th>
+                          <th className="py-2 px-3 text-center w-36 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">เลขที่ PO</th>
+                          <th className="py-2 px-4 min-w-[200px] border-r border-slate-200/70 dark:border-slate-700/60">ร้านค้า / ผู้ขาย</th>
+                          <th className="py-2 px-4 text-center w-48 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">กำหนดส่งมอบ</th>
+                          <th className="py-2 px-4 text-center w-48 whitespace-nowrap">การดำเนินการ</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900">
@@ -2241,7 +1953,7 @@ export default function PurchasingHub() {
                                   } hover:!bg-amber-50/70 dark:hover:!bg-slate-750`}
                                 >
                                   {/* 1. เลขที่ PO + ป้ายสถานะ */}
-                                  <td className="py-3 px-3 text-center font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap align-middle border-r border-slate-200/60 dark:border-slate-800/60">
+                                  <td className="py-1.5 px-3 text-center font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap align-middle border-r border-slate-200/60 dark:border-slate-800/60">
                                     <Link
                                       to={`/purchasing/po/${r.id}`}
                                       className="hover:underline font-mono inline-flex items-center justify-center gap-1 text-sm"
@@ -2262,7 +1974,7 @@ export default function PurchasingHub() {
                                   </td>
 
                                   {/* 2. ร้านค้า / ผู้ขาย + ยอดเงินย่อ */}
-                                  <td className="py-3 px-4 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
+                                  <td className="py-1.5 px-4 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
                                     <div className="font-bold text-slate-900 dark:text-slate-100 text-sm">
                                       {r.custom_vendor_name || r.vendors?.vendor_name || '-'}
                                     </div>
@@ -2274,7 +1986,7 @@ export default function PurchasingHub() {
                                   </td>
 
                                   {/* 3. กำหนดส่งมอบ */}
-                                  <td className="py-3 px-4 text-center align-middle border-r border-slate-200/60 dark:border-slate-800/60 whitespace-nowrap">
+                                  <td className="py-1.5 px-4 text-center align-middle border-r border-slate-200/60 dark:border-slate-800/60 whitespace-nowrap">
                                     <div className="font-mono text-sm font-bold text-slate-600 dark:text-slate-200">
                                       {r.expected_delivery_date ? formatThaiDate(r.expected_delivery_date) : '-'}
                                     </div>
@@ -2289,7 +2001,7 @@ export default function PurchasingHub() {
                                   </td>
 
                                   {/* 4. ปุ่มตรวจรับสินค้า + ปุ่มขยายดูรายละเอียดเพิ่มเติม */}
-                                  <td className="py-3 px-4 text-center whitespace-nowrap align-middle">
+                                  <td className="py-1.5 px-4 text-center whitespace-nowrap align-middle">
                                     <div className="flex items-center justify-center gap-2">
                                       {canReceive ? (
                                         <Link
@@ -2413,57 +2125,30 @@ export default function PurchasingHub() {
 
           {/* TAB 4: แผนภาพวงจรจัดซื้อ (Pipeline View 4 ขั้นตอน) */}
           {activeTab === 'pipeline' && (
-            <div className="space-y-4">
-              {/* สรุป 4 กล่องกระบวนการจัดซื้อ */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                <div
-                  onClick={() => changeTab('pr')}
-                  className="rounded-2xl border border-amber-200 dark:border-amber-900/50 bg-white dark:bg-slate-900 p-4 shadow-xs cursor-pointer hover:border-amber-400 transition"
-                >
-                  <div className="text-xs font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider">1. PR รอออก PO</div>
-                  <div className="mt-1 text-2xl font-black text-amber-900 dark:text-amber-300">{pendingPrs.length} <span className="text-sm font-normal">ใบ</span></div>
-                  <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">รอเปิดคำสั่งซื้อ</div>
-                </div>
-
-                <div
-                  onClick={() => changeTab('po')}
-                  className="rounded-2xl border border-sky-200 dark:border-sky-900/50 bg-white dark:bg-slate-900 p-4 shadow-xs cursor-pointer hover:border-sky-400 transition"
-                >
-                  <div className="text-xs font-bold text-sky-700 dark:text-sky-400 uppercase tracking-wider">2. ออก PO · รอรับของ</div>
-                  <div className="mt-1 text-2xl font-black text-sky-900 dark:text-sky-300">{openPos.length} <span className="text-sm font-normal">ใบ</span></div>
-                  <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">สั่งซื้อแล้ว รอจัดส่ง</div>
-                </div>
-
-                <div
-                  onClick={() => changeTab('receipts')}
-                  className="rounded-2xl border border-purple-200 dark:border-purple-900/50 bg-white dark:bg-slate-900 p-4 shadow-xs cursor-pointer hover:border-purple-400 transition"
-                >
-                  <div className="text-xs font-bold text-purple-700 dark:text-purple-400 uppercase tracking-wider">3. รับบางส่วน</div>
-                  <div className="mt-1 text-2xl font-black text-purple-900 dark:text-purple-300">{partialPos.length} <span className="text-sm font-normal">ใบ</span></div>
-                  <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">กำลังทยอยเข้าสโตร์</div>
-                </div>
-
-                <div
-                  onClick={() => changeTab('po')}
-                  className="rounded-2xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/40 dark:bg-emerald-950/20 p-4 shadow-xs cursor-pointer hover:border-emerald-400 transition"
-                >
-                  <div className="text-xs font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">4. รับของครบ · ปิดงานจัดซื้อ</div>
-                  <div className="mt-1 text-2xl font-black text-emerald-900 dark:text-emerald-300">{receivedPos.length} <span className="text-sm font-normal">ใบ</span></div>
-                  <div className="mt-1 text-xs text-emerald-700 dark:text-emerald-400 font-sans tabular-nums">ยอดจัดซื้อรวม ฿{baht(totalSpend)}</div>
-                </div>
+            <div className="space-y-3">
+              {/* ขั้นตอนจัดซื้อ 4 ขั้น: กดเพื่อไปแท็บนั้น */}
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2 shadow-2xs">
+                <StatusTabs
+                  items={[
+                    { key: 'pr', label: '1. PR รอออก PO', count: pendingPrs.length, tone: 'warning' },
+                    { key: 'po', label: '2. ออก PO · รอรับของ', count: openPos.length, tone: 'info' },
+                    { key: 'receipts', label: '3. รับบางส่วน', count: partialPos.length, tone: 'neutral' },
+                    { key: 'done', label: '4. รับครบ · ปิดงาน', count: receivedPos.length, tone: 'success' },
+                  ]}
+                  value={null}
+                  onChange={(key) => changeTab(key === 'done' ? 'po' : key)}
+                  summary={<>ยอดจัดซื้อรวม <b>฿{baht(totalSpend)}</b></>}
+                />
               </div>
 
               {/* ตารางจับคู่ PR  PO และแผนผังการผูกโยงเอกสาร */}
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-4">
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
                   <div>
                     <h3 className="text-sm font-black text-slate-900 dark:text-slate-100 uppercase tracking-wider flex items-center gap-2">
                       <Workflow className="h-4 w-4 text-sky-600" />
-                      <span>ผังลำดับขั้นตอนการจัดซื้อ (PR → PO → GR/RI Pipeline Flow)</span>
+                      <span>ผังขั้นตอนจัดซื้อ (PR → PO → GR)</span>
                     </h3>
-                    <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-                      แสดงสถานะล่าสุดของเอกสารจัดซื้อทุกใบ (ทั้งจาก PR และเปิด PO ตรง) ว่ากำลังอยู่ในขั้นตอนใดของกระบวนการ
-                    </p>
                   </div>
 
                   {/* Toggle Switch: ผังกระบวนการ (Flow Cards) vs ตารางรายงาน (Table) */}
@@ -2564,7 +2249,7 @@ export default function PurchasingHub() {
                             {/* Card Body: Clean 12-Col Split (Left = PR Origin, Right = Linked POs) */}
                             <div className="grid grid-cols-1 md:grid-cols-12 divide-y md:divide-y-0 md:divide-x divide-slate-200 dark:divide-slate-800">
                               {/* ต้นทาง: ใบขอซื้อ (PR) หรือ Direct PO */}
-                              <div className="md:col-span-5 p-4 flex flex-col justify-between gap-2">
+                              <div className="md:col-span-5 p-3 flex flex-col justify-between gap-2">
                                 {isDirectPo ? (
                                   <div className="space-y-1.5">
                                     <div className="flex items-center gap-2">
@@ -2641,7 +2326,7 @@ export default function PurchasingHub() {
                               </div>
 
                               {/* ปลายทาง: ใบสั่งซื้อ (PO) */}
-                              <div className="md:col-span-7 p-4 flex flex-col justify-between gap-2.5">
+                              <div className="md:col-span-7 p-3 flex flex-col justify-between gap-2.5">
                                 {linkedPos.length > 0 ? (
                                   <div className="space-y-2">
                                     <div className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -2733,12 +2418,12 @@ export default function PurchasingHub() {
                     <table className="table-auto w-full text-left text-sm divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
                       <thead className="erp-thead">
                         <tr>
-                          <th className="py-3 px-3 text-center w-36 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">PR / ต้นทาง</th>
-                          <th className="py-3 px-3 border-r border-slate-200/70 dark:border-slate-700/60">โครงการ / ลูกค้า</th>
-                          <th className="py-3 px-3 text-center border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">ขั้นตอนปัจจุบัน (Flow)</th>
-                          <th className="py-3 px-3 text-center border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">ใบสั่งซื้อ (PO)</th>
-                          <th className="py-3 px-3 text-right w-28 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">ยอดรวม (บาท)</th>
-                          <th className="py-3 px-3 text-center w-24 whitespace-nowrap">ดูข้อมูล</th>
+                          <th className="py-2 px-3 text-center w-36 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">PR / ต้นทาง</th>
+                          <th className="py-2 px-3 border-r border-slate-200/70 dark:border-slate-700/60">โครงการ / ลูกค้า</th>
+                          <th className="py-2 px-3 text-center border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">ขั้นตอนปัจจุบัน (Flow)</th>
+                          <th className="py-2 px-3 text-center border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">ใบสั่งซื้อ (PO)</th>
+                          <th className="py-2 px-3 text-right w-28 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">ยอดรวม (บาท)</th>
+                          <th className="py-2 px-3 text-center w-24 whitespace-nowrap">ดูข้อมูล</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900">
@@ -2772,7 +2457,7 @@ export default function PurchasingHub() {
                                     : 'bg-slate-50/50 dark:bg-slate-800/40'
                                 } hover:bg-slate-50 dark:hover:bg-slate-800/60`}
                               >
-                                <td className="py-3 px-3 text-center align-middle whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
+                                <td className="py-1.5 px-3 text-center align-middle whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
                                   {isDirectPo ? (
                                     <span className="inline-block px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-xs">
                                       Direct PO
@@ -2788,7 +2473,7 @@ export default function PurchasingHub() {
                                     </>
                                   )}
                                 </td>
-                                <td className="py-3 px-3 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
+                                <td className="py-1.5 px-3 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
                                   <div className="font-bold text-slate-600 dark:text-slate-100 truncate max-w-[180px]" title={projObj?.project_code || customProj || 'ของกลาง'}>
                                     {projObj?.project_code || customProj || 'ของกลาง'}
                                   </div>
@@ -2796,10 +2481,10 @@ export default function PurchasingHub() {
                                     {projObj?.project_name || 'สต็อกส่วนกลางบริษัท'}
                                   </div>
                                 </td>
-                                <td className="py-3 px-3 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
+                                <td className="py-1.5 px-3 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
                                   <CompactProcurementSteps flow={flow} />
                                 </td>
-                                <td className="py-3 px-3 align-middle text-center border-r border-slate-200/60 dark:border-slate-800/60">
+                                <td className="py-1.5 px-3 align-middle text-center border-r border-slate-200/60 dark:border-slate-800/60">
                                   {linkedPos.length > 0 ? (
                                     <div className="flex flex-wrap items-center justify-center gap-1.5">
                                       {linkedPos.map((p) => (
@@ -2824,10 +2509,10 @@ export default function PurchasingHub() {
                                     </div>
                                   )}
                                 </td>
-                                <td className="py-3 px-3 align-middle text-right font-sans tabular-nums font-bold text-slate-900 dark:text-slate-100 border-r border-slate-200/60 dark:border-slate-800/60 whitespace-nowrap">
+                                <td className="py-1.5 px-3 align-middle text-right font-sans tabular-nums font-bold text-slate-900 dark:text-slate-100 border-r border-slate-200/60 dark:border-slate-800/60 whitespace-nowrap">
                                   {linkedTotal > 0 ? `฿${baht(linkedTotal)}` : '-'}
                                 </td>
-                                <td className="py-3 px-3 align-middle text-center whitespace-nowrap">
+                                <td className="py-1.5 px-3 align-middle text-center whitespace-nowrap">
                                   <div className="flex items-center justify-center gap-1.5">
                                     {r && (
                                       <Link
@@ -3127,7 +2812,7 @@ export default function PurchasingHub() {
 
       {/* โมดัล 6: ยืนยันยกเลิกใบสั่งซื้อ (Cancel PO Modal) */}
       {poToCancel && (
-        <Modal size="sm" className="relative p-6 space-y-4">
+        <Modal size="sm" className="relative p-6 space-y-3">
             <div className="flex items-center gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
               <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-400 font-bold text-xl shrink-0">
               </span>

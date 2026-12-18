@@ -1,7 +1,7 @@
 import { useCompanyProfile } from '../useCompanyProfile'
 import { companyTaxLine, companyAddressLine } from '../../lib/companyProfile'
 import { useEffect, useState } from 'react'
-import { Check, Printer, RotateCcw, SlidersHorizontal, X } from 'lucide-react'
+import { RotateCcw } from 'lucide-react'
 import { baht } from '../../lib/projects'
 import { printElement } from '../../lib/printElement'
 import { creditNoteTaxInvoiceRef, printTitle } from '../../lib/salesDocuments'
@@ -11,6 +11,7 @@ import { supabase } from '../../lib/supabase'
 import { docNo, partyOf } from '../sales/docMeta'
 import { fetchDocItems, fetchQuotationSupplementalDetails, isSummaryInstallmentLine } from '../../lib/salesDocumentsApi'
 import Modal from '../common/Modal'
+import PrintModalHeader, { PRINT_OPTIONS_BAR, PrintOptionRow, PrintTextAction, PrintToggleChip } from './PrintModalHeader'
 import { DEFAULT_PRINT_COLUMNS, visibleItemColumns } from '../../lib/salesDocPrintColumns'
 
 const COLUMN_DEFS = {
@@ -103,55 +104,21 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
 
   return (
     <Modal onClose={onClose} size="lg" className="flex max-h-[96vh] flex-col overflow-hidden bg-slate-100">
-        <div className="no-print flex items-center justify-between border-b bg-white px-6 py-3">
-          <span className="text-sm font-bold">พิมพ์ {title} {no}</span>
-          <div className="flex gap-2">
-            <button onClick={() => printElement('printable-report', `${title}-${no}`)} className="inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white">
-              <Printer className="h-4 w-4" /> พิมพ์เอกสาร / บันทึก PDF
-            </button>
-            <button onClick={onClose} title="ปิดหน้าต่าง" className="rounded-lg border border-slate-300 bg-white p-2"><X className="h-5 w-5" /></button>
-          </div>
-        </div>
-        <div className="no-print border-b border-slate-200 bg-slate-50/80 px-6 py-3">
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
-                <SlidersHorizontal className="h-3.5 w-3.5 text-sky-600" />
-                <span>คอลัมน์ที่ต้องการแสดงในตาราง:</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setCols(DEFAULT_PRINT_COLUMNS)}
-                className="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-slate-800 font-medium cursor-pointer"
-              >
-                <RotateCcw className="h-3 w-3" />
-                <span>รีเซ็ต</span>
-              </button>
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {Object.entries(COLUMN_DEFS).map(([key, def]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setCols((c) => ({ ...c, [key]: !c[key] }))}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
-                    cols[key]
-                      ? 'border-sky-300 bg-sky-50 text-sky-800 font-semibold shadow-2xs'
-                      : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-100'
-                  }`}
-                >
-                  <span
-                    className={`flex h-3.5 w-3.5 items-center justify-center rounded-xs text-[10px] ${
-                      cols[key] ? 'bg-sky-600 text-white' : 'border border-slate-400'
-                    }`}
-                  >
-                    {cols[key] && <Check className="h-3 w-3" />}
-                  </span>
-                  <span>{def.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
+        <PrintModalHeader
+          title={`พิมพ์${title}`}
+          docNo={no}
+          subtitle={party.customer_name ? `ลูกค้า: ${party.customer_name}` : null}
+          onPrint={() => printElement('printable-report', `${title}-${no}`)}
+          onClose={onClose}
+        />
+        <div className={PRINT_OPTIONS_BAR}>
+          <PrintOptionRow label="คอลัมน์" aside={<PrintTextAction icon={RotateCcw} onClick={() => setCols(DEFAULT_PRINT_COLUMNS)}>รีเซ็ต</PrintTextAction>}>
+            {Object.entries(COLUMN_DEFS).map(([key, def]) => (
+              <PrintToggleChip key={key} checked={Boolean(cols[key])} onChange={(on) => setCols((cc) => ({ ...cc, [key]: on }))}>
+                {def.label}
+              </PrintToggleChip>
+            ))}
+          </PrintOptionRow>
         </div>
         <div className="flex-1 overflow-y-auto bg-slate-200/70 p-4 sm:p-8">
           <div id="printable-report" className="mx-auto max-w-[210mm] bg-white p-10 text-xs leading-relaxed text-black shadow-md">

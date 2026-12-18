@@ -25,6 +25,8 @@ import {
 } from '../../lib/boqToQuotation'
 import { customerFormFields, findCustomerById, findCustomerByName, isJuristicName, normalizeName, requiredCustomerErrors } from '../../lib/contactsUtils'
 import { groupLinesByCategory, resolveQuotationType } from '../../lib/quotationPrintUtils'
+import { categoryName } from '../../lib/boqPresets'
+import { PRODUCT_NOTES, PROJECT_INSTALLMENTS, PROJECT_NOTES } from '../../lib/quotationDefaults'
 import { checkQuotationStock } from '../../lib/quotationStockCheck'
 import { formatIntQty } from '../../lib/store'
 import { uploadQuotationFile, openFile } from '../../lib/files'
@@ -166,9 +168,7 @@ export default function QuotationForm() {
   const [issuedAt, setIssuedAt] = useState('')
 
   // 6. เงื่อนไขและหมายเหตุ
-  const [customerNotes, setCustomerNotes] = useState(
-    '1. กำหนดยืนราคา 30 วันนับจากวันที่ออกเอกสาร\n2. กำหนดส่งมอบภายใน 7-14 วันหลังได้รับใบสั่งซื้อ\n3. เงื่อนไขการชำระเงิน: มัดจำ 30% วันสั่งจ้าง ส่วนที่เหลือชำระเมื่องานแล้วเสร็จ'
-  )
+  const [customerNotes, setCustomerNotes] = useState(PRODUCT_NOTES)
   const [internalNotes, setInternalNotes] = useState('')
   const [signatureUrl, setSignatureUrl] = useState('')
   const [attachmentUrl, setAttachmentUrl] = useState('')
@@ -192,6 +192,17 @@ export default function QuotationForm() {
     if (id || vatPointTouched) return
     setPaymentPlan((p) => ({ ...p, vatPoint: defaultVatPoint(quotationType) }))
   }, [quotationType, vatPointTouched, id])
+  // ใบใหม่: หมายเหตุและงวดชำระตั้งต้นตามประเภท เปลี่ยนเฉพาะค่าที่ผู้ใช้ยังไม่ได้แก้
+  useEffect(() => {
+    if (id) return
+    const project = quotationType === QUOTATION_TYPES.PROJECT
+    setCustomerNotes((n) => ([PRODUCT_NOTES, PROJECT_NOTES].includes(n) ? (project ? PROJECT_NOTES : PRODUCT_NOTES) : n))
+    setPaymentPlan((p) => {
+      const untouched = p.rows.length === 0 || JSON.stringify(p.rows) === JSON.stringify(PROJECT_INSTALLMENTS)
+      if (!untouched) return p
+      return project ? { ...p, plan: 'installments', rows: PROJECT_INSTALLMENTS } : { ...p, plan: 'single', rows: [] }
+    })
+  }, [quotationType, id])
   const handlePlanChange = (next) => {
     if (next.vatPoint !== paymentPlan.vatPoint) setVatPointTouched(true)
     setPaymentPlan(next)
@@ -308,7 +319,7 @@ export default function QuotationForm() {
   useEffect(() => {
     Promise.all([
       supabase.from('projects').select('id, project_code, project_name, client_name').order('project_code'),
-      fetchUnifiedCustomers().catch(() => []),
+      fetchUnifiedCustomers({ includeInactive: true }).catch(() => []),
       supabase.from('boqs').select('*').order('created_at', { ascending: false }),
       fetchAll(() => supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost').order('item_name')),
     ]).then(([projRes, unifiedCusts, boqRes, invRes]) => {
@@ -559,6 +570,7 @@ export default function QuotationForm() {
     subLabel: [c.customer_code, c.branch_no ? `สาขา ${c.branch_no}` : '', c.phone].filter(Boolean).join(' • '),
     badge: c.tax_id ? `Tax: ${c.tax_id}` : '',
     keywords: `${c.customer_code || ''} ${c.tax_id || ''} ${c.address || ''} ${c.phone || ''}`,
+    danger: c.is_active === false ? 'ระงับใช้งาน' : '',
   }))
 
   // เมื่อเลือกโครงการ ให้ดึงชื่อลูกค้าถ้าโครงการมีระบุ
@@ -1012,7 +1024,7 @@ export default function QuotationForm() {
               unit_price: lineCalc?.unitSellingPrice ?? round2(it.unit_price || 0),
               discount_percent: lineCalc?.itemDiscountPercent ?? 0,
               total_amount: lineCalc?.lineTotal ?? 0,
-              category: isProductMode ? null : it.category?.trim() || null,
+              category: isProductMode ? null : categoryName(it.category) || null,
               sort_order: idx,
               print_hidden: !isProductMode && Boolean(it.print_hidden),
             }
@@ -1052,7 +1064,7 @@ export default function QuotationForm() {
   }
 
   return (
-    <div className="w-full space-y-4 pb-16">
+    <div className="w-full space-y-3 pb-16">
       <PageHeader
         icon={isProductMode ? Package : Briefcase}
         title={id ? `แก้ไขใบเสนอราคา ${quotationNo}` : 'สร้างใบเสนอราคา'}
@@ -1066,7 +1078,7 @@ export default function QuotationForm() {
 
       {/* แจ้งเตือนเมื่อคัดลอกมาจากเอกสารเดิม */}
       {duplicatedFromNo && (
-        <div className="rounded-2xl border border-sky-200 dark:border-sky-900/60 bg-sky-50/90 dark:bg-sky-950/40 p-4 text-sm text-sky-900 dark:text-sky-300 flex items-center justify-between shadow-xs">
+        <div className="rounded-2xl border border-sky-200 dark:border-sky-900/60 bg-sky-50/90 dark:bg-sky-950/40 p-3 text-sm text-sky-900 dark:text-sky-300 flex items-center justify-between shadow-xs">
           <div className="flex items-center gap-2.5">
             <Info className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0" />
             <span>กำลังสร้างใบเสนอราคาใหม่โดยคัดลอกข้อมูลจาก: <strong className="font-mono text-sky-800 dark:text-sky-200">{duplicatedFromNo}</strong></span>
@@ -1079,14 +1091,14 @@ export default function QuotationForm() {
 
       {/* กล่องแสดง Error */}
       {error && (
-        <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/50 p-4 text-sm text-rose-800 dark:text-rose-300 flex items-center gap-2.5 shadow-xs">
+        <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/50 p-3 text-sm text-rose-800 dark:text-rose-300 flex items-center gap-2.5 shadow-xs">
           <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {/* การ์ดที่ 1: ส่วนหัวเอกสาร ประเภท และข้อมูลโครงการ */}
-      <div className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm space-y-5">
+      <div className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 p-3 sm:p-4 shadow-sm space-y-3">
         <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">1. ข้อมูลเอกสาร</h2>
 
         {/* เลือกประเภทเอกสาร (เปลี่ยนไม่ได้หลังสร้างแล้ว) */}
@@ -1240,7 +1252,7 @@ export default function QuotationForm() {
       </div>
 
       {/* การ์ดที่ 2: ข้อมูลลูกค้าและสถานที่ส่งมอบ */}
-      <div className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm space-y-5">
+      <div className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 p-3 sm:p-4 shadow-sm space-y-3">
         <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">2. ข้อมูลลูกค้าและสถานที่ส่งมอบ</h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1355,13 +1367,13 @@ export default function QuotationForm() {
 
       {/* active BL: items, pricing, discount and tax are read-only (BL amounts derive from them) */}
       {planLocked && (
-        <div className="rounded-2xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/40 p-4 text-sm text-amber-800 dark:text-amber-300">
+        <div className="rounded-2xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/40 p-3 text-sm text-amber-800 dark:text-amber-300">
           มีใบวางบิลที่ยังไม่ยกเลิก: รายการสินค้า ราคา ส่วนลด และภาษีถูกล็อก แก้ไขได้เฉพาะข้อมูลทั่วไป หมายเหตุ และงวดที่ยังไม่วางบิล
         </div>
       )}
-      <fieldset disabled={planLocked} className="min-w-0 space-y-4">
+      <fieldset disabled={planLocked} className="min-w-0 space-y-3">
         {/* การ์ดที่ 3: ตารางรายการ + กำไรและส่วนลด */}
-        <div className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm space-y-3">
+        <div className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 p-3 sm:p-4 shadow-sm space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
               {isProductMode ? '3. รายการสินค้า กำไร และส่วนลด' : '3. รายการงานและวัสดุจาก BOQ'}
@@ -1483,14 +1495,6 @@ export default function QuotationForm() {
             </div>
           )}
 
-          <datalist id="catalog-quotation-items">
-            {catalog.map((c) => (
-              <option key={c.id} value={c.item_name}>
-                [{c.item_code}] {c.unit ? `(${c.unit})` : ''}
-              </option>
-            ))}
-          </datalist>
-
           <div className={hasCategories ? 'space-y-3' : 'overflow-hidden rounded-lg border border-slate-300 dark:border-slate-600'}>
             {!hasCategories && columnHeader}
 
@@ -1551,13 +1555,19 @@ export default function QuotationForm() {
                           error={nameEmpty ? 'กรุณาเลือกหรือพิมพ์ชื่อสินค้า' : ''}
                         />
                       ) : (
-                        <input
-                          list="catalog-quotation-items"
-                          aria-label={`ชื่อรายการ ${idx + 1}`}
-                          className={fieldErrorClass(nameEmpty, 'input !rounded-lg !px-2 !py-1.5 font-semibold placeholder:font-normal')}
-                          placeholder="ระบุชื่อสินค้า / บริการ หรือเลือกจากคลังสินค้า..."
+                        // งานโครงการ: ชื่อรายการเป็นข้อความ เลือกจากคลังหรือพิมพ์เองได้ (เดิมใช้ datalist ของเบราว์เซอร์ ซึ่งแสดงเป็นกล่องดำ)
+                        <SearchableSelect
+                          size="sm"
+                          icon={Search}
+                          allowCustom
                           value={it.item_name}
-                          onChange={(e) => updItem(idx, 'item_name', e.target.value)}
+                          onChange={(val) => updItem(idx, 'item_name', val || '')}
+                          options={catalogOptions
+                            .map((o) => ({ ...o, value: o.label }))
+                            .filter((o) => o.value === it.item_name || !items.some((x) => x.item_name === o.value))}
+                          maxOptions={60}
+                          customLabel={(text) => `ใช้ "${text}" เป็นชื่อรายการ`}
+                          placeholder="ระบุชื่อสินค้า / บริการ หรือเลือกจากคลังสินค้า..."
                         />
                       )}
                       {nameEmpty && !isProductMode && <FieldError error="กรุณาระบุชื่อสินค้า/บริการ" />}
@@ -1802,9 +1812,9 @@ export default function QuotationForm() {
         </div>
 
         {/* การ์ดที่ 4: ภาษี และสรุปยอดเงิน */}
-        <div className="space-y-4">
+        <div className="space-y-3">
           {!isProductMode && (
-            <div className="rounded-xl border border-amber-200 dark:border-amber-800/80 bg-amber-50/60 dark:bg-amber-950/20 p-4 text-sm text-amber-900 dark:text-amber-300">
+            <div className="rounded-xl border border-amber-200 dark:border-amber-800/80 bg-amber-50/60 dark:bg-amber-950/20 p-3 text-sm text-amber-900 dark:text-amber-300">
               <div className="font-bold">ใบเสนอราคารับงาน (BOQ · QT-P)</div>
               <div className="text-xs mt-0.5">
                 ใช้ราคาเสนอขายสุทธิจาก BOQ (Markup +{pricing.markupPercent}%) และไม่มีส่วนลดในเอกสาร
@@ -1815,7 +1825,7 @@ export default function QuotationForm() {
           {/* ภาษี และสรุปยอดเงิน (แยกเป็น 2 การ์ดคู่กันอ่านง่าย) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
             {/* การ์ดตั้งค่าภาษี */}
-            <div className="lg:col-span-7 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
+            <div className="lg:col-span-7 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm space-y-3">
               <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
                 <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                   <DollarSign className="h-4 w-4 text-amber-600 dark:text-amber-400" />
@@ -1859,7 +1869,7 @@ export default function QuotationForm() {
             {/* ฝั่งขวา: สรุปยอดเงินสุทธิ */}
             <div className="lg:col-span-5 space-y-3">
               {pricing.isBelowCost && (
-                <div className="rounded-xl border-2 border-amber-400 dark:border-amber-600 bg-amber-50 dark:bg-amber-950/40 p-4 text-sm text-amber-950 dark:text-amber-200 flex items-start gap-2.5 shadow-2xs">
+                <div className="rounded-xl border-2 border-amber-400 dark:border-amber-600 bg-amber-50 dark:bg-amber-950/40 p-3 text-sm text-amber-950 dark:text-amber-200 flex items-start gap-2.5 shadow-2xs">
                   <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                   <div className="space-y-1">
                     <div className="font-bold text-rose-700 dark:text-rose-300">
@@ -1873,7 +1883,7 @@ export default function QuotationForm() {
                 </div>
               )}
 
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 text-sm space-y-2.5 shadow-sm">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-sm space-y-2.5 shadow-sm">
                 <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
                   <span className="text-sm font-bold text-slate-900 dark:text-white">สรุปยอดเงิน (Summary)</span>
                   <span className="text-xs font-semibold text-slate-400">{currency}</span>
@@ -1932,7 +1942,7 @@ export default function QuotationForm() {
       </fieldset>
 
       {/* การ์ด: แผนการชำระเงิน + จุดออกใบกำกับภาษี */}
-      <div className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm space-y-4">
+      <div className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 p-3 sm:p-4 shadow-sm space-y-3">
         <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100 border-b border-slate-100 dark:border-slate-800 pb-3">
           แผนการชำระเงิน
         </h2>
@@ -1946,7 +1956,7 @@ export default function QuotationForm() {
       </div>
 
       {/* การ์ดที่ 5: เงื่อนไข หมายเหตุ และลายเซ็น/ตราประทับ */}
-      <div className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm space-y-5">
+      <div className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 p-3 sm:p-4 shadow-sm space-y-3">
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
           <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
             <FileCheck2 className="h-4 w-4 text-purple-600 dark:text-purple-400" />
@@ -1955,7 +1965,7 @@ export default function QuotationForm() {
           <span className="text-sm text-slate-400 font-mono">Signatures &amp; Files</span>
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-3">
           <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 p-3">
             <CollapsibleDetailField value={customerNotes} onChange={setCustomerNotes} addLabel="เพิ่มหมายเหตุ (แสดงให้ลูกค้าเห็น)" editLabel="หมายเหตุ (แสดงให้ลูกค้าเห็น)" placeholder="ระบุเงื่อนไขการส่งมอบ ชำระเงิน หรือการยืนราคา..." rows={3} />
           </div>
@@ -1975,7 +1985,7 @@ export default function QuotationForm() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-slate-100 dark:border-slate-800">
           {/* ลายเซ็นอิเล็กทรอนิกส์และตราประทับ */}
-          <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 bg-slate-50/60 dark:bg-slate-800/40 space-y-3">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 bg-slate-50/60 dark:bg-slate-800/40 space-y-3">
             <span className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
               ลายเซ็นอิเล็กทรอนิกส์และตราประทับบริษัท
             </span>
@@ -2023,7 +2033,7 @@ export default function QuotationForm() {
           </div>
 
           {/* ช่องแนบไฟล์เอกสารทั่วไป (รูปภาพ, PDF, Excel) */}
-          <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 bg-slate-50/60 dark:bg-slate-800/40 space-y-3">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 bg-slate-50/60 dark:bg-slate-800/40 space-y-3">
             <span className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
               แนบไฟล์เอกสารประกอบ (PDF, รูปภาพ, Excel)
             </span>

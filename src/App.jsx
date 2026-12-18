@@ -63,6 +63,7 @@ import ChartOfAccountsPage from './pages/accounting/ChartOfAccountsPage'
 import AccountSettingsPage from './pages/accounting/AccountSettingsPage'
 import HRDashboard from './pages/hr/HRDashboard'
 import ContactsPage from './pages/contacts/ContactsPage'
+import ContactsLayout from './pages/contacts/ContactsLayout'
 import { NAV_ITEMS, ROLE_LABELS } from './lib/roles'
 
 const ALL_ROLES = Object.keys(ROLE_LABELS)
@@ -140,8 +141,11 @@ export default function App() {
           <Route path="items" element={<ItemsMaster />} />
         </Route>
         {/* EXP form/detail sit outside AccountingLayout so purchasing (PO -> EXP) can reach them */}
-        <Route path="accounting/expenses/new" element={<ProtectedRoute roles={ALL_ROLES}><ProtectedRoute write="expenses" fallback="/accounting/expenses"><ExpenseFormPage /></ProtectedRoute></ProtectedRoute>} />
-        <Route path="accounting/expenses/:id" element={<ProtectedRoute roles={ALL_ROLES}><ExpenseDetailOrEdit /></ProtectedRoute>} />
+        {/* แถบแท็บบัญชีครอบไว้ให้รู้ว่าอยู่โมดูลไหน (ไม่มี guard ของ /accounting เพื่อให้จัดซื้อยังเข้าได้) */}
+        <Route element={<AccountingLayout />}>
+          <Route path="accounting/expenses/new" element={<ProtectedRoute roles={ALL_ROLES}><ProtectedRoute write="expenses" fallback="/accounting/expenses"><ExpenseFormPage /></ProtectedRoute></ProtectedRoute>} />
+          <Route path="accounting/expenses/:id" element={<ProtectedRoute roles={ALL_ROLES}><ExpenseDetailOrEdit /></ProtectedRoute>} />
+        </Route>
         <Route path="expenses" element={guard('/expenses', <ExpenseLayout />)}>
           <Route index element={<ExpenseModuleDashboardPage />} />
           <Route path="withholding-tax" element={<WithholdingTaxPage />} />
@@ -177,7 +181,9 @@ export default function App() {
           <Route path="dashboard" element={<AccountingDashboard />} />
         </Route>
         <Route path="hr" element={guard('/hr', <HRDashboard />)} />
-        <Route path="contacts" element={guard('/contacts', <ContactsPage />)} />
+        <Route path="contacts" element={guard('/contacts', <ContactsLayout />)}>
+          <Route index element={<ContactsPage />} />
+        </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

@@ -414,7 +414,7 @@ export default function PRForm() {
   }))
 
   return (
-    <div className="max-w-5xl mx-auto space-y-5 pb-12">
+    <div className="max-w-5xl mx-auto space-y-3 pb-12">
       {/* แถบนำทางและหัวเรื่อง */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
@@ -432,7 +432,7 @@ export default function PRForm() {
       </div>
 
       {/* กรอบเอกสาร PR รูปแบบเป็นขั้นตอนชัดเจน */}
-      <div className="space-y-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-7 shadow-sm">
+      <div className="space-y-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-7 shadow-sm">
         {/* ส่วนหัวเอกสาร (Masthead) */}
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-slate-900 dark:text-white px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="space-y-0.5">
@@ -452,7 +452,7 @@ export default function PRForm() {
         </div>
 
         {/* 1. โครงการ ลูกค้า และร้านค้าแนะนำ */}
-        <section className="space-y-4">
+        <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2.5">
             <div className="flex items-center gap-2">
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 dark:bg-sky-600 text-white text-sm font-bold">
@@ -601,7 +601,7 @@ export default function PRForm() {
 
         {/* แจ้งเตือนหากใบเสนอราคานี้เปิด PR ไปแล้ว ป้องกันการเปิดซ้ำ */}
         {(existingQtPrs.length > 0 || (quotationSync?.shortfallOnly && quotationSync.orderedItems.length > 0)) && !id && (
-          <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-4 text-sm text-amber-950 dark:text-amber-200 space-y-2 shadow-2xs">
+          <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-3 text-sm text-amber-950 dark:text-amber-200 space-y-2 shadow-2xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-bold">
                 <AlertTriangle className="h-4 w-4 text-amber-700 dark:text-amber-400 shrink-0" />
@@ -649,7 +649,7 @@ export default function PRForm() {
 
         {/* กล่องแสดงการซิงค์ข้อมูลและเลือกโหมดราคากับใบเสนอราคาขาย */}
         {quotationSync && (
-          <div className="rounded-xl border border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/30 p-4 space-y-2.5 text-sm shadow-2xs">
+          <div className="rounded-xl border border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/30 p-3 space-y-2.5 text-sm shadow-2xs">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-200/80 dark:border-sky-800/80 pb-2.5">
               <div className="font-bold text-sky-950 dark:text-sky-200 flex items-center gap-1.5 flex-wrap">
                 <FileText className="h-4 w-4 text-sky-700 dark:text-sky-400" />

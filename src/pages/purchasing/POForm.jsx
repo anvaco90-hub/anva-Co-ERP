@@ -736,7 +736,7 @@ export default function POForm() {
   }))
 
   return (
-    <div className="max-w-5xl mx-auto space-y-4">
+    <div className="max-w-5xl mx-auto space-y-3">
       {duplicateBanner && (
         <div className="rounded-xl border border-blue-200 bg-blue-50 dark:bg-blue-950/40 dark:border-blue-800 p-3.5 text-sm text-blue-900 dark:text-blue-200 flex items-center justify-between gap-3 shadow-xs">
           <div className="flex items-center gap-2">
@@ -799,7 +799,7 @@ export default function POForm() {
       </div>
 
       {/* กรอบเอกสาร PO รูปแบบเป็นขั้นตอนชัดเจน */}
-      <div className="space-y-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-7 shadow-sm">
+      <div className="space-y-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-7 shadow-sm">
         {/* ส่วนหัวเอกสาร (Masthead) */}
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-slate-900 dark:text-white px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="space-y-1">
@@ -829,7 +829,7 @@ export default function POForm() {
         {/* ========================================================================= */}
         {/* ขั้นที่ 1: แหล่งที่มาเอกสาร (PR) และคู่ค้า (โครงการ / ผู้ขาย)               */}
         {/* ========================================================================= */}
-        <section className="space-y-4">
+        <section className="space-y-3">
           <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 dark:bg-sky-600 text-white text-sm font-bold">
               1
@@ -841,7 +841,7 @@ export default function POForm() {
 
           {/* เลือกรหัส PR อ้างอิง */}
           {!id ? (
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-2">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="text-sm font-bold text-slate-800 dark:text-slate-200">
                   เลือกใบขอซื้อ (PR) หรือ สั่งซื้อตรง (Direct PO)
@@ -915,7 +915,7 @@ export default function POForm() {
           {/* โครงการ & ลูกค้า (ซ้าย) vs ร้านค้า / ผู้ขาย (ขวา) */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* ซ้าย: โครงการ และ ลูกค้า */}
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 p-4 space-y-3">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 p-3 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 dark:border-slate-700 pb-2.5">
                 <span className="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
                   <Building2 className="h-4 w-4 text-sky-600" />
@@ -993,7 +993,7 @@ export default function POForm() {
             </div>
 
             {/* ขวา: ผู้ขาย / ร้านค้า */}
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 p-4 space-y-3">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 p-3 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 dark:border-slate-700 pb-2.5">
                 <span className="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
                   <Store className="h-4 w-4 text-emerald-600" />
@@ -1256,7 +1256,7 @@ export default function POForm() {
         {/* ========================================================================= */}
         {/* ขั้นที่ 3: เงื่อนไขชำระ ส่งมอบ เอกสารผู้ขาย (ซ้าย 7 cols) + สรุปยอด (ขวา 5 cols) */}
         {/* ========================================================================= */}
-        <section className="space-y-4">
+        <section className="space-y-3">
           <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 dark:bg-sky-600 text-white text-sm font-bold">
               3
@@ -1268,9 +1268,9 @@ export default function POForm() {
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {/* ซ้าย (7 cols): รูปแบบชำระ + ส่งมอบ + เอกสารอ้างอิง */}
-            <div className="lg:col-span-7 space-y-4">
+            <div className="lg:col-span-7 space-y-3">
               {/* รูปแบบและเงื่อนไขการชำระเงิน (จัดซื้อกำหนดวิธีจ่าย ไม่ใช่หน้าตัดจ่ายเงินจริง) */}
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 p-4 space-y-3.5">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 p-3 space-y-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 dark:border-slate-700 pb-2">
                   <div>
                     <span className="text-sm font-bold text-slate-800 dark:text-slate-100 block">
@@ -1395,7 +1395,7 @@ export default function POForm() {
               </div>
 
               {/* การส่งมอบ & หมายเหตุ */}
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 space-y-3">
                 <div className="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 border-b border-slate-100 dark:border-slate-800 pb-2">
                   <Truck className="h-4 w-4 text-sky-600" />
                   <span>กำหนดส่งมอบและสถานที่จัดส่ง</span>
@@ -1461,7 +1461,7 @@ export default function POForm() {
               </div>
 
               {/* เอกสารอ้างอิงจากผู้ขาย (ใบเสนอราคาร้านค้า & ใบกำกับภาษี) */}
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 space-y-3">
                 <div className="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 border-b border-slate-100 dark:border-slate-800 pb-2">
                   <Receipt className="h-4 w-4 text-amber-600" />
                   <span>เอกสารอ้างอิงจากผู้ขาย (Vendor Quote &amp; Tax Invoice)</span>
@@ -1579,7 +1579,7 @@ export default function POForm() {
             </div>
 
             {/* ขวา (5 cols): ภาษี & สรุปมูลค่าสุทธิของใบสั่งซื้อ */}
-            <div className="lg:col-span-5 lg:sticky lg:top-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 p-5 space-y-4">
+            <div className="lg:col-span-5 lg:sticky lg:top-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 p-4 space-y-3">
               <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-2">
                 <h4 className="font-bold text-sm text-slate-900 dark:text-white">
                   คำนวณภาษี &amp; ยอดสุทธิใบสั่งซื้อ
@@ -1621,7 +1621,7 @@ export default function POForm() {
                 </div>
               </div>
 
-              <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 text-sm space-y-2">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 text-sm space-y-2">
                 <div className="flex justify-between text-slate-600 dark:text-slate-400">
                   <span>มูลค่าสินค้าก่อนภาษี:</span>
                   <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">{baht(amountBeforeVat)} บาท</span>

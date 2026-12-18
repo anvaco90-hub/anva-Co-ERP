@@ -1,5 +1,7 @@
 import { QUOTATION_TYPES, calculateTaxBreakdown, inferQuotationTaxType, round2 } from './tax.js'
 import { isServiceOrLaborItem } from './quotationStockCheck.js'
+import { categoryName, customerHeading, customerHeadingRank, showsCustomerDetail } from './boqPresets.js'
+import { baht } from './projects.js'
 
 /**
  * Determine quotation type ('project' | 'product') safely with QT-S prefix fallback for legacy rows.
@@ -101,7 +103,7 @@ export function getCustomerPrintItems(items = [], quotation = null, options = {}
 export function groupLinesByCategory(items = []) {
   const groups = new Map()
   ;(items || []).forEach((item, idx) => {
-    const category = String(item?.category || '').trim() || null
+    const category = categoryName(item?.category) || null
     if (!groups.has(category)) groups.set(category, [])
     groups.get(category).push({ item, idx })
   })
@@ -130,6 +132,45 @@ export function buildCustomerPrintGroups(items = [], quotation = null, options =
       : visible.filter((item) => reopened || !item.print_hidden)
     return { category, total, printable: visible.length > 0, rows: printed.map((item) => toCustomerLine(item, quotation, options)) }
   })
+}
+
+/**
+ * ใบส่งลูกค้าแบบงานเหมาตามตัวอย่างของบริษัท: เรียงหัวข้อตาม customerHeadingRank ไม่มีราคารายหัวข้อ
+ * 5 หัวข้อแรกแสดงทุกบรรทัดที่ไม่ปิดตา (ตัวอย่าง GATE WAY มี 2 บรรทัด) หัวข้ออื่นแค่ชื่อ บรรทัดที่ไม่มีหัวข้อแสดงเสมอ
+ * หัวข้อที่มีแต่ค่าแรง/บริการไม่แสดง `open[หัวข้อ]` คือ checkbox ในหน้าพิมพ์ ชนะค่าเริ่มต้น
+ */
+export function buildCustomerScopeGroups(items = [], quotation = null, open = {}) {
+  const mode = getCustomerPrintMode(quotation)
+  const groups = new Map()
+  for (const item of items || []) {
+    if (!isCustomerLine(item, mode)) continue
+    const heading = customerHeading(item.category, item.item_name) || null
+    if (!groups.has(heading)) groups.set(heading, [])
+    groups.get(heading).push(item)
+  }
+  return [...groups]
+    .sort(([a], [b]) => customerHeadingRank(a) - customerHeadingRank(b))
+    .map(([category, lines]) => {
+      const wanted = category === null || (open[category] ?? showsCustomerDetail(category))
+      const shown = lines.filter((item) => !item.print_hidden)
+      // ติ๊กหัวข้อที่ปิดตาไว้ทุกบรรทัด = ใช้บรรทัดที่ปิดตาไว้
+      const pool = !wanted ? [] : shown.length > 0 || open[category] !== true ? shown : lines
+      return { category, rows: pool.map((item) => toCustomerLine(item, quotation, { includePricing: false })) }
+    })
+}
+
+/** ใบใช้ภายในเท่านั้น: ทุกบรรทัดรวมที่ปิดตาและค่าแรง พร้อมต้นทุนต่อหน่วย ห้ามใช้กับเอกสารลูกค้า */
+export function buildInternalPrintGroups(items = [], quotation = null, options = {}) {
+  const totals = buildCustomerPrintGroups(items, quotation, options)
+  return groupLinesByCategory(items).map(({ category, rows }, i) => ({
+    category,
+    total: totals[i].total,
+    cost: round2(rows.reduce((sum, { item }) => sum + Number(item.base_cost || 0) * (Number(item.quantity) || 0), 0)),
+    rows: rows.map(({ item }) => ({
+      ...toCustomerLine(item, quotation, { ...options, includePricing: true }),
+      base_cost: round2(item.base_cost || 0),
+    })),
+  }))
 }
 
 /**
@@ -236,4 +277,36 @@ export function buildQuotationTaxUpdatePayload(quotation = {}, nextTaxType = 'va
     total_amount: breakdown.netPayable,
     updated_at: new Date().toISOString(),
   }
+}
+
+/** รายละเอียดบรรทัดสินค้า: บรรทัดที่มีคำว่า รับประกัน ย้ายไปต่อท้ายบรรทัดจำนวน "(รับประกัน ...)" ตามใบตัวอย่าง */
+export function splitWarranty(description) {
+  const lines = String(description || '').split('\n')
+  const warranty = lines.filter((l) => l.includes('รับประกัน')).map((l) => l.trim()).map((l) => (/^[([]/.test(l) ? l : `(${l})`))
+  return { detail: lines.filter((l) => !l.includes('รับประกัน')).join('\n').trim(), warranty: warranty.join(' ') }
+}
+
+/** 'YYYY-MM-DD...' เป็น 'DD/MM/YYYY' (ค.ศ.) ไม่ผ่าน Date จึงไม่เพี้ยนตามเขตเวลา */
+export function printDate(value) {
+  const [, y, m, d] = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})/) || []
+  return y ? `${d}/${m}/${y}` : '-'
+}
+
+/**
+ * หมายเหตุบนใบส่งลูกค้าตามตัวอย่าง: ข้อความผู้ใช้ แล้วเงื่อนไขการชำระตามงวด (แถว quotation_installments) แล้วบรรทัดยืนราคา
+ * ส่วนที่ผู้ใช้เขียนในหมายเหตุเองแล้ว (มีคำว่า งวดที่ / ยืนราคา) ไม่เติมซ้ำ
+ */
+export function customerNotesText(quotation = {}, installments = []) {
+  const notes = String(quotation?.customer_notes || '').trim()
+  const terms = installments.length > 0 && !notes.includes('งวดที่')
+    ? ['เงื่อนไขการชำระ', ...installments.map((r) =>
+        [`งวดที่ ${r.seq} (${r.amount_type === 'percent' ? `${Number(r.amount_value)}%` : `${baht(r.amount_value)} บาท`}) :`,
+        // ชื่องวดคั่นหัวข้อย่อยด้วย " / " แต่ละหัวข้อเป็นบรรทัด "- ..." ตามตัวอย่าง
+        ...String(r.label || '').split(' / ').filter((t) => t.trim()).map((t) => `- ${t.trim()}`)].join('\n'))].join('\n')
+    : ''
+  const validity = notes.includes('ยืนราคา') ? '' : `กำหนดยืนราคา ${quotation?.validity_days || 30} วัน นับตั้งแต่วันเสนอราคา`
+  // ตามตัวอย่าง: ถ้าผู้ใช้ไม่ได้ใส่เลขข้อเอง เติม "ข้อที่ N." ให้แต่ละส่วน และเว้นบรรทัดระหว่างข้อ
+  const numbered = !/^(ข้อที่\s*)?\d+\./.test(notes)
+  const sections = [notes, terms, validity].filter(Boolean)
+  return sections.map((t, i) => (numbered ? `ข้อที่ ${i + 1}. ${t}` : t)).join(numbered ? '\n\n' : '\n')
 }

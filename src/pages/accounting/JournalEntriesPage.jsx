@@ -166,7 +166,7 @@ export default function JournalEntriesPage() {
   }, 0)
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <PageHeader
         icon={BookOpen}
         title="สมุดรายวัน"
@@ -193,28 +193,48 @@ export default function JournalEntriesPage() {
         </div>
       )}
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-        <div className="p-3.5 bg-white rounded-xl border border-slate-200 shadow-sm dark:bg-slate-900 dark:border-slate-700">
-          <div className="text-xs text-slate-500 font-medium dark:text-slate-400">รายการทั้งหมด</div>
-          <div className="text-lg font-bold text-slate-900 font-mono mt-0.5 dark:text-slate-100">{entries.length} รายการ</div>
+      {/* KPI Cards: บรรทัดเดียว ไอคอน + ชื่อ (ซ้าย) · ตัวเลข (ขวา) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+        <div className="flex items-center justify-between gap-2 px-3 py-2 bg-white rounded-xl border border-slate-200 shadow-sm dark:bg-slate-900 dark:border-slate-700">
+          <span className="flex min-w-0 items-center gap-2 text-xs text-slate-500 font-medium dark:text-slate-400">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              <Layers className="h-4 w-4" />
+            </span>
+            <span className="truncate">รายการทั้งหมด</span>
+          </span>
+          <span className="text-base font-bold text-slate-900 font-mono whitespace-nowrap dark:text-slate-100">{entries.length} รายการ</span>
         </div>
-        <div className="p-3.5 bg-amber-50 rounded-xl border border-amber-200 shadow-sm">
-          <div className="text-xs text-amber-700 font-medium">รอตรวจสอบ</div>
-          <div className="text-lg font-bold text-amber-800 font-mono mt-0.5">{totalPending} รายการ</div>
+        <div className="flex items-center justify-between gap-2 px-3 py-2 bg-amber-50 rounded-xl border border-amber-200 shadow-sm">
+          <span className="flex min-w-0 items-center gap-2 text-xs text-amber-700 font-medium">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
+              <AlertCircle className="h-4 w-4" />
+            </span>
+            <span className="truncate">รอตรวจสอบ</span>
+          </span>
+          <span className="text-base font-bold text-amber-800 font-mono whitespace-nowrap">{totalPending} รายการ</span>
         </div>
-        <div className="p-3.5 bg-emerald-50 rounded-xl border border-emerald-200 shadow-sm">
-          <div className="text-xs text-emerald-700 font-medium">อนุมัติแล้ว</div>
-          <div className="text-lg font-bold text-emerald-800 font-mono mt-0.5">{totalApproved} รายการ</div>
+        <div className="flex items-center justify-between gap-2 px-3 py-2 bg-emerald-50 rounded-xl border border-emerald-200 shadow-sm">
+          <span className="flex min-w-0 items-center gap-2 text-xs text-emerald-700 font-medium">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
+              <Lock className="h-4 w-4" />
+            </span>
+            <span className="truncate">อนุมัติแล้ว</span>
+          </span>
+          <span className="text-base font-bold text-emerald-800 font-mono whitespace-nowrap">{totalApproved} รายการ</span>
         </div>
-        <div className="p-3.5 bg-sky-50 rounded-xl border border-sky-200 shadow-sm">
-          <div className="text-xs text-sky-700 font-medium">ยอดเดบิตรวม</div>
-          <div className="text-lg font-bold text-sky-800 font-sans tabular-nums mt-0.5">{formatBaht(grandDebit)}</div>
+        <div className="flex items-center justify-between gap-2 px-3 py-2 bg-sky-50 rounded-xl border border-sky-200 shadow-sm">
+          <span className="flex min-w-0 items-center gap-2 text-xs text-sky-700 font-medium">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-700">
+              <Scale className="h-4 w-4" />
+            </span>
+            <span className="truncate">ยอดเดบิตรวม</span>
+          </span>
+          <span className="text-base font-bold text-sky-800 font-sans tabular-nums whitespace-nowrap">{formatBaht(grandDebit)}</span>
         </div>
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-1 flex-wrap items-center gap-2">
           {/* Search */}
           <div className="relative min-w-[220px] flex-1 max-w-md">
@@ -307,29 +327,28 @@ export default function JournalEntriesPage() {
           <table className="table-auto w-full text-left text-sm text-slate-600 dark:text-slate-400">
             <thead className="erp-thead">
               <tr>
-                <th className="w-8 px-3 py-2.5 text-center"></th>
-                <th className="px-3 py-2.5 whitespace-nowrap">เลขที่ JV</th>
-                <th className="px-3 py-2.5 whitespace-nowrap">วันที่เอกสาร</th>
-                <th className="px-3 py-2.5 text-center whitespace-nowrap">ประเภท</th>
-                <th className="px-3 py-2.5 whitespace-nowrap">เอกสารอ้างอิง</th>
-                <th className="px-3 py-2.5 whitespace-nowrap">โครงการ</th>
-                <th className="px-3 py-2.5 min-w-[180px]">คำอธิบายรายการ</th>
-                <th className="px-3 py-2.5 text-right whitespace-nowrap" title="ผลรวมเดบิตทุกบรรทัดของ JV (เท่ากับผลรวมเครดิตเมื่อสมดุล) ไม่ใช่ยอดของเอกสารต้นทาง เช่น JV ที่มีหลายบรรทัดเดบิตจะสูงกว่ายอด INV">เดบิต</th>
-                <th className="px-3 py-2.5 text-right whitespace-nowrap">เครดิต</th>
-                <th className="px-3 py-2.5 text-center whitespace-nowrap">สถานะ</th>
-                <th className="px-3 py-2.5 text-center whitespace-nowrap">จัดการ</th>
+                <th className="w-8 px-3 py-2 text-center"></th>
+                <th className="px-3 py-2 whitespace-nowrap">เลขที่ JV</th>
+                <th className="px-3 py-2 whitespace-nowrap">วันที่เอกสาร</th>
+                <th className="px-3 py-2 text-center whitespace-nowrap">ประเภท</th>
+                <th className="px-3 py-2 whitespace-nowrap">โครงการ</th>
+                <th className="px-3 py-2 min-w-[180px]">คำอธิบายรายการ</th>
+                <th className="px-3 py-2 text-right whitespace-nowrap" title="ผลรวมเดบิตทุกบรรทัดของ JV (เท่ากับผลรวมเครดิตเมื่อสมดุล) ไม่ใช่ยอดของเอกสารต้นทาง เช่น JV ที่มีหลายบรรทัดเดบิตจะสูงกว่ายอด INV">เดบิต</th>
+                <th className="px-3 py-2 text-right whitespace-nowrap">เครดิต</th>
+                <th className="px-3 py-2 text-center whitespace-nowrap">สถานะ</th>
+                <th className="px-3 py-2 text-center whitespace-nowrap">จัดการ</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {loading ? (
                 <tr>
-                  <td colSpan="11" className="erp-empty">
+                  <td colSpan="10" className="erp-empty">
                     กำลังโหลดข้อมูลสมุดรายวัน...
                   </td>
                 </tr>
               ) : filteredEntries.length === 0 ? (
                 <tr>
-                  <td colSpan="11" className="erp-empty">
+                  <td colSpan="10" className="erp-empty">
                     ไม่พบรายการสมุดรายวันตามเงื่อนไขที่เลือก
                   </td>
                 </tr>
@@ -343,11 +362,6 @@ export default function JournalEntriesPage() {
                   const isApproved = entry.accounting_status === 'อนุมัติแล้ว'
                   const isCancelled = entry.accounting_status === 'ยกเลิก'
 
-                  // Extract reference doc from description or reference_id if available
-                  const refDocDisplay = entry.reference_type === 'MANUAL'
-                    ? '-'
-                    : entry.reference_type
-
                   return (
                     <Fragment key={entry.id}>
                       <tr
@@ -355,7 +369,7 @@ export default function JournalEntriesPage() {
                         className={`hover:bg-sky-50/50 dark:hover:bg-slate-800/80 transition cursor-pointer group ${isExpanded ? 'bg-slate-50/70 dark:bg-slate-800/60' : ''}`}
                         title="คลิกเพื่อดูรายละเอียดใบสำคัญรายวันทั้งหมด"
                       >
-                        <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                        <td className="px-3 py-1.5 text-center whitespace-nowrap">
                           <button
                             type="button"
                             onClick={(e) => {
@@ -367,21 +381,18 @@ export default function JournalEntriesPage() {
                             {isExpanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
                           </button>
                         </td>
-                        <td className="px-3 py-2.5 font-mono font-bold text-sky-800 whitespace-nowrap">
+                        <td className="px-3 py-1.5 font-mono font-bold text-sky-800 whitespace-nowrap">
                           {entry.entry_no}
                         </td>
-                        <td className="px-3 py-2.5 text-slate-700 whitespace-nowrap dark:text-slate-300">
+                        <td className="px-3 py-1.5 text-slate-700 whitespace-nowrap dark:text-slate-300">
                           {formatThaiDate(entry.entry_date)}
                         </td>
-                        <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                        <td className="px-3 py-1.5 text-center whitespace-nowrap">
                           <span className="font-mono text-xs font-semibold text-slate-700 dark:text-slate-300">
                             {entry.reference_type}
                           </span>
                         </td>
-                        <td className="px-3 py-2.5 font-mono text-xs text-slate-600 whitespace-nowrap dark:text-slate-400">
-                          {refDocDisplay}
-                        </td>
-                        <td className="px-3 py-2.5 whitespace-nowrap">
+                        <td className="px-3 py-1.5 whitespace-nowrap">
                           {entry.projects?.project_code ? (
                             <Link
                               to={`/projects/${entry.project_id || entry.projects.id}`}
@@ -396,16 +407,16 @@ export default function JournalEntriesPage() {
                             <span className="text-slate-400 dark:text-slate-500">ส่วนกลางบริษัท</span>
                           )}
                         </td>
-                        <td className="px-3 py-2.5 text-slate-900 min-w-[180px] max-w-xs truncate dark:text-slate-100" title={entry.description}>
+                        <td className="px-3 py-1.5 text-slate-900 min-w-[180px] max-w-xs truncate dark:text-slate-100" title={entry.description}>
                           {entry.description}
                         </td>
-                        <td className="px-3 py-2.5 text-right font-mono font-bold text-slate-900 whitespace-nowrap tabular-nums dark:text-slate-100">
+                        <td className="px-3 py-1.5 text-right font-mono font-bold text-slate-900 whitespace-nowrap tabular-nums dark:text-slate-100">
                           {formatBaht(totalDr)}
                         </td>
-                        <td className="px-3 py-2.5 text-right font-mono font-bold text-slate-900 whitespace-nowrap tabular-nums dark:text-slate-100">
+                        <td className="px-3 py-1.5 text-right font-mono font-bold text-slate-900 whitespace-nowrap tabular-nums dark:text-slate-100">
                           {formatBaht(totalCr)}
                         </td>
-                        <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                        <td className="px-3 py-1.5 text-center whitespace-nowrap">
                           {isApproved ? (
                             <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 text-xs px-2.5 py-0.5 rounded-md font-bold">
                               <Lock className="h-3 w-3" /> อนุมัติแล้ว
@@ -420,7 +431,7 @@ export default function JournalEntriesPage() {
                             </span>
                           )}
                         </td>
-                        <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                        <td className="px-3 py-1.5 text-center whitespace-nowrap">
                           <div className="flex items-center justify-center gap-1.5">
                             <button
                               type="button"
@@ -428,7 +439,7 @@ export default function JournalEntriesPage() {
                                 e.stopPropagation()
                                 setSelectedEntryDetail(entry)
                               }}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-sky-50 dark:hover:bg-slate-700 hover:text-sky-600 hover:border-sky-200 transition cursor-pointer"
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-sky-50 dark:hover:bg-slate-700 hover:text-sky-600 hover:border-sky-200 transition cursor-pointer"
                               title="ดูรายละเอียดใบสำคัญรายวันทั้งหมด"
                               aria-label="ดูรายละเอียดใบสำคัญรายวันทั้งหมด"
                             >
@@ -466,7 +477,7 @@ export default function JournalEntriesPage() {
                       {/* Expandable Line-by-Line Double Entry Details */}
                       {isExpanded && (
                         <tr className="bg-slate-50/70 dark:bg-slate-800/60">
-                          <td colSpan="11" className="p-4">
+                          <td colSpan="10" className="p-4">
                             <div className="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm space-y-2 dark:bg-slate-900 dark:border-slate-700">
                               <div className="flex items-center justify-between border-b border-slate-100 pb-2 text-sm font-bold dark:border-slate-700">
                                 <span className="text-slate-800 flex items-center gap-1.5 dark:text-slate-200">

@@ -560,7 +560,7 @@ export default function AccountSettingsPage() {
                   </tr>
                 )}
                 {pays.map((p) => (
-                  <tr key={p.id} className={`hover:bg-slate-50 dark:hover:bg-slate-800/50 ${p.is_active ? '' : 'opacity-50'}`}>
+                  <tr key={p.id} className={`hover:bg-slate-50 dark:hover:bg-slate-800/50 ${p.is_active ? '' : 'bg-rose-50/60 dark:bg-rose-950/20'}`}>
                     <td className="px-4 py-3 font-semibold text-slate-900">
                       <span className="inline-flex items-center gap-2">
                         {p.kind === 'cash' ? (
@@ -576,7 +576,7 @@ export default function AccountSettingsPage() {
                     <td className="px-4 py-3 font-mono whitespace-nowrap">{p.account_no || '-'}</td>
                     <td className="px-4 py-3 font-mono font-semibold text-[#1E88E5] whitespace-nowrap">{p.account_code}</td>
                     <td className="px-4 py-3 text-center whitespace-nowrap">
-                      <StatusBadge group={p.is_active ? 'success' : 'draft'} label={p.is_active ? 'ใช้งาน' : 'ปิดใช้งาน'} />
+                      <StatusBadge group={p.is_active ? 'success' : 'danger'} label={p.is_active ? 'ใช้งาน' : 'ปิดใช้งาน'} />
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap space-x-2">
                       <button

@@ -6,6 +6,7 @@ import FloatingMenu from '../../components/common/FloatingMenu'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { fetchUnifiedCustomers } from '../../lib/contactsSync'
+import DocAlertPills, { docAlerts, docCustomer } from '../../components/common/DocAlertPills'
 import { findRenamedCustomer } from '../../lib/contactsUtils'
 import { useAuth } from '../../context/AuthContext'
 import { can } from '../../lib/permissions'
@@ -259,7 +260,7 @@ export default function QuotationList() {
       const [qRes, projRes, prRes, poRes] = await Promise.all([
         supabase
           .from('quotations')
-          .select('*, projects(id, project_code, project_name)')
+          .select('*, projects(id, project_code, project_name, status)')
           .order('created_at', { ascending: false }),
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
         supabase.from('purchase_requisitions').select('id, pr_no, status, notes, quotation_id, sales_quotation_no'),
@@ -396,16 +397,16 @@ export default function QuotationList() {
   }, [sortedQuotations, currentPage, pageSize])
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2">
 
       {/* 1. Header & Actions */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">ใบเสนอราคา (QT)</h1>
+        <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight">ใบเสนอราคา (QT)</h1>
         <Button size="sm" onClick={() => setCreateModalOpen(true)} icon={<Plus className="h-4 w-4" />}>สร้างใบเสนอราคา</Button>
       </div>
 
       {/* 2. สถานะ + ค้นหา + ตัวกรอง */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 shadow-2xs space-y-2.5">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2 shadow-2xs space-y-1.5">
         <StatusTabs
           items={statusTabs}
           value={filterStatus}
@@ -421,19 +422,19 @@ export default function QuotationList() {
         <div className="flex flex-wrap items-center gap-2 text-sm">
           {/* ช่องค้นหา */}
           <div className="relative min-w-[220px] max-w-sm flex-1">
-            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+            <Search className="absolute left-3 top-2 h-3.5 w-3.5 text-slate-400" />
             <input
               type="text"
               placeholder="ค้นหาเลขที่ QT, ชื่อลูกค้า, โครงการ..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 pl-9 pr-8 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-1 focus:ring-emerald-600/20"
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 pl-9 pr-8 py-1.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-1 focus:ring-emerald-600/20"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                 title="ล้างคำค้นหา"
               >
                 <X className="h-3.5 w-3.5" />
@@ -458,7 +459,7 @@ export default function QuotationList() {
             aria-label="ประเภทงาน"
             value={filterType}
             onChange={(e) => setFilterType(e.target.value)}
-            className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400"
+            className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400"
           >
             <option value="all">ทุกประเภทงาน</option>
             <option value="project">งานโครงการ ({stats.projectCount})</option>
@@ -528,12 +529,12 @@ export default function QuotationList() {
           <table className="table-auto w-full text-left text-sm divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
             <thead className="erp-thead">
               <tr>
-                <th className="py-2.5 px-3.5 text-center w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">เลขที่เอกสาร (QT)</th>
-                <th className="py-2.5 px-4 min-w-[230px] border-r border-slate-200/70 dark:border-slate-700/60">ชื่อลูกค้า / โครงการ</th>
-                <th className="py-2.5 px-3 text-center w-36 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">กำหนดยืนราคา</th>
-                <th className="py-2.5 px-3.5 text-right w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">ยอดรวมสุทธิ (บาท)</th>
-                <th className="py-2.5 px-3 text-center w-36 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">สถานะเอกสาร</th>
-                <th className="py-2.5 px-3.5 text-center w-28 whitespace-nowrap">การจัดการ</th>
+                <th className="py-2 px-3.5 text-center w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">เลขที่เอกสาร (QT)</th>
+                <th className="py-2 px-4 min-w-[230px] border-r border-slate-200/70 dark:border-slate-700/60">ชื่อลูกค้า / โครงการ</th>
+                <th className="py-2 px-3 text-center w-36 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">กำหนดยืนราคา</th>
+                <th className="py-2 px-3.5 text-right w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">ยอดรวมสุทธิ (บาท)</th>
+                <th className="py-2 px-3 text-center w-36 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">สถานะเอกสาร</th>
+                <th className="py-2 px-3.5 text-center w-28 whitespace-nowrap">การจัดการ</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900">
@@ -568,7 +569,7 @@ export default function QuotationList() {
                       title="คลิกเพื่อดูรายละเอียดใบเสนอราคา"
                     >
                       {/* 1. เลขที่ QT + ประเภท + วันที่ */}
-                      <td className="py-2 px-3.5 text-center align-middle whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
+                      <td className="py-1 px-3.5 text-center align-middle whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
                         <Link
                           to={`/quotations/${q.id}`}
                           onClick={(e) => e.stopPropagation()}
@@ -576,7 +577,7 @@ export default function QuotationList() {
                         >
                           {q.quotation_no}
                         </Link>
-                        <div className="mt-1 flex items-center justify-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                        <div className="mt-0.5 flex items-center justify-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                           <span className={`inline-flex items-center px-1.5 rounded text-xs font-bold border ${typeMeta.badgeCls}`}>
                             {typeMeta.shortLabel}
                           </span>
@@ -585,7 +586,7 @@ export default function QuotationList() {
                       </td>
 
                       {/* 2. ลูกค้า / โครงการ + สถานะส่งต่อจัดซื้อ */}
-                      <td className="py-2 px-4 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
+                      <td className="py-1 px-4 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
                         {/* บรรทัดที่ 1: ชื่อลูกค้า */}
                         <div className="font-bold text-slate-900 dark:text-slate-100 truncate max-w-[280px]" title={q.customer_name}>
                           {q.customer_name || '-'}
@@ -615,9 +616,13 @@ export default function QuotationList() {
                           </div>
                         )}
 
-                        {/* บรรทัดที่ 3: สถานะจัดซื้อ/สโตร์ */}
+                        {/* บรรทัดที่ 3: ป้ายเตือน + สถานะจัดซื้อ/สโตร์ ในแถวเดียว */}
+                        <div className="flex flex-wrap items-center gap-1 empty:hidden mt-0.5">
+                        <DocAlertPills
+                          className="contents"
+                          alerts={docAlerts({ status: q.status, customer: docCustomer(customers, q), projectStatus: q.projects?.status })}
+                        />
                         {pSummary?.stageLabel && (
-                          <div className="mt-1">
                             <Link
                               to={`/quotations/${q.id}`}
                               onClick={(e) => e.stopPropagation()}
@@ -627,17 +632,17 @@ export default function QuotationList() {
                             >
                               <span>{pSummary.stageLabel}</span>
                             </Link>
-                          </div>
                         )}
+                        </div>
                       </td>
 
                       {/* 3. วันสิ้นสุดยืนราคา */}
-                      <td className="py-2 px-3 text-center align-middle whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
+                      <td className="py-1 px-3 text-center align-middle whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
                         <div className="text-slate-700 dark:text-slate-300 text-sm font-semibold tabular-nums">
                           {q.valid_until || q.expiry_date || '-'}
                         </div>
                         {expInfo && (
-                          <div className="flex items-center justify-center gap-1.5 mt-0.5 text-xs">
+                          <div className="flex items-center justify-center gap-1 text-xs">
                             <span className={`h-1.5 w-1.5 rounded-full ${expInfo.dot}`}></span>
                             <span className={expInfo.cls}>{expInfo.text}</span>
                           </div>
@@ -645,7 +650,7 @@ export default function QuotationList() {
                       </td>
 
                       {/* 4. ยอดรวมสุทธิ (ใช้ font-sans + tabular-nums เพื่อไม่ให้ ฿ เพี้ยนเป็น $ และแสดง VAT จริง) */}
-                      <td className="py-2 px-3.5 align-middle text-right whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
+                      <td className="py-1 px-3.5 align-middle text-right whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
                         <div className="font-bold text-slate-900 dark:text-slate-100 text-sm tabular-nums">
                           ฿{baht(amountMeta.amount)}
                         </div>
@@ -655,7 +660,7 @@ export default function QuotationList() {
                       </td>
 
                       {/* 5. สถานะเอกสาร */}
-                      <td className="py-2 px-3 align-middle text-center whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
+                      <td className="py-1 px-3 align-middle text-center whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
                         <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold border ${status.cls}`}>
                           {status.label}
                         </span>
@@ -667,7 +672,7 @@ export default function QuotationList() {
                       </td>
 
                       {/* 6. การจัดการ */}
-                      <td className="py-2 px-3.5 align-middle text-center whitespace-nowrap">
+                      <td className="py-1 px-3.5 align-middle text-center whitespace-nowrap">
                         <div className="flex items-center justify-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                           <button
                             type="button"

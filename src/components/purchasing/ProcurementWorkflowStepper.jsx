@@ -57,3 +57,43 @@ export function CompactProcurementSteps({ flow }) {
     </div>
   )
 }
+
+const STAGE_TONE = {
+  cancelled: 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300',
+  done: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300',
+  po: 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
+  receive: 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300',
+}
+const SEGMENT = {
+  done: 'bg-emerald-500',
+  active: 'bg-amber-400',
+  pending: 'bg-slate-200 dark:bg-slate-700',
+}
+
+/**
+ * ช่องสถานะในตาราง PR/PO: ป้ายบอกขั้นตอนปัจจุบัน (สีตามขั้น) + แถบ 4 ช่องบอกความคืบหน้า
+ * ใช้แทนป้ายสถานะทั่วไป + ข้อความขั้นตอนซ้ำกัน
+ */
+export function FlowStatusCell({ flow }) {
+  if (!flow) return null
+  const tone = flow.isCancelled ? 'cancelled' : flow.isComplete ? 'done' : flow.currentStep >= 3 ? 'receive' : 'po'
+  const label = String(flow.currentStepLabel || '').replace(/^ขั้นที่\s*\d+\/\d+\s*·\s*/, '')
+  return (
+    <div className="inline-flex flex-col items-center gap-1" title={flow.currentStepLabel}>
+      <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold ${STAGE_TONE[tone]}`}>
+        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
+        {label}
+      </span>
+      {!flow.isCancelled && (
+        <span className="flex items-center gap-1.5" aria-label={`ขั้นที่ ${flow.currentStep} จาก 4`}>
+          <span className="flex gap-0.5" aria-hidden="true">
+            {['s1', 's2', 's3', 's4'].map((k) => (
+              <span key={k} className={`h-1.5 w-4 rounded-full ${SEGMENT[flow.stepStates?.[k]] || SEGMENT.pending}`} />
+            ))}
+          </span>
+          <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">{flow.currentStep}/4</span>
+        </span>
+      )}
+    </div>
+  )
+}

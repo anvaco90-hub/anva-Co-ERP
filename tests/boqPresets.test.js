@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { belongsToOtherCategory, buildPresets, collectPresetRows, findPresetCategory, findPresetItem } from '../src/lib/boqPresets.js'
+import { customerHeadingLabel } from '../src/lib/boqPresets.js'
+import { belongsToOtherCategory, buildPresets, categoryName, collectPresetRows, findPresetCategory, findPresetItem } from '../src/lib/boqPresets.js'
 
 const item = (o) => ({ item_name: '', unit: '', material_unit_cost: '', ...o })
 
@@ -9,6 +10,16 @@ test('starts with the 13 headings of the sheet and their items', () => {
   assert.equal(presets.length, 13)
   assert.ok(presets.every((c) => c.items.length > 0))
   assert.equal(findPresetItem(presets[0], 'longi 650').unit_cost, 3550)
+})
+
+test('headings carry no number; numbered rows saved earlier map to the same heading', () => {
+  const presets = buildPresets([{ category: '1. PV MODULE', item_name: 'แผงใหม่', unit: 'แผง' }])
+  assert.equal(presets.length, 13)
+  assert.equal(presets[0].name, 'PV MODULE')
+  assert.ok(presets.every((c) => !/^\d/.test(c.name)))
+  assert.ok(findPresetItem(presets[0], 'แผงใหม่'))
+  assert.equal(categoryName('12. Cost'), 'Cost')
+  assert.equal(categoryName('1.5 kW Pump'), '1.5 kW Pump')
 })
 
 test('remembers a typed heading and item, then shows it for that heading only', () => {
@@ -52,4 +63,11 @@ test('changing the heading: items of other headings are foreign, shared and self
   assert.equal(foreign('8. Electrical Unit', 'IMC Coupling 1"'), false)
   assert.equal(foreign('1. PV MODULE', 'ของพิมพ์เอง'), false)
   assert.equal(foreign('หัวข้อใหม่', 'MC4'), true)
+})
+
+test('customer heading labels follow the company sample, unknown headings keep their name', () => {
+  assert.strictEqual(customerHeadingLabel('1. PV MODULE'), 'แผงโซล่าเซลล์')
+  assert.strictEqual(customerHeadingLabel('BATTERY'), 'ระบบแบตเตอรี่สำรอง (Battery)')
+  assert.strictEqual(customerHeadingLabel('GATE WAY'), 'GATE WAY')
+  assert.strictEqual(customerHeadingLabel('งานเพิ่ม'), 'งานเพิ่ม')
 })

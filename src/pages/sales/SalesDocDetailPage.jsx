@@ -17,12 +17,14 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
+import { fetchUnifiedCustomers } from '../../lib/contactsSync'
+import DocAlertPills, { docAlerts, docCustomer } from '../../components/common/DocAlertPills'
 import Modal from '../../components/common/Modal'
 
 const taxTypeLabel = (tt) =>
   tt === 'vat_included' ? 'มี VAT รวม 7% แล้ว' : tt === 'vat_exempt' ? 'ไม่มี VAT' : 'มี VAT แยก +7%'
 const saleTypeLabel = (st) => (st === 'product' ? 'ขายสินค้า' : st === 'project' ? 'งานโครงการ' : '-')
-const card = 'rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-2xs'
+const card = 'rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 sm:p-4 shadow-2xs'
 const btn = 'inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition cursor-pointer'
 
 function ChainChip({ to, label, active }) {
@@ -49,6 +51,11 @@ export default function SalesDocDetailPage({ docType }) {
   const navigate = useNavigate()
   const meta = DOC_META[docType]
   const [doc, setDoc] = useState(null)
+  // ทะเบียนลูกค้า (รวมรายที่ระงับ) ไว้เตือนสีแดง
+  const [customers, setCustomers] = useState([])
+  useEffect(() => {
+    fetchUnifiedCustomers({ includeInactive: true }).then(setCustomers).catch(() => setCustomers([]))
+  }, [])
   const [chain, setChain] = useState(null)
   const [items, setItems] = useState([])
   const [qtDetails, setQtDetails] = useState({ quotationItems: [], quotationInstallments: [], project: null, partyRecord: null })
@@ -171,7 +178,8 @@ export default function SalesDocDetailPage({ docType }) {
       : 0
 
   return (
-    <div className="space-y-4 pb-12">
+    <div className="space-y-3 pb-12">
+      <DocAlertPills alerts={docAlerts({ status: st, cancelReason: doc.cancel_reason, customer: docCustomer(customers, doc) })} />
       {/* header */}
       <div className={`${card} flex flex-wrap items-start justify-between gap-3`}>
         <div className="flex items-start gap-3">
@@ -354,7 +362,7 @@ export default function SalesDocDetailPage({ docType }) {
       </div>
 
       {/* items */}
-      <section className={`${card} space-y-4`}>
+      <section className={`${card} space-y-3`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Package className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0" />
@@ -543,7 +551,7 @@ export default function SalesDocDetailPage({ docType }) {
         </section>
 
         {/* totals */}
-        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-5 text-sm space-y-2.5 self-start shadow-2xs">
+        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-4 text-sm space-y-2.5 self-start shadow-2xs">
           <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-2 font-bold text-slate-700 dark:text-slate-200">
             <span>สรุปยอดเงิน (Summary)</span>
           </div>
@@ -634,7 +642,7 @@ export default function SalesDocDetailPage({ docType }) {
                 </button>
               </div>
             </div>
-            <div className="flex-1 overflow-auto p-4 flex items-center justify-center bg-slate-100 dark:bg-slate-950">
+            <div className="flex-1 overflow-auto p-3 flex items-center justify-center bg-slate-100 dark:bg-slate-950">
               <R2Image fileKey={previewFileKey} alt="ภาพเอกสารขนาดเต็ม" className="max-h-[78vh] w-auto rounded-lg object-contain shadow" />
             </div>
         </Modal>
