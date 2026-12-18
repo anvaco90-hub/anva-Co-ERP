@@ -129,6 +129,8 @@ export default function QuotationPrintModal({
   )
   const profit = round2(summary.amountBeforeVat - totalCost)
   const scopePrice = summary.discountAmount > 0 ? summary.subtotal : summary.amountBeforeVat
+  // ใบส่งลูกค้าที่ไม่มีหัวข้อ BOQ (เช่นขายสินค้า) ก็จัดแบบตัวอย่าง: แต่ละรายการเป็นข้อ พร้อมรายละเอียดและจำนวน
+  const itemGroups = printableItems.map((it) => ({ category: it.item_name, rows: [{ ...it, item_name: '' }] }))
 
   const setAllCategories = (value) =>
     setOpenCategories(Object.fromEntries(scopeGroups.filter((g) => g.category).map((g) => [g.category, value])))
@@ -290,47 +292,6 @@ export default function QuotationPrintModal({
     </table>
   )
 
-  // ใบส่งลูกค้าแบบตารางรายการ: หน้าตาตามตัวอย่าง FlowAccount (เส้นบาง จำนวนรวมหน่วย ไม่มีตัวหนา)
-  const customerTable = (
-    <table className="w-full border-collapse">
-      <thead>
-        <tr className="border-y border-neutral-300">
-          <th className="w-12 px-2 py-1.5 text-center font-normal">#</th>
-          <th className="px-2 py-1.5 text-center font-normal">รายละเอียด</th>
-          {showQuantity && <th className="w-24 px-2 py-1.5 text-center font-normal">จำนวน</th>}
-          {showUnitPrice && <th className="w-28 px-2 py-1.5 text-right font-normal">ราคาต่อหน่วย</th>}
-          {showDiscountCol && <th className="w-16 px-2 py-1.5 text-right font-normal">ส่วนลด</th>}
-          {showLineTotal && <th className="w-28 px-2 py-1.5 text-right font-normal">ยอดรวม</th>}
-        </tr>
-      </thead>
-      <tbody>
-        {printableItems.length > 0 ? printableItems.map((it, idx) => (
-          <tr key={it.id || idx} className="border-b border-neutral-300">
-            <td className="px-2 py-1.5 text-center !align-top">{idx + 1}</td>
-            <td className="px-2 py-1.5 !align-top">
-              <div>{it.item_name}</div>
-              {it.description && <div className="whitespace-pre-line">{it.description}</div>}
-            </td>
-            {showQuantity && (
-              <td className="whitespace-nowrap px-2 py-1.5 text-center tabular-nums !align-top">
-                {Number(it.quantity || 0).toLocaleString('th-TH')}{showUnit && it.unit ? ` ${it.unit}` : ''}
-              </td>
-            )}
-            {showUnitPrice && <td className="px-2 py-1.5 text-right tabular-nums !align-top">{baht(it.unit_price || 0)}</td>}
-            {showDiscountCol && (
-              <td className="px-2 py-1.5 text-right tabular-nums !align-top">{Number(it.discount_percent || 0) > 0 ? `${it.discount_percent}%` : '-'}</td>
-            )}
-            {showLineTotal && <td className="px-2 py-1.5 text-right tabular-nums !align-top">{baht(it.total_amount || 0)}</td>}
-          </tr>
-        )) : (
-          <tr className="border-b border-neutral-300">
-            <td colSpan={activeColSpan} className="px-2 py-4 text-center">งานบริการและติดตั้งตามรายละเอียดโครงการ</td>
-          </tr>
-        )}
-      </tbody>
-    </table>
-  )
-
   return (
     <Modal onClose={onClose} size="lg" className="flex max-h-[96vh] flex-col bg-slate-100 overflow-hidden">
       {/* กล่องโมดัลหลัก */}
@@ -406,7 +367,7 @@ export default function QuotationPrintModal({
           </div>
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-center">
             {/* ส่วนที่ 1: เลือกคอลัมน์ที่ต้องการแสดงในตาราง (แบบงานเหมาไม่มีคอลัมน์ให้เลือก) */}
-            {!scopeLayout && !headingsOnly && (
+            {internal && !headingsOnly && (
             <div className="md:col-span-6 space-y-1.5">
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
@@ -654,11 +615,9 @@ export default function QuotationPrintModal({
                 quotation={quotation}
                 company={company}
                 summary={summary}
-                scopeGroups={scopeLayout ? scopeGroups : null}
+                scopeGroups={scopeLayout ? scopeGroups : itemGroups}
                 scopePrice={scopePrice}
-              >
-                {customerTable}
-              </CustomerQuotationPaper>
+              />
             ) : (
             <>
             {/* หัวบริษัทและชื่อเอกสาร */}
