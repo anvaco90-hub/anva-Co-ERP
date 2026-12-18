@@ -499,6 +499,12 @@ html.dark #printable-envelope * {
   border-color: #CBD5E1 !important;
 }
 
+/* สีส้มหัวข้อบนใบเสนอราคาแบบส่งลูกค้า ต้องชนะกฎตัวอักษรดำด้านบน */
+#printable-report .qt-accent,
+html.dark #printable-report .qt-accent {
+  color: #F49735 !important;
+}
+
 @media print {
   *, *::before, *::after {
     -webkit-print-color-adjust: exact !important;

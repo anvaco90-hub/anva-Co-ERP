@@ -2,6 +2,8 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   buildCustomerPrintGroups,
+  customerNotesText,
+  printDate,
   buildCustomerQuotationSummary,
   buildCustomerScopeGroups,
   buildInternalPrintGroups,
@@ -332,4 +334,15 @@ describe('customer scope and internal print', () => {
     assert.deepEqual(groups.map((g) => [g.rows.length, g.total, g.cost]), [[2, 4810, 3845], [1, 50, 40], [1, 50, 45]])
     assert.equal(groups[0].rows[0].base_cost, 80)
   })
+})
+
+it('customer paper: ISO date prints DD/MM/YYYY and a missing date prints a dash', () => {
+  assert.equal(printDate('2026-12-09'), '09/12/2026')
+  assert.equal(printDate(null), '-')
+})
+
+it('customer paper: validity line is added only when the notes do not state it', () => {
+  assert.equal(customerNotesText({ validity_days: 7 }), 'กำหนดยืนราคา 7 วัน นับตั้งแต่วันเสนอราคา')
+  assert.equal(customerNotesText({ validity_days: 7, customer_notes: 'งวดที่ 1' }), 'งวดที่ 1\nกำหนดยืนราคา 7 วัน นับตั้งแต่วันเสนอราคา')
+  assert.equal(customerNotesText({ customer_notes: 'กำหนดยืนราคา 15 วัน' }), 'กำหนดยืนราคา 15 วัน')
 })

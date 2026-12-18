@@ -28,6 +28,7 @@ import { getCustomerApprovalDisplay } from '../../lib/salesFlowUtils'
 import { printElement } from '../../lib/printElement'
 import R2Image from '../R2Image'
 import Modal from '../common/Modal'
+import CustomerQuotationPaper from './CustomerQuotationPaper'
 
 const VAT_OPTIONS = [
   { value: 'vat_excluded', label: 'แยก VAT +7%', desc: 'ราคาก่อนภาษี + VAT 7%' },
@@ -267,6 +268,26 @@ export default function QuotationPrintModal({
         )}
       </tr>
     </thead>
+  )
+
+  const flatTable = (
+    <table className="w-full border-collapse text-xs">
+      {tableHead}
+      <tbody>
+        {flatRows.length > 0 ? (
+          flatRows.map((it, idx) => renderRow(it, idx + 1))
+        ) : (
+          <tr className="border-b border-neutral-200">
+            <td
+              colSpan={activeColSpan}
+              className="py-4 px-3 text-center text-neutral-500"
+            >
+              งานบริการและติดตั้งตามรายละเอียดโครงการ
+            </td>
+          </tr>
+        )}
+      </tbody>
+    </table>
   )
 
   return (
@@ -587,6 +608,18 @@ export default function QuotationPrintModal({
             id="printable-report"
             className="mx-auto max-w-[210mm] bg-white p-8 sm:p-10 shadow-md border border-slate-300 rounded-sm text-black font-sans leading-relaxed text-xs"
           >
+            {!internal ? (
+              <CustomerQuotationPaper
+                quotation={quotation}
+                company={company}
+                summary={summary}
+                scopeGroups={scopeLayout ? scopeGroups : null}
+                scopePrice={scopePrice}
+              >
+                {flatTable}
+              </CustomerQuotationPaper>
+            ) : (
+            <>
             {/* หัวบริษัทและชื่อเอกสาร */}
             <div className="flex justify-between items-start border-b-2 border-black pb-4">
               <div>
@@ -597,7 +630,7 @@ export default function QuotationPrintModal({
               <div className="text-right">
                 <div className="rounded border-2 border-black bg-neutral-100 px-4 py-2 inline-block text-center">
                   <h2 className="text-base font-extrabold uppercase tracking-wider">ใบเสนอราคา</h2>
-                  <p className="text-[10px] font-bold">{internal ? 'ใช้ภายใน ห้ามส่งลูกค้า' : 'QUOTATION'}</p>
+                  <p className="text-[10px] font-bold">ใช้ภายใน ห้ามส่งลูกค้า</p>
                 </div>
                 <div className="mt-2 text-xs space-y-0.5">
                   <div>เลขที่: <b className="font-mono text-sm">{quotation.quotation_no}</b></div>
@@ -646,45 +679,7 @@ export default function QuotationPrintModal({
             </div>
 
             {/* ตารางรายการสินค้า / ขอบเขตงาน (ปรับแต่งคอลัมน์และราคาก่อน/หลังภาษีตามที่ผู้ใช้เลือก) */}
-            {scopeLayout ? (
-              <table className="w-full border-collapse text-xs">
-                <thead>
-                  <tr className="border-y-2 border-black bg-neutral-100 font-bold">
-                    <th className="py-2 px-2 text-center w-10">#</th>
-                    <th className="py-2 px-3 text-left">รายละเอียด</th>
-                    <th className="py-2 px-3 text-right w-20">จำนวน</th>
-                    <th className="py-2 px-3 text-right w-28">ราคาต่อหน่วย</th>
-                    <th className="py-2 px-3 text-right w-28">ยอดรวม</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr className="border-b border-black align-top">
-                    <td className="py-2 px-2 text-center font-mono !align-top">1</td>
-                    <td className="py-2 px-3 !align-top">
-                      <div className="font-bold">{quotation.projects?.project_name || 'งานตามใบเสนอราคา'}</div>
-                      <div>วัสดุอุปกรณ์หลัก ดังนี้</div>
-                      {scopeGroups.map((g) => (
-                        <div key={g.category ?? ''} className="mt-1 break-inside-avoid">
-                          <div className="font-semibold">{g.category || 'รายการอื่นๆ'}</div>
-                          {g.rows.length > 0 ? g.rows.map((it, k) => (
-                            <div key={it.id || k} className="pl-4">
-                              <div>{it.item_name}</div>
-                              {it.description && <div className="whitespace-pre-line text-neutral-600">{it.description}</div>}
-                              <div>จำนวน {Number(it.quantity || 0).toLocaleString('th-TH')} {it.unit}</div>
-                            </div>
-                          )) : (
-                            <div className="pl-4">จำนวน 1 งาน</div>
-                          )}
-                        </div>
-                      ))}
-                    </td>
-                    <td className="py-2 px-3 text-right whitespace-nowrap !align-top">1 งาน</td>
-                    <td className="py-2 px-3 text-right font-mono !align-top">{baht(scopePrice)}</td>
-                    <td className="py-2 px-3 text-right font-mono font-bold !align-top">{baht(scopePrice)}</td>
-                  </tr>
-                </tbody>
-              </table>
-            ) : headingsOnly ? (
+            {headingsOnly ? (
               <table className="w-full border-collapse text-xs">
                 <thead>
                   <tr className="border-y-2 border-black bg-neutral-100 font-bold">
@@ -731,25 +726,7 @@ export default function QuotationPrintModal({
                   </div>
                 ))}
               </div>
-            ) : (
-            <table className="w-full border-collapse text-xs">
-              {tableHead}
-              <tbody>
-                {flatRows.length > 0 ? (
-                  flatRows.map((it, idx) => renderRow(it, idx + 1))
-                ) : (
-                  <tr className="border-b border-neutral-200">
-                    <td
-                      colSpan={activeColSpan}
-                      className="py-4 px-3 text-center text-neutral-500"
-                    >
-                      งานบริการและติดตั้งตามรายละเอียดโครงการ
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-            )}
+            ) : flatTable}
 
             {/* ส่วนสรุปยอดรวมและเงื่อนไข (แสดงยอดรวมทั้งสิ้น พร้อมระบุชัดเจนว่ามี VAT หรือไม่มี) */}
             <div className="mt-4 grid grid-cols-1 sm:grid-cols-12 gap-4 border-t-2 border-black pt-4">
@@ -871,6 +848,8 @@ export default function QuotationPrintModal({
                 </div>
               </div>
             </div>
+            </>
+            )}
           </div>
         </div>
     </Modal>

@@ -1,0 +1,178 @@
+import { baht } from '../../lib/projects'
+import { thaiBahtText } from '../../lib/accounting'
+import { customerNotesText, printDate } from '../../lib/quotationPrintUtils'
+import { getCustomerApprovalDisplay } from '../../lib/salesFlowUtils'
+import R2Image from '../R2Image'
+
+function Meta({ label, children }) {
+  return (
+    <div className="flex gap-2">
+      <span className="qt-accent w-28 shrink-0">{label}</span>
+      <span className="min-w-0">{children}</span>
+    </div>
+  )
+}
+
+function Total({ label, children }) {
+  return (
+    <div className="flex justify-end gap-4">
+      <span className="qt-accent">{label}</span>
+      <span className="w-36 text-right tabular-nums">{children}</span>
+    </div>
+  )
+}
+
+function SignLine({ label, children }) {
+  return (
+    <div className="flex flex-1 flex-col text-center">
+      <div className="flex h-12 items-end justify-center pb-1">{children}</div>
+      <div className="border-t border-neutral-300 pt-1">{label}</div>
+    </div>
+  )
+}
+
+/**
+ * เนื้อหาใบเสนอราคาแบบส่งลูกค้า (หน้าตาตาม FlowAccount) ไม่มีต้นทุน/กำไร
+ * มี `scopeGroups` = งานเหมาบรรทัดเดียว ไม่มี = ใช้ตารางรายการจาก `children`
+ */
+export default function CustomerQuotationPaper({ quotation, company, summary, scopeGroups, scopePrice, children }) {
+  const currency = !quotation.currency || quotation.currency === 'THB' ? 'บาท' : quotation.currency
+  const approval = getCustomerApprovalDisplay(quotation)
+  const issueDate = printDate(quotation.issue_date)
+  const projectName = quotation.projects?.project_name
+
+  return (
+    // หัวเอกสารอยู่ใน thead เพื่อให้ซ้ำทุกหน้าตอนพิมพ์
+    <table className="w-full border-collapse text-[11px] leading-normal">
+      <thead className="break-inside-avoid">
+        <tr>
+          <td className="p-0 pb-4 text-left font-normal">
+            <div className="relative flex items-start justify-between gap-6">
+              <svg className="absolute right-0 top-0 h-20 w-16" viewBox="0 0 90 100" preserveAspectRatio="none" aria-hidden="true">
+                <polygon points="0,0 90,0 90,100" fill="#F49735" />
+              </svg>
+              <div className="w-1/2">
+                <img src="/company-logo.png" alt={company.name} className="mb-2 h-16 w-16 object-contain" />
+                <div>{company.name}{company.branchCode && company.branchCode !== '00000' ? ` (${company.branchCode})` : ''}</div>
+                <div>{[company.address, company.postcode].filter(Boolean).join(' ')}</div>
+                {company.taxId && <div>เลขประจำตัวผู้เสียภาษี {company.taxId}</div>}
+                {company.phone && <div>โทร. {company.phone}</div>}
+                <div className="qt-accent mt-2">ลูกค้า</div>
+                <div>{quotation.customer_name}</div>
+                {quotation.customer_address && <div>{quotation.customer_address} {quotation.customer_postal_code}</div>}
+                {quotation.customer_tax_id && (
+                  <div>เลขประจำตัวผู้เสียภาษี {quotation.customer_tax_id} ({quotation.customer_branch || 'สำนักงานใหญ่'})</div>
+                )}
+              </div>
+              <div className="mr-16 w-5/12">
+                <h2 className="qt-accent pb-2 pt-4 text-center text-xl">ใบเสนอราคา</h2>
+                <div className="border-y border-neutral-300 py-2">
+                  <Meta label="เลขที่">{quotation.quotation_no}</Meta>
+                  <Meta label="วันที่">{issueDate}</Meta>
+                  {quotation.sales_person && <Meta label="ผู้ขาย">{quotation.sales_person}</Meta>}
+                  {quotation.ref_no && <Meta label="เลขที่อ้างอิง">{quotation.ref_no}</Meta>}
+                  {approval.isApproved && !approval.isDirectQt && <Meta label="PO ลูกค้า">{approval.refNo}</Meta>}
+                </div>
+                {projectName && <div className="pt-2"><Meta label="ชื่องาน">{projectName}</Meta></div>}
+              </div>
+            </div>
+          </td>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td className="p-0 !align-top">
+            {scopeGroups ? (
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="border-y border-neutral-300">
+                    <th className="w-12 px-2 py-1.5 text-center font-normal">#</th>
+                    <th className="px-2 py-1.5 text-center font-normal">รายละเอียด</th>
+                    <th className="w-20 px-2 py-1.5 text-center font-normal">จำนวน</th>
+                    <th className="w-28 px-2 py-1.5 text-right font-normal">ราคาต่อหน่วย</th>
+                    <th className="w-28 px-2 py-1.5 text-right font-normal">ยอดรวม</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr className="border-b border-neutral-300">
+                    <td className="px-2 py-1.5 text-center !align-top">1</td>
+                    <td className="px-2 py-1.5 !align-top">
+                      <div>{projectName || 'งานตามใบเสนอราคา'}</div>
+                      <div>วัสดุอุปกรณ์หลัก ดังนี้</div>
+                      {scopeGroups.map((g, i) => (
+                        <div key={g.category ?? ''} className="break-inside-avoid">
+                          <div>{i + 1}. {g.category || 'รายการอื่นๆ'}</div>
+                          {g.rows.length > 0 ? g.rows.map((it, k) => (
+                            <div key={it.id || k}>
+                              <div>{it.item_name}</div>
+                              {it.description && <div className="whitespace-pre-line">{it.description}</div>}
+                              <div>จำนวน {Number(it.quantity || 0).toLocaleString('th-TH')} {it.unit}</div>
+                            </div>
+                          )) : (
+                            <div>จำนวน 1 งาน</div>
+                          )}
+                        </div>
+                      ))}
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-1.5 text-center !align-top">1 งาน</td>
+                    <td className="px-2 py-1.5 text-right tabular-nums !align-top">{baht(scopePrice)}</td>
+                    <td className="px-2 py-1.5 text-right tabular-nums !align-top">{baht(scopePrice)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            ) : children}
+
+            <div className="mt-3 flex items-end justify-between gap-4 break-inside-avoid">
+              <div>{currency === 'บาท' ? `(${thaiBahtText(summary.grandTotal)})` : ''}</div>
+              <div className="shrink-0 space-y-1">
+                {summary.discountAmount > 0 && (
+                  <>
+                    <Total label="ราคาก่อนส่วนลด">{baht(summary.subtotal)} {currency}</Total>
+                    <Total label="ส่วนลด">-{baht(summary.discountAmount)} {currency}</Total>
+                  </>
+                )}
+                <Total label="รวมเป็นเงิน">{baht(summary.amountBeforeVat)} {currency}</Total>
+                <Total label={summary.hasVat ? `ภาษีมูลค่าเพิ่ม ${summary.vatRate}%` : 'ภาษีมูลค่าเพิ่ม'}>
+                  {summary.hasVat ? `${baht(summary.vatAmount)} ${currency}` : 'ไม่มี VAT'}
+                </Total>
+                {summary.whtAmount > 0 && (
+                  <Total label={`หัก ณ ที่จ่าย ${summary.whtRate}%`}>-{baht(summary.whtAmount)} {currency}</Total>
+                )}
+                <Total label="จำนวนเงินรวมทั้งสิ้น">{baht(summary.grandTotal)} {currency}</Total>
+              </div>
+            </div>
+
+            <div className="mt-4">
+              <div className="qt-accent">หมายเหตุ</div>
+              <div className="whitespace-pre-line">{customerNotesText(quotation)}</div>
+            </div>
+
+            <div className="mt-12 flex items-end gap-4 break-inside-avoid">
+              <div className="flex-1">
+                <div>ในนาม {quotation.customer_name}</div>
+                <div className="flex gap-3">
+                  <SignLine label="ผู้สั่งซื้อสินค้า" />
+                  <SignLine label="วันที่" />
+                </div>
+              </div>
+              <div className="flex w-28 justify-center">
+                {company.stampKey && <R2Image fileKey={company.stampKey} alt="ตราประทับ" loading="eager" className="max-h-28 object-contain" />}
+              </div>
+              <div className="flex-1">
+                <div className="text-right">ในนาม {company.name}</div>
+                <div className="flex gap-3">
+                  <SignLine label="ผู้อนุมัติ">
+                    {quotation.signature_url && (
+                      <R2Image fileKey={quotation.signature_url} alt="ลายเซ็น" loading="eager" className="max-h-10 object-contain" />
+                    )}
+                  </SignLine>
+                  <SignLine label="วันที่">{issueDate}</SignLine>
+                </div>
+              </div>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  )
+}

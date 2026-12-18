@@ -267,3 +267,17 @@ export function buildQuotationTaxUpdatePayload(quotation = {}, nextTaxType = 'va
     updated_at: new Date().toISOString(),
   }
 }
+
+/** 'YYYY-MM-DD...' เป็น 'DD/MM/YYYY' (ค.ศ.) ไม่ผ่าน Date จึงไม่เพี้ยนตามเขตเวลา */
+export function printDate(value) {
+  const [, y, m, d] = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})/) || []
+  return y ? `${d}/${m}/${y}` : '-'
+}
+
+/** หมายเหตุบนใบส่งลูกค้า เติมบรรทัดยืนราคาให้เมื่อผู้ใช้ไม่ได้เขียนเอง */
+export function customerNotesText(quotation = {}) {
+  const notes = String(quotation?.customer_notes || '').trim()
+  if (notes.includes('ยืนราคา')) return notes
+  const validity = `กำหนดยืนราคา ${quotation?.validity_days || 30} วัน นับตั้งแต่วันเสนอราคา`
+  return notes ? `${notes}\n${validity}` : validity
+}
