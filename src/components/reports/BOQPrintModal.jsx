@@ -3,15 +3,15 @@ import { companyTaxLine, companyAddressLine } from '../../lib/companyProfile'
 import { Fragment, useState } from 'react'
 
 import { baht } from '../../lib/projects'
-import { buildBoqPrintGroups } from '../../lib/boqLabor'
+import { buildBoqPrintGroups, boqLaborSummary } from '../../lib/boqLabor'
 import { printElement } from '../../lib/printElement'
 import Modal from '../common/Modal'
 import PrintModalHeader, { PRINT_OPTIONS_BAR, PrintModeSwitch, PrintOptionRow, PrintToggleChip } from './PrintModalHeader'
 
 // แบบเอกสารสำเร็จรูป: เลือกครั้งเดียวแล้วตั้งราคา/ค่าแรง/ต้นทุนให้
 const DOC_MODES = [
-  { label: 'ใช้ภายใน', hint: 'มีราคาทุนและกำไร', set: { prices: true, labor: false, costs: true } },
-  { label: 'ส่งลูกค้า', hint: 'ไม่มีราคาทุนและกำไร', set: { prices: false, labor: false, costs: false } },
+  { label: 'ใช้ภายใน', hint: 'มีราคาทุน กำไร และรายการค่าแรงครบ', set: { prices: true, labor: true, costs: true } },
+  { label: 'ส่งลูกค้า', hint: 'ไม่มีราคาทุน กำไร และอัตราค่าแรง (รวมเป็นบรรทัดเดียว)', set: { prices: false, labor: false, costs: false } },
 ]
 const ROW_MODES = [
   { label: 'หมวดละ 2 รายการ', set: { allItems: false } },
@@ -49,6 +49,8 @@ export default function BOQPrintModal({ boq, items, onClose }) {
 
   // จัดกลุ่มตามหมวดหมู่ ตามตัวเลือกที่เลือกไว้
   const groups = buildBoqPrintGroups(items ?? [], { withLabor: show.labor, allItems: show.allItems })
+  // labor detail hidden: keep the cost visible as one line so the rows still account for the grand total
+  const laborLine = show.labor ? { count: 0, total: 0 } : boqLaborSummary(items ?? [])
   let rowNo = 0
   const columnCount = 2 + (show.quantity ? 2 : 0) + (show.prices ? 2 : 0)
   const dateStr = new Date(boq.created_at).toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' })
@@ -167,6 +169,31 @@ export default function BOQPrintModal({ boq, items, onClose }) {
                     ))}
                   </Fragment>
                 ))}
+                {laborLine.count > 0 && show.categories && (
+                  <tr className="bg-neutral-50 font-bold border-b border-neutral-300 break-after-avoid">
+                    <td colSpan={columnCount} className="py-2 px-2 text-neutral-900">งานติดตั้ง</td>
+                  </tr>
+                )}
+                {laborLine.count > 0 && (
+                  <tr className="border-b border-neutral-200 break-inside-avoid">
+                    <td className="py-2 px-2 text-center text-neutral-500 font-mono">{show.categories ? 1 : ++rowNo}</td>
+                    <td className="py-2 px-3">
+                      <div className="font-semibold text-neutral-900">ค่าแรงติดตั้งและบริการ</div>
+                    </td>
+                    {show.quantity && (
+                      <>
+                        <td className="py-2 px-3 text-right font-mono font-semibold">1</td>
+                        <td className="py-2 px-3 text-center text-neutral-600">งาน</td>
+                      </>
+                    )}
+                    {show.prices && (
+                      <>
+                        <td className="py-2 px-3 text-right font-mono">{baht(laborLine.total)}</td>
+                        <td className="py-2 px-3 text-right font-mono font-bold">{baht(laborLine.total)}</td>
+                      </>
+                    )}
+                  </tr>
+                )}
               </tbody>
             </table>
 

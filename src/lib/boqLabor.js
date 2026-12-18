@@ -89,3 +89,13 @@ export function buildBoqPrintGroups(items = [], { withLabor = false, allItems = 
   const limit = allItems ? Infinity : PRINT_ITEMS_PER_CATEGORY
   return [...groups].map(([category, rows]) => ({ category, shown: rows.slice(0, limit) }))
 }
+
+/** ยอดรวมแถวค่าแรงล้วน ใช้แสดงเป็นบรรทัดเดียวในใบส่งลูกค้าที่ซ่อนรายละเอียดค่าแรง */
+export function boqLaborSummary(items = []) {
+  const rows = items.filter(isLaborOnlyItem)
+  const total = rows.reduce(
+    (sum, it) => sum + Number(it.quantity || 0) * Number((Number(it.labor_unit_cost) || it.material_unit_cost) || 0),
+    0
+  )
+  return { count: rows.length, total }
+}

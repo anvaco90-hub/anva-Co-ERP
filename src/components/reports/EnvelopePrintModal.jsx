@@ -28,10 +28,10 @@ export default function EnvelopePrintModal({ po, quotation, contact, onClose, do
   const [envelopeSize, setEnvelopeSize] = useState('c5') // 'c5' | 'dl' | 'label'
   
   const defaultRecipientName = isContact
-    ? (contact.business_name || contact.company_name || 'ชื่อบริษัทคู่ค้า / ลูกค้า')
+    ? (contact.business_name || contact.company_name || '')
     : isQuotation
-    ? (quotation.customer_name || 'ชื่อลูกค้า / บริษัทลูกค้า')
-    : (po?.custom_vendor_name || po?.vendors?.vendor_name || 'ชื่อผู้ขาย / บริษัทคู่ค้า')
+    ? (quotation.customer_name || '')
+    : (po?.custom_vendor_name || po?.vendors?.vendor_name || '')
 
   const defaultContactPerson = isContact
     ? (contact.contact_person_name || contact.contact_person || '')
@@ -40,16 +40,16 @@ export default function EnvelopePrintModal({ po, quotation, contact, onClose, do
     : (po?.vendors?.contact_person || '')
 
   const defaultRecipientAddress = isContact
-    ? (contact.shipping_address || contact.registered_address || contact.address || 'ตามที่อยู่จดทะเบียน')
+    ? (contact.shipping_address || contact.registered_address || contact.address || '')
     : isQuotation
-    ? (quotation.customer_address || 'ตามที่อยู่จดทะเบียนของลูกค้า')
-    : (po?.vendors?.address || 'ตามที่อยู่ที่ลงทะเบียนไว้กับบริษัท')
+    ? (quotation.customer_address || '')
+    : (po?.vendors?.address || '')
 
   const defaultRecipientPhone = isContact
-    ? (contact.contact_person_mobile || contact.office_phone || contact.phone || '-')
+    ? (contact.contact_person_mobile || contact.office_phone || contact.phone || '')
     : isQuotation
-    ? (quotation.customer_phone || '-')
-    : (po?.vendors?.phone || '-')
+    ? (quotation.customer_phone || '')
+    : (po?.vendors?.phone || '')
 
   const [recipientName, setRecipientName] = useState(defaultRecipientName)
   const [contactPerson, setContactPerson] = useState(defaultContactPerson)
@@ -97,6 +97,7 @@ export default function EnvelopePrintModal({ po, quotation, contact, onClose, do
               <input
                 type="text"
                 value={recipientName}
+                placeholder="ชื่อผู้รับ / บริษัท"
                 onChange={(e) => setRecipientName(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
               />
@@ -116,6 +117,7 @@ export default function EnvelopePrintModal({ po, quotation, contact, onClose, do
               <input
                 type="text"
                 value={recipientAddress}
+                placeholder="ที่อยู่ผู้รับ"
                 onChange={(e) => setRecipientAddress(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
               />
@@ -136,14 +138,6 @@ export default function EnvelopePrintModal({ po, quotation, contact, onClose, do
                 : 'w-[210mm] min-h-[148mm] p-8'
             }`}
           >
-            {/* ตราประทับไปรษณีย์ / กล่องชำระค่าฝากส่ง */}
-            <div className="absolute top-6 right-8 text-right">
-              <div className="inline-block border-2 border-black border-dashed px-3 py-2 text-center">
-                <div className="text-[10px] font-bold tracking-widest uppercase">ชำระค่าฝากส่งเป็นรายเดือน</div>
-                <div className="text-[9px] text-neutral-600">ใบอนุญาตที่ ปณ. 10900</div>
-              </div>
-            </div>
-
             {/* ส่วนผู้ส่ง (Sender) มุมซ้ายบน */}
             <div className="max-w-[100mm] border-b border-neutral-300 pb-3 text-xs leading-relaxed">
               <div className="font-bold text-neutral-500 uppercase text-[10px] tracking-wider mb-0.5">
@@ -160,7 +154,6 @@ export default function EnvelopePrintModal({ po, quotation, contact, onClose, do
             <div className={`mt-10 ml-auto max-w-[125mm] rounded-xl border-2 border-black bg-neutral-50/80 p-5 ${envelopeSize === 'dl' ? 'mt-4 p-4' : 'mt-8'}`}>
               <div className="font-extrabold text-neutral-800 uppercase text-[11px] tracking-wider border-b border-black pb-1 mb-2 flex items-center justify-between">
                 <span>กรุณาส่ง / DELIVER TO :</span>
-                <span className="font-mono text-[10px] font-bold text-neutral-600">คู่ค้า ANVA & CO.</span>
               </div>
 
               <div className="text-base font-extrabold text-black">
@@ -178,7 +171,7 @@ export default function EnvelopePrintModal({ po, quotation, contact, onClose, do
               </div>
 
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-300 pt-2 text-[11px] font-semibold text-neutral-700">
-                <span>โทรศัพท์: <b>{recipientPhone}</b></span>
+                {recipientPhone ? <span>โทรศัพท์: <b>{recipientPhone}</b></span> : <span />}
                 {recipientTaxId && <span>เลขประจำตัวผู้เสียภาษี: <b>{recipientTaxId}</b></span>}
               </div>
             </div>
