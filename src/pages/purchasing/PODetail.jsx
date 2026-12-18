@@ -455,7 +455,7 @@ export default function PODetail() {
                     </span>
                   )}
 
-                  {dueStatus && po.status !== 'cancelled' && po.status !== 'received' && (
+                  {dueStatus && dueStatus.code !== 'no_date' && po.status !== 'cancelled' && po.status !== 'received' && (
                     <span className={`text-xs px-2 py-0.5 rounded-full font-medium border whitespace-nowrap ${dueStatus.badgeCls}`}>
                       {dueStatus.label}
                     </span>
@@ -465,7 +465,7 @@ export default function PODetail() {
                     ฿{baht(grandTotalVal)}
                   </span>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate" title={thaiBahtText(grandTotalVal)}>
                   ใบสั่งซื้อ (PO) · {items.length} รายการ · {thaiBahtText(grandTotalVal)}
                 </p>
               </div>
@@ -513,28 +513,6 @@ export default function PODetail() {
                   <span>แก้ไข</span>
                 </Link>
               )}
-
-              {/* สลับมุมมอง: ระบบ (ผังขั้นตอน + รายละเอียด) / แบบฟอร์ม A4 */}
-              <div className="flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-0.5 text-xs">
-                {[
-                  ['portal', 'มุมมองระบบ'],
-                  ['paper', 'แบบฟอร์ม A4'],
-                ].map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={viewStyle === key}
-                    onClick={() => setViewStyle(key)}
-                    className={`rounded-md px-2.5 py-1 font-semibold transition cursor-pointer ${
-                      viewStyle === key
-                        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
 
               {/* เมนูเพิ่มเติม [ ⋮ ] */}
               <div className="relative">
@@ -701,6 +679,28 @@ export default function PODetail() {
                 <span>AP: {['ชำระครบแล้ว', 'จ่ายมัดจำแล้ว'].includes(po.payment_status) ? po.payment_status : 'ตั้งหนี้รอชำระ'} →</span>
               </Link>
             )}
+
+            {/* สลับมุมมอง: ระบบ (ผังขั้นตอน + รายละเอียด) / แบบฟอร์ม A4 */}
+            <div className="ml-auto shrink-0 flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-0.5 text-xs">
+              {[
+                ['portal', 'มุมมองระบบ'],
+                ['paper', 'แบบฟอร์ม A4'],
+              ].map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={viewStyle === key}
+                  onClick={() => setViewStyle(key)}
+                  className={`rounded-md px-2.5 py-1 font-semibold transition cursor-pointer ${
+                    viewStyle === key
+                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -745,19 +745,19 @@ export default function PODetail() {
                 receive: (
                   <>
                     {canReceive ? (
-                      <button type="button" onClick={scrollToReceive} className="text-sky-700 dark:text-sky-300 hover:underline font-bold flex items-center gap-1 cursor-pointer">
-                        <PackageCheck className="h-3 w-3" />
-                        <span>ตรวจรับสินค้า (ออก RI)</span>
+                      <button type="button" onClick={scrollToReceive} title="ตรวจรับสินค้า (ออก RI)" className="max-w-full text-sky-700 dark:text-sky-300 hover:underline font-bold flex items-center gap-1 cursor-pointer">
+                        <PackageCheck className="h-3 w-3 shrink-0" />
+                        <span className="truncate">ตรวจรับ (ออก RI)</span>
                       </button>
                     ) : grns.length > 0 ? (
-                      <button type="button" onClick={() => jumpToTab('receiving')} className="text-emerald-700 dark:text-emerald-400 hover:underline font-bold flex items-center gap-1 cursor-pointer">
-                        <History className="h-3 w-3" />
-                        <span>ประวัติใบรับของ ({grns.length})</span>
+                      <button type="button" onClick={() => jumpToTab('receiving')} title={`ประวัติใบรับของ (${grns.length})`} className="max-w-full text-emerald-700 dark:text-emerald-400 hover:underline font-bold flex items-center gap-1 cursor-pointer">
+                        <History className="h-3 w-3 shrink-0" />
+                        <span className="truncate">ประวัติรับของ ({grns.length})</span>
                       </button>
                     ) : null}
-                    <button type="button" onClick={() => jumpToTab('audit')} className="text-sky-700 dark:text-sky-400 hover:underline font-bold flex items-center gap-1 cursor-pointer">
-                      <ShieldCheck className="h-3 w-3" />
-                      <span>ประวัติ & Audit</span>
+                    <button type="button" onClick={() => jumpToTab('audit')} title="ประวัติ & Audit" className="max-w-full text-sky-700 dark:text-sky-400 hover:underline font-bold flex items-center gap-1 cursor-pointer">
+                      <ShieldCheck className="h-3 w-3 shrink-0" />
+                      <span className="truncate">ประวัติ & Audit</span>
                     </button>
                     <ApLink />
                   </>

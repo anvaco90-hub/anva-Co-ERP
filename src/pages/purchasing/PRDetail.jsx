@@ -181,7 +181,7 @@ export default function PRDetail() {
                     ฿{baht(totalEstimatedAmount)}
                   </span>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate" title={thaiBahtText(totalEstimatedAmount)}>
                   ใบขอซื้อ (PR) · {items.length} รายการ · {thaiBahtText(totalEstimatedAmount)}
                 </p>
               </div>
@@ -221,28 +221,6 @@ export default function PRDetail() {
                   <span>แก้ไข</span>
                 </Link>
               )}
-
-              {/* สลับมุมมอง: ระบบ (ผังขั้นตอน + รายการ) / รายงาน A4 */}
-              <div className="flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-0.5 text-xs">
-                {[
-                  ['portal', 'มุมมองระบบ'],
-                  ['paper', 'รายงาน A4'],
-                ].map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={viewStyle === key}
-                    onClick={() => setViewStyle(key)}
-                    className={`rounded-md px-2.5 py-1 font-semibold transition cursor-pointer ${
-                      viewStyle === key
-                        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
 
               {canEdit && (
                 <div className="relative" ref={moreMenuRef}>
@@ -346,6 +324,28 @@ export default function PRDetail() {
                 ))}
               </span>
             )}
+
+            {/* สลับมุมมอง: ระบบ (ผังขั้นตอน + รายการ) / รายงาน A4 */}
+            <div className="ml-auto shrink-0 flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-0.5 text-xs">
+              {[
+                ['portal', 'มุมมองระบบ'],
+                ['paper', 'รายงาน A4'],
+              ].map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={viewStyle === key}
+                  onClick={() => setViewStyle(key)}
+                  className={`rounded-md px-2.5 py-1 font-semibold transition cursor-pointer ${
+                    viewStyle === key
+                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
