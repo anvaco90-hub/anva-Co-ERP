@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useState, useMemo } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { can } from '../../lib/permissions'
@@ -10,7 +10,6 @@ import { filterAndSortPendingPos, PENDING_PO_SORT_OPTIONS } from '../../lib/pend
 import { buildReceivePayloadItems } from '../../lib/goodsReceiptUtils'
 import { executePoGoodsReceipt } from '../../lib/goodsReceiptAccounting'
 import {
-  ArrowLeft,
   ChevronDown,
   ChevronUp,
   PackageCheck,
@@ -32,11 +31,11 @@ import TableSortFilter from '../../components/TableSortFilter'
 import GoodsReceiptReportModal from '../../components/reports/GoodsReceiptReportModal'
 import Modal from '../../components/common/Modal'
 import { localToday, localYmd } from '../../lib/dates'
+import { dedupeReceiptLots } from '../../lib/receiptLotDedupe'
 
 const TYPE = { receipt: 'รับเข้าสโตร์', adjustment: 'ปรับปรุงสต็อก', migration: 'ยกมา' }
 
 export default function ReceiptsList() {
-  const navigate = useNavigate()
   const { profile } = useAuth()
   const canEdit = can(profile?.role, 'purchasing')
 
@@ -376,82 +375,7 @@ export default function ReceiptsList() {
   const deduplicatedRows = useMemo(() => {
     if (!rows || rows.length === 0) return []
 
-    const grnRows = []
-    const noGrnRows = []
-
-    for (const r of rows) {
-      const gri = Array.isArray(r.goods_receipt_items) ? r.goods_receipt_items[0] : r.goods_receipt_items
-      const grnNo = gri?.goods_receipts?.grn_no
-      if (grnNo) {
-        grnRows.push(r)
-      } else {
-        noGrnRows.push(r)
-      }
-    }
-
-    // ฟังก์ชันสร้าง Identity Key ที่แปลงตัวเลขให้แน่นอน ป้องกันปัญหา string "5.00" !== "5"
-    const getItemIdentifier = (r) => {
-      return (
-        r.inventory_items?.id ||
-        r.item_id ||
-        r.inventory_items?.item_code ||
-        r.inventory_items?.item_name ||
-        ''
-      )
-    }
-
-    const getMatchKey = (r) => {
-      const itId = getItemIdentifier(r)
-      const date = (r.received_date || '').slice(0, 10)
-      const qty = Math.round(Number(r.qty_received || 0))
-      const cost = Math.round(Number(r.unit_cost || 0) * 100) / 100
-      return `${date}_${itId}_${qty}_${cost}`
-    }
-
-    // 1. กรองแถวที่มี GRN ไม่ให้ซ้ำกันเอง
-    const seenGrnKeys = new Set()
-    const cleanGrnRows = grnRows.filter((r) => {
-      const gri = Array.isArray(r.goods_receipt_items) ? r.goods_receipt_items[0] : r.goods_receipt_items
-      const grnNo = gri?.goods_receipts?.grn_no || ''
-      const itId = getItemIdentifier(r)
-      const qty = Math.round(Number(r.qty_received || 0))
-      const key = `${grnNo}_${itId}_${qty}`
-      if (seenGrnKeys.has(key)) return false
-      seenGrnKeys.add(key)
-      return true
-    })
-
-    // 2. กรองแถวที่ไม่มี GRN (รับเข้าสโตร์ลอย)
-    const seenGhost = new Set()
-    const cleanNoGrnRows = noGrnRows.filter((r) => {
-      const key = getMatchKey(r)
-      const itId = getItemIdentifier(r)
-      const date = (r.received_date || '').slice(0, 10)
-      const qty = Math.round(Number(r.qty_received || 0))
-      const cost = Math.round(Number(r.unit_cost || 0) * 100) / 100
-
-      // หากมีแถวที่ผูกกับใบรับของ (GRN / RI) อยู่แล้วในวันเดียวกัน สินค้าและจำนวนเดียวกัน ให้ตัดแถวลอยทิ้ง 100%
-      const isDuplicateOfGrn = cleanGrnRows.some((gr) => {
-        const grItId = getItemIdentifier(gr)
-        const grDate = (gr.received_date || '').slice(0, 10)
-        const grQty = Math.round(Number(gr.qty_received || 0))
-        const grCost = Math.round(Number(gr.unit_cost || 0) * 100) / 100
-
-        // ตรงกันทั้งวัน พัสดุ และจำนวน (หรือราคา)
-        if (grDate === date && grItId === itId && grQty === qty) {
-          return true
-        }
-        return false
-      })
-      if (isDuplicateOfGrn) return false
-
-      // หากไม่มี GRN ทั้งคู่ แต่เป็นรายการซ้ำซ้อนในวันและราคาเดียวกัน ให้คงไว้เพียง 1 รายการ
-      if (seenGhost.has(key)) return false
-      seenGhost.add(key)
-      return true
-    })
-
-    return [...cleanGrnRows, ...cleanNoGrnRows].sort((a, b) => {
+    return dedupeReceiptLots(rows).sort((a, b) => {
       if (sortBy === 'name_asc') return (a.inventory_items?.item_name || '').localeCompare(b.inventory_items?.item_name || '', 'th')
       if (sortBy === 'name_desc') return (b.inventory_items?.item_name || '').localeCompare(a.inventory_items?.item_name || '', 'th')
       if (sortBy === 'code_asc') return (a.inventory_items?.item_code || '').localeCompare(b.inventory_items?.item_code || '', undefined, { numeric: true })
@@ -545,17 +469,8 @@ export default function ReceiptsList() {
       {/* ส่วนหัว และปุ่มรับเข้า */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => navigate(-1)}
-            className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition flex items-center gap-1 cursor-pointer"
-            title="ย้อนกลับ"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span>ย้อนกลับ</span>
-          </button>
           <div>
-            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">ประวัติการรับวัสดุเข้าสโตร์ (Goods Receipts - RI)</h2>
+            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">รับของเข้าสโตร์ (Goods Receipts - RI)</h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">แสดงรายการล็อตที่รับเข้าสโตร์ ทั้งจากใบสั่งซื้อ (PO) และรับเข้าโดยตรง (ลงบัญชีเฉพาะการรับตาม PO)</p>
           </div>
         </div>
@@ -650,6 +565,7 @@ export default function ReceiptsList() {
                 step="0.01"
                 placeholder="ราคาต่อหน่วย"
                 value={unitPrice}
+                onFocus={(e) => e.target.select()}
                 onChange={(e) => setUnitPrice(e.target.value)}
               />
             </div>

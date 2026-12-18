@@ -45,7 +45,7 @@ const NEW_ITEM = {
   item_name: '',
   unit: 'ชิ้น',
   category_id: '',
-  qty_on_hand: '10',
+  qty_on_hand: '0',
   reorder_point: '5',
   avg_unit_cost: '',
   image_url: '',
@@ -333,7 +333,7 @@ export default function ItemsMaster() {
         item_name: '',
         unit: 'ชิ้น',
         category_id: newItem.category_id,
-        qty_on_hand: '10',
+        qty_on_hand: '0',
         reorder_point: '5',
         avg_unit_cost: '',
         image_url: '',
@@ -399,7 +399,6 @@ export default function ItemsMaster() {
         finalImageUrl = await uploadItemImage(editImageFile)
       }
 
-      const newQty = Number(editForm.qty_on_hand) || 0
       const nowIso = new Date().toISOString()
 
       const { error: updErr } = await supabase
@@ -407,7 +406,6 @@ export default function ItemsMaster() {
         .update({
           item_name: editForm.item_name.trim(),
           category_id: editForm.category_id || null,
-          qty_on_hand: toIntQty(newQty),
           unit: editForm.unit?.trim() || 'ชิ้น',
           reorder_point: toIntQty(editForm.reorder_point),
           avg_unit_cost: Number(editForm.avg_unit_cost) || 0,
@@ -731,7 +729,7 @@ export default function ItemsMaster() {
             </div>
           </div>
 
-          <form onSubmit={addItem} className="space-y-4">
+          <form noValidate onSubmit={addItem} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {/* ชื่อวัสดุ */}
               <div className="md:col-span-2">
@@ -814,6 +812,7 @@ export default function ItemsMaster() {
                   placeholder="10"
                   className="input w-full text-sm font-mono font-bold text-slate-900 dark:text-slate-100"
                   value={newItem.qty_on_hand}
+                  onFocus={(e) => e.target.select()}
                   onChange={(e) => setNewItem({ ...newItem, qty_on_hand: e.target.value === '' ? '' : String(parseInt(e.target.value, 10) || 0) })}
                 />
               </div>
@@ -831,6 +830,7 @@ export default function ItemsMaster() {
                     'input w-full text-sm text-slate-900'
                   )}
                   value={newItem.unit}
+                  onFocus={(e) => e.target.select()}
                   onChange={(e) => {
                     setNewItem({ ...newItem, unit: e.target.value })
                     if (errors.unit) setErrors((prev) => ({ ...prev, unit: '' }))
@@ -876,6 +876,7 @@ export default function ItemsMaster() {
                   placeholder="5"
                   className="input w-full text-sm font-mono text-slate-900 dark:text-slate-100"
                   value={newItem.reorder_point}
+                  onFocus={(e) => e.target.select()}
                   onChange={(e) => setNewItem({ ...newItem, reorder_point: e.target.value === '' ? '' : String(parseInt(e.target.value, 10) || 0) })}
                 />
               </div>
@@ -1738,16 +1739,18 @@ export default function ItemsMaster() {
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    จำนวนคงเหลือ *
+                    จำนวนคงเหลือ
                   </label>
                   <input
                     type="number"
-                    min="0"
-                    step="1"
-                    className="input w-full font-mono font-bold text-slate-900 dark:text-slate-100"
+                    readOnly
+                    disabled
+                    className="input w-full font-mono font-bold text-slate-900 dark:text-slate-100 opacity-70 cursor-not-allowed"
                     value={editForm.qty_on_hand}
-                    onChange={(e) => setEditForm({ ...editForm, qty_on_hand: e.target.value === '' ? '' : String(parseInt(e.target.value, 10) || 0) })}
                   />
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    แก้ยอดผ่านรับเข้า / เบิก / คืน-ตัดชำรุด เพื่อให้มีประวัติ
+                  </p>
                 </div>
 
                 <div>

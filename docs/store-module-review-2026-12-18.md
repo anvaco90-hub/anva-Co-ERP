@@ -41,3 +41,10 @@ Not viewed yet: returns page, issue form, adjust-stock form.
 
 ## Notes
 - Issues page: 3 issues, all approved, 0 pending. The pending-approval flow is untested.
+
+## Fix status (2026-12-18, build + 625 tests pass; browser re-check pending)
+- Fixed: 11 (return capped at issued minus returned, project returns only; `src/lib/returnableQty.js`), 14 (rejected issues excluded from issue total), 13 (item cleared after return/scrap save), 18 and 21 (select-on-focus on add-item fields, price field, project search; new-item initial qty default 10 -> 0), 19 (edit modal: qty read-only, not written).
+- 15 was not a save bug: price field is pre-filled with the average cost, typing appended. Lot saved 30.00 and average became 28.53 as expected. Select-on-focus added.
+- 23 (new): the receipts list hid a direct stock-in lot when a GRN lot had the same day, item and qty (price ignored). Fixed in `src/lib/receiptLotDedupe.js` (price must match too).
+- Open: 4 (reorder points 0), 12, 16, 17, 20, 1, 3, 5, 6. Edit-modal average cost is still editable.
+- Round 3 (build + 625 tests pass; browser re-check pending): 12 (stale over-stock error cleared on edit), 20 (duplicate FieldError removed; SearchableProjectSelect already prints it; also AdjustStock), 17 (add-item form `noValidate`, uses its own Thai errors), 3 (receipts page back button removed, title now "รับของเข้าสโตร์"). 1 is not a bug: the table sits in `overflow-x-auto` with `min-w-[1050px]`, so it scrolls sideways under ~1050px.

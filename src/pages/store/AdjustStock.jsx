@@ -5,6 +5,7 @@ import { supabase, fetchAll } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
 import { fmtDateTime, formatDateTimeParts } from '../../lib/purchasing'
 import { formatIntQty, toIntQty } from '../../lib/store'
+import { returnableQty } from '../../lib/returnableQty'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import SearchableItemSelect from '../../components/SearchableItemSelect'
@@ -242,6 +243,33 @@ export default function AdjustStock() {
     }
   }, [itemId, items])
 
+  // เพดานจำนวนคืน = ยอดที่โครงการเบิกจริง − ที่คืนไปแล้ว (เฉพาะคืนให้โครงการ)
+  const [returnable, setReturnable] = useState(null)
+  useEffect(() => {
+    setReturnable(null)
+    if (activeTab !== 'return_stock' || targetType !== 'project' || !origin || !itemId) return
+    let cancelled = false
+    Promise.all([
+      supabase
+        .from('stock_issues')
+        .select('project_id, approval_status, stock_issue_items(item_id, quantity)')
+        .eq('project_id', origin),
+      supabase
+        .from('stock_adjustments')
+        .select('source_project_id, item_id, qty_before, qty_after')
+        .eq('source_project_id', origin)
+        .eq('item_id', itemId),
+    ]).then(([iss, adj]) => {
+      if (cancelled || iss.error || adj.error) return
+      setReturnable(
+        returnableQty({ issues: iss.data, adjustments: adj.data, projectId: origin, itemId })
+      )
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [activeTab, targetType, origin, itemId, done])
+
   const item = items.find((i) => i.id === itemId)
   const currentStoreQty = toIntQty(item?.qty_on_hand || 0)
   const selectedProj = projects.find((p) => p.id === origin)
@@ -273,6 +301,8 @@ export default function AdjustStock() {
       const q = toIntQty(returnedQty)
       if (!returnedQty || q <= 0) {
         newErrors.returnedQty = 'กรุณาระบุจำนวนของที่คืนมา (จำนวนเต็ม > 0)'
+      } else if (returnable !== null && q > returnable) {
+        newErrors.returnedQty = `คืนเกินที่โครงการเบิกไป (คืนได้อีก ${formatIntQty(returnable)} ${item?.unit || ''})`
       }
     } else {
       const q = toIntQty(reducedQty)
@@ -333,6 +363,7 @@ export default function AdjustStock() {
     setReturnedQty('')
     setReducedQty('')
     setNotes('')
+    setItemId('')
     setErrors({})
     loadItems()
     await loadHistory()
@@ -634,7 +665,6 @@ export default function AdjustStock() {
                   error={errors.origin}
                   placeholder="พิมพ์ค้นหาชื่อโครงการ หรือรหัสโครงการ..."
                 />
-                <FieldError error={errors.origin} />
               </div>
             ) : targetType === 'office' ? (
               <div className="pt-2">
@@ -779,6 +809,11 @@ export default function AdjustStock() {
                       }}
                     />
                     <FieldError error={errors.returnedQty} />
+                    {returnable !== null && (
+                      <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                        โครงการนี้คืนได้อีกไม่เกิน <b>{formatIntQty(returnable)}</b> {item.unit}
+                      </p>
+                    )}
                   </div>
 
                   {/* สมการแสดงผลสด (int) */}
