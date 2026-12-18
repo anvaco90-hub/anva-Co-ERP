@@ -39,7 +39,8 @@ export default function CustomerQuotationPaper({ quotation, company, summary, sc
   const currency = !quotation.currency || quotation.currency === 'THB' ? 'บาท' : quotation.currency
   const approval = getCustomerApprovalDisplay(quotation)
   const issueDate = printDate(quotation.issue_date)
-  const projectName = quotation.projects?.project_name
+  const projectName = quotation.projects?.project_name || quotation.project_name || quotation.title || quotation.subject || ''
+  const website = company.website || 'https://anvaandco.com/'
 
   return (
     // หัวเอกสารอยู่ใน thead เพื่อให้ซ้ำทุกหน้าตอนพิมพ์
@@ -57,7 +58,8 @@ export default function CustomerQuotationPaper({ quotation, company, summary, sc
                 <div>{[company.address, company.postcode].filter(Boolean).join(' ')}</div>
                 {company.taxId && <div>เลขประจำตัวผู้เสียภาษี {company.taxId}</div>}
                 {company.phone && <div>โทร. {company.phone}</div>}
-                <div className="qt-accent mt-2">ลูกค้า</div>
+                {website && <div>{website}</div>}
+                <div className="qt-accent mt-2 font-semibold">ลูกค้า</div>
                 <div>{quotation.customer_name}</div>
                 {quotation.customer_address && <div>{quotation.customer_address} {quotation.customer_postal_code}</div>}
                 {quotation.customer_tax_id && (
@@ -96,23 +98,29 @@ export default function CustomerQuotationPaper({ quotation, company, summary, sc
                 <tbody>
                   <tr className="border-b border-neutral-300">
                     <td className="px-2 py-1.5 text-center !align-top">1</td>
-                    <td className="px-2 py-1.5 !align-top">
-                      <div>{projectName || 'งานตามใบเสนอราคา'}</div>
-                      <div>วัสดุอุปกรณ์หลัก ดังนี้</div>
-                      {scopeGroups.map((g, i) => (
-                        <div key={g.category ?? ''} className="break-inside-avoid">
-                          <div>{i + 1}. {g.category || 'รายการอื่นๆ'}</div>
-                          {g.rows.length > 0 ? g.rows.map((it, k) => (
-                            <div key={it.id || k}>
-                              <div>{it.item_name}</div>
-                              {it.description && <div className="whitespace-pre-line">{it.description}</div>}
-                              <div>จำนวน {Number(it.quantity || 0).toLocaleString('th-TH')} {it.unit}</div>
-                            </div>
-                          )) : (
-                            <div>จำนวน 1 งาน</div>
-                          )}
-                        </div>
-                      ))}
+                    <td className="px-2 py-2 !align-top space-y-1">
+                      <div className="font-semibold text-neutral-900">{projectName || 'งานตามใบเสนอราคา'}</div>
+                      <div className="font-medium text-neutral-800">วัสดุอุปกรณ์หลัก ดังนี้</div>
+                      <div className="space-y-1.5 pt-0.5">
+                        {scopeGroups.map((g, i) => (
+                          <div key={g.category ?? i} className="break-inside-avoid">
+                            <div className="font-medium text-neutral-900">{i + 1}. {g.category || 'รายการอื่นๆ'}</div>
+                            {g.rows.length > 0 ? (
+                              <div className="pl-3 space-y-1 text-neutral-700">
+                                {g.rows.map((it, k) => (
+                                  <div key={it.id || k}>
+                                    <div>{it.item_name}</div>
+                                    {it.description && <div className="whitespace-pre-line text-neutral-600">{it.description}</div>}
+                                    <div>จำนวน {Number(it.quantity || 0).toLocaleString('th-TH')} {it.unit}</div>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <div className="pl-3 text-neutral-700">จำนวน 1 งาน</div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
                     </td>
                     <td className="whitespace-nowrap px-2 py-1.5 text-center !align-top">1 งาน</td>
                     <td className="px-2 py-1.5 text-right tabular-nums !align-top">{baht(scopePrice)}</td>
@@ -138,7 +146,9 @@ export default function CustomerQuotationPaper({ quotation, company, summary, sc
                 {summary.whtAmount > 0 && (
                   <Total label={`หัก ณ ที่จ่าย ${summary.whtRate}%`}>-{baht(summary.whtAmount)} {currency}</Total>
                 )}
-                <Total label="จำนวนเงินรวมทั้งสิ้น">{baht(summary.grandTotal)} {currency}</Total>
+                <div className="font-semibold">
+                  <Total label="จำนวนเงินรวมทั้งสิ้น">{baht(summary.grandTotal)} {currency}</Total>
+                </div>
               </div>
             </div>
 
@@ -162,8 +172,8 @@ export default function CustomerQuotationPaper({ quotation, company, summary, sc
                 <div className="text-right">ในนาม {company.name}</div>
                 <div className="flex gap-3">
                   <SignLine label="ผู้อนุมัติ">
-                    {quotation.signature_url && (
-                      <R2Image fileKey={quotation.signature_url} alt="ลายเซ็น" loading="eager" className="max-h-10 object-contain" />
+                    {(quotation.signature_url || company.signatureKey) && (
+                      <R2Image fileKey={quotation.signature_url || company.signatureKey} alt="ลายเซ็น" loading="eager" className="max-h-10 object-contain" />
                     )}
                   </SignLine>
                   <SignLine label="วันที่">{issueDate}</SignLine>

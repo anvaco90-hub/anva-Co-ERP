@@ -138,9 +138,21 @@ export function buildCustomerPrintGroups(items = [], quotation = null, options =
  * หมวดที่มีแต่ค่าแรง/บริการไม่แสดง `open` คือ checkbox ในหน้าพิมพ์ ชนะค่าเริ่มต้น
  */
 export function buildCustomerScopeGroups(items = [], quotation = null, open = {}) {
+  const numberedCats = new Map()
+  for (const item of items || []) {
+    const raw = String(item?.category || '').trim()
+    const clean = categoryName(raw) || null
+    if (clean && !numberedCats.has(clean)) numberedCats.set(clean, raw)
+  }
+
   const defaults = Object.fromEntries(
     groupLinesByCategory(items)
-      .filter((g) => g.category && !showsCustomerDetail(g.category))
+      .filter((g) => {
+        if (!g.category) return false
+        const raw = numberedCats.get(g.category) || ''
+        const isNumbered1to5 = /^[1-5]\./.test(raw)
+        return !showsCustomerDetail(g.category) && !isNumbered1to5
+      })
       .map((g) => [g.category, false])
   )
   return buildCustomerPrintGroups(items, quotation, { open: { ...defaults, ...open }, includePricing: false })
