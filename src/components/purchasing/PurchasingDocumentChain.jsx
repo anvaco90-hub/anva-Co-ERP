@@ -12,7 +12,7 @@ export const ApLink = () => (
     className="text-sky-700 dark:text-sky-400 hover:underline font-bold"
     title="การชำระเงินดำเนินการที่โมดูลบัญชี (รายงานเจ้าหนี้ AP)"
   >
-    ไปฝ่ายบัญชี (AP) →
+    บัญชี (AP) →
   </Link>
 )
 
@@ -42,7 +42,7 @@ export default function PurchasingDocumentChain({ pr = null, po = null, knownPos
       className="text-sky-700 dark:text-sky-400 hover:underline font-bold flex items-center gap-1"
     >
       <ExternalLink className="h-3 w-3" />
-      <span>จัดการที่ใบเสนอราคา</span>
+      <span>ไปที่ใบเสนอราคา</span>
     </Link>
   )
 

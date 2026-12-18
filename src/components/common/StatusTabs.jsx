@@ -1,10 +1,13 @@
+// ตัวเลขเป็นป้ายกรอบสี (แบบเดียวกับตัวเลขบนแถบแท็บโมดูล) ให้เห็นชัดว่าเป็นจำนวน
 const COUNT_TONE = {
-  neutral: 'text-slate-700 dark:text-slate-200',
-  warning: 'text-amber-700 dark:text-amber-400',
-  info: 'text-sky-700 dark:text-sky-400',
-  success: 'text-emerald-700 dark:text-emerald-400',
-  danger: 'text-rose-700 dark:text-rose-400',
+  neutral: 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200',
+  warning: 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-400',
+  info: 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-400',
+  success: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400',
+  danger: 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-400',
 }
+const COUNT_ZERO = 'border-slate-200 bg-white text-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-500'
+const COUNT_ACTIVE = 'border-white/40 bg-white/20 text-white dark:text-slate-950'
 
 /**
  * แถบกรองสถานะบรรทัดเดียวพร้อมจำนวน ใช้แทนการ์ดสรุป + ดรอปดาวน์สถานะ
@@ -29,7 +32,13 @@ export default function StatusTabs({ items, value, onChange, summary = null }) {
               }`}
             >
               <span>{t.label}</span>
-              <span className={`tabular-nums font-bold ${active ? '' : COUNT_TONE[t.tone] || COUNT_TONE.neutral}`}>{t.count}</span>
+              <span
+                className={`inline-flex h-5 min-w-[20px] items-center justify-center rounded-md border px-1.5 text-xs font-bold leading-none tabular-nums ${
+                  active ? COUNT_ACTIVE : Number(t.count) > 0 ? COUNT_TONE[t.tone] || COUNT_TONE.neutral : COUNT_ZERO
+                }`}
+              >
+                {t.count}
+              </span>
             </button>
           )
         })}

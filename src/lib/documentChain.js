@@ -36,7 +36,7 @@ export function buildDocumentChain({
     hasQt ? [doc(quotation.id, quotation.quotation_no, '/quotations')] : [])
 
   const isSent = hasQt && quotation.status !== 'draft'
-  const sent = salesStep(2, 'sent', 'ส่งให้ลูกค้าพิจารณา', isSent ? 'done' : 'active', isSent ? 'ส่งลูกค้าแล้ว' : 'กำลังดำเนินการ')
+  const sent = salesStep(2, 'sent', 'ส่งลูกค้า', isSent ? 'done' : 'active', isSent ? 'ส่งลูกค้าแล้ว' : 'กำลังดำเนินการ')
 
   const approvedStep = salesStep(3, 'approved', 'ลูกค้าอนุมัติ',
     approval.isApproved ? 'done' : quotation?.status === 'sent' ? 'active' : 'pending',
@@ -69,12 +69,12 @@ export function buildDocumentChain({
   if (activePOs.length > 0) {
     const all = receivedPoCount === activePOs.length
     const some = receivedPoCount > 0 || partialPoCount > 0
-    receive = step(6, 'receive', 'รับของเข้าสต็อก', all ? 'done' : 'active',
+    receive = step(6, 'receive', 'รับของเข้าคลัง', all ? 'done' : 'active',
       all ? 'รับครบแล้ว' : some ? 'รับบางส่วน' : 'รอรับของ', `${receivedPoCount}/${activePOs.length} PO`)
   } else if (noPurchase) {
-    receive = step(6, 'receive', 'รับของเข้าสต็อก', 'off', 'ไม่ต้องสั่งซื้อ')
+    receive = step(6, 'receive', 'รับของเข้าคลัง', 'off', 'ไม่ต้องสั่งซื้อ')
   } else {
-    receive = step(6, 'receive', 'รับของเข้าสต็อก', 'pending', 'ขั้นตอนถัดไป')
+    receive = step(6, 'receive', 'รับของเข้าคลัง', 'pending', 'ขั้นตอนถัดไป')
   }
 
   const delivery = computeDeliveryProgress(items, stockRows)

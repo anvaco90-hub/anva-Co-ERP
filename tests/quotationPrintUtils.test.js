@@ -397,3 +397,14 @@ it('doc alerts: cancelled doc, suspended customer and on-hold project each warn 
   assert.deepEqual(docAlerts({ status: 'draft', customer: { is_active: false }, projectStatus: 'on_hold' }).map((a) => a.key), ['customer', 'project'])
   assert.deepEqual(docAlerts({ status: 'draft', customer: { is_active: true } }), [])
 })
+
+it('procurement flow: step label and step number feed the PR/PO status cell', async () => {
+  const { computeProcurementFlow } = await import('../src/lib/purchasingFlow.js')
+  const pending = computeProcurementFlow({ mode: 'pr', pr: { status: 'pending' }, linkedPos: [] })
+  assert.equal(pending.currentStep, 2)
+  assert.equal(pending.currentStepLabel.replace(/^ขั้นที่\s*\d+\/\d+\s*·\s*/, ''), 'รอออกใบสั่งซื้อ (PO)')
+  assert.deepEqual(pending.stepStates, { s1: 'done', s2: 'active', s3: 'pending', s4: 'pending' })
+  const partial = computeProcurementFlow({ mode: 'po', po: { status: 'partial', purchase_order_items: [{ quantity: 2, qty_received: 1 }] } })
+  assert.equal(partial.currentStep, 3)
+  assert.equal(partial.currentStepLabel.replace(/^ขั้นที่\s*\d+\/\d+\s*·\s*/, ''), 'รับของบางส่วน')
+})

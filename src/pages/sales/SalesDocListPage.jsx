@@ -251,12 +251,12 @@ export default function SalesDocListPage({ docType }) {
           <table className="table-auto w-full text-left text-sm divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
             <thead className="erp-thead">
               <tr>
-                <th className="py-1.5 px-3.5 text-center w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">เลขที่ / วันที่</th>
-                <th className="py-1.5 px-4 min-w-[220px] border-r border-slate-200/70 dark:border-slate-700/60">ลูกค้า / โครงการ</th>
-                <th className="py-1.5 px-3 text-center w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">เอกสารอ้างอิง</th>
-                <th className="py-1.5 px-3.5 text-right w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">ยอดรวม (บาท)</th>
-                <th className="py-1.5 px-3 text-center w-32 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">สถานะ</th>
-                <th className="py-1.5 px-3.5 text-center w-28 whitespace-nowrap">การจัดการ</th>
+                <th className="py-2 px-3.5 text-center w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">เลขที่ / วันที่</th>
+                <th className="py-2 px-4 min-w-[220px] border-r border-slate-200/70 dark:border-slate-700/60">ลูกค้า / โครงการ</th>
+                <th className="py-2 px-3 text-center w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">เอกสารอ้างอิง</th>
+                <th className="py-2 px-3.5 text-right w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">ยอดรวม (บาท)</th>
+                <th className="py-2 px-3 text-center w-32 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">สถานะ</th>
+                <th className="py-2 px-3.5 text-center w-28 whitespace-nowrap">การจัดการ</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">

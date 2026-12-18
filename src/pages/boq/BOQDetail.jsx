@@ -874,17 +874,17 @@ export default function BOQDetail() {
                   <table className="table-auto w-full text-sm divide-y divide-slate-300 dark:divide-slate-600 border-collapse">
                     <thead className="erp-thead">
                       <tr>
-                        <th className="py-1.5 px-3 text-center w-12 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">#</th>
-                        <th className="py-1.5 px-4 min-w-[240px] text-left border-r border-slate-300 dark:border-slate-600">รายการพัสดุและบริการ</th>
-                        <th className="py-1.5 px-3 text-right w-24 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">จำนวน</th>
-                        <th className="py-1.5 px-3 text-center w-20 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">หน่วย</th>
+                        <th className="py-2 px-3 text-center w-12 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">#</th>
+                        <th className="py-2 px-4 min-w-[240px] text-left border-r border-slate-300 dark:border-slate-600">รายการพัสดุและบริการ</th>
+                        <th className="py-2 px-3 text-right w-24 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">จำนวน</th>
+                        <th className="py-2 px-3 text-center w-20 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">หน่วย</th>
                         {showMat && (
-                          <th className="py-1.5 px-3.5 text-right w-32 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ค่าวัสดุ/หน่วย</th>
+                          <th className="py-2 px-3.5 text-right w-32 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ค่าวัสดุ/หน่วย</th>
                         )}
                         {showLab && (
-                          <th className="py-1.5 px-3.5 text-right w-32 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ค่าแรง/หน่วย</th>
+                          <th className="py-2 px-3.5 text-right w-32 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ค่าแรง/หน่วย</th>
                         )}
-                        <th className="py-1.5 px-4 text-right w-36 whitespace-nowrap">รวมเป็นเงิน</th>
+                        <th className="py-2 px-4 text-right w-36 whitespace-nowrap">รวมเป็นเงิน</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-300 dark:divide-slate-600 bg-white dark:bg-slate-900">

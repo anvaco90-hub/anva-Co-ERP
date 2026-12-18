@@ -266,15 +266,15 @@ export default function BOQList() {
             <table className="table-auto w-full text-sm min-w-[950px] divide-y divide-slate-300 dark:divide-slate-600 border-collapse">
               <thead className="erp-thead">
                 <tr>
-                  <th className="py-1.5 px-3 text-center w-36 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">เลขที่ BOQ</th>
-                  <th className="py-1.5 px-3.5 min-w-[200px] border-r border-slate-300 dark:border-slate-600">ชื่องาน / รายละเอียดโครงการ</th>
-                  <th className="py-1.5 px-3.5 min-w-[180px] border-r border-slate-300 dark:border-slate-600">ลูกค้า / โครงการ</th>
-                  <th className="py-1.5 px-3 text-center w-28 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ขนาด (kWp)</th>
-                  <th className="py-1.5 px-3 text-right w-28 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ค่าวัสดุ</th>
-                  <th className="py-1.5 px-3 text-right w-28 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ค่าแรง</th>
-                  <th className="py-1.5 px-3.5 text-right w-36 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ราคาเสนอขาย (สุทธิ)</th>
-                  <th className="py-1.5 px-3 text-center w-36 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">สถานะ</th>
-                  <th className="py-1.5 px-3 text-center w-28 whitespace-nowrap">การจัดการ</th>
+                  <th className="py-2 px-3 text-center w-36 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">เลขที่ BOQ</th>
+                  <th className="py-2 px-3.5 min-w-[200px] border-r border-slate-300 dark:border-slate-600">ชื่องาน / รายละเอียดโครงการ</th>
+                  <th className="py-2 px-3.5 min-w-[180px] border-r border-slate-300 dark:border-slate-600">ลูกค้า / โครงการ</th>
+                  <th className="py-2 px-3 text-center w-28 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ขนาด (kWp)</th>
+                  <th className="py-2 px-3 text-right w-28 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ค่าวัสดุ</th>
+                  <th className="py-2 px-3 text-right w-28 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ค่าแรง</th>
+                  <th className="py-2 px-3.5 text-right w-36 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ราคาเสนอขาย (สุทธิ)</th>
+                  <th className="py-2 px-3 text-center w-36 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">สถานะ</th>
+                  <th className="py-2 px-3 text-center w-28 whitespace-nowrap">การจัดการ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-300 dark:divide-slate-600 bg-white dark:bg-slate-900">

@@ -344,10 +344,10 @@ export default function ContactsPage() {
           <table className="w-full text-left text-sm divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
             <thead className="erp-thead">
               <tr>
-                <th className="py-1.5 px-3.5 text-center w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">รหัส & บทบาท & สถานะ</th>
-                <th className="py-1.5 px-4 border-r border-slate-200/70 dark:border-slate-700/60">ชื่อคู่ค้า / บริษัท & ข้อมูลภาษี</th>
-                <th className="py-1.5 px-4 text-left w-56 border-r border-slate-200/70 dark:border-slate-700/60">ผู้ติดต่อ & เบอร์โทร</th>
-                <th className="py-1.5 px-3 text-center w-24 whitespace-nowrap">การจัดการ</th>
+                <th className="py-2 px-3.5 text-center w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">รหัส & บทบาท & สถานะ</th>
+                <th className="py-2 px-4 border-r border-slate-200/70 dark:border-slate-700/60">ชื่อคู่ค้า / บริษัท & ข้อมูลภาษี</th>
+                <th className="py-2 px-4 text-left w-56 border-r border-slate-200/70 dark:border-slate-700/60">ผู้ติดต่อ & เบอร์โทร</th>
+                <th className="py-2 px-3 text-center w-24 whitespace-nowrap">การจัดการ</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900">

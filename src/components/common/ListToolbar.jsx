@@ -103,7 +103,7 @@ export default function ListToolbar({
   return (
     <div className="space-y-2.5">
       {/* Main Toolbar Row */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 bg-[var(--surface)] p-2.5 sm:p-3 rounded-card border border-[var(--border)] shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--surface)] p-2 rounded-card border border-[var(--border)] shadow-xs">
         {/* Left Side: Search & Filter Controls */}
         <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[280px]">
           {/* 1. Search Box with Debounce & Shortcut / */}
@@ -289,8 +289,10 @@ export default function ListToolbar({
                   setShowDateMenu(false)
                 }}
               >
-                <span>ส่งออก</span>
-                <ChevronDown className="h-3 w-3 opacity-60" />
+                <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                  ส่งออก
+                  <ChevronDown className="h-3 w-3 opacity-60" />
+                </span>
               </Button>
 
               {showExportMenu && (
