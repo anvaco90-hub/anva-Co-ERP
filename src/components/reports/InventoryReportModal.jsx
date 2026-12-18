@@ -219,6 +219,9 @@ export default function InventoryReportModal({
 
   const activeCategoryObj = categories.find((c) => c.id === catFilter)
   const categoryTitle = activeCategoryObj ? activeCategoryObj.name : initialCategoryName || 'ทุกหมวดหมู่วัสดุ'
+  // แนวตั้งกว้างได้ ~733px: ตารางต้องบีบให้พอดี และซ่อนหมวดหมู่เมื่อกรองหมวดเดียว (ค่าซ้ำทุกแถว)
+  const isPortrait = paperOrientation === 'portrait'
+  const hideCategoryCol = isPortrait && !!catFilter
 
   return (
     <Modal onClose={onClose} size="xl" className="flex max-h-[96vh] flex-col overflow-hidden text-steel-800 dark:text-slate-100">
@@ -654,14 +657,14 @@ export default function InventoryReportModal({
 
             {/* 3. ตารางข้อมูลวัสดุ (จัดบรรทัดสวยงาม ไม่ตัดบรรทัดแคบ เต็มหน้ากระดาษ) */}
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-[11px] min-w-[800px]">
+              <table className={`w-full border-collapse ${isPortrait ? 'text-[10px] [&_th]:!px-1 [&_td]:!px-1' : 'text-[11px] min-w-[800px]'}`}>
                 <thead>
                   <tr className="border-y-2 border-black bg-neutral-100 text-neutral-900 font-bold">
                     <th className="py-2.5 px-1.5 text-center w-8 whitespace-nowrap">ลำดับ</th>
                     <th className="py-2.5 px-2 text-left w-24 whitespace-nowrap">รหัสวัสดุ</th>
                     {showImages && <th className="py-2.5 px-1 text-center w-10 whitespace-nowrap">รูป</th>}
-                    <th className="py-2.5 px-3 text-left min-w-[200px]">ชื่อรายการวัสดุ / อุปกรณ์</th>
-                    <th className="py-2.5 px-2 text-left whitespace-nowrap">หมวดหมู่</th>
+                    <th className={`py-2.5 px-3 text-left ${isPortrait ? 'min-w-[120px]' : 'min-w-[200px]'}`}>ชื่อรายการวัสดุ / อุปกรณ์</th>
+                    {!hideCategoryCol && <th className="py-2.5 px-2 text-left whitespace-nowrap">หมวดหมู่</th>}
 
                     {/* ถ้าโหมด movement แสดงยอดรับ/จ่าย/ปรับ */}
                     {reportType === 'movement' && (
@@ -716,13 +719,15 @@ export default function InventoryReportModal({
                             </td>
                           )}
 
-                          <td className="py-2 px-3 font-semibold text-neutral-900 leading-normal min-w-[200px]">
+                          <td className={`py-2 px-3 font-semibold text-neutral-900 leading-normal ${isPortrait ? 'min-w-[120px]' : 'min-w-[200px]'}`}>
                             {it.item_name}
                           </td>
 
-                          <td className="py-2 px-2 text-neutral-600 whitespace-nowrap">
-                            {it.item_categories?.name || '-'}
-                          </td>
+                          {!hideCategoryCol && (
+                            <td className="py-2 px-2 text-neutral-600 whitespace-nowrap">
+                              {it.item_categories?.name || '-'}
+                            </td>
+                          )}
 
                           {/* คอลัมน์เฉพาะโหมด Movement */}
                           {reportType === 'movement' && (
@@ -788,7 +793,7 @@ export default function InventoryReportModal({
                     <td colSpan={showImages ? 4 : 3} className="py-2.5 px-3 text-right whitespace-nowrap">
                       รวมทั้งสิ้น ({filteredItems.length} รายการ):
                     </td>
-                    <td className="whitespace-nowrap"></td>
+                    {!hideCategoryCol && <td className="whitespace-nowrap"></td>}
                     {reportType === 'movement' && (
                       <>
                         <td className="py-2.5 px-2 text-right font-mono text-emerald-800 whitespace-nowrap">+{totalInPeriod}</td>

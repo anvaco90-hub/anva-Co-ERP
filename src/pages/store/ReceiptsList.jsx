@@ -6,6 +6,7 @@ import { can } from '../../lib/permissions'
 import { formatIntQty, toIntQty } from '../../lib/store'
 import { baht } from '../../lib/projects'
 import { getPoDueStatus, formatThaiDate } from '../../lib/poDueStatus'
+import { filterAndSortPendingPos, PENDING_PO_SORT_OPTIONS } from '../../lib/pendingPoFilter'
 import { buildReceivePayloadItems } from '../../lib/goodsReceiptUtils'
 import { executePoGoodsReceipt } from '../../lib/goodsReceiptAccounting'
 import {
@@ -46,6 +47,9 @@ export default function ReceiptsList() {
   const [activeMainTab, setActiveMainTab] = useState('received') // 'received' | 'pending_po'
   const [search, setSearch] = useState('')
   const [sortBy, setSortBy] = useState('date_desc')
+  const [pendingSortBy, setPendingSortBy] = useState('order_desc')
+  const [pendingStatusFilter, setPendingStatusFilter] = useState('all') // 'all' | 'waiting' | 'partial'
+  const [pendingDueFilter, setPendingDueFilter] = useState('all') // 'all' | 'overdue' | 'soon' | 'no_date'
   const [categories, setCategories] = useState([])
   const [showQuickItemModal, setShowQuickItemModal] = useState(false)
   const [quickItemName, setQuickItemName] = useState('')
@@ -366,7 +370,7 @@ export default function ReceiptsList() {
   // รีเซ็ตหน้าเมื่อตัวกรองค้นหาหรือช่วงเวลาเปลี่ยน (ต้องอยู่ก่อน Early Return)
   useEffect(() => {
     setCurrentPage(1)
-  }, [search, startDate, endDate])
+  }, [search, startDate, endDate, pendingSortBy, pendingStatusFilter, pendingDueFilter])
 
   // ป้องกันการแสดงผลล็อตซ้ำซ้อน (Deduplication) ทั้งกรณีล็อตตรงกับ GRN และล็อตที่บันทึกซ้ำซ้อน
   const deduplicatedRows = useMemo(() => {
@@ -516,7 +520,7 @@ export default function ReceiptsList() {
   const filteredPendingPos = useMemo(() => {
     if (!pendingPos) return []
     const q = search.trim().toLowerCase()
-    return pendingPos.filter((po) => {
+    const searched = pendingPos.filter((po) => {
       if (!q) return true
       const poNo = (po.po_no || '').toLowerCase()
       const vName = (po.vendors?.vendor_name || po.custom_vendor_name || '').toLowerCase()
@@ -525,7 +529,8 @@ export default function ReceiptsList() {
       const itemMatch = (po.purchase_order_items || []).some((it) => (it.item_name || '').toLowerCase().includes(q))
       return poNo.includes(q) || vName.includes(q) || pName.includes(q) || pCode.includes(q) || itemMatch
     })
-  }, [pendingPos, search])
+    return filterAndSortPendingPos(searched, { status: pendingStatusFilter, due: pendingDueFilter, sortBy: pendingSortBy })
+  }, [pendingPos, search, pendingStatusFilter, pendingDueFilter, pendingSortBy])
 
   const paginatedPendingPos = useMemo(() => {
     const start = (currentPage - 1) * pageSize
@@ -756,6 +761,26 @@ export default function ReceiptsList() {
                 options={RECEIPTS_SORT_OPTIONS}
               />
             )}
+            {activeMainTab === 'pending_po' && (
+              <>
+                <select className="input text-sm w-auto" value={pendingStatusFilter} onChange={(e) => setPendingStatusFilter(e.target.value)} aria-label="กรองตามสถานะ">
+                  <option value="all">สถานะ: ทั้งหมด</option>
+                  <option value="waiting">รอรับเข้าสโตร์</option>
+                  <option value="partial">รับแล้วบางส่วน</option>
+                </select>
+                <select className="input text-sm w-auto" value={pendingDueFilter} onChange={(e) => setPendingDueFilter(e.target.value)} aria-label="กรองตามกำหนดส่ง">
+                  <option value="all">กำหนดส่ง: ทั้งหมด</option>
+                  <option value="overdue">เกินกำหนด</option>
+                  <option value="soon">ใกล้ถึงกำหนด (≤ 7 วัน)</option>
+                  <option value="no_date">ไม่ระบุกำหนดส่ง</option>
+                </select>
+                <TableSortFilter
+                  value={pendingSortBy}
+                  onChange={setPendingSortBy}
+                  options={PENDING_PO_SORT_OPTIONS}
+                />
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -787,15 +812,17 @@ export default function ReceiptsList() {
                 <tr>
                   <th className="py-3 px-3 text-center w-36 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">เลขที่ PO</th>
                   <th className="py-3 px-4 min-w-[200px] border-r border-slate-200/70 dark:border-slate-700/60">ร้านค้า / ผู้ขาย</th>
+                  <th className="py-3 px-4 min-w-[160px] border-r border-slate-200/70 dark:border-slate-700/60">โครงการ / หน้างาน</th>
                   <th className="py-3 px-4 text-center w-48 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">กำหนดส่งมอบ</th>
+                  <th className="py-3 px-4 text-center w-36 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">ความคืบหน้ารับ</th>
                   <th className="py-3 px-4 text-center w-48 whitespace-nowrap">การดำเนินการ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900">
                 {filteredPendingPos.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="erp-empty">
-                      {search ? 'ไม่พบใบสั่งซื้อที่ตรงกับคำค้นหา' : 'ไม่มีใบสั่งซื้อที่ค้างรับของ (รับของเข้าสโตร์ครบทุกใบแล้ว )'}
+                    <td colSpan={6} className="erp-empty">
+                      {search || pendingStatusFilter !== 'all' || pendingDueFilter !== 'all' ? 'ไม่พบใบสั่งซื้อที่ตรงกับคำค้นหาหรือตัวกรอง' : 'ไม่มีใบสั่งซื้อที่ค้างรับของ (รับของเข้าสโตร์ครบทุกใบแล้ว )'}
                     </td>
                   </tr>
                 ) : (
@@ -809,6 +836,9 @@ export default function ReceiptsList() {
                     const totalQty = itemsList.reduce((s, it) => s + (Number(it.quantity) || 0), 0)
                     const receivedQty = itemsList.reduce((s, it) => s + (Number(it.qty_received) || 0), 0)
                     const isPartial = receivedQty > 0 && receivedQty < totalQty
+                    // ความคืบหน้านับเป็นรายการ (หน่วยของแต่ละรายการต่างกัน จึงไม่รวมจำนวน)
+                    const doneItems = itemsList.filter((it) => Number(it.qty_received) >= Number(it.quantity)).length
+                    const progressPct = itemsList.length ? Math.round((doneItems / itemsList.length) * 100) : 0
 
                     return (
                       <Fragment key={po.id}>
@@ -859,7 +889,13 @@ export default function ReceiptsList() {
                             </div>
                           </td>
 
-                          {/* 3. กำหนดส่งมอบ */}
+                          {/* 3. โครงการ / หน้างาน */}
+                          <td className="py-3 px-4 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
+                            {projCode ? <div className="font-mono text-xs font-bold text-amber-600">{projCode}</div> : null}
+                            <div className="text-sm text-slate-800 dark:text-slate-200 line-clamp-2" title={projName}>{projName}</div>
+                          </td>
+
+                          {/* 4. กำหนดส่งมอบ */}
                           <td className="py-3 px-4 text-center align-middle border-r border-slate-200/60 dark:border-slate-800/60 whitespace-nowrap">
                             <div className="font-mono text-sm font-bold text-slate-800 dark:text-slate-200">
                               {po.expected_delivery_date ? formatThaiDate(po.expected_delivery_date) : '-'}
@@ -874,7 +910,15 @@ export default function ReceiptsList() {
                             )}
                           </td>
 
-                          {/* 4. ปุ่มตรวจรับเข้าสโตร์ + ปุ่มขยายดูรายละเอียดเพิ่มเติม */}
+                          {/* 5. ความคืบหน้ารับ (นับรายการ) */}
+                          <td className="py-3 px-4 text-center align-middle border-r border-slate-200/60 dark:border-slate-800/60 whitespace-nowrap">
+                            <div className="text-sm font-bold text-slate-800 dark:text-slate-200">{doneItems} / {itemsList.length} รายการ</div>
+                            <div className="mt-1 mx-auto h-1.5 w-24 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden" role="progressbar" aria-valuenow={progressPct} aria-valuemin={0} aria-valuemax={100}>
+                              <div className="h-full bg-emerald-500" style={{ width: `${progressPct}%` }} />
+                            </div>
+                          </td>
+
+                          {/* 6. ปุ่มตรวจรับเข้าสโตร์ + ปุ่มขยายดูรายละเอียดเพิ่มเติม */}
                           <td className="py-3 px-4 text-center whitespace-nowrap align-middle">
                             <div className="flex items-center justify-center gap-2">
                               <button
@@ -907,7 +951,7 @@ export default function ReceiptsList() {
                         {/* แถวขยายข้อมูล (Accordion Detail Panel - เลื่อนลงมาให้เห็นชัดเจน) */}
                         {isExpanded && (
                           <tr className="bg-amber-50/50 dark:bg-amber-950/25 border-b-2 border-amber-200 dark:border-amber-800 animate-in fade-in duration-150">
-                            <td colSpan={4} className="py-3.5 px-4 sm:px-6">
+                            <td colSpan={6} className="py-3.5 px-4 sm:px-6">
                               <div className="bg-white dark:bg-slate-900 rounded-xl p-3.5 border border-amber-200 dark:border-amber-800 shadow-xs space-y-3">
                                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
                                   <div className="flex items-center gap-2">

@@ -1,0 +1,30 @@
+# Store module review (2026-12-18, dev, browser read-only)
+
+Not viewed yet: returns page, issue form, adjust-stock form.
+
+## Bugs
+1. Pending-PO tab (my new 6-column table): the action column is clipped at ~1050px width. Narrow project/progress columns or hide progress on small screens.
+2. Stock report modal, portrait paper: table columns overflow. FIXED 2026-12-18 in `InventoryReportModal.jsx` (min-w 800px only for landscape; smaller font/padding in portrait; category column hidden when one category is filtered). Checked in the on-screen preview only; real print not tried.
+
+## Fix
+3. Goods-receipts page header: duplicate back button vs breadcrumb; title ("ประวัติการรับวัสดุเข้าสโตร์") does not match the open pending-PO tab.
+4. Reorder point is 0 on almost all items, so "ใกล้หมด" is always 0. Warn or default it on item create.
+5. Unit price shows "฿ -" on 8 of 9 out-of-stock items; "สั่ง PR" has no reference price. Show last purchase price.
+6. Only 1 category in use (กาว); 12 items have none, with random MAT-26xxxxx codes. Need bulk assign.
+7. "ล้างข้อมูลจำลอง" button sits on the items master page. Move to admin or hide by role.
+
+## Add
+8. Pending PO: multi-select receive; filter by project.
+9. Issue/return history: Excel/PDF export; filter by item.
+10. Stock: cost issued per project.
+
+## Found by click-through (dev DB, mock data written)
+11. Return form accepts more than was issued: returned 6 of ชุดจับยึดแผง to PRJ-T-0001 though only 5 were issued (ADJ2026-0001, +4,140.00 baht). Issue form blocks over-stock correctly, return has no matching cap.
+12. Issue form: after typing qty 5 (stock 3) then fixing to 1, the red message "ปริมาณที่ระบุจำนวนเกินกว่ายอดคงเหลือในสโตร์" stays under the item until submit.
+13. Return form keeps the item and project selected after a successful save (can double-submit by accident).
+- Worked: empty-submit validation on return, over-stock block on issue, issue request -> pending -> approve (ISS2026-0004, 1 bottle, 46.73 baht). No console errors.
+- Mock rows written on dev: ADJ2026-0001, ISS2026-0004. Stock changed: ชุดจับยึดแผง 0 -> 6, น้ำยาล้างห้องน้ำ 3 -> 2.
+- Not clicked yet: PO receive (writes GL/AP), direct stock-in, item create/edit, scrap/adjust-down, reject issue.
+
+## Notes
+- Issues page: 3 issues, all approved, 0 pending. The pending-approval flow is untested.
