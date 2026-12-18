@@ -1,8 +1,13 @@
+import { useEffect, useState } from 'react'
 import { baht } from '../../lib/projects'
 import { thaiBahtText } from '../../lib/accounting'
 import { customerNotesText, printDate } from '../../lib/quotationPrintUtils'
 import { getCustomerApprovalDisplay } from '../../lib/salesFlowUtils'
+import { supabase } from '../../lib/supabase'
 import R2Image from '../R2Image'
+
+// เลขหน้า "หน้าที่ 1/2" แบบตัวอย่าง: margin box ของ @page (Chrome/Edge 131 ขึ้นไป) ติดไปกับเอกสารตอน printElement clone
+const PAGE_NUMBER_CSS = `@page { @bottom-left { content: "หน้าที่ " counter(page) "/" counter(pages); font: 9pt 'IBM Plex Sans Thai', sans-serif; } }`
 
 function Meta({ label, children }) {
   return (
@@ -41,9 +46,23 @@ export default function CustomerQuotationPaper({ quotation, company, summary, sc
   const issueDate = printDate(quotation.issue_date)
   const projectName = quotation.projects?.project_name || quotation.project_name || quotation.title || quotation.subject || ''
   const website = company.website || 'https://anvaandco.com/'
+  const [installments, setInstallments] = useState([])
+
+  // งวดชำระพิมพ์ในหมายเหตุแบบตัวอย่าง โหลดไม่ได้ก็ยังพิมพ์ได้ แค่ไม่มีงวด
+  useEffect(() => {
+    if (quotation.payment_plan !== 'installments' || !quotation.id) return
+    supabase
+      .from('quotation_installments')
+      .select('seq, label, amount_type, amount_value')
+      .eq('quotation_id', quotation.id)
+      .order('seq')
+      .then(({ data }) => setInstallments(data || []))
+  }, [quotation.id, quotation.payment_plan])
 
   return (
-    // หัวเอกสารอยู่ใน thead เพื่อให้ซ้ำทุกหน้าตอนพิมพ์
+    <>
+    <style>{PAGE_NUMBER_CSS}</style>
+    {/* หัวเอกสารอยู่ใน thead เพื่อให้ซ้ำทุกหน้าตอนพิมพ์ */}
     <table className="w-full border-collapse text-[11px] leading-normal">
       <thead className="break-inside-avoid">
         <tr>
@@ -106,7 +125,7 @@ export default function CustomerQuotationPaper({ quotation, company, summary, sc
                           <div key={g.category ?? i} className="break-inside-avoid">
                             <div className="font-medium text-neutral-900">{i + 1}. {g.category || 'รายการอื่นๆ'}</div>
                             {g.rows.length > 0 ? (
-                              <div className="pl-3 space-y-1 text-neutral-700">
+                              <div className="space-y-1 text-neutral-700">
                                 {g.rows.map((it, k) => (
                                   <div key={it.id || k}>
                                     <div>{it.item_name}</div>
@@ -116,7 +135,7 @@ export default function CustomerQuotationPaper({ quotation, company, summary, sc
                                 ))}
                               </div>
                             ) : (
-                              <div className="pl-3 text-neutral-700">จำนวน 1 งาน</div>
+                              <div className="text-neutral-700">จำนวน 1 งาน</div>
                             )}
                           </div>
                         ))}
@@ -154,7 +173,7 @@ export default function CustomerQuotationPaper({ quotation, company, summary, sc
 
             <div className="mt-4">
               <div className="qt-accent">หมายเหตุ</div>
-              <div className="whitespace-pre-line">{customerNotesText(quotation)}</div>
+              <div className="whitespace-pre-line">{customerNotesText(quotation, installments)}</div>
             </div>
 
             <div className="mt-12 flex items-end gap-4 break-inside-avoid">
@@ -184,5 +203,6 @@ export default function CustomerQuotationPaper({ quotation, company, summary, sc
         </tr>
       </tbody>
     </table>
+    </>
   )
 }

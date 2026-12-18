@@ -1,6 +1,7 @@
 import { QUOTATION_TYPES, calculateTaxBreakdown, inferQuotationTaxType, round2 } from './tax.js'
 import { isServiceOrLaborItem } from './quotationStockCheck.js'
-import { categoryName, showsCustomerDetail } from './boqPresets.js'
+import { categoryName, customerHeading, customerHeadingRank, showsCustomerDetail } from './boqPresets.js'
+import { baht } from './projects.js'
 
 /**
  * Determine quotation type ('project' | 'product') safely with QT-S prefix fallback for legacy rows.
@@ -133,31 +134,33 @@ export function buildCustomerPrintGroups(items = [], quotation = null, options =
   })
 }
 
+// มูลค่าบรรทัดตามราคาที่เก็บ ใช้เทียบหารายการหลักในหัวข้อเดียวกันเท่านั้น
+const lineValue = (item) => round2(item.unit_price || 0) * (Number(item.quantity) || 0)
+
 /**
- * ใบส่งลูกค้าแบบงานเหมา: หมวดหลัก 5 หมวดแรกแสดงรายการย่อย หมวดอื่นแค่หัวข้อ ไม่มีราคารายหมวด
- * หมวดที่มีแต่ค่าแรง/บริการไม่แสดง `open` คือ checkbox ในหน้าพิมพ์ ชนะค่าเริ่มต้น
+ * ใบส่งลูกค้าแบบงานเหมาตามตัวอย่างของบริษัท: เรียงหัวข้อตาม customerHeadingRank ไม่มีราคารายหัวข้อ
+ * 5 หัวข้อแรกแสดงรายการหลัก 1 บรรทัด (มูลค่าสูงสุดในหัวข้อ) หัวข้ออื่นแค่ชื่อ บรรทัดที่ไม่มีหัวข้อแสดงรายการหลักเสมอ
+ * หัวข้อที่มีแต่ค่าแรง/บริการไม่แสดง `open[หัวข้อ]` คือ checkbox ในหน้าพิมพ์ ชนะค่าเริ่มต้น
  */
 export function buildCustomerScopeGroups(items = [], quotation = null, open = {}) {
-  const numberedCats = new Map()
+  const mode = getCustomerPrintMode(quotation)
+  const groups = new Map()
   for (const item of items || []) {
-    const raw = String(item?.category || '').trim()
-    const clean = categoryName(raw) || null
-    if (clean && !numberedCats.has(clean)) numberedCats.set(clean, raw)
+    if (!isCustomerLine(item, mode)) continue
+    const heading = customerHeading(item.category, item.item_name) || null
+    if (!groups.has(heading)) groups.set(heading, [])
+    groups.get(heading).push(item)
   }
-
-  const defaults = Object.fromEntries(
-    groupLinesByCategory(items)
-      .filter((g) => {
-        if (!g.category) return false
-        const raw = numberedCats.get(g.category) || ''
-        const isNumbered1to5 = /^[1-5]\./.test(raw)
-        return !showsCustomerDetail(g.category) && !isNumbered1to5
-      })
-      .map((g) => [g.category, false])
-  )
-  return buildCustomerPrintGroups(items, quotation, { open: { ...defaults, ...open }, includePricing: false })
-    .filter((g) => g.printable)
-    .map(({ category, rows }) => ({ category, rows }))
+  return [...groups]
+    .sort(([a], [b]) => customerHeadingRank(a) - customerHeadingRank(b))
+    .map(([category, lines]) => {
+      const wanted = category === null || (open[category] ?? showsCustomerDetail(category))
+      const shown = lines.filter((item) => !item.print_hidden)
+      // ติ๊กหัวข้อที่ปิดตาไว้ทุกบรรทัด = ใช้บรรทัดที่ปิดตาไว้
+      const pool = !wanted ? [] : shown.length > 0 || open[category] !== true ? shown : lines
+      const main = pool.reduce((best, item) => (best && lineValue(best) >= lineValue(item) ? best : item), null)
+      return { category, rows: main ? [toCustomerLine(main, quotation, { includePricing: false })] : [] }
+    })
 }
 
 /** ใบใช้ภายในเท่านั้น: ทุกบรรทัดรวมที่ปิดตาและค่าแรง พร้อมต้นทุนต่อหน่วย ห้ามใช้กับเอกสารลูกค้า */
@@ -286,10 +289,16 @@ export function printDate(value) {
   return y ? `${d}/${m}/${y}` : '-'
 }
 
-/** หมายเหตุบนใบส่งลูกค้า เติมบรรทัดยืนราคาให้เมื่อผู้ใช้ไม่ได้เขียนเอง */
-export function customerNotesText(quotation = {}) {
+/**
+ * หมายเหตุบนใบส่งลูกค้าตามตัวอย่าง: ข้อความผู้ใช้ แล้วเงื่อนไขการชำระตามงวด (แถว quotation_installments) แล้วบรรทัดยืนราคา
+ * ส่วนที่ผู้ใช้เขียนในหมายเหตุเองแล้ว (มีคำว่า งวดที่ / ยืนราคา) ไม่เติมซ้ำ
+ */
+export function customerNotesText(quotation = {}, installments = []) {
   const notes = String(quotation?.customer_notes || '').trim()
-  if (notes.includes('ยืนราคา')) return notes
-  const validity = `กำหนดยืนราคา ${quotation?.validity_days || 30} วัน นับตั้งแต่วันเสนอราคา`
-  return notes ? `${notes}\n${validity}` : validity
+  const terms = installments.length > 0 && !notes.includes('งวดที่')
+    ? ['เงื่อนไขการชำระ', ...installments.map((r) =>
+        `งวดที่ ${r.seq} (${r.amount_type === 'percent' ? `${Number(r.amount_value)}%` : `${baht(r.amount_value)} บาท`}) : ${r.label || ''}`.trim())]
+    : []
+  const validity = notes.includes('ยืนราคา') ? [] : [`กำหนดยืนราคา ${quotation?.validity_days || 30} วัน นับตั้งแต่วันเสนอราคา`]
+  return [notes, ...terms, ...validity].filter(Boolean).join('\n')
 }

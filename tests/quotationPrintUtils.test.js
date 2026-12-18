@@ -329,6 +329,29 @@ describe('customer scope and internal print', () => {
     assert.deepEqual(opened.map((g) => g.rows.length), [0, 1])
   })
 
+  it('customer: headings follow the company sample, battery gets its own heading, one main line per heading', () => {
+    const lines = [
+      { item_name: 'Rail 4.8m', category: 'PV MOUNTING STRUCTURE', quantity: 20, unit: 'Unit', unit_price: 450 },
+      { item_name: 'AESS-001 Emergency Stop Switch', category: 'GATE WAY', quantity: 1, unit: 'Unit', unit_price: 2385 },
+      { item_name: 'ADCU-M0 (10)', category: 'GATE WAY', quantity: 1, unit: 'Unit', unit_price: 4860 },
+      { item_name: 'S6-EH3P15K03-NV-YD-L', category: '2. INVERTER & BATTERY', quantity: 1, unit: 'Unit', unit_price: 57900 },
+      { item_name: 'Solis-Battery lntelliHome-16kWh-OD', category: 'INVERTER & BATTERY', quantity: 1, unit: 'Unit', unit_price: 68000 },
+      { item_name: 'ไม่มีหัวข้อ', quantity: 1, unit: 'Unit', unit_price: 1 },
+      { item_name: 'EV Charger', category: 'งานเพิ่ม', quantity: 1, unit: 'Unit', unit_price: 1 },
+      { item_name: 'Longi 650', category: 'PV MODULE', quantity: 48, unit: 'Panel', unit_price: 3550 },
+    ]
+    const groups = buildCustomerScopeGroups(lines, quotation)
+    assert.deepEqual(groups.map((g) => [g.category, g.rows.map((r) => r.item_name)]), [
+      ['PV MODULE', ['Longi 650']],
+      ['INVERTER', ['S6-EH3P15K03-NV-YD-L']],
+      ['GATE WAY', ['ADCU-M0 (10)']],
+      ['BATTERY', ['Solis-Battery lntelliHome-16kWh-OD']],
+      ['PV MOUNTING STRUCTURE', []],
+      ['งานเพิ่ม', []],
+      [null, ['ไม่มีหัวข้อ']],
+    ])
+  })
+
   it('internal: every line with its cost, totals add up', () => {
     const groups = buildInternalPrintGroups(items, quotation)
     assert.deepEqual(groups.map((g) => [g.rows.length, g.total, g.cost]), [[2, 4810, 3845], [1, 50, 40], [1, 50, 45]])
@@ -345,4 +368,16 @@ it('customer paper: validity line is added only when the notes do not state it',
   assert.equal(customerNotesText({ validity_days: 7 }), 'กำหนดยืนราคา 7 วัน นับตั้งแต่วันเสนอราคา')
   assert.equal(customerNotesText({ validity_days: 7, customer_notes: 'งวดที่ 1' }), 'งวดที่ 1\nกำหนดยืนราคา 7 วัน นับตั้งแต่วันเสนอราคา')
   assert.equal(customerNotesText({ customer_notes: 'กำหนดยืนราคา 15 วัน' }), 'กำหนดยืนราคา 15 วัน')
+})
+
+it('customer paper: installment plan prints as payment terms unless the notes already list them', () => {
+  const plan = [
+    { seq: 1, label: 'จองสิทธิ์และเซ็นสัญญา', amount_type: 'percent', amount_value: '10.00' },
+    { seq: 2, label: 'ส่งมอบงาน', amount_type: 'amount', amount_value: 5000 },
+  ]
+  assert.equal(
+    customerNotesText({ validity_days: 7 }, plan),
+    'เงื่อนไขการชำระ\nงวดที่ 1 (10%) : จองสิทธิ์และเซ็นสัญญา\nงวดที่ 2 (5,000.00 บาท) : ส่งมอบงาน\nกำหนดยืนราคา 7 วัน นับตั้งแต่วันเสนอราคา'
+  )
+  assert.equal(customerNotesText({ customer_notes: 'งวดที่ 1 (50%)', validity_days: 7 }, plan), 'งวดที่ 1 (50%)\nกำหนดยืนราคา 7 วัน นับตั้งแต่วันเสนอราคา')
 })

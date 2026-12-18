@@ -103,9 +103,23 @@ const DEFAULT_PRESETS = {
 /** ชื่อหมวดที่ไม่มีเลขนำหน้า: BOQ/ใบเสนอราคาเก่าบันทึกเป็น "1. PV MODULE" */
 export const categoryName = (name) => String(name || '').trim().replace(/^\d{1,2}\.\s+/, '')
 
-// 5 หมวดแรก (อุปกรณ์หลัก) แสดงรายการย่อยในใบเสนอราคาที่ส่งลูกค้า หมวดอื่นแสดงแค่หัวข้อ
-const CUSTOMER_DETAIL_KEYS = new Set(Object.keys(DEFAULT_PRESETS).slice(0, 5).map((n) => n.toLowerCase()))
-export const showsCustomerDetail = (category) => CUSTOMER_DETAIL_KEYS.has(categoryKey(category))
+// ใบเสนอราคาส่งลูกค้าเรียงหัวข้อตามตัวอย่างของบริษัท: อุปกรณ์หลัก 5 อย่าง (แบตเตอรี่แยกจาก INVERTER & BATTERY) แล้วหัวข้อ BOQ ที่เหลือ
+// 5 หัวข้อแรกแสดงรายการย่อย หัวข้ออื่นแสดงแค่ชื่อ ชื่อที่ซ้ำในลิสต์ไม่มีผล เพราะ indexOf เจอตัวแรกก่อน
+const CUSTOMER_ORDER = ['PV MODULE', 'INVERTER', 'OPTIMIZER', 'GATE WAY', 'BATTERY', ...Object.keys(DEFAULT_PRESETS)].map((n) => n.toLowerCase())
+
+/** หัวข้อบนใบส่งลูกค้า: บรรทัดใน INVERTER & BATTERY ที่ชื่อมี battery/แบต/kWh แยกไปหัวข้อ BATTERY ที่เหลือเป็น INVERTER */
+export const customerHeading = (category, itemName) => {
+  const name = categoryName(category)
+  if (categoryKey(name) !== 'inverter & battery') return name
+  return /batter|แบต|kwh/i.test(itemName || '') ? 'BATTERY' : 'INVERTER'
+}
+
+/** ลำดับหัวข้อบนใบส่งลูกค้า หัวข้อที่ไม่รู้จักต่อท้าย บรรทัดที่ไม่มีหัวข้ออยู่ท้ายสุด */
+export const customerHeadingRank = (category) => {
+  const i = CUSTOMER_ORDER.indexOf(categoryKey(category))
+  return i >= 0 ? i : CUSTOMER_ORDER.length + (category ? 0 : 1)
+}
+export const showsCustomerDetail = (category) => customerHeadingRank(category) < 5
 
 export const presetKey = (name) => String(name || '').trim().toLowerCase()
 export const categoryKey = (name) => presetKey(categoryName(name))
