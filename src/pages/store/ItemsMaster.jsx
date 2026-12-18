@@ -463,31 +463,6 @@ export default function ItemsMaster() {
     }
   }
 
-  // ล้างข้อมูลจำลองสโตร์ทั้งหมด (Wipe All Mock Store Data)
-  async function handleClearAllMockItems() {
-    if (!await confirmDanger('ยืนยันลบข้อมูลวัสดุจำลองทั้งหมดในสโตร์หรือไม่?\n\nการกระทำนี้จะล้างรายการพัสดุจำลองและประวัติสต็อกทดสอบทั้งหมด เพื่อให้คลังสินค้าว่างเปล่า สะอาด 100% พร้อมสำหรับการป้อนข้อมูลจริงของบริษัท')) {
-      return
-    }
-
-    setSaving(true)
-    setError('')
-
-    try {
-      const { error: rpcErr } = await supabase.rpc('clear_mock_store_data')
-      if (rpcErr) throw rpcErr
-
-      setSuccess('ลบข้อมูลจำลองในสโตร์ทั้งหมดเรียบร้อยแล้ว คลังสินค้าสะอาด 100% พร้อมป้อนข้อมูลจริง!')
-      setTimeout(() => setSuccess(''), 5000)
-      load()
-    } catch (err) {
-      console.error('Clear mock data error:', err)
-      setError(`ไม่สามารถล้างข้อมูลจำลองได้: ${err.message || 'เกิดข้อผิดพลาด'}`)
-    } finally {
-      setSaving(false)
-      setUploading(false)
-    }
-  }
-
   // หมวดหมู่: เพิ่มใหม่ (Create)
   async function addCategory(e) {
     e.preventDefault()
@@ -1173,19 +1148,6 @@ export default function ItemsMaster() {
               <span>การ์ดวัสดุ</span>
             </button>
           </div>
-
-          {items.length > 0 && (
-            <button
-              type="button"
-              onClick={handleClearAllMockItems}
-              disabled={saving}
-              className="h-10 rounded-lg border border-rose-300 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 px-3 py-1.5 text-sm font-semibold transition flex items-center gap-1.5 shadow-xs whitespace-nowrap cursor-pointer"
-              title="ลบรายการจำลองทั้งหมดในสโตร์ เพื่อเตรียมป้อนข้อมูลจริง"
-            >
-              <Trash2 className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
-              <span>ล้างข้อมูลจำลอง</span>
-            </button>
-          )}
         </div>
       </div>
 

@@ -24,7 +24,20 @@ Not viewed yet: returns page, issue form, adjust-stock form.
 13. Return form keeps the item and project selected after a successful save (can double-submit by accident).
 - Worked: empty-submit validation on return, over-stock block on issue, issue request -> pending -> approve (ISS2026-0004, 1 bottle, 46.73 baht). No console errors.
 - Mock rows written on dev: ADJ2026-0001, ISS2026-0004. Stock changed: ชุดจับยึดแผง 0 -> 6, น้ำยาล้างห้องน้ำ 3 -> 2.
-- Not clicked yet: PO receive (writes GL/AP), direct stock-in, item create/edit, scrap/adjust-down, reject issue.
+- Second click-through round (all worked, no console errors): scrap 1 item from Office (ADJ2026-0002; over-stock scrap blocked, message clears when fixed), PO receive PO2026-0026 (RI2026-0026, GL posted), direct stock-in 3 x แปรงขัด, create item ITM-002 then delete it, reject issue ISS2026-0005, edit modal opens.
+- Still not clicked on purpose: "ล้างข้อมูลจำลอง" (deletes data).
+
+## Found in second round
+14. "มูลค่าเบิกรวม (ที่แสดง)" on the issue/return history counts rejected issues: 6,701.73 + 46.73 (rejected ISS2026-0005) = 6,748.46. Should exclude rejected and pending.
+15. Direct stock-in: typed unit price 30 but the lot was saved at 28.04 (the item's average cost) and the preview also showed 28.04. Either the price field is ignored or my typing did not register (field is hidden from screenshots). Needs a manual check.
+16. A stock return (ADJ) and a scrap show up in "ประวัติรับเข้าสโตร์แล้ว" (count 24 -> 25 after my return). Title/count mislead; returns have GL "ไม่ลงบัญชี" while stock value changes by 4,140 baht (known: adjust has no JV).
+17. Add-item form: required-field message is the browser's English "Please fill out this field." Other forms use Thai messages.
+18. Add-item form: initial qty/unit/reorder fields look empty (grey placeholders) but are pre-filled (reorder defaulted to 5, unit to ชิ้น), so typing appends ("5"+"3" = 53). Use real placeholders or select-on-focus.
+19. Edit-item modal has an editable "จำนวนคงเหลือ" field. If it saves directly it changes stock without a movement record. Not tested.
+20. Issue form: the destination-required error appears twice under the project field.
+21. Project/item search boxes keep old text when reopened; typing appends and gives "not found".
+22. Pending-PO table at 1920px wide fits all 6 columns; clipping (item 1) only appears around 1050px.
+- Stock now: ชุดจับยึดแผง 6, น้ำยาล้างห้องน้ำ 2, แปรงขัด 3 (1 scrapped, then +3), reorder-alert counts changed (หมดสต็อก 7).
 
 ## Notes
 - Issues page: 3 issues, all approved, 0 pending. The pending-approval flow is untested.
