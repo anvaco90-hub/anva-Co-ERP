@@ -31,9 +31,21 @@ import TableSortFilter from '../../components/TableSortFilter'
 import GoodsReceiptReportModal from '../../components/reports/GoodsReceiptReportModal'
 import Modal from '../../components/common/Modal'
 import { localToday, localYmd } from '../../lib/dates'
-import { dedupeReceiptLots, receiptTotalValue } from '../../lib/receiptLotDedupe'
+import { dedupeReceiptLots, receiptTotalValue, filterReceiptView, isRealReceipt } from '../../lib/receiptLotDedupe'
 
 const TYPE = { receipt: 'รับเข้าสโตร์', adjustment: 'ปรับปรุงสต็อก', migration: 'ยกมา' }
+// business-status badge colors: one hue per lot type so a stock return never looks like a purchase
+const TYPE_BADGE = {
+  receipt: 'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800',
+  adjustment: 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800',
+  migration: 'bg-violet-50 text-violet-800 border-violet-300 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-800',
+}
+const SOURCE_FILTERS = [
+  { id: 'all', label: 'ทั้งหมด' },
+  { id: 'receipt', label: 'รับเข้าสโตร์' },
+  { id: 'adjustment', label: 'ปรับปรุงสต็อก' },
+  { id: 'migration', label: 'ยกมา' },
+]
 
 export default function ReceiptsList() {
   const { profile } = useAuth()
@@ -90,6 +102,7 @@ export default function ReceiptsList() {
   const [pageSize, setPageSize] = useState(20) // 10 | 20 | 50 | 100
   const [showStockInForm, setShowStockInForm] = useState(false)
   const [docViewMode, setDocViewMode] = useState('business') // 'business' | 'accounting'
+  const [sourceFilter, setSourceFilter] = useState('all') // 'all' | lot type
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -411,7 +424,7 @@ export default function ReceiptsList() {
   const shown = useMemo(() => {
     if (!deduplicatedRows) return []
     const q = search.trim().toLowerCase()
-    return deduplicatedRows.filter((r) => {
+    const searched = deduplicatedRows.filter((r) => {
       if (q) {
         const itemName = (r.inventory_items?.item_name ?? '').toLowerCase()
         const itemCode = (r.inventory_items?.item_code ?? '').toLowerCase()
@@ -434,7 +447,8 @@ export default function ReceiptsList() {
       if (endDate && r.received_date > endDate) return false
       return true
     })
-  }, [rows, search, startDate, endDate])
+    return filterReceiptView(searched, { view: docViewMode, source: sourceFilter })
+  }, [deduplicatedRows, search, startDate, endDate, docViewMode, sourceFilter])
 
   const paginatedRows = useMemo(() => {
     const start = (currentPage - 1) * pageSize
@@ -991,7 +1005,7 @@ export default function ReceiptsList() {
               <div className="flex items-center gap-2">
                 <span className="text-sm font-bold text-slate-700 dark:text-slate-300">มุมมอง:</span>
                 <button
-                  onClick={() => setDocViewMode('business')}
+                  onClick={() => { setDocViewMode('business'); setCurrentPage(1) }}
                   className={`px-3 py-1 text-sm font-semibold rounded-lg transition ${
                     docViewMode === 'business' ? 'bg-[var(--primary)] text-white shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                   }`}
@@ -999,13 +1013,18 @@ export default function ReceiptsList() {
                    เอกสารสโตร์
                 </button>
                 <button
-                  onClick={() => setDocViewMode('accounting')}
+                  onClick={() => { setDocViewMode('accounting'); setCurrentPage(1) }}
                   className={`px-3 py-1 text-sm font-semibold rounded-lg transition ${
                     docViewMode === 'accounting' ? 'bg-[var(--primary)] text-white shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                   }`}
                 >
                   ️ เอกสารบัญชีสต็อก (RI / GL)
                 </button>
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  {docViewMode === 'business'
+                    ? 'ทุกล็อตที่เข้าสโตร์ รวมปรับปรุง/ยกมา'
+                    : 'เฉพาะล็อตที่ลงบัญชีแล้ว (RI) ใช้กระทบยอดกับบัญชี'}
+                </span>
               </div>
 
               {/* ปุ่มพิมพ์รายงานประวัตินำเข้า (เลือกวัน/เดือน/ปี/โครงการ ได้) */}
@@ -1019,6 +1038,25 @@ export default function ReceiptsList() {
                 <span>พิมพ์รายงานประวัตินำเข้า</span>
               </button>
             </div>
+
+        {/* ตัวกรองที่มา (ประเภทล็อต) */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800 text-sm">
+          <span className="font-bold text-slate-600 dark:text-slate-300 mr-1">ที่มา:</span>
+          {SOURCE_FILTERS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => { setSourceFilter(f.id); setCurrentPage(1) }}
+              className={`px-2.5 py-1 rounded-lg text-sm font-semibold transition ${
+                sourceFilter === f.id
+                  ? 'bg-[var(--primary)] text-white shadow-xs'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
 
         {/* ตัวกรองช่วงเวลาดูประวัติย้อนหลัง */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-sm">
@@ -1083,8 +1121,11 @@ export default function ReceiptsList() {
       </div>
 
       <div className="text-sm text-slate-700 dark:text-slate-300 flex justify-between items-center font-medium">
-        <span>มูลค่ารับเข้าจริง (ที่แสดง ไม่รวมปรับปรุง/ยกมา):<b className="text-sky-800 dark:text-amber-400 font-mono text-sm font-bold">{baht(totalValue)}</b> บาท</span>
-        <span className="text-slate-500 dark:text-slate-400">แสดง {shown.length} รายการ</span>
+        <span>{docViewMode === 'accounting' ? 'มูลค่าตามบัญชี RI (ที่แสดง)' : 'มูลค่ารับเข้าจริง (ที่แสดง ไม่รวมปรับปรุง/ยกมา)'}:<b className="text-sky-800 dark:text-amber-400 font-mono text-sm font-bold">{baht(totalValue)}</b> บาท</span>
+        <span className="text-slate-500 dark:text-slate-400">
+          แสดง {shown.length} รายการ
+          {shown.some((r) => !isRealReceipt(r)) && ` (รับเข้าจริง ${shown.filter(isRealReceipt).length})`}
+        </span>
       </div>
 
       {/* ตารางแสดงล็อตรับเข้าพร้อม Dual Status Badges */}
@@ -1212,7 +1253,7 @@ export default function ReceiptsList() {
 
                     {/* สถานะธุรกิจ */}
                     <td className="py-3 px-3 text-center whitespace-nowrap">
-                      <span className="bg-sky-50 text-sky-800 px-2.5 py-0.5 rounded-md text-xs font-bold border border-sky-200">
+                      <span className={`px-2.5 py-0.5 rounded-md text-xs font-bold border ${TYPE_BADGE[r.lot_type] ?? TYPE_BADGE.receipt}`}>
                         {TYPE[r.lot_type] ?? 'รับเข้าสโตร์'}
                       </span>
                     </td>

@@ -37,3 +37,31 @@ test('receiptTotalValue counts only real receipts, not adjustments or opening ba
   ]
   assert.equal(receiptTotalValue(rows), 210)
 })
+
+import { filterReceiptView, isRealReceipt } from '../src/lib/receiptLotDedupe.js'
+
+const mix = [
+  { id: 'a', lot_type: 'receipt', grn_item_id: 'g1' },
+  { id: 'b', lot_type: 'receipt', grn_item_id: null },
+  { id: 'c', lot_type: 'adjustment', grn_item_id: null },
+  { id: 'd', lot_type: 'migration', grn_item_id: null },
+]
+const ids = (rs) => rs.map((r) => r.id).join('')
+
+test('isRealReceipt: receipt and missing lot_type count, adjustment and migration do not', () => {
+  assert.equal(isRealReceipt({ lot_type: 'receipt' }), true)
+  assert.equal(isRealReceipt({}), true)
+  assert.equal(isRealReceipt({ lot_type: 'adjustment' }), false)
+  assert.equal(isRealReceipt({ lot_type: 'migration' }), false)
+})
+
+test('filterReceiptView: store view keeps all, accounting view keeps only journal-posted lots', () => {
+  assert.equal(ids(filterReceiptView(mix, { view: 'business', source: 'all' })), 'abcd')
+  assert.equal(ids(filterReceiptView(mix, { view: 'accounting', source: 'all' })), 'a')
+})
+
+test('filterReceiptView: source filter', () => {
+  assert.equal(ids(filterReceiptView(mix, { view: 'business', source: 'receipt' })), 'ab')
+  assert.equal(ids(filterReceiptView(mix, { view: 'business', source: 'adjustment' })), 'c')
+  assert.equal(ids(filterReceiptView(mix, { view: 'business', source: 'migration' })), 'd')
+})

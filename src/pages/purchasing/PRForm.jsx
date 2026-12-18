@@ -1,4 +1,5 @@
 import { useCompanyProfile } from '../../components/useCompanyProfile'
+import { fetchLastPurchasePrices, lastPriceKey } from '../../lib/lastPurchasePrice'
 import { useEffect, useState, useRef } from 'react'
 import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
@@ -255,13 +256,15 @@ export default function PRForm() {
     // โหลดรายการวัสดุจากสโตร์ถ้ามีการกดปุ่ม "สั่ง PR" มาจากหน้าสต็อก (?item_id=...)
     const itId = params.get('item_id')
     if (itId && !id && !qId) {
-      supabase.from('inventory_items').select('id, item_code, item_name, unit, avg_unit_cost').eq('id', itId).single().then(({ data }) => {
+      supabase.from('inventory_items').select('id, item_code, item_name, unit, avg_unit_cost').eq('id', itId).single().then(async ({ data }) => {
         if (data) {
+          // no average cost yet: suggest the latest PO price instead of leaving the price blank
+          const poPrice = Number(data.avg_unit_cost) > 0 ? 0 : (await fetchLastPurchasePrices([data.item_name])).get(lastPriceKey(data.item_name))
           setItems([{
             item_name: data.item_name,
             quantity: '1',
             unit: data.unit || 'ชิ้น',
-            price: data.avg_unit_cost ? String(data.avg_unit_cost) : '',
+            price: data.avg_unit_cost ? String(data.avg_unit_cost) : poPrice ? String(poPrice) : '',
             autoCost: Number(data.avg_unit_cost) || undefined,
             item_id: data.id,
           }])

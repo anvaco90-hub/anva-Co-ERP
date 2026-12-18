@@ -39,8 +39,21 @@ export function dedupeReceiptLots(rows) {
 }
 
 // Real receipts only: stock returns/scraps (adjustment) and opening balances (migration) are not purchases.
+export const isRealReceipt = (r) => r.lot_type !== 'adjustment' && r.lot_type !== 'migration'
+
 export function receiptTotalValue(rows) {
   return (rows || [])
-    .filter((r) => r.lot_type !== 'adjustment' && r.lot_type !== 'migration')
+    .filter(isRealReceipt)
     .reduce((s, r) => s + Number(r.qty_received) * Number(r.unit_cost), 0)
+}
+
+// view 'accounting': only lots that posted a journal (made by a PO receipt, grn_item_id set).
+// source: 'all' | 'receipt' (real receipts) | 'adjustment' | 'migration'.
+export function filterReceiptView(rows, { view = 'business', source = 'all' } = {}) {
+  return (rows || []).filter((r) => {
+    if (view === 'accounting' && !r.grn_item_id) return false
+    if (source === 'all') return true
+    if (source === 'receipt') return isRealReceipt(r)
+    return r.lot_type === source
+  })
 }

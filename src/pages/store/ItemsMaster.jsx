@@ -1266,7 +1266,9 @@ export default function ItemsMaster() {
 
                       {/* 7. จุดเตือน */}
                       <td className="py-3.5 px-3 text-right font-mono text-sm text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                        {formatIntQty(it.reorder_point)}
+                        {Number(it.reorder_point) > 0
+                          ? formatIntQty(it.reorder_point)
+                          : <span className="text-amber-600 dark:text-amber-400 text-xs font-semibold" title="ยังไม่ตั้งจุดเตือน ระบบจะไม่แจ้งเตือนของใกล้หมด">ยังไม่ตั้ง</span>}
                       </td>
 
                       {/* 8. ราคาเฉลี่ย */}
