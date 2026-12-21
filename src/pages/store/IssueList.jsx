@@ -488,7 +488,7 @@ export default function IssueList() {
               className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold px-3.5 py-1.5 text-sm shadow-xs transition"
             >
               <ArrowUpFromLine className="h-3.5 w-3.5" />
-              <span>+ เบิกของ</span>
+              <span>เบิกของ</span>
             </Link>
           )}
 

@@ -38,6 +38,7 @@ import {
   Edit3,
 } from 'lucide-react'
 import Modal from '../../components/common/Modal'
+import PageHeader from '../../components/common/PageHeader'
 
 export default function StockList() {
   const { profile } = useAuth()
@@ -449,51 +450,51 @@ export default function StockList() {
   }
 
   return (
-    <div className="space-y-4 pb-12 text-slate-800 dark:text-slate-100">
-      {/* 1. Clean Header & Actions (QuotationList Standard) */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-            คลังพัสดุและอุปกรณ์ (Stock Inventory)
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+    <div className="space-y-3 pb-10 text-slate-800 dark:text-slate-100">
+      {/* 1. Standard PageHeader */}
+      <PageHeader
+        icon={Boxes}
+        title="คลังพัสดุและอุปกรณ์ (Stock Inventory)"
+        subtitle={
+          <>
             ตรวจสอบยอดคงเหลือ จุดเตือนสั่งซื้อ และจัดการเบิกจ่ายเข้าโครงการอย่างเป็นระบบ (มูลค่ารวม{' '}
             <b className="font-mono text-emerald-700 dark:text-emerald-400 tabular-nums">{baht(totalValue)}</b> บาท)
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowReport(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer"
-          >
-            <Printer className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
-            <span>พิมพ์รายงานสต็อก (PDF)</span>
-          </button>
-          {canManage && (
+          </>
+        }
+        actions={
+          <>
             <button
               type="button"
-              onClick={() => {
-                setQuickForm({
-                  name: '',
-                  category_id: cats[0]?.id || '',
-                  unit: 'ชิ้น',
-                  reorder_point: 5,
-                  initial_qty: 0,
-                  avg_cost: 0,
-                })
-                setQuickError('')
-                setShowQuickAddModal(true)
-              }}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)]   px-3.5 py-1.5 text-sm font-semibold text-white dark:text-slate-950 shadow-xs transition cursor-pointer"
+              onClick={() => setShowReport(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer"
             >
-              <Plus className="h-3.5 w-3.5" />
-              <span>+ เพิ่มพัสดุใหม่</span>
+              <Printer className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+              <span>พิมพ์รายงานสต็อก (PDF)</span>
             </button>
-          )}
-        </div>
-      </div>
+            {canManage && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuickForm({
+                    name: '',
+                    category_id: cats[0]?.id || '',
+                    unit: 'ชิ้น',
+                    reorder_point: 5,
+                    initial_qty: 0,
+                    avg_cost: 0,
+                  })
+                  setQuickError('')
+                  setShowQuickAddModal(true)
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-1.5 text-sm font-semibold text-white dark:text-slate-950 shadow-xs transition cursor-pointer"
+              >
+                <Plus className="h-4 w-4" />
+                <span>เพิ่มพัสดุใหม่</span>
+              </button>
+            )}
+          </>
+        }
+      />
 
       {/* แจ้งเตือนเมื่อเพิ่มพัสดุใหม่สำเร็จ (พร้อมรายละเอียดครบถ้วนตามข้อ 2) */}
       {addedItemAlert && (
@@ -538,7 +539,7 @@ export default function StockList() {
       )}
 
       {/* 2. Interactive KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {/* การ์ด 1: พัสดุทั้งหมด (Slate) */}
         <button
           type="button"
@@ -547,18 +548,18 @@ export default function StockList() {
             setOnlyOut(false)
             setOnlyReady(false)
           }}
-          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between ${!onlyLow && !onlyOut && !onlyReady
-              ? 'border-slate-800 dark:border-slate-200 bg-slate-50 dark:bg-slate-800/80 ring-2 ring-slate-800/20 dark:ring-slate-200/20 shadow-md'
+          className={`rounded-xl border px-4 py-3 text-left transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between ${!onlyLow && !onlyOut && !onlyReady
+              ? 'border-slate-800 dark:border-slate-200 bg-slate-50 dark:bg-slate-800/80 ring-2 ring-slate-800/15 dark:ring-slate-200/20 shadow-sm'
               : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-slate-400 dark:hover:border-slate-600 shadow-2xs'
             }`}
         >
           <div>
-            <div className="text-sm font-bold text-slate-700 dark:text-slate-300">พัสดุทั้งหมด</div>
-            <div className="mt-1 text-2xl font-bold font-mono text-slate-900 dark:text-white tabular-nums">
-              {items.length} <span className="text-sm font-normal text-slate-400">รายการ</span>
+            <div className="text-xs font-bold text-slate-600 dark:text-slate-300">พัสดุทั้งหมด</div>
+            <div className="mt-0.5 text-xl font-bold font-mono text-slate-900 dark:text-white tabular-nums">
+              {items.length} <span className="text-xs font-normal text-slate-400">รายการ</span>
             </div>
           </div>
-          <div className="mt-3 h-1 w-12 rounded-full bg-slate-500 dark:bg-slate-400" />
+          <div className="mt-2 h-1 w-10 rounded-full bg-slate-500 dark:bg-slate-400" />
         </button>
 
         {/* การ์ด 2: พร้อมเบิกใช้งาน (Emerald) */}
@@ -569,18 +570,18 @@ export default function StockList() {
             setOnlyLow(false)
             setOnlyOut(false)
           }}
-          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between ${onlyReady
-              ? 'border-emerald-600 dark:border-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 ring-2 ring-emerald-500/30 shadow-md'
+          className={`rounded-xl border px-4 py-3 text-left transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between ${onlyReady
+              ? 'border-emerald-600 dark:border-emerald-400 bg-emerald-50/80 dark:bg-emerald-950/40 ring-2 ring-emerald-500/25 shadow-sm'
               : 'border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-900 hover:border-emerald-400 dark:hover:border-emerald-700 shadow-2xs'
             }`}
         >
           <div>
-            <div className="text-sm font-bold text-emerald-800 dark:text-emerald-300">พร้อมเบิกใช้งาน</div>
-            <div className="mt-1 text-2xl font-bold font-mono text-emerald-700 dark:text-emerald-400 tabular-nums">
-              {readyCount} <span className="text-sm font-normal text-slate-400">รายการ</span>
+            <div className="text-xs font-bold text-emerald-800 dark:text-emerald-300">พร้อมเบิกใช้งาน</div>
+            <div className="mt-0.5 text-xl font-bold font-mono text-emerald-700 dark:text-emerald-400 tabular-nums">
+              {readyCount} <span className="text-xs font-normal text-slate-400">รายการ</span>
             </div>
           </div>
-          <div className="mt-3 h-1 w-12 rounded-full bg-emerald-500" />
+          <div className="mt-2 h-1 w-10 rounded-full bg-emerald-500" />
         </button>
 
         {/* การ์ด 3: ใกล้หมด เตือนสั่งซื้อ (Amber) */}
@@ -591,18 +592,18 @@ export default function StockList() {
             setOnlyOut(false)
             setOnlyReady(false)
           }}
-          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between ${onlyLow
-              ? 'border-amber-600 dark:border-amber-400 bg-amber-50 dark:bg-amber-950/50 ring-2 ring-amber-500/30 shadow-md'
+          className={`rounded-xl border px-4 py-3 text-left transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between ${onlyLow
+              ? 'border-amber-600 dark:border-amber-400 bg-amber-50/80 dark:bg-amber-950/40 ring-2 ring-amber-500/25 shadow-sm'
               : 'border-amber-300 dark:border-amber-800 bg-white dark:bg-slate-900 hover:border-amber-400 dark:hover:border-amber-700 shadow-2xs'
             }`}
         >
           <div>
-            <div className="text-sm font-bold text-amber-800 dark:text-amber-300">ใกล้หมด (เตือนสั่งซื้อ)</div>
-            <div className="mt-1 text-2xl font-bold font-mono text-amber-700 dark:text-amber-400 tabular-nums">
-              {lowCount} <span className="text-sm font-normal text-slate-400">รายการ</span>
+            <div className="text-xs font-bold text-amber-800 dark:text-amber-300">ใกล้หมด (เตือนสั่งซื้อ)</div>
+            <div className="mt-0.5 text-xl font-bold font-mono text-amber-700 dark:text-amber-400 tabular-nums">
+              {lowCount} <span className="text-xs font-normal text-slate-400">รายการ</span>
             </div>
           </div>
-          <div className="mt-3 h-1 w-12 rounded-full bg-amber-500" />
+          <div className="mt-2 h-1 w-10 rounded-full bg-amber-500" />
         </button>
 
         {/* การ์ด 4: หมดสต็อก ต้องออก PR (Rose) */}
@@ -613,18 +614,18 @@ export default function StockList() {
             setOnlyLow(false)
             setOnlyReady(false)
           }}
-          className={`rounded-2xl border p-4 text-left transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between ${onlyOut
-              ? 'border-rose-600 dark:border-rose-400 bg-rose-50 dark:bg-rose-950/50 ring-2 ring-rose-500/30 shadow-md'
+          className={`rounded-xl border px-4 py-3 text-left transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between ${onlyOut
+              ? 'border-rose-600 dark:border-rose-400 bg-rose-50/80 dark:bg-rose-950/40 ring-2 ring-rose-500/25 shadow-sm'
               : 'border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-900 hover:border-rose-400 dark:hover:border-rose-700 shadow-2xs'
             }`}
         >
           <div>
-            <div className="text-sm font-bold text-rose-800 dark:text-rose-300">หมดสต็อก (ต้องออก PR)</div>
-            <div className="mt-1 text-2xl font-bold font-mono text-rose-700 dark:text-rose-400 tabular-nums">
-              {outCount} <span className="text-sm font-normal text-slate-400">รายการ</span>
+            <div className="text-xs font-bold text-rose-800 dark:text-rose-300">หมดสต็อก (ต้องออก PR)</div>
+            <div className="mt-0.5 text-xl font-bold font-mono text-rose-700 dark:text-rose-400 tabular-nums">
+              {outCount} <span className="text-xs font-normal text-slate-400">รายการ</span>
             </div>
           </div>
-          <div className="mt-3 h-1 w-12 rounded-full bg-rose-500" />
+          <div className="mt-2 h-1 w-10 rounded-full bg-rose-500" />
         </button>
       </div>
 
