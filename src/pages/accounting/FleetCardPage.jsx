@@ -246,15 +246,15 @@ export default function FleetCardPage() {
 
       {viewing && (
         <DetailModal icon={Fuel} kind="การเติมน้ำมัน" no={viewing.vehicle_plate} onClose={() => setViewing(null)}
-          status={<span className={`text-sm font-semibold ${viewing.paid_date ? 'text-emerald-600' : 'text-amber-600'}`}>{viewing.paid_date ? 'ชำระแล้ว' : 'ยังไม่ชำระ'}</span>}
+          status={<span className={`text-xs font-semibold ${viewing.paid_date ? 'text-emerald-600' : 'text-amber-600'}`}>{viewing.paid_date ? 'ชำระแล้ว' : 'ยังไม่ชำระ'}</span>}
           actions={<Button onClick={() => { const r = viewing; setViewing(null); setEditing({ ...r, project_id: r.project_id || '', paid_date: r.paid_date || '', slip_no: r.slip_no || '', site_name: r.site_name || '' }) }}>แก้ไข</Button>}>
-          <DetailSection title="ข้อมูลการเติม">
-            <DetailRow label="วันที่เติม">{thDate(viewing.transaction_date)}</DetailRow>
-            <DetailRow label="ทะเบียนรถ">{viewing.vehicle_plate}</DetailRow>
-            <DetailRow label="ปั๊ม">{viewing.station_name || '-'}</DetailRow>
-            <DetailRow label="ผู้เบิก">{viewing.driver_name || '-'}</DetailRow>
-            <DetailRow label="ฝ่าย">{viewing.division || '-'}</DetailRow>
-            <DetailRow label="หน้างาน / โครงการ">{[viewing.site_name, viewing.projects?.project_name].filter(Boolean).join(' · ') || '-'}</DetailRow>
+          <DetailSection title="ข้อมูลการเติม" columns={2}>
+            <DetailRow stacked label="วันที่เติม">{thDate(viewing.transaction_date)}</DetailRow>
+            <DetailRow stacked label="ทะเบียนรถ">{viewing.vehicle_plate}</DetailRow>
+            <DetailRow stacked label="ปั๊ม">{viewing.station_name || '-'}</DetailRow>
+            <DetailRow stacked label="ผู้เบิก">{viewing.driver_name || '-'}</DetailRow>
+            <DetailRow stacked label="ฝ่าย">{viewing.division || '-'}</DetailRow>
+            <DetailRow stacked label="หน้างาน / โครงการ">{[viewing.site_name, viewing.projects?.project_name].filter(Boolean).join(' · ') || '-'}</DetailRow>
           </DetailSection>
           <DetailSection title="เอกสารและการชำระ">
             <DetailRow label="เลขที่ใบกำกับ">{viewing.slip_no || '-'}{viewing.vat_claim ? ' (ขอคืน VAT)' : ''}</DetailRow>

@@ -208,34 +208,34 @@ export default function DailyLaborPage() {
         return (
           <DetailModal icon={HardHat} kind="ค่าแรงรายวัน" no={s.title} status={<StatusBadge status={s.status} />} onClose={() => setViewing(null)}
             actions={<Button onClick={() => { setViewing(null); openEdit(s) }}>แก้ไข</Button>}>
-            <DetailSection title="ข้อมูลรายการ">
-              <DetailRow label="หัวหน้าช่าง">{s.lead_name || '-'}</DetailRow>
-              {s.lead_bank_name && <DetailRow label="บัญชีหัวหน้าช่าง">{s.lead_bank_name} {s.lead_bank_account_no || ''}</DetailRow>}
-              <DetailRow label="จำนวนคน">{new Set(lines.map((l) => l.worker_name)).size} คน</DetailRow>
-              <DetailRow label="วันที่จ่าย">{thDate(s.paid_date)}</DetailRow>
-              {s.notes && <DetailRow label="หมายเหตุ"><span className="block whitespace-pre-line text-left">{s.notes}</span></DetailRow>}
+            <DetailSection title="ข้อมูลรายการ" columns={2}>
+              <DetailRow stacked label="หัวหน้าช่าง">{s.lead_name || '-'}</DetailRow>
+              <DetailRow stacked label="จำนวนคน">{new Set(lines.map((l) => l.worker_name)).size} คน</DetailRow>
+              <DetailRow stacked label="วันที่จ่าย">{thDate(s.paid_date)}</DetailRow>
+              {s.lead_bank_name ? <DetailRow stacked label="บัญชีหัวหน้าช่าง">{s.lead_bank_name} {s.lead_bank_account_no || ''}</DetailRow> : <DetailRow stacked label="บัญชีหัวหน้าช่าง">-</DetailRow>}
+              {s.notes && <DetailRow stacked label="หมายเหตุ" span="sm:col-span-2"><span className="block whitespace-pre-line font-normal">{s.notes}</span></DetailRow>}
             </DetailSection>
             <section>
               <h4 className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">รายชื่อคนงาน ({lines.length} แถว)</h4>
               <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
-                <table className="w-full text-sm">
-                  <thead className="erp-thead"><tr><th className="px-3 py-2">ชื่อ</th><th className="px-3 py-2">หน้างาน</th><th className="px-3 py-2">ช่วงวันที่</th><th className="px-3 py-2 text-right">วัน</th><th className="px-3 py-2 text-right">ค่าแรง/วัน</th><th className="px-3 py-2 text-right">รวม</th></tr></thead>
+                <table className="w-full text-[13px]">
+                  <thead className="erp-thead text-xs"><tr><th className="px-3 py-1.5">ชื่อ</th><th className="px-3 py-1.5">หน้างาน</th><th className="px-3 py-1.5">ช่วงวันที่</th><th className="px-3 py-1.5 text-right">วัน</th><th className="px-3 py-1.5 text-right">ค่าแรง/วัน</th><th className="px-3 py-1.5 text-right">รวม</th></tr></thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {lines.map((l, i) => (
-                      <tr key={l.id || i}>
-                        <td className="px-3 py-2">{l.worker_name}{l.pay_via_lead && <span className="ml-1 text-xs text-slate-400">(โอนผ่านหัวหน้า)</span>}</td>
-                        <td className="px-3 py-2">{projectName(l.project_id)}</td>
-                        <td className="px-3 py-2 whitespace-nowrap">{thDate(l.start_date)} – {thDate(l.end_date)}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">{lineDays(l)}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">{baht(l.daily_rate || 0)}</td>
-                        <td className="px-3 py-2 text-right tabular-nums font-semibold">{baht(lineAmount(l))}</td>
+                      <tr key={l.id || i} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                        <td className="px-3 py-1.5">{l.worker_name}{l.pay_via_lead && <span className="ml-1 text-xs text-slate-400">(โอนผ่านหัวหน้า)</span>}</td>
+                        <td className="px-3 py-1.5">{projectName(l.project_id)}</td>
+                        <td className="px-3 py-1.5 whitespace-nowrap">{thDate(l.start_date)} – {thDate(l.end_date)}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">{lineDays(l)}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">{baht(l.daily_rate || 0)}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums font-semibold">{baht(lineAmount(l))}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             </section>
-            <DetailSection title="สรุปยอดเงิน">
+            <DetailSection title="สรุปยอดเงิน" className="sm:ml-auto sm:w-full sm:max-w-xs">
               <DetailRow label="ค่าแรงรวม">{money(t.total)}</DetailRow>
               {t.viaLead > 0 && <DetailRow label="โอนผ่านหัวหน้าช่าง">{money(w.leadNet)}</DetailRow>}
               {rate > 0 && <DetailRow label={`หัก ณ ที่จ่าย (${rate}%)`}>{money(w.wht)}</DetailRow>}
@@ -259,7 +259,7 @@ export default function DailyLaborPage() {
 }
 
 // one row per worker: columns from xl up, stacked with labels below that
-const ROW = 'xl:grid-cols-[1.75rem_minmax(0,1.35fr)_minmax(0,1fr)_9rem_9rem_4.25rem_6.5rem_6.5rem_2rem] xl:gap-2'
+const ROW = 'xl:grid-cols-[1.75rem_minmax(0,1.25fr)_minmax(0,1.35fr)_8.75rem_8.75rem_3.75rem_6.5rem_6.25rem_2rem] xl:gap-2'
 const dateCls = `${inputCls} !px-2`
 function Cell({ label, wide = false, children }) {
   return (
