@@ -68,7 +68,7 @@ export default function Pagination({
 
   return (
     <div
-      className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5 pt-4 pb-2 text-sm text-slate-600 dark:text-slate-400 select-none ${className}`}
+      className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 py-1.5 text-sm text-slate-600 dark:text-slate-400 select-none ${className}`}
     >
       {/* 1. สรุปจำนวนรายการ & ตัวเลือกจำนวนต่อหน้า (Items Info & Page Size Selector) */}
       <div className="flex flex-wrap items-center gap-2.5">

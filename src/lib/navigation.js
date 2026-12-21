@@ -75,16 +75,6 @@ function menuPageBreadcrumb(pathname, search) {
   return { module: section.label, feature: child.label, modulePath: section.matchChildrenOnly ? section.children[0].path : section.path }
 }
 
-export function getInitialExpandedSections(navItems = [], pathname = '/', search = '') {
-  const expanded = {}
-  for (const item of navItems || []) {
-    if (item?.children && item.children.length > 0) {
-      expanded[item.path] = isNavSectionActive(item, pathname, search)
-    }
-  }
-  return expanded
-}
-
 const LEGACY_SALES_PATHS = {
   '/accounting/billing': '/sales/billing',
   '/accounting/tax-invoices': '/sales/receipts',

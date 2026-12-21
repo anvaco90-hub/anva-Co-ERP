@@ -17,6 +17,7 @@ import { findRenamedCustomer, quotationCustomerPatch } from '../../lib/contactsU
 import { useAuth } from '../../context/AuthContext'
 import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
+import { formatThaiDate } from '../../lib/accounting'
 import { inferQuotationTaxType, round2 } from '../../lib/tax'
 import { fetchQuotationLinkedDocs } from '../../lib/salesBilling'
 import { computeQuotationWorkflow, getCustomerApprovalDisplay } from '../../lib/salesFlowUtils'
@@ -864,10 +865,10 @@ export default function QuotationDetail() {
             </span>
           </Info>
           <Info label="วันที่ออก">
-            <span className="tabular-nums">{quotation.issue_date ? new Date(quotation.issue_date).toLocaleDateString('th-TH') : '-'}</span>
+            <span className="tabular-nums">{formatThaiDate(quotation.issue_date)}</span>
           </Info>
           <Info label={`ยืนราคา ${quotation.validity_days || 30} วัน ถึง`}>
-            <span className="tabular-nums">{quotation.expiry_date ? new Date(quotation.expiry_date).toLocaleDateString('th-TH') : '-'}</span>
+            <span className="tabular-nums">{formatThaiDate(quotation.expiry_date)}</span>
           </Info>
           <Info label="ผู้เสนอราคา / ผู้ออกใบ">
             {[...new Set([quotation.sales_person, quotation.issued_by_name].filter(Boolean))].join(' / ') || '-'}

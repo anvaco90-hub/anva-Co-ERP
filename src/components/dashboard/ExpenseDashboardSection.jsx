@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { rowClick } from '../../lib/rowClick'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
   Building2,
@@ -124,6 +125,7 @@ export default function ExpenseDashboardSection({
   referenceDate = new Date(),
   trendYear = new Date().getFullYear(),
 }) {
+  const navigate = useNavigate()
   const [projectFilter, setProjectFilter] = useState('all')
   const [donutTab, setDonutTab] = useState('category') // 'category' | 'project'
   const [todoTab, setTodoTab] = useState('due') // 'due' | 'approval' | 'missing_tax'
@@ -644,7 +646,7 @@ export default function ExpenseDashboardSection({
                       ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300'
                       : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
                   return (
-                    <tr key={item.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
+                    <tr key={item.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition" {...rowClick(item.to && (() => navigate(item.to)))}>
                       <td className="py-3 px-4 max-w-[340px]">
                         <div className="flex items-center gap-2">
                           <span

@@ -1,6 +1,9 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
-import { Link } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { rowClick } from '../../lib/rowClick'
+import { Link, useNavigate } from 'react-router-dom'
+import { supabase, fetchAll } from '../../lib/supabase'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import { baht } from '../../lib/projects'
 import { exportToCSV } from '../../lib/accounting'
 import SearchableSelect from '../../components/SearchableSelect'
@@ -25,12 +28,14 @@ const THAI_MONTHS_FULL = [
 ]
 
 export default function JobCostReportPage() {
+  const navigate = useNavigate()
   const now = new Date()
   const [selectedYear, setSelectedYear] = useState(now.getFullYear())
   const [selectedMonth, setSelectedMonth] = useState('ALL') // 'ALL' | 1..12
   const [selectedProjectId, setSelectedProjectId] = useState('ALL')
   const [viewTab, setViewTab] = useState('projects') // 'projects' | 'monthly'
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
 
   const [projects, setProjects] = useState([])
   const [purchaseOrders, setPurchaseOrders] = useState([])
@@ -44,28 +49,27 @@ export default function JobCostReportPage() {
     try {
       const [prjRes, poRes, expRes, issRes, adjRes, invRes] = await Promise.all([
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
-        supabase.from('purchase_orders').select('id, project_id, order_date, created_at, total_amount, grand_total, status, purchase_order_items(item_id, goods_receipt_items(stock_lots(item_id)))'),
-        supabase.from('expenses').select('id, project_id, po_id, expense_date, created_at, total_amount, status'),
-        supabase
+        fetchAll(() => supabase.from('purchase_orders').select('id, project_id, order_date, created_at, total_amount, grand_total, status, purchase_order_items(item_id, goods_receipt_items(stock_lots(item_id)))')),
+        fetchAll(() => supabase.from('expenses').select('id, project_id, po_id, expense_date, created_at, total_amount, status')),
+        fetchAll(() => supabase
           .from('stock_issues')
-          .select('id, project_id, issue_date, created_at, approval_status, stock_issue_items(item_id, quantity, unit_cost, inventory_items(avg_unit_cost))')
+          .select('id, project_id, issue_date, created_at, approval_status, stock_issue_items(item_id, quantity, unit_cost, inventory_items(avg_unit_cost))'))
           .then((r) =>
             r.error
-              ? supabase
+              ? fetchAll(() => supabase
                   .from('stock_issues')
-                  .select('id, project_id, issue_date, created_at, stock_issue_items(item_id, quantity, unit_cost, inventory_items(avg_unit_cost))')
+                  .select('id, project_id, issue_date, created_at, stock_issue_items(item_id, quantity, unit_cost, inventory_items(avg_unit_cost))'))
               : r
           ),
-        supabase
+        fetchAll(() => supabase
           .from('stock_adjustments')
-          .select('id, source_project_id, item_id, qty_before, qty_after, unit_cost, created_at, inventory_items(avg_unit_cost)')
-          .then((r) => (r.error ? { data: [] } : r)),
-        supabase
+          .select('id, source_project_id, item_id, qty_before, qty_after, unit_cost, created_at, inventory_items(avg_unit_cost)')),
+        fetchAll(() => supabase
           .from('sales_invoices')
-          .select('id, project_id, issue_date, created_at, total_amount, status')
-          .then((r) => (r.error ? { data: [] } : r)),
+          .select('id, project_id, issue_date, created_at, total_amount, status')),
       ])
 
+      setLoadError(loadErrorOf(prjRes, poRes, expRes, issRes, adjRes, invRes))
       setProjects(prjRes.data || [])
       setPurchaseOrders(poRes.data || [])
       setExpenses(expRes.data || [])
@@ -194,6 +198,7 @@ export default function JobCostReportPage() {
           </>
         }
       />
+      <LoadError error={loadError} onRetry={loadData} loading={loading} />
 
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
@@ -294,7 +299,7 @@ export default function JobCostReportPage() {
                 </tr>
               ) : (
                 projectRows.map((r) => (
-                  <tr key={r.project_id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                  <tr key={r.project_id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50" {...rowClick(r.project_id && (() => navigate(`/projects/${r.project_id}`)))}>
                     <td className="py-3 px-4">
                       <Link
                         to={`/projects/${r.project_id}`}

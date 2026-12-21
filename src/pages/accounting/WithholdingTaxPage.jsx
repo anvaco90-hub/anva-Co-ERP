@@ -1,12 +1,17 @@
 import { getFileUrl } from '../../lib/files'
+import { rowClick } from '../../lib/rowClick'
 import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { toast } from '../../lib/toast'
 import { confirmDialog, confirmDanger } from '../../lib/confirmDialog'
 import { resolveWhtRow, whtRowsForOutput, whtDocKey, siblingIds } from '../../lib/whtPayee'
 import { groupCertificates, build50TawiPages, wrap50Tawi } from '../../lib/wht50Tawi'
 import WhtPayeeModal from './WhtPayeeModal'
+import WhtDetailModal from './WhtDetailModal'
+import Button from '../../components/common/Button'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { supabase, fetchAll } from '../../lib/supabase'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import { fetchUnifiedVendors, buildEntityLookupMap } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
 import { formatThaiDate } from '../../lib/accounting'
@@ -92,10 +97,12 @@ export default function WithholdingTaxPage() {
   const [vendors, setVendors] = useState([])
   const [projects, setProjects] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
 
   // Create WT Modal
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [payeeRow, setPayeeRow] = useState(null)
+  const [viewingRow, setViewingRow] = useState(null)
   const [editRows, setEditRows] = useState(null) // the lines of the document being edited
   const [rdRows, setRdRows] = useState(null) // page records offered to the upload file
 
@@ -116,7 +123,7 @@ export default function WithholdingTaxPage() {
       const vendorMap = buildEntityLookupMap(venList || [])
       // contact_id may point at a contact not flagged as vendor, which the vendor list leaves out
       const ids = [...new Set((taxRes.data || []).map((r) => r.contact_id).filter(Boolean))]
-      const { data: contacts } = ids.length
+      const { data: contacts, error: contactsError } = ids.length
         ? await supabase.from('contacts').select('*').in('id', ids)
         : { data: [] }
       const contactMap = new Map((contacts || []).map((c) => [c.id, c]))
@@ -130,6 +137,7 @@ export default function WithholdingTaxPage() {
         }
       })
       setRecords(enriched)
+      setLoadError(loadErrorOf(taxRes, prjRes, { error: contactsError }))
       setVendors(venList || [])
       setProjects(prjRes.data || [])
     } finally {
@@ -335,6 +343,8 @@ export default function WithholdingTaxPage() {
         </div>
       </div>
 
+      <LoadError error={loadError} onRetry={loadData} loading={loading} />
+
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
@@ -493,7 +503,7 @@ export default function WithholdingTaxPage() {
               paginatedRecords.map((row) => {
                 const formShort = WHT_FORMS.find((f) => f.id === row.tax_type)?.label || row.tax_type
                 return (
-                  <tr key={row.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
+                  <tr key={row.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60" {...rowClick(() => setViewingRow(row))}>
                     <td className="py-3 px-3 text-center">
                       <input
                         type="checkbox"
@@ -665,6 +675,14 @@ export default function WithholdingTaxPage() {
           month={selectedMonth}
           onClose={() => setRdRows(null)}
           onDownloaded={() => markFiled(rdRows)}
+        />
+      )}
+
+      {viewingRow && (
+        <WhtDetailModal
+          row={viewingRow}
+          onClose={() => setViewingRow(null)}
+          actions={<Button variant="secondary" icon={<Printer className="h-4 w-4" />} onClick={() => handlePrint50Tawi(certificateLines([viewingRow]), true)}>พิมพ์ 50 ทวิ</Button>}
         />
       )}
 

@@ -4,7 +4,9 @@ import { useEffect, useState, useMemo } from 'react'
 import StatusTabs from '../../components/common/StatusTabs'
 import FloatingMenu from '../../components/common/FloatingMenu'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import { fetchUnifiedCustomers } from '../../lib/contactsSync'
 import DocAlertPills, { docAlerts, docCustomer } from '../../components/common/DocAlertPills'
 import { findRenamedCustomer } from '../../lib/contactsUtils'
@@ -123,6 +125,7 @@ export default function QuotationList() {
   const [linkedPrs, setLinkedPrs] = useState([])
   const [linkedPos, setLinkedPos] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
 
   // ตัวกรองแบบกระชับ (Clean Filters)
   const [search, setSearch] = useState('')
@@ -258,39 +261,39 @@ export default function QuotationList() {
     setLoading(true)
     try {
       const [qRes, projRes, prRes, poRes] = await Promise.all([
-        supabase
+        fetchAll(() => supabase
           .from('quotations')
           .select('*, projects(id, project_code, project_name, status)')
-          .order('created_at', { ascending: false }),
+          .order('created_at', { ascending: false })),
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
-        supabase.from('purchase_requisitions').select('id, pr_no, status, notes, quotation_id, sales_quotation_no'),
-        supabase.from('purchase_orders').select('id, po_no, pr_id, status, notes, quotation_id, sales_quotation_no'),
+        fetchAll(() => supabase.from('purchase_requisitions').select('id, pr_no, status, notes, quotation_id, sales_quotation_no')),
+        fetchAll(() => supabase.from('purchase_orders').select('id, po_no, pr_id, status, notes, quotation_id, sales_quotation_no')),
       ])
 
-      if (qRes.error) {
-        console.error(qRes.error)
-        setQuotations([])
-      } else {
-        setQuotations(qRes.data || [])
-      }
+      let failed = loadErrorOf(qRes, projRes)
+      setQuotations(qRes.data || [])
       setProjects(projRes.data || [])
 
       if (!prRes.error) {
         setLinkedPrs(prRes.data || [])
       } else {
-        const prFb = await supabase.from('purchase_requisitions').select('id, pr_no, status, notes')
-        setLinkedPrs(prFb.error ? [] : prFb.data || [])
+        const prFb = await fetchAll(() => supabase.from('purchase_requisitions').select('id, pr_no, status, notes'))
+        setLinkedPrs(prFb.data || [])
+        failed ||= loadErrorOf(prFb)
       }
 
       if (!poRes.error) {
         setLinkedPos(poRes.data || [])
       } else {
-        const poFb = await supabase.from('purchase_orders').select('id, po_no, pr_id, status, notes')
-        setLinkedPos(poFb.error ? [] : poFb.data || [])
+        const poFb = await fetchAll(() => supabase.from('purchase_orders').select('id, po_no, pr_id, status, notes'))
+        setLinkedPos(poFb.data || [])
+        failed ||= loadErrorOf(poFb)
       }
+      setLoadError(failed)
     } catch (err) {
       console.error(err)
       setQuotations([])
+      setLoadError(loadErrorOf({ error: err }))
     } finally {
       setLoading(false)
     }
@@ -404,6 +407,8 @@ export default function QuotationList() {
         <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight">ใบเสนอราคา (QT)</h1>
         <Button size="sm" onClick={() => setCreateModalOpen(true)} icon={<Plus className="h-4 w-4" />}>สร้างใบเสนอราคา</Button>
       </div>
+
+      <LoadError error={loadError} onRetry={fetchQuotations} loading={loading} />
 
       {/* 2. สถานะ + ค้นหา + ตัวกรอง */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2 shadow-2xs space-y-1.5">

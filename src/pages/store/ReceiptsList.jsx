@@ -1,11 +1,14 @@
 import { Fragment, useCallback, useEffect, useState, useMemo } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import { useAuth } from '../../context/AuthContext'
 import { can } from '../../lib/permissions'
 import { formatIntQty, toIntQty } from '../../lib/store'
 import { baht } from '../../lib/projects'
-import { getPoDueStatus, formatThaiDate } from '../../lib/poDueStatus'
+import { getPoDueStatus } from '../../lib/poDueStatus'
+import { formatThaiDate } from '../../lib/accounting'
 import { buildReceivePayloadItems } from '../../lib/goodsReceiptUtils'
 import { executePoGoodsReceipt } from '../../lib/goodsReceiptAccounting'
 import {
@@ -43,7 +46,10 @@ export default function ReceiptsList() {
   const [items, setItems] = useState([])
   const [projects, setProjects] = useState([])
   const [pendingPos, setPendingPos] = useState([])
-  const [activeMainTab, setActiveMainTab] = useState('received') // 'received' | 'pending_po'
+  // in the URL so the "awaiting goods" alerts can open the receiving tab
+  const [searchParams, setSearchParams] = useSearchParams()
+  const activeMainTab = searchParams.get('tab') === 'pending' ? 'pending_po' : 'received'
+  const setActiveMainTab = (tab) => setSearchParams(tab === 'pending_po' ? { tab: 'pending' } : {}, { replace: true })
   const [search, setSearch] = useState('')
   const [sortBy, setSortBy] = useState('date_desc')
   const [categories, setCategories] = useState([])
@@ -89,6 +95,7 @@ export default function ReceiptsList() {
   const [docViewMode, setDocViewMode] = useState('business') // 'business' | 'accounting'
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [loadError, setLoadError] = useState('')
   const [success, setSuccess] = useState('')
 
   // ตัวกรองช่วงเวลา (Date Range Filters)
@@ -137,38 +144,46 @@ export default function ReceiptsList() {
   const [taxInvoiceDate, setTaxInvoiceDate] = useState(localToday())
 
   const loadData = useCallback(() => {
-    supabase.from('stock_lots')
+    setLoadError('')
+    // each part fills in as it arrives; a failed one must say so instead of showing an empty list
+    const fill = (set) => (res) => {
+      set(res.data ?? [])
+      if (res.error) setLoadError(loadErrorOf(res))
+    }
+    fetchAll(() => supabase.from('stock_lots')
       .select('id, item_id, grn_item_id, lot_type, received_date, qty_received, qty_remaining, unit_cost, created_at, inventory_items(id, item_code, item_name, unit, avg_unit_cost), projects(id, project_code, project_name), goods_receipt_items(goods_receipts(id, grn_no, po_id, purchase_orders(id, po_no, vendors(id, vendor_code, vendor_name))))')
       .order('created_at', { ascending: false })
-      .order('received_date', { ascending: false })
-      .limit(300)
-      .then(({ data, error }) => (error ? setError('โหลดไม่สำเร็จ') : setRows(data ?? [])))
+      .order('received_date', { ascending: false }))
+      .then(fill(setRows))
 
     fetchAll(() => supabase.from('inventory_items')
       .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost')
       .order('item_name'))
-      .then(({ data }) => setItems(data ?? []))
+      .then(fill(setItems))
 
     supabase.from('item_categories')
       .select('id, name, code_prefix')
       .order('name')
-      .then(({ data }) => setCategories(data ?? []))
+      .then(fill(setCategories))
 
     supabase.from('projects')
       .select('id, project_code, project_name')
       .order('project_code')
-      .then(({ data }) => setProjects(data ?? []))
+      .then(fill(setProjects))
 
-    supabase.from('purchase_orders')
+    fetchAll(() => supabase.from('purchase_orders')
       .select('*, vendors(id, vendor_code, vendor_name), projects(id, project_code, project_name), purchase_order_items(id, item_id, item_name, quantity, unit, unit_price, qty_received)')
       .in('status', ['open', 'partial', 'pending_receipt'])
-      .order('order_date', { ascending: false })
-      .then(({ data }) => setPendingPos(data ?? []))
+      .order('order_date', { ascending: false }))
+      .then(fill(setPendingPos))
   }, [])
 
   useEffect(() => {
     loadData()
   }, [loadData])
+
+  // an alert link can switch the tab without going through the tab buttons
+  useEffect(() => setCurrentPage(1), [activeMainTab])
 
   const selectedItem = items.find((i) => i.id === selectedItemId)
 
@@ -291,6 +306,7 @@ export default function ReceiptsList() {
       )
       setReceivingPo(null)
       loadData()
+      window.dispatchEvent(new Event('store-issues-updated')) // refresh the awaiting-goods counts
       setTimeout(() => setSuccess(''), grRes?.accountingError ? 15000 : 4000)
     } catch (err) {
       console.error('Confirm goods receipt failed:', err)
@@ -355,6 +371,7 @@ export default function ReceiptsList() {
       setProjectId('')
       setShowStockInForm(false)
       loadData()
+      window.dispatchEvent(new Event('store-issues-updated')) // refresh the awaiting-goods counts
     } catch (err) {
       console.error(err)
       setError(err.message || 'บันทึกรับเข้าไม่สำเร็จ')
@@ -565,6 +582,7 @@ export default function ReceiptsList() {
         )}
       </div>
 
+      <LoadError error={loadError} onRetry={loadData} />
       {error && <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</div>}
       {success && <div className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{success}</div>}
 

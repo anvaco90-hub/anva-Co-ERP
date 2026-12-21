@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { rowClick } from '../../lib/rowClick'
 import { Plus, Trash2, Fuel, Pencil, Calendar, Search, Car, List, BookCheck, Landmark } from 'lucide-react'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { useOutletContext } from 'react-router-dom'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
@@ -58,7 +59,7 @@ export default function FleetCardPage() {
   const load = useCallback(async () => {
     setLoading(true)
     const [f, v, p] = await Promise.all([
-      supabase.from('fleet_card_expenses').select('*, projects(project_code, project_name)').order('transaction_date', { ascending: false }),
+      fetchAll(() => supabase.from('fleet_card_expenses').select('*, projects(project_code, project_name)').order('transaction_date', { ascending: false })),
       supabase.from('fleet_vehicles').select('id, plate').order('plate'),
       supabase.from('projects').select('id, project_code, project_name').order('project_name'),
     ])
@@ -178,7 +179,7 @@ export default function FleetCardPage() {
               <tr><td colSpan={grid.months.length + 2} className="erp-empty">ไม่มีข้อมูลในช่วงที่เลือก</td></tr>
             ) : (
               grid.rows.map((g) => (
-                <tr key={g.key} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                <tr key={g.key} className="hover:bg-slate-50 dark:hover:bg-slate-800/50" {...rowClick(() => setQ(g.key))}>
                   <td className="py-3 px-4 font-semibold">{g.key}</td>
                   {grid.months.map((m) => <td key={m} className="py-3 px-4 text-right tabular-nums">{g.byMonth[m] ? baht(g.byMonth[m]) : '-'}</td>)}
                   <td className="py-3 px-4 text-right tabular-nums font-semibold">{baht(g.total)}</td>

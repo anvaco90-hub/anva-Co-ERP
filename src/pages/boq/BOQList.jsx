@@ -2,7 +2,9 @@ import { toast } from '../../lib/toast'
 import { confirmDanger, confirmDialog } from '../../lib/confirmDialog'
 import { useEffect, useState, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import { baht } from '../../lib/projects'
 import { useAuth } from '../../context/AuthContext'
 import { can, errorMessage } from '../../lib/permissions'
@@ -50,6 +52,7 @@ export default function BOQList() {
   const canEdit = can(profile?.role, 'quotations')
   const [boqs, setBoqs] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [printTarget, setPrintTarget] = useState(null) // { boq, items }
   const [envelopeTarget, setEnvelopeTarget] = useState(null)
   const [shareTarget, setShareTarget] = useState(null)
@@ -63,13 +66,11 @@ export default function BOQList() {
     try {
       // ดึงข้อมูล boqs และ projects ควบคู่กัน (แก้ปัญหา PostgREST Foreign Key Relationship Error: PGRST200)
       const [boqsRes, projectsRes] = await Promise.all([
-        supabase.from('boqs').select('*').order('created_at', { ascending: false }),
+        fetchAll(() => supabase.from('boqs').select('*').order('created_at', { ascending: false })),
         supabase.from('projects').select('id, project_code, project_name'),
       ])
 
-      if (boqsRes.error && boqsRes.error.code !== '42P01') {
-        console.error(boqsRes.error)
-      }
+      setLoadError(loadErrorOf(boqsRes, projectsRes))
 
       const projMap = new Map((projectsRes.data || []).map((p) => [p.id, p]))
       const merged = (boqsRes.data || []).map((b) => ({
@@ -80,6 +81,7 @@ export default function BOQList() {
       setBoqs(merged)
     } catch (err) {
       console.error('Failed to load BOQs:', err)
+      setLoadError(loadErrorOf({ error: err }))
     } finally {
       setLoading(false)
     }
@@ -213,6 +215,8 @@ export default function BOQList() {
         <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">BOQ</h1>
         <Button as={Link} to="/boq/new" size="sm" icon={<Plus className="h-4 w-4" />}>สร้าง BOQ ใหม่</Button>
       </div>
+
+      <LoadError error={loadError} onRetry={fetchBOQs} loading={loading} />
 
       {/* 2. Search and Filters */}
       <div className="rounded-2xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 p-3 shadow-2xs space-y-2.5">

@@ -2,7 +2,8 @@ import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { round2 } from '../../lib/tax'
 import { useEffect, useState, useMemo, useCallback } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
+import LoadError from '../../components/common/LoadError'
 import { useAuth } from '../../context/AuthContext'
 import { baht } from '../../lib/projects'
 import { exportToCSV, formatThaiDate } from '../../lib/accounting'
@@ -38,6 +39,7 @@ import {
 import EmployeeDetailModal from './EmployeeDetailModal'
 import AttendanceCheckInModal from './AttendanceCheckInModal'
 import PayslipModal from './PayslipModal'
+import PayrollReportModal from './PayrollReportModal'
 import HrAssetModal from './HrAssetModal'
 import LeaveDetailModal from './LeaveDetailModal'
 import AttendanceDetailModal from './AttendanceDetailModal'
@@ -45,6 +47,14 @@ import Pagination from '../../components/Pagination'
 import SearchableSelect from '../../components/SearchableSelect'
 import CurrencyInput from '../../components/CurrencyInput'
 import ModuleTabsBar from '../../components/common/ModuleTabsBar'
+import PageHeader from '../../components/common/PageHeader'
+import StatusTabs from '../../components/common/StatusTabs'
+import StatusBadge from '../../components/common/StatusBadge'
+import StatCards from '../../components/common/StatCards'
+import AlertBanner from '../../components/common/AlertBanner'
+import FilterBar from '../../components/common/FilterBar'
+import TableState from '../../components/common/TableState'
+import Button from '../../components/common/Button'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import {
   createDefaultAccountingDateFilter,
@@ -69,17 +79,13 @@ import {
   Printer,
   Download,
   UserCheck,
-  Smartphone,
   Laptop,
-  Car,
   Receipt,
   Sparkles,
   User,
   Camera,
   ExternalLink,
   Building2,
-  BellRing,
-  ArrowRight,
   Eye,
   Trash2,
   KeyRound,
@@ -89,6 +95,21 @@ import { localToday } from '../../lib/dates'
 
 const SSF_RATE = 0.05
 const OT_MULT = 1.5
+const SEARCH_INPUT = 'h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800'
+const ASSET_CATEGORIES = [
+  { key: 'ALL', label: 'ทั้งหมด' },
+  { key: 'โทรศัพท์', label: 'โทรศัพท์' },
+  { key: 'คอมพิวเตอร์', label: 'โน้ตบุ๊ก / ไอที' },
+  { key: 'ยานพาหนะ', label: 'รถบริษัท' },
+]
+const LEAVE_TABS = [
+  { key: 'ALL', label: 'ทุกสถานะ' },
+  { key: 'pending', label: 'รออนุมัติ', tone: 'warning' },
+  { key: 'approved', label: 'อนุมัติแล้ว', tone: 'success' },
+  { key: 'rejected', label: 'ไม่อนุมัติ', tone: 'danger' },
+]
+// an old leave its manager had passed is still waiting for HR
+const leaveTab = (l) => (l.status === 'manager_approved' ? 'pending' : l.status)
 const calcOtRate = (salary) => round2(((Number(salary) || 0) / 26 / 8) * OT_MULT)
 
 export default function HRDashboard() {
@@ -119,6 +140,8 @@ export default function HRDashboard() {
   const [payrollHistory, setPayrollHistory] = useState([])
   const [projects, setProjects] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [payrollLoadError, setPayrollLoadError] = useState('')
 
   // Search & Filters
   const [empSearch, setEmpSearch] = useState('')
@@ -144,6 +167,7 @@ export default function HRDashboard() {
   const [selectedAttendance, setSelectedAttendance] = useState(null)
   const [showCheckInModal, setShowCheckInModal] = useState(false)
   const [payslipEntry, setPayslipEntry] = useState(null)
+  const [showPayrollReport, setShowPayrollReport] = useState(false)
   const [showLeaveModal, setShowLeaveModal] = useState(false)
   const [leaveForm, setLeaveForm] = useState({
     emp_id: '',
@@ -201,12 +225,12 @@ export default function HRDashboard() {
     try {
       const [empRes, attRes, levRes, astRes, prjRes, deptRes] = await Promise.all([
         supabase.from('employees').select('*').order('emp_code', { ascending: true }),
-        supabase.from('attendance_records').select('*').order('work_date', { ascending: false }),
-        supabase
+        fetchAll(() => supabase.from('attendance_records').select('*').order('work_date', { ascending: false })),
+        fetchAll(() => supabase
           .from('leave_requests')
           .select('*')
           .order('created_at', { ascending: false })
-          .order('start_date', { ascending: false }),
+          .order('start_date', { ascending: false })),
         supabase.from('company_assets').select('*').order('asset_code', { ascending: true }),
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
         supabase
@@ -217,6 +241,7 @@ export default function HRDashboard() {
       ])
       const failed = [empRes, attRes, levRes, astRes, prjRes].find((r) => r.error)
       if (failed) toast(errorMessage(failed.error), 'error')
+      setLoadError(failed ? errorMessage(failed.error) : '')
       const empList = empRes.data || []
       setEmployees(empList)
       if ((deptRes.data || []).length > 0) setDepartmentsList(deptRes.data)
@@ -226,6 +251,7 @@ export default function HRDashboard() {
       setProjects(prjRes.data || [])
     } catch (err) {
       console.error(err)
+      setLoadError(errorMessage(err))
     } finally {
       setLoading(false)
     }
@@ -233,10 +259,12 @@ export default function HRDashboard() {
 
   const loadPayrollHistory = useCallback(async () => {
     try {
-      const rows = await fetchPayrollHistory({ limit: 200 })
+      const rows = await fetchPayrollHistory()
       setPayrollHistory(rows)
+      setPayrollLoadError('')
     } catch (err) {
       console.error('fetchPayrollHistory', err)
+      setPayrollLoadError(errorMessage(err))
     }
   }, [])
 
@@ -308,7 +336,7 @@ export default function HRDashboard() {
     const q = leaveSearch.trim().toLowerCase()
     return leaves.filter((l) => {
       if (!matchesAccountingDateFilter(l.start_date, dateFilter)) return false
-      if (leaveStatusFilter !== 'ALL' && l.status !== leaveStatusFilter) return false
+      if (leaveStatusFilter !== 'ALL' && leaveTab(l) !== leaveStatusFilter) return false
       if (leaveTypeFilter !== 'ALL' && l.leave_type !== leaveTypeFilter) return false
       if (!q) return true
       return [l.emp_name, l.reason, l.start_date].filter(Boolean).some((v) => String(v).toLowerCase().includes(q))
@@ -486,7 +514,7 @@ export default function HRDashboard() {
     })
   }, [leaveForm.emp_id, leaveForm.start_date, leaveForm.end_date, leaves])
 
-  // Leave Submit & 2-Step Approval Workflow (Employee -> Manager -> HR Approved)
+  // Leave submit, then one approval: HR's is final
   async function handleSubmitLeave(e) {
     e.preventDefault()
     if (!leaveForm.emp_id) return toast('กรุณาเลือกพนักงาน', 'error')
@@ -532,13 +560,11 @@ export default function HRDashboard() {
     const actor = profile?.full_name || 'HR Admin'
     const baseUpd = { status: nextStatus, approver: actor }
     const extUpd =
-      nextStatus === 'manager_approved'
-        ? { ...baseUpd, manager_approved_by: actor, manager_approved_at: new Date().toISOString() }
-        : nextStatus === 'approved'
-          ? { ...baseUpd, approved_by: actor, approved_at: new Date().toISOString() }
-          : nextStatus === 'rejected'
-            ? { ...baseUpd, reject_reason: reasonText.trim() || null }
-            : baseUpd
+      nextStatus === 'approved'
+        ? { ...baseUpd, approved_by: actor, approved_at: new Date().toISOString() }
+        : nextStatus === 'rejected'
+          ? { ...baseUpd, reject_reason: reasonText.trim() || null }
+          : baseUpd
 
     let res = await supabase.from('leave_requests').update(extUpd).eq('id', leave.id)
     if (res.error && /column .* does not exist/i.test(res.error.message || '')) {
@@ -796,233 +822,177 @@ export default function HRDashboard() {
   }
 
   const handleExportBankFile = () => {
-    const rows = buildPayrollBankCsvRows(payrollHistory, employees)
+    const rows = buildPayrollBankCsvRows(filteredPayrollHistory, employees) // only what the table is filtered to
     exportToCSV(`Payroll_Bank_Transfer_${localToday()}`, rows)
   }
 
   const visibleTabs = [
-    { key: 'employees', label: 'ข้อมูลพนักงาน', Icon: Users },
-    { key: 'attendance', label: 'ลงเวลา GPS & OT', Icon: Clock },
-    { key: 'leaves', label: `ระบบลา${pendingLeaveItems.length > 0 ? ` (${pendingLeaveItems.length})` : ''}`, Icon: FileText },
-    { key: 'approvals', label: `ศูนย์อนุมัติ${totalPendingApprovals > 0 ? ` (${totalPendingApprovals})` : ''}`, Icon: ShieldCheck },
-    { key: 'payroll', label: 'เงินเดือน (Payroll)', Icon: DollarSign },
-    { key: 'assets', label: 'ทรัพย์สินบริษัท', Icon: Briefcase },
-    { key: 'accounts', label: 'บัญชีผู้ใช้', Icon: KeyRound },
+    { key: 'employees', label: 'ข้อมูลพนักงาน', Icon: Users, subtitle: 'ทะเบียนพนักงาน เอกสาร และเงินเดือน' },
+    { key: 'attendance', label: 'ลงเวลา GPS & OT', Icon: Clock, subtitle: 'เวลาเข้า-ออก พิกัด รูปยืนยัน และชั่วโมง OT' },
+    { key: 'leaves', label: 'ระบบลา', Icon: FileText, badge: pendingLeaveItems.length, subtitle: 'พนักงานยื่น → HR อนุมัติ' },
+    { key: 'approvals', label: 'ศูนย์อนุมัติ', Icon: ShieldCheck, badge: totalPendingApprovals, subtitle: 'คำขอลาและ OT ที่รออนุมัติ' },
+    { key: 'payroll', label: 'เงินเดือน (Payroll)', Icon: DollarSign, subtitle: 'ทำรอบจ่าย ประวัติจ่าย และสลิป PDF' },
+    { key: 'assets', label: 'ทรัพย์สินบริษัท', Icon: Briefcase, subtitle: 'ทรัพย์สินและอุปกรณ์ที่พนักงานถือครอง' },
+    { key: 'accounts', label: 'บัญชีผู้ใช้', Icon: KeyRound, subtitle: 'บัญชีเข้าระบบและสิทธิ์ตามฝ่าย' },
   ]
+  const currentTab = visibleTabs.find((t) => t.key === activeTab) || visibleTabs[0]
+
+  // ใช้ในแท็บพนักงานและทรัพย์สิน
+  const heldAssetAlert = inactiveAssetAlerts.length > 0 && (
+    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-sm text-amber-900">
+      <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" />
+      <span className="min-w-0 flex-1">
+        พบพนักงานพ้นสภาพที่ยังมีทรัพย์สินบริษัทค้างส่งคืน:{' '}
+        <strong>
+          {inactiveAssetAlerts
+            .map((item) => `${item.employee.full_name} (${item.heldAssets.length} รายการ)`)
+            .join(', ')}
+        </strong>
+      </span>
+      {activeTab !== 'assets' && (
+        <button type="button" onClick={() => selectHrTab('assets')} className="text-xs font-semibold text-amber-800 hover:underline cursor-pointer">
+          ตรวจสอบทรัพย์สิน →
+        </button>
+      )}
+    </div>
+  )
 
   if (!canEdit) return null
 
   return (
-    <div className="space-y-5 pb-12 text-slate-900 dark:text-slate-100">
-      {/* Header */}
-      <div className="rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div className="space-y-0.5">
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-            ระบบบริหารทรัพยากรบุคคล (HR &amp; Payroll)
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            ทะเบียนพนักงาน, ลงเวลา GPS + ถ่ายรูป, ระบบลา 2 ขั้นตอน, เงินเดือน + สลิป PDF, และศูนย์อนุมัติ
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          {canEdit && <button
-            type="button"
-            onClick={() => setShowCheckInModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 text-sm font-semibold text-white shadow-2xs cursor-pointer"
-          >
-            <MapPin className="h-4 w-4" />
-            <span>ลงเวลา GPS</span>
-          </button>}
-
-          <button
-            type="button"
-            onClick={() => {
-              loadAll()
-              loadPayrollHistory()
-            }}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 shadow-2xs cursor-pointer"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 text-[#1E88E5] ${loading ? 'animate-spin' : ''}`} />
-            <span>รีเฟรช</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Executive Dashboard KPI Strip (ตามมาตรฐาน /modern-erp-design) */}
-      {canEdit && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5">
-          <button
-            type="button"
-            onClick={() => setActiveTab('employees')}
-            className={`rounded-xl border p-4 text-left transition-all cursor-pointer flex flex-col justify-between ${
-              activeTab === 'employees'
-                ? 'border-sky-600 bg-sky-50/80 ring-2 ring-sky-500/25 shadow-sm'
-                : 'border-sky-300 bg-white hover:border-sky-400 shadow-2xs'
-            }`}
-          >
-            <div className="text-sm font-semibold text-sky-700 flex items-center justify-between">
-              <span>จำนวนพนักงาน</span>
-              <Users className="h-4 w-4 text-sky-600" />
-            </div>
-            <div className="mt-1.5 text-2xl font-bold font-mono text-sky-800 tabular-nums">
-              {kpis.totalEmployees} <span className="text-sm font-normal text-slate-500">คน</span>
-            </div>
-            <div className="mt-1 text-xs text-slate-500">ณ วันที่ {kpiDateLabel}</div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => canEdit && setActiveTab('payroll')}
-            className={`rounded-xl border p-4 text-left transition-all cursor-pointer ${
-              activeTab === 'payroll'
-                ? 'border-emerald-600 bg-emerald-50/80 ring-2 ring-emerald-500/25 shadow-sm'
-                : 'border-emerald-300 bg-white hover:border-emerald-400 shadow-2xs'
-            }`}
-          >
-            <div className="text-sm font-semibold text-emerald-700 flex items-center justify-between">
-              <span>ค่าใช้จ่ายเงินเดือน ({kpiMonthLabel})</span>
-              <DollarSign className="h-4 w-4 text-emerald-600" />
-            </div>
-            <div className="mt-1.5 text-xl font-bold font-mono text-emerald-800 tabular-nums">
-              {baht(kpis.paidThisMonth > 0 ? kpis.paidThisMonth : kpis.monthlySalaryExpense)}{' '}
-              <span className="text-sm font-normal text-slate-500">บ.</span>
-            </div>
-            <div className="mt-1 text-xs text-slate-600 space-y-0.5">
-              <div>จ่ายจริงเดือนนี้: <strong className="font-mono">{baht(kpis.paidThisMonth)}</strong> บ.</div>
-              <div>จ่ายสะสมปี {kpiYearBe}: <strong className="font-mono">{baht(kpis.paidThisYear)}</strong> บ.</div>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('leaves')}
-            className={`rounded-xl border p-4 text-left transition-all cursor-pointer ${
-              activeTab === 'leaves'
-                ? 'border-purple-600 bg-purple-50/80 ring-2 ring-purple-500/25 shadow-sm'
-                : 'border-purple-300 bg-white hover:border-purple-400 shadow-2xs'
-            }`}
-          >
-            <div className="text-sm font-semibold text-purple-700 flex items-center justify-between">
-              <span>คนลาวันนี้</span>
-              <Calendar className="h-4 w-4 text-purple-600" />
-            </div>
-            <div className="mt-1.5 text-2xl font-bold font-mono text-purple-800 tabular-nums">
-              {kpis.onLeaveToday} <span className="text-sm font-normal text-slate-500">คน</span>
-            </div>
-            <div className="mt-1 text-xs text-purple-700/80 truncate" title={kpis.onLeaveTodayNames.join(', ')}>
-              วันที่ {kpiDateLabel}{kpis.onLeaveTodayNames.length > 0 ? ` · ${kpis.onLeaveTodayNames.join(', ')}` : ''}
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('attendance')
-              setAttFilter('late')
-            }}
-            className={`rounded-xl border p-4 text-left transition-all cursor-pointer ${
-              activeTab === 'attendance' && attFilter === 'late'
-                ? 'border-rose-600 bg-rose-50/80 ring-2 ring-rose-500/25 shadow-sm'
-                : 'border-rose-300 bg-white hover:border-rose-400 shadow-2xs'
-            }`}
-          >
-            <div className="text-sm font-semibold text-rose-700 flex items-center justify-between">
-              <span>คนมาสายวันนี้</span>
-              <AlertCircle className="h-4 w-4 text-rose-600" />
-            </div>
-            <div className="mt-1.5 text-2xl font-bold font-mono text-rose-800 tabular-nums">
-              {kpis.lateToday} <span className="text-sm font-normal text-slate-500">คน</span>
-            </div>
-            <div className="mt-1 text-xs text-rose-700/80">
-              วันที่ {kpiDateLabel} · เดือนนี้ {kpis.lateMonth} ครั้ง
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('attendance')
-              setAttFilter('ot')
-            }}
-            className={`rounded-xl border p-4 text-left transition-all cursor-pointer ${
-              activeTab === 'attendance' && attFilter === 'ot'
-                ? 'border-amber-600 bg-amber-50/80 ring-2 ring-amber-500/25 shadow-sm'
-                : 'border-amber-300 bg-white hover:border-amber-400 shadow-2xs'
-            }`}
-          >
-            <div className="text-sm font-semibold text-amber-800 flex items-center justify-between">
-              <span>OT เดือนนี้ ({kpiMonthLabel})</span>
-              <Clock className="h-4 w-4 text-amber-600" />
-            </div>
-            <div className="mt-1.5 text-2xl font-bold font-mono text-amber-800 tabular-nums">
-              {kpis.otHoursMonth} <span className="text-sm font-normal text-slate-500">ชม.</span>
-            </div>
-            <div className="mt-1 text-xs text-amber-800/80">
-              สะสมทั้งปี {kpiYearBe}: {kpis.otHoursYear} ชม.
-            </div>
-          </button>
-        </div>
-      )}
-
-      {/* Navigation Tabs */}
+    <div className="space-y-3 pb-12 text-slate-900 dark:text-slate-100">
       <ModuleTabsBar
+        attached
         accent="sky"
-        sticky={false}
         activeKey={activeTab}
         onSelect={selectHrTab}
-        items={visibleTabs.map(({ key, label, Icon }) => ({
+        items={visibleTabs.map(({ key, label, Icon, badge }) => ({
           key,
           label,
           icon: Icon,
+          badge,
+          badgeHighlight: key === 'approvals',
         }))}
       />
 
-      {/* Prominent Pending Leave Notification Banner */}
-      {canEdit && pendingLeaveItems.length > 0 && (
-        <div className="rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm text-white shadow-md ring-1 ring-purple-400/50">
-          <div className="flex items-center gap-3 font-semibold">
-            <span className="relative flex h-8 w-8 items-center justify-center rounded-lg bg-white/20 text-white shrink-0">
-              <span className="animate-ping absolute inline-flex h-6 w-6 rounded-lg bg-white/40 opacity-75" />
-              <BellRing className="relative h-4 w-4" />
-            </span>
-            <div className="space-y-0.5">
-              <div className="text-sm font-bold tracking-tight">
-                แจ้งเตือนการลา: มีพนักงานยื่นคำขอลางาน{' '}
-                <span className="inline-flex items-center justify-center rounded-md bg-white px-2 py-0.5 font-mono text-sm font-extrabold text-purple-700 mx-0.5 shadow-2xs">
-                  {pendingLeaveItems.length}
-                </span>{' '}
-                รายการ รอตรวจสอบและอนุมัติ
-              </div>
-              <div className="text-xs font-medium text-purple-100">
-                ล่าสุด: {pendingLeaveItems[0]?.emp_name} ({LEAVE_TYPE_LABELS[pendingLeaveItems[0]?.leave_type] || pendingLeaveItems[0]?.leave_type} · {pendingLeaveItems[0]?.start_date})
-              </div>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setActiveTab('approvals')}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-white hover:bg-purple-50 px-3.5 py-2 text-sm font-semibold text-purple-700 transition shadow-sm shrink-0 cursor-pointer"
-          >
-            <span>ไปตรวจสอบ / อนุมัติเดี๋ยวนี้</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
+      <PageHeader
+        icon={currentTab.Icon}
+        title={currentTab.label}
+        subtitle={currentTab.subtitle}
+        actions={
+          <>
+            {activeTab === 'employees' && (
+              <>
+                <Button size="sm" variant="secondary" icon={<Printer className="h-3.5 w-3.5" />} tooltip="พิมพ์รายงานพนักงาน (มีรูป)" onClick={handlePrintEmployeeReport}>
+                  พิมพ์รายงาน
+                </Button>
+                <Button size="sm" variant="secondary" icon={<Building2 className="h-3.5 w-3.5" />} onClick={() => setShowDeptModal(true)}>
+                  จัดการแผนก ({departmentsList.length})
+                </Button>
+              </>
+            )}
+            {activeTab === 'payroll' && (
+              <Button size="sm" variant="secondary" icon={<Printer className="h-3.5 w-3.5" />} tooltip="เลือกช่วงเวลา ดูรายการจ่ายทั้งหมด และพิมพ์ A4" onClick={() => setShowPayrollReport(true)}>
+                รายงานจ่ายเงินเดือน
+              </Button>
+            )}
+            {activeTab === 'payroll' && payrollSubTab === 'history' && (
+              <Button size="sm" variant="secondary" icon={<Download className="h-3.5 w-3.5" />} tooltip="ส่งออกเฉพาะรายการที่กรองอยู่ในตาราง" onClick={handleExportBankFile}>
+                ส่งออกไฟล์โอนธนาคาร (CSV)
+              </Button>
+            )}
+            {activeTab === 'assets' && (
+              <Button as={Link} to="/expenses/assets" size="sm" variant="secondary" icon={<ExternalLink className="h-3.5 w-3.5" />}>
+                จัดการค่าเสื่อมราคา
+              </Button>
+            )}
+            <Button size="sm" variant={activeTab === 'attendance' ? 'primary' : 'secondary'} icon={<MapPin className="h-3.5 w-3.5" />} tooltip="Check-in / Check-out" onClick={() => setShowCheckInModal(true)}>
+              ลงเวลา GPS
+            </Button>
+            {activeTab === 'employees' && (
+              <Button size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => setEditingEmp({})}>เพิ่มพนักงาน</Button>
+            )}
+            {activeTab === 'leaves' && (
+              <Button size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => openLeaveModal('')}>ยื่นใบลา</Button>
+            )}
+            {activeTab === 'assets' && (
+              <Button size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => setEditingAsset({})}>เพิ่มทรัพย์สิน</Button>
+            )}
+            <Button
+              size="sm"
+              variant="icon"
+              tooltip="รีเฟรช"
+              aria-label="รีเฟรช"
+              icon={<RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />}
+              onClick={() => {
+                loadAll()
+                loadPayrollHistory()
+              }}
+            />
+          </>
+        }
+      />
+
+      <StatCards
+        className="grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
+        items={[
+          {
+            key: 'employees', label: 'พนักงาน', value: kpis.totalEmployees, unit: 'คน', icon: Users, tone: 'sky',
+            hint: `ณ ${kpiDateLabel}`,
+            active: activeTab === 'employees', onClick: () => selectHrTab('employees'),
+          },
+          {
+            key: 'payroll', label: `เงินเดือน ${kpiMonthLabel}`, icon: DollarSign, tone: 'emerald',
+            value: baht(kpis.paidThisMonth > 0 ? kpis.paidThisMonth : kpis.monthlySalaryExpense),
+            hint: `${kpis.paidThisMonth > 0 ? '' : 'ยังไม่จ่าย · '}ปีนี้ ${baht(kpis.paidThisYear)}`,
+            active: activeTab === 'payroll', onClick: () => selectHrTab('payroll'),
+          },
+          {
+            key: 'leaves', label: 'ลาวันนี้', value: kpis.onLeaveToday, unit: 'คน', icon: Calendar, tone: 'purple',
+            hint: kpis.onLeaveTodayNames.join(', ') || kpiDateLabel,
+            active: activeTab === 'leaves', onClick: () => selectHrTab('leaves'),
+          },
+          {
+            key: 'late', label: 'มาสายวันนี้', value: kpis.lateToday, unit: 'คน', icon: AlertCircle, tone: 'rose',
+            hint: `เดือนนี้ ${kpis.lateMonth} ครั้ง`,
+            active: activeTab === 'attendance' && attFilter === 'late',
+            onClick: () => { selectHrTab('attendance'); setAttFilter('late'); setPage('attendance', 1) },
+          },
+          {
+            key: 'ot', label: `OT ${kpiMonthLabel}`, value: kpis.otHoursMonth, unit: 'ชม.', icon: Clock, tone: 'amber',
+            hint: `ปี ${kpiYearBe}: ${kpis.otHoursYear} ชม.`,
+            active: activeTab === 'attendance' && attFilter === 'ot',
+            onClick: () => { selectHrTab('attendance'); setAttFilter('ot'); setPage('attendance', 1) },
+          },
+        ]}
+      />
+
+      {activeTab !== 'leaves' && <LoadError error={loadError || payrollLoadError} onRetry={() => { loadAll(); loadPayrollHistory() }} loading={loading} />}
+
+      {/* แจ้งเตือนใบลารออนุมัติ (ในศูนย์อนุมัติเห็นรายการอยู่แล้ว) */}
+      {activeTab !== 'approvals' && pendingLeaveItems.length > 0 && (
+        <AlertBanner
+          title={`ใบลารออนุมัติ ${pendingLeaveItems.length} รายการ`}
+          detail={`ล่าสุด ${pendingLeaveItems[0].emp_name} (${LEAVE_TYPE_LABELS[pendingLeaveItems[0].leave_type] || pendingLeaveItems[0].leave_type} · ${pendingLeaveItems[0].start_date}) · เหตุผล: ${pendingLeaveItems[0].reason || '-'}`}
+          actionLabel="ไปอนุมัติ"
+          onClick={() => selectHrTab('approvals')}
+        />
       )}
+
+      {(activeTab === 'employees' || activeTab === 'assets') && heldAssetAlert}
 
       {/* TAB 1: Employee Management */}
       {activeTab === 'employees' && (
         <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-visible">
-          <div className="p-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
-              <div className="relative w-full sm:w-72">
+          <div className="p-2 border-b border-slate-200 flex flex-wrap items-center gap-2">
+              <div className="relative w-full sm:w-80">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
                 <input
                   type="text"
                   value={empSearch}
-                  onChange={(e) => setEmpSearch(e.target.value)}
-                  placeholder="ค้นหาพนักงาน (รหัส, ชื่อ, ตำแหน่ง, แผนก)..."
-                  className="w-full rounded-xl border border-slate-200 pl-9 pr-3 py-2 text-sm"
+                  onChange={(e) => { setEmpSearch(e.target.value); setPage('employees', 1) }}
+                  placeholder="ค้นหารหัส, ชื่อ, ตำแหน่ง, แผนก..."
+                  className={SEARCH_INPUT}
                 />
               </div>
               <div className="w-full sm:w-56">
@@ -1038,79 +1008,27 @@ export default function HRDashboard() {
                   placeholder="เลือกแผนก..."
                 />
               </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={handlePrintEmployeeReport}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 cursor-pointer"
-              >
-                <Printer className="h-3.5 w-3.5 text-[#1E88E5]" />
-                <span>พิมพ์รายงานพนักงาน (มีรูป)</span>
-              </button>
-              {canEdit && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setShowDeptModal(true)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 cursor-pointer"
-                  >
-                    <Building2 className="h-3.5 w-3.5 text-[#1E88E5]" />
-                    <span>จัดการแผนก ({departmentsList.length})</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setEditingEmp({})}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 text-sm font-semibold text-white cursor-pointer"
-                  >
-                    <Plus className="h-4 w-4" />
-                    <span>เพิ่มพนักงานใหม่</span>
-                  </button>
-                </>
-              )}
-            </div>
+              <span className="ml-auto text-sm text-slate-500 dark:text-slate-400">พบ {filteredEmployees.length} คน</span>
           </div>
-          {inactiveAssetAlerts.length > 0 && (
-            <div className="mx-4 mt-3 rounded-xl border border-amber-300 bg-amber-50/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-sm text-amber-900">
-              <div className="flex items-center gap-2">
-                <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" />
-                <span>
-                  พบพนักงานพ้นสภาพที่ยังมีทรัพย์สินบริษัทค้างส่งคืน:{' '}
-                  <strong>
-                    {inactiveAssetAlerts
-                      .map((item) => `${item.employee.full_name} (${item.heldAssets.length} รายการ)`)
-                      .join(', ')}
-                  </strong>
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setActiveTab('assets')}
-                className="rounded-lg border border-amber-400 bg-white hover:bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 cursor-pointer"
-              >
-                ตรวจสอบทรัพย์สิน
-              </button>
-            </div>
-          )}
           <div className="overflow-x-auto">
             <table className="w-full table-auto text-left text-sm text-slate-600">
               <thead className="erp-thead whitespace-nowrap">
                 <tr>
-                  <th className="px-4 py-3 text-center w-14">รูป</th>
-                  <th className="px-4 py-3">รหัส</th>
-                  <th className="px-4 py-3">ชื่อ - นามสกุล</th>
-                  <th className="px-4 py-3">แผนก / ตำแหน่ง</th>
-                  <th className="px-4 py-3">วันเริ่มงาน</th>
-                  <th className="px-4 py-3">เบอร์ติดต่อ</th>
-                  <th className="px-4 py-3 text-right">เงินเดือน (บาท)</th>
-                  <th className="px-4 py-3 text-center">สถานะ</th>
-                  <th className="px-4 py-3 text-center">เอกสาร / รายละเอียด</th>
+                  <th className="px-3 py-2 text-center w-14">รูป</th>
+                  <th className="px-3 py-2">รหัส</th>
+                  <th className="px-3 py-2">ชื่อ - นามสกุล</th>
+                  <th className="px-3 py-2">แผนก / ตำแหน่ง</th>
+                  <th className="px-3 py-2">วันเริ่มงาน</th>
+                  <th className="px-3 py-2">เบอร์ติดต่อ</th>
+                  <th className="px-3 py-2 text-right">เงินเดือน (บาท)</th>
+                  <th className="px-3 py-2 text-center">สถานะ</th>
+                  <th className="px-3 py-2 text-center">เอกสาร / รายละเอียด</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredEmployees.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="px-4 py-10 text-center text-slate-400 space-y-2">
+                    <td colSpan={9} className="px-4 py-3 text-center text-slate-400 space-y-2">
                       <div>ไม่พบข้อมูลพนักงานตามเงื่อนไขที่เลือก</div>
                       {(empSearch || empDept !== 'ALL') && (
                         <button
@@ -1132,36 +1050,32 @@ export default function HRDashboard() {
                   <tr
                     key={emp.id}
                     onClick={() => setEditingEmp(emp)}
-                    className={`hover:bg-sky-50/50 cursor-pointer transition ${emp.status === 'inactive' ? 'opacity-60 bg-slate-50/50' : ''}`}
+                    className={`hover:bg-slate-50 cursor-pointer transition ${emp.status === 'inactive' ? 'opacity-60 bg-slate-50/50' : ''}`}
                     title="คลิกเพื่อดูข้อมูลพนักงานและเอกสาร"
                   >
-                    <td className="px-4 py-2.5 text-center">
+                    <td className="px-3 py-1.5 text-center">
                       {emp.avatar_url ? (
-                        <R2Image fileKey={emp.avatar_url} alt={emp.full_name} className="h-9 w-9 rounded-lg object-cover border border-slate-200 mx-auto" />
+                        <R2Image fileKey={emp.avatar_url} alt={emp.full_name} className="h-8 w-8 rounded-lg object-cover border border-slate-200 mx-auto" />
                       ) : (
-                        <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-400 mx-auto">
+                        <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-400 mx-auto">
                           <User className="h-4 w-4" />
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3 font-mono font-bold text-[#1E88E5] whitespace-nowrap">{emp.emp_code}</td>
-                    <td className="px-4 py-3 font-semibold text-slate-900">{emp.full_name}</td>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-1.5 font-mono font-bold text-[#1E88E5] whitespace-nowrap">{emp.emp_code}</td>
+                    <td className="px-3 py-1.5 font-semibold text-slate-900">{emp.full_name}</td>
+                    <td className="px-3 py-1.5">
                       <span className="font-semibold text-slate-700">{emp.department}</span>
                       <span className="text-slate-400"> · {emp.position}</span>
                     </td>
-                    <td className="px-4 py-3 font-mono whitespace-nowrap">{emp.start_date}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">{emp.phone || '-'}</td>
-                    <td className="px-4 py-3 text-right font-mono font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+                    <td className="px-3 py-1.5 font-mono whitespace-nowrap">{emp.start_date}</td>
+                    <td className="px-3 py-1.5 whitespace-nowrap">{emp.phone || '-'}</td>
+                    <td className="px-3 py-1.5 text-right font-mono font-semibold text-slate-900 tabular-nums whitespace-nowrap">
                       {canEdit ? baht(emp.salary) : '***'}
                     </td>
-                    <td className="px-4 py-3 text-center whitespace-nowrap">
+                    <td className="px-3 py-1.5 text-center whitespace-nowrap">
                       <div className="inline-flex flex-col items-center gap-1">
-                        <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                          emp.status === 'inactive' ? 'bg-slate-200 text-slate-600' : 'bg-emerald-100 text-emerald-800'
-                        }`}>
-                          {emp.status === 'inactive' ? 'พ้นสภาพ' : 'ปฏิบัติงาน'}
-                        </span>
+                        <StatusBadge group={emp.status === 'inactive' ? 'danger' : 'success'} label={emp.status === 'inactive' ? 'พ้นสภาพ' : 'ปฏิบัติงาน'} />
                         {emp.status === 'inactive' && inactiveHeldAssetMap.get(emp.id) > 0 && (
                           <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 border border-amber-300 px-2 py-0.5 text-xs font-semibold text-amber-800">
                             ค้างคืนทรัพย์สิน {inactiveHeldAssetMap.get(emp.id)} ชิ้น
@@ -1169,7 +1083,7 @@ export default function HRDashboard() {
                         )}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-center whitespace-nowrap">
+                    <td className="px-3 py-1.5 text-center whitespace-nowrap">
                       <div className="inline-flex items-center justify-center gap-1.5">
                         <button
                           type="button"
@@ -1205,6 +1119,7 @@ export default function HRDashboard() {
             </table>
           </div>
           <Pagination
+            className="px-3"
             currentPage={getPage('employees')}
             totalItems={filteredEmployees.length}
             pageSize={pageSize}
@@ -1218,7 +1133,7 @@ export default function HRDashboard() {
       {activeTab === 'attendance' && (
         <div className="space-y-3">
           {pendingCheckouts.length > 0 && (
-            <div className="rounded-xl border border-sky-200 bg-sky-50/80 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-sm text-sky-900">
+            <div className="rounded-xl border border-sky-200 bg-sky-50/80 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-sm text-sky-900">
               <div className="flex items-center gap-2">
                 <Clock className="h-4 w-4 text-[#1E88E5] shrink-0" />
                 <span>
@@ -1234,53 +1149,34 @@ export default function HRDashboard() {
               </button>
             </div>
           )}
-          <AccountingDateFilter
-            value={dateFilter}
-            onChange={(f) => { setDateFilter(f); setPage('attendance', 1) }}
-            dateLabel="ช่วงเวลาลงเวลา"
-          />
-          <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs flex flex-wrap items-center justify-between gap-3 text-sm">
-            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
-              <div className="relative flex-1 max-w-xs">
+          <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusTabs
+                value={attFilter}
+                onChange={(key) => { setAttFilter(key); setPage('attendance', 1) }}
+                items={[
+                  { key: 'all', label: 'ทั้งหมด', count: attendance.length },
+                  { key: 'late', label: 'มาสายเดือนนี้', count: kpis.lateMonth, tone: 'danger' },
+                  { key: 'absent', label: 'ขาดงานเดือนนี้', count: kpis.absentMonth, tone: 'danger' },
+                  { key: 'ot', label: 'OT เดือนนี้ (ชม.)', count: kpis.otHoursMonth, tone: 'warning' },
+                ]}
+              />
+              <div className="relative w-full sm:w-72 sm:ml-auto">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
                 <input
                   type="text"
                   value={attSearch}
                   onChange={(e) => { setAttSearch(e.target.value); setPage('attendance', 1) }}
                   placeholder="ค้นหาชื่อพนักงาน, พิกัด, วันที่..."
-                  className="w-full rounded-xl border border-slate-200 pl-9 pr-3 py-1.5 text-sm"
+                  className={SEARCH_INPUT}
                 />
               </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {[
-                  { key: 'all', label: `ทั้งหมด (${attendance.length})` },
-                  { key: 'late', label: `มาสาย (${kpis.lateMonth})` },
-                  { key: 'absent', label: `ขาดงาน (${kpis.absentMonth})` },
-                  { key: 'ot', label: `มี OT (${kpis.otHoursMonth} ชม.)` },
-                ].map((f) => (
-                  <button
-                    key={f.key}
-                    type="button"
-                    onClick={() => { setAttFilter(f.key); setPage('attendance', 1) }}
-                    className={`rounded-lg border px-3 py-1.5 font-semibold cursor-pointer transition ${
-                      attFilter === f.key
-                        ? 'bg-[var(--primary)] text-white border-[#1E88E5]'
-                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                    }`}
-                  >
-                    {f.label}
-                  </button>
-                ))}
-              </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowCheckInModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-1.5 font-semibold text-white cursor-pointer"
-            >
-              <MapPin className="h-3.5 w-3.5" />
-              <span>Check-in / Check-out</span>
-            </button>
+            <AccountingDateFilter
+              value={dateFilter}
+              onChange={(f) => { setDateFilter(f); setPage('attendance', 1) }}
+              dateLabel="ช่วงเวลาลงเวลา"
+            />
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
@@ -1288,32 +1184,33 @@ export default function HRDashboard() {
               <table className="w-full table-auto text-left text-sm text-slate-600">
                 <thead className="erp-thead whitespace-nowrap">
                   <tr>
-                    <th className="px-4 py-3">วันที่</th>
-                    <th className="px-4 py-3">พนักงาน</th>
-                    <th className="px-4 py-3">เข้า / ออกงาน</th>
-                    <th className="px-4 py-3">พิกัด GPS</th>
-                    <th className="px-4 py-3 text-center">รูปยืนยัน</th>
-                    <th className="px-4 py-3 text-right">OT (ชม.)</th>
-                    <th className="px-4 py-3 text-center">สถานะ</th>
+                    <th className="px-3 py-2">วันที่</th>
+                    <th className="px-3 py-2">พนักงาน</th>
+                    <th className="px-3 py-2">เข้า / ออกงาน</th>
+                    <th className="px-3 py-2">พิกัด GPS</th>
+                    <th className="px-3 py-2 text-center">รูปยืนยัน</th>
+                    <th className="px-3 py-2 text-right">OT (ชม.)</th>
+                    <th className="px-3 py-2 text-center">สถานะ</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
+                  {filteredAttendance.length === 0 && <tr><td colSpan={7} className="erp-empty">ไม่พบรายการลงเวลาตามเงื่อนไขที่เลือก</td></tr>}
                   {paginate(filteredAttendance, 'attendance').map((a) => (
                     <tr
                       key={a.id}
                       onClick={() => setSelectedAttendance(a)}
-                      className="hover:bg-sky-50/50 cursor-pointer transition"
+                      className="hover:bg-slate-50 cursor-pointer transition"
                       title="คลิกเพื่อดูรายละเอียดการลงเวลาและประวัติ"
                     >
-                      <td className="px-4 py-3 font-mono whitespace-nowrap">{a.work_date}</td>
-                      <td className="px-4 py-3 font-semibold text-slate-900">{a.emp_name}</td>
-                      <td className="px-4 py-3 font-mono whitespace-nowrap">
+                      <td className="px-3 py-1.5 font-mono whitespace-nowrap">{a.work_date}</td>
+                      <td className="px-3 py-1.5 font-semibold text-slate-900">{a.emp_name}</td>
+                      <td className="px-3 py-1.5 font-mono whitespace-nowrap">
                         {a.check_in_at ? new Date(a.check_in_at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) : '-'}
                         {' / '}
                         {a.check_out_at ? new Date(a.check_out_at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) : '-'}
                       </td>
-                      <td className="px-4 py-3 text-slate-500">{a.gps_location || '-'}</td>
-                      <td className="px-4 py-3 text-center">
+                      <td className="px-3 py-1.5 text-slate-500">{a.gps_location || '-'}</td>
+                      <td className="px-3 py-1.5 text-center">
                         {a.photo_url ? (
                           <FileLink fileKey={a.photo_url} onClick={(e) => e.stopPropagation()} className="inline-block">
                             <R2Image fileKey={a.photo_url} alt="Proof" className="h-7 w-7 rounded object-cover border border-slate-200 mx-auto" />
@@ -1322,19 +1219,14 @@ export default function HRDashboard() {
                           <span className="text-slate-300">-</span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right font-mono font-semibold text-amber-700 tabular-nums whitespace-nowrap">
+                      <td className="px-3 py-1.5 text-right font-mono font-semibold text-amber-700 tabular-nums whitespace-nowrap">
                         {Number(a.ot_hours || 0) > 0 ? `${a.ot_hours} ชม.` : '-'}
                       </td>
-                      <td className="px-4 py-3 text-center whitespace-nowrap">
-                        <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold ${
-                          a.status === 'late'
-                            ? 'bg-rose-100 text-rose-700'
-                            : a.status === 'absent'
-                              ? 'bg-slate-200 text-slate-700'
-                              : 'bg-emerald-100 text-emerald-700'
-                        }`}>
-                          {a.status === 'late' ? 'มาสาย' : a.status === 'absent' ? 'ขาดงาน' : 'ตรงเวลา'}
-                        </span>
+                      <td className="px-3 py-1.5 text-center whitespace-nowrap">
+                        <StatusBadge
+                          group={a.status === 'late' ? 'danger' : a.status === 'absent' ? 'draft' : 'success'}
+                          label={a.status === 'late' ? 'มาสาย' : a.status === 'absent' ? 'ขาดงาน' : 'ตรงเวลา'}
+                        />
                       </td>
                     </tr>
                   ))}
@@ -1342,6 +1234,7 @@ export default function HRDashboard() {
               </table>
             </div>
             <Pagination
+              className="px-3"
               currentPage={getPage('attendance')}
               totalItems={filteredAttendance.length}
               pageSize={pageSize}
@@ -1352,117 +1245,69 @@ export default function HRDashboard() {
         </div>
       )}
 
-      {/* TAB 3: Leave Requests (2-Step Workflow) */}
+      {/* TAB 3: Leave Requests */}
       {activeTab === 'leaves' && (
         <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-          <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900">ระบบลางานและประวัติใบลา (พนักงาน → หัวหน้า → อนุมัติ)</h3>
-              <p className="text-xs text-slate-500">คลิกที่แถวเพื่อดูรายละเอียดเอกสารใบลา หลักฐานแนบ และประวัติการอนุมัติ</p>
+          <FilterBar
+            search={leaveSearch}
+            onSearch={(v) => { setLeaveSearch(v); setPage('leaves', 1) }}
+            placeholder="ค้นหาชื่อพนักงาน, เหตุผล, วันที่..."
+            tabs={(
+              <StatusTabs
+                value={leaveStatusFilter}
+                onChange={(key) => { setLeaveStatusFilter(key); setPage('leaves', 1) }}
+                items={LEAVE_TABS.map((t) => ({ ...t, count: t.key === 'ALL' ? leaves.length : leaves.filter((l) => leaveTab(l) === t.key).length }))}
+              />
+            )}
+            dateFilter={(
+              <AccountingDateFilter
+                value={dateFilter}
+                onChange={(f) => { setDateFilter(f); setPage('leaves', 1) }}
+                dateLabel="ช่วงวันที่ลา"
+              />
+            )}
+          >
+            <div className="w-48">
+              <SearchableSelect
+                size="sm"
+                icon={Calendar}
+                value={leaveTypeFilter}
+                onChange={(v) => { setLeaveTypeFilter(v || 'ALL'); setPage('leaves', 1) }}
+                options={[
+                  { value: 'ALL', label: 'ทุกประเภทการลา', icon: FileText },
+                  { value: 'annual', label: 'ลาพักร้อน', icon: Calendar },
+                  { value: 'sick', label: 'ลาป่วย', icon: HeartPulse },
+                  { value: 'personal', label: 'ลากิจ', icon: Clock },
+                ]}
+              />
             </div>
-            <button
-              type="button"
-              onClick={() => openLeaveModal('')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 text-sm font-semibold text-white cursor-pointer"
-            >
-              <Plus className="h-4 w-4" />
-              <span>ยื่นใบลา</span>
-            </button>
-          </div>
-          <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/50 space-y-2.5 text-sm">
-            <AccountingDateFilter
-              value={dateFilter}
-              onChange={(f) => { setDateFilter(f); setPage('leaves', 1) }}
-              dateLabel="ช่วงวันที่ลา"
-            />
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative flex-1 min-w-[200px] max-w-xs">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
-                <input
-                  type="text"
-                  value={leaveSearch}
-                  onChange={(e) => { setLeaveSearch(e.target.value); setPage('leaves', 1) }}
-                  placeholder="ค้นหาชื่อพนักงาน, เหตุผล, วันที่..."
-                  className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-1.5 text-sm"
-                />
-              </div>
-              <div className="w-48">
-                <SearchableSelect
-                  size="sm"
-                  icon={Calendar}
-                  value={leaveTypeFilter}
-                  onChange={(v) => { setLeaveTypeFilter(v || 'ALL'); setPage('leaves', 1) }}
-                  options={[
-                    { value: 'ALL', label: 'ทุกประเภทการลา', icon: FileText },
-                    { value: 'annual', label: 'ลาพักร้อน', icon: Calendar },
-                    { value: 'sick', label: 'ลาป่วย', icon: HeartPulse },
-                    { value: 'personal', label: 'ลากิจ', icon: Clock },
-                  ]}
-                />
-              </div>
-              <div className="w-52">
-                <SearchableSelect
-                  size="sm"
-                  icon={CheckCircle2}
-                  value={leaveStatusFilter}
-                  onChange={(v) => { setLeaveStatusFilter(v || 'ALL'); setPage('leaves', 1) }}
-                  options={[
-                    { value: 'ALL', label: `ทุกสถานะ (${leaves.length})`, icon: FileText },
-                    { value: 'pending', label: 'รอหัวหน้าอนุมัติ', icon: Clock },
-                    { value: 'manager_approved', label: 'หัวหน้าอนุมัติ (รอ HR)', icon: ShieldCheck },
-                    { value: 'approved', label: 'อนุมัติแล้ว', icon: CheckCircle2 },
-                    { value: 'rejected', label: 'ไม่อนุมัติ', icon: XCircle },
-                  ]}
-                />
-              </div>
-            </div>
-          </div>
-          {inactiveAssetAlerts.length > 0 && (
-            <div className="mx-4 mt-3 rounded-xl border border-amber-300 bg-amber-50/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-sm text-amber-900">
-              <div className="flex items-center gap-2">
-                <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" />
-                <span>
-                  พบพนักงานพ้นสภาพที่ยังมีทรัพย์สินบริษัทค้างส่งคืน:{' '}
-                  <strong>
-                    {inactiveAssetAlerts
-                      .map((item) => `${item.employee.full_name} (${item.heldAssets.length} รายการ)`)
-                      .join(', ')}
-                  </strong>
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setActiveTab('assets')}
-                className="rounded-lg border border-amber-400 bg-white hover:bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 cursor-pointer"
-              >
-                ตรวจสอบทรัพย์สิน
-              </button>
-            </div>
-          )}
+          </FilterBar>
           <div className="overflow-x-auto">
             <table className="w-full table-auto text-left text-sm text-slate-600">
               <thead className="erp-thead whitespace-nowrap">
                 <tr>
-                  <th className="px-4 py-3">พนักงาน</th>
-                  <th className="px-4 py-3">ประเภท</th>
-                  <th className="px-4 py-3">ช่วงวันที่ลา</th>
-                  <th className="px-4 py-3 text-center">จำนวนวัน</th>
-                  <th className="px-4 py-3 text-center">สถานะ Workflow</th>
-                  <th className="px-4 py-3 text-right">จัดการ</th>
+                  <th className="px-3 py-2">พนักงาน</th>
+                  <th className="px-3 py-2">ประเภท</th>
+                  <th className="px-3 py-2">ช่วงวันที่ลา</th>
+                  <th className="px-3 py-2 text-center">จำนวนวัน</th>
+                  <th className="px-3 py-2">เหตุผลการลา</th>
+                  <th className="px-3 py-2 text-center">สถานะ Workflow</th>
+                  <th className="px-3 py-2 text-right">จัดการ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
+                <TableState cols={7} loading={loading} error={loadError} onRetry={loadAll} isEmpty={filteredLeaves.length === 0} emptyText="ไม่พบใบลาตามเงื่อนไขที่เลือก">
                 {paginate(filteredLeaves, 'leaves').map((l) => {
                   const meta = LEAVE_STATUS_META[l.status] || { label: l.status, tone: 'slate' }
                   return (
                     <tr
                       key={l.id}
                       onClick={() => setSelectedLeave(l)}
-                      className="hover:bg-sky-50/50 cursor-pointer transition"
+                      className="hover:bg-slate-50 cursor-pointer transition"
                       title="คลิกเพื่อดูรายละเอียดเอกสารใบลาและประวัติการอนุมัติ"
                     >
-                      <td className="px-4 py-3 font-semibold text-slate-900">{l.emp_name}</td>
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      <td className="px-3 py-1.5 font-semibold text-slate-900">{l.emp_name}</td>
+                      <td className="px-3 py-1.5 whitespace-nowrap">
                         <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${
                           l.leave_type === 'sick'
                             ? 'bg-rose-100 text-rose-800'
@@ -1474,9 +1319,15 @@ export default function HRDashboard() {
                           <span>{LEAVE_TYPE_LABELS[l.leave_type] || l.leave_type}</span>
                         </span>
                       </td>
-                      <td className="px-4 py-3 font-mono whitespace-nowrap">{l.start_date} ถึง {l.end_date}</td>
-                      <td className="px-4 py-3 text-center font-bold whitespace-nowrap">{l.days} วัน</td>
-                      <td className="px-4 py-3 text-center whitespace-nowrap">
+                      <td className="px-3 py-1.5 font-mono whitespace-nowrap">{l.start_date} ถึง {l.end_date}</td>
+                      <td className="px-3 py-1.5 text-center font-bold whitespace-nowrap">{l.days} วัน</td>
+                      <td className="px-3 py-1.5 max-w-[260px]">
+                        <div className="truncate" title={l.reason || ''}>{l.reason || '-'}</div>
+                        {l.status === 'rejected' && l.reject_reason && (
+                          <div className="truncate text-xs text-rose-600" title={l.reject_reason}>ไม่อนุมัติ: {l.reject_reason}</div>
+                        )}
+                      </td>
+                      <td className="px-3 py-1.5 text-center whitespace-nowrap">
                         <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${
                           meta.tone === 'emerald'
                             ? 'bg-emerald-100 text-emerald-800'
@@ -1489,31 +1340,22 @@ export default function HRDashboard() {
                           {meta.label}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap space-x-1" onClick={(e) => e.stopPropagation()}>
+                      <td className="px-3 py-1.5 text-right whitespace-nowrap space-x-1" onClick={(e) => e.stopPropagation()}>
                         <button
                           type="button"
                           onClick={() => setSelectedLeave(l)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 hover:border-[#1E88E5] px-2 py-1 text-xs font-semibold text-[#1E88E5] cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 hover:border-[#1E88E5] px-2 py-1 align-middle text-xs font-semibold text-[#1E88E5] cursor-pointer"
                           title="ดูรายละเอียดเหตุผลและรูปแนบ"
                         >
                           <Eye className="h-3.5 w-3.5" />
                         </button>
-                        {canEdit && l.status === 'pending' && (
-                          <button
-                            type="button"
-                            onClick={() => handleLeaveAction(l, 'manager_approved')}
-                            className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-2.5 py-1 text-xs font-semibold text-white cursor-pointer"
-                          >
-                            หัวหน้าอนุมัติ
-                          </button>
-                        )}
                         {canEdit && (l.status === 'pending' || l.status === 'manager_approved') && (
                           <button
                             type="button"
                             onClick={() => handleLeaveAction(l, 'approved')}
                             className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-2.5 py-1 text-xs font-semibold text-white cursor-pointer"
                           >
-                            อนุมัติขั้นสุดท้าย
+                            อนุมัติ
                           </button>
                         )}
                         {canEdit && (l.status === 'pending' || l.status === 'manager_approved') && (
@@ -1529,10 +1371,12 @@ export default function HRDashboard() {
                     </tr>
                   )
                 })}
+                </TableState>
               </tbody>
             </table>
           </div>
           <Pagination
+            className="px-3"
             currentPage={getPage('leaves')}
             totalItems={filteredLeaves.length}
             pageSize={pageSize}
@@ -1544,9 +1388,9 @@ export default function HRDashboard() {
 
       {/* TAB 4: Approval Center (Leave + OT) */}
       {activeTab === 'approvals' && canEdit && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
           {/* 1. Leave Approvals */}
-          <div className="rounded-xl border border-slate-200 bg-white shadow-sm p-4 space-y-3">
+          <div className="rounded-xl border border-slate-200 bg-white shadow-sm p-3 space-y-3">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                 <Calendar className="h-4 w-4 text-purple-600" />
@@ -1554,11 +1398,11 @@ export default function HRDashboard() {
               </h3>
             </div>
             {pendingLeaveItems.length === 0 ? (
-              <div className="text-sm text-slate-400 py-6 text-center">ไม่มีคำขอลาค้างอนุมัติ</div>
+              <div className="text-sm text-slate-400 py-3 text-center">ไม่มีคำขอลาค้างอนุมัติ</div>
             ) : (
               <div className="space-y-2 text-sm">
                 {pendingLeaveItems.map((l) => (
-                  <div key={l.id} className="rounded-xl border border-slate-200 p-3 space-y-2">
+                  <div key={l.id} className="rounded-xl border border-slate-200 p-2.5 space-y-1.5">
                     <div className="flex justify-between font-bold text-slate-800">
                       <span>{l.emp_name}</span>
                       <span className="text-purple-700">{LEAVE_TYPE_LABELS[l.leave_type] || l.leave_type} ({l.days} วัน)</span>
@@ -1571,14 +1415,9 @@ export default function HRDashboard() {
                       </FileLink>
                     )}
                     <div className="flex gap-1.5">
-                      {l.status === 'pending' && (
-                        <button type="button" onClick={() => handleLeaveAction(l, 'manager_approved')} className="flex-1 rounded-lg bg-[var(--primary)] text-white py-1 font-semibold cursor-pointer">
-                          หัวหน้าอนุมัติ
-                        </button>
-                      )}
                       {canEdit && (
                         <button type="button" onClick={() => handleLeaveAction(l, 'approved')} className="flex-1 rounded-lg bg-[var(--primary)] text-white py-1 font-semibold cursor-pointer">
-                          อนุมัติ (HR)
+                          อนุมัติ
                         </button>
                       )}
                       <button type="button" onClick={() => openRejectModal('leave', l)} className="rounded-lg border border-rose-200 text-rose-600 px-2.5 py-1 font-semibold cursor-pointer">
@@ -1592,7 +1431,7 @@ export default function HRDashboard() {
           </div>
 
           {/* 2. OT Approvals */}
-          <div className="rounded-xl border border-slate-200 bg-white shadow-sm p-4 space-y-3">
+          <div className="rounded-xl border border-slate-200 bg-white shadow-sm p-3 space-y-3">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                 <Clock className="h-4 w-4 text-amber-600" />
@@ -1600,11 +1439,11 @@ export default function HRDashboard() {
               </h3>
             </div>
             {pendingOtRecords.length === 0 ? (
-              <div className="text-sm text-slate-400 py-6 text-center">ไม่มีรายการ OT รออนุมัติ</div>
+              <div className="text-sm text-slate-400 py-3 text-center">ไม่มีรายการ OT รออนุมัติ</div>
             ) : (
               <div className="space-y-2 text-sm">
                 {pendingOtRecords.map((a) => (
-                  <div key={a.id} className="rounded-xl border border-slate-200 p-3 space-y-2">
+                  <div key={a.id} className="rounded-xl border border-slate-200 p-2.5 space-y-1.5">
                     <div className="flex justify-between font-bold text-slate-800">
                       <span>{a.emp_name}</span>
                       <span className="text-amber-700 font-mono">{a.ot_hours} ชม.</span>
@@ -1628,48 +1467,23 @@ export default function HRDashboard() {
 
       {/* TAB 5: Payroll (Simplified 2-SubTab Layout) */}
       {activeTab === 'payroll' && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 text-sm shadow-2xs">
-              <button
-                type="button"
-                onClick={() => setPayrollSubTab('run')}
-                className={`rounded-lg px-4 py-1.5 font-semibold cursor-pointer transition ${
-                  payrollSubTab === 'run' ? 'bg-[var(--primary)] text-white' : 'text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                1. ทำรอบจ่ายเงินเดือนใหม่
-              </button>
-              <button
-                type="button"
-                onClick={() => setPayrollSubTab('history')}
-                className={`rounded-lg px-4 py-1.5 font-semibold cursor-pointer transition ${
-                  payrollSubTab === 'history' ? 'bg-[var(--primary)] text-white' : 'text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                2. ประวัติจ่าย &amp; สลิป PDF ({payrollHistory.length})
-              </button>
-            </div>
-
-            {payrollSubTab === 'history' && (
-              <button
-                type="button"
-                onClick={handleExportBankFile}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-2xs cursor-pointer"
-              >
-                <Download className="h-3.5 w-3.5 text-[#1E88E5]" />
-                <span>ส่งออกไฟล์โอนธนาคาร (CSV)</span>
-              </button>
-            )}
-          </div>
+        <div className="space-y-3">
+          <StatusTabs
+            value={payrollSubTab}
+            onChange={setPayrollSubTab}
+            items={[
+              { key: 'run', label: 'ทำรอบจ่ายใหม่' },
+              { key: 'history', label: 'ประวัติจ่าย & สลิป PDF', count: payrollHistory.length },
+            ]}
+          />
 
           {payrollSubTab === 'run' ? (
-            <form onSubmit={handlePostPayroll} className="space-y-4 text-sm">
+            <form onSubmit={handlePostPayroll} className="space-y-3 text-sm">
               {payrollError && <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-rose-700 font-semibold">{payrollError}</div>}
               {payrollSuccess && <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-emerald-700 font-semibold">{payrollSuccess}</div>}
 
               {/* Step 1: Period */}
-              <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+              <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm space-y-2">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                   <span className="font-bold text-slate-900 text-sm">ขั้นที่ 1: กำหนดงวดและวันที่จ่าย</span>
                   <span className="text-xs text-slate-400">ระบบคำนวณ OT, ประกันสังคม 5% และภาษี ภ.ง.ด.1 ให้อัตโนมัติ</span>
@@ -1718,7 +1532,7 @@ export default function HRDashboard() {
               </div>
 
               {/* Step 2: Select Employees (Active only) */}
-              <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+              <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm space-y-2">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                   <span className="font-bold text-slate-900 text-sm">
                     ขั้นที่ 2: เลือกพนักงานที่จะจ่าย ({payrollForm.selectedEmpIds.length}/{activeEmployees.length} คน)
@@ -1731,12 +1545,10 @@ export default function HRDashboard() {
                   {activeEmployees.map((e) => {
                     const checked = payrollForm.selectedEmpIds.includes(e.id)
                     return (
-                      <label key={e.id} className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 cursor-pointer transition ${checked ? 'border-[#1E88E5] bg-sky-50 ring-1 ring-[#1E88E5]/30' : 'border-slate-200 hover:bg-slate-50'}`}>
+                      <label key={e.id} className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 cursor-pointer transition ${checked ? 'border-[#1E88E5] bg-sky-50 ring-1 ring-[#1E88E5]/30' : 'border-slate-200 hover:bg-slate-50'}`}>
                         <input type="checkbox" checked={checked} onChange={() => toggleEmp(e.id)} />
-                        <div className="min-w-0">
-                          <div className="font-semibold text-slate-900 truncate">{e.full_name}</div>
-                          <div className="text-xs text-slate-400 font-mono">{baht(e.salary)} บ.</div>
-                        </div>
+                        <span className="min-w-0 flex-1 font-semibold text-slate-900 truncate" title={e.full_name}>{e.full_name}</span>
+                        <span className="text-xs text-slate-500 tabular-nums">{baht(e.salary)}</span>
                       </label>
                     )
                   })}
@@ -1745,7 +1557,7 @@ export default function HRDashboard() {
 
               {/* Step 3: Calculation & Submit */}
               <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-                <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <div className="p-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-3">
                     <span className="font-bold text-slate-900 text-sm">ขั้นที่ 3: ตรวจสอบยอดและยืนยันจ่ายเงินเดือน</span>
                     <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 cursor-pointer">
@@ -1760,29 +1572,29 @@ export default function HRDashboard() {
                   <span className="text-sm font-mono font-bold text-emerald-700">ยอดโอนสุทธิรวม: {baht(previewTotal)} บาท</span>
                 </div>
                 {payrollPreviewRows.length === 0 ? (
-                  <div className="p-8 text-center text-slate-400">กรุณาติ๊กเลือกพนักงานในขั้นที่ 2 เพื่อดูรายละเอียดการคำนวณ</div>
+                  <div className="p-4 text-center text-slate-400">กรุณาติ๊กเลือกพนักงานในขั้นที่ 2 เพื่อดูรายละเอียดการคำนวณ</div>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full table-auto text-left text-sm">
                       <thead className="erp-thead whitespace-nowrap">
                         <tr>
-                          <th className="px-3 py-2.5">พนักงาน</th>
-                          <th className="px-3 py-2.5 text-right">เงินเดือน</th>
-                          <th className="px-3 py-2.5 text-right">หักขาดงาน</th>
-                          <th className="px-3 py-2.5 text-right">OT</th>
-                          <th className="px-3 py-2.5 text-right">เบี้ยขยัน</th>
-                          <th className="px-3 py-2.5 text-right">คอมมิชชั่น</th>
-                          <th className="px-3 py-2.5 text-right">ประกันสังคม</th>
-                          <th className="px-3 py-2.5 text-right">ภาษี</th>
-                          <th className="px-3 py-2.5 text-right">โอนสุทธิ</th>
+                          <th className="px-3 py-2">พนักงาน</th>
+                          <th className="px-3 py-2 text-right">เงินเดือน</th>
+                          <th className="px-3 py-2 text-right">หักขาดงาน</th>
+                          <th className="px-3 py-2 text-right">OT</th>
+                          <th className="px-3 py-2 text-right">เบี้ยขยัน</th>
+                          <th className="px-3 py-2 text-right">คอมมิชชั่น</th>
+                          <th className="px-3 py-2 text-right">ประกันสังคม</th>
+                          <th className="px-3 py-2 text-right">ภาษี</th>
+                          <th className="px-3 py-2 text-right">โอนสุทธิ</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
                         {payrollPreviewRows.map((r) => (
                           <tr key={r.emp.id} className="hover:bg-slate-50">
-                            <td className="px-3 py-2 font-semibold text-slate-900">{r.emp.full_name}</td>
-                            <td className="px-3 py-2 text-right font-mono">{baht(r.salary)}</td>
-                            <td className="px-3 py-2 text-right font-mono">
+                            <td className="px-3 py-1.5 font-semibold text-slate-900">{r.emp.full_name}</td>
+                            <td className="px-3 py-1.5 text-right font-mono">{baht(r.salary)}</td>
+                            <td className="px-3 py-1.5 text-right font-mono">
                               <div className={r.absentDeduction > 0 ? 'text-rose-600 font-semibold' : 'text-slate-400'}>
                                 {r.absentDeduction > 0 ? `-${baht(r.absentDeduction)}` : '-'}
                               </div>
@@ -1790,8 +1602,8 @@ export default function HRDashboard() {
                                 <div className="text-xs text-rose-500">ขาด {r.absentDays} วัน</div>
                               )}
                             </td>
-                            <td className="px-3 py-2 text-right font-mono text-purple-700">{baht(r.otAmount)}</td>
-                            <td className="px-3 py-2 text-right">
+                            <td className="px-3 py-1.5 text-right font-mono text-purple-700">{baht(r.otAmount)}</td>
+                            <td className="px-3 py-1.5 text-right">
                               <CurrencyInput
                                 value={empExtras[r.emp.id]?.diligenceBonus ?? ''}
                                 onChange={(val) => setEmpExtras((prev) => ({ ...prev, [r.emp.id]: { ...prev[r.emp.id], diligenceBonus: val } }))}
@@ -1800,7 +1612,7 @@ export default function HRDashboard() {
                                 className="w-28"
                               />
                             </td>
-                            <td className="px-3 py-2 text-right">
+                            <td className="px-3 py-1.5 text-right">
                               <CurrencyInput
                                 value={empExtras[r.emp.id]?.commission ?? ''}
                                 onChange={(val) => setEmpExtras((prev) => ({ ...prev, [r.emp.id]: { ...prev[r.emp.id], commission: val } }))}
@@ -1809,9 +1621,9 @@ export default function HRDashboard() {
                                 className="w-28"
                               />
                             </td>
-                            <td className="px-3 py-2 text-right font-mono text-rose-700">-{baht(r.ssfEmp)}</td>
-                            <td className="px-3 py-2 text-right font-mono text-rose-700">{baht(r.whtAmount)}</td>
-                            <td className="px-3 py-2 text-right font-mono font-bold text-emerald-700">{baht(r.netPay)}</td>
+                            <td className="px-3 py-1.5 text-right font-mono text-rose-700">-{baht(r.ssfEmp)}</td>
+                            <td className="px-3 py-1.5 text-right font-mono text-rose-700">{baht(r.whtAmount)}</td>
+                            <td className="px-3 py-1.5 text-right font-mono font-bold text-emerald-700">{baht(r.netPay)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -1824,7 +1636,7 @@ export default function HRDashboard() {
                     <span>{payrollDuplicateCheck.message}</span>
                   </div>
                 )}
-                <div className="p-4 border-t border-slate-100 bg-slate-50/60 flex justify-end">
+                <div className="p-3 border-t border-slate-100 bg-slate-50/60 flex justify-end">
                   <button type="submit" disabled={payrollSaving || payrollPreviewRows.length === 0 || payrollDuplicateCheck.hasDuplicates} className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-5 py-2 font-semibold text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
                     <CheckCircle2 className="h-4 w-4" />
                     <span>{payrollSaving ? 'กำลังบันทึก...' : 'ยืนยันจ่ายเงินเดือน'}</span>
@@ -1833,51 +1645,51 @@ export default function HRDashboard() {
               </div>
             </form>
           ) : (
-            <div className="space-y-3">
-              <AccountingDateFilter
-                value={dateFilter}
-                onChange={(f) => { setDateFilter(f); setPage('payroll', 1) }}
-                dateLabel="ช่วงวันที่จ่าย"
-              />
-              <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-              <div className="p-3.5 border-b border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-2 text-sm">
-                <div className="relative flex-1 min-w-[200px] max-w-xs">
+            <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+              <div className="p-2 border-b border-slate-200 space-y-2 text-sm">
+                <div className="relative w-full sm:w-80">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
                   <input
                     type="text"
                     value={payrollSearch}
                     onChange={(e) => { setPayrollSearch(e.target.value); setPage('payroll', 1) }}
                     placeholder="ค้นหารหัสรอบ, ชื่อพนักงาน, วันที่..."
-                    className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-1.5 text-sm"
+                    className={SEARCH_INPUT}
                   />
                 </div>
+                <AccountingDateFilter
+                  value={dateFilter}
+                  onChange={(f) => { setDateFilter(f); setPage('payroll', 1) }}
+                  dateLabel="ช่วงวันที่จ่าย"
+                />
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full table-auto text-left text-sm text-slate-600">
                   <thead className="erp-thead whitespace-nowrap">
                     <tr>
-                      <th className="px-4 py-3">รอบจ่าย</th>
-                      <th className="px-4 py-3">วันที่จ่าย</th>
-                      <th className="px-4 py-3">พนักงาน</th>
-                      <th className="px-4 py-3 text-right">รายได้รวม</th>
-                      <th className="px-4 py-3 text-right">โอนสุทธิ</th>
-                      <th className="px-4 py-3 text-center">สลิปเงินเดือน</th>
+                      <th className="px-3 py-2">รอบจ่าย</th>
+                      <th className="px-3 py-2">วันที่จ่าย</th>
+                      <th className="px-3 py-2">พนักงาน</th>
+                      <th className="px-3 py-2 text-right">รายได้รวม</th>
+                      <th className="px-3 py-2 text-right">โอนสุทธิ</th>
+                      <th className="px-3 py-2 text-center">สลิปเงินเดือน</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
+                    {filteredPayrollHistory.length === 0 && <tr><td colSpan={6} className="erp-empty">ไม่พบประวัติจ่ายเงินเดือนตามเงื่อนไขที่เลือก</td></tr>}
                     {paginate(filteredPayrollHistory, 'payroll').map((p) => (
                       <tr
                         key={p.id}
                         onClick={() => setPayslipEntry(p)}
-                        className="hover:bg-sky-50/50 cursor-pointer transition"
+                        className="hover:bg-slate-50 cursor-pointer transition"
                         title="คลิกเพื่อดูและพิมพ์สลิปเงินเดือน PDF"
                       >
-                        <td className="px-4 py-3 font-mono font-bold text-[#1E88E5] whitespace-nowrap">{p.run_code}</td>
-                        <td className="px-4 py-3 font-mono whitespace-nowrap">{p.pay_date}</td>
-                        <td className="px-4 py-3 font-semibold text-slate-900">{p.emp_name}</td>
-                        <td className="px-4 py-3 text-right font-mono whitespace-nowrap">{baht(p.gross_pay)}</td>
-                        <td className="px-4 py-3 text-right font-mono font-bold text-emerald-700 whitespace-nowrap">{baht(p.net_pay)}</td>
-                        <td className="px-4 py-3 text-center whitespace-nowrap">
+                        <td className="px-3 py-1.5 font-mono font-bold text-[#1E88E5] whitespace-nowrap">{p.run_code}</td>
+                        <td className="px-3 py-1.5 font-mono whitespace-nowrap">{p.pay_date}</td>
+                        <td className="px-3 py-1.5 font-semibold text-slate-900">{p.emp_name}</td>
+                        <td className="px-3 py-1.5 text-right font-mono whitespace-nowrap">{baht(p.gross_pay)}</td>
+                        <td className="px-3 py-1.5 text-right font-mono font-bold text-emerald-700 whitespace-nowrap">{baht(p.net_pay)}</td>
+                        <td className="px-3 py-1.5 text-center whitespace-nowrap">
                           <button
                             type="button"
                             onClick={(e) => {
@@ -1896,13 +1708,13 @@ export default function HRDashboard() {
                 </table>
               </div>
               <Pagination
+                className="px-3"
                 currentPage={getPage('payroll')}
                 totalItems={filteredPayrollHistory.length}
                 pageSize={pageSize}
                 onPageChange={(p) => setPage('payroll', p)}
                 onPageSizeChange={(sz) => { setPageSize(sz); setPage('payroll', 1) }}
               />
-            </div>
             </div>
           )}
         </div>
@@ -1911,128 +1723,67 @@ export default function HRDashboard() {
       {/* TAB 6: Asset Management (Phone / Laptop / Vehicle) */}
       {activeTab === 'assets' && (
         <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-          <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="font-bold text-slate-900 text-sm">ทะเบียนทรัพย์สินและอุปกรณ์ประจำตัวพนักงาน</h3>
-              <p className="text-xs text-slate-500">เพิ่มรายการทรัพย์สินพร้อมรูปภาพ หรือเชื่อมโยงกับระบบสินทรัพย์ถาวรและค่าเสื่อมราคา</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <Link
-                to="/expenses/assets"
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 font-semibold text-slate-700"
-              >
-                <ExternalLink className="h-3.5 w-3.5 text-[#1E88E5]" />
-                <span>จัดการค่าเสื่อมราคา</span>
-              </Link>
-              {canEdit && (
-                <button
-                  type="button"
-                  onClick={() => setEditingAsset({})}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-1.5 font-semibold text-white cursor-pointer"
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>เพิ่มทรัพย์สิน</span>
-                </button>
-              )}
-            </div>
-          </div>
-          <div className="px-4 py-2.5 border-b border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-2 text-sm">
-            <div className="relative flex-1 min-w-[200px] max-w-xs">
+          <div className="p-2 border-b border-slate-200 flex flex-wrap items-center gap-2 text-sm">
+            <StatusTabs
+              value={assetCatFilter}
+              onChange={(key) => { setAssetCatFilter(key); setPage('assets', 1) }}
+              items={ASSET_CATEGORIES.map((c) => ({ ...c, count: c.key === 'ALL' ? assets.length : assets.filter((a) => String(a.category || '').includes(c.key)).length }))}
+            />
+            <div className="relative w-full sm:w-72 sm:ml-auto">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
               <input
                 type="text"
                 value={assetSearch}
                 onChange={(e) => { setAssetSearch(e.target.value); setPage('assets', 1) }}
                 placeholder="ค้นหารหัส, ชื่อทรัพย์สิน, ผู้ถือครอง..."
-                className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-1.5 text-sm"
+                className={SEARCH_INPUT}
               />
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {[
-                { key: 'ALL', label: 'ทั้งหมด', Icon: Briefcase },
-                { key: 'โทรศัพท์', label: 'โทรศัพท์', Icon: Smartphone },
-                { key: 'คอมพิวเตอร์', label: 'โน้ตบุ๊ก / ไอที', Icon: Laptop },
-                { key: 'ยานพาหนะ', label: 'รถบริษัท', Icon: Car },
-              ].map(({ key, label, Icon }) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => { setAssetCatFilter(key); setPage('assets', 1) }}
-                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-semibold cursor-pointer ${
-                    assetCatFilter === key ? 'bg-[var(--primary)] text-white border-[#1E88E5]' : 'bg-white text-slate-600 border-slate-200'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{label}</span>
-                </button>
-              ))}
-            </div>
           </div>
-          {inactiveAssetAlerts.length > 0 && (
-            <div className="mx-4 mt-3 rounded-xl border border-amber-300 bg-amber-50/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-sm text-amber-900">
-              <div className="flex items-center gap-2">
-                <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" />
-                <span>
-                  พบพนักงานพ้นสภาพที่ยังมีทรัพย์สินบริษัทค้างส่งคืน:{' '}
-                  <strong>
-                    {inactiveAssetAlerts
-                      .map((item) => `${item.employee.full_name} (${item.heldAssets.length} รายการ)`)
-                      .join(', ')}
-                  </strong>
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setActiveTab('assets')}
-                className="rounded-lg border border-amber-400 bg-white hover:bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 cursor-pointer"
-              >
-                ตรวจสอบทรัพย์สิน
-              </button>
-            </div>
-          )}
           <div className="overflow-x-auto">
             <table className="w-full table-auto text-left text-sm text-slate-600">
               <thead className="erp-thead whitespace-nowrap">
                 <tr>
-                  <th className="px-4 py-3 text-center w-14">รูป</th>
-                  <th className="px-4 py-3">รหัสทรัพย์สิน</th>
-                  <th className="px-4 py-3">ชื่อทรัพย์สิน</th>
-                  <th className="px-4 py-3">หมวดหมู่</th>
-                  <th className="px-4 py-3">Serial No.</th>
-                  <th className="px-4 py-3">ผู้ถือครอง</th>
-                  <th className="px-4 py-3 text-right">มูลค่าซื้อ</th>
-                  <th className="px-4 py-3 text-center">สถานะ</th>
-                  {canEdit && <th className="px-4 py-3 text-right">จัดการ</th>}
+                  <th className="px-3 py-2 text-center w-14">รูป</th>
+                  <th className="px-3 py-2">รหัสทรัพย์สิน</th>
+                  <th className="px-3 py-2">ชื่อทรัพย์สิน</th>
+                  <th className="px-3 py-2">หมวดหมู่</th>
+                  <th className="px-3 py-2">Serial No.</th>
+                  <th className="px-3 py-2">ผู้ถือครอง</th>
+                  <th className="px-3 py-2 text-right">มูลค่าซื้อ</th>
+                  <th className="px-3 py-2 text-center">สถานะ</th>
+                  {canEdit && <th className="px-3 py-2 text-right">จัดการ</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
+                {filteredAssets.length === 0 && <tr><td colSpan={9} className="erp-empty">ไม่พบทรัพย์สินตามเงื่อนไขที่เลือก</td></tr>}
                 {paginate(filteredAssets, 'assets').map((ast) => (
                   <tr
                     key={ast.id}
                     onClick={() => canEdit && setEditingAsset(ast)}
-                    className={`hover:bg-sky-50/50 transition ${canEdit ? 'cursor-pointer' : ''}`}
+                    className={`hover:bg-slate-50 transition ${canEdit ? 'cursor-pointer' : ''}`}
                     title={canEdit ? 'คลิกเพื่อแก้ไขข้อมูลทรัพย์สิน' : undefined}
                   >
-                    <td className="px-4 py-2.5 text-center">
+                    <td className="px-3 py-1.5 text-center">
                       {ast.image_url ? (
-                        <R2Image fileKey={ast.image_url} alt={ast.asset_name} className="h-9 w-9 rounded-lg object-cover border border-slate-200 mx-auto" />
+                        <R2Image fileKey={ast.image_url} alt={ast.asset_name} className="h-8 w-8 rounded-lg object-cover border border-slate-200 mx-auto" />
                       ) : (
-                        <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-400 mx-auto">
+                        <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-400 mx-auto">
                           <Briefcase className="h-4 w-4" />
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3 font-mono font-bold text-[#1E88E5] whitespace-nowrap">{ast.asset_code}</td>
-                    <td className="px-4 py-3 font-semibold text-slate-900">{ast.asset_name}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">{ast.category}</td>
-                    <td className="px-4 py-3 font-mono text-slate-400 whitespace-nowrap">{ast.serial_no || '-'}</td>
-                    <td className="px-4 py-3 font-medium whitespace-nowrap">{ast.assigned_to || '-'}</td>
-                    <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums whitespace-nowrap">{baht(ast.purchase_cost)}</td>
-                    <td className="px-4 py-3 text-center whitespace-nowrap">
+                    <td className="px-3 py-1.5 font-mono font-bold text-[#1E88E5] whitespace-nowrap">{ast.asset_code}</td>
+                    <td className="px-3 py-1.5 font-semibold text-slate-900">{ast.asset_name}</td>
+                    <td className="px-3 py-1.5 whitespace-nowrap">{ast.category}</td>
+                    <td className="px-3 py-1.5 font-mono text-slate-400 whitespace-nowrap">{ast.serial_no || '-'}</td>
+                    <td className="px-3 py-1.5 font-medium whitespace-nowrap">{ast.assigned_to || '-'}</td>
+                    <td className="px-3 py-1.5 text-right font-mono font-semibold tabular-nums whitespace-nowrap">{baht(ast.purchase_cost)}</td>
+                    <td className="px-3 py-1.5 text-center whitespace-nowrap">
                       <span className="inline-flex items-center rounded-md bg-emerald-100 text-emerald-800 px-2.5 py-0.5 font-medium">ใช้งานอยู่</span>
                     </td>
                     {canEdit && (
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <td className="px-3 py-1.5 text-right whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => setEditingAsset(ast)}
@@ -2048,6 +1799,7 @@ export default function HRDashboard() {
             </table>
           </div>
           <Pagination
+            className="px-3"
             currentPage={getPage('assets')}
             totalItems={filteredAssets.length}
             pageSize={pageSize}
@@ -2065,11 +1817,11 @@ export default function HRDashboard() {
       {/* Leave Request Modal */}
       {showLeaveModal && (
         <Modal size="sm" className="overflow-hidden text-sm">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-              <h3 className="text-sm font-bold text-slate-900">ยื่นคำขอลา (ส่งหัวหน้าอนุมัติ)</h3>
+            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5">
+              <h3 className="text-sm font-bold text-slate-900">ยื่นคำขอลา (ส่ง HR อนุมัติ)</h3>
               <button type="button" onClick={() => setShowLeaveModal(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer"><XCircle className="h-4 w-4" /></button>
             </div>
-            <form onSubmit={handleSubmitLeave} className="p-5 space-y-3">
+            <form onSubmit={handleSubmitLeave} className="p-4 space-y-3">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">พนักงาน *</label>
                 <SearchableSelect
@@ -2193,14 +1945,14 @@ export default function HRDashboard() {
       {/* Department Manager Modal */}
       {showDeptModal && (
         <Modal size="sm" className="overflow-hidden text-sm">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5">
               <div className="flex items-center gap-2">
                 <Building2 className="h-5 w-5 text-[#1E88E5]" />
                 <h3 className="text-sm font-bold text-slate-900">จัดการหมวดหมู่แผนก &amp; รหัสพนักงานอัตโนมัติ</h3>
               </div>
               <button type="button" onClick={() => setShowDeptModal(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer"><XCircle className="h-4 w-4" /></button>
             </div>
-            <div className="p-5 space-y-4">
+            <div className="p-4 space-y-3">
               <form onSubmit={handleSaveDepartment} className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end bg-slate-50/70 p-3 rounded-xl border border-slate-200">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">รหัสแผนก (อังกฤษ) *</label>
@@ -2262,7 +2014,7 @@ export default function HRDashboard() {
 
       {confirmDeleteEmp && (
         <Modal size="sm" stacked className="overflow-hidden text-sm">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5">
               <div className="flex items-center gap-2">
                 <Trash2 className="h-4 w-4 text-rose-600" />
                 <h3 className="text-sm font-bold text-slate-900">ยืนยันการลบพนักงาน</h3>
@@ -2276,7 +2028,7 @@ export default function HRDashboard() {
                 <XCircle className="h-4 w-4" />
               </button>
             </div>
-            <div className="p-5 space-y-3">
+            <div className="p-4 space-y-3">
               {deleteEmpError && (
                 <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700 font-medium">
                   {deleteEmpError}
@@ -2320,6 +2072,7 @@ export default function HRDashboard() {
       {editingAsset !== null && (
         <HrAssetModal
           asset={editingAsset}
+          assets={assets}
           employees={employees}
           onClose={() => setEditingAsset(null)}
           onSaved={loadAll}
@@ -2335,6 +2088,10 @@ export default function HRDashboard() {
         />
       )}
 
+      {showPayrollReport && (
+        <PayrollReportModal employees={employees} preparedBy={profile?.full_name} onClose={() => setShowPayrollReport(false)} />
+      )}
+
       {payslipEntry && (
         <PayslipModal
           entry={payslipEntry}
@@ -2348,8 +2105,7 @@ export default function HRDashboard() {
           leave={selectedLeave}
           employee={employees.find((e) => e.id === selectedLeave.emp_id)}
           allLeaves={leaves}
-          canApproveManager={canEdit}
-          canApproveFinal={canEdit}
+          canApprove={canEdit}
           onAction={handleLeaveAction}
           onRequestReject={(l) => openRejectModal('leave', l)}
           onClose={() => setSelectedLeave(null)}
@@ -2358,7 +2114,7 @@ export default function HRDashboard() {
 
       {rejectTarget && (
         <Modal size="sm" stacked className="overflow-hidden text-sm">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5">
               <div className="flex items-center gap-2">
                 <XCircle className="h-4 w-4 text-rose-600" />
                 <h3 className="text-sm font-bold text-slate-900">
@@ -2374,7 +2130,7 @@ export default function HRDashboard() {
                 <XCircle className="h-4 w-4" />
               </button>
             </div>
-            <form onSubmit={handleConfirmReject} className="p-5 space-y-3">
+            <form onSubmit={handleConfirmReject} className="p-4 space-y-3">
               {rejectError && (
                 <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700 font-medium">
                   {rejectError}

@@ -2,7 +2,9 @@ import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { escHtml } from '../../lib/printElement'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useOutletContext, useNavigate } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import { withPayState, fetchChartAccounts } from '../../lib/expensesApi'
 import { pickExpenseAccounts } from '../../lib/expenseFormUtils'
 import { toast } from '../../lib/toast'
@@ -102,12 +104,12 @@ export default function InternalExpensesPage() {
       setCategories(latestCats)
 
       const [expRes, venRes] = await Promise.all([
-        supabase
+        fetchAll(() => supabase
           .from('expenses')
           .select('*')
           .is('project_id', null)
           .order('expense_date', { ascending: false })
-          .order('created_at', { ascending: false }),
+          .order('created_at', { ascending: false })),
         fetchUnifiedVendors().then((data) => ({ data, error: null })).catch(() => ({ data: [], error: null })),
       ])
 
@@ -126,7 +128,7 @@ export default function InternalExpensesPage() {
       setVendors(venRes.data || [])
     } catch (err) {
       console.error('Failed to load office/operating expenses:', err)
-      setError('ไม่สามารถโหลดข้อมูลค่าใช้จ่ายสำนักงานและดำเนินงานได้')
+      setError(loadErrorOf({ error: err }))
     } finally {
       setLoading(false)
     }
@@ -388,11 +390,7 @@ export default function InternalExpensesPage() {
         </div>
       </div>
 
-      {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
-          {error}
-        </div>
-      )}
+      <LoadError error={error} onRetry={loadData} loading={loading} />
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">

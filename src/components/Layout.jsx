@@ -7,7 +7,6 @@ import { NAV_ITEMS, ROLE_LABELS } from '../lib/roles'
 import NotificationCountBadge from './common/NotificationCountBadge'
 import { NAV_ICONS } from './common/moduleTabs'
 import {
-  getInitialExpandedSections,
   getLocationBreadcrumb,
   isNavChildActive,
   isNavSectionActive,
@@ -56,9 +55,9 @@ export default function Layout() {
   const [open, setOpen] = useState(false)
   const [sidebarPinned, setSidebarPinned] = useState(() => {
     try {
-      return localStorage.getItem('erp_sidebar_pinned') === 'true'
+      return localStorage.getItem('erp_sidebar_pinned_v2') !== 'false' // open by default
     } catch {
-      return false
+      return true
     }
   })
   const [sidebarHovered, setSidebarHovered] = useState(false)
@@ -67,7 +66,7 @@ export default function Layout() {
     setSidebarPinned((prev) => {
       const next = !prev
       try {
-        localStorage.setItem('erp_sidebar_pinned', String(next))
+        localStorage.setItem('erp_sidebar_pinned_v2', String(next))
       } catch {}
       return next
     })
@@ -94,6 +93,7 @@ export default function Layout() {
   const canGoBack = currentHistIdx > 0
   const canGoForward = currentHistIdx < maxHistIdx
 
+  const [incomingPoCount, setIncomingPoCount] = useState(0)
   const [pendingIssueApprovalCount, setPendingIssueApprovalCount] = useState(0)
   const [pendingHrLeaveCount, setPendingHrLeaveCount] = useState(0)
 
@@ -118,6 +118,7 @@ export default function Layout() {
       ]).then(([poRes, issRes, levRes]) => {
         const issCount = issRes.count || 0
         setPendingIssueApprovalCount(issCount)
+        setIncomingPoCount(poRes.count || 0)
         setPendingStoreCount((poRes.count || 0) + issCount)
         setPendingHrLeaveCount(levRes.count || 0)
       })
@@ -132,28 +133,18 @@ export default function Layout() {
     }
   }, [location.pathname])
 
-  const [expandedSections, setExpandedSections] = useState(() =>
-    getInitialExpandedSections(NAV_ITEMS, location.pathname, location.search)
-  )
+  // เมนูแสดงแค่โมดูลหลัก ฟีเจอร์ย่อยเปิดเมื่อกดเท่านั้น และเปิดทีละโมดูล
+  const [openSection, setOpenSection] = useState(null)
 
+  // ย้ายไปโมดูลอื่นแล้ว: พับฟีเจอร์ของโมดูลเดิม
   useEffect(() => {
-    setExpandedSections((prev) => {
-      const next = { ...prev }
-      for (const item of NAV_ITEMS) {
-        if (item.children?.length && isNavSectionActive(item, location.pathname, location.search)) {
-          next[item.path] = true
-        }
-      }
-      return next
+    setOpenSection((path) => {
+      const item = NAV_ITEMS.find((i) => i.path === path)
+      return item && isNavSectionActive(item, location.pathname, location.search) ? path : null
     })
   }, [location.pathname, location.search])
 
-  const toggleSection = (path) => {
-    setExpandedSections((prev) => ({
-      ...prev,
-      [path]: !prev[path],
-    }))
-  }
+  const toggleSection = (path) => setOpenSection((prev) => (prev === path ? null : path))
 
   const getChildIcon = (subPath) => {
     const Icon = NAV_ICONS[subPath] || BookOpen
@@ -325,7 +316,7 @@ export default function Layout() {
 
             if (i.children && i.children.length > 0) {
               const isSectionActive = isNavSectionActive(i, location.pathname, location.search)
-              const isExpanded = expandedSections[i.path] ?? isSectionActive
+              const isExpanded = openSection === i.path
 
               if (!isSidebarExpanded) {
                 return (
@@ -334,7 +325,7 @@ export default function Layout() {
                     type="button"
                     onClick={() => {
                       setSidebarHovered(true)
-                      toggleSection(i.path)
+                      setOpenSection(i.path)
                     }}
                     title={i.label}
                     aria-label={i.label}
@@ -347,13 +338,13 @@ export default function Layout() {
 
               return (
                 <div key={i.path} className="space-y-0.5">
-                  {/* หัวหมวด: ไม่มีพื้น Active (ไฮไลต์เฉพาะหน้าที่อยู่จริงในเมนูย่อย) แต่ตัวอักษร/ไอคอนเด่นเมื่อมีลูกถูกเลือก */}
+                  {/* หัวหมวด: พับอยู่ = พื้น Active บอกว่าอยู่โมดูลนี้, กางอยู่ = ไฮไลต์เฉพาะหน้าที่อยู่จริงในเมนูย่อย */}
                   <button
                     type="button"
                     onClick={() => toggleSection(i.path)}
                     aria-expanded={isExpanded}
                     title={i.label}
-                    className={`${NAV_TOP} ${isSectionActive ? 'text-[var(--sb-strong)] hover:bg-white/[0.05]' : NAV_IDLE}`}
+                    className={`${NAV_TOP} ${!isSectionActive ? NAV_IDLE : isExpanded ? 'text-[var(--sb-strong)] hover:bg-white/[0.05]' : NAV_ACTIVE}`}
                   >
                     <span className={navIconCls(isSectionActive)}>{icon}</span>
                     <span className="truncate flex-1 text-left">{i.label}</span>
@@ -507,7 +498,7 @@ export default function Layout() {
       {/* Main Workspace Area */}
       <main className="min-w-0 flex-1 p-4 md:p-6 lg:p-8 space-y-4">
         {/* Global Clean Navigation Bar (Modern ERP Design: ปุ่มกลับไป-กลับมา + Breadcrumb เรียบง่าย ไม่รกตา) */}
-        {(location.pathname !== '/' || canGoBack || canGoForward || pendingIssueApprovalCount > 0 || pendingHrLeaveCount > 0) && (() => {
+        {(location.pathname !== '/' || canGoBack || canGoForward || pendingIssueApprovalCount > 0 || pendingHrLeaveCount > 0 || incomingPoCount > 0) && (() => {
           const locInfo = getLocationBreadcrumb(location.pathname, location.search)
           const searchParams = new URLSearchParams(location.search)
           const fromQtId = searchParams.get('from_qt') || location.state?.fromQuotationId
@@ -608,6 +599,17 @@ export default function Layout() {
                     <BellRing className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
                     <span>รออนุมัติใบลา</span>
                     <NotificationCountBadge count={pendingHrLeaveCount} />
+                  </Link>
+                )}
+                {incomingPoCount > 0 && (
+                  <Link
+                    to="/store/receipts?tab=pending"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/60 px-2.5 py-1 text-sm font-semibold text-sky-800 dark:text-sky-200 shadow-2xs transition"
+                    title="มีพัสดุจากใบสั่งซื้อรอรับเข้าสโตร์ คลิกเพื่อไปตรวจรับ"
+                  >
+                    <BellRing className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
+                    <span>พัสดุรอรับเข้า</span>
+                    <NotificationCountBadge count={incomingPoCount} />
                   </Link>
                 )}
                 {pendingIssueApprovalCount > 0 && (

@@ -1,4 +1,5 @@
 import RowActionMenu from '../../components/common/RowActionMenu'
+import { rowClick } from '../../lib/rowClick'
 import { toast } from '../../lib/toast'
 import { confirmDialog } from '../../lib/confirmDialog'
 import { useState, useEffect, useMemo } from 'react'
@@ -7,7 +8,9 @@ import {
   Building2, User, Search, Plus, MoreVertical, Eye, Edit3, Trash2,
   Printer, CheckCircle2, XCircle, FileText, Package, RefreshCw, Filter, Phone, Mail, Users, X
 } from 'lucide-react'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import { baht } from '../../lib/projects'
 import ContactFormModal from './ContactFormModal'
 import { requiredContactErrors } from '../../lib/contactsUtils'
@@ -23,6 +26,7 @@ export default function ContactsPage() {
 
   const [contacts, setContacts] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [search, setSearch] = useState('')
   const [sortBy, setSortBy] = useState('date_desc')
   const [roleFilter, setRoleFilter] = useState(initialRole)
@@ -50,10 +54,11 @@ export default function ContactsPage() {
     setLoading(true)
     try {
       // 1. ดึงข้อมูลจากตาราง contacts
-      const { data, error } = await supabase
+      const { data, error } = await fetchAll(() => supabase
         .from('contacts')
         .select('*')
-        .order('business_name', { ascending: true })
+        .order('business_name', { ascending: true }))
+      setLoadError(loadErrorOf({ error }))
 
       if (error) {
         // Fallback: หาก contacts ยังไม่มีหรือยังไม่รัน migration ให้ดึงจาก customers และ vendors
@@ -112,6 +117,7 @@ export default function ContactsPage() {
       }
     } catch (err) {
       console.error('Error loading contacts:', err)
+      setLoadError(loadErrorOf({ error: err }))
     } finally {
       setLoading(false)
     }
@@ -253,6 +259,8 @@ export default function ContactsPage() {
         </div>
       </div>
 
+      <LoadError error={loadError} onRetry={loadData} loading={loading} />
+
       {/* 2. แถบบทบาท (แทนการ์ดสรุป) + ค้นหา + ตัวกรอง ในกล่องเดียว */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2 shadow-2xs space-y-1.5">
         <StatusTabs
@@ -383,6 +391,7 @@ export default function ContactsPage() {
                   return (
                     <tr
                       key={c.id}
+                      {...rowClick(() => setSelectedContactForDetail(c))}
                       className={`transition-colors border-b border-slate-200 dark:border-slate-800 [&>td]:align-middle ${
                         rowIdx % 2 === 0
                           ? 'bg-white dark:bg-slate-900'

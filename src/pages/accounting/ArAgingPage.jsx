@@ -575,8 +575,8 @@ export default function ArAgingPage() {
                         )}
                       </div>
                     </td>
-                    <td className="px-3 py-2.5 whitespace-nowrap">{formatThaiDate(row.issue_date, false)}</td>
-                    <td className="px-3 py-2.5 whitespace-nowrap font-mono">{row.due_date || '-'}</td>
+                    <td className="px-3 py-2.5 whitespace-nowrap">{formatThaiDate(row.issue_date)}</td>
+                    <td className="px-3 py-2.5 whitespace-nowrap font-mono">{formatThaiDate(row.due_date)}</td>
                     <td className="px-3.5 py-2.5 min-w-[200px]">
                       <span className="font-semibold text-slate-900 block dark:text-slate-100">{row.customer_name}</span>
                       {row.project_id ? (
@@ -1243,7 +1243,7 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
             </div>
             <div>
               <p className="text-xs font-bold text-slate-500 dark:text-slate-400">วันที่ออกเอกสาร</p>
-              <p className="text-sm font-mono font-bold text-slate-900 dark:text-white mt-0.5">{formatThaiDate(row.issue_date, false)}</p>
+              <p className="text-sm font-mono font-bold text-slate-900 dark:text-white mt-0.5">{formatThaiDate(row.issue_date)}</p>
               <p className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">ประเภท: {row.is_opening_balance ? 'ยอดยกมาต้นงวด' : 'ใบแจ้งหนี้ขายจริง'}</p>
             </div>
             <div>
@@ -1317,7 +1317,7 @@ function ArDetailModal({ row, onClose, onOpenCreditNote }) {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-sm">
                 <div>
                   <span className="text-slate-500 dark:text-slate-400 block text-xs">วันที่ออกใบลดหนี้</span>
-                  <strong className="text-slate-900 dark:text-white">{row.cnIssueDate ? formatThaiDate(row.cnIssueDate, false) : '-'}</strong>
+                  <strong className="text-slate-900 dark:text-white">{row.cnIssueDate ? formatThaiDate(row.cnIssueDate) : '-'}</strong>
                 </div>
                 <div>
                   <span className="text-slate-500 dark:text-slate-400 block text-xs">วิธีรับ / คืนเงิน</span>

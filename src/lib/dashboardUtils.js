@@ -1,24 +1,5 @@
 import { round2 } from './tax.js'
 /**
- * Determine whether Supabase returned any real operational records across ERP modules.
- * Prevents Dashboard from forcing fake simulation data just because `sales_invoices` is empty.
- */
-export function hasAnyLiveData(realData) {
-  if (!realData || typeof realData !== 'object') return false
-  const keys = [
-    'invoices',
-    'quotations',
-    'purchaseOrders',
-    'apList',
-    'expenses',
-    'paymentTx',
-    'projects',
-    'inventoryItems',
-  ]
-  return keys.some((k) => Array.isArray(realData[k]) && realData[k].length > 0)
-}
-
-/**
  * Resolve reference date for AR aging buckets (fixed reference date only in Demo Mode).
  */
 export function getDashboardAgingReferenceDate(isDemoMode) {

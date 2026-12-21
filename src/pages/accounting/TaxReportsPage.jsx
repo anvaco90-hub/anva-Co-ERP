@@ -1,7 +1,9 @@
 import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { useState, useEffect, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import { formatBaht, formatThaiDate, exportToCSV } from '../../lib/accounting'
 import { resolveWhtRow, whtRowsForOutput } from '../../lib/whtPayee'
 import { THAI_MONTHS } from '../../lib/accountingDateFilter'
@@ -40,6 +42,7 @@ export default function TaxReportsPage() {
   const [taxRecords, setTaxRecords] = useState([])
   const [creditNotes, setCreditNotes] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedTaxDetail, setSelectedTaxDetail] = useState(null)
   const [rdRows, setRdRows] = useState(null)
@@ -65,18 +68,19 @@ export default function TaxReportsPage() {
     setLoading(true)
     try {
       // ดึงข้อมูล tax_records โดยตรงเพื่อป้องกัน HTTP 400 จาก PostgREST เนื่องจาก schema ไม่มี FK constraint ไปยัง contacts
-      const { data: taxList, error: taxErr } = await supabase
+      const { data: taxList, error: taxErr } = await fetchAll(() => supabase
         .from('tax_records')
         .select('*')
         .eq('tax_year', selectedYear)
         .eq('tax_month', selectedMonth)
         .order('document_date', { ascending: false })
-        .order('created_at', { ascending: false })
+        .order('created_at', { ascending: false }))
 
       if (taxErr) {
         console.warn('Cannot load tax_records:', taxErr)
         setTaxRecords([])
         setCreditNotes([])
+        setLoadError(loadErrorOf({ error: taxErr }))
         return
       }
 
@@ -85,24 +89,25 @@ export default function TaxReportsPage() {
       const startIso = `${selectedYear}-${pad(selectedMonth)}-01`
       const endDay = new Date(selectedYear, selectedMonth, 0).getDate()
       const endIso = `${selectedYear}-${pad(selectedMonth)}-${pad(endDay)}`
-      const cnRes = await supabase
+      const { data: cnList, error: cnErr } = await supabase
         .from('credit_notes')
         .select('*, sales_invoices(invoice_no)')
         .gte('issue_date', startIso)
         .lte('issue_date', endIso)
         .order('issue_date', { ascending: false })
         .order('created_at', { ascending: false })
-        .then((res) => (res.error ? [] : (res.data || []).filter((c) => !isCancelledStatus(c.status))))
-        .catch(() => [])
+      const cnRes = (cnList || []).filter((c) => !isCancelledStatus(c.status))
 
       const cnQtIds = [...new Set((cnRes || []).map((c) => c.quotation_id).filter(Boolean))]
       const cnItemsByQtId = new Map()
+      let qtItemsErr = null
       if (cnQtIds.length > 0) {
-        const { data: qtItems } = await supabase
+        const { data: qtItems, error: itemsErr } = await supabase
           .from('quotation_items')
           .select('id, quotation_id, item_name, description, quantity, unit, unit_price, total_amount')
           .in('quotation_id', cnQtIds)
           .order('id', { ascending: true })
+        qtItemsErr = itemsErr
         ;(qtItems || []).forEach((it) => {
           if (!cnItemsByQtId.has(it.quotation_id)) cnItemsByQtId.set(it.quotation_id, [])
           cnItemsByQtId.get(it.quotation_id).push(it)
@@ -136,6 +141,8 @@ export default function TaxReportsPage() {
           ? supabase.from('projects').select('id, project_code, project_name').in('id', projectIds)
           : { data: [] },
       ])
+
+      setLoadError(loadErrorOf({ error: cnErr }, { error: qtItemsErr }, contactsRes, vendorsRes, customersRes, projectsRes))
 
       const contactMap = {}
       for (const v of vendorsRes.data || []) {
@@ -196,6 +203,7 @@ export default function TaxReportsPage() {
       setCreditNotes(mappedCns)
     } catch (err) {
       console.error('Error loading tax records:', err)
+      setLoadError(loadErrorOf({ error: err }))
       setTaxRecords([])
       setCreditNotes([])
     } finally {
@@ -372,6 +380,7 @@ export default function TaxReportsPage() {
             </div>
         }
       />
+      <LoadError error={loadError} onRetry={loadData} loading={loading} />
 
       {/* Company tax identity */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs text-slate-500 dark:text-slate-400">

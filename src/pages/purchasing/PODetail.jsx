@@ -28,7 +28,8 @@ import POShareModal from '../../components/purchasing/POShareModal'
 import PurchasingDocumentChain, { ApLink } from '../../components/purchasing/PurchasingDocumentChain'
 import { computeProcurementFlow } from '../../lib/purchasingFlow'
 import { PAYMENT_TYPES } from './POForm'
-import { getPoDueStatus, formatThaiDate } from '../../lib/poDueStatus'
+import { getPoDueStatus } from '../../lib/poDueStatus'
+import { formatThaiDate, formatThaiDateLong } from '../../lib/accounting'
 import {
   Sun,
   Zap,
@@ -881,7 +882,7 @@ export default function PODetail() {
                 <div>
                   <div className="text-xs text-slate-400">วันกำหนดส่ง (Due Date):</div>
                   <div className="font-bold text-sm text-slate-900 dark:text-slate-100">
-                    {po.expected_delivery_date ? formatThaiDate(po.expected_delivery_date, true) : 'ตามตกลง'}
+                    {po.expected_delivery_date ? formatThaiDateLong(po.expected_delivery_date) : 'ตามตกลง'}
                   </div>
                 </div>
                 <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-sm space-y-1 text-slate-600 dark:text-slate-400">
@@ -947,7 +948,7 @@ export default function PODetail() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
                 <div className="space-y-1 text-sm text-slate-600 dark:text-slate-300">
                   <div>เลขที่ใบเสนอราคา: <b className="text-slate-900 dark:text-white font-mono">{po.quotation_no || 'ไม่ระบุ'}</b></div>
-                  <div>วันที่ใบเสนอราคา: <b className="text-slate-900 dark:text-white">{po.quotation_date ? formatThaiDate(po.quotation_date, true) : 'ไม่ระบุ'}</b></div>
+                  <div>วันที่ใบเสนอราคา: <b className="text-slate-900 dark:text-white">{po.quotation_date ? formatThaiDateLong(po.quotation_date) : 'ไม่ระบุ'}</b></div>
                   <div>ผู้ขาย / ร้านค้า: <b className="text-slate-900 dark:text-white">{po.vendors?.vendor_name || po.custom_vendor_name || '-'}</b></div>
                 </div>
 
@@ -1537,7 +1538,7 @@ export default function PODetail() {
                   ใบสั่งซื้อ / PURCHASE ORDER
                 </div>
                 <div className="text-2xl font-black font-mono text-slate-950 mt-1">{po.po_no}</div>
-                <div className="text-sm text-slate-600 mt-1">วันที่: {formatThaiDate(po.order_date, true)}</div>
+                <div className="text-sm text-slate-600 mt-1">วันที่: {formatThaiDateLong(po.order_date)}</div>
               </div>
             </div>
 

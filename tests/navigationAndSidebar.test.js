@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { NAV_ITEMS, STORE_TABS } from '../src/lib/roles.js'
 import {
-  getInitialExpandedSections,
   getLocationBreadcrumb,
   getNavSection,
   isNavChildActive,
@@ -68,17 +67,6 @@ describe('Sidebar Section Highlighting & Breadcrumbs (src/lib/navigation.js)', (
     assert.equal(isNavChildActive('/quotations', '/quotations', ''), true)
     assert.equal(isNavChildActive('/quotations', '/quotations/qt-99/edit', ''), true)
     assert.equal(isNavSectionActive(salesItem, '/quotations/qt-99', ''), true)
-  })
-
-  it('computes initial expanded sections cleanly from active route', () => {
-    const boqExpanded = getInitialExpandedSections(NAV_ITEMS, '/boq/42', '')
-    assert.equal(boqExpanded['/quotations'], true)
-    assert.equal(boqExpanded['/purchasing'], false)
-    assert.equal('/contacts' in boqExpanded, false)
-
-    const vendorExpanded = getInitialExpandedSections(NAV_ITEMS, '/contacts', '?role=vendor')
-    assert.equal(vendorExpanded['/purchasing'], true)
-    assert.equal(vendorExpanded['/quotations'], false)
   })
 
   it('returns clean typo-free breadcrumbs with accurate parent modules', () => {

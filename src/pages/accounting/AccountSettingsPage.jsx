@@ -1,4 +1,5 @@
 import { confirmDialog, confirmDanger } from '../../lib/confirmDialog'
+import { rowClick } from '../../lib/rowClick'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import {
   Settings, Plus, Search, CheckCircle2, AlertCircle, Landmark, Wallet, ShoppingCart,
@@ -450,7 +451,7 @@ export default function AccountSettingsPage() {
                   </tr>
                 )}
                 {pays.map((p) => (
-                  <tr key={p.id} className={`hover:bg-slate-50 dark:hover:bg-slate-800/50 ${p.is_active ? '' : 'bg-rose-50/60 dark:bg-rose-950/20'}`}>
+                  <tr key={p.id} className={`hover:bg-slate-50 dark:hover:bg-slate-800/50 ${p.is_active ? '' : 'bg-rose-50/60 dark:bg-rose-950/20'}`} {...rowClick(() => requireWrite(profile?.role, 'accounting') && setPayForm({ ...emptyPay, ...p }))}>
                     <td className="px-3 py-1.5 font-semibold text-slate-900 dark:text-slate-100">
                       <span className="inline-flex items-center gap-2">
                         {p.kind === 'cash' ? (

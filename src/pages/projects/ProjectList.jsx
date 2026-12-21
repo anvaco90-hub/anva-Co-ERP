@@ -4,6 +4,7 @@ import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../context/AuthContext";
 import { STATUS_LABELS, baht } from "../../lib/projects";
 import { localToday } from "../../lib/dates";
+import { formatThaiDate } from "../../lib/accounting";
 import { can } from "../../lib/permissions";
 import ProjectStatusControl from "./ProjectStatusControl";
 import { contractOf } from "../../lib/jobCostSheet";
@@ -15,18 +16,6 @@ import SkeletonTable from "../../components/common/SkeletonTable";
 import StatusTabs from "../../components/common/StatusTabs";
 import Pagination from "../../components/Pagination";
 import TableSortFilter from "../../components/TableSortFilter";
-
-// ฟังก์ชันสำหรับแปลงรูปแบบวันที่ให้แสดงเฉพาะ วัน เดือน ปี (เช่น 12 พ.ย. 2569)
-function formatDateOnly(dateString) {
-  if (!dateString) return "-";
-  const date = new Date(dateString);
-  if (isNaN(date.getTime())) return "-";
-  return date.toLocaleDateString("th-TH", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
 
 const PROJECT_SORT_OPTIONS = [
   { value: "code_asc", label: "รหัสโครงการ (น้อยไปมาก)" },
@@ -216,7 +205,7 @@ export default function ProjectList() {
                         </td>
                         <td className="max-w-0 truncate px-3 py-2 text-slate-700 dark:text-slate-300" title={p.client_name || p.customer_name}>{p.client_name || p.customer_name || "-"}</td>
                         <td className="px-3 py-2 text-xs text-slate-600 dark:text-slate-400">
-                          {p.start_date || p.end_date ? `${formatDateOnly(p.start_date)} – ${formatDateOnly(p.end_date)}` : "-"}
+                          {p.start_date || p.end_date ? `${formatThaiDate(p.start_date)} – ${formatThaiDate(p.end_date)}` : "-"}
                           {overdue && <div className="font-semibold text-rose-600 dark:text-rose-400">เลยกำหนด</div>}
                         </td>
                         <td className="px-3 py-2 text-right font-mono font-semibold tabular-nums">

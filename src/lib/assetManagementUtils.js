@@ -67,13 +67,6 @@ export function calcMonthsUsed(startDate, refDate = localToday()) {
   return Math.max(0, months)
 }
 
-export function formatThaiDateDMY(iso) {
-  if (!iso) return '-'
-  const parts = String(iso).slice(0, 10).split('-')
-  if (parts.length !== 3) return iso
-  return `${parts[2]}-${parts[1]}-${parts[0]}`
-}
-
 /**
  * Check if a date range [periodStart, periodEnd] overlaps any active (non-cancelled) posted period.
  */

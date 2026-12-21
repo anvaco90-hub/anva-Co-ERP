@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useOutletContext } from 'react-router-dom'
+import { rowClick } from '../../lib/rowClick'
+import { Link, useOutletContext, useNavigate } from 'react-router-dom'
 import { Calendar, Download, FileCheck2, Lock, Search, Undo2 } from 'lucide-react'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { toast } from '../../lib/toast'
@@ -20,6 +21,7 @@ const VIEWS = [['unfiled', 'ยังไม่ยื่น', 'warning'], ['filed
 const vendorOf = (p) => p.vendors?.vendor_name || p.custom_vendor_name || '-'
 
 export default function PoTaxFilingPage() {
+  const navigate = useNavigate()
   const { profile } = useAuth()
   const [pos, setPos] = useState([])
   const [loading, setLoading] = useState(true)
@@ -145,7 +147,7 @@ export default function PoTaxFilingPage() {
               <tr><td colSpan={9} className="erp-empty">ไม่มีใบ PO ในมุมมองนี้</td></tr>
             ) : (
               shown.map((p) => (
-                <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50" {...rowClick(() => navigate(`/purchasing/po/${p.id}`))}>
                   <td className="py-1.5 px-3 text-center">
                     <input
                       type="checkbox"

@@ -1,12 +1,17 @@
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
+import { rowClick } from '../../lib/rowClick'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
+import Pagination from '../../components/Pagination'
 import { baht } from '../../lib/projects'
 import { fmtDateTime, formatDateTimeParts } from '../../lib/purchasing'
 import { formatIntQty, toIntQty } from '../../lib/store'
 import { RETURN_REASON_BY_TARGET, reasonForTarget } from '../../lib/storeReasons'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
+import AdjustmentDetailModal from './AdjustmentDetailModal'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import SearchableItemSelect from '../../components/SearchableItemSelect'
 import SearchableSelect from '../../components/SearchableSelect'
@@ -106,6 +111,7 @@ export default function AdjustStock() {
   const [items, setItems] = useState([])
   const [projects, setProjects] = useState([])
   const [history, setHistory] = useState([])
+  const [viewingAdj, setViewingAdj] = useState(null) // { row, project, unitCost }
 
   // Selection
   const [itemId, setItemId] = useState('')
@@ -131,6 +137,9 @@ export default function AdjustStock() {
 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [loadError, setLoadError] = useState('')
+  const [histPage, setHistPage] = useState(1)
+  const [histPageSize, setHistPageSize] = useState(20)
   const [errors, setErrors] = useState({})
   const [done, setDone] = useState('')
 
@@ -145,31 +154,21 @@ export default function AdjustStock() {
   const [endDate, setEndDate] = useState('')
 
   const loadHistory = useCallback(async () => {
-    try {
-      const { data, error } = await supabase
-        .from('stock_adjustments')
-        .select(
-          'id, adj_no, qty_before, qty_after, unit_cost, reason, created_at, source_project_id, item_id, inventory_items(id, item_code, item_name, unit, avg_unit_cost), projects:source_project_id(id, project_code, project_name)'
-        )
-        .order('created_at', { ascending: false })
-        .limit(200)
-
-      if (!error && data) {
-        setHistory(data)
-      } else {
-        // Fallback without project foreign join if needed
-        const { data: fbData } = await supabase
-          .from('stock_adjustments')
-          .select(
-            'id, adj_no, qty_before, qty_after, unit_cost, reason, created_at, source_project_id, item_id, inventory_items(id, item_code, item_name, unit, avg_unit_cost)'
-          )
-          .order('created_at', { ascending: false })
-          .limit(200)
-        if (fbData) setHistory(fbData)
-      }
-    } catch {
-      // ignore
+    const read = (cols) => fetchAll(() => supabase
+      .from('stock_adjustments')
+      .select(cols)
+      .order('created_at', { ascending: false }))
+    let res = await read(
+      'id, adj_no, qty_before, qty_after, unit_cost, reason, created_at, source_project_id, item_id, inventory_items(id, item_code, item_name, unit, avg_unit_cost), projects:source_project_id(id, project_code, project_name)'
+    )
+    // Fallback without project foreign join if needed
+    if (res.error) {
+      res = await read(
+        'id, adj_no, qty_before, qty_after, unit_cost, reason, created_at, source_project_id, item_id, inventory_items(id, item_code, item_name, unit, avg_unit_cost)'
+      )
     }
+    if (res.data) setHistory(res.data)
+    setLoadError(loadErrorOf(res))
   }, [])
 
   const loadItems = useCallback(() => {
@@ -177,7 +176,10 @@ export default function AdjustStock() {
       .from('inventory_items')
       .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost')
       .order('item_name'))
-      .then(({ data }) => setItems(data ?? []))
+      .then((res) => {
+        setItems(res.data ?? [])
+        if (res.error) setLoadError(loadErrorOf(res))
+      })
   }, [])
 
   useEffect(() => {
@@ -454,6 +456,9 @@ export default function AdjustStock() {
       return timeB - timeA
     })
   }, [history, histKind, selectedProjectId, periodPreset, startDate, endDate, histSearch, histSort, projectMap])
+  // a filter change can leave the page past the end
+  const histPageNow = Math.min(histPage, Math.max(1, Math.ceil(filteredHistory.length / histPageSize)))
+  const pagedHistory = filteredHistory.slice((histPageNow - 1) * histPageSize, histPageNow * histPageSize)
 
   // Summary Metrics of filtered data (จำนวนรายการ + ยอดเงินมูลค่าการคืน / ตัดชำรุด)
   const metrics = useMemo(() => {
@@ -542,6 +547,8 @@ export default function AdjustStock() {
           </div>
         </div>
       </div>
+
+      <LoadError error={loadError} onRetry={() => { loadHistory(); loadItems() }} />
 
       {/* 2. Main Action Card */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xs space-y-5">
@@ -1207,7 +1214,7 @@ export default function AdjustStock() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {filteredHistory.map((h) => {
+                    {pagedHistory.map((h) => {
                       const isIncrease = Number(h.qty_after) > Number(h.qty_before)
                       const diffQty = Math.abs(Number(h.qty_after || 0) - Number(h.qty_before || 0))
                       const unit = h.inventory_items?.unit || ''
@@ -1228,7 +1235,7 @@ export default function AdjustStock() {
                       const proj = projectMap.get(h.source_project_id) || h.projects
 
                       return (
-                        <tr key={h.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
+                        <tr key={h.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition" {...rowClick(() => setViewingAdj({ row: h, project: proj, unitCost: effectiveUnitCost }))}>
                           <td className="py-3 px-3.5 font-mono font-bold text-slate-900 dark:text-amber-400 whitespace-nowrap">
                             {h.adj_no || '-'}
                           </td>
@@ -1339,7 +1346,7 @@ export default function AdjustStock() {
           ) : (
             /* 2. มุมมองการ์ด (Cards View) */
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              {filteredHistory.map((h) => {
+              {pagedHistory.map((h) => {
                 const isIncrease = Number(h.qty_after) > Number(h.qty_before)
                 const diffQty = Math.abs(Number(h.qty_after || 0) - Number(h.qty_before || 0))
                 const unit = h.inventory_items?.unit || ''
@@ -1462,8 +1469,18 @@ export default function AdjustStock() {
               })}
             </div>
           )}
+          {filteredHistory.length > 0 && (
+            <Pagination
+              currentPage={histPageNow}
+              totalItems={filteredHistory.length}
+              pageSize={histPageSize}
+              onPageChange={setHistPage}
+              onPageSizeChange={(size) => { setHistPageSize(size); setHistPage(1) }}
+            />
+          )}
         </div>
       </div>
+      {viewingAdj && <AdjustmentDetailModal {...viewingAdj} onClose={() => setViewingAdj(null)} />}
     </div>
   )
 }

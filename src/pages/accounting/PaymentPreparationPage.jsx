@@ -1,14 +1,19 @@
 import { escHtml } from '../../lib/printElement'
+import { rowClick } from '../../lib/rowClick'
 import { toast } from '../../lib/toast'
 import { useState, useEffect, useCallback, useMemo } from 'react'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import { fetchUnifiedVendors, buildEntityLookupMap } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
 import { exportToCSV, formatThaiDate, thaiBahtText } from '../../lib/accounting'
 import Pagination from '../../components/Pagination'
 import RowActionMenu from '../../components/common/RowActionMenu'
 import PaymentPreparationFormModal from './PaymentPreparationFormModal'
+import PaymentPreparationDetailModal from './PaymentPreparationDetailModal'
 import PayPreparationModal from './PayPreparationModal'
+import Button from '../../components/common/Button'
 import VoidPreparationModal from './VoidPreparationModal'
 import ApprovePreparationModal from './ApprovePreparationModal'
 import {
@@ -40,6 +45,7 @@ export default function PaymentPreparationPage() {
   const [unpaidExpenses, setUnpaidExpenses] = useState([])
   const [vendors, setVendors] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [tableMissing, setTableMissing] = useState(false)
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [search, setSearch] = useState('')
@@ -50,6 +56,7 @@ export default function PaymentPreparationPage() {
 
   // Create Modal state
   const [showCreateModal, setShowCreateModal] = useState(false)
+  const [viewingDoc, setViewingDoc] = useState(null)
   const [payingDoc, setPayingDoc] = useState(null)
   const [approvingDoc, setApprovingDoc] = useState(null)
   const [voidingDoc, setVoidingDoc] = useState(null)
@@ -58,32 +65,32 @@ export default function PaymentPreparationPage() {
     setLoading(true)
     try {
       const [payRes, expRes, venList] = await Promise.all([
-        supabase
+        fetchAll(() => supabase
           .from('payment_preparations')
           .select('*, payment_preparation_items(*)')
           .order('pay_date', { ascending: false })
-          .order('created_at', { ascending: false }),
+          .order('created_at', { ascending: false })),
         // only what pay_expense accepts: RPC doc, own AP journal, no PO, still owing
-        supabase
+        fetchAll(() => supabase
           .from('expenses_with_payment')
           .select('*')
           .eq('is_legacy', false)
           .is('po_id', null)
           .not('journal_entry_id', 'is', null)
           .gt('remaining_amount', 0)
-          .order('due_date', { ascending: true }),
+          .order('due_date', { ascending: true })),
         fetchUnifiedVendors().catch(() => []),
       ])
 
       if (payRes.error && /relation .* does not exist/i.test(payRes.error.message || '')) {
         setTableMissing(true)
         setPayDocs([])
+        setLoadError(loadErrorOf(expRes))
       } else {
         setTableMissing(false)
         setPayDocs(payRes.data || [])
+        setLoadError(loadErrorOf(payRes, expRes))
       }
-
-      if (expRes.error) toast(`โหลดบิลค้างจ่ายไม่สำเร็จ: ${expRes.error.message}`)
 
       const vMap = buildEntityLookupMap(venList || [])
       const enrichedExp = (expRes.data || []).map((e) => {
@@ -225,6 +232,8 @@ export default function PaymentPreparationPage() {
         </button>
       </div>
 
+      <LoadError error={loadError} onRetry={loadData} loading={loading} />
+
       {tableMissing && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/30 p-4 text-sm text-amber-900 dark:text-amber-200">
           <strong>หมายเหตุฐานข้อมูล:</strong> ยังไม่พบตาราง <code>payment_preparations</code> บน Supabase โปรดรันไฟล์ Migration <code>064_payment_preparations.sql</code> ใน SQL Editor ก่อนบันทึกรายการจริง
@@ -315,7 +324,7 @@ export default function PaymentPreparationPage() {
               filteredPayDocs.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((doc) => {
                 const attachCount = Array.isArray(doc.attachments) ? doc.attachments.length : 0
                 return (
-                <tr key={doc.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
+                <tr key={doc.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50" {...rowClick(() => setViewingDoc(doc))}>
                   <td className="py-3 px-3 text-center">
                     <input
                       type="checkbox"
@@ -435,6 +444,14 @@ export default function PaymentPreparationPage() {
           </div>
         )}
       </div>
+
+      {viewingDoc && (
+        <PaymentPreparationDetailModal
+          doc={viewingDoc}
+          onClose={() => setViewingDoc(null)}
+          actions={<Button variant="secondary" icon={<Printer className="h-4 w-4" />} onClick={() => handlePrintPayVoucher(viewingDoc)}>พิมพ์</Button>}
+        />
+      )}
 
       {approvingDoc && (
         <ApprovePreparationModal

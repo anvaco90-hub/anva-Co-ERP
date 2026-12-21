@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useOutletContext } from 'react-router-dom'
+import { rowClick } from '../../lib/rowClick'
+import { Link, useOutletContext, useNavigate } from 'react-router-dom'
 import { ClipboardList, Download, Search } from 'lucide-react'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { toast } from '../../lib/toast'
@@ -15,6 +16,7 @@ import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '
 const VIEWS = [['po', 'ตามใบ PO'], ['vendor', 'ตามผู้ขาย / ผู้รับเหมา']]
 
 export default function ApByPoPage() {
+  const navigate = useNavigate()
   const [aps, setAps] = useState([])
   const [receivedPoIds, setReceivedPoIds] = useState(null) // null until loaded or when it cannot be read: nothing is held back
   const [loading, setLoading] = useState(true)
@@ -69,6 +71,11 @@ export default function ApByPoPage() {
     )
 
   const cols = by === 'po' ? 8 : 6
+  // a PO opens its document; a vendor opens the list of its POs
+  const openRow = (g) => {
+    if (by === 'vendor') return () => { setBy('po'); setQ(g.label) }
+    return g.po_id && (() => navigate(`/purchasing/po/${g.po_id}`))
+  }
   return (
     <div className="space-y-4">
       <PageHeader
@@ -131,7 +138,7 @@ export default function ApByPoPage() {
               <tr><td colSpan={cols} className="erp-empty">ไม่มีรายการเจ้าหนี้</td></tr>
             ) : (
               rows.map((g) => (
-                <tr key={g.key} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                <tr key={g.key} className="hover:bg-slate-50 dark:hover:bg-slate-800/50" {...rowClick(openRow(g))}>
                   <td className="py-3 px-4 font-semibold">
                     {g.po_id ? <Link to={`/purchasing/po/${g.po_id}`} className="hover:underline">{g.label}</Link> : g.label}
                     {g.awaiting && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800" title="ตั้งหนี้ตามใบสั่งซื้อแล้ว แต่ยังไม่ได้รับของ: ไม่นับในยอดรวม">ยังไม่รับของ</span>}

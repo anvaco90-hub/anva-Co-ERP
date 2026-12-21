@@ -1,6 +1,8 @@
 import { useEffect, useState, useMemo, useCallback, Fragment } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import { useAuth } from '../../context/AuthContext'
 import { can, STOCK_APPROVER_ROLES } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
@@ -65,6 +67,7 @@ export default function IssueList() {
   const [adjustments, setAdjustments] = useState([])
   const [projects, setProjects] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
 
   // Sub-tabs: 'all' | 'pending' | 'issue' | 'return' | 'adjust'
   const [activeTab, setActiveTab] = useState(() => {
@@ -113,54 +116,54 @@ export default function IssueList() {
       .order('project_code')
 
     // 2. Load Stock Issues (Latest first: created_at desc)
-    const issPromise = supabase
+    const issPromise = fetchAll(() => supabase
       .from('stock_issues')
       .select(
         'id, issue_no, issue_date, notes, created_at, issue_target, issue_reason, target_location, approval_status, approved_at, reject_reason, projects(id, project_code, project_name), issuer:profiles!issued_by(full_name), approver:profiles!approved_by(full_name), stock_issue_items(quantity, unit_cost, inventory_items(id, item_name, unit, item_code, avg_unit_cost))'
       )
-      .order('created_at', { ascending: false })
-      .limit(200)
+      .order('created_at', { ascending: false }))
 
     // 3. Load Stock Adjustments & Returns (Latest first: created_at desc)
-    const adjPromise = supabase
+    const adjPromise = fetchAll(() => supabase
       .from('stock_adjustments')
       .select(
         'id, adj_no, qty_before, qty_after, unit_cost, reason, created_at, source_project_id, item_id, inventory_items(id, item_code, item_name, unit, avg_unit_cost), projects:source_project_id(id, project_code, project_name)'
       )
-      .order('created_at', { ascending: false })
-      .limit(200)
+      .order('created_at', { ascending: false }))
 
     const [pRes, issRes, adjRes] = await Promise.all([pPromise, issPromise, adjPromise])
 
     setProjects(pRes.data ?? [])
+    let failed = loadErrorOf(pRes)
 
     // Fallback for stock_issues if schema differs
     if (issRes.error) {
       console.warn('Stock issues primary query warning, fallback query:', issRes.error)
-      const fbIss = await supabase
+      const fbIss = await fetchAll(() => supabase
         .from('stock_issues')
         .select(
           'id, issue_no, issue_date, notes, created_at, projects(id, project_code, project_name), stock_issue_items(quantity, unit_cost, inventory_items(id, item_name, unit, item_code, avg_unit_cost))'
         )
-        .order('created_at', { ascending: false })
-        .limit(200)
+        .order('created_at', { ascending: false }))
       setIssues(fbIss.data ?? [])
+      failed ||= loadErrorOf(fbIss)
     } else {
       setIssues(issRes.data ?? [])
     }
 
     if (adjRes.error) {
-      const fbAdj = await supabase
+      const fbAdj = await fetchAll(() => supabase
         .from('stock_adjustments')
         .select(
           'id, adj_no, qty_before, qty_after, unit_cost, reason, created_at, source_project_id, item_id, inventory_items(id, item_code, item_name, unit, avg_unit_cost)'
         )
-        .order('created_at', { ascending: false })
-        .limit(200)
+        .order('created_at', { ascending: false }))
       setAdjustments(fbAdj.data ?? [])
+      failed ||= loadErrorOf(fbAdj)
     } else {
       setAdjustments(adjRes.data ?? [])
     }
+    setLoadError(failed)
     setLoading(false)
   }, [])
 
@@ -503,6 +506,8 @@ export default function IssueList() {
           )}
         </div>
       </div>
+
+      <LoadError error={loadError} onRetry={loadData} loading={loading} />
 
       {/* 2. Sub-Tabs & Filter Card (จัดเลย์เอาต์มาตรฐานเหมือนทั้งโมดูล) */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-4">

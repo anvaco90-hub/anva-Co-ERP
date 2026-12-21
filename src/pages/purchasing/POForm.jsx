@@ -18,6 +18,7 @@ import { EMPTY_ITEM, itemsValid } from '../../lib/purchasing'
 import { digitsInput, normalizeTaxIdInput, PHONE_DIGITS } from '../../lib/taxId'
 import { getItemVendorHistory } from '../../lib/purchasingHistory'
 import { baht } from '../../lib/projects'
+import { formatThaiDate } from '../../lib/accounting'
 import { calculateTaxBreakdown, inferPoTaxType, inferQuotationTaxType } from '../../lib/tax'
 import { buildPurchaseItemsFromQuotation, computeRemainingPrItems, repriceAutoItems, splitPrNotes, poTaxTypeFromPr } from '../../lib/purchasingPricing'
 import { extractPrSourceQuotation } from '../../lib/salesFlowUtils'
@@ -821,7 +822,7 @@ export default function POForm() {
               {po?.po_no || 'PO2026-XXXX (สร้างอัตโนมัติ)'}
             </div>
             <div className="text-xs text-slate-500 dark:text-slate-400">
-              วันที่เอกสาร: <span className="font-mono text-slate-700 dark:text-slate-200">{new Date().toLocaleDateString('th-TH')}</span>
+              วันที่เอกสาร: <span className="font-mono text-slate-700 dark:text-slate-200">{formatThaiDate(new Date())}</span>
             </div>
           </div>
         </div>

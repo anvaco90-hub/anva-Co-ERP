@@ -6,7 +6,9 @@ import { escHtml } from '../../lib/printElement'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import FloatingMenu from '../../components/common/FloatingMenu'
 import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import { isCancelledStatus } from '../../lib/projectFinancials'
 import { localToday } from '../../lib/dates'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
@@ -181,11 +183,11 @@ export default function ExpensesPage() {
     setError('')
     try {
       const [expRes, projRes, vendors] = await Promise.all([
-        supabase
+        fetchAll(() => supabase
           .from('expenses')
           .select('*, projects(id, project_code, project_name)')
           .order('expense_date', { ascending: false })
-          .order('created_at', { ascending: false }),
+          .order('created_at', { ascending: false })),
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
         // includeInactive: an old document must still show its vendor
         fetchUnifiedVendors({ includeInactive: true }).catch(() => []),
@@ -195,11 +197,12 @@ export default function ExpensesPage() {
       const state = await withPayState(expRes.data, { vendors })
       setExpenses(state.rows)
       setProjects(projRes.data || [])
+      setError(loadErrorOf(projRes))
       setPayStatusById(state.payStatusById)
       setPaidById(state.paidById)
     } catch (err) {
       console.error('Failed to load expenses:', err)
-      setError('ไม่สามารถโหลดข้อมูลค่าใช้จ่ายได้')
+      setError(loadErrorOf({ error: err }))
     } finally {
       setLoading(false)
     }
@@ -874,6 +877,8 @@ export default function ExpensesPage() {
           </div>
         </div>
       </div>
+
+      <LoadError error={error} onRetry={loadData} loading={loading} />
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
