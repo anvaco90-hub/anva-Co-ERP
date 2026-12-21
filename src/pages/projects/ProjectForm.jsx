@@ -3,35 +3,25 @@ import { useNavigate, useParams, Link } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
 import { ensureCustomerByName } from "../../lib/contactsSync";
 import CustomerSelectField from "../../components/CustomerSelectField";
-import { STATUS_LABELS } from "../../lib/projects";
+import { STATUS_LABELS, calcDurationDays, nextProjectCode } from "../../lib/projects";
 import { FieldError, fieldErrorClass } from "../../components/FieldError";
-import { ArrowLeft, AlertCircle, Check } from "lucide-react";
+import Button from "../../components/common/Button";
+import PageHeader from "../../components/common/PageHeader";
+import CurrencyInput from "../../components/CurrencyInput";
+import { AlertCircle, Briefcase, Check } from "lucide-react";
 
 const EMPTY = {
   project_code: "",
   project_name: "",
   client_name: "",
   site_address: "",
-  budget_total: 0,
+  budget_total: "",
   start_date: "",
   end_date: "",
   status: "planning",
 };
 
-// ฟังก์ชันแปลงตัวเลขให้เป็นข้อความบอกหน่วย (เช่น พัน, หมื่น, แสน, ล้าน)
-function getNumberUnitLabel(num) {
-  const n = Number(num);
-  if (isNaN(n) || n === 0) return "";
-  if (n >= 1000000)
-    return `(${(n / 1000000).toLocaleString("th-TH", { maximumFractionDigits: 2 })} ล้านบาท)`;
-  if (n >= 100000)
-    return `(${(n / 100000).toLocaleString("th-TH", { maximumFractionDigits: 2 })} แสนบาท)`;
-  if (n >= 10000)
-    return `(${(n / 10000).toLocaleString("th-TH", { maximumFractionDigits: 2 })} หมื่นบาท)`;
-  if (n >= 1000)
-    return `(${(n / 1000).toLocaleString("th-TH", { maximumFractionDigits: 2 })} พันบาท)`;
-  return "";
-}
+const LABEL = "mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-300";
 
 export default function ProjectForm() {
   const { id } = useParams();
@@ -41,9 +31,17 @@ export default function ProjectForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [updatedAt, setUpdatedAt] = useState(null);
+  const [suggestedCode, setSuggestedCode] = useState("");
 
   useEffect(() => {
-    if (!id) return;
+    if (!id) {
+      supabase
+        .from("projects")
+        .select("project_code")
+        .order("created_at", { ascending: false })
+        .then(({ data }) => setSuggestedCode(nextProjectCode((data || []).map((p) => p.project_code))));
+      return;
+    }
     supabase
       .from("projects")
       .select("*")
@@ -54,6 +52,7 @@ export default function ProjectForm() {
         setForm({
           ...EMPTY,
           ...data,
+          budget_total: Number(data.budget_total) || "",
           start_date: data.start_date ?? "",
           end_date: data.end_date ?? "",
         });
@@ -122,214 +121,102 @@ export default function ProjectForm() {
     navigate(`/projects/${data.id}`);
   }
 
-  const valid = form.project_code.trim() && form.project_name.trim();
+  const durationDays = calcDurationDays(form.start_date, form.end_date);
+  const backTo = id ? `/projects/${id}` : "/projects";
 
   return (
-    <div className="max-w-4xl mx-auto space-y-5 pb-12">
-      {/* Header bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Link
-            to={id ? `/projects/${id}` : "/projects"}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>{id ? "กลับรายละเอียดโครงการ" : "กลับรายการโครงการ"}</span>
-          </Link>
-          <div>
-            <h1 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
-              {id ? "แก้ไขโครงการ" : "สร้างโครงการใหม่"}
-            </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              จัดการข้อมูลพื้นฐาน สัญญา และงบประมาณควบคุมโครงการก่อสร้าง/วิศวกรรม
-            </p>
-          </div>
+    <div className="mx-auto max-w-5xl space-y-3 pb-10">
+      <PageHeader
+        icon={Briefcase}
+        title={id ? "แก้ไขโครงการ" : "สร้างโครงการใหม่"}
+        subtitle={id && updatedAt ? `แก้ไขล่าสุด: ${new Date(updatedAt).toLocaleString("th-TH")}` : "กรอกเฉพาะช่องที่มี * ก็บันทึกได้ ที่เหลือเติมทีหลังได้"}
+        actions={
+          <>
+            <Button as={Link} to={backTo} variant="secondary" size="sm">ยกเลิก</Button>
+            <Button size="sm" loading={busy} icon={<Check className="h-4 w-4" />} onClick={save}>{id ? "บันทึก" : "สร้างโครงการ"}</Button>
+          </>
+        }
+      />
+
+      {error && (
+        <div role="alert" className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-800 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-200">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>{error}</span>
         </div>
-        {id && updatedAt && (
-          <span className="text-sm text-slate-500 dark:text-slate-400">
-            แก้ไขล่าสุด: {new Date(updatedAt).toLocaleString("th-TH")}
-          </span>
-        )}
-      </div>
+      )}
 
-      {/* Form Cards */}
-      <div className="space-y-4">
-        {/* Section 1: ข้อมูลระบุโครงการและลูกค้า */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-2xs space-y-4">
-          <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-              1. ข้อมูลพื้นฐานโครงการ (Basic Information)
-            </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-              กำหนดรหัสโครงการ ชื่อโครงการ และผู้ว่าจ้าง/ลูกค้า
-            </p>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <div>
-              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                รหัสโครงการ *
-              </label>
-              <input
-                className={fieldErrorClass(errors.project_code, "input text-sm font-mono font-bold w-full")}
-                placeholder="เช่น PRJ-2026-001"
-                value={form.project_code}
-                onChange={set("project_code")}
-              />
-              <FieldError error={errors.project_code} />
-            </div>
-
-            <div>
-              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                ชื่อโครงการ *
-              </label>
-              <input
-                className={fieldErrorClass(errors.project_name, "input text-sm w-full")}
-                placeholder="เช่น โครงการติดตั้งระบบโซลาร์เซลล์..."
-                value={form.project_name}
-                onChange={set("project_name")}
-              />
-              <FieldError error={errors.project_name} />
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                ชื่อลูกค้า / ผู้ว่าจ้าง (Client / Customer)
-              </label>
-              <CustomerSelectField
-                placeholder="ค้นหาจากสมุดรายชื่อ หรือพิมพ์ชื่อบริษัท/ผู้ว่าจ้าง..."
-                value={form.client_name ?? ""}
-                onChange={(val) => set("client_name")({ target: { value: val } })}
-              />
-            </div>
-          </div>
+      <div className="grid gap-x-4 gap-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <label htmlFor="project_code" className={LABEL}>รหัสโครงการ *</label>
+          <input
+            id="project_code"
+            className={fieldErrorClass(errors.project_code, "erp-field font-mono font-bold")}
+            placeholder="เช่น PRJ-2026-001"
+            value={form.project_code}
+            onChange={set("project_code")}
+          />
+          {suggestedCode && !form.project_code && (
+            <button type="button" onClick={() => set("project_code")({ target: { value: suggestedCode } })} className="mt-1 cursor-pointer text-xs font-semibold text-sky-700 hover:underline dark:text-sky-400">
+              ใช้รหัสถัดไป {suggestedCode}
+            </button>
+          )}
+          <FieldError error={errors.project_code} />
+        </div>
+        <div className="lg:col-span-3">
+          <label htmlFor="project_name" className={LABEL}>ชื่อโครงการ *</label>
+          <input
+            id="project_name"
+            className={fieldErrorClass(errors.project_name, "erp-field")}
+            placeholder="เช่น โครงการติดตั้งระบบโซลาร์เซลล์..."
+            value={form.project_name}
+            onChange={set("project_name")}
+          />
+          <FieldError error={errors.project_name} />
         </div>
 
-        {/* Section 2: งบประมาณและสถานที่ปฏิบัติงาน */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-2xs space-y-4">
-          <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-              2. งบประมาณและสถานที่ปฏิบัติงาน (Budget & Site Location)
-            </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-              งบประมาณควบคุมเบื้องต้น และสถานที่ตั้งโครงการ
-            </p>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <div>
-              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                งบประมาณควบคุมรวม (บาท)
-              </label>
-              <input
-                className="input text-sm font-mono font-bold tabular-nums w-full"
-                type="number"
-                min="0"
-                step="0.01"
-                value={form.budget_total}
-                onChange={set("budget_total")}
-              />
-              {form.budget_total > 0 && (
-                <span className="text-xs text-indigo-600 dark:text-indigo-400 font-semibold mt-1 block">
-                  {getNumberUnitLabel(form.budget_total)}
-                </span>
-              )}
-            </div>
-
-            <div>
-              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                สถานะโครงการ
-              </label>
-              <select
-                className="input text-sm w-full"
-                value={form.status}
-                onChange={set("status")}
-              >
-                {Object.entries(STATUS_LABELS).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                ที่อยู่หน้างาน / สถานที่ติดตั้ง (Site Address)
-              </label>
-              <textarea
-                className="input text-sm w-full leading-relaxed"
-                rows={2}
-                placeholder="ระบุที่ตั้งหน้างาน สถานที่ติดตั้ง หรือพิกัด..."
-                value={form.site_address ?? ""}
-                onChange={set("site_address")}
-              />
-            </div>
-          </div>
+        <div className="sm:col-span-2">
+          <label htmlFor="client_name" className={LABEL}>ลูกค้า / ผู้ว่าจ้าง</label>
+          <CustomerSelectField
+            id="client_name"
+            placeholder="ค้นหาจากสมุดรายชื่อ หรือพิมพ์ชื่อใหม่..."
+            value={form.client_name ?? ""}
+            onChange={(val) => set("client_name")({ target: { value: val } })}
+          />
+        </div>
+        <div className="sm:col-span-2">
+          <label htmlFor="site_address" className={LABEL}>ที่อยู่หน้างาน</label>
+          <textarea
+            id="site_address"
+            className="erp-field"
+            rows={1}
+            placeholder="ที่ตั้ง สถานที่ติดตั้ง หรือพิกัด..."
+            value={form.site_address ?? ""}
+            onChange={set("site_address")}
+          />
         </div>
 
-        {/* Section 3: แผนระยะเวลาดำเนินงาน */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-2xs space-y-4">
-          <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-              3. กำหนดการและระยะเวลา (Timeline Schedule)
-            </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-              กำหนดวันเริ่มต้นและวันสิ้นสุดตามสัญญา
-            </p>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <div>
-              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                วันเริ่มงาน (Start Date)
-              </label>
-              <input
-                className="input text-sm w-full"
-                type="date"
-                value={form.start_date}
-                onChange={set("start_date")}
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                วันสิ้นสุด (End Date)
-              </label>
-              <input
-                className="input text-sm w-full"
-                type="date"
-                value={form.end_date}
-                onChange={set("end_date")}
-              />
-            </div>
-          </div>
+        <div>
+          <label htmlFor="budget_total" className={LABEL}>งบประมาณควบคุม (บาท)</label>
+          <CurrencyInput id="budget_total" className="h-10" value={form.budget_total} onChange={(value) => set("budget_total")({ target: { value } })} />
         </div>
-
-        {error && (
-          <div className="rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 p-3.5 text-sm font-semibold text-rose-800 dark:text-rose-200 flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        {/* Actions bar */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs flex items-center justify-between gap-3">
-          <Link
-            to={id ? `/projects/${id}` : "/projects"}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
-          >
-            ยกเลิก
-          </Link>
-          <button
-            type="button"
-            className="btn-primary inline-flex items-center gap-1.5 px-5 py-2 text-sm font-semibold"
-            onClick={save}
-            disabled={busy}
-          >
-            <Check className="h-4 w-4" />
-            <span>{busy ? "กำลังบันทึก..." : id ? "บันทึกการแก้ไขโครงการ" : "ยืนยันสร้างโครงการ"}</span>
-          </button>
+        <div>
+          <label htmlFor="status" className={LABEL}>สถานะ</label>
+          <select id="status" className="erp-field" value={form.status} onChange={set("status")}>
+            {Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="start_date" className={LABEL}>วันเริ่มงาน</label>
+          <input id="start_date" className="erp-field" type="date" value={form.start_date} onChange={set("start_date")} />
+        </div>
+        <div>
+          <label htmlFor="end_date" className={LABEL}>วันสิ้นสุด</label>
+          <input id="end_date" className="erp-field" type="date" value={form.end_date} onChange={set("end_date")} />
+          {form.start_date && form.end_date && (
+            <p className={`mt-1 text-xs ${durationDays ? "text-slate-500 dark:text-slate-400" : "font-semibold text-rose-600 dark:text-rose-400"}`}>
+              {durationDays ? `รวม ${durationDays} วัน` : "วันสิ้นสุดอยู่ก่อนวันเริ่มงาน"}
+            </p>
+          )}
         </div>
       </div>
     </div>

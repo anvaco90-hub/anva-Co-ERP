@@ -6,6 +6,7 @@ import { supabase } from '../../lib/supabase'
 import { isStockIssuePosted } from '../../lib/quotationStockCheck'
 import R2Image from '../R2Image'
 import Modal from '../common/Modal'
+import PrintModalHeader, { PRINT_FIELD, PRINT_OPTIONS_BAR, PrintModeSwitch, PrintOptionRow, PrintResetAction, PrintTextAction, PrintToggleChip } from './PrintModalHeader'
 import { printElement } from '../../lib/printElement'
 import { localYmd } from '../../lib/dates'
 
@@ -13,6 +14,8 @@ const THAI_MONTHS = [
   'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
   'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
 ]
+
+const DEFAULT_NOTES = 'รายงานสินค้าคงเหลือและสถานะการใช้วัสดุในคลังสโตร์'
 
 export default function InventoryReportModal({
   items: rawItems,
@@ -45,7 +48,7 @@ export default function InventoryReportModal({
   const [catFilter, setCatFilter] = useState(initialCategory || '')
   const [statusFilter, setStatusFilter] = useState('all') // 'all' | 'in_stock' | 'low' | 'out'
   const [searchQuery, setSearchQuery] = useState('')
-  const [reportNotes, setReportNotes] = useState('รายงานสินค้าคงเหลือและสถานะการใช้วัสดุในคลังสโตร์')
+  const [reportNotes, setReportNotes] = useState(DEFAULT_NOTES)
 
   // 4. ตัวเลือกการพิมพ์ (Print Display Options)
   const [showImages, setShowImages] = useState(false) // เริ่มต้นปิดรูปภาพเพื่อให้ตารางกว้างเต็มหน้ากระดาษ
@@ -209,6 +212,22 @@ export default function InventoryReportModal({
     })
   }
 
+  const handleReset = () => {
+    setReportType('balance')
+    setPaperOrientation('landscape')
+    setPeriodType('current')
+    setSelectedMonth(currentMonthIdx)
+    setSelectedYear(currentCEYear)
+    setCatFilter(initialCategory || '')
+    setStatusFilter('all')
+    setSearchQuery('')
+    setShowImages(false)
+    setShowValuation(true)
+    setShowReorderPoint(true)
+    setShowSignatures(true)
+    setReportNotes(DEFAULT_NOTES)
+  }
+
   const printDateStr = now.toLocaleDateString('th-TH', {
     year: 'numeric',
     month: 'long',
@@ -284,292 +303,74 @@ export default function InventoryReportModal({
 
       {/* Modal Container */}
 
-        {/* แถบควบคุมด้านบน (ซ่อนเมื่อพิมพ์ no-print) */}
-        <div className="no-print border-b border-steel-200 dark:border-slate-800 bg-gradient-to-r from-steel-50 to-steel-100 dark:from-slate-900 dark:to-slate-800 p-4 space-y-3">
-          {/* Header Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-steel-200 dark:border-slate-700/60 pb-3">
-            <div className="flex items-center gap-2">
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-600 text-white shadow">
-                ️
-              </span>
-              <div>
-                <h2 className="text-base font-bold text-ink dark:text-white">ศูนย์ออกรายงานและพิมพ์เอกสารสต็อก (Stock PDF Generator)</h2>
-                <p className="text-xs text-steel-500 dark:text-slate-400">เลือกช่วงเวลารายเดือน/ปี ปรับแต่งรายละเอียด และสั่งพิมพ์เป็น PDF</p>
-              </div>
-            </div>
+        <PrintModalHeader
+          title="พิมพ์รายงานสต็อก"
+          subtitle={`พบ ${filteredItems.length.toLocaleString('th-TH')} รายการตามตัวกรอง`}
+          onPrint={handlePrint}
+          onClose={onClose}
+        />
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handlePrint}
-                className="inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white shadow-md hover:bg-[var(--primary-hover)] transition cursor-pointer"
-              >
-                <span>️</span>
-                <span>พิมพ์เอกสาร / บันทึก PDF</span>
-              </button>
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-lg border border-steel-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-medium text-steel-700 dark:text-slate-300 hover:bg-steel-50 dark:hover:bg-slate-700 transition cursor-pointer"
-              >
-                 ปิดหน้าต่าง
-              </button>
-            </div>
-          </div>
-
-          {/* แถวตัวกรองช่วงเวลา และ รูปแบบรายงาน */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-            {/* 1. เลือกช่วงเวลา */}
-            <div className="bg-white dark:bg-slate-800/90 p-2.5 rounded-lg border border-steel-200 dark:border-slate-700 shadow-sm space-y-1.5">
-              <label className="font-bold text-steel-700 dark:text-slate-200 flex items-center gap-1">
-                <span></span> เลือกช่วงเวลารายงาน
-              </label>
-              <div className="grid grid-cols-2 gap-1">
-                <button
-                  type="button"
-                  onClick={() => setPeriodType('current')}
-                  className={`py-1 px-1.5 rounded-lg font-semibold text-center transition ${periodType === 'current' ? 'bg-[var(--primary)] text-white' : 'bg-steel-100 dark:bg-slate-700 text-steel-700 dark:text-slate-200 hover:bg-steel-200 dark:hover:bg-slate-600'
-                    }`}
-                >
-                  ณ วันนี้
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPeriodType('monthly')}
-                  className={`py-1 px-1.5 rounded-lg font-semibold text-center transition ${periodType === 'monthly' ? 'bg-[var(--primary)] text-white' : 'bg-steel-100 dark:bg-slate-700 text-steel-700 dark:text-slate-200 hover:bg-steel-200 dark:hover:bg-slate-600'
-                    }`}
-                >
-                  รายเดือน
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPeriodType('yearly')}
-                  className={`py-1 px-1.5 rounded-lg font-semibold text-center transition ${periodType === 'yearly' ? 'bg-[var(--primary)] text-white' : 'bg-steel-100 dark:bg-slate-700 text-steel-700 dark:text-slate-200 hover:bg-steel-200 dark:hover:bg-slate-600'
-                    }`}
-                >
-                  รายปี
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPeriodType('custom')}
-                  className={`py-1 px-1.5 rounded-lg font-semibold text-center transition ${periodType === 'custom' ? 'bg-[var(--primary)] text-white' : 'bg-steel-100 dark:bg-slate-700 text-steel-700 dark:text-slate-200 hover:bg-steel-200 dark:hover:bg-slate-600'
-                    }`}
-                >
-                  กำหนดเอง
-                </button>
-              </div>
-
-              {/* Sub-inputs based on periodType */}
-              {periodType === 'monthly' && (
-                <div className="flex gap-1 pt-1">
-                  <select
-                    className="w-1/2 p-1 border border-steel-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900 text-steel-800 dark:text-slate-100 text-xs"
-                    value={selectedMonth}
-                    onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                  >
-                    {THAI_MONTHS.map((m, idx) => (
-                      <option key={idx} value={idx}>{m}</option>
-                    ))}
-                  </select>
-                  <select
-                    className="w-1/2 p-1 border border-steel-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900 text-steel-800 dark:text-slate-100 text-xs font-mono"
-                    value={selectedYear}
-                    onChange={(e) => setSelectedYear(Number(e.target.value))}
-                  >
-                    {[currentCEYear - 2, currentCEYear - 1, currentCEYear, currentCEYear + 1, currentCEYear + 2].map((y) => (
-                      <option key={y} value={y}>{y + 543} ({y})</option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              {periodType === 'yearly' && (
-                <div className="pt-1">
-                  <select
-                    className="w-full p-1 border border-steel-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900 text-steel-800 dark:text-slate-100 text-xs font-mono font-bold"
-                    value={selectedYear}
-                    onChange={(e) => setSelectedYear(Number(e.target.value))}
-                  >
-                    {[currentCEYear - 2, currentCEYear - 1, currentCEYear, currentCEYear + 1, currentCEYear + 2].map((y) => (
-                      <option key={y} value={y}>ประจำปี พ.ศ. {y + 543} (ค.ศ. {y})</option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              {periodType === 'custom' && (
-                <div className="flex items-center gap-1 pt-1">
-                  <input
-                    type="date"
-                    className="w-1/2 p-1 border border-steel-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900 text-steel-800 dark:text-slate-100 text-[11px]"
-                    value={customStart}
-                    onChange={(e) => setCustomStart(e.target.value)}
-                  />
-                  <span className="text-steel-400">-</span>
-                  <input
-                    type="date"
-                    className="w-1/2 p-1 border border-steel-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900 text-steel-800 dark:text-slate-100 text-[11px]"
-                    value={customEnd}
-                    onChange={(e) => setCustomEnd(e.target.value)}
-                  />
-                </div>
-              )}
-            </div>
-
-            {/* 2. เลือกประเภทรายงาน */}
-            <div className="bg-white dark:bg-slate-800/90 p-2.5 rounded-lg border border-steel-200 dark:border-slate-700 shadow-sm space-y-1.5">
-              <label className="font-bold text-steel-700 dark:text-slate-200 flex items-center gap-1">
-                <span></span> รูปแบบรายงาน
-              </label>
-              <div className="space-y-1">
-                <label className="flex items-center gap-2 cursor-pointer hover:bg-steel-50 dark:hover:bg-slate-700/60 p-1 rounded text-steel-800 dark:text-slate-200">
-                  <input
-                    type="radio"
-                    name="reportType"
-                    checked={reportType === 'balance'}
-                    onChange={() => setReportType('balance')}
-                  />
-                  <span>ยอดคงเหลือและมูลค่าสต็อก</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer hover:bg-steel-50 dark:hover:bg-slate-700/60 p-1 rounded text-steel-800 dark:text-slate-200">
-                  <input
-                    type="radio"
-                    name="reportType"
-                    checked={reportType === 'movement'}
-                    onChange={() => setReportType('movement')}
-                  />
-                  <span>สรุปความเคลื่อนไหว (รับ/จ่าย)</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer hover:bg-steel-50 dark:hover:bg-slate-700/60 p-1 rounded text-steel-800 dark:text-slate-200">
-                  <input
-                    type="radio"
-                    name="reportType"
-                    checked={reportType === 'reorder'}
-                    onChange={() => setReportType('reorder')}
-                  />
-                  <span>รายการใกล้หมด / ต้องสั่งซื้อ</span>
-                </label>
-              </div>
-            </div>
-
-            {/* 3. กรองหมวดหมู่ & สถานะ */}
-            <div className="bg-white dark:bg-slate-800/90 p-2.5 rounded-lg border border-steel-200 dark:border-slate-700 shadow-sm space-y-1.5">
-              <label className="font-bold text-steel-700 dark:text-slate-200 flex items-center gap-1">
-                <span></span> กรองหมวดหมู่ & สถานะ
-              </label>
-              <select
-                className="w-full h-9 px-2.5 border border-steel-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-xs font-semibold text-steel-800 dark:text-slate-100 focus:outline-none focus:border-emerald-500 shadow-2xs cursor-pointer"
-                value={catFilter}
-                onChange={(e) => setCatFilter(e.target.value)}
-              >
-                <option value="" className="bg-white dark:bg-slate-900 text-steel-800 dark:text-slate-100 py-1">ทุกหมวดหมู่วัสดุ ({rawItems?.length || 0} รายการ)</option>
-                {categories.map((c) => {
-                  const countInCat = (rawItems || []).filter((i) => i.category_id === c.id).length
-                  return (
-                    <option key={c.id} value={c.id} className="bg-white dark:bg-slate-900 text-steel-800 dark:text-slate-100 py-1">
-                      {c.name} {countInCat > 0 ? `(${countInCat} รายการ)` : ''}
-                    </option>
-                  )
-                })}
+        {/* ตัวเลือกก่อนพิมพ์ */}
+        <div className={`${PRINT_OPTIONS_BAR} space-y-2`}>
+          <PrintOptionRow label="แบบเอกสาร" aside={<PrintResetAction onClick={handleReset} />}>
+            <PrintModeSwitch
+              value={reportType}
+              onChange={setReportType}
+              options={[
+                { value: 'balance', label: 'ยอดคงเหลือ', hint: 'ยอดคงเหลือและมูลค่าสต็อก' },
+                { value: 'movement', label: 'ความเคลื่อนไหว', hint: 'สรุปรับ/จ่าย' },
+                { value: 'reorder', label: 'ต้องสั่งซื้อ', hint: 'รายการใกล้หมด' },
+              ]}
+            />
+            <span className="ml-3 text-xs font-bold text-slate-700">กระดาษ</span>
+            <PrintModeSwitch value={paperOrientation} onChange={setPaperOrientation} options={[{ value: 'landscape', label: 'แนวนอน' }, { value: 'portrait', label: 'แนวตั้ง' }]} />
+          </PrintOptionRow>
+          <PrintOptionRow label="ช่วงเวลา">
+            <PrintModeSwitch value={periodType} onChange={setPeriodType} options={[{ value: 'current', label: 'ณ วันนี้' }, { value: 'monthly', label: 'รายเดือน' }, { value: 'yearly', label: 'รายปี' }, { value: 'custom', label: 'กำหนดเอง' }]} />
+            {periodType === 'monthly' && (
+              <select aria-label="เดือน" className={PRINT_FIELD} value={selectedMonth} onChange={(e) => setSelectedMonth(Number(e.target.value))}>
+                {THAI_MONTHS.map((m, idx) => <option key={m} value={idx}>{m}</option>)}
               </select>
-
-              <select
-                className="w-full h-9 px-2.5 border border-steel-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-xs font-semibold text-steel-800 dark:text-slate-100 focus:outline-none focus:border-emerald-500 shadow-2xs cursor-pointer"
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-              >
-                <option value="all" className="bg-white dark:bg-slate-900 text-steel-800 dark:text-slate-100 py-1">ทุกสถานะคงเหลือ</option>
-                <option value="in_stock" className="bg-white dark:bg-slate-900 text-steel-800 dark:text-slate-100 py-1">เฉพาะมีของในสโตร์ (&gt; 0)</option>
-                <option value="low" className="bg-white dark:bg-slate-900 text-steel-800 dark:text-slate-100 py-1">เฉพาะใกล้หมดจุดสั่งซื้อ</option>
-                <option value="out" className="bg-white dark:bg-slate-900 text-steel-800 dark:text-slate-100 py-1">เฉพาะหมดสต็อก (= 0)</option>
+            )}
+            {(periodType === 'monthly' || periodType === 'yearly') && (
+              <select aria-label="ปี" className={PRINT_FIELD} value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))}>
+                {[currentCEYear - 2, currentCEYear - 1, currentCEYear, currentCEYear + 1, currentCEYear + 2].map((y) => <option key={y} value={y}>พ.ศ. {y + 543}</option>)}
               </select>
-
-              <input
-                type="text"
-                placeholder="ค้นหารหัส หรือชื่อวัสดุ..."
-                className="w-full h-9 px-2.5 border border-steel-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-xs text-steel-800 dark:text-slate-100 placeholder:text-steel-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-emerald-500 shadow-2xs"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-            </div>
-
-            {/* 4. ตัวเลือกเปิด/ปิดคอลัมน์ใน PDF */}
-            <div className="bg-white dark:bg-slate-800/90 p-2.5 rounded-lg border border-steel-200 dark:border-slate-700 shadow-sm space-y-1.5">
-              <label className="font-bold text-steel-700 dark:text-slate-200 flex items-center gap-1">
-                <span></span> ตัวเลือกการแสดงผล PDF
-              </label>
-              <div className="grid grid-cols-2 gap-1 text-[11px] text-steel-800 dark:text-slate-200">
-                <label className="flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={showImages}
-                    onChange={(e) => setShowImages(e.target.checked)}
-                  />
-                  <span>แสดงรูปภาพ</span>
-                </label>
-                <label className="flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={showValuation}
-                    onChange={(e) => setShowValuation(e.target.checked)}
-                  />
-                  <span>แสดงต้นทุน/มูลค่า</span>
-                </label>
-                <label className="flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={showReorderPoint}
-                    onChange={(e) => setShowReorderPoint(e.target.checked)}
-                  />
-                  <span>แสดงจุดสั่งซื้อ</span>
-                </label>
-                <label className="flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={showSignatures}
-                    onChange={(e) => setShowSignatures(e.target.checked)}
-                  />
-                  <span>ช่องลายเซ็น 3 ฝ่าย</span>
-                </label>
-              </div>
-
-              <div className="pt-1 flex items-center justify-between border-t border-steel-200 dark:border-slate-700">
-                <span className="text-[10px] font-bold text-steel-700 dark:text-slate-300">รูปแบบหน้ากระดาษ:</span>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setPaperOrientation('landscape')}
-                    className={`px-2 py-0.5 rounded-lg text-[10px] font-semibold transition ${paperOrientation === 'landscape'
-                        ? 'bg-steel-900 text-hivis shadow-xs'
-                        : 'bg-steel-100 text-steel-600 hover:bg-steel-200'
-                      }`}
-                  >
-                    แนวนอน (แนะนำ)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPaperOrientation('portrait')}
-                    className={`px-2 py-0.5 rounded-lg text-[10px] font-semibold transition ${paperOrientation === 'portrait'
-                        ? 'bg-steel-900 text-hivis shadow-xs'
-                        : 'bg-steel-100 text-steel-600 hover:bg-steel-200'
-                      }`}
-                  >
-                    แนวตั้ง
-                  </button>
-                </div>
-              </div>
-
-              <div className="pt-1">
-                <input
-                  type="text"
-                  placeholder="หมายเหตุท้ายรายงาน..."
-                  className="w-full p-1 border rounded text-[11px] text-steel-600"
-                  value={reportNotes}
-                  onChange={(e) => setReportNotes(e.target.value)}
-                />
-              </div>
-            </div>
-          </div>
+            )}
+            {periodType === 'custom' && (
+              <>
+                <input type="date" aria-label="ตั้งแต่วันที่" className={PRINT_FIELD} value={customStart} onChange={(e) => setCustomStart(e.target.value)} />
+                <span className="text-xs text-slate-500">ถึง</span>
+                <input type="date" aria-label="ถึงวันที่" className={PRINT_FIELD} value={customEnd} onChange={(e) => setCustomEnd(e.target.value)} />
+              </>
+            )}
+          </PrintOptionRow>
+          <PrintOptionRow label="ตัวกรอง">
+            <select aria-label="หมวดหมู่" className={PRINT_FIELD} value={catFilter} onChange={(e) => setCatFilter(e.target.value)}>
+              <option value="">ทุกหมวดหมู่ ({rawItems?.length || 0})</option>
+              {categories.map((c) => {
+                const countInCat = (rawItems || []).filter((i) => i.category_id === c.id).length
+                return <option key={c.id} value={c.id}>{c.name} {countInCat > 0 ? `(${countInCat})` : ''}</option>
+              })}
+            </select>
+            <select aria-label="สถานะคงเหลือ" className={PRINT_FIELD} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <option value="all">ทุกสถานะคงเหลือ</option>
+              <option value="in_stock">มีของในสโตร์</option>
+              <option value="low">ใกล้หมด ถึงจุดสั่งซื้อ</option>
+              <option value="out">หมดสต็อก</option>
+            </select>
+            <input type="search" aria-label="ค้นหาวัสดุ" placeholder="ค้นหารหัส หรือชื่อวัสดุ..." className={`${PRINT_FIELD} min-w-48 flex-1`} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+            {(catFilter || statusFilter !== 'all' || searchQuery) && (
+              <PrintTextAction onClick={() => { setCatFilter(''); setStatusFilter('all'); setSearchQuery('') }}>ล้างตัวกรอง</PrintTextAction>
+            )}
+          </PrintOptionRow>
+          <PrintOptionRow label="ส่วนที่แสดง">
+            <PrintToggleChip checked={showImages} onChange={setShowImages}>รูปภาพ</PrintToggleChip>
+            <PrintToggleChip checked={showValuation} onChange={setShowValuation}>ต้นทุนและมูลค่า</PrintToggleChip>
+            <PrintToggleChip checked={showReorderPoint} onChange={setShowReorderPoint}>จุดสั่งซื้อ</PrintToggleChip>
+            <PrintToggleChip checked={showSignatures} onChange={setShowSignatures}>ช่องลงนาม</PrintToggleChip>
+            <input type="text" aria-label="หมายเหตุท้ายรายงาน" placeholder="หมายเหตุท้ายรายงาน..." className={`${PRINT_FIELD} min-w-48 flex-1`} value={reportNotes} onChange={(e) => setReportNotes(e.target.value)} />
+          </PrintOptionRow>
         </div>
 
         {/* ส่วนเอกสารที่พิมพ์ (A4 Page View - ปรับให้เต็มหน้ากระดาษและต่อเนื่อง) */}

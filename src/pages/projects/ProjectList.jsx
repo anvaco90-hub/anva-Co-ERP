@@ -1,12 +1,18 @@
 import { useEffect, useState, useMemo } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../context/AuthContext";
-import { baht } from "../../lib/projects";
+import { STATUS_LABELS, baht } from "../../lib/projects";
+import { localToday } from "../../lib/dates";
 import { can } from "../../lib/permissions";
 import ProjectStatusControl from "./ProjectStatusControl";
 import { contractOf } from "../../lib/jobCostSheet";
-import { Building2, Calendar, DollarSign, Plus, Search, ArrowRight, Layers } from "lucide-react";
+import { Briefcase, Edit2, FileText, Plus } from "lucide-react";
+import Button from "../../components/common/Button";
+import ListToolbar from "../../components/common/ListToolbar";
+import PageHeader from "../../components/common/PageHeader";
+import SkeletonTable from "../../components/common/SkeletonTable";
+import StatusTabs from "../../components/common/StatusTabs";
 import Pagination from "../../components/Pagination";
 import TableSortFilter from "../../components/TableSortFilter";
 
@@ -22,28 +28,38 @@ function formatDateOnly(dateString) {
   });
 }
 
+const PROJECT_SORT_OPTIONS = [
+  { value: "code_asc", label: "รหัสโครงการ (น้อยไปมาก)" },
+  { value: "code_desc", label: "รหัสโครงการ (มากไปน้อย)" },
+  { value: "name_asc", label: "ชื่อโครงการ (ก-ฮ)" },
+  { value: "name_desc", label: "ชื่อโครงการ (ฮ-ก)" },
+  { value: "amount_desc", label: "มูลค่าสัญญา (มากไปน้อย)" },
+  { value: "amount_asc", label: "มูลค่าสัญญา (น้อยไปมาก)" },
+  { value: "date_desc", label: "สร้างล่าสุดก่อน" },
+  { value: "date_asc", label: "สร้างเก่าสุดก่อน" },
+];
+const STATUS_TONE = { in_progress: "info", on_hold: "danger", completed: "success" };
+
 export default function ProjectList() {
   const navigate = useNavigate();
   const { profile } = useAuth();
   const [projects, setProjects] = useState([]);
-  const [search, setSearch] = useState("");
+  // คำค้นและสถานะอยู่ใน URL: กดเข้าโครงการแล้วย้อนกลับมา ตัวกรองยังอยู่
+  const [params, setParams] = useSearchParams();
+  const search = params.get("q") || "";
+  const status = params.get("status") || "";
+  const setParam = (key, value) => setParams((prev) => {
+    const next = new URLSearchParams(prev);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    return next;
+  }, { replace: true });
+  const today = localToday();
   const [sortBy, setSortBy] = useState("code_asc");
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(8); // 8 | 16 | 24 | 48 (เหมาะสำหรับ grid 2-columns)
+  const [pageSize, setPageSize] = useState(20);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [isDemo, setIsDemo] = useState(false);
-
-  const PROJECT_SORT_OPTIONS = [
-    { value: "code_asc", label: "รหัสโครงการ (น้อย  มาก: 0  9)" },
-    { value: "code_desc", label: "รหัสโครงการ (มาก  น้อย: 9  0)" },
-    { value: "name_asc", label: "ชื่อโครงการ ก  ฮ (A  Z)" },
-    { value: "name_desc", label: "ชื่อโครงการ ฮ  ก (Z  A)" },
-    { value: "amount_desc", label: "มูลค่าสัญญา (มาก  น้อย)" },
-    { value: "amount_asc", label: "มูลค่าสัญญา (น้อย  มาก)" },
-    { value: "date_desc", label: " วันที่โครงการล่าสุด (ใหม่  เก่า)" },
-    { value: "date_asc", label: " วันที่โครงการ (เก่า  ใหม่)" },
-  ];
 
   useEffect(() => {
     Promise.all([
@@ -58,7 +74,6 @@ export default function ProjectList() {
           console.error(pRes.error);
           setError("ไม่สามารถโหลดข้อมูลโครงการได้");
           setProjects([]);
-          setIsDemo(false);
           return;
         }
         const rawProjects = pRes.data || [];
@@ -82,13 +97,11 @@ export default function ProjectList() {
         });
 
         setProjects(enriched);
-        setIsDemo(false);
       })
       .catch((err) => {
         console.error(err);
         setError("ไม่สามารถโหลดข้อมูลโครงการได้");
         setProjects([]);
-        setIsDemo(false);
       })
       .finally(() => {
         setLoading(false);
@@ -99,10 +112,10 @@ export default function ProjectList() {
   const shown = useMemo(() => {
     const filtered = projects.filter(
       (p) =>
-        !q ||
-        [p.project_code, p.project_name, p.client_name, p.customer_name].some((v) =>
+        (!status || p.status === status) &&
+        (!q || [p.project_code, p.project_name, p.client_name, p.customer_name].some((v) =>
           (v ?? "").toLowerCase().includes(q)
-        )
+        ))
     );
 
     return filtered.sort((a, b) => {
@@ -116,235 +129,148 @@ export default function ProjectList() {
       // Default: date_desc
       return (b.created_at || b.start_date || "").localeCompare(a.created_at || a.start_date || "");
     });
-  }, [projects, q, sortBy]);
+  }, [projects, q, status, sortBy]);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [search]);
+  }, [search, status]);
 
   const paginatedProjects = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
     return shown.slice(start, start + pageSize);
   }, [shown, currentPage, pageSize]);
 
-  const totalContractAll = projects.reduce((sum, p) => sum + Number(p.contract_amount || 0), 0);
-  const contracted = projects.filter((p) => Number(p.contract_amount) > 0);
+  const shownContract = shown.reduce((sum, p) => sum + Number(p.contract_amount || 0), 0);
+  const contracted = shown.filter((p) => Number(p.contract_amount) > 0);
   const totalVatLabel = contracted.every((p) => p.contract_has_vat) ? "รวม VAT" : contracted.some((p) => p.contract_has_vat) ? "บางโครงการไม่รวม VAT" : "ไม่รวม VAT";
-  const activeCount = projects.filter((p) => p.status === 'in_progress' || p.status === 'active').length;
+  const tabs = [
+    { key: "", label: "ทั้งหมด", count: projects.length },
+    ...Object.entries(STATUS_LABELS).map(([key, label]) => ({ key, label, count: projects.filter((p) => p.status === key).length, tone: STATUS_TONE[key] })),
+  ];
+  const summary = shown.length > 0 && (
+    <>{shown.length} โครงการ · สัญญารวม <b>{baht(shownContract)}</b> บาท ({totalVatLabel})</>
+  );
 
   return (
-    <div className="space-y-4 pb-12">
-      {/* Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-              โครงการและงบประมาณ (Projects &amp; Budgets)
-            </h1>
-            {isDemo && (
-              <span className="rounded-md bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 px-2.5 py-0.5 text-xs font-bold">
-                ข้อมูลจำลอง (Demo)
-              </span>
-            )}
-          </div>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            ติดตามมูลค่าสัญญา, การจัดสรรงบรายหมวด (ค่าอุปกรณ์, ค่าแรง, เครื่องจักร, โสหุ้ย) และต้นทุนจริง
-          </p>
-        </div>
+    <div className="space-y-3 pb-10">
+      <PageHeader
+        icon={Briefcase}
+        title="โครงการและงบประมาณ"
+        subtitle="มูลค่าสัญญา งบควบคุม และกำไรคาดการณ์ของแต่ละโครงการ"
+        actions={can(profile.role, "projects") && (
+          <Button as={Link} to="/projects/new" size="sm" icon={<Plus className="h-4 w-4" />}>สร้างโครงการ</Button>
+        )}
+      />
 
-        {can(profile.role, "projects") && (
-          <Link
-            to="/projects/new"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)]   px-3.5 py-1.5 text-sm font-semibold text-white dark:text-slate-950 shadow-xs transition"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>สร้างโครงการใหม่</span>
-          </Link>
+      <StatusTabs items={tabs} value={status} onChange={(key) => setParam("status", key)} summary={summary} />
+
+      <ListToolbar
+        search={search}
+        onSearchChange={(value) => setParam("q", value)}
+        searchPlaceholder="ค้นหารหัส / ชื่อโครงการ / ลูกค้า (กด / เพื่อค้นหา)"
+        customFilters={<TableSortFilter value={sortBy} onChange={setSortBy} options={PROJECT_SORT_OPTIONS} />}
+      />
+
+      {error && <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">{error}</p>}
+
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+        {loading ? (
+          <SkeletonTable rows={6} cols={7} />
+        ) : shown.length === 0 ? (
+          <p className="erp-empty">{error ? "ไม่มีข้อมูลแสดง" : projects.length === 0 ? "ยังไม่มีโครงการ" : "ไม่พบโครงการที่ค้นหา"}</p>
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[1040px] text-left text-sm">
+                <thead className="erp-thead">
+                  <tr>
+                    <th className="px-3 py-2">โครงการ</th>
+                    <th className="w-48 px-3 py-2">ลูกค้า</th>
+                    <th className="w-48 px-3 py-2">ระยะเวลา</th>
+                    <th className="w-36 px-3 py-2 text-right">มูลค่าสัญญา</th>
+                    <th className="w-32 px-3 py-2 text-right">งบควบคุม</th>
+                    <th className="w-36 px-3 py-2 text-right" title="มูลค่าสัญญาก่อน VAT ลบงบควบคุม">กำไรคาดการณ์</th>
+                    <th className="w-44 px-3 py-2">สถานะ</th>
+                    <th className="w-20 px-3 py-2 text-center">จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {paginatedProjects.map((p) => {
+                    const contractAmt = Number(p.contract_amount || 0);
+                    const budgetAmt = Number(p.budget_total || 0);
+                    const preVat = Number(p.contract_pre_vat || 0);
+                    const grossMargin = preVat > 0 ? preVat - budgetAmt : 0;
+                    const overdue = p.end_date && p.end_date < today && p.status !== "completed";
+                    return (
+                      <tr
+                        key={p.id}
+                        onClick={(e) => {
+                          if (e.target.closest("a, button")) return;
+                          navigate(`/projects/${p.id}`);
+                        }}
+                        className="cursor-pointer transition hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                      >
+                        <td className="max-w-0 px-3 py-2">
+                          <Link to={`/projects/${p.id}`} title={p.project_name} className="block truncate font-bold text-slate-900 hover:text-sky-700 hover:underline dark:text-slate-100 dark:hover:text-sky-400">{p.project_name}</Link>
+                          <span className="font-mono text-xs text-slate-500 dark:text-slate-400">{p.project_code}</span>
+                        </td>
+                        <td className="max-w-0 truncate px-3 py-2 text-slate-700 dark:text-slate-300" title={p.client_name || p.customer_name}>{p.client_name || p.customer_name || "-"}</td>
+                        <td className="px-3 py-2 text-xs text-slate-600 dark:text-slate-400">
+                          {p.start_date || p.end_date ? `${formatDateOnly(p.start_date)} – ${formatDateOnly(p.end_date)}` : "-"}
+                          {overdue && <div className="font-semibold text-rose-600 dark:text-rose-400">เลยกำหนด</div>}
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono font-semibold tabular-nums">
+                          {contractAmt > 0 ? baht(contractAmt) : "-"}
+                          {contractAmt > 0 && !p.contract_has_vat && <div className="font-sans text-xs font-normal text-slate-500 dark:text-slate-400">ไม่รวม VAT</div>}
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono tabular-nums text-indigo-700 dark:text-indigo-400">{baht(budgetAmt)}</td>
+                        <td className={`px-3 py-2 text-right font-mono font-semibold tabular-nums ${grossMargin >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                          {preVat > 0 ? (
+                            <>{baht(grossMargin)}<div className="text-xs font-normal">{((grossMargin / preVat) * 100).toFixed(1)}%</div></>
+                          ) : <span className="font-sans text-xs font-normal text-slate-400">รอสัญญา</span>}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2">
+                          <ProjectStatusControl
+                            project={p}
+                            canEdit={can(profile.role, "projects")}
+                            onChanged={(next, updated_at) =>
+                              setProjects((prev) => prev.map((x) => (x.id === p.id ? { ...x, status: next, updated_at } : x)))
+                            }
+                          />
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2">
+                          <div className="flex items-center justify-center gap-1">
+                            <Link to={`/accounting/job-cost-sheet?project=${p.id}`} title="รายงานสรุป" aria-label={`รายงานสรุป ${p.project_name}`} className="rounded-lg border border-slate-300 p-1.5 text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
+                              <FileText className="h-4 w-4" />
+                            </Link>
+                            {can(profile.role, "projects") && (
+                              <Link to={`/projects/${p.id}/edit`} title="แก้ไขโครงการ" aria-label={`แก้ไข ${p.project_name}`} className="rounded-lg border border-slate-300 p-1.5 text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
+                                <Edit2 className="h-4 w-4" />
+                              </Link>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div className="border-t border-slate-200 px-3 py-2 dark:border-slate-800">
+              <Pagination
+                currentPage={currentPage}
+                totalItems={shown.length}
+                pageSize={pageSize}
+                onPageChange={setCurrentPage}
+                onPageSizeChange={(newSize) => {
+                  setPageSize(newSize);
+                  setCurrentPage(1);
+                }}
+              />
+            </div>
+          </>
         )}
       </div>
-
-      {/* Overview Stat Cards */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {/* Card 1: โครงการทั้งหมด */}
-        <div className="rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 shadow-2xs hover:border-slate-400 transition-all">
-          <div className="text-sm font-semibold text-slate-600 dark:text-slate-400">โครงการทั้งหมด</div>
-          <div className="mt-1.5 text-2xl font-bold font-mono text-slate-900 dark:text-white tabular-nums flex items-baseline gap-1.5">
-            <span>{projects.length}</span>
-            <span className="text-sm font-normal text-slate-500 dark:text-slate-400">โครงการ</span>
-          </div>
-          <div className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            กำลังดำเนินงาน: <span className="font-bold text-emerald-700 dark:text-emerald-400">{activeCount} โครงการ</span>
-          </div>
-        </div>
-
-        {/* Card 2: มูลค่าสัญญารวม */}
-        <div className="rounded-2xl border border-emerald-300 dark:border-emerald-700/80 bg-white dark:bg-slate-900 p-4 shadow-2xs hover:border-emerald-400 transition-all">
-          <div className="text-sm font-semibold text-emerald-800 dark:text-emerald-400">มูลค่าสัญญารวม (Contract Value)</div>
-          <div className="mt-1.5 text-2xl font-bold font-mono text-emerald-700 dark:text-emerald-400 tabular-nums flex items-baseline gap-1.5">
-            <span>{baht(totalContractAll)}</span>
-            <span className="text-sm font-normal text-emerald-800/80 dark:text-slate-400">บาท</span>
-          </div>
-          <div className="mt-1 text-sm text-slate-600 dark:text-slate-400">สัญญาจ้างงานวิศวกรรมและติดตั้ง ({totalVatLabel})</div>
-        </div>
-
-        {/* Card 3: การคุมงบประมาณ */}
-        <div className="rounded-2xl border border-sky-300 dark:border-sky-700/80 bg-white dark:bg-slate-900 p-4 shadow-2xs hover:border-sky-400 transition-all">
-          <div className="text-sm font-semibold text-sky-800 dark:text-sky-400">การคุมงบประมาณ &amp; ต้นทุน</div>
-          <div className="mt-1.5 text-2xl font-bold font-mono text-sky-700 dark:text-sky-400 tabular-nums">6 หมวดงบละเอียด</div>
-          <div className="mt-1 text-sm text-slate-600 dark:text-slate-400">เชื่อมโยงค่าใช้จ่ายจริงจาก PO และ EXP</div>
-        </div>
-      </div>
-
-      {/* Search Input & Standard Sort Filter */}
-      <div className="flex flex-wrap items-center gap-2 max-w-2xl">
-        <div className="relative flex-1 min-w-[240px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-          <input
-            className="input pl-9 text-sm"
-            placeholder="ค้นหารหัสโครงการ / ชื่อโครงการ / ลูกค้า..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-
-        <TableSortFilter
-          value={sortBy}
-          onChange={setSortBy}
-          options={PROJECT_SORT_OPTIONS}
-        />
-      </div>
-
-      {error && <p className="text-sm text-rose-600 dark:text-rose-400">{error}</p>}
-
-      {loading ? (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center text-slate-400 dark:text-slate-500 text-sm">
-          กำลังโหลดข้อมูลโครงการ...
-        </div>
-      ) : shown.length === 0 ? (
-        <div className="rounded-2xl bg-white dark:bg-slate-900 p-12 text-center text-slate-500 dark:text-slate-400 text-sm border border-slate-200 dark:border-slate-800">
-          ไม่พบโครงการที่ค้นหา
-        </div>
-      ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          {paginatedProjects.map((p) => {
-            const displayDate = p.updated_at || p.created_at;
-            const contractAmt = Number(p.contract_amount || 0);
-            const budgetAmt = Number(p.budget_total || 0);
-            const preVat = Number(p.contract_pre_vat || 0);
-            const grossMargin = preVat > 0 ? preVat - budgetAmt : 0;
-            const grossMarginPct = preVat > 0 ? ((grossMargin / preVat) * 100).toFixed(1) : "0.0";
-
-            return (
-              <div
-                key={p.id}
-                onClick={(e) => {
-                  if (e.target.closest("a, button")) return;
-                  navigate(`/projects/${p.id}`);
-                }}
-                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs transition hover:border-sky-300 dark:hover:border-slate-700 hover:shadow-md flex flex-col justify-between cursor-pointer"
-                title="คลิกเพื่อดูรายละเอียดโครงการ"
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex-1 min-w-0">
-                      <span className="font-mono text-sm font-bold text-amber-700 dark:text-amber-400">
-                        {p.project_code}
-                      </span>
-                      <h2 className="text-base font-bold text-slate-900 dark:text-white mt-0.5 line-clamp-1" title={p.project_name}>
-                        {p.project_name}
-                      </h2>
-                    </div>
-                    <div className="shrink-0 pt-0.5">
-                      <ProjectStatusControl
-                        project={p}
-                        canEdit={can(profile.role, "projects")}
-                        onChanged={(status, updated_at) =>
-                          setProjects((prev) => prev.map((x) => (x.id === p.id ? { ...x, status, updated_at } : x)))
-                        }
-                      />
-                    </div>
-                  </div>
-
-                  <div className="mt-3 text-sm text-slate-600 dark:text-slate-300">
-                    <span className="text-slate-400 dark:text-slate-500">ลูกค้า:</span>{" "}
-                    <span className="font-bold text-slate-800 dark:text-slate-100">{p.client_name || p.customer_name || "-"}</span>
-                  </div>
-
-                  {/* Financial Mini Grid */}
-                  <div className="mt-3.5 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3.5 border border-slate-200/80 dark:border-slate-700/80 text-sm">
-                    <div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400">มูลค่าสัญญา (Contract)</div>
-                      <div className="font-bold font-mono text-slate-900 dark:text-white text-sm tabular-nums mt-0.5">
-                        {contractAmt > 0 ? `${baht(contractAmt)} บ.` : "-"}
-                      </div>
-                      {contractAmt > 0 && (
-                        <div className="text-xs text-slate-500 dark:text-slate-400">{p.contract_has_vat ? "รวม VAT" : "ไม่รวม VAT"}</div>
-                      )}
-                    </div>
-                    <div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400">งบประมาณควบคุม (Budget)</div>
-                      <div className="font-bold font-mono text-indigo-700 dark:text-indigo-400 text-sm tabular-nums mt-0.5">{baht(budgetAmt)} บ.</div>
-                    </div>
-                    <div className="col-span-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between text-xs">
-                      <span className="text-slate-500 dark:text-slate-400">กำไรขั้นต้นคาดการณ์ (ก่อน VAT):</span>
-                      <span className={`font-bold font-mono tabular-nums ${grossMargin >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
-                        {contractAmt > 0 ? `${baht(grossMargin)} บ. (${grossMarginPct}%)` : "รอเชื่อมสัญญา"}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 flex items-center justify-between text-xs text-slate-400 dark:text-slate-500">
-                    <span className="flex items-center gap-1">
-                      <Calendar className="h-3 w-3" />
-                      <span>{formatDateOnly(p.start_date)} - {formatDateOnly(p.end_date)}</span>
-                    </span>
-                    {displayDate && (
-                      <span>อัปเดต: {formatDateOnly(displayDate)}</span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                  <div className="text-sm text-slate-600 dark:text-slate-400 font-semibold flex items-center gap-1.5">
-                    <Layers className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-                    <span>แจกแจง 6 หมวดงบประมาณละเอียด</span>
-                  </div>
-                  <Link
-                    to={`/accounting/job-cost-sheet?project=${p.id}`}
-                    className="ml-auto mr-2 rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
-                  >
-                    รายงานสรุป
-                  </Link>
-                  <Link
-                    to={`/projects/${p.id}`}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)]  hover:bg-[var(--primary-hover)]  px-3 py-1.5 text-sm font-semibold text-white dark:text-slate-950 transition shadow-2xs"
-                  >
-                    <span>ดูรายละเอียด</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* แถบเปลี่ยนหน้า (Pagination < 1 2 3 4 5 6 >) */}
-      {!loading && shown.length > 0 && (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-3 shadow-2xs">
-          <Pagination
-            currentPage={currentPage}
-            totalItems={shown.length}
-            pageSize={pageSize}
-            onPageChange={setCurrentPage}
-            onPageSizeChange={(newSize) => {
-              setPageSize(newSize);
-              setCurrentPage(1);
-            }}
-            pageSizeOptions={[8, 16, 24, 48]}
-          />
-        </div>
-      )}
     </div>
   );
 }
