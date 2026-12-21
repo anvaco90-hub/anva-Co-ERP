@@ -5,6 +5,7 @@ import { supabase, fetchAll } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
 import { fmtDateTime, formatDateTimeParts } from '../../lib/purchasing'
 import { formatIntQty, toIntQty } from '../../lib/store'
+import { RETURN_REASON_BY_TARGET, reasonForTarget } from '../../lib/storeReasons'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import SearchableItemSelect from '../../components/SearchableItemSelect'
@@ -223,7 +224,7 @@ export default function AdjustStock() {
     setError('')
     setDone('')
     if (tab === 'return_stock') {
-      setSelectedReason('ของเหลือใช้จากโครงการ (ปิดงาน)')
+      setSelectedReason(RETURN_REASON_BY_TARGET[targetType])
     } else {
       setSelectedReason('สินค้าชำรุด/เสื่อมสภาพ')
     }
@@ -593,6 +594,7 @@ export default function AdjustStock() {
                     type="button"
                     onClick={() => {
                       setTargetType(opt.id)
+                      if (activeTab === 'return_stock') setSelectedReason(reasonForTarget(RETURN_REASON_BY_TARGET, targetType, opt.id, selectedReason))
                       if (errors.origin) setErrors((prev) => ({ ...prev, origin: '' }))
                       if (errors.targetLocation) setErrors((prev) => ({ ...prev, targetLocation: '' }))
                     }}
@@ -683,7 +685,7 @@ export default function AdjustStock() {
                 </span>
               </span>
               <span className="text-xs text-slate-500 dark:text-slate-400">
-                เลือกประเภทเหตุผลที่ตรงกับความเป็นจริง
+                {activeTab === 'return_stock' ? 'ระบบเลือกให้ตามต้นทาง เปลี่ยนเองได้' : 'เลือกประเภทเหตุผลที่ตรงกับความเป็นจริง'}
               </span>
             </div>
 

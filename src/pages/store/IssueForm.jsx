@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext'
 import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
 import { formatIntQty, toIntQty } from '../../lib/store'
+import { ISSUE_REASON_BY_TARGET, reasonForTarget } from '../../lib/storeReasons'
 import { buildIssuableStockLines, buildIssuedQtyByItemId } from '../../lib/quotationStockCheck'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
@@ -356,6 +357,7 @@ export default function IssueForm() {
                             type="button"
                             onClick={() => {
                               setTargetType(opt.id)
+                              setIssueReason(reasonForTarget(ISSUE_REASON_BY_TARGET, targetType, opt.id, issueReason))
                               if (errors.projectId) setErrors((prev) => ({ ...prev, projectId: '' }))
                               if (errors.targetLocation) setErrors((prev) => ({ ...prev, targetLocation: '' }))
                               if (errors.customerName) setErrors((prev) => ({ ...prev, customerName: '' }))
@@ -483,7 +485,7 @@ export default function IssueForm() {
                         <span>2. วัตถุประสงค์ / เหตุผลในการเบิก (Issue Reason) *</span>
                       </span>
                       <span className="text-xs text-slate-500 dark:text-slate-400">
-                        ช่วยแยกประเภทค่าใช้จ่ายและบันทึกบัญชี
+                        ระบบเลือกให้ตามปลายทาง เปลี่ยนเองได้
                       </span>
                     </div>
 
