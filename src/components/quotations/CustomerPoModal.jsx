@@ -190,7 +190,7 @@ export default function CustomerPoModal({
               <span>{quotation.customer_name}</span>
             </div>
             <div className="text-xs text-emerald-800 dark:text-emerald-300">
-              เมื่อบันทึกการอนุมัติแล้ว ระบบจะเปลี่ยนสถานะใบเสนอราคาเป็น <b>"ลูกค้าอนุมัติ (Approved)"</b> เพื่อส่งต่อจัดซื้อ / เบิกของ / วางบิล AR ทันที
+              เมื่อบันทึกการอนุมัติแล้ว ระบบจะเปลี่ยนสถานะใบเสนอราคาเป็น <b>"ลูกค้าอนุมัติแล้ว"</b> เพื่อส่งต่อจัดซื้อ / เบิกของ / วางบิล AR ทันที
             </div>
           </div>
 

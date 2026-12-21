@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { Plus, Search, Trash2 } from 'lucide-react'
 import { FieldError, fieldErrorClass } from '../FieldError'
+import CurrencyInput from '../CurrencyInput'
 import SearchableSelect from '../SearchableSelect'
 import { emptyItem, lineTotal } from '../../lib/salesDocForm'
 import { baht } from '../../lib/projects'
@@ -138,12 +139,13 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
                       <input aria-label={`หน่วยรายการที่ ${i + 1}`} value={it.unit || ''} onChange={(e) => update(i, 'unit', e.target.value)} className={cell} />
                     </td>
                     <td className="py-2 px-2">
-                      <input
-                        type="number" min="0" step="any" inputMode="decimal"
-                        aria-label={`ราคาต่อหน่วยรายการที่ ${i + 1}`}
+                      <CurrencyInput
+                        ariaLabel={`ราคาต่อหน่วยรายการที่ ${i + 1}`}
+                        showScaleHelper={false}
+                        maxDecimals={4}
                         value={it.unit_price}
-                        onChange={(e) => update(i, 'unit_price', e.target.value)}
-                        className={fieldErrorClass(err(i, 'unit_price'), `${cell} text-right tabular-nums`)}
+                        onChange={(v) => update(i, 'unit_price', v)}
+                        className={fieldErrorClass(err(i, 'unit_price'), '')}
                       />
                       <FieldError error={err(i, 'unit_price')} />
                     </td>

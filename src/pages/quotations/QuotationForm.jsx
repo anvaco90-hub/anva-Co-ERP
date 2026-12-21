@@ -32,6 +32,7 @@ import { formatIntQty } from '../../lib/store'
 import { uploadQuotationFile, openFile } from '../../lib/files'
 import R2Image from '../../components/R2Image'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
+import CurrencyInput from '../../components/CurrencyInput'
 import WhtRateInput from '../../components/WhtRateInput'
 import { parseWhtRate, whtRateToInput } from '../../lib/whtRate'
 import InstallmentPlanEditor from '../../components/sales/InstallmentPlanEditor'
@@ -1617,14 +1618,13 @@ export default function QuotationForm() {
 
                     {isProductMode && (
                       <Cell label="ต้นทุน/หน่วย">
-                        <input
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          aria-label={`ต้นทุนต่อหน่วย รายการ ${idx + 1}`}
-                          className={fieldErrorClass(costOrPriceEmpty, `input ${CELL_INPUT}`)}
+                        <CurrencyInput
+                          ariaLabel={`ต้นทุนต่อหน่วย รายการ ${idx + 1}`}
+                          showScaleHelper={false}
+                          maxDecimals={4}
+                          className={fieldErrorClass(costOrPriceEmpty, '')}
                           value={it.base_cost}
-                          onChange={(e) => updItem(idx, 'base_cost', e.target.value)}
+                          onChange={(v) => updItem(idx, 'base_cost', v)}
                         />
                       </Cell>
                     )}
@@ -1672,14 +1672,13 @@ export default function QuotationForm() {
                           {baht(calc?.unitSellingPrice ?? 0)}
                         </span>
                       ) : (
-                        <input
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          aria-label={`ราคาต่อหน่วย รายการ ${idx + 1}`}
-                          className={fieldErrorClass(costOrPriceEmpty, `input ${CELL_INPUT}`)}
+                        <CurrencyInput
+                          ariaLabel={`ราคาต่อหน่วย รายการ ${idx + 1}`}
+                          showScaleHelper={false}
+                          maxDecimals={4}
+                          className={fieldErrorClass(costOrPriceEmpty, '')}
                           value={it.unit_price}
-                          onChange={(e) => updItem(idx, 'unit_price', e.target.value)}
+                          onChange={(v) => updItem(idx, 'unit_price', v)}
                         />
                       )}
                     </Cell>

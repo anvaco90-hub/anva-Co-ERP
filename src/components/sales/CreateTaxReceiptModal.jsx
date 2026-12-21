@@ -1,3 +1,4 @@
+import CurrencyInput from '../CurrencyInput'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import Button from '../common/Button'
@@ -144,7 +145,7 @@ export default function CreateTaxReceiptModal({ billing, onClose, onCreated }) {
           </div>
           {payMode === 'partial' && (
             <label className="block">ยอดรับครั้งนี้ (รวม VAT)
-              <input type="number" min="0" step="0.01" max={remaining} value={partAmount} onChange={(e) => setPartAmount(e.target.value)} className={inputCls} placeholder={baht(remaining)} />
+              <CurrencyInput max={remaining} value={partAmount} onChange={setPartAmount} placeholder={baht(remaining)} />
             </label>
           )}
           {partError && partAmount !== '' && <p className="text-rose-600">{partError}</p>}

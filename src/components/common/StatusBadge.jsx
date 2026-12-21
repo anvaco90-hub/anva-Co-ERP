@@ -16,6 +16,7 @@ const STATUS_MAP = {
   // 1. ร่าง / รอ (Gray)
   draft: ['draft', 'ฉบับร่าง'],
   pending: ['draft', 'รอดำเนินการ'],
+  archived: ['draft', 'เก็บถาวร'],
 
   // 2. กำลังดำเนินการ (Blue)
   in_progress: ['progress', 'กำลังดำเนินการ'],
@@ -24,6 +25,7 @@ const STATUS_MAP = {
   partial: ['progress', 'รับบางส่วน'],
   partial_paid: ['progress', 'ชำระบางส่วน'],
   sent: ['progress', 'ส่งลูกค้าแล้ว'],
+  converted_to_quotation: ['progress', 'เปิดใบเสนอราคาแล้ว'],
 
   // 3. สำเร็จ (Green)
   success: ['success', 'สำเร็จ'],

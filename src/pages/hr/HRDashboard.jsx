@@ -142,6 +142,7 @@ export default function HRDashboard() {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [payrollLoadError, setPayrollLoadError] = useState('')
+  const [payrollHistoryReady, setPayrollHistoryReady] = useState(false)
 
   // Search & Filters
   const [empSearch, setEmpSearch] = useState('')
@@ -262,9 +263,11 @@ export default function HRDashboard() {
       const rows = await fetchPayrollHistory()
       setPayrollHistory(rows)
       setPayrollLoadError('')
+      setPayrollHistoryReady(true)
     } catch (err) {
       console.error('fetchPayrollHistory', err)
       setPayrollLoadError(errorMessage(err))
+      setPayrollHistoryReady(false)
     }
   }, [])
 
@@ -776,6 +779,8 @@ export default function HRDashboard() {
     setPayrollError('')
     setPayrollSuccess('')
     if (!requireWrite(profile?.role, 'hr')) return
+    // the duplicate-pay check reads the history: an unloaded history would let a period be paid twice
+    if (!payrollHistoryReady) return setPayrollError('ยังตรวจการจ่ายซ้ำไม่ได้ เพราะประวัติเงินเดือนยังโหลดไม่สำเร็จ กด "ลองใหม่" ที่แถบด้านบนก่อน')
     if (payrollPreviewRows.length === 0) return setPayrollError('กรุณาเลือกพนักงานอย่างน้อย 1 คน')
     if (!payrollForm.payPeriodStart || !payrollForm.payPeriodEnd || !payrollForm.payDate) {
       return setPayrollError('กรุณาระบุงวดและวันที่จ่ายเงินเดือนให้ครบ')
@@ -1636,8 +1641,9 @@ export default function HRDashboard() {
                     <span>{payrollDuplicateCheck.message}</span>
                   </div>
                 )}
-                <div className="p-3 border-t border-slate-100 bg-slate-50/60 flex justify-end">
-                  <button type="submit" disabled={payrollSaving || payrollPreviewRows.length === 0 || payrollDuplicateCheck.hasDuplicates} className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-5 py-2 font-semibold text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                <div className="p-3 border-t border-slate-100 bg-slate-50/60 flex flex-wrap items-center justify-end gap-3">
+                  {payrollLoadError && <span className="text-sm font-semibold text-rose-700">ประวัติเงินเดือนโหลดไม่สำเร็จ ยังตรวจการจ่ายซ้ำไม่ได้</span>}
+                  <button type="submit" disabled={payrollSaving || !payrollHistoryReady || payrollPreviewRows.length === 0 || payrollDuplicateCheck.hasDuplicates} className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-5 py-2 font-semibold text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
                     <CheckCircle2 className="h-4 w-4" />
                     <span>{payrollSaving ? 'กำลังบันทึก...' : 'ยืนยันจ่ายเงินเดือน'}</span>
                   </button>

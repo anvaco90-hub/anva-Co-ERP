@@ -3,6 +3,7 @@ import { companyTaxLine, companyAddressLine } from '../../lib/companyProfile'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, Truck, Printer, Plus, X, Ban } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { formatThaiDate, formatThaiDateLong } from '../../lib/accounting'
 import { toast } from '../../lib/toast'
 import { confirmDialog } from '../../lib/confirmDialog'
 import { localToday } from '../../lib/dates'
@@ -17,7 +18,6 @@ import PrintModalHeader, { PrintHeaderAction, PrintOptionsBar } from '../reports
 import { DELIVERY_PRINT } from '../../lib/printOptions'
 import CollapsibleDetailField from '../common/CollapsibleDetailField'
 
-const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' }) : '-')
 const qtyFmt = (v) => Number(v || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 })
 
 /** Delivery notes of one quotation: list, create (partial qty), cancel, print. */
@@ -148,7 +148,7 @@ export default function DeliveryNotesModal({ quotation, items = [], onClose }) {
                   <div key={dn.id} className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-800 px-4 py-3 ${dead ? 'opacity-50' : ''}`}>
                     <div>
                       <span className="font-semibold">{dn.dn_no}</span>
-                      <span className="ml-2 text-slate-500">{fmtDate(dn.delivery_date)} · {(dn.items || []).length} รายการ</span>
+                      <span className="ml-2 text-slate-500">{formatThaiDate(dn.delivery_date)} · {(dn.items || []).length} รายการ</span>
                       {dead && <span className="ml-2 font-semibold text-rose-600">ยกเลิก</span>}
                     </div>
                     <div className="flex gap-2">
@@ -218,7 +218,7 @@ export default function DeliveryNotesModal({ quotation, items = [], onClose }) {
                   </div>
                   <div className="mt-2 space-y-0.5">
                     <div>เลขที่: <b className="font-mono text-sm">{printing.dn_no}</b></div>
-                    <div>วันที่ส่ง: <b>{fmtDate(printing.delivery_date)}</b></div>
+                    <div>วันที่ส่ง: <b>{formatThaiDateLong(printing.delivery_date)}</b></div>
                     <div>อ้างอิงใบเสนอราคา: <b>{quotation.quotation_no}</b></div>
                     {isCancelledStatus(printing.status) && <div className="font-bold text-red-600">ยกเลิกแล้ว</div>}
                   </div>

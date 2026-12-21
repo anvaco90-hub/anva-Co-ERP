@@ -9,7 +9,6 @@ import {
   Printer, CheckCircle2, XCircle, FileText, Package, RefreshCw, Filter, Phone, Mail, Users, X
 } from 'lucide-react'
 import { supabase, fetchAll } from '../../lib/supabase'
-import LoadError from '../../components/common/LoadError'
 import { loadErrorOf } from '../../lib/loadError'
 import { baht } from '../../lib/projects'
 import ContactFormModal from './ContactFormModal'
@@ -19,6 +18,10 @@ import EnvelopePrintModal from '../../components/reports/EnvelopePrintModal'
 import Pagination from '../../components/Pagination'
 import TableSortFilter from '../../components/TableSortFilter'
 import StatusTabs from '../../components/common/StatusTabs'
+import PageHeader from '../../components/common/PageHeader'
+import TableState from '../../components/common/TableState'
+import StatusBadge from '../../components/common/StatusBadge'
+import Button from '../../components/common/Button'
 
 export default function ContactsPage() {
   const [params, setSearchParams] = useSearchParams()
@@ -231,35 +234,20 @@ export default function ContactsPage() {
   }
 
   return (
-    <div className="space-y-2 max-w-7xl mx-auto">
+    <div className="space-y-2">
 
       {/* 1. หัวเรื่อง + ปุ่มหลัก (บรรทัดเดียว) */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-          {{ customer: 'ทะเบียนลูกค้า (Customers)', vendor: 'ทะเบียนผู้ขาย (Vendors)', both: 'คู่ค้าที่เป็นทั้งลูกค้าและผู้ขาย' }[roleFilter] || 'ทะเบียนคู่ค้า & ผู้ติดต่อ'}
-        </h1>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={loadData}
-            aria-label="รีเฟรชข้อมูล"
-            className="inline-flex items-center justify-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition shadow-2xs cursor-pointer"
-            title="รีเฟรชข้อมูล"
-          >
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin text-sky-600 dark:text-sky-400' : ''}`} />
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowAddModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-1.5 text-sm font-semibold text-white dark:text-slate-950 shadow-xs transition cursor-pointer"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>เพิ่มคู่ค้า</span>
-          </button>
-        </div>
-      </div>
-
-      <LoadError error={loadError} onRetry={loadData} loading={loading} />
+      <PageHeader
+        icon={roleFilter === 'vendor' ? Building2 : Users}
+        title={{ customer: 'ทะเบียนลูกค้า (Customers)', vendor: 'ทะเบียนผู้ขาย (Vendors)', both: 'คู่ค้าที่เป็นทั้งลูกค้าและผู้ขาย' }[roleFilter] || 'ทะเบียนคู่ค้า & ผู้ติดต่อ'}
+        subtitle="ข้อมูลติดต่อ ภาษี และประวัติธุรกรรม"
+        actions={
+          <>
+            <Button variant="secondary" size="sm" onClick={loadData} disabled={loading} title="รีเฟรชข้อมูล" aria-label="รีเฟรชข้อมูล" icon={<RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />} />
+            <Button size="sm" onClick={() => setShowAddModal(true)} icon={<Plus className="h-4 w-4" />}>เพิ่มคู่ค้า</Button>
+          </>
+        }
+      />
 
       {/* 2. แถบบทบาท (แทนการ์ดสรุป) + ค้นหา + ตัวกรอง ในกล่องเดียว */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2 shadow-2xs space-y-1.5">
@@ -359,30 +347,21 @@ export default function ContactsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900">
-              {loading ? (
-                <tr>
-                  <td colSpan={4} className="erp-empty">
-                    <RefreshCw className="mx-auto h-6 w-6 animate-spin text-sky-600 mb-2" />
-                    <p className="text-sm font-semibold">กำลังโหลดข้อมูลทะเบียนคู่ค้า...</p>
-                  </td>
-                </tr>
-              ) : filteredContacts.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="erp-empty">
+              <TableState
+                cols={4}
+                loading={loading}
+                error={loadError}
+                onRetry={loadData}
+                isEmpty={filteredContacts.length === 0}
+                emptyText={
+                  <>
                     <Building2 className="mx-auto h-8 w-8 text-slate-300 dark:text-slate-600 mb-2" />
-                    <p className="text-sm font-semibold">ไม่พบข้อมูลคู่ค้าที่ค้นหา</p>
-                    <button
-                      type="button"
-                      onClick={() => setShowAddModal(true)}
-                      className="mt-3 inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] px-3 py-1.5 text-sm font-semibold text-white shadow-2xs hover:bg-[var(--primary-hover)] transition"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      <span>เพิ่มคู่ค้าใหม่</span>
-                    </button>
-                  </td>
-                </tr>
-              ) : (
-                paginatedContacts.map((c, rowIdx) => {
+                    <p className="mb-3 text-sm font-semibold">ไม่พบข้อมูลคู่ค้าที่ค้นหา</p>
+                    <Button size="sm" onClick={() => setShowAddModal(true)} icon={<Plus className="h-4 w-4" />}>เพิ่มคู่ค้าใหม่</Button>
+                  </>
+                }
+              >
+                {                paginatedContacts.map((c) => {
                   const bName = c.business_name || c.company_name || 'ไม่ระบุชื่อ'
                   const branchText = c.branch_type === 'head_office' || c.branch_code === '00000'
                     ? 'สำนักงานใหญ่'
@@ -393,12 +372,8 @@ export default function ContactsPage() {
                       key={c.id}
                       {...rowClick(() => setSelectedContactForDetail(c))}
                       className={`transition-colors border-b border-slate-200 dark:border-slate-800 [&>td]:align-middle ${
-                        rowIdx % 2 === 0
-                          ? 'bg-white dark:bg-slate-900'
-                          : 'bg-slate-50/70 dark:bg-slate-800/40'
-                      } ${
-                        c.is_active === false ? '!bg-rose-50/70 dark:!bg-rose-950/30 border-l-2 border-l-rose-500' : ''
-                      } ${c.is_active === false ? '' : 'hover:!bg-amber-50/70 dark:hover:!bg-slate-750'}`}
+                        c.is_active === false ? '!bg-rose-50/70 dark:!bg-rose-950/30 border-l-2 border-l-rose-500' : 'hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                      }`}
                     >
                       {/* 1. รหัส & บทบาท & สถานะ (2 บรรทัดกึ่งกลาง กะทัดรัด) */}
                       <td className="py-1.5 px-3 text-center whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
@@ -411,10 +386,7 @@ export default function ContactsPage() {
                               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-700 dark:bg-rose-950/70 dark:text-rose-300" title="สถานะ: ระงับใช้งาน">
-                              <span className="h-1.5 w-1.5 rounded-full bg-rose-500"></span>
-                              ระงับ
-                            </span>
+                            <StatusBadge status="suspended" />
                           )}
                         </div>
                         <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center justify-center gap-1 flex-wrap">
@@ -504,7 +476,7 @@ export default function ContactsPage() {
                               { label: 'แก้ไขข้อมูลคู่ค้า', icon: Edit3, iconClass: 'text-amber-600 dark:text-amber-400', onClick: () => setSelectedContactForEdit(c) },
                               { label: 'พิมพ์จ่าหน้าซองจดหมาย', icon: Printer, iconClass: 'text-emerald-600 dark:text-emerald-400', onClick: () => setSelectedContactForEnvelope(c) },
                               c.is_active !== false
-                                ? { label: 'ระงับการใช้งาน (Soft Delete)', icon: XCircle, danger: true, divider: true, onClick: () => handleToggleActive(c) }
+                                ? { label: 'ระงับการใช้งาน', icon: XCircle, danger: true, divider: true, onClick: () => handleToggleActive(c) }
                                 : { label: 'เปิดใช้งานอีกครั้ง', icon: CheckCircle2, iconClass: 'text-emerald-500', divider: true, onClick: () => handleToggleActive(c) },
                             ]}
                           />
@@ -512,17 +484,14 @@ export default function ContactsPage() {
                       </td>
                     </tr>
                   )
-                })
-              )}
+                })}
+              </TableState>
             </tbody>
           </table>
         </div>
-      </div>
-
-      {/* แถบเปลี่ยนหน้า (Pagination < 1 2 3 4 5 6 >) */}
       {!loading && filteredContacts.length > 0 && (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-3 shadow-2xs">
           <Pagination
+            className="px-3"
             currentPage={currentPage}
             totalItems={filteredContacts.length}
             pageSize={pageSize}
@@ -533,8 +502,8 @@ export default function ContactsPage() {
             }}
             pageSizeOptions={[10, 15, 30, 50]}
           />
-        </div>
       )}
+      </div>
 
       {/* Modals */}
       {showAddModal && (
