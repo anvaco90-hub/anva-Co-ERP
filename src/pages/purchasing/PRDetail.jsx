@@ -1,7 +1,7 @@
 import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { toast } from '../../lib/toast'
 import { confirmDanger } from '../../lib/confirmDialog'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
@@ -11,6 +11,8 @@ import { baht } from '../../lib/projects'
 import { formatThaiDate } from '../../lib/accounting'
 import { thaiBahtText } from './PODetail'
 import StatusBadge from '../../components/common/StatusBadge'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import AuditPanel from './AuditPanel'
 import PRDocumentModal from '../../components/reports/PRDocumentModal'
 import PurchasingDocumentChain, { ApLink } from '../../components/purchasing/PurchasingDocumentChain'
@@ -27,7 +29,7 @@ import {
   Calendar,
   User,
   Store,
-  FileText,
+  FileText,
   Clock,
   Layers,
   ExternalLink,
@@ -57,6 +59,7 @@ export default function PRDetail() {
   const moreMenuRef = useRef(null)
   const [viewStyle, setViewStyle] = useState(() => (searchParams.get('mode') === 'paper' ? 'paper' : 'portal')) // 'portal' | 'paper'
   const [error, setError] = useState('')
+  const [loadError, setLoadError] = useState('')
   const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
@@ -69,8 +72,9 @@ export default function PRDetail() {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  useEffect(() => {
-    Promise.all([
+  const load = useCallback(() => {
+    setLoadError('')
+    return Promise.all([
       supabase
         .from('purchase_requisitions')
         .select('*, projects(id, project_code, project_name, customer_name)')
@@ -99,15 +103,22 @@ export default function PRDetail() {
       if (a.error) {
         console.warn('PR load warning:', a.error)
         const fb = await supabase.from('purchase_requisitions').select('*').eq('id', id).single()
-        if (fb.error) return setError('ไม่พบใบขอซื้อนี้ในระบบ')
+        if (fb.error) {
+          // PGRST116 = no such row, 22P02 = the id is not a uuid: both mean "not found", not a failed load
+          if (['PGRST116', '22P02'].includes(fb.error.code)) return setError('ไม่พบใบขอซื้อนี้ในระบบ')
+          return setLoadError(loadErrorOf(fb))
+        }
         setPr(fb.data)
       } else {
         setPr(a.data)
       }
       setItems(b.data ?? [])
       setPos(c.data ?? [])
-    })
+      setLoadError(loadErrorOf(b, c))
+    }).catch((err) => setLoadError(loadErrorOf({ error: err }) || 'โหลดใบขอซื้อไม่สำเร็จ'))
   }, [id])
+
+  useEffect(() => { load() }, [load])
 
   async function remove() {
     if (!await confirmDanger('ยืนยันลบใบขอซื้อนี้? (ข้อมูลจะถูกจัดเก็บเข้าบันทึกประวัติ)')) return
@@ -141,6 +152,8 @@ export default function PRDetail() {
     )
   }
 
+  if (!pr && loadError) return <LoadError error={loadError} onRetry={load} />
+
   if (!pr) {
     return (
       <div className="flex h-64 flex-col items-center justify-center space-y-3">
@@ -163,6 +176,7 @@ export default function PRDetail() {
   return (
     <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 pb-20 pt-2 font-sans space-y-3">
       <div className="max-w-6xl mx-auto px-4 space-y-3">
+        <LoadError error={loadError} onRetry={load} />
 
         {/* 1. หัวเอกสาร: เลขที่ + สถานะ + ยอด (ซ้าย) · ปุ่มคำสั่ง + สลับมุมมอง (ขวา) · แถวข้อมูลอ้างอิง */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 text-slate-900 dark:text-slate-100 shadow-xs space-y-2">
@@ -176,7 +190,7 @@ export default function PRDetail() {
                   <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
                     {pr.pr_no}
                   </h1>
-                  <StatusBadge status={pr.status} />
+                  <StatusBadge status={pr.status} label={PR_STATUS[pr.status]?.label} />
                   <span className="font-sans text-base font-bold text-emerald-600 dark:text-emerald-400 tabular-nums whitespace-nowrap">
                     ฿{baht(totalEstimatedAmount)}
                   </span>

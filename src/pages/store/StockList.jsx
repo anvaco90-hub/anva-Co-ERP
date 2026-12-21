@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, useMemo } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
@@ -39,6 +39,11 @@ import {
 } from 'lucide-react'
 import Modal from '../../components/common/Modal'
 import PageHeader from '../../components/common/PageHeader'
+import Button from '../../components/common/Button'
+import StatusTabs from '../../components/common/StatusTabs'
+import LoadError from '../../components/common/LoadError'
+import CurrencyInput from '../../components/CurrencyInput'
+import { loadErrorOf } from '../../lib/loadError'
 
 export default function StockList() {
   const { profile } = useAuth()
@@ -55,7 +60,7 @@ export default function StockList() {
   const [loading, setLoading] = useState(true)
 
   // View & Filter States
-  const [viewMode, setViewMode] = useState('grid') // 'grid' | 'table'
+  const [viewMode, setViewMode] = useState('table') // 'grid' | 'table'
   const [cat, setCat] = useState('') // category_id filter
   const [catSearchQuery, setCatSearchQuery] = useState('')
   const [search, setSearch] = useState('')
@@ -193,7 +198,7 @@ export default function StockList() {
     return () => { live = false }
   }, [zeroCostNamesKey])
 
-  useEffect(() => {
+  const loadData = useCallback(() => {
     setLoading(true)
     Promise.all([
       fetchAll(() => supabase
@@ -217,19 +222,24 @@ export default function StockList() {
       .then(([a, b, c]) => {
         if (a.error) {
           console.error('Error fetching inventory items:', a.error)
-          setError(a.error.message)
           setItems([])
         } else {
           setItems(a.data || [])
         }
         setLots(b.data ?? [])
         setCats(c.data ?? [])
+        setError(loadErrorOf(a, b, c))
       })
       .catch((err) => {
+        setItems([])
         setError(err.message)
       })
       .finally(() => setLoading(false))
   }, [])
+
+  useEffect(() => {
+    loadData()
+  }, [loadData])
 
   const isLow = (i) =>
     Number(i?.reorder_point) > 0 &&
@@ -317,12 +327,12 @@ export default function StockList() {
     return shown.slice(start, start + pageSize)
   }, [shown, currentPage, pageSize])
 
-  if (loading || !items) {
+  if (!items) {
     return (
-      <div className="flex h-64 flex-col items-center justify-center space-y-3">
+      <div role="status" className="flex h-64 flex-col items-center justify-center space-y-3">
         <div className="h-9 w-9 animate-spin rounded-full border-4 border-slate-200 dark:border-slate-700 border-t-emerald-600 dark:border-t-amber-400" />
         <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">
-          กำลังโหลดคลังพัสดุวิศวกรรม ANVA &amp; CO...
+          กำลังโหลดคลังพัสดุ...
         </p>
       </div>
     )
@@ -360,143 +370,53 @@ export default function StockList() {
       {/* 1. Standard PageHeader */}
       <PageHeader
         icon={Boxes}
-        title="คลังพัสดุและอุปกรณ์ (Stock Inventory)"
-        subtitle={
-          <>
-            ตรวจสอบยอดคงเหลือ จุดเตือนสั่งซื้อ และจัดการเบิกจ่ายเข้าโครงการอย่างเป็นระบบ (มูลค่ารวม{' '}
-            <b className="font-mono text-emerald-700 dark:text-emerald-400 tabular-nums">{baht(totalValue)}</b> บาท)
-          </>
-        }
+        title="คลังพัสดุ (Stock)"
+        subtitle="ตรวจสอบยอดคงเหลือ จุดเตือนสั่งซื้อ และเบิกจ่ายเข้าโครงการ"
         actions={
           <>
-            <button
-              type="button"
-              onClick={() => setShowReport(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer"
-            >
-              <Printer className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
-              <span>พิมพ์รายงานสต็อก (PDF)</span>
-            </button>
+            <Button size="sm" variant="secondary" icon={<Printer className="h-4 w-4" />} onClick={() => setShowReport(true)}>
+              พิมพ์รายงานสต็อก (PDF)
+            </Button>
             {canManage && (
-              <Link
-                to="/store/items"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-1.5 text-sm font-semibold text-white dark:text-slate-950 shadow-xs transition cursor-pointer"
-                title="เพิ่มรายการวัสดุใหม่ที่หน้าทะเบียน & หมวดหมู่"
-              >
-                <Plus className="h-4 w-4" />
-                <span>เพิ่มพัสดุใหม่</span>
-              </Link>
+              <Button as={Link} to="/store/items" size="sm" icon={<Plus className="h-4 w-4" />} tooltip="เพิ่มรายการวัสดุใหม่ที่หน้าทะเบียน & หมวดหมู่">
+                เพิ่มพัสดุใหม่
+              </Button>
             )}
           </>
         }
       />
 
+      <LoadError error={error} onRetry={loadData} loading={loading} />
 
-      {/* 2. Interactive KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {/* การ์ด 1: พัสดุทั้งหมด (Slate) */}
-        <button
-          type="button"
-          onClick={() => {
-            setOnlyLow(false)
-            setOnlyOut(false)
-            setOnlyReady(false)
+      {/* 2. สถานะสต็อก */}
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2">
+        <StatusTabs
+          items={[
+            { key: 'all', label: 'ทั้งหมด', count: items.length },
+            { key: 'ready', label: 'พร้อมเบิก', count: readyCount, tone: 'success' },
+            { key: 'low', label: 'ใกล้หมด', count: lowCount, tone: 'warning' },
+            { key: 'out', label: 'หมดสต็อก', count: outCount, tone: 'danger' },
+          ]}
+          value={onlyOut ? 'out' : onlyLow ? 'low' : onlyReady ? 'ready' : 'all'}
+          onChange={(k) => {
+            setOnlyReady(k === 'ready')
+            setOnlyLow(k === 'low')
+            setOnlyOut(k === 'out')
           }}
-          className={`rounded-xl border px-4 py-3 text-left transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between ${!onlyLow && !onlyOut && !onlyReady
-              ? 'border-slate-800 dark:border-slate-200 bg-slate-50 dark:bg-slate-800/80 ring-2 ring-slate-800/15 dark:ring-slate-200/20 shadow-sm'
-              : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-slate-400 dark:hover:border-slate-600 shadow-2xs'
-            }`}
-        >
-          <div>
-            <div className="text-xs font-bold text-slate-600 dark:text-slate-300">พัสดุทั้งหมด</div>
-            <div className="mt-0.5 text-xl font-bold font-mono text-slate-900 dark:text-white tabular-nums">
-              {items.length} <span className="text-xs font-normal text-slate-400">รายการ</span>
-            </div>
-          </div>
-          <div className="mt-2 h-1 w-10 rounded-full bg-slate-500 dark:bg-slate-400" />
-        </button>
-
-        {/* การ์ด 2: พร้อมเบิกใช้งาน (Emerald) */}
-        <button
-          type="button"
-          onClick={() => {
-            setOnlyReady(!onlyReady)
-            setOnlyLow(false)
-            setOnlyOut(false)
-          }}
-          className={`rounded-xl border px-4 py-3 text-left transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between ${onlyReady
-              ? 'border-emerald-600 dark:border-emerald-400 bg-emerald-50/80 dark:bg-emerald-950/40 ring-2 ring-emerald-500/25 shadow-sm'
-              : 'border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-900 hover:border-emerald-400 dark:hover:border-emerald-700 shadow-2xs'
-            }`}
-        >
-          <div>
-            <div className="text-xs font-bold text-emerald-800 dark:text-emerald-300">พร้อมเบิกใช้งาน</div>
-            <div className="mt-0.5 text-xl font-bold font-mono text-emerald-700 dark:text-emerald-400 tabular-nums">
-              {readyCount} <span className="text-xs font-normal text-slate-400">รายการ</span>
-            </div>
-          </div>
-          <div className="mt-2 h-1 w-10 rounded-full bg-emerald-500" />
-        </button>
-
-        {/* การ์ด 3: ใกล้หมด เตือนสั่งซื้อ (Amber) */}
-        <button
-          type="button"
-          onClick={() => {
-            setOnlyLow(!onlyLow)
-            setOnlyOut(false)
-            setOnlyReady(false)
-          }}
-          className={`rounded-xl border px-4 py-3 text-left transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between ${onlyLow
-              ? 'border-amber-600 dark:border-amber-400 bg-amber-50/80 dark:bg-amber-950/40 ring-2 ring-amber-500/25 shadow-sm'
-              : 'border-amber-300 dark:border-amber-800 bg-white dark:bg-slate-900 hover:border-amber-400 dark:hover:border-amber-700 shadow-2xs'
-            }`}
-        >
-          <div>
-            <div className="text-xs font-bold text-amber-800 dark:text-amber-300">ใกล้หมด (เตือนสั่งซื้อ)</div>
-            <div className="mt-0.5 text-xl font-bold font-mono text-amber-700 dark:text-amber-400 tabular-nums">
-              {lowCount} <span className="text-xs font-normal text-slate-400">รายการ</span>
-            </div>
-          </div>
-          <div className="mt-2 h-1 w-10 rounded-full bg-amber-500" />
-        </button>
-
-        {/* การ์ด 4: หมดสต็อก ต้องออก PR (Rose) */}
-        <button
-          type="button"
-          onClick={() => {
-            setOnlyOut(!onlyOut)
-            setOnlyLow(false)
-            setOnlyReady(false)
-          }}
-          className={`rounded-xl border px-4 py-3 text-left transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between ${onlyOut
-              ? 'border-rose-600 dark:border-rose-400 bg-rose-50/80 dark:bg-rose-950/40 ring-2 ring-rose-500/25 shadow-sm'
-              : 'border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-900 hover:border-rose-400 dark:hover:border-rose-700 shadow-2xs'
-            }`}
-        >
-          <div>
-            <div className="text-xs font-bold text-rose-800 dark:text-rose-300">หมดสต็อก (ต้องออก PR)</div>
-            <div className="mt-0.5 text-xl font-bold font-mono text-rose-700 dark:text-rose-400 tabular-nums">
-              {outCount} <span className="text-xs font-normal text-slate-400">รายการ</span>
-            </div>
-          </div>
-          <div className="mt-2 h-1 w-10 rounded-full bg-rose-500" />
-        </button>
+          summary={<>แสดง <b>{shown.length}</b> รายการ · มูลค่ารวม <b className="text-emerald-700 dark:text-emerald-400">{baht(totalValue)}</b> บาท</>}
+        />
       </div>
 
       {/* ---------------------------------------------------------------------- */}
       {/* 2. Category Filter Pills (เลือกตามหมวดหมู่ - พร้อมช่องค้นหาหมวดหมู่) */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3 text-sm font-bold text-slate-700 dark:text-slate-300">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold text-slate-700 dark:text-slate-300">
           <span className="flex items-center gap-1.5 text-slate-900 dark:text-slate-100">
             <Layers className="h-4 w-4 text-sky-600 dark:text-amber-400" />
             <span>เลือกดูตามหมวดหมู่วัสดุและอุปกรณ์</span>
           </span>
 
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-slate-400 dark:text-slate-400 font-normal hidden sm:inline">
-              แสดง {shown.length} จาก {items.length} รายการ
-            </span>
-
             {/* พิมพ์และเลือกหมวดหมู่ได้ทันที (Searchable Combobox ตามข้อ 1) */}
             <div className="w-64 sm:w-80">
               <SearchableSelect
@@ -509,11 +429,11 @@ export default function StockList() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => setCat('')}
-            className={`rounded-xl px-3 py-1.5 text-sm font-semibold transition flex items-center gap-1.5 cursor-pointer ${cat === ''
+            className={`h-8 rounded-lg px-2.5 text-sm font-semibold transition flex items-center gap-1.5 cursor-pointer ${cat === ''
                 ? 'bg-[var(--primary)]  text-white dark:text-slate-950 font-semibold shadow-xs'
                 : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
               }`}
@@ -536,7 +456,7 @@ export default function StockList() {
                 key={c.id}
                 type="button"
                 onClick={() => setCat(c.id)}
-                className={`rounded-xl px-3 py-1.5 text-sm font-semibold transition flex items-center gap-1.5 cursor-pointer ${isSelected
+                className={`h-8 rounded-lg px-2.5 text-sm font-semibold transition flex items-center gap-1.5 cursor-pointer ${isSelected
                     ? 'bg-[var(--primary)]  text-white dark:text-slate-950 font-semibold shadow-xs'
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
                   }`}
@@ -563,7 +483,7 @@ export default function StockList() {
       {/* ---------------------------------------------------------------------- */}
       {/* 3. Search Bar, Standard Sort Filter & View Toggle (Table vs Grid)     */}
       {/* ---------------------------------------------------------------------- */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div className="flex flex-1 flex-wrap items-center gap-2">
           <div className="relative flex-1 min-w-[220px] max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -595,37 +515,6 @@ export default function StockList() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Status Quick Filter Buttons */}
-          <button
-            type="button"
-            onClick={() => {
-              setOnlyLow(!onlyLow)
-              setOnlyOut(false)
-            }}
-            className={`rounded-xl px-3 py-1.5 text-sm font-semibold transition flex items-center gap-1.5 border cursor-pointer ${onlyLow
-                ? 'bg-amber-500 text-slate-950 font-semibold border-amber-600 shadow-xs'
-                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
-              }`}
-          >
-            <AlertTriangle className="h-3.5 w-3.5" />
-            <span>ใกล้หมด ({lowCount})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setOnlyOut(!onlyOut)
-              setOnlyLow(false)
-            }}
-            className={`rounded-xl px-3 py-1.5 text-sm font-semibold transition flex items-center gap-1.5 border cursor-pointer ${onlyOut
-                ? 'bg-rose-600 text-white border-rose-700 shadow-xs'
-                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
-              }`}
-          >
-            <AlertCircle className="h-3.5 w-3.5" />
-            <span>หมดสต็อก ({outCount})</span>
-          </button>
-
           {(cat || search || onlyLow || onlyOut || onlyReady) && (
             <button
               type="button"
@@ -675,8 +564,8 @@ export default function StockList() {
       {/* ---------------------------------------------------------------------- */}
       {/* 4. Presentation: Grid vs Table (ข้อความเรียบร้อย ไม่ทับซ้อนกัน)       */}
       {/* ---------------------------------------------------------------------- */}
-      {items.length === 0 ? (
-        <div className="rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center space-y-4 shadow-2xs">
+      {items.length === 0 && error ? null : items.length === 0 ? (
+        <div className="rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center space-y-3">
           <Package className="mx-auto h-14 w-14 text-slate-300 dark:text-slate-600" />
           <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">คลังพัสดุว่างเปล่า</h3>
           <p className="text-sm sm:text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
@@ -693,7 +582,7 @@ export default function StockList() {
           </div>
         </div>
       ) : shown.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-12 text-center space-y-3">
+        <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-8 text-center space-y-2">
           <Boxes className="mx-auto h-12 w-12 text-slate-300 dark:text-slate-600" />
           <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">ไม่พบรายการพัสดุตรงตามเงื่อนไข</h3>
           <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -706,6 +595,7 @@ export default function StockList() {
               setSearch('')
               setOnlyLow(false)
               setOnlyOut(false)
+              setOnlyReady(false)
             }}
             className="rounded-lg bg-[var(--primary)]  text-white dark:text-slate-950 px-4 py-2 text-sm font-semibold hover:bg-[var(--primary-hover)]  transition shadow-xs cursor-pointer"
           >
@@ -713,7 +603,7 @@ export default function StockList() {
           </button>
         </div>
       ) : viewMode === 'grid' ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
           {paginatedItems.map((it) => {
             const itemLow = isLow(it)
             const itemOut = isOut(it)
@@ -862,24 +752,25 @@ export default function StockList() {
         /* -------------------------------------------------------------------- */
         /* Table View Mode                                                      */
         /* -------------------------------------------------------------------- */
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+        <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+          <div className="overflow-x-auto">
             <table className="table-auto w-full text-sm sm:text-sm border-collapse">
               <thead className="erp-thead">
                 <tr className="text-left">
-                  <th className="py-3.5 pl-4 pr-3 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">รหัสพัสดุ</th>
-                  <th className="py-3.5 px-3 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">รูปภาพ</th>
-                  <th className="py-3.5 px-3.5 min-w-[200px] border-r border-slate-200/70 dark:border-slate-700/60">ชื่อวัสดุ / อุปกรณ์</th>
-                  <th className="py-3.5 px-3 text-right whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">คงเหลือในคลัง</th>
-                  <th className="py-3.5 px-2.5 text-center whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">หน่วย</th>
-                  <th className="py-3.5 px-3 whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">หมวดหมู่</th>
-                  <th className="py-3.5 px-3 text-right whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">ราคาเฉลี่ย</th>
-                  <th className="py-3.5 px-3 text-right whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">มูลค่ารวม</th>
-                  <th className="py-3.5 px-3 text-right whitespace-nowrap border-r border-slate-200/70 dark:border-slate-700/60">จุดเตือน</th>
-                  <th className="py-3.5 text-center pr-4 whitespace-nowrap">จัดการด่วน</th>
+                  <th className="py-2 pl-4 pr-3 whitespace-nowrap">รหัสพัสดุ</th>
+                  <th className="py-2 px-3 whitespace-nowrap">รูปภาพ</th>
+                  <th className="py-2 px-3.5 min-w-[200px]">ชื่อวัสดุ / อุปกรณ์</th>
+                  <th className="py-2 px-3 text-right whitespace-nowrap">คงเหลือในคลัง</th>
+                  <th className="py-2 px-2.5 text-center whitespace-nowrap">หน่วย</th>
+                  <th className="py-2 px-3 whitespace-nowrap">หมวดหมู่</th>
+                  <th className="py-2 px-3 text-right whitespace-nowrap">ราคาเฉลี่ย</th>
+                  <th className="py-2 px-3 text-right whitespace-nowrap">มูลค่ารวม</th>
+                  <th className="py-2 px-3 text-right whitespace-nowrap">จุดเตือน</th>
+                  <th className="py-2 text-center pr-4 whitespace-nowrap">จัดการด่วน</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                {paginatedItems.map((i, rowIdx) => {
+                {paginatedItems.map((i) => {
                   const isItemLow = isLow(i)
                   const isItemOut = isOut(i)
                   const isOpen = open === i.id
@@ -891,17 +782,12 @@ export default function StockList() {
                           if (e.target.closest('button, a, input, select, img, [data-lot-toggle]')) return
                           openDetailModal(i)
                         }}
-                        className={`cursor-pointer transition border-b border-slate-200 dark:border-slate-800 ${isOpen
-                            ? 'bg-amber-50/60 dark:bg-slate-800/80'
-                            : rowIdx % 2 === 0
-                              ? 'bg-white dark:bg-slate-900'
-                              : 'bg-slate-50/70 dark:bg-slate-800/40'
-                          } hover:!bg-amber-50/70 dark:hover:!bg-slate-750`}
+                        className={`cursor-pointer transition hover:bg-slate-50 dark:hover:bg-slate-800/60 ${isOpen ? 'bg-amber-50/60 dark:bg-slate-800/80' : ''}`}
                       >
                         {/* รหัส */}
                         <td
                           data-lot-toggle="true"
-                          className="py-3 pl-4 font-mono font-bold text-slate-900 dark:text-amber-400 cursor-pointer border-r border-slate-200/60 dark:border-slate-800/60 hover:text-sky-700 dark:hover:text-amber-300 transition"
+                          className="py-2 pl-4 whitespace-nowrap font-mono font-bold text-slate-900 dark:text-amber-400 cursor-pointer hover:text-sky-700 dark:hover:text-amber-300 transition"
                           onClick={(e) => {
                             e.stopPropagation()
                             setOpen(isOpen ? null : i.id)
@@ -913,17 +799,17 @@ export default function StockList() {
                         </td>
 
                         {/* รูปภาพ */}
-                        <td className="py-3 px-3 border-r border-slate-200/60 dark:border-slate-800/60">
+                        <td className="py-2 px-3">
                           {i.image_url ? (
                             <R2Image
                               fileKey={i.image_url}
                               alt={i.item_name}
-                              className="h-10 w-10 rounded-xl border border-slate-200 dark:border-slate-700 object-cover shadow-xs cursor-pointer hover:opacity-80 transition"
+                              className="h-9 w-9 rounded-xl border border-slate-200 dark:border-slate-700 object-cover shadow-xs cursor-pointer hover:opacity-80 transition"
                               onClick={() => setPreviewImg(i.image_url)}
                               title="คลิกดูรูปใหญ่"
                             />
                           ) : (
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-400 dark:text-slate-500 font-mono">
+                            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-400 dark:text-slate-500 font-mono">
                               -
                             </div>
                           )}
@@ -931,14 +817,14 @@ export default function StockList() {
 
                         {/* ชื่อวัสดุ */}
                         <td
-                          className="py-3 px-3.5 font-bold text-slate-900 dark:text-slate-100 cursor-pointer max-w-[280px] border-r border-slate-200/60 dark:border-slate-800/60"
+                          className="py-2 px-3.5 font-bold text-slate-900 dark:text-slate-100 cursor-pointer max-w-[280px]"
                           onClick={() => openDetailModal(i)}
                         >
                           <span className="hover:text-sky-700 dark:hover:text-amber-400 transition">{i.item_name}</span>
                         </td>
 
                         {/* คงเหลือ */}
-                        <td className="py-3 px-3 text-right font-mono font-bold border-r border-slate-200/60 dark:border-slate-800/60">
+                        <td className="py-2 px-3 text-right font-mono font-bold">
                           <span
                             className={
                               isItemOut
@@ -951,43 +837,43 @@ export default function StockList() {
                             {formatIntQty(i.qty_on_hand)}
                           </span>
                           {isItemOut ? (
-                            <span className="ml-1 rounded bg-rose-100 dark:bg-rose-950/80 px-1.5 py-0.5 text-[9px] font-bold text-rose-800 dark:text-rose-300">
+                            <span className="ml-1 rounded bg-rose-100 dark:bg-rose-950/80 px-1.5 py-0.5 text-xs font-bold text-rose-800 dark:text-rose-300">
                               หมด
                             </span>
                           ) : isItemLow ? (
-                            <span className="ml-1 rounded bg-amber-100 dark:bg-amber-950/80 px-1.5 py-0.5 text-[9px] font-bold text-amber-800 dark:text-amber-300">
+                            <span className="ml-1 rounded bg-amber-100 dark:bg-amber-950/80 px-1.5 py-0.5 text-xs font-bold text-amber-800 dark:text-amber-300">
                               ใกล้หมด
                             </span>
                           ) : null}
                         </td>
 
                         {/* หน่วย */}
-                        <td className="py-3 px-2.5 text-center text-slate-600 dark:text-slate-400 text-sm border-r border-slate-200/60 dark:border-slate-800/60">{i.unit || '-'}</td>
+                        <td className="py-2 px-2.5 text-center text-slate-600 dark:text-slate-400 text-sm">{i.unit || '-'}</td>
 
                         {/* หมวด */}
-                        <td className="py-3 px-3 text-slate-600 dark:text-slate-300 text-sm border-r border-slate-200/60 dark:border-slate-800/60">
-                          <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                        <td className="py-2 px-3 text-slate-600 dark:text-slate-300 text-sm">
+                          <span className="whitespace-nowrap rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
                             {i.item_categories?.name ?? '-'}
                           </span>
                         </td>
 
                         {/* ราคา/หน่วย */}
-                        <td className="py-3 px-3 text-right font-mono text-sm text-slate-800 dark:text-slate-300 border-r border-slate-200/60 dark:border-slate-800/60">{Number(i.avg_unit_cost) > 0 ? `${baht(i.avg_unit_cost)} บ.` : lastPrices.get(lastPriceKey(i.item_name)) ? (
+                        <td className="py-2 px-3 text-right font-mono text-sm text-slate-800 dark:text-slate-300">{Number(i.avg_unit_cost) > 0 ? `${baht(i.avg_unit_cost)} บ.` : lastPrices.get(lastPriceKey(i.item_name)) ? (
                           <span className="text-slate-500" title="ราคาจาก PO ล่าสุด (อ้างอิงเท่านั้น)">{baht(lastPrices.get(lastPriceKey(i.item_name)))} บ. <span className="text-[10px] font-semibold">PO ล่าสุด</span></span>
                         ) : <span className="text-slate-400">ยังไม่มีราคา</span>}</td>
 
                         {/* มูลค่า */}
-                        <td className="py-3 px-3 text-right font-mono font-bold text-sm text-slate-900 dark:text-slate-100 border-r border-slate-200/60 dark:border-slate-800/60">
+                        <td className="py-2 px-3 text-right font-mono font-bold text-sm text-slate-900 dark:text-slate-100">
                           {baht(Number(i.qty_on_hand || 0) * Number(i.avg_unit_cost || 0))} บ.
                         </td>
 
                         {/* จุดเตือน */}
-                        <td className="py-3 px-3 text-right font-mono text-sm text-slate-400 dark:text-slate-500 border-r border-slate-200/60 dark:border-slate-800/60">
+                        <td className="py-2 px-3 text-right font-mono text-sm text-slate-400 dark:text-slate-500">
                           {i.reorder_point ? formatIntQty(i.reorder_point) : '-'}
                         </td>
 
                         {/* ปุ่มจัดการ */}
-                        <td className="py-3 text-center pr-4">
+                        <td className="py-2 text-center pr-4">
                           <div className="flex items-center justify-center gap-1.5">
                             {canIssue && (
                               <Link
@@ -1025,8 +911,8 @@ export default function StockList() {
                       {/* รายละเอียดล็อตโครงการเมื่อกดเปิด */}
                       {isOpen && (
                         <tr className="bg-slate-50/50 dark:bg-slate-950/40">
-                          <td colSpan={10} className="p-4 pl-8">
-                            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2 shadow-2xs">
+                          <td colSpan={10} className="p-2">
+                            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 space-y-2 shadow-2xs">
                               <div className="flex items-center justify-between text-sm font-bold text-slate-900 dark:text-slate-100">
                                 <span className="flex items-center gap-1.5">
                                   <Boxes className="h-4 w-4 text-sky-600 dark:text-amber-400" />
@@ -1076,12 +962,27 @@ export default function StockList() {
                 })}
               </tbody>
             </table>
+          </div>
+          {shown.length > 0 && (
+            <Pagination
+              className="px-3 border-t border-slate-200 dark:border-slate-800"
+              currentPage={currentPage}
+              totalItems={shown.length}
+              pageSize={pageSize}
+              onPageChange={setCurrentPage}
+              onPageSizeChange={(newSize) => {
+                setPageSize(newSize)
+                setCurrentPage(1)
+              }}
+              pageSizeOptions={[10, 20, 50, 100]}
+            />
+          )}
         </div>
       )}
 
       {/* 4.1 แถบเปลี่ยนหน้า (Pagination < 1 2 3 4 5 6 >) */}
-      {shown.length > 0 && (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-3 shadow-2xs">
+      {viewMode === 'grid' && shown.length > 0 && (
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3">
           <Pagination
             currentPage={currentPage}
             totalItems={shown.length}
@@ -1235,14 +1136,13 @@ export default function StockList() {
                       <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
                         ราคาเฉลี่ย / ต้นทุน (บ.)
                       </label>
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        required
+                      <CurrencyInput
                         value={detailEditForm.avg_unit_cost}
-                        onChange={(e) => setDetailEditForm({ ...detailEditForm, avg_unit_cost: e.target.value })}
-                        className="w-full h-9 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/30 dark:bg-slate-800 px-3 text-sm font-mono font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 shadow-2xs"
+                        onChange={(v) => setDetailEditForm({ ...detailEditForm, avg_unit_cost: v })}
+                        maxDecimals={4}
+                        showScaleHelper={false}
+                        ariaLabel="ราคาเฉลี่ย / ต้นทุน"
+                        className="h-9"
                       />
                     </div>
                   </div>

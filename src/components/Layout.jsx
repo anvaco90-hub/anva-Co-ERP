@@ -605,10 +605,10 @@ export default function Layout() {
                   <Link
                     to="/store/receipts?tab=pending"
                     className="inline-flex items-center gap-1.5 rounded-lg border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/60 px-2.5 py-1 text-sm font-semibold text-sky-800 dark:text-sky-200 shadow-2xs transition"
-                    title="มีพัสดุจากใบสั่งซื้อรอรับเข้าสโตร์ คลิกเพื่อไปตรวจรับ"
+                    title="มีใบสั่งซื้อรอรับของ คลิกเพื่อไปตรวจรับ"
                   >
                     <BellRing className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
-                    <span>พัสดุรอรับเข้า</span>
+                    <span>รอรับของ</span>
                     <NotificationCountBadge count={incomingPoCount} />
                   </Link>
                 )}

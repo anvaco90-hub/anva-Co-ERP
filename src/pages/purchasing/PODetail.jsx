@@ -20,6 +20,8 @@ import { fetchPoExpense } from '../../lib/expensesApi'
 import { fetchQuotationLinkedDocs } from '../../lib/salesBilling'
 import { apByPoPath } from '../../lib/apLinks'
 import StatusBadge from '../../components/common/StatusBadge'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import AuditPanel from './AuditPanel'
 import ItemProjectUsageModal from '../../components/ItemProjectUsageModal'
 import PODocumentModal from '../../components/reports/PODocumentModal'
@@ -202,8 +204,10 @@ export default function PODetail() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState('')
+  const [loadError, setLoadError] = useState('')
 
   const load = useCallback(async () => {
+    setLoadError('')
     try {
       const [a, b, c] = await Promise.all([
         supabase.from('purchase_orders')
@@ -218,7 +222,11 @@ export default function PODetail() {
         console.warn('Load purchase_orders warning:', a.error)
         // Fallback: ดึงเฉพาะข้อมูลหลักของ purchase_orders หาก foreign table ติดปัญหา
         const fbRes = await supabase.from('purchase_orders').select('*').eq('id', id).single()
-        if (fbRes.error) return setError('ไม่พบใบสั่งซื้อ')
+        if (fbRes.error) {
+          // PGRST116 = no such row, 22P02 = the id is not a uuid: both mean "not found", not a failed load
+          if (['PGRST116', '22P02'].includes(fbRes.error.code)) return setError('ไม่พบใบสั่งซื้อ')
+          return setLoadError(loadErrorOf(fbRes))
+        }
         poData = fbRes.data
       }
 
@@ -248,18 +256,19 @@ export default function PODetail() {
       setItems(computedItems)
       setGrns(c.data ?? [])
       // PO payments: written against the PO, or against its AP rows
-      const { data: apRows } = await supabase.from('accounts_payable').select('id').eq('po_id', id)
+      const { data: apRows, error: apErr } = await supabase.from('accounts_payable').select('id').eq('po_id', id)
       const apIds = (apRows || []).map((r) => r.id)
-      const { data: payRows } = await supabase
+      const { data: payRows, error: payErr } = await supabase
         .from('payment_transactions')
         .select('id, transaction_no, payment_date, amount_paid, amount, status, document_type, document_id')
         .or(`and(document_type.eq.PO,document_id.eq.${id})${apIds.length ? `,and(document_type.eq.AP,document_id.in.(${apIds.join(',')}))` : ''}`)
         .order('payment_date', { ascending: false })
       setPayments(payRows || [])
+      setLoadError(loadErrorOf(b, c, { error: apErr }, { error: payErr }))
       setQty(Object.fromEntries(computedItems.map((i) => [i.id, String(Math.max(0, Number(i.quantity) - Number(i.qty_received)))])))
     } catch (err) {
       console.error('Error loading PO details:', err)
-      setError('เกิดข้อผิดพลาดในการโหลดข้อมูลใบสั่งซื้อ')
+      setLoadError(loadErrorOf({ error: err }) || 'เกิดข้อผิดพลาดในการโหลดข้อมูลใบสั่งซื้อ')
     }
   }, [id])
 
@@ -411,6 +420,7 @@ export default function PODetail() {
     navigate('/purchasing?tab=po')
   }
 
+  if (!po && loadError) return <LoadError error={loadError} onRetry={load} />
   if (!po) return <p className={error ? 'p-4 text-red-600' : 'p-4 text-slate-500'}>{error || 'กำลังโหลดข้อมูล...'}</p>
 
   const poTotals = computePoTotals(po, items)
@@ -704,6 +714,8 @@ export default function PODetail() {
             </div>
           </div>
         </div>
+
+        <LoadError error={loadError} onRetry={load} />
 
         {error && (
           <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-sm font-semibold shadow-xs">
@@ -1130,7 +1142,7 @@ export default function PODetail() {
                                 ? 'bg-amber-50 text-amber-900 border-amber-300'
                                 : 'bg-slate-100 text-slate-600 border-slate-200'
                               }`}>
-                              <span>{isFullyReceivedItem ? ' รับครบแล้ว' : Number(i.qty_received) > 0 ? 'รับแล้วบางส่วน' : '⏳ รอรับของ'}</span>
+                              <span>{isFullyReceivedItem ? 'รับครบแล้ว' : Number(i.qty_received) > 0 ? 'รับบางส่วน' : 'รอรับของ'}</span>
                               <span>({Math.round(Number(i.qty_received) || 0)} / {Math.round(Number(i.quantity) || 0)})</span>
                             </span>
 
@@ -1489,7 +1501,7 @@ export default function PODetail() {
                       {grns.length > 0 ? (
                         <>
                           <div className="font-mono font-bold text-sky-700 dark:text-sky-400">{grns.map((g) => g.grn_no).join(', ')}</div>
-                          <div className="text-xs text-slate-500">{isFullyReceived ? 'ตรวจรับครบ 100%' : 'รับแล้วบางส่วน'}</div>
+                          <div className="text-xs text-slate-500">{isFullyReceived ? 'ตรวจรับครบ 100%' : 'รับบางส่วน'}</div>
                         </>
                       ) : (
                         <div className="text-slate-400">ยังไม่มีรายการรับเข้าสโตร์</div>
@@ -1499,7 +1511,7 @@ export default function PODetail() {
                     <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1">
                       <div className="text-xs font-bold uppercase text-slate-400">4. ปิดงานจัดซื้อ &amp; ส่งต่อบัญชี</div>
                       <div className={`font-bold ${isFullyReceived ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-300'}`}>
-                        {isFullyReceived ? 'รับครบ · ส่งข้อมูลให้บัญชีแล้ว' : 'รอตรวจรับเข้าสโตร์ครบ'}
+                        {isFullyReceived ? 'รับครบ · ส่งข้อมูลให้บัญชีแล้ว' : 'รอรับของครบ'}
                       </div>
                       <div className="text-xs text-slate-500">
                         เงื่อนไข: {PAYMENT_TYPES.find((p) => p.value === po.payment_type)?.label?.split('(')[0]?.trim() || 'เครดิตเทอม'}
@@ -1677,14 +1689,14 @@ export default function PODetail() {
 
         {/* Modal ยืนยันยกเลิกใบสั่งซื้อ (Cancel PO Modal) */}
         {showCancelModal && (
-          <Modal size="sm" className="relative p-4 space-y-3">
+          <Modal size="sm" label="ยกเลิกใบสั่งซื้อ" onClose={() => { if (cancelling) return; setShowCancelModal(false); setCancelReason('') }} className="relative p-4 space-y-3">
               <div className="flex items-center gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
                 <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-400 font-bold shrink-0">
                   <AlertTriangle className="h-5 w-5" />
                 </span>
                 <div>
                   <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                    ยกเลิกใบสั่งซื้อ (Cancel PO)
+                    ยกเลิกใบสั่งซื้อ
                   </h3>
                   <p className="text-sm text-slate-500 dark:text-slate-400 font-mono">
                     {po.po_no} · ราคาที่สั่งซื้อ ฿{baht(grandTotalVal)} บ.
@@ -1697,7 +1709,7 @@ export default function PODetail() {
                   สิ่งที่จะเกิดขึ้นเมื่อกดยกเลิก:
                 </p>
                 <ul className="list-disc list-inside space-y-1 text-xs text-slate-600 dark:text-slate-400">
-                  <li>สถานะของใบสั่งซื้อนี้จะเปลี่ยนเป็น <strong>"ยกเลิก (Cancelled)"</strong></li>
+                  <li>สถานะของใบสั่งซื้อนี้จะเปลี่ยนเป็น <strong>"ยกเลิก"</strong></li>
                   <li>หากมีใบขอซื้อ (PR) เชื่อมอยู่ ระบบจะปลดล็อค PR ให้สามารถนำไปเปิดจัดซื้อใหม่ได้</li>
                   <li>ไม่สามารถรับของเข้าสโตร์หรือจ่ายเงินในใบสั่งซื้อนี้ได้อีกต่อไป</li>
                   {grns.some((g) => g.accounting_status !== 'ยกเลิก') && (

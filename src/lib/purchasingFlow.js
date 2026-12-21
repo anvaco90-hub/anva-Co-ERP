@@ -21,21 +21,21 @@ export function computeProcurementFlow({
     const isComplete = !isCancelled && isFullyReceived
 
     let currentStep = 3
-    let currentStepLabel = 'ขั้นที่ 3/4 · รอตรวจรับสินค้า'
-    let statusBadgeText = 'รอรับของเข้าสโตร์'
+    let currentStepLabel = 'ขั้นที่ 3/4 · รอรับของ'
+    let statusBadgeText = 'รอรับของ'
 
     if (isCancelled) {
       currentStep = 2
       currentStepLabel = 'ยกเลิกคำสั่งซื้อ'
-      statusBadgeText = 'ยกเลิกคำสั่งซื้อ (Cancelled)'
+      statusBadgeText = 'ยกเลิกคำสั่งซื้อ'
     } else if (isComplete) {
       currentStep = 4
       currentStepLabel = 'ขั้นที่ 4/4 · ปิดงานจัดซื้อ (รับครบ)'
       statusBadgeText = 'รับของครบ 100% · ปิดงานจัดซื้อ'
     } else if (isPartialReceived) {
       currentStep = 3
-      currentStepLabel = 'ขั้นที่ 3/4 · รับของบางส่วน'
-      statusBadgeText = 'รับของบางส่วน (Partial)'
+      currentStepLabel = 'ขั้นที่ 3/4 · รับบางส่วน'
+      statusBadgeText = 'รับบางส่วน'
     }
 
     return {
@@ -79,19 +79,19 @@ export function computeProcurementFlow({
 
   let currentStep = 2
   let currentStepLabel = 'ขั้นที่ 2/4 · รอออกใบสั่งซื้อ (PO)'
-  let statusBadgeText = 'รอสั่งซื้อ (Pending PO)'
+  let statusBadgeText = 'รอสั่งซื้อ'
 
   if (isCancelled) {
     currentStep = 1
     currentStepLabel = 'ยกเลิกใบขอซื้อ'
-    statusBadgeText = 'ยกเลิกใบขอซื้อ (Cancelled)'
+    statusBadgeText = 'ยกเลิกใบขอซื้อ'
   } else if (isComplete) {
     currentStep = 4
     currentStepLabel = 'ขั้นที่ 4/4 · ปิดงานจัดซื้อ (รับครบ)'
     statusBadgeText = 'รับของครบ 100% · ปิดงานจัดซื้อ'
   } else if (hasActivePo) {
     currentStep = 3
-    currentStepLabel = someReceived ? 'ขั้นที่ 3/4 · รับของบางส่วน' : 'ขั้นที่ 3/4 · รอรับของเข้าสโตร์'
+    currentStepLabel = someReceived ? 'ขั้นที่ 3/4 · รับบางส่วน' : 'ขั้นที่ 3/4 · รอรับของ'
     statusBadgeText = someReceived ? 'ออก PO แล้ว · รับบางส่วน' : 'ออก PO แล้ว · รอรับของ'
   }
 

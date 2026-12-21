@@ -39,6 +39,7 @@ const STATUS_MAP = {
   warning: ['warning', 'ต้องระวัง'],
   waiting_approval: ['warning', 'รออนุมัติ'],
   open: ['warning', 'รอรับของ'], // purchase_orders.status
+  pending_receipt: ['warning', 'รอรับของ'],
   near_due: ['warning', 'ใกล้ครบกำหนด'],
   urgent: ['warning', 'ด่วน / ต้องส่ง'],
   low_stock: ['warning', 'สต็อกต่ำ'],

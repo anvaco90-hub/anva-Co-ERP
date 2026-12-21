@@ -30,6 +30,7 @@ import {
 } from '../../lib/quotationStockCheck'
 import { uploadQuotationFile, openFile } from '../../lib/files'
 import ItemsEditor from './ItemsEditor'
+import CurrencyInput from '../../components/CurrencyInput'
 import ItemProjectUsageModal from '../../components/ItemProjectUsageModal'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import SearchableSelect from '../../components/SearchableSelect'
@@ -1373,15 +1374,12 @@ export default function POForm() {
                           มูลค่ามัดจำตามข้อตกลง (บาท)
                         </label>
                         <div className="relative">
-                          <input
-                            type="number"
-                            step="any"
-                            min="0"
-                            max={netAmount}
-                            placeholder="0.00"
+                          <CurrencyInput
+                            showScaleHelper={false}
+                            ariaLabel="มูลค่ามัดจำตามข้อตกลง (บาท)"
                             value={depositAmount}
-                            onChange={(e) => handleAmountChange(e.target.value)}
-                            className="input text-sm font-bold font-mono pr-9 bg-white dark:bg-slate-900"
+                            onChange={handleAmountChange}
+                            className="h-[38px] pr-9"
                           />
                           <span className="absolute right-2.5 top-2 text-sm font-bold text-slate-400">บาท</span>
                         </div>

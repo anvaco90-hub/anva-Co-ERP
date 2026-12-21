@@ -82,7 +82,7 @@ export default function StoreLayout() {
       {pendingPoCount > 0 && !onReceiving && (
         <AlertBanner
           tone="sky"
-          title={`พัสดุรอรับเข้าสโตร์ ${pendingPoCount} ใบสั่งซื้อ`}
+          title={`รอรับของ ${pendingPoCount} ใบสั่งซื้อ`}
           detail={nextPo && `ถึงกำหนดก่อน ${nextPo.po_no} ${nextPo.custom_vendor_name || nextPo.vendors?.vendor_name || ''} (${getPoDueStatus(nextPo).label})`}
           actionLabel="ไปตรวจรับ"
           to="/store/receipts?tab=pending"

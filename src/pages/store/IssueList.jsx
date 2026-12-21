@@ -26,7 +26,6 @@ import {
   Boxes,
   Building2,
   MapPin,
-  ArrowLeft,
   Search,
   Filter,
   CheckCircle2,
@@ -45,6 +44,11 @@ import {
   XCircle,
 } from 'lucide-react'
 import SearchableSelect from '../../components/SearchableSelect'
+import PageHeader from '../../components/common/PageHeader'
+import Button from '../../components/common/Button'
+import StatusTabs from '../../components/common/StatusTabs'
+import StatusBadge from '../../components/common/StatusBadge'
+import TableState from '../../components/common/TableState'
 
 const ISSUE_SORT_OPTIONS = [
   { value: 'date_desc', label: ' วันที่และเวลาล่าสุด (ใหม่  เก่า)' },
@@ -454,167 +458,43 @@ export default function IssueList() {
     setCurrentPage(1)
   }, [activeTab, periodPreset, selectedProjectId, searchQuery, startDate, endDate])
 
-  if (loading) {
-    return (
-      <div className="flex h-56 flex-col items-center justify-center space-y-3 font-sans">
-        <div className="h-9 w-9 animate-spin rounded-full border-4 border-slate-900 border-t-hivis dark:border-slate-800 dark:border-t-amber-400" />
-        <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">
-          กำลังโหลดประวัติการเบิก-คืนพัสดุ...
-        </span>
-      </div>
-    )
-  }
+  const returnCount = adjustments.filter((a) => Number(a.qty_after) > Number(a.qty_before) || (a.reason && a.reason.includes('คืนของ'))).length
 
   return (
-    <div className="w-full space-y-6 font-sans text-slate-900 dark:text-slate-100 pb-12">
-      {/* 1. Header Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="rounded-md bg-amber-500 text-slate-950 font-black px-2 py-0.5 text-xs uppercase tracking-wider">
-              MATERIAL LOGS
-            </span>
-            <span className="text-sm text-slate-500 dark:text-slate-400">
-              ระบบติดตามการเบิกจ่ายและรับคืนพัสดุวิศวกรรม (จำนวนเต็ม int)
-            </span>
-          </div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight mt-1">
-            ประวัติการเบิก-คืนพัสดุ (Material Requisitions & Returns)
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            ตรวจสอบรายการเบิกของออกไปใช้ และรายการนำของเหลือกลับเข้าสโตร์ (เรียงล่าสุดอยู่บนสุดเสมอ)
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {canIssue && (
-            <Link
-              to="/store/issue/new"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold px-3.5 py-1.5 text-sm shadow-xs transition"
-            >
-              <ArrowUpFromLine className="h-3.5 w-3.5" />
-              <span>เบิกของ</span>
-            </Link>
-          )}
-
-          {canManage && (
-            <Link
-              to="/store/adjust"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-semibold px-3.5 py-1.5 text-sm shadow-xs transition"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>คืนของ</span>
-            </Link>
-          )}
-        </div>
-      </div>
+    <div className="w-full space-y-3 font-sans text-slate-900 dark:text-slate-100 pb-10">
+      <PageHeader
+        icon={History}
+        title="ประวัติเบิก-คืนพัสดุ"
+        subtitle="รายการเบิกของออกไปใช้ และรายการนำของเหลือกลับเข้าสโตร์ (ล่าสุดอยู่บนสุด)"
+        actions={
+          <>
+            {canManage && (
+              <Button as={Link} to="/store/adjust" size="sm" variant="secondary" icon={<RotateCcw className="h-4 w-4" />}>คืนของ</Button>
+            )}
+            {canIssue && (
+              <Button as={Link} to="/store/issue/new" size="sm" icon={<ArrowUpFromLine className="h-4 w-4" />}>เบิกของ</Button>
+            )}
+          </>
+        }
+      />
 
       <LoadError error={loadError} onRetry={loadData} loading={loading} />
 
       {/* 2. Sub-Tabs & Filter Card (จัดเลย์เอาต์มาตรฐานเหมือนทั้งโมดูล) */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-4">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2 space-y-2">
         {/* แถวบน: หมวดหมู่แท็บแยกกรอบสีอิสระ (ซ้าย) + ค้นหาด่วน & เรียงลำดับมาตรฐาน & สลับมุมมอง (ขวา) */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {/* แท็บ 1: ทั้งหมด (Slate) */}
-            <button
-              type="button"
-              onClick={() => setActiveTab('all')}
-              className={`rounded-xl px-3.5 py-1.5 text-sm font-semibold transition-all cursor-pointer flex items-center gap-2 border shadow-2xs ${
-                activeTab === 'all'
-                  ? 'bg-[var(--primary)] text-white border-[var(--primary)] dark:bg-slate-100 dark:text-slate-950 dark:border-white ring-2 ring-slate-800/20 shadow-sm'
-                  : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800'
-              }`}
-            >
-              <span>ทั้งหมด</span>
-              <span className={`rounded-full px-1.5 py-0.5 text-xs font-bold ${
-                activeTab === 'all' ? 'bg-white/20 text-white dark:bg-black/20 dark:text-slate-950' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
-              }`}>
-                {unifiedRecords.length}
-              </span>
-            </button>
-
-            {/* แท็บ 2: รออนุมัติเบิก */}
-            {(() => {
-              const pendingCount = issues.filter((i) => i.approval_status === 'รออนุมัติ').length
-              return (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('pending')}
-                  className={`rounded-xl px-3.5 py-1.5 text-sm font-semibold transition-all cursor-pointer flex items-center gap-2 border shadow-2xs ${
-                    activeTab === 'pending'
-                      ? 'bg-[var(--primary)] text-white border-[var(--primary)] ring-2 ring-sky-400/30 shadow-sm font-semibold'
-                      : 'bg-sky-50/70 dark:bg-sky-950/30 text-sky-900 dark:text-sky-300 border-sky-300 dark:border-sky-800 hover:border-sky-500 hover:bg-sky-100/80'
-                  }`}
-                >
-                  <Clock className="h-3.5 w-3.5" />
-                  <span>รออนุมัติเบิก</span>
-                  <span className={`rounded-full px-1.5 py-0.5 text-xs font-bold ${
-                    activeTab === 'pending' ? 'bg-white/20 text-white dark:bg-slate-900' : 'bg-white dark:bg-slate-900 text-sky-900 dark:text-sky-300 border border-sky-300 dark:border-sky-700'
-                  }`}>
-                    {pendingCount}
-                  </span>
-                </button>
-              )
-            })()}
-
-            {/* แท็บ 3: ประวัติการเบิก (Amber) */}
-            <button
-              type="button"
-              onClick={() => setActiveTab('issue')}
-              className={`rounded-xl px-3.5 py-1.5 text-sm font-semibold transition-all cursor-pointer flex items-center gap-2 border shadow-2xs ${
-                activeTab === 'issue'
-                  ? 'bg-amber-500 text-slate-950 border-amber-600 ring-2 ring-amber-400/30 shadow-sm font-semibold'
-                  : 'bg-amber-50/70 dark:bg-amber-950/30 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-800 hover:border-amber-500 hover:bg-amber-100/80 dark:hover:bg-amber-950/60'
-              }`}
-            >
-              <ArrowUpFromLine className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" />
-              <span>ประวัติการเบิก</span>
-              <span className={`rounded-full px-1.5 py-0.5 text-xs font-bold ${
-                activeTab === 'issue' ? 'bg-black/15 text-slate-950' : 'bg-white dark:bg-slate-900 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700'
-              }`}>
-                {issues.length}
-              </span>
-            </button>
-
-            {/* แท็บ 3: ประวัติการคืน (Emerald) */}
-            <button
-              type="button"
-              onClick={() => setActiveTab('return')}
-              className={`rounded-xl px-3.5 py-1.5 text-sm font-semibold transition-all cursor-pointer flex items-center gap-2 border shadow-2xs ${
-                activeTab === 'return'
-                  ? 'bg-[var(--primary)] text-white border-[var(--primary)] ring-2 ring-emerald-400/30 shadow-sm font-semibold'
-                  : 'bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 hover:border-emerald-500 hover:bg-emerald-100/80 dark:hover:bg-emerald-950/60'
-              }`}
-            >
-              <RotateCcw className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
-              <span>ประวัติการคืน</span>
-              <span className={`rounded-full px-1.5 py-0.5 text-xs font-bold ${
-                activeTab === 'return' ? 'bg-white/20 text-white dark:bg-slate-900' : 'bg-white dark:bg-slate-900 text-emerald-900 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700'
-              }`}>
-                {adjustments.filter((a) => Number(a.qty_after) > Number(a.qty_before) || (a.reason && a.reason.includes('คืนของ'))).length}
-              </span>
-            </button>
-
-            {/* แท็บ 4: ตัดชำรุด/ปรับยอด (Rose) */}
-            <button
-              type="button"
-              onClick={() => setActiveTab('adjust')}
-              className={`rounded-xl px-3.5 py-1.5 text-sm font-semibold transition-all cursor-pointer flex items-center gap-2 border shadow-2xs ${
-                activeTab === 'adjust'
-                  ? 'bg-rose-600 text-white border-rose-700 ring-2 ring-rose-400/30 shadow-sm font-semibold'
-                  : 'bg-rose-50/70 dark:bg-rose-950/30 text-rose-900 dark:text-rose-300 border-rose-300 dark:border-rose-800 hover:border-rose-500 hover:bg-rose-100/80 dark:hover:bg-rose-950/60'
-              }`}
-            >
-              <TrendingDown className="h-3.5 w-3.5 text-rose-700 dark:text-rose-400" />
-              <span>ตัดชำรุด/ปรับยอด</span>
-              <span className={`rounded-full px-1.5 py-0.5 text-xs font-bold ${
-                activeTab === 'adjust' ? 'bg-white/20 text-white dark:bg-slate-900' : 'bg-white dark:bg-slate-900 text-rose-900 dark:text-rose-300 border border-rose-300 dark:border-rose-700'
-              }`}>
-                {adjustments.filter((a) => !(Number(a.qty_after) > Number(a.qty_before) || (a.reason && a.reason.includes('คืนของ')))).length}
-              </span>
-            </button>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <StatusTabs
+            items={[
+              { key: 'all', label: 'ทั้งหมด', count: unifiedRecords.length },
+              { key: 'pending', label: 'รออนุมัติเบิก', count: issues.filter((i) => i.approval_status === 'รออนุมัติ').length, tone: 'warning' },
+              { key: 'issue', label: 'ประวัติการเบิก', count: issues.length, tone: 'info' },
+              { key: 'return', label: 'ประวัติการคืน', count: returnCount, tone: 'success' },
+              { key: 'adjust', label: 'ตัดชำรุด/ปรับยอด', count: adjustments.length - returnCount, tone: 'danger' },
+            ]}
+            value={activeTab}
+            onChange={setActiveTab}
+          />
 
           {/* ช่องค้นหาด่วน + เรียงลำดับมาตรฐาน + ปุ่มสลับมุมมอง */}
           <div className="flex flex-wrap items-center gap-2">
@@ -631,9 +511,10 @@ export default function IssueList() {
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
+                  aria-label="ล้างคำค้นหา"
                   className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 dark:text-slate-500"
                 >
-                  
+                  <X className="h-3.5 w-3.5" />
                 </button>
               )}
             </div>
@@ -792,33 +673,30 @@ export default function IssueList() {
       </div>
 
       {/* 4. การแสดงผลข้อมูล: โหมดตาราง (Table View) และ โหมดการ์ด (Cards View) */}
-      {filteredRecords.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center space-y-3">
-          <Boxes className="mx-auto h-12 w-12 text-slate-300 dark:text-slate-600" />
-          <h3 className="text-base font-bold text-slate-700 dark:text-slate-200">
-            ไม่พบรายการตามเงื่อนไขที่ค้นหา
-          </h3>
-          <p className="text-sm text-slate-400 dark:text-slate-400">
-            ลองปรับเปลี่ยนคำค้นหา หรือเลือกตัวกรองช่วงเวลา/โครงการใหม่
-          </p>
-        </div>
-      ) : viewMode === 'table' ? (
+      {viewMode === 'table' ? (
         /* โหมดตารางมาตรฐานระดับสากล เหมือน ReceiptsList และ ItemsMaster */
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+        <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+          <div className="overflow-x-auto">
           <table className="w-full text-sm divide-y divide-slate-200 dark:divide-slate-800">
             <thead className="erp-thead">
               <tr>
-                <th className="py-3 pl-3 pr-1 w-9 text-center"></th>
-                <th className="py-3 px-3 text-center whitespace-nowrap w-auto">เอกสาร / วันที่</th>
-                <th className="py-3 px-3 text-center whitespace-nowrap w-auto">ประเภท</th>
-                <th className="py-3 px-3 text-left w-auto">โครงการ / ปลายทาง</th>
-                <th className="py-3 px-3 text-left">รายการพัสดุ</th>
-                <th className="py-3 px-3 text-center whitespace-nowrap w-auto">จำนวน / ปริมาณ</th>
-                <th className="py-3 px-3 text-center whitespace-nowrap w-auto">มูลค่ารวม (บาท)</th>
-                <th className="py-3 px-2 text-center w-12 whitespace-nowrap">ดูข้อมูล</th>
+                <th className="py-2 pl-3 pr-1 w-9 text-center"></th>
+                <th className="py-2 px-3 text-center whitespace-nowrap w-auto">เอกสาร / วันที่</th>
+                <th className="py-2 px-3 text-center whitespace-nowrap w-auto">ประเภท</th>
+                <th className="py-2 px-3 text-left w-auto">โครงการ / ปลายทาง</th>
+                <th className="py-2 px-3 text-left">รายการพัสดุ</th>
+                <th className="py-2 px-3 text-center whitespace-nowrap w-auto">จำนวน / ปริมาณ</th>
+                <th className="py-2 px-3 text-right whitespace-nowrap w-auto">มูลค่ารวม (บาท)</th>
+                <th className="py-2 px-2 text-center w-12 whitespace-nowrap">ดูข้อมูล</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <TableState
+                cols={8}
+                loading={loading}
+                isEmpty={filteredRecords.length === 0}
+                emptyText={loadError ? 'โหลดประวัติไม่สำเร็จ' : 'ไม่พบรายการตามเงื่อนไขที่ค้นหา'}
+              >
               {paginatedRows.map((r) => {
                 const { date, time } = formatDateTimeParts(r.createdAt)
                 const isIssue = r.kind === 'issue'
@@ -835,10 +713,10 @@ export default function IssueList() {
                         if (e.target.closest('button, a, input, select')) return
                         setSelectedRecord(r)
                       }}
-                      className={`cursor-pointer hover:bg-slate-50/80 dark:hover:bg-slate-800/60 transition text-sm [&>td]:align-middle ${isExpanded ? 'bg-slate-50/50 dark:bg-slate-800/40' : ''}`}
+                      className={`cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60 transition text-sm [&>td]:align-middle ${isExpanded ? 'bg-slate-50/50 dark:bg-slate-800/40' : ''}`}
                     >
                       {/* 0. ปุ่ม Expand Dropdown Detail */}
-                      <td className="py-3 pl-3 pr-1 text-center">
+                      <td className="py-2 pl-3 pr-1 text-center">
                         <button
                           type="button"
                           onClick={() => toggleExpandRow(r.id)}
@@ -854,7 +732,7 @@ export default function IssueList() {
                       </td>
 
                       {/* 1. เลขที่เอกสาร & วันที่ */}
-                      <td className="py-3 px-3 text-center whitespace-nowrap">
+                      <td className="py-2 px-3 text-center whitespace-nowrap">
                         <div className="flex flex-col items-center justify-center leading-tight">
                           <button
                             type="button"
@@ -872,26 +750,14 @@ export default function IssueList() {
                       </td>
 
                       {/* 2. ประเภท & สถานะอนุมัติ */}
-                      <td className="py-3 px-3 text-center whitespace-nowrap">
+                      <td className="py-2 px-3 text-center whitespace-nowrap">
                         {isIssue ? (
                           <div className="inline-flex flex-col items-center gap-1">
                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-sm font-bold bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
                               <ArrowUpFromLine className="h-3 w-3" />
                               <span>เบิกของ</span>
                             </span>
-                            {r.approvalStatus === 'รออนุมัติ' ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                                <Clock className="h-2.5 w-2.5" /> รออนุมัติ
-                              </span>
-                            ) : r.approvalStatus === 'ไม่อนุมัติ' ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                                <XCircle className="h-2.5 w-2.5" /> ไม่อนุมัติ
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                <CheckCircle2 className="h-2.5 w-2.5" /> อนุมัติแล้ว
-                              </span>
-                            )}
+                            <StatusBadge status={r.approvalStatus === 'รออนุมัติ' ? 'waiting_approval' : r.approvalStatus === 'ไม่อนุมัติ' ? 'rejected' : 'approved'} />
                           </div>
                         ) : isReturn ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-sm font-bold bg-emerald-100 dark:bg-emerald-950/80 text-emerald-900 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
@@ -907,7 +773,7 @@ export default function IssueList() {
                       </td>
 
                       {/* 3. โครงการ / ปลายทาง พร้อมลิงก์ไปยังหน้ารายละเอียดโครงการได้ทันที */}
-                      <td className="py-3 px-3">
+                      <td className="py-2 px-3">
                         {r.projectName ? (
                           <div className="flex flex-col text-sm leading-snug">
                             {r.projectId ? (
@@ -945,7 +811,7 @@ export default function IssueList() {
                       </td>
 
                       {/* 4. รายการพัสดุ */}
-                      <td className="py-3 px-3">
+                      <td className="py-2 px-3">
                         {r.items.length <= 1 ? (
                           <div className="font-semibold text-slate-900 dark:text-slate-100 min-h-[24px] flex items-center gap-1.5">
                             {r.items[0]?.name ? (
@@ -978,7 +844,7 @@ export default function IssueList() {
                       </td>
 
                       {/* 5. จำนวน / ปริมาณ (กึ่งกลางช่อง และบรรทัดตรงกับชื่อพัสดุเป๊ะๆ) */}
-                      <td className="py-3 px-3 text-center whitespace-nowrap">
+                      <td className="py-2 px-3 text-center whitespace-nowrap">
                         {r.items.length <= 1 ? (
                           <div className="min-h-[24px] flex items-center justify-center font-mono font-bold text-slate-800 dark:text-slate-200 text-sm">
                             {r.items[0] ? (
@@ -1006,14 +872,14 @@ export default function IssueList() {
                       </td>
 
                       {/* 6. มูลค่ารวม */}
-                      <td className="py-3 px-3 text-center font-mono font-bold whitespace-nowrap">
+                      <td className="py-2 px-3 text-right font-mono font-bold whitespace-nowrap">
                         <span className={`text-sm ${isReturn ? 'text-emerald-700 dark:text-emerald-400' : isIssue ? 'text-amber-800 dark:text-amber-400' : 'text-rose-700 dark:text-rose-400'}`}>
                           {baht(r.totalAmount)} บ.
                         </span>
                       </td>
 
                       {/* 7. คอลัมน์ปุ่มอนุมัติ / เปิด Modal ดูรายละเอียด */}
-                      <td className="py-3 px-2 text-center whitespace-nowrap">
+                      <td className="py-2 px-2 text-center whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">
                           {isIssue && r.approvalStatus === 'รออนุมัติ' && canApprove && (
                             <>
@@ -1052,8 +918,8 @@ export default function IssueList() {
                     {/* Dropdown Detail Row: แถบขยายดูรายละเอียดพัสดุในตาราง (เต็มความกว้าง อ่านง่าย ชัดเจน 100%) */}
                     {isExpanded && (
                       <tr className="bg-slate-50/70 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800 animate-in fade-in">
-                        <td colSpan={8} className="p-4 sm:px-6">
-                          <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/95 p-4 sm:p-5 space-y-4 shadow-sm">
+                        <td colSpan={8} className="p-2">
+                          <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/95 p-3 space-y-3">
                             {/* แถบหัวเรื่อง Dropdown: ข้อมูลเอกสาร & ปุ่มดูป๊อปอัป */}
                             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-700/80 pb-3">
                               <div className="flex items-center gap-2.5 flex-wrap">
@@ -1153,12 +1019,31 @@ export default function IssueList() {
                   </Fragment>
                 )
               })}
+              </TableState>
             </tbody>
           </table>
+          </div>
+          {filteredRecords.length > 0 && (
+            <Pagination
+              className="px-3 border-t border-slate-200 dark:border-slate-800"
+              currentPage={currentPage}
+              totalItems={filteredRecords.length}
+              pageSize={pageSize}
+              onPageChange={setCurrentPage}
+              onPageSizeChange={(newSize) => {
+                setPageSize(newSize)
+                setCurrentPage(1)
+              }}
+              pageSizeOptions={[5, 10, 20, 50]}
+            />
+          )}
         </div>
       ) : (
         /* โหมดการ์ด (Cards View) */
         <div className="space-y-3.5">
+          {filteredRecords.length === 0 && (
+            <p className="erp-empty col-span-full">{loading ? 'กำลังโหลดข้อมูล...' : 'ไม่พบรายการตามเงื่อนไขที่ค้นหา'}</p>
+          )}
           {paginatedRows.map((r) => {
             const isIssue = r.kind === 'issue'
             const isReturn = r.kind === 'return'
@@ -1167,7 +1052,7 @@ export default function IssueList() {
             return (
               <div
                 key={r.id}
-                className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs transition hover:border-slate-400 dark:hover:border-slate-700 hover:shadow-sm space-y-3"
+                className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 shadow-xs transition hover:border-slate-400 dark:hover:border-slate-700 hover:shadow-sm space-y-3"
               >
                 {/* Header row */}
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
@@ -1189,6 +1074,8 @@ export default function IssueList() {
                         <span> ตัดชำรุด/ปรับยอด</span>
                       </span>
                     )}
+
+                    {isIssue && <StatusBadge status={r.approvalStatus === 'รออนุมัติ' ? 'waiting_approval' : r.approvalStatus === 'ไม่อนุมัติ' ? 'rejected' : 'approved'} />}
 
                     {/* เลขที่เอกสาร */}
                     <span className="text-sm font-mono font-semibold text-slate-900 dark:text-white">
@@ -1356,8 +1243,8 @@ export default function IssueList() {
       )}
 
       {/* Pagination Bar */}
-      {filteredRecords.length > 0 && (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-3 shadow-xs">
+      {viewMode === 'cards' && filteredRecords.length > 0 && (
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3">
           <Pagination
             currentPage={currentPage}
             totalItems={filteredRecords.length}

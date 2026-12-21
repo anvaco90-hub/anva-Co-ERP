@@ -1,3 +1,4 @@
+import StatusBadge from '../../components/common/StatusBadge'
 import { useState, useEffect } from 'react'
 import { rowClick } from '../../lib/rowClick'
 import { Link, useNavigate } from 'react-router-dom'
@@ -457,15 +458,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
                               {baht(p.total_amount)}
                             </td>
                             <td className="py-2.5 px-3 text-center">
-                              <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-bold ${
-                                p.status === 'received'
-                                  ? 'bg-emerald-100 text-emerald-800'
-                                  : p.status === 'partial'
-                                  ? 'bg-amber-100 text-amber-800'
-                                  : 'bg-blue-100 text-blue-800'
-                              }`}>
-                                {p.status === 'received' ? 'รับครบแล้ว' : p.status === 'partial' ? 'รับบางส่วน' : 'รอรับของ'}
-                              </span>
+                              <StatusBadge status={p.status} />
                             </td>
                             <td className="py-2.5 px-3 text-right">
                               <Link
