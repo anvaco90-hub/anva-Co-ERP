@@ -69,7 +69,10 @@ export default function SearchableProjectSelect({
             required={required}
             placeholder={placeholder}
             value={query}
-            onFocus={() => setIsOpen(true)}
+            onFocus={(e) => {
+              setIsOpen(true)
+              e.target.select()
+            }}
             onChange={(e) => {
               setQuery(e.target.value)
               setIsOpen(true)

@@ -29,3 +29,8 @@ test('short sales document keeps quantity and amount, which a tax invoice must s
 test('changing one chip by hand leaves no preset highlighted', () => {
   assert.equal(activePrintMode(BOQ_PRINT.groups[0].modes, { ...pick(BOQ_PRINT, 'ส่งลูกค้า'), costs: true }), -1)
 })
+
+test('BOQ: internal copy lists labor rows in full, customer copy folds them into one line', () => {
+  assert.equal(pick(BOQ_PRINT, 'ใช้ภายใน').labor, true)
+  assert.equal(pick(BOQ_PRINT, 'ส่งลูกค้า').labor, false)
+})

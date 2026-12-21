@@ -20,3 +20,15 @@ test('print options bring back labor rows and every item', () => {
   assert.equal(groups[1].shown[0].print_unit, 3)
   assert.equal(groups[1].shown[0].print_total, 30)
 })
+
+import { boqLaborSummary } from '../src/lib/boqLabor.js'
+
+test('boqLaborSummary adds up only labor-only rows (the part the customer copy collapses to one line)', () => {
+  const s = boqLaborSummary([
+    item('PV', 1, 100),
+    item('6. งานค่าแรงติดตั้ง', 31200, 0, 3),
+    item('ค่าแรง', 10, 0, 2.5),
+  ])
+  assert.deepEqual(s, { count: 2, total: 93625 })
+  assert.deepEqual(boqLaborSummary([item('PV', 1, 100)]), { count: 0, total: 0 })
+})

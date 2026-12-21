@@ -185,8 +185,10 @@ export default function IssueForm() {
   }, [location.search])
 
   const byId = Object.fromEntries(items.map((i) => [i.id, i]))
-  const upd = (i, k, v) =>
+  const upd = (i, k, v) => {
+    if (errors.lines) setErrors((prev) => ({ ...prev, lines: '' }))
     setLines(lines.map((l, idx) => (idx === i ? { ...l, [k]: v } : l)))
+  }
   const ids = lines.map((l) => l.item_id)
   const duplicate = new Set(ids).size !== ids.length
   const total = lines.reduce(
@@ -441,7 +443,6 @@ export default function IssueForm() {
                           error={errors.projectId}
                           placeholder="พิมพ์ชื่อโครงการ หรือรหัสโครงการเพื่อค้นหา..."
                         />
-                        <FieldError error={errors.projectId} />
                       </div>
                     ) : targetType === 'office' ? (
                       <div className="pt-2">

@@ -6,6 +6,7 @@ import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
 import { formatIntQty, toIntQty, uploadItemImage } from '../../lib/store'
 import { discardFile } from '../../lib/files'
+import { fetchLastPurchasePrices, lastPriceKey } from '../../lib/lastPurchasePrice'
 import ItemProjectUsageModal from '../../components/ItemProjectUsageModal'
 import InventoryReportModal from '../../components/reports/InventoryReportModal'
 import Pagination from '../../components/Pagination'
@@ -33,7 +34,6 @@ import {
   Sun,
   ShieldCheck,
   Building2,
-  ExternalLink,
   Plus,
   Edit3,
 } from 'lucide-react'
@@ -50,6 +50,8 @@ export default function StockList() {
   const [items, setItems] = useState(null)
   const [lots, setLots] = useState([])
   const [cats, setCats] = useState([])
+  // reference price from the latest PO, only for items with no average cost yet (never valued into stock)
+  const [lastPrices, setLastPrices] = useState(() => new Map())
   const [loading, setLoading] = useState(true)
 
   // View & Filter States
@@ -150,7 +152,6 @@ export default function StockList() {
         .update({
           item_name: detailEditForm.item_name.trim(),
           category_id: detailEditForm.category_id || null,
-          qty_on_hand: Math.max(0, toIntQty(detailEditForm.qty_on_hand)),
           unit: detailEditForm.unit?.trim() || 'ชิ้น',
           reorder_point: Math.max(0, toIntQty(detailEditForm.reorder_point)),
           avg_unit_cost: editCost,
@@ -183,109 +184,14 @@ export default function StockList() {
   const [showReport, setShowReport] = useState(false)
   const [error, setError] = useState('')
 
-  // Quick Add Item Modal (ไม่ต้องเด้งไปหน้าอื่น แบบ Shopee Quick Add)
-  const [showQuickAddModal, setShowQuickAddModal] = useState(false)
-  const [quickForm, setQuickForm] = useState({
-    name: '',
-    category_id: '',
-    unit: 'ชิ้น',
-    reorder_point: 5,
-    initial_qty: 0,
-    avg_cost: 0,
-  })
-  const [quickSaving, setQuickSaving] = useState(false)
-  const [quickError, setQuickError] = useState('')
-  const [addedItemAlert, setAddedItemAlert] = useState(null)
-
-  const handleQuickSaveItem = async (e) => {
-    e.preventDefault()
-    if (!quickForm.name.trim()) {
-      setQuickError('กรุณาระบุชื่อพัสดุ / อุปกรณ์')
-      return
-    }
-    const catId = quickForm.category_id || cats[0]?.id
-    if (!catId) {
-      setQuickError('กรุณาเลือกหมวดหมู่วัสดุ')
-      return
-    }
-
-    setQuickSaving(true)
-    setQuickError('')
-    try {
-      const selectedCat = cats.find((c) => c.id === catId)
-      const prefix = selectedCat?.code_prefix || 'ITM'
-
-      const { count } = await supabase
-        .from('inventory_items')
-        .select('id', { count: 'exact', head: true })
-        .eq('category_id', catId)
-
-      const genCode = `${prefix}-${String((count || 0) + 1).padStart(3, '0')}`
-
-      const payload = {
-        item_code: genCode,
-        item_name: quickForm.name.trim(),
-        category_id: catId,
-        unit: quickForm.unit.trim() || 'ชิ้น',
-        qty_on_hand: Number(quickForm.initial_qty || 0),
-        avg_unit_cost: Number(quickForm.avg_cost || 0),
-        reorder_point: Number(quickForm.reorder_point || 5),
-      }
-
-      const { data: newIt, error: insErr } = await supabase
-        .from('inventory_items')
-        .insert(payload)
-        .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, reorder_point, category_id, image_url, updated_at, created_at, item_categories(id, name, code_prefix)')
-        .single()
-
-      if (insErr) throw insErr
-
-      // ถ้ามีการระบุจำนวนตั้งต้น > 0 ให้สร้าง stock_lot สำหรับของกลาง
-      if (Number(quickForm.initial_qty || 0) > 0) {
-        const { error: lotErr } = await supabase.from('stock_lots').insert({
-          item_id: newIt.id,
-          source_project_id: null,
-          qty_remaining: Number(quickForm.initial_qty || 0),
-          unit_cost: Number(quickForm.avg_cost || 0),
-        })
-        if (lotErr) {
-          await supabase.from('inventory_items').delete().eq('id', newIt.id)
-          throw lotErr
-        }
-      }
-
-      setItems((prev) => [newIt, ...prev])
-      setShowQuickAddModal(false)
-      const catName = selectedCat?.name || 'ทั่วไป'
-      const addedInfo = {
-        code: newIt.item_code,
-        name: newIt.item_name,
-        category: catName,
-        unit: newIt.unit || 'ชิ้น',
-        initial_qty: Number(quickForm.initial_qty || 0),
-        reorder_point: Number(quickForm.reorder_point || 5),
-        avg_cost: Number(quickForm.avg_cost || 0),
-      }
-      setAddedItemAlert(addedInfo)
-      setTimeout(() => {
-        setAddedItemAlert((cur) => (cur?.code === addedInfo.code ? null : cur))
-      }, 10000)
-
-      setQuickForm({
-        name: '',
-        category_id: cats[0]?.id || '',
-        unit: 'ชิ้น',
-        reorder_point: 5,
-        initial_qty: 0,
-        avg_cost: 0,
-      })
-    } catch (err) {
-      console.error('Quick add item failed:', err)
-      setQuickError(err.message || 'บันทึกพัสดุไม่สำเร็จ')
-    } finally {
-      setQuickSaving(false)
-    }
-  }
+  // string key: refetch only when the set of zero-cost names changes, not on every row edit
+  const zeroCostNamesKey = (items || []).filter((i) => !(Number(i.avg_unit_cost) > 0)).map((i) => i.item_name).sort().join('\u0000')
+  useEffect(() => {
+    if (!zeroCostNamesKey) return
+    let live = true
+    fetchLastPurchasePrices(zeroCostNamesKey.split('\u0000')).then((m) => { if (live) setLastPrices(m) })
+    return () => { live = false }
+  }, [zeroCostNamesKey])
 
   useEffect(() => {
     setLoading(true)
@@ -472,71 +378,19 @@ export default function StockList() {
               <span>พิมพ์รายงานสต็อก (PDF)</span>
             </button>
             {canManage && (
-              <button
-                type="button"
-                onClick={() => {
-                  setQuickForm({
-                    name: '',
-                    category_id: cats[0]?.id || '',
-                    unit: 'ชิ้น',
-                    reorder_point: 5,
-                    initial_qty: 0,
-                    avg_cost: 0,
-                  })
-                  setQuickError('')
-                  setShowQuickAddModal(true)
-                }}
+              <Link
+                to="/store/items"
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-1.5 text-sm font-semibold text-white dark:text-slate-950 shadow-xs transition cursor-pointer"
+                title="เพิ่มรายการวัสดุใหม่ที่หน้าทะเบียน & หมวดหมู่"
               >
                 <Plus className="h-4 w-4" />
                 <span>เพิ่มพัสดุใหม่</span>
-              </button>
+              </Link>
             )}
           </>
         }
       />
 
-      {/* แจ้งเตือนเมื่อเพิ่มพัสดุใหม่สำเร็จ (พร้อมรายละเอียดครบถ้วนตามข้อ 2) */}
-      {addedItemAlert && (
-        <div className="rounded-2xl border-2 border-emerald-500 bg-emerald-50/95 dark:bg-emerald-950/80 p-4 text-emerald-950 dark:text-emerald-100 shadow-md animate-in fade-in flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs">
-              <CheckCircle2 className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-sm font-bold text-emerald-950 dark:text-emerald-100">
-                  เพิ่มพัสดุใหม่สำเร็จ!
-                </span>
-                <span className="font-mono text-sm font-bold bg-white dark:bg-slate-900 px-2 py-0.5 rounded-lg border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300">
-                  [{addedItemAlert.code}]
-                </span>
-              </div>
-              <p className="text-sm text-emerald-800 dark:text-emerald-200 mt-1 leading-relaxed">
-                ชื่อ: <b className="text-slate-900 dark:text-white">{addedItemAlert.name}</b> · หมวดหมู่: <b>{addedItemAlert.category}</b> · หน่วยนับ: <b>{addedItemAlert.unit}</b> · สต็อกตั้งต้น: <b className="font-mono text-emerald-700 dark:text-emerald-300">{addedItemAlert.initial_qty}</b> {addedItemAlert.unit} · จุดเตือน: <b className="font-mono">{addedItemAlert.reorder_point}</b>
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Link
-              to={`/store/items?edit_id=${items?.find((x) => x.item_code === addedItemAlert.code)?.id || ''}`}
-              className="text-sm font-semibold text-emerald-800 dark:text-emerald-200 hover:underline flex items-center gap-1.5 bg-white dark:bg-slate-900 px-3 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-700 shadow-2xs"
-            >
-              <Edit3 className="h-3.5 w-3.5" />
-              <span>ไปยังรายการนี้ในทะเบียนพัสดุ</span>
-            </Link>
-            <button
-              type="button"
-              onClick={() => setAddedItemAlert(null)}
-              className="rounded-lg p-1 text-emerald-700 hover:text-emerald-950 dark:hover:text-white cursor-pointer"
-              title="ปิดการแจ้งเตือน"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* 2. Interactive KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -937,9 +791,15 @@ export default function StockList() {
                     <div className="flex items-baseline justify-between">
                       <div className="flex items-baseline gap-1">
                         <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">฿</span>
-                        <span className="text-base font-black font-mono text-slate-900 dark:text-white tracking-tight">
-                          {cost > 0 ? baht(cost) : '-'}
-                        </span>
+                        {cost > 0 ? (
+                          <span className="text-base font-black font-mono text-slate-900 dark:text-white tracking-tight">{baht(cost)}</span>
+                        ) : lastPrices.get(lastPriceKey(it.item_name)) ? (
+                          <span className="text-base font-black font-mono text-slate-500 dark:text-slate-300 tracking-tight" title="ราคาจาก PO ล่าสุด (อ้างอิงเท่านั้น ยังไม่ได้รับเข้าสโตร์)">
+                            {baht(lastPrices.get(lastPriceKey(it.item_name)))}<span className="ml-1 text-[10px] font-semibold align-middle">PO ล่าสุด</span>
+                          </span>
+                        ) : (
+                          <span className="text-sm font-semibold text-slate-400 dark:text-slate-500">ยังไม่มีราคา</span>
+                        )}
                         <span className="text-sm text-slate-400 dark:text-slate-400 font-normal">
                           / {it.unit || 'ชิ้น'}
                         </span>
@@ -1112,7 +972,9 @@ export default function StockList() {
                         </td>
 
                         {/* ราคา/หน่วย */}
-                        <td className="py-3 px-3 text-right font-mono text-sm text-slate-800 dark:text-slate-300 border-r border-slate-200/60 dark:border-slate-800/60">{baht(i.avg_unit_cost)} บ.</td>
+                        <td className="py-3 px-3 text-right font-mono text-sm text-slate-800 dark:text-slate-300 border-r border-slate-200/60 dark:border-slate-800/60">{Number(i.avg_unit_cost) > 0 ? `${baht(i.avg_unit_cost)} บ.` : lastPrices.get(lastPriceKey(i.item_name)) ? (
+                          <span className="text-slate-500" title="ราคาจาก PO ล่าสุด (อ้างอิงเท่านั้น)">{baht(lastPrices.get(lastPriceKey(i.item_name)))} บ. <span className="text-[10px] font-semibold">PO ล่าสุด</span></span>
+                        ) : <span className="text-slate-400">ยังไม่มีราคา</span>}</td>
 
                         {/* มูลค่า */}
                         <td className="py-3 px-3 text-right font-mono font-bold text-sm text-slate-900 dark:text-slate-100 border-r border-slate-200/60 dark:border-slate-800/60">
@@ -1341,14 +1203,13 @@ export default function StockList() {
                         min="0"
                         step="1"
                         value={detailEditForm.qty_on_hand}
-                        onChange={(e) =>
-                          setDetailEditForm({
-                            ...detailEditForm,
-                            qty_on_hand: e.target.value === '' ? '' : String(Math.max(0, parseInt(e.target.value, 10) || 0)),
-                          })
-                        }
-                        className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-sm font-mono font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 shadow-2xs"
+                        readOnly
+                        disabled
+                        className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 text-sm font-mono font-bold text-slate-900 dark:text-slate-100 opacity-70 cursor-not-allowed shadow-2xs"
                       />
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                        แก้ยอดผ่านรับเข้า / เบิก / คืน-ตัดชำรุด เพื่อให้มีประวัติ
+                      </p>
                     </div>
 
                     <div>
@@ -1591,154 +1452,6 @@ export default function StockList() {
             >
               <X className="h-4 w-4" />
             </button>
-        </Modal>
-      )}
-
-      {/* Quick Add Item Modal (Shopee-like Fast Entry) */}
-      {showQuickAddModal && (
-        <Modal onClose={() => setShowQuickAddModal(false)} size="sm" className="overflow-hidden flex flex-col max-h-[90vh]">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-6 py-4 bg-slate-50/80 dark:bg-slate-800/60">
-              <div className="flex items-center gap-2">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300">
-                  <Package className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white">เพิ่มพัสดุใหม่ด่วนเข้าคลัง</h3>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">กรอกข้อมูลพื้นฐานเพื่อสร้างพัสดุและเริ่มนับสต็อกได้ทันที</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowQuickAddModal(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleQuickSaveItem} className="p-6 space-y-4 overflow-y-auto">
-              {quickError && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-semibold flex items-center gap-2">
-                  <AlertCircle className="h-4 w-4 shrink-0" />
-                  <span>{quickError}</span>
-                </div>
-              )}
-
-              <div>
-                <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  ชื่อวัสดุ / อุปกรณ์ <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="เช่น สายไฟ THW 1x2.5 sq.mm., ท่อ PVC 1/2 นิ้ว"
-                  value={quickForm.name}
-                  onChange={(e) => setQuickForm({ ...quickForm, name: e.target.value })}
-                  className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-sm font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 shadow-2xs"
-                  autoFocus
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    หมวดหมู่พัสดุ <span className="text-rose-500">*</span> (พิมพ์ค้นหาได้)
-                  </label>
-                  <SearchableSelect
-                    options={quickCatOptions}
-                    value={quickForm.category_id || cats[0]?.id || ''}
-                    onChange={(val) => setQuickForm({ ...quickForm, category_id: val })}
-                    placeholder="พิมพ์ค้นหาหรือเลือกหมวดหมู่..."
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    หน่วยนับ
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="เช่น ชิ้น, ตัว, ม้วน, เมตร"
-                    value={quickForm.unit}
-                    onChange={(e) => setQuickForm({ ...quickForm, unit: e.target.value })}
-                    className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-sm font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 shadow-2xs"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-                <div>
-                  <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    จำนวนตั้งต้นในคลัง
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={quickForm.initial_qty}
-                    onChange={(e) => setQuickForm({ ...quickForm, initial_qty: Math.max(0, parseInt(e.target.value) || 0) })}
-                    className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-sm font-mono font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 shadow-2xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    ราคาเฉลี่ย / หน่วย (บาท)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={quickForm.avg_cost}
-                    onChange={(e) => setQuickForm({ ...quickForm, avg_cost: Math.max(0, parseFloat(e.target.value) || 0) })}
-                    className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-sm font-mono font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 shadow-2xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    จุดเตือนสั่งซื้อ (Min)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={quickForm.reorder_point}
-                    onChange={(e) => setQuickForm({ ...quickForm, reorder_point: Math.max(0, parseInt(e.target.value) || 0) })}
-                    className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-sm font-mono font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 shadow-2xs"
-                  />
-                </div>
-              </div>
-
-              <div className="pt-2 flex items-center justify-between text-xs text-slate-500">
-                <span>ต้องการตั้งค่าสเปกรูปภาพหรือบาร์โค้ดละเอียด?</span>
-                <Link
-                  to="/store/items"
-                  className="font-bold text-emerald-600 hover:text-emerald-700 hover:underline flex items-center gap-1"
-                >
-                  <span>ไปทะเบียนพัสดุเต็ม</span>
-                  <ExternalLink className="h-3 w-3" />
-                </Link>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setShowQuickAddModal(false)}
-                  disabled={quickSaving}
-                  className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer transition"
-                >
-                  ยกเลิก
-                </button>
-                <button
-                  type="submit"
-                  disabled={quickSaving}
-                  className="px-5 py-2 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-sm font-semibold shadow-sm cursor-pointer transition disabled:opacity-50"
-                >
-                  {quickSaving ? 'กำลังบันทึก...' : '+ บันทึกพัสดุใหม่'}
-                </button>
-              </div>
-            </form>
         </Modal>
       )}
 

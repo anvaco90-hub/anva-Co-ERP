@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useState, useMemo } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
 import LoadError from '../../components/common/LoadError'
 import { loadErrorOf } from '../../lib/loadError'
@@ -9,10 +9,10 @@ import { formatIntQty, toIntQty } from '../../lib/store'
 import { baht } from '../../lib/projects'
 import { getPoDueStatus } from '../../lib/poDueStatus'
 import { formatThaiDate } from '../../lib/accounting'
+import { filterAndSortPendingPos, PENDING_PO_SORT_OPTIONS } from '../../lib/pendingPoFilter'
 import { buildReceivePayloadItems } from '../../lib/goodsReceiptUtils'
 import { executePoGoodsReceipt } from '../../lib/goodsReceiptAccounting'
 import {
-  ArrowLeft,
   ChevronDown,
   ChevronUp,
   PackageCheck,
@@ -34,11 +34,24 @@ import TableSortFilter from '../../components/TableSortFilter'
 import GoodsReceiptReportModal from '../../components/reports/GoodsReceiptReportModal'
 import Modal from '../../components/common/Modal'
 import { localToday, localYmd } from '../../lib/dates'
+import { nextItemCode } from '../../lib/nextItemCode'
+import { dedupeReceiptLots, receiptTotalValue, filterReceiptView, isRealReceipt } from '../../lib/receiptLotDedupe'
 
 const TYPE = { receipt: 'รับเข้าสโตร์', adjustment: 'ปรับปรุงสต็อก', migration: 'ยกมา' }
+// business-status badge colors: one hue per lot type so a stock return never looks like a purchase
+const TYPE_BADGE = {
+  receipt: 'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800',
+  adjustment: 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800',
+  migration: 'bg-violet-50 text-violet-800 border-violet-300 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-800',
+}
+const SOURCE_FILTERS = [
+  { id: 'all', label: 'ทั้งหมด' },
+  { id: 'receipt', label: 'รับเข้าสโตร์' },
+  { id: 'adjustment', label: 'ปรับปรุงสต็อก' },
+  { id: 'migration', label: 'ยกมา' },
+]
 
 export default function ReceiptsList() {
-  const navigate = useNavigate()
   const { profile } = useAuth()
   const canEdit = can(profile?.role, 'purchasing')
 
@@ -52,6 +65,9 @@ export default function ReceiptsList() {
   const setActiveMainTab = (tab) => setSearchParams(tab === 'pending_po' ? { tab: 'pending' } : {}, { replace: true })
   const [search, setSearch] = useState('')
   const [sortBy, setSortBy] = useState('date_desc')
+  const [pendingSortBy, setPendingSortBy] = useState('order_desc')
+  const [pendingStatusFilter, setPendingStatusFilter] = useState('all') // 'all' | 'waiting' | 'partial'
+  const [pendingDueFilter, setPendingDueFilter] = useState('all') // 'all' | 'overdue' | 'soon' | 'no_date'
   const [categories, setCategories] = useState([])
   const [showQuickItemModal, setShowQuickItemModal] = useState(false)
   const [quickItemName, setQuickItemName] = useState('')
@@ -93,6 +109,7 @@ export default function ReceiptsList() {
   const [pageSize, setPageSize] = useState(20) // 10 | 20 | 50 | 100
   const [showStockInForm, setShowStockInForm] = useState(false)
   const [docViewMode, setDocViewMode] = useState('business') // 'business' | 'accounting'
+  const [sourceFilter, setSourceFilter] = useState('all') // 'all' | lot type
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [loadError, setLoadError] = useState('')
@@ -223,26 +240,36 @@ export default function ReceiptsList() {
       const selectedCat = categories.find((c) => c.id === quickItemCatId)
       const prefix = selectedCat?.code_prefix || 'ITM'
 
-      const { count } = await supabase
+      const { data: codeRows } = await supabase
         .from('inventory_items')
-        .select('id', { count: 'exact', head: true })
-        .eq('category_id', quickItemCatId)
+        .select('item_code')
+        .ilike('item_code', `${prefix.replace(/[\\%_]/g, '\\$&')}%`)
+        .order('item_code', { ascending: false })
+        .limit(50)
+      let genCode = nextItemCode(prefix, (codeRows || []).map((r) => r.item_code))
 
-      const genCode = `${prefix}-${String((count || 0) + 1).padStart(3, '0')}`
-
-      const { data: newIt, error: insErr } = await supabase
-        .from('inventory_items')
-        .insert({
-          item_code: genCode,
-          item_name: quickItemName.trim(),
-          category_id: quickItemCatId,
-          unit: quickItemUnit.trim() || 'ชิ้น',
-          qty_on_hand: 0,
-          avg_unit_cost: 0,
-          reorder_point: 5,
-        })
-        .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost')
-        .single()
+      // another user may take the same code between the read and the insert: retry with the next number
+      let newIt = null
+      let insErr = null
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const res = await supabase
+          .from('inventory_items')
+          .insert({
+            item_code: genCode,
+            item_name: quickItemName.trim(),
+            category_id: quickItemCatId,
+            unit: quickItemUnit.trim() || 'ชิ้น',
+            qty_on_hand: 0,
+            avg_unit_cost: 0,
+            reorder_point: 5,
+          })
+          .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost')
+          .single()
+        newIt = res.data
+        insErr = res.error
+        if (!insErr || insErr.code !== '23505') break
+        genCode = nextItemCode(prefix, [genCode])
+      }
 
       if (insErr) throw insErr
 
@@ -383,88 +410,13 @@ export default function ReceiptsList() {
   // รีเซ็ตหน้าเมื่อตัวกรองค้นหาหรือช่วงเวลาเปลี่ยน (ต้องอยู่ก่อน Early Return)
   useEffect(() => {
     setCurrentPage(1)
-  }, [search, startDate, endDate])
+  }, [search, startDate, endDate, pendingSortBy, pendingStatusFilter, pendingDueFilter])
 
   // ป้องกันการแสดงผลล็อตซ้ำซ้อน (Deduplication) ทั้งกรณีล็อตตรงกับ GRN และล็อตที่บันทึกซ้ำซ้อน
   const deduplicatedRows = useMemo(() => {
     if (!rows || rows.length === 0) return []
 
-    const grnRows = []
-    const noGrnRows = []
-
-    for (const r of rows) {
-      const gri = Array.isArray(r.goods_receipt_items) ? r.goods_receipt_items[0] : r.goods_receipt_items
-      const grnNo = gri?.goods_receipts?.grn_no
-      if (grnNo) {
-        grnRows.push(r)
-      } else {
-        noGrnRows.push(r)
-      }
-    }
-
-    // ฟังก์ชันสร้าง Identity Key ที่แปลงตัวเลขให้แน่นอน ป้องกันปัญหา string "5.00" !== "5"
-    const getItemIdentifier = (r) => {
-      return (
-        r.inventory_items?.id ||
-        r.item_id ||
-        r.inventory_items?.item_code ||
-        r.inventory_items?.item_name ||
-        ''
-      )
-    }
-
-    const getMatchKey = (r) => {
-      const itId = getItemIdentifier(r)
-      const date = (r.received_date || '').slice(0, 10)
-      const qty = Math.round(Number(r.qty_received || 0))
-      const cost = Math.round(Number(r.unit_cost || 0) * 100) / 100
-      return `${date}_${itId}_${qty}_${cost}`
-    }
-
-    // 1. กรองแถวที่มี GRN ไม่ให้ซ้ำกันเอง
-    const seenGrnKeys = new Set()
-    const cleanGrnRows = grnRows.filter((r) => {
-      const gri = Array.isArray(r.goods_receipt_items) ? r.goods_receipt_items[0] : r.goods_receipt_items
-      const grnNo = gri?.goods_receipts?.grn_no || ''
-      const itId = getItemIdentifier(r)
-      const qty = Math.round(Number(r.qty_received || 0))
-      const key = `${grnNo}_${itId}_${qty}`
-      if (seenGrnKeys.has(key)) return false
-      seenGrnKeys.add(key)
-      return true
-    })
-
-    // 2. กรองแถวที่ไม่มี GRN (รับเข้าสโตร์ลอย)
-    const seenGhost = new Set()
-    const cleanNoGrnRows = noGrnRows.filter((r) => {
-      const key = getMatchKey(r)
-      const itId = getItemIdentifier(r)
-      const date = (r.received_date || '').slice(0, 10)
-      const qty = Math.round(Number(r.qty_received || 0))
-      const cost = Math.round(Number(r.unit_cost || 0) * 100) / 100
-
-      // หากมีแถวที่ผูกกับใบรับของ (GRN / RI) อยู่แล้วในวันเดียวกัน สินค้าและจำนวนเดียวกัน ให้ตัดแถวลอยทิ้ง 100%
-      const isDuplicateOfGrn = cleanGrnRows.some((gr) => {
-        const grItId = getItemIdentifier(gr)
-        const grDate = (gr.received_date || '').slice(0, 10)
-        const grQty = Math.round(Number(gr.qty_received || 0))
-        const grCost = Math.round(Number(gr.unit_cost || 0) * 100) / 100
-
-        // ตรงกันทั้งวัน พัสดุ และจำนวน (หรือราคา)
-        if (grDate === date && grItId === itId && grQty === qty) {
-          return true
-        }
-        return false
-      })
-      if (isDuplicateOfGrn) return false
-
-      // หากไม่มี GRN ทั้งคู่ แต่เป็นรายการซ้ำซ้อนในวันและราคาเดียวกัน ให้คงไว้เพียง 1 รายการ
-      if (seenGhost.has(key)) return false
-      seenGhost.add(key)
-      return true
-    })
-
-    return [...cleanGrnRows, ...cleanNoGrnRows].sort((a, b) => {
+    return dedupeReceiptLots(rows).sort((a, b) => {
       if (sortBy === 'name_asc') return (a.inventory_items?.item_name || '').localeCompare(b.inventory_items?.item_name || '', 'th')
       if (sortBy === 'name_desc') return (b.inventory_items?.item_name || '').localeCompare(a.inventory_items?.item_name || '', 'th')
       if (sortBy === 'code_asc') return (a.inventory_items?.item_code || '').localeCompare(b.inventory_items?.item_code || '', undefined, { numeric: true })
@@ -500,7 +452,7 @@ export default function ReceiptsList() {
   const shown = useMemo(() => {
     if (!deduplicatedRows) return []
     const q = search.trim().toLowerCase()
-    return deduplicatedRows.filter((r) => {
+    const searched = deduplicatedRows.filter((r) => {
       if (q) {
         const itemName = (r.inventory_items?.item_name ?? '').toLowerCase()
         const itemCode = (r.inventory_items?.item_code ?? '').toLowerCase()
@@ -523,7 +475,8 @@ export default function ReceiptsList() {
       if (endDate && r.received_date > endDate) return false
       return true
     })
-  }, [rows, search, startDate, endDate])
+    return filterReceiptView(searched, { view: docViewMode, source: sourceFilter })
+  }, [deduplicatedRows, search, startDate, endDate, docViewMode, sourceFilter])
 
   const paginatedRows = useMemo(() => {
     const start = (currentPage - 1) * pageSize
@@ -533,7 +486,7 @@ export default function ReceiptsList() {
   const filteredPendingPos = useMemo(() => {
     if (!pendingPos) return []
     const q = search.trim().toLowerCase()
-    return pendingPos.filter((po) => {
+    const searched = pendingPos.filter((po) => {
       if (!q) return true
       const poNo = (po.po_no || '').toLowerCase()
       const vName = (po.vendors?.vendor_name || po.custom_vendor_name || '').toLowerCase()
@@ -542,7 +495,8 @@ export default function ReceiptsList() {
       const itemMatch = (po.purchase_order_items || []).some((it) => (it.item_name || '').toLowerCase().includes(q))
       return poNo.includes(q) || vName.includes(q) || pName.includes(q) || pCode.includes(q) || itemMatch
     })
-  }, [pendingPos, search])
+    return filterAndSortPendingPos(searched, { status: pendingStatusFilter, due: pendingDueFilter, sortBy: pendingSortBy })
+  }, [pendingPos, search, pendingStatusFilter, pendingDueFilter, pendingSortBy])
 
   const paginatedPendingPos = useMemo(() => {
     const start = (currentPage - 1) * pageSize
@@ -550,24 +504,15 @@ export default function ReceiptsList() {
   }, [filteredPendingPos, currentPage, pageSize])
 
   if (!rows) return <p className="text-slate-500 dark:text-slate-400">{error || 'กำลังโหลดประวัติรับเข้า...'}</p>
-  const totalValue = shown.reduce((s, r) => s + Number(r.qty_received) * Number(r.unit_cost), 0)
+  const totalValue = receiptTotalValue(shown)
 
   return (
     <div className="space-y-4">
       {/* ส่วนหัว และปุ่มรับเข้า */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => navigate(-1)}
-            className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition flex items-center gap-1 cursor-pointer"
-            title="ย้อนกลับ"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span>ย้อนกลับ</span>
-          </button>
           <div>
-            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">ประวัติการรับวัสดุเข้าสโตร์ (Goods Receipts - RI)</h2>
+            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">รับของเข้าสโตร์ (Goods Receipts - RI)</h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">แสดงรายการล็อตที่รับเข้าสโตร์ ทั้งจากใบสั่งซื้อ (PO) และรับเข้าโดยตรง (ลงบัญชีเฉพาะการรับตาม PO)</p>
           </div>
         </div>
@@ -663,6 +608,7 @@ export default function ReceiptsList() {
                 step="0.01"
                 placeholder="ราคาต่อหน่วย"
                 value={unitPrice}
+                onFocus={(e) => e.target.select()}
                 onChange={(e) => setUnitPrice(e.target.value)}
               />
             </div>
@@ -774,6 +720,26 @@ export default function ReceiptsList() {
                 options={RECEIPTS_SORT_OPTIONS}
               />
             )}
+            {activeMainTab === 'pending_po' && (
+              <>
+                <select className="input text-sm w-auto" value={pendingStatusFilter} onChange={(e) => setPendingStatusFilter(e.target.value)} aria-label="กรองตามสถานะ">
+                  <option value="all">สถานะ: ทั้งหมด</option>
+                  <option value="waiting">รอรับเข้าสโตร์</option>
+                  <option value="partial">รับแล้วบางส่วน</option>
+                </select>
+                <select className="input text-sm w-auto" value={pendingDueFilter} onChange={(e) => setPendingDueFilter(e.target.value)} aria-label="กรองตามกำหนดส่ง">
+                  <option value="all">กำหนดส่ง: ทั้งหมด</option>
+                  <option value="overdue">เกินกำหนด</option>
+                  <option value="soon">ใกล้ถึงกำหนด (≤ 7 วัน)</option>
+                  <option value="no_date">ไม่ระบุกำหนดส่ง</option>
+                </select>
+                <TableSortFilter
+                  value={pendingSortBy}
+                  onChange={setPendingSortBy}
+                  options={PENDING_PO_SORT_OPTIONS}
+                />
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -805,15 +771,17 @@ export default function ReceiptsList() {
                 <tr>
                   <th className="py-3 px-3 text-center w-36 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">เลขที่ PO</th>
                   <th className="py-3 px-4 min-w-[200px] border-r border-slate-200/70 dark:border-slate-700/60">ร้านค้า / ผู้ขาย</th>
+                  <th className="py-3 px-4 min-w-[160px] border-r border-slate-200/70 dark:border-slate-700/60">โครงการ / หน้างาน</th>
                   <th className="py-3 px-4 text-center w-48 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">กำหนดส่งมอบ</th>
+                  <th className="py-3 px-4 text-center w-36 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">ความคืบหน้ารับ</th>
                   <th className="py-3 px-4 text-center w-48 whitespace-nowrap">การดำเนินการ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900">
                 {filteredPendingPos.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="erp-empty">
-                      {search ? 'ไม่พบใบสั่งซื้อที่ตรงกับคำค้นหา' : 'ไม่มีใบสั่งซื้อที่ค้างรับของ (รับของเข้าสโตร์ครบทุกใบแล้ว )'}
+                    <td colSpan={6} className="erp-empty">
+                      {search || pendingStatusFilter !== 'all' || pendingDueFilter !== 'all' ? 'ไม่พบใบสั่งซื้อที่ตรงกับคำค้นหาหรือตัวกรอง' : 'ไม่มีใบสั่งซื้อที่ค้างรับของ (รับของเข้าสโตร์ครบทุกใบแล้ว )'}
                     </td>
                   </tr>
                 ) : (
@@ -827,6 +795,9 @@ export default function ReceiptsList() {
                     const totalQty = itemsList.reduce((s, it) => s + (Number(it.quantity) || 0), 0)
                     const receivedQty = itemsList.reduce((s, it) => s + (Number(it.qty_received) || 0), 0)
                     const isPartial = receivedQty > 0 && receivedQty < totalQty
+                    // ความคืบหน้านับเป็นรายการ (หน่วยของแต่ละรายการต่างกัน จึงไม่รวมจำนวน)
+                    const doneItems = itemsList.filter((it) => Number(it.qty_received) >= Number(it.quantity)).length
+                    const progressPct = itemsList.length ? Math.round((doneItems / itemsList.length) * 100) : 0
 
                     return (
                       <Fragment key={po.id}>
@@ -877,7 +848,13 @@ export default function ReceiptsList() {
                             </div>
                           </td>
 
-                          {/* 3. กำหนดส่งมอบ */}
+                          {/* 3. โครงการ / หน้างาน */}
+                          <td className="py-3 px-4 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
+                            {projCode ? <div className="font-mono text-xs font-bold text-amber-600">{projCode}</div> : null}
+                            <div className="text-sm text-slate-800 dark:text-slate-200 line-clamp-2" title={projName}>{projName}</div>
+                          </td>
+
+                          {/* 4. กำหนดส่งมอบ */}
                           <td className="py-3 px-4 text-center align-middle border-r border-slate-200/60 dark:border-slate-800/60 whitespace-nowrap">
                             <div className="font-mono text-sm font-bold text-slate-800 dark:text-slate-200">
                               {po.expected_delivery_date ? formatThaiDate(po.expected_delivery_date) : '-'}
@@ -892,7 +869,15 @@ export default function ReceiptsList() {
                             )}
                           </td>
 
-                          {/* 4. ปุ่มตรวจรับเข้าสโตร์ + ปุ่มขยายดูรายละเอียดเพิ่มเติม */}
+                          {/* 5. ความคืบหน้ารับ (นับรายการ) */}
+                          <td className="py-3 px-4 text-center align-middle border-r border-slate-200/60 dark:border-slate-800/60 whitespace-nowrap">
+                            <div className="text-sm font-bold text-slate-800 dark:text-slate-200">{doneItems} / {itemsList.length} รายการ</div>
+                            <div className="mt-1 mx-auto h-1.5 w-24 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden" role="progressbar" aria-valuenow={progressPct} aria-valuemin={0} aria-valuemax={100}>
+                              <div className="h-full bg-emerald-500" style={{ width: `${progressPct}%` }} />
+                            </div>
+                          </td>
+
+                          {/* 6. ปุ่มตรวจรับเข้าสโตร์ + ปุ่มขยายดูรายละเอียดเพิ่มเติม */}
                           <td className="py-3 px-4 text-center whitespace-nowrap align-middle">
                             <div className="flex items-center justify-center gap-2">
                               <button
@@ -925,7 +910,7 @@ export default function ReceiptsList() {
                         {/* แถวขยายข้อมูล (Accordion Detail Panel - เลื่อนลงมาให้เห็นชัดเจน) */}
                         {isExpanded && (
                           <tr className="bg-amber-50/50 dark:bg-amber-950/25 border-b-2 border-amber-200 dark:border-amber-800 animate-in fade-in duration-150">
-                            <td colSpan={4} className="py-3.5 px-4 sm:px-6">
+                            <td colSpan={6} className="py-3.5 px-4 sm:px-6">
                               <div className="bg-white dark:bg-slate-900 rounded-xl p-3.5 border border-amber-200 dark:border-amber-800 shadow-xs space-y-3">
                                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
                                   <div className="flex items-center gap-2">
@@ -1049,7 +1034,7 @@ export default function ReceiptsList() {
               <div className="flex items-center gap-2">
                 <span className="text-sm font-bold text-slate-700 dark:text-slate-300">มุมมอง:</span>
                 <button
-                  onClick={() => setDocViewMode('business')}
+                  onClick={() => { setDocViewMode('business'); setCurrentPage(1) }}
                   className={`px-3 py-1 text-sm font-semibold rounded-lg transition ${
                     docViewMode === 'business' ? 'bg-[var(--primary)] text-white shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                   }`}
@@ -1057,13 +1042,18 @@ export default function ReceiptsList() {
                    เอกสารสโตร์
                 </button>
                 <button
-                  onClick={() => setDocViewMode('accounting')}
+                  onClick={() => { setDocViewMode('accounting'); setCurrentPage(1) }}
                   className={`px-3 py-1 text-sm font-semibold rounded-lg transition ${
                     docViewMode === 'accounting' ? 'bg-[var(--primary)] text-white shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                   }`}
                 >
                   ️ เอกสารบัญชีสต็อก (RI / GL)
                 </button>
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  {docViewMode === 'business'
+                    ? 'ทุกล็อตที่เข้าสโตร์ รวมปรับปรุง/ยกมา'
+                    : 'เฉพาะล็อตที่ลงบัญชีแล้ว (RI) ใช้กระทบยอดกับบัญชี'}
+                </span>
               </div>
 
               {/* ปุ่มพิมพ์รายงานประวัตินำเข้า (เลือกวัน/เดือน/ปี/โครงการ ได้) */}
@@ -1077,6 +1067,25 @@ export default function ReceiptsList() {
                 <span>พิมพ์รายงานประวัตินำเข้า</span>
               </button>
             </div>
+
+        {/* ตัวกรองที่มา (ประเภทล็อต) */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800 text-sm">
+          <span className="font-bold text-slate-600 dark:text-slate-300 mr-1">ที่มา:</span>
+          {SOURCE_FILTERS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => { setSourceFilter(f.id); setCurrentPage(1) }}
+              className={`px-2.5 py-1 rounded-lg text-sm font-semibold transition ${
+                sourceFilter === f.id
+                  ? 'bg-[var(--primary)] text-white shadow-xs'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
 
         {/* ตัวกรองช่วงเวลาดูประวัติย้อนหลัง */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-sm">
@@ -1141,8 +1150,11 @@ export default function ReceiptsList() {
       </div>
 
       <div className="text-sm text-slate-700 dark:text-slate-300 flex justify-between items-center font-medium">
-        <span>มูลค่ารับเข้ารวม (ที่แสดง): <b className="text-sky-800 dark:text-amber-400 font-mono text-sm font-bold">{baht(totalValue)}</b> บาท</span>
-        <span className="text-slate-500 dark:text-slate-400">แสดง {shown.length} รายการ</span>
+        <span>{docViewMode === 'accounting' ? 'มูลค่าตามบัญชี RI (ที่แสดง)' : 'มูลค่ารับเข้าจริง (ที่แสดง ไม่รวมปรับปรุง/ยกมา)'}:<b className="text-sky-800 dark:text-amber-400 font-mono text-sm font-bold">{baht(totalValue)}</b> บาท</span>
+        <span className="text-slate-500 dark:text-slate-400">
+          แสดง {shown.length} รายการ
+          {shown.some((r) => !isRealReceipt(r)) && ` (รับเข้าจริง ${shown.filter(isRealReceipt).length})`}
+        </span>
       </div>
 
       {/* ตารางแสดงล็อตรับเข้าพร้อม Dual Status Badges */}
@@ -1270,17 +1282,21 @@ export default function ReceiptsList() {
 
                     {/* สถานะธุรกิจ */}
                     <td className="py-3 px-3 text-center whitespace-nowrap">
-                      <span className="bg-sky-50 text-sky-800 px-2.5 py-0.5 rounded-md text-xs font-bold border border-sky-200">
+                      <span className={`px-2.5 py-0.5 rounded-md text-xs font-bold border ${TYPE_BADGE[r.lot_type] ?? TYPE_BADGE.receipt}`}>
                         {TYPE[r.lot_type] ?? 'รับเข้าสโตร์'}
                       </span>
                     </td>
 
                     {/* สถานะบัญชี */}
                     <td className="py-3 px-3 text-center whitespace-nowrap">
-                      {/* only a lot made by a PO receipt has a journal; direct stock-in and adjustments post none (M7) */}
+                      {/* a PO receipt lot has an RI journal; an adjustment lot has an ADJ journal (adjust_stock, migration 043); direct stock-in and opening lots post none */}
                       {r.grn_item_id ? (
                         <span className="bg-emerald-50 text-emerald-800 px-2.5 py-0.5 rounded-md text-xs font-bold border border-emerald-200">
                           ลงบัญชีแล้ว (RI)
+                        </span>
+                      ) : r.lot_type === 'adjustment' ? (
+                        <span className="bg-amber-50 text-amber-800 px-2.5 py-0.5 rounded-md text-xs font-bold border border-amber-200">
+                          ลงบัญชีผ่านใบปรับยอด (ADJ)
                         </span>
                       ) : (
                         <span className="bg-slate-50 text-slate-600 px-2.5 py-0.5 rounded-md text-xs font-bold border border-slate-200">

@@ -424,6 +424,8 @@ export default function IssueList() {
 
     for (const r of filteredRecords) {
       if (r.kind === 'issue') {
+        // ใบที่ไม่อนุมัติไม่ได้ตัดสต็อกจริง จึงไม่นับในมูลค่าเบิกรวม
+        if (r.approvalStatus === 'ไม่อนุมัติ') continue
         issueTotal += r.totalAmount
         issueCount++
       } else if (r.kind === 'return') {

@@ -15,6 +15,9 @@ import R2Image from '../../components/R2Image'
 import TableSortFilter from '../../components/TableSortFilter'
 import SearchableSelect from '../../components/SearchableSelect'
 import { discardFile } from '../../lib/files'
+import { openingLotPayload } from '../../lib/openingLot'
+import { localToday } from '../../lib/dates'
+import { nextItemCode } from '../../lib/nextItemCode'
 import {
   Package,
   Layers,
@@ -49,7 +52,7 @@ const NEW_ITEM = {
   item_name: '',
   unit: 'ชิ้น',
   category_id: '',
-  qty_on_hand: '10',
+  qty_on_hand: '0',
   reorder_point: '5',
   avg_unit_cost: '',
   image_url: '',
@@ -187,18 +190,7 @@ export default function ItemsMaster() {
   const selectedCategoryObj = cats.find((c) => c.id === newItem.category_id)
   const nextEstimatedCode = useMemo(() => {
     if (!selectedCategoryObj) return 'โปรดเลือกหมวดหมู่ก่อน'
-    const prefix = selectedCategoryObj.code_prefix || 'MAT'
-    const rx = new RegExp(`^${prefix}[-_]?(\\d+)$`, 'i')
-    let maxNum = 0
-    items.forEach((it) => {
-      const code = it.item_code || ''
-      const m = code.match(rx)
-      if (m && m[1]) {
-        const n = parseInt(m[1], 10)
-        if (!isNaN(n) && n > maxNum) maxNum = n
-      }
-    })
-    return `${prefix}-${String(maxNum + 1).padStart(3, '0')}`
+    return nextItemCode(selectedCategoryObj.code_prefix || 'MAT', items.map((it) => it.item_code))
   }, [selectedCategoryObj, items])
 
   // อัปโหลดรูปภาพวัสดุใหม่
@@ -268,18 +260,7 @@ export default function ItemsMaster() {
           .limit(30)
 
         if (dbItems && dbItems.length > 0) {
-          const rx = new RegExp(`^${prefix}[-_]?(\\d+)$`, 'i')
-          let dbMax = 0
-          dbItems.forEach((it) => {
-            const m = (it.item_code || '').match(rx)
-            if (m && m[1]) {
-              const n = parseInt(m[1], 10)
-              if (!isNaN(n) && n > dbMax) dbMax = n
-            }
-          })
-          if (dbMax >= 1) {
-            itemCodeToUse = `${prefix}-${String(dbMax + 1).padStart(3, '0')}`
-          }
+          itemCodeToUse = nextItemCode(prefix, dbItems.map((it) => it.item_code))
         }
       } catch (checkErr) {
         console.warn('Check code max notice:', checkErr)
@@ -292,6 +273,7 @@ export default function ItemsMaster() {
       let finalCode = itemCodeToUse
       let insertSuccess = false
       let insertErr = null
+      let newItemId = null
 
       for (let attempt = 0; attempt < 5; attempt++) {
         const res = await supabase.from('inventory_items').insert({
@@ -305,10 +287,11 @@ export default function ItemsMaster() {
           image_url: uploadedUrl,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
-        })
+        }).select('id').single()
 
         if (!res.error) {
           insertSuccess = true
+          newItemId = res.data?.id
           break
         }
 
@@ -318,17 +301,27 @@ export default function ItemsMaster() {
           res.error.code === '23505' &&
           (res.error.message?.includes('item_code') || res.error.details?.includes('item_code'))
         ) {
-          const m = finalCode.match(/(\d+)$/)
-          if (m) {
-            const nextVal = parseInt(m[1], 10) + 1
-            finalCode = finalCode.replace(/\d+$/, String(nextVal).padStart(m[1].length, '0'))
-            continue
-          }
+          finalCode = nextItemCode(prefix, [finalCode])
+          continue
         }
         break
       }
 
       if (!insertSuccess && insertErr) throw insertErr
+
+      // starting qty needs a lot, otherwise the stock exists only as a number on the item
+      if (!newItemId) throw new Error('สร้างวัสดุแล้วแต่ไม่ได้รับรหัสกลับมา กรุณาตรวจสอบรายการวัสดุ')
+      const lot = openingLotPayload(newItemId, initialQty, cost, localToday())
+      if (lot) {
+        const { error: lotErr } = await supabase.from('stock_lots').insert(lot)
+        if (lotErr) {
+          const { error: delErr } = await supabase.from('inventory_items').delete().eq('id', newItemId)
+          if (delErr) {
+            throw new Error(`บันทึกล็อตยอดตั้งต้นไม่สำเร็จ (${lotErr.message}) และลบวัสดุที่สร้างไม่ได้ (${delErr.message}): ${finalCode} ต้องลบเองหรือแก้ยอดให้ตรง`)
+          }
+          throw lotErr
+        }
+      }
 
       setSuccess(
         `เพิ่มวัสดุ "${newItem.item_name}" เรียบร้อยแล้ว (รหัส: ${finalCode}, ยอดตั้งต้น: ${initialQty} ${newItem.unit}, ราคา: ${cost} บาท)`
@@ -338,7 +331,7 @@ export default function ItemsMaster() {
         item_name: '',
         unit: 'ชิ้น',
         category_id: newItem.category_id,
-        qty_on_hand: '10',
+        qty_on_hand: '0',
         reorder_point: '5',
         avg_unit_cost: '',
         image_url: '',
@@ -404,7 +397,6 @@ export default function ItemsMaster() {
         finalImageUrl = await uploadItemImage(editImageFile)
       }
 
-      const newQty = Number(editForm.qty_on_hand) || 0
       const nowIso = new Date().toISOString()
 
       const { error: updErr } = await supabase
@@ -412,7 +404,6 @@ export default function ItemsMaster() {
         .update({
           item_name: editForm.item_name.trim(),
           category_id: editForm.category_id || null,
-          qty_on_hand: toIntQty(newQty),
           unit: editForm.unit?.trim() || 'ชิ้น',
           reorder_point: toIntQty(editForm.reorder_point),
           avg_unit_cost: Number(editForm.avg_unit_cost) || 0,
@@ -462,31 +453,6 @@ export default function ItemsMaster() {
     } catch (err) {
       console.error('Delete item error:', err)
       setError(`ไม่สามารถลบวัสดุได้: ${err.message || 'เกิดข้อผิดพลาดในการลบ'}`)
-    } finally {
-      setSaving(false)
-      setUploading(false)
-    }
-  }
-
-  // ล้างข้อมูลจำลองสโตร์ทั้งหมด (Wipe All Mock Store Data)
-  async function handleClearAllMockItems() {
-    if (!await confirmDanger('ยืนยันลบข้อมูลวัสดุจำลองทั้งหมดในสโตร์หรือไม่?\n\nการกระทำนี้จะล้างรายการพัสดุจำลองและประวัติสต็อกทดสอบทั้งหมด เพื่อให้คลังสินค้าว่างเปล่า สะอาด 100% พร้อมสำหรับการป้อนข้อมูลจริงของบริษัท')) {
-      return
-    }
-
-    setSaving(true)
-    setError('')
-
-    try {
-      const { error: rpcErr } = await supabase.rpc('clear_mock_store_data')
-      if (rpcErr) throw rpcErr
-
-      setSuccess('ลบข้อมูลจำลองในสโตร์ทั้งหมดเรียบร้อยแล้ว คลังสินค้าสะอาด 100% พร้อมป้อนข้อมูลจริง!')
-      setTimeout(() => setSuccess(''), 5000)
-      load()
-    } catch (err) {
-      console.error('Clear mock data error:', err)
-      setError(`ไม่สามารถล้างข้อมูลจำลองได้: ${err.message || 'เกิดข้อผิดพลาด'}`)
     } finally {
       setSaving(false)
       setUploading(false)
@@ -758,7 +724,7 @@ export default function ItemsMaster() {
           </button>
 
           {showAddForm && (
-          <form onSubmit={addItem} className="border-t border-slate-100 dark:border-slate-800 p-4 space-y-3">
+          <form noValidate onSubmit={addItem} className="border-t border-slate-100 dark:border-slate-800 p-4 space-y-3">
             {/* แถว 1: ชื่อวัสดุ / หมวดหมู่ / รหัสอัตโนมัติ */}
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
               <div className="md:col-span-6">
@@ -839,6 +805,7 @@ export default function ItemsMaster() {
                   placeholder="10"
                   className="input w-full text-sm font-mono font-semibold text-right tabular-nums text-slate-900 dark:text-slate-100"
                   value={newItem.qty_on_hand}
+                  onFocus={(e) => e.target.select()}
                   onChange={(e) => setNewItem({ ...newItem, qty_on_hand: e.target.value === '' ? '' : String(parseInt(e.target.value, 10) || 0) })}
                 />
               </div>
@@ -856,6 +823,7 @@ export default function ItemsMaster() {
                     'input w-full text-sm text-slate-900 dark:text-slate-100'
                   )}
                   value={newItem.unit}
+                  onFocus={(e) => e.target.select()}
                   onChange={(e) => {
                     setNewItem({ ...newItem, unit: e.target.value })
                     if (errors.unit) setErrors((prev) => ({ ...prev, unit: '' }))
@@ -899,6 +867,7 @@ export default function ItemsMaster() {
                   placeholder="5"
                   className="input w-full text-sm font-mono text-right tabular-nums text-slate-900 dark:text-slate-100"
                   value={newItem.reorder_point}
+                  onFocus={(e) => e.target.select()}
                   onChange={(e) => setNewItem({ ...newItem, reorder_point: e.target.value === '' ? '' : String(parseInt(e.target.value, 10) || 0) })}
                 />
               </div>
@@ -1185,19 +1154,6 @@ export default function ItemsMaster() {
               <span>การ์ดวัสดุ</span>
             </button>
           </div>
-
-          {items.length > 0 && (
-            <button
-              type="button"
-              onClick={handleClearAllMockItems}
-              disabled={saving}
-              className="h-10 rounded-lg border border-rose-300 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 px-3 py-1.5 text-sm font-semibold transition flex items-center gap-1.5 shadow-xs whitespace-nowrap cursor-pointer"
-              title="ลบรายการจำลองทั้งหมดในสโตร์ เพื่อเตรียมป้อนข้อมูลจริง"
-            >
-              <Trash2 className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
-              <span>ล้างข้อมูลจำลอง</span>
-            </button>
-          )}
         </div>
       </div>
 
@@ -1315,7 +1271,9 @@ export default function ItemsMaster() {
 
                       {/* 7. จุดเตือน */}
                       <td className="py-3.5 px-3 text-right font-mono text-sm text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                        {formatIntQty(it.reorder_point)}
+                        {Number(it.reorder_point) > 0
+                          ? formatIntQty(it.reorder_point)
+                          : <span className="text-amber-600 dark:text-amber-400 text-xs font-semibold" title="ยังไม่ตั้งจุดเตือน ระบบจะไม่แจ้งเตือนของใกล้หมด">ยังไม่ตั้ง</span>}
                       </td>
 
                       {/* 8. ราคาเฉลี่ย */}
@@ -1794,16 +1752,18 @@ export default function ItemsMaster() {
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 whitespace-nowrap">
-                    จำนวนคงเหลือ *
+                    จำนวนคงเหลือ
                   </label>
                   <input
                     type="number"
-                    min="0"
-                    step="1"
-                    className="input w-full font-mono font-semibold text-right tabular-nums text-slate-900 dark:text-slate-100"
+                    readOnly
+                    disabled
+                    className="input w-full font-mono font-semibold text-right tabular-nums text-slate-900 dark:text-slate-100 opacity-70 cursor-not-allowed"
                     value={editForm.qty_on_hand}
-                    onChange={(e) => setEditForm({ ...editForm, qty_on_hand: e.target.value === '' ? '' : String(parseInt(e.target.value, 10) || 0) })}
                   />
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    แก้ยอดผ่านรับเข้า / เบิก / คืน-ตัดชำรุด เพื่อให้มีประวัติ
+                  </p>
                 </div>
 
                 <div>

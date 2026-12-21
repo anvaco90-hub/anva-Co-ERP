@@ -78,14 +78,23 @@ export const PRINT_ITEMS_PER_CATEGORY = 2
  * จัดกลุ่มรายการสำหรับใบพิมพ์ BOQ: ปกติตัดแถวค่าแรงออก และแสดงไม่เกิน 2 รายการต่อหมวด (เปิดได้ด้วย withLabor / allItems)
  * รายการที่เกินไม่แสดงในใบ ยอดสรุปท้ายใบยังเป็นยอดเต็มของ BOQ
  */
+const boqPrintUnit = (it) => Number((isLaborOnlyItem(it) && Number(it.labor_unit_cost)) || it.material_unit_cost || 0)
+
 export function buildBoqPrintGroups(items = [], { withLabor = false, allItems = false } = {}) {
   const groups = new Map()
   items.filter((it) => withLabor || !isLaborOnlyItem(it)).forEach((it) => {
     const category = categoryName(it.category) || 'งานทั่วไป'
     if (!groups.has(category)) groups.set(category, [])
-    const unitPrice = Number((isLaborOnlyItem(it) && Number(it.labor_unit_cost)) || it.material_unit_cost || 0)
+    const unitPrice = boqPrintUnit(it)
     groups.get(category).push({ ...it, print_unit: unitPrice, print_total: Number(it.quantity || 0) * unitPrice })
   })
   const limit = allItems ? Infinity : PRINT_ITEMS_PER_CATEGORY
   return [...groups].map(([category, rows]) => ({ category, shown: rows.slice(0, limit) }))
+}
+
+/** ยอดรวมแถวค่าแรงล้วน ใช้แสดงเป็นบรรทัดเดียวในใบส่งลูกค้าที่ซ่อนรายละเอียดค่าแรง */
+export function boqLaborSummary(items = []) {
+  const rows = items.filter(isLaborOnlyItem)
+  const total = rows.reduce((sum, it) => sum + Number(it.quantity || 0) * boqPrintUnit(it), 0)
+  return { count: rows.length, total }
 }
