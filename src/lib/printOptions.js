@@ -20,7 +20,7 @@ export const SALES_PRINT = {
 }
 
 const BOQ_CUSTOMER = { unitPrice: false, lineTotal: false, labor: false, costs: false }
-const BOQ_INTERNAL = { unitPrice: true, lineTotal: true, labor: false, costs: true }
+const BOQ_INTERNAL = { unitPrice: true, lineTotal: true, labor: true, costs: true }
 export const BOQ_PRINT = {
   groups: [
     {
