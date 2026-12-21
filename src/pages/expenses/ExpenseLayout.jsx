@@ -9,7 +9,7 @@ export default function ExpenseLayout() {
   const location = useLocation()
 
   return (
-    <div className="space-y-4 pb-12 text-slate-900 dark:text-slate-100">
+    <div className="space-y-3 pb-10 text-slate-900 dark:text-slate-100">
       <ModuleTabsBar attached accent="sky" items={moduleTabs('/expenses', location)} />
 
       <Outlet context={{ dateFilter, setDateFilter }} />

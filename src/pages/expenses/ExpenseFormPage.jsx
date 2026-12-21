@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, DollarSign, Paperclip, Save, X } from 'lucide-react'
 import SearchableSelect from '../../components/SearchableSelect'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
-import CurrencyInput from '../../components/CurrencyInput'
 import WhtRateInput from '../../components/WhtRateInput'
 import { parseWhtRate, whtRateToInput } from '../../lib/whtRate'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
@@ -18,6 +17,7 @@ import { detectWhtFormType } from '../../lib/poPaymentAccounting'
 import { getRoleCodes } from '../../lib/accountRoles'
 import { buildExpenseFromPo, createExpense, fetchExpense, fetchPoExpense, updateExpense } from '../../lib/expensesApi'
 import { supabase } from '../../lib/supabase'
+import CurrencyInput from '../../components/CurrencyInput'
 import { baht } from '../../lib/projects'
 import { round2 } from '../../lib/tax'
 import { localToday } from '../../lib/dates'
@@ -559,10 +559,9 @@ export default function ExpenseFormPage() {
               <Row k={`VAT ${hasVat ? vatRate : 0}%`} v={totals.vat_amount} />
               {!locked && hasVat && (
                 <Field id="vatoverride" title="ปรับยอด VAT เอง (ต่างได้ไม่เกิน 1 บาท)" error={errors.vatOverride}>
-                  <input
-                    id="vatoverride" type="number" step="0.01" min="0" value={form.vatOverride}
-                    placeholder={String(autoTotals.vat_amount)} onChange={(e) => set({ vatOverride: e.target.value })}
-                    className={`${input} text-right tabular-nums`}
+                  <CurrencyInput
+                    id="vatoverride" value={form.vatOverride} showScaleHelper={false}
+                    placeholder={String(autoTotals.vat_amount)} onChange={(v) => set({ vatOverride: v })}
                   />
                 </Field>
               )}

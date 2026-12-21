@@ -4,12 +4,13 @@ import React from 'react'
  * ANVA & Co ERP Standard Universal Status Badge
  * 5 Standard States: draft | progress | success | warning | danger
  */
-const TONES = {
+// สีสถานะชุดเดียวทั้งระบบ: ป้ายที่กดเปลี่ยนสถานะได้ (StatusPillMenu, หน้า EXP) ใช้ชุดนี้ด้วย
+export const STATUS_TONES = {
   draft: { badgeCls: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700', dotCls: 'bg-slate-400 dark:bg-slate-500' },
-  progress: { badgeCls: 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800', dotCls: 'bg-sky-500' },
-  success: { badgeCls: 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800', dotCls: 'bg-emerald-500' },
-  warning: { badgeCls: 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800', dotCls: 'bg-amber-500' },
-  danger: { badgeCls: 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800', dotCls: 'bg-rose-500' },
+  progress: { badgeCls: 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800', dotCls: 'bg-sky-500 dark:bg-sky-400' },
+  success: { badgeCls: 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800', dotCls: 'bg-emerald-500 dark:bg-emerald-400' },
+  warning: { badgeCls: 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800', dotCls: 'bg-amber-500 dark:bg-amber-400' },
+  danger: { badgeCls: 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800', dotCls: 'bg-rose-500 dark:bg-rose-400' },
 }
 
 const STATUS_MAP = {
@@ -65,7 +66,7 @@ export default function StatusBadge({
 }) {
   const key = String(status || group || 'draft').toLowerCase()
   const [tone, defaultLabel] = STATUS_MAP[key] || ['draft', status || 'ไม่ระบุ']
-  const config = TONES[tone]
+  const config = STATUS_TONES[tone]
 
   const displayLabel = label || defaultLabel
 

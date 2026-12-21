@@ -5,7 +5,7 @@ import { FileLink } from '../../components/R2Image'
 import { baht } from '../../lib/projects'
 import { formatThaiDate } from '../../lib/accounting'
 
-const STATUS_GROUP = { รอดำเนินการ: 'warning', อนุมัติแล้ว: 'info', โอนจ่ายแล้ว: 'success', ยกเลิก: 'danger' }
+const STATUS_GROUP = { รอดำเนินการ: 'warning', อนุมัติแล้ว: 'progress', โอนจ่ายแล้ว: 'success', ยกเลิก: 'danger' }
 const MODE = (doc) =>
   doc.mode === 'direct_payment' ? 'จ่ายตรงไม่มี VAT' : doc.batch_scope === 'multi_vendor' ? 'รวมหลายเจ้า' : 'รวมบิลเจ้าเดียว'
 

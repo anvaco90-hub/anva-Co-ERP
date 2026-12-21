@@ -797,14 +797,15 @@ export default function ExpenseFormModal({
                 {vatEnabled && priceType !== 'no_vat' && (
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-slate-500">ปรับยอด VAT เอง:</span>
-                    <input
-                      type="number"
-                      step="0.01"
-                      placeholder={String(totals.vatAmount)}
-                      value={vatOverride}
-                      onChange={(e) => setVatOverride(e.target.value)}
-                      className="w-28 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-right text-sm tabular-nums"
-                    />
+                    <div className="w-28">
+                      <CurrencyInput
+                        placeholder={String(totals.vatAmount)}
+                        value={vatOverride}
+                        onChange={setVatOverride}
+                        showScaleHelper={false}
+                        ariaLabel="ปรับยอด VAT เอง"
+                      />
+                    </div>
                   </div>
                 )}
               </div>

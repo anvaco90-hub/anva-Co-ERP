@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Button from '../common/Button'
+import CurrencyInput from '../CurrencyInput'
 import { fetchPaymentAccounts } from '../../lib/accountRoles'
 import { payExpense, previewPaymentWht } from '../../lib/expensesApi'
 import { ACCEPT_ALL, MAX_SIZE, discardFile, uploadPaymentSlip } from '../../lib/files'
@@ -110,7 +111,7 @@ export default function PayExpenseModal({ expense, paidSoFar = 0, whtPaidSoFar =
             <input type="date" min={expense.expense_date || undefined} value={payDate} onChange={(e) => setPayDate(e.target.value)} className={inputCls} />
           </label>
           <label>ยอดที่ตัดหนี้ (คงเหลือ {baht(remaining)})
-            <input type="number" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className={inputCls} />
+            <CurrencyInput value={amount} onChange={setAmount} showScaleHelper={false} className="mt-1 h-[38px]" />
           </label>
           <label>วิธีจ่าย
             <select value={method} onChange={(e) => setMethod(e.target.value)} className={inputCls}>

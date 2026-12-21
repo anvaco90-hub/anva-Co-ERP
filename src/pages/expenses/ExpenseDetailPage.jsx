@@ -67,7 +67,7 @@ export function ReasonDialog({ title, onClose, onConfirm }) {
     }
   }
   return (
-    <Modal size="sm" label="title" className="space-y-3 p-5">
+    <Modal size="sm" label={title} onClose={busy ? undefined : onClose} className="space-y-3 p-5">
         <h3 className="text-base font-bold">{title}</h3>
         <label className="block text-sm font-medium text-slate-600 dark:text-slate-300">
           เหตุผลการยกเลิก

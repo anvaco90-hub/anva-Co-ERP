@@ -13,10 +13,10 @@ const COUNT_ACTIVE = 'border-white/40 bg-white/20 text-white dark:text-slate-950
  * แถบกรองสถานะบรรทัดเดียวพร้อมจำนวน ใช้แทนการ์ดสรุป + ดรอปดาวน์สถานะ
  * items: [{ key, label, count, tone }] (ไม่ใส่ count = ไม่แสดงตัวเลข) · summary: ข้อความสรุปด้านขวา
  */
-export default function StatusTabs({ items, value, onChange, summary = null }) {
+export default function StatusTabs({ items, value, onChange, summary = null, ariaLabel = 'กรองตามสถานะ' }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      <div role="group" aria-label="กรองตามสถานะ" className="flex flex-wrap items-center gap-1.5">
+      <div role="group" aria-label={ariaLabel} className="flex flex-wrap items-center gap-1.5">
         {items.map((t) => {
           const active = value === t.key
           return (

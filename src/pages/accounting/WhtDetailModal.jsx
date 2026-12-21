@@ -5,7 +5,7 @@ import { baht } from '../../lib/projects'
 import { formatThaiDate } from '../../lib/accounting'
 import { WHT_FORMS } from '../../lib/whtUtils'
 
-const STATUS_GROUP = { รอยื่นภาษี: 'warning', ดำเนินการแล้ว: 'info', ยื่นภาษีแล้ว: 'success', ยกเลิก: 'danger' }
+const STATUS_GROUP = { รอยื่นภาษี: 'warning', ดำเนินการแล้ว: 'progress', ยื่นภาษีแล้ว: 'success', ยกเลิก: 'danger' }
 
 /** Read-only view of one withholding tax line. */
 export default function WhtDetailModal({ row, actions, onClose }) {

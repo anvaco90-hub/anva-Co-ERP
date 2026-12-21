@@ -6,11 +6,12 @@ import { supabase, fetchAll } from '../../lib/supabase'
 import LoadError from '../../components/common/LoadError'
 import { loadErrorOf } from '../../lib/loadError'
 import { withPayState, fetchChartAccounts } from '../../lib/expensesApi'
-import { pickExpenseAccounts } from '../../lib/expenseFormUtils'
+import { pickExpenseAccounts, EXPENSE_STATUS_TONE } from '../../lib/expenseFormUtils'
 import { toast } from '../../lib/toast'
 import { isCancelledStatus } from '../../lib/projectFinancials'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
+import { formatThaiDate } from '../../lib/accounting'
 import {
   createDefaultAccountingDateFilter,
   matchesAccountingDateFilter,
@@ -32,18 +33,20 @@ import {
   Printer,
   Eye,
   X,
-  Building2,
   Zap,
   Wrench,
   Briefcase,
   Receipt,
-  CheckCircle2,
-  Clock,
+  Wallet,
   Tag,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
 import Modal from '../../components/common/Modal'
+import Button from '../../components/common/Button'
+import PageHeader from '../../components/common/PageHeader'
+import StatusBadge from '../../components/common/StatusBadge'
+import TableState from '../../components/common/TableState'
 
 function getCategoryBadgeCls(key) {
   switch (key) {
@@ -224,7 +227,7 @@ export default function InternalExpensesPage() {
         (r, i) => `
         <tr>
           <td style="text-align:center;">${i + 1}</td>
-          <td>${escHtml(r.expense_date)}</td>
+          <td>${escHtml(formatThaiDate(r.expense_date))}</td>
           <td style="font-weight:bold;">${escHtml(r.expense_no)}</td>
           <td>${escHtml(getCategoryLabel(r.categoryKey))}</td>
           <td>${escHtml(r.description || '-')}</td>
@@ -314,7 +317,7 @@ export default function InternalExpensesPage() {
     <div class="badge">${escHtml(row.expense_no)}</div>
   </div>
   <div class="grid">
-    <div><strong>วันที่จ่าย:</strong> ${escHtml(row.expense_date)}</div>
+    <div><strong>วันที่จ่าย:</strong> ${escHtml(formatThaiDate(row.expense_date))}</div>
     <div><strong>หมวดหมู่:</strong> ${escHtml(cat)}</div>
     <div><strong>ผู้รับเงิน / ร้านค้า:</strong> ${escHtml(row.vendorName || '-')}</div>
     <div><strong>ช่องทางชำระเงิน:</strong> ${escHtml(row.payment_method || '-')}</div>
@@ -353,91 +356,66 @@ export default function InternalExpensesPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* Header Card */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400 shrink-0">
-            <Building2 className="h-5 w-5" />
-          </div>
-          <div>
-            <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
-              ค่าใช้จ่ายสำนักงานและดำเนินงาน (OPEX)
-            </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-              บริหารจัดการค่าสาธารณูปโภค ค่าซ่อมบำรุง ค่าเดินทาง วัสดุสำนักงาน และค่าใช้จ่ายดำเนินงานส่วนกลาง
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handlePrintReport}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 px-3.5 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 shadow-2xs transition cursor-pointer"
-          >
-            <Printer className="h-4 w-4" />
-            <span>พิมพ์รายงาน (PDF)</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate('/accounting/expenses/new?kind=internal')}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 px-4 py-2 text-sm font-semibold text-slate-950 shadow-2xs transition cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            <span>บันทึกค่าใช้จ่ายสำนักงาน</span>
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        icon={Wallet}
+        title="ค่าใช้จ่ายสำนักงาน (OPEX)"
+        subtitle="ค่าสาธารณูปโภค ค่าซ่อมบำรุง ค่าเดินทาง วัสดุสำนักงาน และค่าธรรมเนียม"
+        actions={<>
+          <Button size="sm" variant="secondary" icon={<Printer className="h-4 w-4" />} onClick={handlePrintReport}>พิมพ์รายงาน (PDF)</Button>
+          <Button size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => navigate('/accounting/expenses/new?kind=internal')}>บันทึกค่าใช้จ่ายสำนักงาน</Button>
+        </>}
+      />
 
       <LoadError error={error} onRetry={loadData} loading={loading} />
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 shadow-sm">
           <div className="text-sm font-medium text-slate-500 flex items-center gap-1.5">
             <Receipt className="h-3.5 w-3.5 text-slate-400" />
             <span>รวมค่าใช้จ่ายดำเนินงาน</span>
           </div>
-          <div className="mt-1.5 text-xl font-bold text-slate-900 dark:text-white font-sans tabular-nums">
+          <div className="mt-0.5 text-lg font-bold text-slate-900 dark:text-white font-sans tabular-nums">
             ฿{baht(kpis.total)}
           </div>
           <div className="mt-0.5 text-xs text-slate-400">{dateScopedExpenses.length} รายการ</div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 shadow-sm">
           <div className="text-sm font-medium text-slate-500 flex items-center gap-1.5">
             <Zap className="h-3.5 w-3.5 text-amber-500" />
             <span>สาธารณูปโภค (น้ำ/ไฟ/เน็ต)</span>
           </div>
-          <div className="mt-1.5 text-xl font-bold text-slate-900 dark:text-white font-sans tabular-nums">
+          <div className="mt-0.5 text-lg font-bold text-slate-900 dark:text-white font-sans tabular-nums">
             ฿{baht(kpis.utilities)}
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 shadow-sm">
           <div className="text-sm font-medium text-slate-500 flex items-center gap-1.5">
             <Wrench className="h-3.5 w-3.5 text-orange-500" />
             <span>ซ่อมบำรุงและเดินทาง</span>
           </div>
-          <div className="mt-1.5 text-xl font-bold text-slate-900 dark:text-white font-sans tabular-nums">
+          <div className="mt-0.5 text-lg font-bold text-slate-900 dark:text-white font-sans tabular-nums">
             ฿{baht(kpis.repairAndTravel)}
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 shadow-sm">
           <div className="text-sm font-medium text-slate-500 flex items-center gap-1.5">
             <Briefcase className="h-3.5 w-3.5 text-indigo-500" />
             <span>สำนักงานและค่าธรรมเนียม</span>
           </div>
-          <div className="mt-1.5 text-xl font-bold text-slate-900 dark:text-white font-sans tabular-nums">
+          <div className="mt-0.5 text-lg font-bold text-slate-900 dark:text-white font-sans tabular-nums">
             ฿{baht(kpis.officeAndOther)}
           </div>
         </div>
       </div>
 
       {/* Filters & Category Management */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs space-y-3">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2 space-y-2">
         <AccountingDateFilter
           value={dateFilter}
           onChange={setDateFilter}
@@ -501,86 +479,64 @@ export default function InternalExpensesPage() {
             </button>
           </div>
 
-          <div className="relative min-w-[240px]">
-            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+          <div className="relative w-full sm:ml-auto sm:w-72">
+            <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               placeholder="ค้นหาเลขที่ EXP, รายละเอียด, ร้านค้า..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500"
+              className="erp-field !h-9 !pl-9"
             />
           </div>
         </div>
       </div>
 
       {/* Table */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs overflow-hidden">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="table-auto w-full text-left text-sm text-slate-600 dark:text-slate-300">
             <thead className="erp-thead">
               <tr>
-                <th className="py-2.5 px-3.5 whitespace-nowrap">เลขที่เอกสาร</th>
-                <th className="py-2.5 px-3 whitespace-nowrap">วันที่จ่าย</th>
-                <th className="py-2.5 px-3 whitespace-nowrap">หมวดหมู่</th>
-                <th className="py-2.5 px-3 min-w-[220px]">รายละเอียด</th>
-                <th className="py-2.5 px-3 whitespace-nowrap">ผู้รับเงิน / ร้านค้า</th>
-                <th className="py-2.5 px-3 text-right whitespace-nowrap">ยอดรวมสุทธิ</th>
-                <th className="py-2.5 px-3 text-center whitespace-nowrap">สถานะ</th>
-                <th className="py-2.5 px-3.5 text-center whitespace-nowrap">จัดการ</th>
+                <th className="py-2 px-3 whitespace-nowrap">เลขที่เอกสาร</th>
+                <th className="py-2 px-3 whitespace-nowrap">วันที่จ่าย</th>
+                <th className="py-2 px-3 whitespace-nowrap">หมวดหมู่</th>
+                <th className="py-2 px-3 min-w-[220px]">รายละเอียด</th>
+                <th className="py-2 px-3 whitespace-nowrap">ผู้รับเงิน / ร้านค้า</th>
+                <th className="py-2 px-3 text-right whitespace-nowrap">ยอดรวมสุทธิ</th>
+                <th className="py-2 px-3 text-center whitespace-nowrap">สถานะ</th>
+                <th className="py-2 px-3 text-center whitespace-nowrap">จัดการ</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {loading ? (
-                <tr>
-                  <td colSpan="8" className="erp-empty">
-                    กำลังโหลดข้อมูลค่าใช้จ่ายสำนักงาน...
-                  </td>
-                </tr>
-              ) : paginatedExpenses.length === 0 ? (
-                <tr>
-                  <td colSpan="8" className="erp-empty">
-                    ไม่พบรายการค่าใช้จ่ายตามเงื่อนไขที่เลือก
-                  </td>
-                </tr>
-              ) : (
-                paginatedExpenses.map((row) => {
-                  const isPaid = row.status === 'จ่ายเงินแล้ว'
+              <TableState cols={8} loading={loading} isEmpty={paginatedExpenses.length === 0} emptyText={error ? 'โหลดรายการไม่สำเร็จ' : 'ไม่พบรายการค่าใช้จ่ายตามเงื่อนไขที่เลือก'}>
+                {paginatedExpenses.map((row) => {
                   return (
                     <tr
                       key={row.id}
                       onClick={() => setSelectedDetail(row)}
                       className="hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer transition"
                     >
-                      <td className="py-2.5 px-3.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap tabular-nums">
+                      <td className="py-2 px-3 font-semibold text-slate-900 dark:text-white whitespace-nowrap tabular-nums">
                         {row.expense_no}
                       </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap tabular-nums">{row.expense_date}</td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
+                      <td className="py-2 px-3 whitespace-nowrap tabular-nums">{formatThaiDate(row.expense_date)}</td>
+                      <td className="py-2 px-3 whitespace-nowrap">
                         <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium border ${getCategoryBadgeCls(row.categoryKey)}`}>
                           {getCategoryLabel(row.categoryKey)}
                         </span>
                       </td>
-                      <td className="py-2.5 px-3 text-slate-800 dark:text-slate-200 font-medium">
+                      <td className="py-2 px-3 text-slate-800 dark:text-slate-200 font-medium">
                         {row.description || '-'}
                       </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">{row.vendorName}</td>
-                      <td className="py-2.5 px-3 text-right font-sans tabular-nums font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                      <td className="py-2 px-3 whitespace-nowrap">{row.vendorName}</td>
+                      <td className="py-2 px-3 text-right font-sans tabular-nums font-bold text-slate-900 dark:text-white whitespace-nowrap">
                         ฿{baht(row.total_amount || 0)}
                       </td>
-                      <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium border ${
-                            isPaid
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              : 'bg-amber-50 text-amber-700 border-amber-200'
-                          }`}
-                        >
-                          {isPaid ? <CheckCircle2 className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
-                          <span>{row.status || 'จ่ายเงินแล้ว'}</span>
-                        </span>
+                      <td className="py-2 px-3 text-center whitespace-nowrap">
+                        <StatusBadge status={isCancelledStatus(row.status) ? 'danger' : EXPENSE_STATUS_TONE[row.status || 'จ่ายเงินแล้ว'] || 'warning'} label={row.status || 'จ่ายเงินแล้ว'} />
                       </td>
-                      <td className="py-2.5 px-3.5 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                      <td className="py-2 px-3 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
@@ -604,15 +560,15 @@ export default function InternalExpensesPage() {
                       </td>
                     </tr>
                   )
-                })
-              )}
+                })}
+              </TableState>
             </tbody>
           </table>
         </div>
 
-        {!loading && filteredExpenses.length > 0 && (
-          <div className="border-t border-slate-100 dark:border-slate-800 px-3 py-2">
+        {filteredExpenses.length > 0 && (
             <Pagination
+              className="px-3 border-t border-slate-200 dark:border-slate-800"
               currentPage={currentPage}
               totalItems={filteredExpenses.length}
               pageSize={pageSize}
@@ -623,13 +579,12 @@ export default function InternalExpensesPage() {
               }}
               pageSizeOptions={[10, 15, 30, 50]}
             />
-          </div>
         )}
       </div>
 
       {/* Add Category Modal */}
       {showCategoryModal && (
-        <Modal onClose={() => setShowCategoryModal(false)} size="sm">
+        <Modal onClose={() => setShowCategoryModal(false)} size="sm" label="เพิ่มหมวดหมู่ค่าใช้จ่ายใหม่">
           <form
             onSubmit={handleAddCategory}
             className="p-5 space-y-4 text-sm"
@@ -698,14 +653,14 @@ export default function InternalExpensesPage() {
 
       {/* Detail Modal */}
       {selectedDetail && (
-        <Modal onClose={() => setSelectedDetail(null)} size="sm" className="overflow-hidden text-sm">
+        <Modal onClose={() => setSelectedDetail(null)} size="sm" label={`รายละเอียด ${selectedDetail.expense_no}`} className="overflow-hidden text-sm">
             <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
                   {selectedDetail.expense_no}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  {getCategoryLabel(selectedDetail.categoryKey)} · วันที่ {selectedDetail.expense_date}
+                  {getCategoryLabel(selectedDetail.categoryKey)} · วันที่ {formatThaiDate(selectedDetail.expense_date)}
                 </p>
               </div>
               <button
@@ -749,21 +704,8 @@ export default function InternalExpensesPage() {
               </div>
             </div>
             <div className="px-5 py-3 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => handlePrintVoucher(selectedDetail)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold px-3.5 py-2 text-sm transition cursor-pointer"
-              >
-                <Printer className="h-3.5 w-3.5" />
-                <span>พิมพ์ใบสำคัญจ่าย (PDF)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedDetail(null)}
-                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 cursor-pointer"
-              >
-                ปิด
-              </button>
+              <Button size="sm" variant="secondary" onClick={() => setSelectedDetail(null)}>ปิด</Button>
+              <Button size="sm" icon={<Printer className="h-4 w-4" />} onClick={() => handlePrintVoucher(selectedDetail)}>พิมพ์ใบสำคัญจ่าย (PDF)</Button>
             </div>
         </Modal>
       )}
