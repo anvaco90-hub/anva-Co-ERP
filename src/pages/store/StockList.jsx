@@ -183,13 +183,14 @@ export default function StockList() {
   const [showReport, setShowReport] = useState(false)
   const [error, setError] = useState('')
 
+  // string key: refetch only when the set of zero-cost names changes, not on every row edit
+  const zeroCostNamesKey = (items || []).filter((i) => !(Number(i.avg_unit_cost) > 0)).map((i) => i.item_name).sort().join('\u0000')
   useEffect(() => {
-    const names = (items || []).filter((i) => !(Number(i.avg_unit_cost) > 0)).map((i) => i.item_name)
-    if (!names.length) return
+    if (!zeroCostNamesKey) return
     let live = true
-    fetchLastPurchasePrices(names).then((m) => { if (live) setLastPrices(m) })
+    fetchLastPurchasePrices(zeroCostNamesKey.split('\u0000')).then((m) => { if (live) setLastPrices(m) })
     return () => { live = false }
-  }, [items])
+  }, [zeroCostNamesKey])
 
   useEffect(() => {
     setLoading(true)

@@ -57,7 +57,7 @@ test('isRealReceipt: receipt and missing lot_type count, adjustment and migratio
 
 test('filterReceiptView: store view keeps all, accounting view keeps only journal-posted lots', () => {
   assert.equal(ids(filterReceiptView(mix, { view: 'business', source: 'all' })), 'abcd')
-  assert.equal(ids(filterReceiptView(mix, { view: 'accounting', source: 'all' })), 'a')
+  assert.equal(ids(filterReceiptView(mix, { view: 'accounting', source: 'all' })), 'ac')
 })
 
 test('filterReceiptView: source filter', () => {

@@ -228,7 +228,9 @@ export default function ReceiptsList() {
       const { data: codeRows } = await supabase
         .from('inventory_items')
         .select('item_code')
-        .ilike('item_code', `${prefix}%`)
+        .ilike('item_code', `${prefix.replace(/[\\%_]/g, '\\$&')}%`)
+        .order('item_code', { ascending: false })
+        .limit(50)
       let genCode = nextItemCode(prefix, (codeRows || []).map((r) => r.item_code))
 
       // another user may take the same code between the read and the insert: retry with the next number

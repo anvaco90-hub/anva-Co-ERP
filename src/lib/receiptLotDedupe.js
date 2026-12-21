@@ -47,11 +47,11 @@ export function receiptTotalValue(rows) {
     .reduce((s, r) => s + Number(r.qty_received) * Number(r.unit_cost), 0)
 }
 
-// view 'accounting': only lots that posted a journal (made by a PO receipt, grn_item_id set).
+// view 'accounting': only lots that posted a journal: PO receipts (grn_item_id set) and adjustments (adjust_stock posts a JV).
 // source: 'all' | 'receipt' (real receipts) | 'adjustment' | 'migration'.
 export function filterReceiptView(rows, { view = 'business', source = 'all' } = {}) {
   return (rows || []).filter((r) => {
-    if (view === 'accounting' && !r.grn_item_id) return false
+    if (view === 'accounting' && !r.grn_item_id && r.lot_type !== 'adjustment') return false
     if (source === 'all') return true
     if (source === 'receipt') return isRealReceipt(r)
     return r.lot_type === source

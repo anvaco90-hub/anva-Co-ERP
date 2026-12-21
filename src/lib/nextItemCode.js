@@ -1,6 +1,7 @@
 // Next item code = highest existing number for the prefix + 1 (a count would clash after a delete).
 export function nextItemCode(prefix, existingCodes) {
-  const rx = new RegExp(`^${prefix}[-_]?(\\d+)$`, 'i')
+  const esc = String(prefix).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const rx = new RegExp(`^${esc}[-_]?(\\d+)$`, 'i')
   let max = 0
   for (const c of existingCodes || []) {
     const m = String(c || '').match(rx)

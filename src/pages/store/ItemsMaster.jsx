@@ -17,6 +17,7 @@ import SearchableSelect from '../../components/SearchableSelect'
 import { discardFile } from '../../lib/files'
 import { openingLotPayload } from '../../lib/openingLot'
 import { localToday } from '../../lib/dates'
+import { nextItemCode } from '../../lib/nextItemCode'
 import {
   Package,
   Layers,
@@ -184,18 +185,7 @@ export default function ItemsMaster() {
   const selectedCategoryObj = cats.find((c) => c.id === newItem.category_id)
   const nextEstimatedCode = useMemo(() => {
     if (!selectedCategoryObj) return 'โปรดเลือกหมวดหมู่ก่อน'
-    const prefix = selectedCategoryObj.code_prefix || 'MAT'
-    const rx = new RegExp(`^${prefix}[-_]?(\\d+)$`, 'i')
-    let maxNum = 0
-    items.forEach((it) => {
-      const code = it.item_code || ''
-      const m = code.match(rx)
-      if (m && m[1]) {
-        const n = parseInt(m[1], 10)
-        if (!isNaN(n) && n > maxNum) maxNum = n
-      }
-    })
-    return `${prefix}-${String(maxNum + 1).padStart(3, '0')}`
+    return nextItemCode(selectedCategoryObj.code_prefix || 'MAT', items.map((it) => it.item_code))
   }, [selectedCategoryObj, items])
 
   // อัปโหลดรูปภาพวัสดุใหม่
@@ -265,18 +255,7 @@ export default function ItemsMaster() {
           .limit(30)
 
         if (dbItems && dbItems.length > 0) {
-          const rx = new RegExp(`^${prefix}[-_]?(\\d+)$`, 'i')
-          let dbMax = 0
-          dbItems.forEach((it) => {
-            const m = (it.item_code || '').match(rx)
-            if (m && m[1]) {
-              const n = parseInt(m[1], 10)
-              if (!isNaN(n) && n > dbMax) dbMax = n
-            }
-          })
-          if (dbMax >= 1) {
-            itemCodeToUse = `${prefix}-${String(dbMax + 1).padStart(3, '0')}`
-          }
+          itemCodeToUse = nextItemCode(prefix, dbItems.map((it) => it.item_code))
         }
       } catch (checkErr) {
         console.warn('Check code max notice:', checkErr)
@@ -317,12 +296,8 @@ export default function ItemsMaster() {
           res.error.code === '23505' &&
           (res.error.message?.includes('item_code') || res.error.details?.includes('item_code'))
         ) {
-          const m = finalCode.match(/(\d+)$/)
-          if (m) {
-            const nextVal = parseInt(m[1], 10) + 1
-            finalCode = finalCode.replace(/\d+$/, String(nextVal).padStart(m[1].length, '0'))
-            continue
-          }
+          finalCode = nextItemCode(prefix, [finalCode])
+          continue
         }
         break
       }
@@ -330,11 +305,15 @@ export default function ItemsMaster() {
       if (!insertSuccess && insertErr) throw insertErr
 
       // starting qty needs a lot, otherwise the stock exists only as a number on the item
+      if (!newItemId) throw new Error('สร้างวัสดุแล้วแต่ไม่ได้รับรหัสกลับมา กรุณาตรวจสอบรายการวัสดุ')
       const lot = openingLotPayload(newItemId, initialQty, cost, localToday())
       if (lot) {
         const { error: lotErr } = await supabase.from('stock_lots').insert(lot)
         if (lotErr) {
-          await supabase.from('inventory_items').delete().eq('id', newItemId)
+          const { error: delErr } = await supabase.from('inventory_items').delete().eq('id', newItemId)
+          if (delErr) {
+            throw new Error(`บันทึกล็อตยอดตั้งต้นไม่สำเร็จ (${lotErr.message}) และลบวัสดุที่สร้างไม่ได้ (${delErr.message}): ${finalCode} ต้องลบเองหรือแก้ยอดให้ตรง`)
+          }
           throw lotErr
         }
       }
