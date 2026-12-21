@@ -9,6 +9,9 @@ export function workDays(startIso, endIso) {
   return d > 0 ? d : 0
 }
 
+/** The day after an ISO date; '' when missing. */
+export const nextDay = (iso) => (iso ? new Date(Date.parse(iso) + 86400000).toISOString().slice(0, 10) : '')
+
 /** Days used for pay: a typed override (days off excluded) wins over the date range. */
 export const lineDays = (l) => (l.days !== '' && l.days != null ? Number(l.days) || 0 : workDays(l.start_date, l.end_date))
 export const lineAmount = (l) => r2(lineDays(l) * (Number(l.daily_rate) || 0))

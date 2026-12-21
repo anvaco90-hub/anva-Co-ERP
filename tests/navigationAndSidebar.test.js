@@ -1,10 +1,11 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { NAV_ITEMS } from '../src/lib/roles.js'
+import { NAV_ITEMS, STORE_TABS } from '../src/lib/roles.js'
 import {
   getInitialExpandedSections,
   getLocationBreadcrumb,
+  getNavSection,
   isNavChildActive,
   isNavSectionActive,
   legacySalesDocRedirect,
@@ -119,8 +120,8 @@ describe('Sales documents under งานขายและเสนอราค
     assert.deepEqual(active('/accounting/fleet-card'), ['/site-work'])
     assert.equal(getLocationBreadcrumb('/accounting/fleet-card', '').module, 'งานหน้างาน')
     assert.equal(getLocationBreadcrumb('/accounting/job-cost-sheet', '').module, 'รายงานการเงิน')
-    assert.equal(getLocationBreadcrumb('/accounting/ap-by-po', '').feature, 'เจ้าหนี้ตาม PO / ผู้รับเหมา')
-    assert.equal(getLocationBreadcrumb('/accounting/ap-aging', '').feature, 'รายงานเจ้าหนี้ (AP Aging)')
+    assert.equal(getLocationBreadcrumb('/accounting/ap-by-po', '').feature, 'เจ้าหนี้ตาม PO')
+    assert.equal(getLocationBreadcrumb('/accounting/ap-aging', '').feature, 'รายงานเจ้าหนี้ (AP)')
   })
 
   it('maps old accounting URLs to the new sales URLs', () => {
@@ -142,29 +143,24 @@ describe('Sales documents under งานขายและเสนอราค
   })
 
   it('breadcrumbs accurately reflect Accounting, Expenses, and HR sub-features', () => {
-    assert.deepEqual(getLocationBreadcrumb('/accounting/assets', ''), {
-      module: 'บัญชีและภาษี',
-      feature: 'สินทรัพย์ถาวรและค่าเสื่อมราคา',
-      modulePath: '/accounting',
-    })
     assert.deepEqual(getLocationBreadcrumb('/accounting/job-cost-report', ''), {
       module: 'รายงานการเงิน',
-      feature: 'ต้นทุนงาน (รายเดือน)',
+      feature: 'ต้นทุนงานรายเดือน',
       modulePath: '/accounting/ar-aging',
     })
-    assert.deepEqual(getLocationBreadcrumb('/accounting/withholding-tax', ''), {
-      module: 'บัญชีและภาษี',
+    assert.deepEqual(getLocationBreadcrumb('/expenses/withholding-tax', ''), {
+      module: 'ค่าใช้จ่าย',
       feature: 'หัก ณ ที่จ่าย (WT)',
-      modulePath: '/accounting',
+      modulePath: '/expenses',
     })
     assert.deepEqual(getLocationBreadcrumb('/expenses', ''), {
       module: 'ค่าใช้จ่าย',
-      feature: 'แดชบอร์ดสรุปผลค่าใช้จ่าย',
+      feature: 'แดชบอร์ดค่าใช้จ่าย',
       modulePath: '/expenses',
     })
     assert.deepEqual(getLocationBreadcrumb('/expenses/assets', ''), {
       module: 'ค่าใช้จ่าย',
-      feature: 'จัดการสินทรัพย์และค่าเสื่อมราคา (Assets)',
+      feature: 'จัดการสินทรัพย์ (Assets)',
       modulePath: '/expenses',
     })
     assert.deepEqual(getLocationBreadcrumb('/hr', '?tab=payroll'), {
@@ -193,5 +189,33 @@ describe('Every department can view every module except HR', () => {
   it('PO page shows the expense link to store only when a document exists', () => {
     const src = fs.readFileSync(new URL('../src/pages/purchasing/PODetail.jsx', import.meta.url), 'utf8')
     assert.match(src, /\(poExpense \|\| can\(profile\??\.role, 'expenses'\)\) && \(/)
+  })
+})
+
+describe('Sidebar, tabs and breadcrumb agree on every menu page', () => {
+  const split = (path) => { const [p, q] = path.split('?'); return [p, q ? `?${q}` : ''] }
+  it('each menu page opens under its own module with its own name, and only one entry is active', () => {
+    for (const section of NAV_ITEMS.filter((i) => i.children)) {
+      for (const child of section.children) {
+        const [p, q] = split(child.path)
+        assert.equal(getNavSection(p, q)?.path, section.path, child.path)
+        assert.deepEqual(section.children.filter((c) => isNavChildActive(c.path, p, q)).map((c) => c.path), [child.path])
+        const crumb = getLocationBreadcrumb(p, q)
+        assert.equal(crumb.feature, child.label)
+        assert.equal(crumb.module, section.label)
+      }
+    }
+    for (const t of STORE_TABS) assert.equal(getLocationBreadcrumb(t.path, '').feature, t.label)
+  })
+  it('detail pages keep the module of their menu page', () => {
+    for (const [url, section] of [['/accounting/expenses/e1', '/expenses'], ['/accounting/expenses/new', '/expenses'], ['/purchasing/po/p1', '/purchasing'], ['/boq/b1', '/quotations'], ['/sales/billing/b1', '/quotations']]) {
+      const item = NAV_ITEMS.find((i) => i.path === section)
+      assert.equal(getNavSection(url, '')?.path, section, url)
+      assert.equal(getLocationBreadcrumb(url, '').module, item.label, url)
+    }
+  })
+  it('every menu page has an icon', () => {
+    const src = fs.readFileSync(new URL('../src/components/common/moduleTabs.js', import.meta.url), 'utf8')
+    for (const c of NAV_ITEMS.flatMap((i) => i.children || [])) assert.ok(src.includes(`'${c.path}':`), c.path)
   })
 })

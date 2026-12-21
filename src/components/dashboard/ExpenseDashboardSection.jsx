@@ -252,7 +252,7 @@ export default function ExpenseDashboardSection({
                     </div>
                   </Link>
                   <Link
-                    to="/accounting/payment-prep"
+                    to="/expenses/payment-prep"
                     onClick={() => setQuickMenuOpen(false)}
                     className="px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-[var(--surface-2)] dark:hover:bg-slate-800 hover:text-[var(--primary-hover)] flex items-center gap-2.5"
                   >
@@ -275,7 +275,7 @@ export default function ExpenseDashboardSection({
                   </Link>
                   <div className="border-t border-slate-100 dark:border-slate-800 my-1" />
                   <Link
-                    to="/accounting/withholding-tax"
+                    to="/expenses/withholding-tax"
                     onClick={() => setQuickMenuOpen(false)}
                     className="px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-[var(--surface-2)] dark:hover:bg-slate-800 hover:text-[var(--primary-hover)] flex items-center gap-2.5"
                   >
@@ -372,7 +372,7 @@ export default function ExpenseDashboardSection({
           note={`รออนุมัติ ${data.pendingApprovalCount} รายการ`} action="ดูรายการ"
         />
         <Kpi
-          to="/accounting/withholding-tax"
+          to="/expenses/withholding-tax"
           icon={Landmark} title="ภาษีหัก ณ ที่จ่าย" sub="รอนำส่งสรรพากร" value={data.whtTotalPayable}
           tip="ยอดรวมภาษีที่หักไว้จากคู่ค้า (ภ.ง.ด.3 และ ภ.ง.ด.53) เพื่อเตรียมยื่นแบบออนไลน์ภายในวันที่ 7 ของเดือนถัดไป"
           note={`หักไว้ ${data.whtCount} รายการ`} action="เตรียมยื่นแบบ"
@@ -774,7 +774,7 @@ export default function ExpenseDashboardSection({
               </p>
             </div>
             <Link
-              to="/accounting/assets"
+              to="/expenses/assets"
               className="w-full bg-[var(--primary-soft)] text-[var(--primary-hover)] hover:bg-[var(--surface-2)] font-semibold text-sm py-2.5 px-3.5 rounded-lg transition flex items-center justify-center gap-2 whitespace-nowrap"
             >
               <Calculator className="h-4 w-4 shrink-0" />

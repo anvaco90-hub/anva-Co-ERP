@@ -1,39 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import ModuleTabsBar from '../../components/common/ModuleTabsBar'
-import {
-  FileText,
-  ShoppingCart,
-  Package,
-  Building2,
-  Workflow,
-  ClipboardList,
-  Sun,
-  Boxes,
-} from 'lucide-react'
+import { moduleTabs } from '../../components/common/moduleTabs'
 import { supabase } from '../../lib/supabase'
 
-const purchasingNavGroups = [
-  {
-    groupLabel: 'สายงานจัดซื้อ',
-    items: [
-      { to: '/purchasing?tab=pipeline', tabKey: 'pipeline', label: 'ศูนย์งานจัดซื้อ', icon: Workflow },
-      { to: '/purchasing?tab=pr', tabKey: 'pr', label: 'ใบขอซื้อ (PR)', icon: ClipboardList, badgeKey: 'pr' },
-      { to: '/purchasing?tab=po', tabKey: 'po', label: 'ใบสั่งซื้อ (PO)', icon: ShoppingCart, badgeKey: 'po' },
-    ],
-  },
-  {
-    groupLabel: 'ตรวจรับ & คู่ค้า',
-    items: [
-      { to: '/purchasing?tab=receipts', tabKey: 'receipts', label: 'ตรวจรับของ (GR)', icon: Package, badgeKey: 'gr', badgeHighlight: true },
-      { to: '/contacts?role=vendor', pathKey: '/contacts', label: 'ผู้ขาย', icon: Building2 },
-    ],
-  },
-]
+const BADGE_KEYS = { '/purchasing?tab=pr': 'pr', '/purchasing?tab=po': 'po', '/purchasing?tab=receipts': 'gr' }
 
 export default function PurchasingLayout() {
   const location = useLocation()
-  const currentTab = new URLSearchParams(location.search).get('tab') || 'pipeline'
   const [counts, setCounts] = useState({ pr: 0, po: 0, gr: 0 })
 
   useEffect(() => {
@@ -50,25 +24,15 @@ export default function PurchasingLayout() {
     })
   }, [location.pathname, location.search])
 
-  const isItemActive = (item) => {
-    if (item.tabKey) {
-      return location.pathname === '/purchasing' && currentTab === item.tabKey
-    }
-    if (item.pathKey) {
-      return location.pathname.startsWith(item.pathKey)
-    }
-    return false
-  }
-
-  const flatItems = purchasingNavGroups.flatMap((g) => g.items).map((t) => ({
+  const items = moduleTabs('/purchasing', location).map((t) => ({
     ...t,
-    badge: t.badgeKey ? counts[t.badgeKey] : undefined,
-    isActive: isItemActive(t),
+    badge: counts[BADGE_KEYS[t.to]],
+    badgeHighlight: BADGE_KEYS[t.to] === 'gr',
   }))
 
   return (
     <div className="space-y-4 pb-12 text-slate-900 dark:text-slate-100">
-      <ModuleTabsBar attached accent="emerald" items={flatItems} />
+      <ModuleTabsBar attached accent="emerald" items={items} />
 
       {/* Main Page Content */}
       <div>

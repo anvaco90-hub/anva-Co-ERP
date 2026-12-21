@@ -23,6 +23,7 @@ export default function AccountingDateFilter({
   onChange,
   dateLabel = 'ช่วงเวลา',
   className = '',
+  bare = false, // วางในแถบเครื่องมือเดียวกับช่องค้นหา: ไม่มีกรอบของตัวเอง
 }) {
   const filter = value || createDefaultAccountingDateFilter()
   const years = getAvailableAccountingYears()
@@ -38,7 +39,7 @@ export default function AccountingDateFilter({
 
   return (
     <div
-      className={`rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/50 px-3 py-2 flex flex-wrap items-center justify-between gap-2.5 ${className}`}
+      className={`${bare ? '' : 'rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/50 px-3 py-2 '}flex flex-wrap items-center justify-between gap-2.5 ${className}`}
     >
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200 shrink-0">

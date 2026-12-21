@@ -6,6 +6,7 @@ import { ACCEPT_ALL, MAX_SIZE, discardFile, uploadPaymentSlip } from '../../lib/
 import { baht } from '../../lib/projects'
 import { localToday } from '../../lib/dates'
 import Modal from '../common/Modal'
+import InlineNote from '../common/InlineNote'
 
 const r2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100
 const inputCls = 'mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-800'
@@ -135,9 +136,7 @@ export default function PayExpenseModal({ expense, paidSoFar = 0, whtPaidSoFar =
           <label>เลขอ้างอิง
             <input value={reference} onChange={(e) => setReference(e.target.value)} className={inputCls} />
           </label>
-          <label>หมายเหตุ
-            <input value={notes} onChange={(e) => setNotes(e.target.value)} className={inputCls} />
-          </label>
+          <InlineNote value={notes} onChange={setNotes} />
         </div>
 
         <div className="space-y-1 rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-800">

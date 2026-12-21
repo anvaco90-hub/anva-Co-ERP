@@ -21,6 +21,7 @@ import CollapsibleDetailField from '../../components/common/CollapsibleDetailFie
 import { PAY_ACCOUNTS, retentionEntries, retentionPrefix } from '../../lib/moduleJournal'
 import { postedKeys, postModuleJvs, unpostModuleJvs } from '../../lib/moduleJournalApi'
 import { formatThaiDate } from '../../lib/accounting'
+import InlineNote from '../../components/common/InlineNote'
 
 const inputCls = 'erp-field'
 const TRADES = [['โยธา', 'โยธา'], ['โซล่าเซลล์', 'โซล่าเซลล์'], ['general', 'ทั่วไป']]
@@ -267,7 +268,6 @@ function RetentionModal({ draft, projects, canWrite, onClose, onSaved }) {
   const [f, setF] = useState(draft)
   const [errors, setErrors] = useState([])
   const [saving, setSaving] = useState(false)
-  const [openNote, setOpenNote] = useState(() => new Set())
   const set = (patch) => setF((x) => ({ ...x, ...patch }))
   const setPay = (i, patch) => set({ payments: f.payments.map((p, j) => (j === i ? { ...p, ...patch } : p)) })
   const c = calcRetention(f)
@@ -411,10 +411,8 @@ function RetentionModal({ draft, projects, canWrite, onClose, onSaved }) {
               </select>
               <input type="date" className={inputCls} value={p.pay_date} onChange={(e) => setPay(i, { pay_date: e.target.value })} />
               <CurrencyInput className="!h-10 !py-2 !text-sm" value={p.amount} showScaleHelper={false} onChange={(v) => setPay(i, { amount: v })} />
-              {p.note || openNote.has(i)
-                ? <input className={inputCls} placeholder="หมายเหตุ" autoFocus={!p.note} value={p.note} onChange={(e) => setPay(i, { note: e.target.value })} />
-                : <button type="button" className="justify-self-start text-sm font-medium text-slate-500 hover:text-[var(--primary)]" onClick={() => setOpenNote((s) => new Set(s).add(i))}>+ หมายเหตุ</button>}
-              <button type="button" className="text-rose-600" title="ลบ" onClick={() => { setOpenNote(new Set()); set({ payments: f.payments.filter((_, j) => j !== i) }) }}><Trash2 className="h-4 w-4" /></button>
+              <InlineNote inputClassName={inputCls} ariaLabel={`หมายเหตุแถวที่ ${i + 1}`} value={p.note} onChange={(v) => setPay(i, { note: v })} />
+              <button type="button" className="text-rose-600" title="ลบ" onClick={() => { set({ payments: f.payments.filter((_, j) => j !== i) }) }}><Trash2 className="h-4 w-4" /></button>
             </div>
           ))}
         </div>

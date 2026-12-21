@@ -1,8 +1,8 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, Fragment } from 'react'
 import { supabase } from '../../lib/supabase'
 import {
-  BookOpen, Plus, Search, Edit2, Lock, CheckCircle2, AlertCircle,
-  ChevronDown, ChevronRight, RefreshCw, Folder, FolderOpen, Tag, X
+  BookOpen, Plus, Search, Edit2, Lock, ChevronDown, ChevronRight, RefreshCw,
+  X,
 } from 'lucide-react'
 import SearchableSelect from '../../components/SearchableSelect'
 import { useAuth } from '../../context/AuthContext'
@@ -11,7 +11,9 @@ import Modal from '../../components/common/Modal'
 import PageHeader from '../../components/common/PageHeader'
 import Button from '../../components/common/Button'
 import StatusBadge from '../../components/common/StatusBadge'
+import StatusTabs from '../../components/common/StatusTabs'
 import { localToday } from '../../lib/dates'
+import { toast } from '../../lib/toast'
 
 export const ACCOUNT_CATEGORIES = [
   { id: 'Asset', name: '1. สินทรัพย์', codePrefix: '1', badgeCls: 'bg-sky-100 text-sky-800 border-sky-300' },
@@ -30,7 +32,7 @@ export default function ChartOfAccountsPage() {
   const [modalAccount, setModalAccount] = useState(null) // null = closed, {} = new, { id: ... } = edit
   const [selectedAccount, setSelectedAccount] = useState(null)
   const [showOpeningModal, setShowOpeningModal] = useState(false)
-  const [toastMsg, setToastMsg] = useState({ text: '', type: '' })
+  const [categoryFilter, setCategoryFilter] = useState('ALL') // 'ALL' or an ACCOUNT_CATEGORIES id
 
   const loadData = async () => {
     setLoading(true)
@@ -44,7 +46,7 @@ export default function ChartOfAccountsPage() {
       setAccounts(data || [])
     } catch (err) {
       console.error('Error loading Chart of Accounts:', err)
-      setToastMsg({ text: 'ไม่สามารถโหลดผังบัญชีได้', type: 'error' })
+      toast('ไม่สามารถโหลดผังบัญชีได้', 'error')
     } finally {
       setLoading(false)
     }
@@ -91,8 +93,11 @@ export default function ChartOfAccountsPage() {
     return groups
   }, [filteredAccounts])
 
+  const shownCategories = ACCOUNT_CATEGORIES.filter((c) =>
+    (categoryFilter === 'ALL' || c.id === categoryFilter) && groupedAccounts[c.id].length > 0)
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* Header */}
       <PageHeader
         icon={BookOpen}
@@ -117,53 +122,26 @@ export default function ChartOfAccountsPage() {
         }
       />
 
-      {toastMsg.text && (
-        <div
-          className={`p-3 rounded-lg text-sm font-semibold flex items-center justify-between animate-in fade-in ${toastMsg.type === 'success'
-              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-              : 'bg-rose-50 text-rose-800 border border-rose-200'
-            }`}
-        >
-          <span>{toastMsg.text}</span>
-          <button onClick={() => setToastMsg({ text: '', type: '' })} className="text-sm"></button>
-        </div>
-      )}
-
-      {/* Category Overview Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-        {ACCOUNT_CATEGORIES.map((cat) => {
-          const count = (groupedAccounts[cat.id] || []).length
-          return (
-            <div
-              key={cat.id}
-              onClick={() => toggleCategory(cat.id)}
-              className="cursor-pointer rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition hover:border-sky-300 dark:border-slate-800 dark:bg-slate-900"
-            >
-              <div className="text-xs text-slate-500 font-medium truncate dark:text-slate-400">{cat.name}</div>
-              <div className="flex items-center justify-between mt-1">
-                <span className="text-base font-bold text-slate-900 font-mono dark:text-slate-100">{count} บัญชี</span>
-                <span className={`text-xs font-bold px-1.5 py-0.5 rounded border ${cat.badgeCls}`}>
-                  หมวด {cat.codePrefix}
-                </span>
-              </div>
-            </div>
-          )
-        })}
-      </div>
-
-      {/* Search Toolbar */}
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      {/* ค้นหา + เลือกหมวด ในแถบเดียว */}
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="relative min-w-[220px] flex-1 max-w-md">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
-          <input
-            type="text"
-            placeholder="ค้นหารหัสหรือชื่อบัญชี..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="erp-field pl-9"
-          />
-        </div>
-
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
+            <input
+              type="text"
+              placeholder="ค้นหารหัสหรือชื่อบัญชี..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="erp-field pl-9"
+            />
+          </div>
+        <StatusTabs
+          value={categoryFilter}
+          onChange={setCategoryFilter}
+          items={[
+            { key: 'ALL', label: 'ทั้งหมด', count: ACCOUNT_CATEGORIES.reduce((n, c) => n + groupedAccounts[c.id].length, 0) },
+            ...ACCOUNT_CATEGORIES.map((c) => ({ key: c.id, label: c.name, count: groupedAccounts[c.id].length })),
+          ]}
+        />
         <Button
           variant="ghost"
           className="ml-auto"
@@ -176,117 +154,93 @@ export default function ChartOfAccountsPage() {
         </Button>
       </div>
 
-      {/* Grouped Accordions by Category */}
-      <div className="space-y-4">
-        {loading ? (
-          <div className="erp-empty rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            กำลังโหลดผังบัญชี...
-          </div>
-        ) : (
-          ACCOUNT_CATEGORIES.map((cat) => {
-            const list = groupedAccounts[cat.id] || []
-            const isCollapsed = collapsedCategories[cat.id]
-
-            return (
-              <div
-                key={cat.id}
-                className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition dark:border-slate-800 dark:bg-slate-900"
-              >
-                {/* Category Accordion Header */}
-                <div
-                  onClick={() => toggleCategory(cat.id)}
-                  className="p-3.5 bg-slate-50/80 hover:bg-slate-100/60 border-b border-slate-200 flex items-center justify-between cursor-pointer select-none transition dark:bg-slate-800/60 dark:border-slate-700"
-                >
-                  <div className="flex items-center gap-2">
-                    {isCollapsed ? (
-                      <ChevronRight className="h-4 w-4 text-slate-500 dark:text-slate-400" />
-                    ) : (
-                      <ChevronDown className="h-4 w-4 text-slate-500 dark:text-slate-400" />
-                    )}
-                    <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{cat.name}</span>
-                    <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${cat.badgeCls}`}>
-                      {list.length} บัญชี
-                    </span>
-                  </div>
-
-                  <span className="text-xs text-slate-500 dark:text-slate-400">
-                    {isCollapsed ? 'คลิกเพื่อขยาย' : 'คลิกเพื่อย่อ'}
-                  </span>
-                </div>
-
-                {/* Account Rows Table */}
-                {!isCollapsed && (
-                  <div className="overflow-x-auto">
-                    <table className="table-auto w-full text-left text-sm text-slate-600 dark:text-slate-400">
-                      <thead className="erp-thead">
-                        <tr>
-                          <th className="w-28 px-4 py-2.5 whitespace-nowrap">รหัสบัญชี</th>
-                          <th className="px-4 py-2.5 min-w-[180px]">ชื่อบัญชี</th>
-                          <th className="px-4 py-2.5 min-w-[180px]">ชื่อภาษาอังกฤษ</th>
-                          <th className="px-4 py-2.5 text-center whitespace-nowrap">ประเภท</th>
-                          <th className="px-4 py-2.5 text-center whitespace-nowrap">สถานะ</th>
-                          <th className="px-4 py-2.5 text-center whitespace-nowrap">จัดการ</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {list.length === 0 ? (
-                          <tr>
-                            <td colSpan="6" className="erp-empty">
-                              ไม่พบรายการบัญชีในหมวดนี้
-                            </td>
-                          </tr>
-                        ) : (
-                          list.map((acc) => (
-                              <tr
-                                key={acc.id}
-                                onClick={() => setSelectedAccount(acc)}
-                                className="cursor-pointer transition hover:bg-slate-50 dark:hover:bg-slate-800/50"
-                                title="คลิกเพื่อดูรายละเอียดบัญชี"
-                              >
-                                <td className="px-4 py-2.5 font-mono font-bold text-sky-800 whitespace-nowrap">
-                                  {acc.account_code}
-                                </td>
-                                <td className="px-4 py-2.5 font-semibold text-slate-900 min-w-[180px] dark:text-slate-100">
-                                  {acc.account_name_th}
-                                </td>
-                                <td className="px-4 py-2.5 font-mono text-slate-500 text-xs min-w-[180px] dark:text-slate-400">
-                                  {acc.account_name_en || '-'}
-                                </td>
-                                <td className="px-4 py-2.5 text-center whitespace-nowrap">
-                                  {acc.is_system_default ? (
-                                    <span className="inline-flex items-center gap-1 text-xs font-bold bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-md dark:text-slate-300 dark:bg-slate-800">
-                                      <Lock className="h-3 w-3 text-slate-500 dark:text-slate-400" /> ค่าเริ่มต้นระบบ
-                                    </span>
-                                  ) : (
-                                    <span className="text-xs text-sky-700 font-medium">บัญชีทั่วไป</span>
-                                  )}
-                                </td>
-                                <td className="px-4 py-2.5 text-center whitespace-nowrap">
-                                  <StatusBadge group={acc.is_active ? 'success' : 'danger'} label={acc.is_active ? 'ใช้งาน' : 'ปิดใช้งาน'} />
-                                </td>
-                                <td className="px-4 py-2.5 text-center whitespace-nowrap">
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation()
-                                      if (requireWrite(profile?.role, 'accounting')) setModalAccount(acc)
-                                    }}
-                                    className="inline-flex items-center gap-1 text-sky-700 hover:text-sky-900 font-semibold text-xs px-2 py-1 rounded-lg hover:bg-sky-50 transition cursor-pointer"
-                                  >
-                                    <Edit2 className="h-3.5 w-3.5" />
-                                    <span>แก้ไข</span>
-                                  </button>
-                                </td>
-                              </tr>
-                              ))
-                        )}
-                            </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-            )
-          })
-        )}
+      {/* ตารางเดียว: หัวตารางครั้งเดียว แถวหมวดกดเพื่อย่อ/ขยาย */}
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="overflow-x-auto">
+          <table className="table-auto w-full min-w-[820px] text-left text-sm text-slate-600 dark:text-slate-400">
+            <thead className="erp-thead">
+              <tr>
+                <th className="w-28 px-3 py-2 whitespace-nowrap">รหัสบัญชี</th>
+                <th className="px-3 py-2">ชื่อบัญชี</th>
+                <th className="px-3 py-2">ชื่อภาษาอังกฤษ</th>
+                <th className="w-36 px-3 py-2 text-center whitespace-nowrap">ประเภท</th>
+                <th className="w-28 px-3 py-2 text-center whitespace-nowrap">สถานะ</th>
+                <th className="w-24 px-3 py-2 text-center whitespace-nowrap">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {loading ? (
+                <tr><td colSpan="6" className="erp-empty">กำลังโหลดผังบัญชี...</td></tr>
+              ) : shownCategories.length === 0 ? (
+                <tr><td colSpan="6" className="erp-empty">ไม่พบบัญชีตามเงื่อนไขที่เลือก</td></tr>
+              ) : shownCategories.map((cat) => {
+                const list = groupedAccounts[cat.id]
+                const isCollapsed = collapsedCategories[cat.id]
+                return (
+                  <Fragment key={cat.id}>
+                    <tr className="bg-slate-50 dark:bg-slate-800/60">
+                      <td colSpan="6" className="p-0">
+                        <button
+                          type="button"
+                          onClick={() => toggleCategory(cat.id)}
+                          aria-expanded={!isCollapsed}
+                          title={isCollapsed ? 'คลิกเพื่อขยาย' : 'คลิกเพื่อย่อ'}
+                          className="flex w-full items-center gap-2 px-3 py-1.5 text-left cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800"
+                        >
+                          {isCollapsed ? <ChevronRight className="h-4 w-4 text-slate-500" /> : <ChevronDown className="h-4 w-4 text-slate-500" />}
+                          <span className="font-semibold text-slate-700 dark:text-slate-200">{cat.name}</span>
+                          <span className={`rounded-md border px-1.5 text-xs font-bold ${cat.badgeCls}`}>{list.length} บัญชี</span>
+                        </button>
+                      </td>
+                    </tr>
+                    {!isCollapsed && list.map((acc) => (
+                      <tr
+                        key={acc.id}
+                        onClick={() => setSelectedAccount(acc)}
+                        className={`cursor-pointer transition hover:bg-slate-50 dark:hover:bg-slate-800/50 ${acc.is_active ? '' : 'bg-rose-50/60 dark:bg-rose-950/20'}`}
+                        title="คลิกเพื่อดูรายละเอียดบัญชี"
+                      >
+                        <td className="px-3 py-1.5 font-mono font-bold text-sky-800 dark:text-sky-400 whitespace-nowrap">
+                          {acc.account_code}
+                        </td>
+                        <td className="px-3 py-1.5 font-semibold text-slate-900 dark:text-slate-100">
+                          {acc.account_name_th}
+                        </td>
+                        <td className="px-3 py-1.5 font-mono text-slate-500 text-xs dark:text-slate-400">
+                          {acc.account_name_en || '-'}
+                        </td>
+                        <td className="px-3 py-1.5 text-center whitespace-nowrap">
+                          {acc.is_system_default ? (
+                            <span className="inline-flex items-center gap-1 text-xs font-bold bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-md dark:text-slate-300 dark:bg-slate-800">
+                              <Lock className="h-3 w-3 text-slate-500 dark:text-slate-400" /> ค่าเริ่มต้นระบบ
+                            </span>
+                          ) : (
+                            <span className="text-xs text-sky-700 font-medium">บัญชีทั่วไป</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-1.5 text-center whitespace-nowrap">
+                          <StatusBadge group={acc.is_active ? 'success' : 'danger'} label={acc.is_active ? 'ใช้งาน' : 'ปิดใช้งาน'} />
+                        </td>
+                        <td className="px-3 py-1.5 text-center whitespace-nowrap">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              if (requireWrite(profile?.role, 'accounting')) setModalAccount(acc)
+                            }}
+                            className="inline-flex items-center gap-1 text-sky-700 hover:text-sky-900 font-semibold text-xs px-2 py-1 rounded-lg hover:bg-sky-50 dark:text-sky-400 dark:hover:bg-slate-800 transition cursor-pointer"
+                          >
+                            <Edit2 className="h-3.5 w-3.5" />
+                            <span>แก้ไข</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </Fragment>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* Account Detail Modal */}
@@ -347,7 +301,7 @@ export default function ChartOfAccountsPage() {
           onSuccess={() => {
             setModalAccount(null)
             loadData()
-            setToastMsg({ text: 'บันทึกข้อมูลผังบัญชีเรียบร้อยแล้ว', type: 'success' })
+            toast('บันทึกข้อมูลผังบัญชีเรียบร้อยแล้ว', 'success')
           }}
         />
       )}
@@ -359,7 +313,7 @@ export default function ChartOfAccountsPage() {
           onClose={() => setShowOpeningModal(false)}
           onSuccess={(jvNo) => {
             setShowOpeningModal(false)
-            setToastMsg({ text: `บันทึกยอดยกมาต้นงวดลงสมุดรายวัน (${jvNo}) เรียบร้อยแล้ว`, type: 'success' })
+            toast(`บันทึกยอดยกมาต้นงวดลงสมุดรายวัน (${jvNo}) เรียบร้อยแล้ว`, 'success')
           }}
         />
       )}

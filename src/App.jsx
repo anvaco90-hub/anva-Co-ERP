@@ -164,9 +164,9 @@ export default function App() {
           <Route path="expenses/list" element={<ExpenseListPage />} />
           <Route path="expenses/form" element={<ProtectedRoute write="expenses" fallback="/accounting/expenses"><ExpenseModalFormPage /></ProtectedRoute>} />
           <Route path="internal-expenses" element={<InternalExpensesPage />} />
-          <Route path="withholding-tax" element={<WithholdingTaxPage />} />
-          <Route path="payment-prep" element={<PaymentPreparationPage />} />
-          <Route path="assets" element={<AssetManagementPage />} />
+          <Route path="withholding-tax" element={<Navigate to="/expenses/withholding-tax" replace />} />
+          <Route path="payment-prep" element={<Navigate to="/expenses/payment-prep" replace />} />
+          <Route path="assets" element={<Navigate to="/expenses/assets" replace />} />
           <Route path="job-cost-report" element={<JobCostReportPage />} />
           <Route path="daily-labor" element={<DailyLaborPage />} />
           <Route path="fleet-card" element={<FleetCardPage />} />

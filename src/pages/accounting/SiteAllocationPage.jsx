@@ -13,6 +13,7 @@ import CurrencyInput from '../../components/CurrencyInput'
 import StatusBadge from '../../components/common/StatusBadge'
 import { allocationEntries, allocPrefix } from '../../lib/moduleJournal'
 import { postedKeys, postModuleJvs, unpostModuleJvs } from '../../lib/moduleJournalApi'
+import InlineNote from '../../components/common/InlineNote'
 
 const inputCls = 'erp-field'
 const card = 'rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm'
@@ -122,7 +123,6 @@ function LogTab({ staff, projects, logs, month, setMonth, canWrite, reload }) {
   const [newName, setNewName] = useState('')
   const [newDiv, setNewDiv] = useState('โยธา')
   const [saving, setSaving] = useState(false)
-  const [openNote, setOpenNote] = useState(() => new Set())
 
   useEffect(() => {
     setOpenNote(new Set())
@@ -211,11 +211,9 @@ function LogTab({ staff, projects, logs, month, setMonth, canWrite, reload }) {
                 </td>
                 <td className="px-3 py-2.5"><input type="number" min="0.5" max="31" step="0.5" className={`${inputCls} w-full text-right`} value={r.days} onChange={(e) => setRow(i, { days: e.target.value })} /></td>
                 <td className="px-3 py-2.5">
-                  {r.note || openNote.has(i)
-                    ? <input className={inputCls} autoFocus={!r.note} value={r.note} onChange={(e) => setRow(i, { note: e.target.value })} />
-                    : <button type="button" className="text-sm font-medium text-slate-500 hover:text-[var(--primary)]" onClick={() => setOpenNote((s) => new Set(s).add(i))}>+ หมายเหตุ</button>}
+                  <InlineNote inputClassName={inputCls} ariaLabel={`หมายเหตุแถวที่ ${i + 1}`} value={r.note} onChange={(v) => setRow(i, { note: v })} />
                 </td>
-                <td className="text-center"><button type="button" className="text-rose-600" title="ลบแถว" onClick={() => { setOpenNote(new Set()); setRows((rs) => rs.filter((_, j) => j !== i)) }}><Trash2 className="h-4 w-4" /></button></td>
+                <td className="text-center"><button type="button" className="text-rose-600" title="ลบแถว" onClick={() => { setRows((rs) => rs.filter((_, j) => j !== i)) }}><Trash2 className="h-4 w-4" /></button></td>
               </tr>
             ))}
           </tbody>

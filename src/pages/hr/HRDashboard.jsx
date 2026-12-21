@@ -805,7 +805,7 @@ export default function HRDashboard() {
     { key: 'attendance', label: 'ลงเวลา GPS & OT', Icon: Clock },
     { key: 'leaves', label: `ระบบลา${pendingLeaveItems.length > 0 ? ` (${pendingLeaveItems.length})` : ''}`, Icon: FileText },
     { key: 'approvals', label: `ศูนย์อนุมัติ${totalPendingApprovals > 0 ? ` (${totalPendingApprovals})` : ''}`, Icon: ShieldCheck },
-    { key: 'payroll', label: 'เงินเดือน', Icon: DollarSign },
+    { key: 'payroll', label: 'เงินเดือน (Payroll)', Icon: DollarSign },
     { key: 'assets', label: 'ทรัพย์สินบริษัท', Icon: Briefcase },
     { key: 'accounts', label: 'บัญชีผู้ใช้', Icon: KeyRound },
   ]

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
+import { STORE_TABS } from '../../lib/roles'
 import { can } from '../../lib/permissions'
 import { Outlet, useLocation, Link } from 'react-router-dom'
 import ModuleTabsBar from '../../components/common/ModuleTabsBar'
@@ -11,29 +12,18 @@ import {
   ArrowUpFromLine,
   History,
   RotateCcw,
-  ShoppingCart,
   BellRing,
   ArrowRight,
 } from 'lucide-react'
 
-const storeNavGroups = [
-  {
-    groupLabel: 'งานสต็อก & ทะเบียน',
-    items: [
-      { to: '/store', label: 'สต็อกวัสดุ', icon: Package, end: true },
-      { to: '/store/items', label: 'ทะเบียน & หมวดหมู่', icon: Layers },
-    ],
-  },
-  {
-    groupLabel: 'งานรับ-เบิก-คืน พัสดุ',
-    items: [
-      { to: '/store/receipts', label: 'รับของเข้า', icon: ArrowDownToLine },
-      { to: '/store/issue/new', label: 'เบิกของ', icon: ArrowUpFromLine, module: 'stock_issue' },
-      { to: '/store/adjust', label: 'คืนของ', icon: RotateCcw, module: 'stock_master' },
-      { to: '/store/issues', label: 'ประวัติเบิก-คืน', icon: History },
-    ],
-  },
-]
+const STORE_ICONS = {
+  '/store': Package,
+  '/store/items': Layers,
+  '/store/receipts': ArrowDownToLine,
+  '/store/issue/new': ArrowUpFromLine,
+  '/store/adjust': RotateCcw,
+  '/store/issues': History,
+}
 
 export default function StoreLayout() {
   const location = useLocation()
@@ -64,15 +54,18 @@ export default function StoreLayout() {
     return () => window.removeEventListener('store-issues-updated', fetchPendingCounts)
   }, [location.pathname])
 
-  const flatItems = storeNavGroups.flatMap((g) => g.items).filter((t) => !t.module || can(profile?.role, t.module)).map((t) => ({
-    ...t,
+  const flatItems = STORE_TABS.filter((t) => !t.module || can(profile?.role, t.module)).map((t) => ({
+    to: t.path,
+    label: t.label,
+    icon: STORE_ICONS[t.path],
+    end: t.path === '/store',
     badge:
-      t.to === '/store/receipts'
+      t.path === '/store/receipts'
         ? pendingPoCount
-        : t.to === '/store/issues'
+        : t.path === '/store/issues'
           ? pendingIssueCount
           : undefined,
-    badgeHighlight: t.to === '/store/receipts',
+    badgeHighlight: t.path === '/store/receipts',
   }))
 
   return (

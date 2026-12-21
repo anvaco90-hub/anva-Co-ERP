@@ -44,6 +44,7 @@ import {
   pickExpenseAccounts,
   resolveExpenseAccount,
 } from '../../lib/expenseFormUtils'
+import InlineNote from '../../components/common/InlineNote'
 
 const createEmptyItem = (defaultAccount = '5110-01') => ({
   id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -1062,13 +1063,7 @@ export default function ExpenseFormModal({
                               className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm"
                             />
                             <CurrencyInput className="!py-2 !text-sm" value={r.amount} showScaleHelper={false} onChange={(v) => patchSched(i, { amount: v })} />
-                            <input
-                              type="text"
-                              placeholder="หมายเหตุ เช่น มัดจำ / เลขเช็ค"
-                              value={r.note}
-                              onChange={(e) => patchSched(i, { note: e.target.value })}
-                              className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm"
-                            />
+                            <InlineNote ariaLabel={`หมายเหตุงวดที่ ${i + 1}`} placeholder="หมายเหตุ เช่น มัดจำ / เลขเช็ค" value={r.note} onChange={(v) => patchSched(i, { note: v })} />
                             <button
                               type="button"
                               onClick={() => setSchedRows((rows) => rows.filter((_, j) => j !== i))}

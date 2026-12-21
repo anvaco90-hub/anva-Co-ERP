@@ -5,6 +5,7 @@ import { useTheme } from '../context/ThemeContext'
 import { supabase } from '../lib/supabase'
 import { NAV_ITEMS, ROLE_LABELS } from '../lib/roles'
 import NotificationCountBadge from './common/NotificationCountBadge'
+import { NAV_ICONS } from './common/moduleTabs'
 import {
   getInitialExpandedSections,
   getLocationBreadcrumb,
@@ -21,8 +22,6 @@ import {
   FileText,
   FileSpreadsheet,
   ClipboardList,
-  Workflow,
-  Package,
   BellRing,
   Users,
   LayoutDashboard,
@@ -30,11 +29,6 @@ import {
   Boxes,
   Calculator,
   UserCheck,
-  Building2,
-  Percent,
-  CreditCard,
-  Landmark,
-  GitBranch,
   LogOut,
   Sun,
   Moon,
@@ -162,20 +156,8 @@ export default function Layout() {
   }
 
   const getChildIcon = (subPath) => {
-    if (subPath === '/quotations') return <FileText className="h-3.5 w-3.5 shrink-0" />
-    if (subPath === '/boq') return <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" />
-    if (subPath.includes('role=customer')) return <Users className="h-3.5 w-3.5 shrink-0" />
-    if (subPath.includes('role=vendor')) return <Building2 className="h-3.5 w-3.5 shrink-0" />
-    if (subPath.includes('tab=pipeline')) return <Workflow className="h-3.5 w-3.5 shrink-0" />
-    if (subPath.includes('tab=pr')) return <ClipboardList className="h-3.5 w-3.5 shrink-0" />
-    if (subPath.includes('tab=po')) return <ShoppingCart className="h-3.5 w-3.5 shrink-0" />
-    if (subPath.includes('tab=receipts')) return <Package className="h-3.5 w-3.5 shrink-0" />
-    if (subPath === '/expenses') return <LayoutDashboard className="h-3.5 w-3.5 shrink-0" />
-    if (subPath === '/expenses/withholding-tax') return <Percent className="h-3.5 w-3.5 shrink-0" />
-    if (subPath === '/expenses/payment-prep') return <CreditCard className="h-3.5 w-3.5 shrink-0" />
-    if (subPath === '/expenses/assets') return <Landmark className="h-3.5 w-3.5 shrink-0" />
-    if (subPath.startsWith('/accounting')) return <Calculator className="h-3.5 w-3.5 shrink-0" />
-    return <BookOpen className="h-3.5 w-3.5 shrink-0" />
+    const Icon = NAV_ICONS[subPath] || BookOpen
+    return <Icon className="h-3.5 w-3.5 shrink-0" />
   }
 
   const getSectionIcon = (path) => {
@@ -193,10 +175,13 @@ export default function Layout() {
       case '/store':
         return <Boxes className="h-4 w-4 shrink-0" />
       case '/accounting':
+      case '/accounting/journals':
         return <Calculator className="h-4 w-4 shrink-0" />
       case '/finance-reports':
+      case '/accounting/ar-aging':
         return <FileSpreadsheet className="h-4 w-4 shrink-0" />
       case '/site-work':
+      case '/accounting/dashboard':
         return <ClipboardList className="h-4 w-4 shrink-0" />
       case '/hr':
         return <UserCheck className="h-4 w-4 shrink-0" />
