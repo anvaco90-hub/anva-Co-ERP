@@ -445,7 +445,7 @@ function LaborSheetModal({ draft, projects, canWrite, onClose, onSaved }) {
                       <label className={RADIO_LABEL}>
                         <input type="checkbox" className={RADIO} checked={Boolean(l.pay_via_lead)} onChange={(e) => setLine(i, { pay_via_lead: e.target.checked })} /> โอนผ่านหัวหน้าช่าง
                       </label>
-                      <InlineNote className="flex-1" inputClassName={`${inputCls} !h-8 !min-h-0 !py-1`} ariaLabel={`หมายเหตุแถวที่ ${i + 1}`} value={l.note || ''} onChange={(v) => setLine(i, { note: v })} />
+                      <InlineNote className="grow basis-full sm:basis-0" inputClassName={`${inputCls} !h-8 !min-h-0 !py-1`} ariaLabel={`หมายเหตุแถวที่ ${i + 1}`} value={l.note || ''} onChange={(v) => setLine(i, { note: v })} />
                       <button type="button" className="inline-flex items-center gap-1 font-medium text-slate-500 hover:text-[var(--primary)] cursor-pointer dark:text-slate-400" title="คนเดิมย้ายไปทำอีกหน้างาน" onClick={() => addSite(i)}>
                         <Plus className="h-3.5 w-3.5" /> หน้างานอื่นของคนนี้
                       </button>

@@ -125,7 +125,6 @@ function LogTab({ staff, projects, logs, month, setMonth, canWrite, reload }) {
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    setOpenNote(new Set())
     setRows(logs.filter((l) => l.month === month).map((l) => ({ staff_id: l.staff_id, project_id: l.project_id || '', days: String(l.days), note: l.note || '' })))
   }, [logs, month])
   const setRow = (i, patch) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)))

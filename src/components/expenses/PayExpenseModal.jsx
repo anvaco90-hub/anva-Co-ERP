@@ -136,7 +136,7 @@ export default function PayExpenseModal({ expense, paidSoFar = 0, whtPaidSoFar =
           <label>เลขอ้างอิง
             <input value={reference} onChange={(e) => setReference(e.target.value)} className={inputCls} />
           </label>
-          <InlineNote value={notes} onChange={setNotes} />
+          <InlineNote className="self-end min-h-9" value={notes} onChange={setNotes} />
         </div>
 
         <div className="space-y-1 rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-800">
