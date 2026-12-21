@@ -2,6 +2,8 @@
 
 Status: draft, not approved. No code written. Target DB for any rollout: dev `uvtwigedoqnjevamcvre` first, then preview, then production (backup first). Next free migration number: 157.
 
+Revision 2 (2026-12-21): updated after the overlap check against the existing system (`2026-12-21-delete-cancel-overlap-check.md`, sections A-G). Two choices were set to the recommended option without an explicit owner answer and are marked "(assumption R2)" below: audit trigger also on PR/PO; module un-post keeps hard delete with a guard bypass.
+
 ## 1. Intent
 
 The company already uses FlowAccount, so users expect its behavior. Before real users start, every document from project creation to accounting must have a predictable, safe way to be removed or reversed, with a record of who did what.
@@ -62,6 +64,10 @@ New RPC `document_links(p_type text, p_id uuid)` returning rows `{doc_type, doc_
 
 Linked means any non-cancelled referencing row, or a journal entry that is not cancelled. Cancelled documents do not block, except where a foreign key still requires removing them first (these remain "cancel only" documents).
 
+The app already computes linked documents on the client for display (`fetchQuotationLinkedDocs`, `documentChainData.js`, `DocumentChain`). That code stays for display; blocking uses `document_links` only, so the rules live in one place. Reuse, do not duplicate: `cancel_sales_document` (QT/BL/INV/CN cascade cancel with preview), `sales_billing_void_journal` (journal reversal), `unpost_module_jvs`, `reject_stock_issue`, `coa_protect_role_accounts`, BOQ `hasLiveQuotation`.
+
+Per-asset depreciation: `asset_depreciation_postings` is period-level with no per-asset link, so the asset rule is conservative: an asset cannot be deleted while a non-cancelled posting has `period_end >= purchase_date` (shortcut; upgrade to per-asset posting lines if too strict).
+
 ### 5.2 Decision table (per document)
 
 | Situation | Action offered |
@@ -69,40 +75,44 @@ Linked means any non-cancelled referencing row, or a journal entry that is not c
 | Draft, no links, no journal/payment/tax row | Delete (permanent, audit snapshot written) |
 | Any link, journal, payment, or tax row | Delete disabled. Show linked documents. Offer Cancel if the type has one |
 | Tax (VAT/WHT) already filed | Blocked in both cases; user must un-file first (as today) |
-| Type has no cancel status yet (project, PR, inventory item) | Add one: project `cancelled`, PR `cancelled` (display code already supports it), item `inactive` |
+| Type has no cancel status yet (project, PR, inventory item) | Add one: project `cancelled` (the `projects_status_check` constraint must be widened; it allows only planning/in_progress/on_hold/completed today), PR `cancelled` (display code already supports it), item `inactive` (new `is_active` column) |
 
 Per-type changes (all enforced in RPC/trigger, UI follows):
 
 - Quotation: remove unguarded hard delete. Delete only when no BL/INV/CN/delivery note/PR/PO references it; otherwise cancel (existing cascade RPC).
-- BOQ: keep guard; add the role/ownership check to BOQDetail.
-- PR: delete only through `delete_purchase_requisition` (audit); list page stops using a direct delete. Add cancel.
-- PO: delete refused if any goods receipt, payment, deposit or AP movement exists; otherwise allowed. Cancel unchanged.
+- BOQ: cancel, revert-to-draft and the live-quotation block already exist (`BOQList.jsx`); no new buttons. Swap `hasLiveQuotation` for `document_links`; add the role/ownership check to BOQDetail.
+- PR: delete only through `delete_purchase_requisition` (audit). Remove every direct-write fallback: PR list direct delete, PR detail fallback delete on any RPC error. Add cancel (`cancel_purchase_requisition`), allowed when no PO or all POs are cancelled (today a PR whose PO was cancelled after receipt can be neither deleted nor cancelled).
+- PO: delete refused if any goods receipt, payment, deposit or AP movement exists (today only goods receipts are checked); otherwise allowed. Cancel unchanged in the RPC, but the UI fallbacks that update status directly (PO list, PO detail; they also set the PR to `approved` while the RPC sets `pending`) are removed so the RPC guards cannot be bypassed.
 - GR/RI: no single-GR undo in this phase (reversed only via PO cancel).
 - Inventory item: refuse delete if any lot, receipt, issue, adjustment or journal exists; otherwise delete. Else deactivate. `delete_inventory_item_cascade` is rewritten to refuse instead of cascading.
-- Stock issue: cancel of an approved issue (return stock, reverse journal) is proposed but needs owner confirmation (section 7).
+- Stock issue (owner confirmed, decision 9): cancel of an approved issue (including direct issues with no approver) restores quantity and adds an `adjustment` lot at the line cost; the issue never changed the average cost, so the average is touched only by an explicit moving-average blend if receipts moved it since. The issue journal is reversed with `sales_billing_void_journal` and the reversal is approved (that function leaves it pending). New status `ยกเลิก` needs the check constraint widened and issue totals/filters to skip it like `ไม่อนุมัติ`. `reject_stock_issue` (pending issues) is unchanged.
 - ADJ journal: auto-approve like ISS/PAY (assumption, section 7).
-- Asset: cancelling a depreciation period reverses its journal; deleting an asset with postings or a source journal is refused.
-- Retention, daily labor, fleet card, site allocation: delete only after "unpost"; unpost stays the way to remove the journal.
+- Asset: cancelling a depreciation period must reverse its journal. Today the button only flips the posting status and leaves the approved 5240-01/1590-01 journal, so re-posting doubles depreciation (existing bug, fixed by `cancel_asset_depreciation_posting`). Deleting an asset with a posting covering its life or a source journal is refused (see 5.1 shortcut).
+- Retention, daily labor, fleet card, site allocation: delete only after "unpost"; unpost stays the way to remove the journal and keeps using `unpost_module_jvs` (hard delete of the system-generated journal, replaced wholesale on re-post). It bypasses the approved-journal guard through a transaction-local setting; the audit trigger stores the deleted snapshot and the period lock still blocks locked months (assumption R2: reversal-style un-post would need `source_key` handling because of the unique index and the "posted" display, so it is a separate later plan).
 - WHT: cancel stays tax-only but warns that a payment is linked; cancelling the source expense payment cancels its WHT (as FlowAccount).
-- Journal entry: manual journal cannot be deleted by anyone. New "reverse" button creates a reversing entry.
-- Chart of accounts: system accounts referenced by code (`1140-01`, `5110-01`, `5230-01`, role-mapped accounts) cannot change code or be deactivated.
+- Journal entry: manual journal cannot be deleted by anyone. New "reverse" button reuses `sales_billing_void_journal` and approves the reversal.
+- Chart of accounts: `coa_protect_role_accounts` already blocks deactivating or re-categorizing role-mapped accounts, so no second trigger. Only add: the code of accounts hard-coded in function bodies (`1140-01`, `5110-01`, `5230-01`, `5240-01`, `1590-01`) and of role-mapped accounts cannot change.
 
 ### 5.3 Database protection
 
-- Restore the approved-journal guard: block UPDATE/DELETE of journal lines and of an approved journal header (only status moves to cancelled through the void function).
+- Restore the approved-journal guard: the live `prevent_modifying_approved_journal_lines` does nothing (its approved branch is `null;`, identical in dev, preview and the migration itself), so today approved journals are editable and deletable. Block UPDATE/DELETE of journal lines and of an approved journal header. The only bypass is the transaction-local setting `app.void_journal = 'on'`, set inside `unpost_module_jvs` and `reverse_journal_entry` (void functions that only insert a reversal need none).
+- Delete guard identity rules: maintenance sessions (`session_user = 'postgres'`, `service_role`) pass; an API session with `auth.uid()` null is refused. `current_user` is not used because SECURITY DEFINER RPCs run as postgres (to be verified on dev).
 - Migration 043 intended `ON DELETE SET NULL` for `stock_issues.journal_entry_id` / `stock_adjustments.journal_entry_id` but the dump shows NO ACTION. Keep NO ACTION (it protects the journal); do not "fix" it.
 - Replace `USING (true)` policies (retention, fleet card, inventory_stock, doc_sequences, purchase_audit_log) with role-scoped policies. This overlaps the known "anon access open" item; the owner decides timing.
-- Ownership: delete allowed when `created_by = auth.uid()` or role in (admin, management). Tables lacking `created_by` get the column in a migration (to be checked per table; not verified yet).
+- Ownership: delete allowed when `created_by = auth.uid()` or role in (admin, management). Verified on the dump: `projects`, `company_assets`, `retention_guarantees`, `fleet_card_expenses` lack `created_by` (added with default `auth.uid()`); `journal_entries`, `credit_notes`, `quotations`, `boqs`, `tax_receipts` have the column but NO default, so client inserts that omit it store NULL and a user could not roll back their own just-created row. The migration gives them `default auth.uid()` first. Rows that exist before the migration have NULL and are deletable only by admin/management.
+- `purchase_audit_log` has a policy `allow_all` (`USING true`, all commands) and `ALL` grants to anon: confirmed readable by anon on dev (21 rows); writes not tested. Closing it belongs with the anon-access fix (out of scope), but the new audit view must not widen it.
 
 ### 5.4 Reverse journal
 
-- Button on an approved journal entry: creates a new entry with debit/credit swapped, same reference, linked to the original; original stays unchanged.
-- Reversal of an approved journal is approved automatically (assumption). Date defaults to the date of reversal (assumption). Both flagged in section 7.
+- Button on an approved journal entry: creates a new entry with debit/credit swapped, same reference, linked to the original (`source_key = 'REV:' || original id`); original stays unchanged. Implemented by calling the existing `sales_billing_void_journal` (no second reversal routine), then approving the result: that function leaves the reversal `รอดำเนินการ`, dated today, with no period check and no "already reversed" check, so `reverse_journal_entry` adds the approval, the already-reversed check, the locked-period check, and refuses journals with a filed tax record (the void function also cancels linked `tax_records`).
+- Every cancel path that voids an approved journal (stock issue cancel, asset posting cancel) must approve the reversal as well, otherwise the ledger does not net to zero.
+- Reversal date defaults to the date of reversal (assumption, section 7).
 
 ### 5.5 Audit log
 
 - Table `audit_log(id, at, user_id, user_role, action [INSERT|UPDATE|DELETE|CANCEL|REVERSE], table_name, record_id, doc_no, old_row jsonb, new_row jsonb, note)`.
-- Filled by AFTER triggers on the document tables listed in the audit, so changes made through the API are recorded too. Cancel/void RPCs add `CANCEL` rows with the reason.
+- Filled by AFTER triggers on the document tables listed in the audit, so changes made through the API are recorded too. Cancel/void RPCs add `CANCEL` rows with the reason. `doc_no` comes from an explicit per-table column map (e.g. `quotation_no`, `cn_no`, `grn_no`, `item_code`, `project_code`), not a guessed fallback list.
+- PR/PO (assumption R2): the trigger is attached to `purchase_requisitions` and `purchase_orders` too. The existing `purchase_audit_log` (written only by RPCs; allows only PR/PO and update/cancel/delete) logs item/vendor edits, cancel and delete, but its snapshots (`_po_snapshot`, `_pr_snapshot`) omit tax type, VAT, WHT, net amount, payment channel/status, notes and dates; `save_purchase_order` / `save_purchase_requisition` apply those header fields after the RPC log is taken; creates are not logged at all. The old table stays (it carries cancel/delete reasons and feeds `AuditPanel`). The audit page reads a view `audit_log_all` that unions both tables, with a `source` column, `security_invoker = true`, no anon grant.
 - Append-only: select for all authenticated users; no insert/update/delete policy for anyone; trigger functions are SECURITY DEFINER; anon has no grants.
 - Page `/audit-log` (all authenticated users can open): filter by date, user, action, document type, document number; row expands to old/new values. Deleted documents stay findable by number.
 - Limitation: while anon access to the DB stays open, `user_id` can be null for anonymous calls. Closing that is a prerequisite for a trustworthy log.
@@ -119,12 +129,14 @@ Based on the supplied image: title, body sentence with the document name highlig
 
 ## 6. Rollout plan (each step independently verifiable)
 
-1. Migration 157: `audit_log`, triggers, read policy; audit page.
-2. Migration 158: `document_links` RPC and delete guards for QT, PO, inventory item, asset, retention, daily labor, fleet, site allocation.
-3. UI: dialog changes, trash buttons, blocked-delete dialog wired to `document_links`.
-4. Reverse-journal button and restored approved-journal guard.
-5. New cancel statuses (project, PR, inventory item) and PR delete via RPC.
-6. Depreciation period cancel reversal; ADJ auto-approve.
+The executable breakdown is `docs/superpowers/plans/2026-12-21-delete-cancel-policy.md` (12 tasks, migrations 157-165). Order of dependency:
+
+1. Dialogs (UI only, no DB).
+2. 157 `audit_log` + triggers (incl. PR/PO) + `audit_log_all` view; audit page.
+3. 158 `document_links`.
+4. 159 `created_by` defaults/columns, `unpost_module_jvs` bypass patch, delete guard trigger (must precede any guard on journals).
+5. UI wiring: QT/BOQ, purchasing (remove RPC-bypass fallbacks, PR cancel, PO delete patch, 160), item/project (161).
+6. 162 cancel approved stock issue; 163 asset period cancel; 164 reverse journal + real approved-journal guard + ADJ auto-approve; 165 period lock.
 
 Each DB step: dev, then preview, then production after backup. After each schema change, reload the PostgREST schema. Tests: node tests for the pure helpers (link grouping, dialog text); SQL checks run on dev by the owner's approval, never against production.
 
@@ -141,7 +153,10 @@ Assumptions made from FlowAccount or best practice, change if wrong:
 
 ## 8. Not verified
 
-- All findings come from code and the 12-15 dump. The live dev DB, preview and production were not inspected. Migrations 150-156 were only skimmed by headings; migration 155 changes `module_write_roles` and its effect on delete rights is unchecked.
-- Which tables have `created_by` is unchecked.
+- All findings come from code and the 12-15 dump (`dev_schema.sql`); preview and production schemas were not compared. A live read-only GET on dev confirmed only that anon can read `purchase_audit_log`. Migrations 150-156 were only skimmed by headings; no migration after 144 redefines the functions used here, but migration 155 changes `module_write_roles` and its effect on delete rights is unchecked.
+- `created_by` presence and defaults were checked on the dump (see 5.3); not on the live DB.
+- `session_user` behavior in the Supabase SQL Editor versus PostgREST sessions is assumed, not tested.
+- Whether anon can WRITE `purchase_audit_log` is inferred from the policy, not tested. The union view and RLS on it were analysed but not created or run (DDL needs owner approval).
+- Browser check covered only the PR/PO lists and the PO detail menu on dev with writes blocked. QT, BOQ, item, project, asset, labor, fleet, retention and journal pages were read in code only.
 - FlowAccount behavior is from help pages only; whether deleting a locked-period or filed-VAT document is blocked there is not stated in the pages read.
-- Nothing was run in a browser or against a database.
+- No migration or code from this design has been run.
