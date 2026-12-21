@@ -3,9 +3,9 @@ import { confirmDialog, confirmDanger } from '../../lib/confirmDialog'
 import { useEffect, useState, useRef, useMemo } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import {
-  Send, CheckCircle2, ShoppingCart, Truck, FileCheck, Printer,
+  Send, ShoppingCart, Truck, FileCheck, Printer,
   Edit3, Trash2, X, Building2, 
-  AlertCircle, AlertTriangle, Eye, EyeOff, Plus, Check,
+  AlertCircle, AlertTriangle, Eye, Plus, Check,
   ArrowLeft, ArrowUpFromLine, Clock, PackageCheck, Paperclip, 
   MoreVertical, Copy
 } from 'lucide-react'
@@ -17,7 +17,7 @@ import { findRenamedCustomer, quotationCustomerPatch } from '../../lib/contactsU
 import { useAuth } from '../../context/AuthContext'
 import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
-import { QUOTATION_TYPES, inferLineProfit, inferQuotationTaxType, round2 } from '../../lib/tax'
+import { inferQuotationTaxType, round2 } from '../../lib/tax'
 import { fetchQuotationLinkedDocs } from '../../lib/salesBilling'
 import { computeQuotationWorkflow, getCustomerApprovalDisplay } from '../../lib/salesFlowUtils'
 import {
@@ -32,8 +32,8 @@ import {
 } from '../../lib/quotationStockCheck'
 import { buildReceivePayloadItems } from '../../lib/goodsReceiptUtils'
 import { executePoGoodsReceipt } from '../../lib/goodsReceiptAccounting'
-import CategoryCard from '../../components/quotations/CategoryCard'
-import { buildQuotationTaxUpdatePayload, groupLinesByCategory, resolveQuotationType } from '../../lib/quotationPrintUtils'
+import QuotationItemsSection from '../../components/quotations/QuotationItemsSection'
+import { buildQuotationTaxUpdatePayload } from '../../lib/quotationPrintUtils'
 import { getQuotationTypeMeta } from '../../lib/quotationListUtils'
 import {
   buildQuotationStatusTransitionPayload,
@@ -79,7 +79,6 @@ export default function QuotationDetail() {
 
   const [quotation, setQuotation] = useState(null)
   const [items, setItems] = useState([])
-  const [closedCards, setClosedCards] = useState({})
   const [customers, setCustomers] = useState([])
   const [updatingCustomer, setUpdatingCustomer] = useState(false)
   const [inventoryItems, setInventoryItems] = useState([])
@@ -489,21 +488,12 @@ export default function QuotationDetail() {
     return poIts.some((pi) => Number(pi.qty_received || 0) < Number(pi.quantity || 0))
   })
   const approval = getCustomerApprovalDisplay(quotation)
-  const qtType = resolveQuotationType(quotation)
   const typeMeta = getQuotationTypeMeta(quotation)
   const isCustomerApproved = canCreatePrFromQuotation(quotation)
   const canRequest = canRequestPurchase(quotation)
-  const isProductMode = qtType === QUOTATION_TYPES.PRODUCT
-  const showPerItemDiscountCol =
-    isProductMode &&
-    (quotation.discount_mode === 'per_item' ||
-      items.some((it) => Number(it.discount_percent || 0) > 0))
   const itemBaseCostSum = round2(
     items.reduce((s, it) => s + Number(it.base_cost || 0) * (Number(it.quantity) || 0), 0)
   )
-  const hasOwnLineProfit =
-    isProductMode &&
-    items.some((it) => it.base_cost != null && inferLineProfit(it.base_cost, it.unit_price, quotation.markup_percent).profit_type)
   const computedTotalCost =
     itemBaseCostSum > 0 ? itemBaseCostSum : round2(quotation.total_cost || 0)
   const effectiveAfterDiscount = round2(
@@ -518,68 +508,16 @@ export default function QuotationDetail() {
     isSplitDeliveryDone: allItemsFullyIssued && flow.activeIssues.length > 1,
   }
 
-  const renderLotSourceChips = (itemId) => {
-    const lots = itemId ? lotSourcesByItem[itemId] : null
-    if (!lots || lots.length === 0) return null
-    return (
-      <div className="flex flex-wrap justify-end gap-1 mt-0.5">
-        {lots.map((lot, lIdx) => (
-          <span
-            key={lot.projectId || `central-${lIdx}`}
-            className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-xs font-medium border ${lot.isCentral
-              ? 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-              : 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800'
-              }`}
-            title={lot.projectName}
-          >
-            <span>{lot.isCentral ? 'คลังกลาง' : `เหลือจาก ${lot.projectCode || lot.projectName}`}</span>
-            <span className="font-mono font-bold">({formatIntQty(lot.qty)})</span>
-          </span>
-        ))}
-      </div>
-    )
-  }
-
   const prShortfallUrl = `/purchasing/pr/new?quotation_id=${quotation.id}&shortfall_only=1&from_qt=${quotation.id}&from_qt_no=${encodeURIComponent(quotation.quotation_no)}`
 
-  const renderShortfallOrderLink = (itemName, shortfallQty, colorCls) => {
-    const rowCov = prCoverage.getItemCoverage(itemName)
-    if (rowCov.isFullyCovered && rowCov.prNos.length > 0) {
-      const firstNo = rowCov.prNos[0]
-      const poId = poIdByNo.get(firstNo)
-      const prId = prIdByNo.get(firstNo)
-      const targetUrl = poId
-        ? `/purchasing/po/${poId}?from_qt=${quotation.id}&from_qt_no=${encodeURIComponent(quotation.quotation_no)}`
-        : prId
-          ? `/purchasing/pr/${prId}?from_qt=${quotation.id}&from_qt_no=${encodeURIComponent(quotation.quotation_no)}`
-          : null
-      return targetUrl ? (
-        <Link
-          to={targetUrl}
-          state={{ fromQuotationId: quotation.id, fromQuotationNo: quotation.quotation_no }}
-          className="text-xs font-bold font-mono text-sky-700 dark:text-sky-300 hover:underline"
-        >
-          สั่งแล้ว: {rowCov.prNos.join(', ')} →
-        </Link>
-      ) : (
-        <span className="text-xs font-bold font-mono text-sky-700 dark:text-sky-300">
-          สั่งแล้ว: {rowCov.prNos.join(', ')}
-        </span>
-      )
-    }
-    if (!canRequest) return null
-    return (
-      <Link
-        to={prShortfallUrl}
-        state={{ fromQuotationId: quotation.id, fromQuotationNo: quotation.quotation_no }}
-        className={`text-xs font-bold hover:underline ${colorCls}`}
-      >
-        {rowCov.requestedQty > 0
-          ? `เปิด PR เพิ่ม (${formatIntQty(rowCov.uncoveredQty)}) →`
-          : `เปิด PR ขาด ${formatIntQty(shortfallQty)} →`}
-      </Link>
-    )
+  // ลิงก์ไปใบ PO / PR ที่สั่งของรายการนั้นไว้แล้ว
+  const getOrderedDocUrl = (docNo) => {
+    const poId = poIdByNo.get(docNo)
+    const prId = prIdByNo.get(docNo)
+    const base = poId ? `/purchasing/po/${poId}` : prId ? `/purchasing/pr/${prId}` : null
+    return base && { to: `${base}${fromQtQuery}`, state: fromQtState }
   }
+  const showPrButton = canRequest && !allItemsFullyIssued && prCoverage.uncoveredCount > 0
 
   const chainSteps = buildDocumentChain({
     quotation,
@@ -632,7 +570,7 @@ export default function QuotationDetail() {
         <span>บันทึกการเซ็นอนุมัติ</span>
       </button>
     ),
-    pr: canRequest && !allItemsFullyIssued && prCoverage.uncoveredCount > 0 && (
+    pr: showPrButton && (
       <Link
         to={prShortfallUrl}
         state={fromQtState}
@@ -982,309 +920,24 @@ export default function QuotationDetail() {
         canBill={canBillQuotation(quotation) && can(profile?.role, 'sales_docs')}
       />
 
-      {/* 5. ตารางรายการสินค้าและบริการ (Itemized Table + เช็กสต็อกภายใน) */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden space-y-0">
-        {/* แถบสรุปสต็อกแบบกะทัดรัด (1 บรรทัดชัดเจน — ไม่ซ้ำซ้อนกับผังขั้นตอนด้านบน) */}
-        {items.length > 0 && (
-          <div className="bg-slate-50/80 dark:bg-slate-900/90 px-4 py-2 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5 text-xs">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="mr-2 text-sm font-bold text-slate-900 dark:text-white">รายการสินค้าและบริการ ({items.length})</h2>
-              <span className="text-slate-500 dark:text-slate-400">สต็อก:</span>
-              <span className="rounded bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 text-emerald-800 dark:text-emerald-300 font-bold">
-                พร้อมเบิก {stockSummary.enoughCount}
-              </span>
-              {stockSummary.partialCount > 0 && (
-                <span className="rounded bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-2 py-0.5 text-amber-800 dark:text-amber-300 font-bold">
-                  มีบางส่วน {stockSummary.partialCount}
-                </span>
-              )}
-              {(stockSummary.outOfStockCount + stockSummary.notInInventoryCount) > 0 && (
-                <span className="rounded bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 px-2 py-0.5 text-rose-800 dark:text-rose-300 font-bold">
-                  ขาด/หมด {stockSummary.outOfStockCount + stockSummary.notInInventoryCount}
-                </span>
-              )}
-              {stockSummary.serviceCount > 0 && (
-                <span className="rounded bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-slate-600 dark:text-slate-400">
-                  ค่าแรง/บริการ {stockSummary.serviceCount}
-                </span>
-              )}
-              {deliveryProgress.isPartialDelivered && (
-                <span className="inline-flex items-center gap-1 rounded bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 px-2 py-0.5 text-amber-900 dark:text-amber-300 font-bold">
-                  <AlertTriangle className="h-3 w-3 text-amber-600 shrink-0" />
-                  <span>
-                    ส่งแล้ว {formatIntQty(deliveryProgress.totalIssued)}/{formatIntQty(deliveryProgress.totalOrdered)} · ยังค้างส่งอีก {formatIntQty(deliveryProgress.totalRemaining)} (ต้องส่ง!)
-                  </span>
-                </span>
-              )}
-              {!isCustomerApproved && (
-                <span className="text-amber-700 dark:text-amber-300 font-semibold">
-                  · รอลูกค้าอนุมัติ (ขั้นที่ 3) ก่อนเบิก
-                </span>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowBackorderModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-slate-700/60 px-2.5 py-1 text-xs font-semibold text-sky-800 dark:text-sky-300 shadow-2xs transition cursor-pointer"
-            >
-              <Truck className="h-3.5 w-3.5 text-sky-600" />
-              <span>ดูใบส่งมอบ &amp; รายการค้างส่ง</span>
-            </button>
-          </div>
-        )}
-
-        {(() => {
-          const isProject = resolveQuotationType(quotation) === 'project'
-          const groups = isProject
-            ? groupLinesByCategory(items)
-            : [{ category: null, rows: items.map((item, idx) => ({ item, idx })) }]
-          const hasCategories = groups.some((g) => g.category)
-          const renderRow = ({ item: it, idx }, no) => {
-                  const hidden = isProject && Boolean(it.print_hidden)
-                  const stock = stockRows[idx]
-                  const projectQuery = quotation.project_id ? `&project_id=${quotation.project_id}` : ''
-                  const issuedQty = Number(alreadyIssuedQtyByItemId.get(stock?.itemId) || 0)
-                  const remainingToIssue = Math.max(0, Number(it.quantity || 0) - issuedQty)
-                  const isItemFullyIssued = issuedQty >= Number(it.quantity || 0) && Number(it.quantity || 0) > 0
-                  const issueQtyCap = Math.min(remainingToIssue, Math.floor(stock?.issueQty || 0))
-                  const issueUrl = stock?.itemId && issueQtyCap > 0
-                    ? `/store/issue/new?item_id=${stock.itemId}&qty=${Math.max(1, issueQtyCap)}&quotation_id=${quotation.id}&target=customer${projectQuery}&from_qt=${quotation.id}&from_qt_no=${encodeURIComponent(quotation.quotation_no)}`
-                    : ''
-
-                  return (
-                    <tr key={it.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
-                      <td className="px-3 py-2 text-center text-sm font-mono text-slate-400">{no}</td>
-                      <td className="px-3 py-2">
-                        <div className={`font-bold text-slate-900 dark:text-white ${hidden ? 'opacity-50' : ''}`}>{it.item_name}</div>
-                        {hidden && (
-                          <span className="no-print mt-1 inline-flex items-center gap-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                            <EyeOff className="h-3 w-3" /> ลูกค้าไม่เห็นในใบพิมพ์
-                          </span>
-                        )}
-                        {it.description && (
-                          <div className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 whitespace-pre-line">
-                            {it.description}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono font-bold text-slate-900 dark:text-white">
-                        {formatIntQty(it.quantity)}
-                      </td>
-                      <td className="px-3 py-2 text-center text-sm text-slate-500 dark:text-slate-400">
-                        {it.unit || 'หน่วย'}
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono text-slate-700 dark:text-slate-300">
-                        <div>{baht(it.unit_price || 0)}</div>
-                        {Number(it.base_cost || 0) > 0 && (
-                          <div className="no-print text-xs text-amber-700 dark:text-amber-400 font-semibold">
-                            ทุน {baht(it.base_cost)}
-                          </div>
-                        )}
-                      </td>
-                      {showPerItemDiscountCol && (
-                        <td className="px-3 py-2 text-right text-sm">
-                          {Number(it.discount_percent || 0) > 0 ? (
-                            <span className="text-rose-600 dark:text-rose-400 font-bold">{it.discount_percent}%</span>
-                          ) : (
-                            <span className="text-slate-400">-</span>
-                          )}
-                        </td>
-                      )}
-                      <td className="px-3 py-2 text-right font-mono font-bold text-slate-900 dark:text-white">
-                        {baht(it.total_amount || 0)}
-                      </td>
-                      <td className="px-3 py-2 text-right text-sm no-print">
-                        {isItemFullyIssued ? (
-                          <div className="flex flex-col items-end gap-1">
-                            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100 dark:bg-emerald-950/80 border border-emerald-300 dark:border-emerald-700 px-2.5 py-0.5 text-xs font-bold text-emerald-800 dark:text-emerald-200">
-                              <CheckCircle2 className="h-3 w-3 text-emerald-600" />
-                              <span>ส่งมอบครบ ({formatIntQty(issuedQty)}/{formatIntQty(it.quantity)})</span>
-                            </span>
-                            <span className="text-xs text-slate-400 font-medium">
-                              {flow.activeIssues.length > 1
-                                ? `แบ่งจ่าย ${flow.activeIssues.length} รอบ · ล็อกไม่ให้เบิกซ้ำ`
-                                : 'ล็อกไม่ให้เบิกซ้ำ'}
-                            </span>
-                            {renderLotSourceChips(stock.itemId)}
-                          </div>
-                        ) : stock?.status === 'service' ? (
-                          <span className="text-xs text-slate-400 dark:text-slate-500">
-                            ค่าแรง/บริการ (ข้ามเช็ก)
-                          </span>
-                        ) : stock?.status === 'enough' ? (
-                          <div className="flex flex-col items-end gap-1">
-                            {issuedQty > 0 && (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 px-2.5 py-0.5 text-xs font-bold text-amber-900 dark:text-amber-300">
-                                <AlertTriangle className="h-3 w-3 text-amber-600 shrink-0" />
-                                <span>ส่งแล้ว {formatIntQty(issuedQty)}/{formatIntQty(it.quantity)} · ยังค้างส่ง {formatIntQty(remainingToIssue)} (ต้องส่ง!)</span>
-                              </span>
-                            )}
-                            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                              <CheckCircle2 className="h-3 w-3" />
-                              <span>พร้อมเบิก (มี {formatIntQty(stock.inStock)})</span>
-                            </span>
-                            {isCustomerApproved && userCanIssueStock && issueUrl && (
-                              <Link
-                                to={issueUrl}
-                                className="text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
-                              >
-                                <ArrowUpFromLine className="h-3 w-3" />
-                                <span>เบิกจ่าย ({formatIntQty(issueQtyCap)}) →</span>
-                              </Link>
-                            )}
-                            {renderLotSourceChips(stock.itemId)}
-                          </div>
-                        ) : stock?.status === 'partial' ? (
-                          <div className="flex flex-col items-end gap-1">
-                            {issuedQty > 0 && (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 px-2.5 py-0.5 text-xs font-bold text-amber-900 dark:text-amber-300">
-                                <AlertTriangle className="h-3 w-3 text-amber-600 shrink-0" />
-                                <span>ส่งแล้ว {formatIntQty(issuedQty)}/{formatIntQty(it.quantity)} · ยังค้างส่ง {formatIntQty(remainingToIssue)} (ต้องส่ง!)</span>
-                              </span>
-                            )}
-                            <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 px-2.5 py-0.5 text-xs font-bold text-amber-800 dark:text-amber-300">
-                              <AlertTriangle className="h-3 w-3" />
-                              <span>มี {formatIntQty(stock.inStock)} / ขาด {formatIntQty(stock.shortfall)}</span>
-                            </span>
-                            <div className="flex items-center gap-2 text-xs">
-                              {isCustomerApproved && userCanIssueStock && issueUrl && (
-                                <Link
-                                  to={issueUrl}
-                                  className="font-bold text-emerald-700 dark:text-emerald-400 hover:underline"
-                                >
-                                  เบิก {formatIntQty(issueQtyCap)}
-                                </Link>
-                              )}
-                              {renderShortfallOrderLink(it.item_name, stock.shortfall, 'text-amber-800 dark:text-amber-300')}
-                            </div>
-                            {renderLotSourceChips(stock.itemId)}
-                          </div>
-                        ) : (
-                          <div className="flex flex-col items-end gap-1">
-                            {issuedQty > 0 && (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 px-2.5 py-0.5 text-xs font-bold text-amber-900 dark:text-amber-300">
-                                <AlertTriangle className="h-3 w-3 text-amber-600 shrink-0" />
-                                <span>ส่งแล้ว {formatIntQty(issuedQty)}/{formatIntQty(it.quantity)} · ยังค้างส่ง {formatIntQty(remainingToIssue)} (ต้องส่ง!)</span>
-                              </span>
-                            )}
-                            <span className="inline-flex items-center gap-1 rounded-md bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 px-2.5 py-0.5 text-xs font-bold text-rose-700 dark:text-rose-300">
-                              <AlertCircle className="h-3 w-3" />
-                              <span>
-                                {stock?.status === 'not_in_inventory'
-                                  ? `ไม่มีในคลัง (ขาด ${formatIntQty(stock?.shortfall || 0)})`
-                                  : `ของหมด (ขาด ${formatIntQty(stock?.shortfall || 0)})`}
-                              </span>
-                            </span>
-                            {renderShortfallOrderLink(it.item_name, stock?.shortfall || 0, 'text-rose-700 dark:text-rose-400')}
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  )
-          }
-          const renderTable = (rows) => (
-            <div className="overflow-x-auto">
-              <table className="table-auto w-full text-left text-sm text-slate-600 dark:text-slate-300">
-              <thead className="erp-thead">
-                <tr>
-                  <th className="px-3 py-2 text-center w-12">#</th>
-                  <th className="px-3 py-2 min-w-[200px]">ชื่อสินค้า / สเปกวิศวกรรม</th>
-                  <th className="px-3 py-2 text-right whitespace-nowrap">จำนวน</th>
-                  <th className="px-3 py-2 text-center whitespace-nowrap">หน่วย</th>
-                  <th className="px-3 py-2 text-right whitespace-nowrap">ราคาขาย/หน่วย</th>
-                  {showPerItemDiscountCol && <th className="px-3 py-2 text-right whitespace-nowrap">ส่วนลด (%)</th>}
-                  <th className="px-3 py-2 text-right whitespace-nowrap">ราคารวม ({quotation.currency || 'THB'})</th>
-                  <th className="px-3 py-2 text-right whitespace-nowrap no-print">เช็กสต็อกภายใน</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {rows.map((row, i) => renderRow(row, i + 1))}
-              </tbody>
-              </table>
-            </div>
-          )
-          if (!hasCategories) return renderTable(groups.flatMap((g) => g.rows))
-          return (
-            <div className="space-y-3 p-3">
-              {groups.map(({ category, rows }, groupIdx) => {
-                const key = category ?? ''
-                return (
-                  <CategoryCard
-                    key={key}
-                    no={groupIdx + 1}
-                    name={category || 'รายการอื่นๆ'}
-                    count={rows.length}
-                    total={rows.reduce((sum, r) => sum + Number(r.item.total_amount || 0), 0)}
-                    open={!closedCards[key]}
-                    onToggle={() => setClosedCards((prev) => ({ ...prev, [key]: !prev[key] }))}
-                  >
-                    {renderTable(rows)}
-                  </CategoryCard>
-                )
-              })}
-            </div>
-          )
-        })()}
-
-        {/* สรุปการเงินระดับบริหาร (Financial Summary Calculation Panel) */}
-        <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 px-4 py-3">
-          <div className="max-w-md ml-auto space-y-1.5 text-sm">
-            {computedTotalCost > 0 && (
-              <div className="no-print flex justify-between text-amber-800 dark:text-amber-300 pb-2 border-b border-slate-200 dark:border-slate-700">
-                <span>
-                  ต้นทุนรวมภายใน{hasOwnLineProfit ? ' (กำไรกำหนดรายแถว)' : Number(quotation.markup_percent || 0) > 0 ? ` (Markup +${quotation.markup_percent}%)` : ''}:
-                </span>
-                <span className="font-mono font-bold">
-                  {baht(computedTotalCost)} {quotation.currency || 'THB'}
-                </span>
-              </div>
-            )}
-            <div className="flex justify-between text-slate-600 dark:text-slate-300">
-              <span>รวมเป็นเงิน (Subtotal):</span>
-              <span className="font-mono font-bold text-slate-800 dark:text-slate-100">
-                {baht(quotation.subtotal || 0)} {quotation.currency || 'THB'}
-              </span>
-            </div>
-            {Number(quotation.discount_amount || 0) > 0 && qtType !== QUOTATION_TYPES.PROJECT && (
-              <div className="flex justify-between text-rose-600 dark:text-rose-400">
-                <span>ส่วนลดรวม (Total Discount):</span>
-                <span className="font-mono font-bold">-{baht(quotation.discount_amount || 0)} {quotation.currency || 'THB'}</span>
-              </div>
-            )}
-            {(() => {
-              const qtTaxType = inferQuotationTaxType(quotation)
-              const vatRateDisp = qtTaxType === 'vat_exempt' ? 0 : (quotation.vat_rate ?? 7)
-              return (
-                <>
-                  <div className="flex justify-between font-bold text-slate-800 dark:text-slate-100 border-t border-slate-200 dark:border-slate-700 pt-2">
-                    <span>{qtTaxType === 'vat_included' ? 'ราคาหลังหักส่วนลด (รวม VAT):' : 'ราคาหลังหักส่วนลด:'}</span>
-                    <span className="font-mono">{baht(quotation.after_discount ?? quotation.subtotal ?? 0)} {quotation.currency || 'THB'}</span>
-                  </div>
-                  <div className="flex justify-between text-slate-600 dark:text-slate-300">
-                    <span>ภาษีมูลค่าเพิ่ม (VAT {vatRateDisp}%{qtTaxType === 'vat_included' ? ' รวมในยอด' : ''}):</span>
-                    <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">
-                      {qtTaxType === 'vat_included' ? '' : '+'}{baht(quotation.vat_amount || 0)} {quotation.currency || 'THB'}
-                    </span>
-                  </div>
-                </>
-              )
-            })()}
-            {Number(quotation.wht_amount || 0) > 0 && (
-              <div className="flex justify-between text-amber-700 dark:text-amber-400 font-semibold">
-                <span>หักภาษี ณ ที่จ่าย ({quotation.wht_rate}%):</span>
-                <span className="font-mono font-bold">{baht(quotation.wht_amount || 0)} {quotation.currency || 'THB'}</span>
-              </div>
-            )}
-            <div className="border-t-2 border-sky-400 dark:border-sky-600 pt-2 flex justify-between items-center text-sm font-extrabold text-sky-950 dark:text-sky-300">
-              <span className="text-base">ยอดเงินรวมทั้งสิ้น (Grand Total):</span>
-              <span className="text-xl text-sky-800 dark:text-sky-300 font-mono font-black">
-                {baht(quotation.grand_total || 0)} {quotation.currency || 'THB'}
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
+      {/* 5. ตารางรายการสินค้าและบริการ + สรุปยอดเงิน */}
+      <QuotationItemsSection
+        quotation={quotation}
+        items={items}
+        stockRows={stockRows}
+        stockSummary={stockSummary}
+        prCoverage={prCoverage}
+        deliveryProgress={deliveryProgress}
+        lotSourcesByItem={lotSourcesByItem}
+        isCustomerApproved={isCustomerApproved}
+        canIssueStock={userCanIssueStock}
+        showPrButton={showPrButton}
+        prShortfallUrl={prShortfallUrl}
+        linkState={fromQtState}
+        getOrderedDocUrl={getOrderedDocUrl}
+        totalCost={computedTotalCost}
+        onOpenDeliveryNotice={() => setShowBackorderModal(true)}
+      />
 
       {/* 6. หมายเหตุ ลายเซ็น และไฟล์แนบ: แสดงเฉพาะที่มีข้อมูล */}
       {(quotation.customer_notes || quotation.internal_notes || quotation.signature_url || quotation.attachment_url) && (

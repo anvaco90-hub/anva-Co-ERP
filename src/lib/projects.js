@@ -36,3 +36,21 @@ export async function setProjectStatus(client, id, status) {
   if (error) throw error
   return data.updated_at
 }
+
+/** จำนวนวันรวมวันแรกและวันสุดท้าย; null = วันที่ไม่ครบหรือสิ้นสุดก่อนเริ่ม */
+export function calcDurationDays(startDate, endDate) {
+  const days = Math.round((new Date(endDate || NaN) - new Date(startDate || NaN)) / 86400000)
+  return days >= 0 ? days + 1 : null
+}
+
+/** รหัสถัดไปจากรหัสล่าสุด: บวกเลขท้าย คงจำนวนหลักเดิม และข้ามรหัสที่ใช้แล้ว; '' = เดาไม่ได้ */
+export function nextProjectCode(codesNewestFirst = []) {
+  const match = /^(.*?)(\d{1,15})$/.exec(codesNewestFirst.find((c) => /\d$/.test(c || '')) || '')
+  if (!match) return ''
+  const used = new Set(codesNewestFirst)
+  let n = Number(match[2])
+  let code
+  do code = `${match[1]}${String(++n).padStart(match[2].length, '0')}`
+  while (used.has(code))
+  return code
+}

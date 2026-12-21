@@ -1,7 +1,6 @@
 import { useCompanyProfile } from '../useCompanyProfile'
 import { companyTaxLine, companyAddressLine } from '../../lib/companyProfile'
 import { useEffect, useState } from 'react'
-import { RotateCcw } from 'lucide-react'
 import { baht } from '../../lib/projects'
 import { printElement } from '../../lib/printElement'
 import { creditNoteTaxInvoiceRef, printTitle } from '../../lib/salesDocuments'
@@ -11,14 +10,15 @@ import { supabase } from '../../lib/supabase'
 import { docNo, partyOf } from '../sales/docMeta'
 import { fetchDocItems, fetchQuotationSupplementalDetails, isSummaryInstallmentLine } from '../../lib/salesDocumentsApi'
 import Modal from '../common/Modal'
-import PrintModalHeader, { PRINT_OPTIONS_BAR, PrintOptionRow, PrintTextAction, PrintToggleChip } from './PrintModalHeader'
-import { DEFAULT_PRINT_COLUMNS, visibleItemColumns } from '../../lib/salesDocPrintColumns'
+import PrintModalHeader, { PrintOptionsBar } from './PrintModalHeader'
+import { SALES_PRINT } from '../../lib/printOptions'
+import { visibleItemColumns } from '../../lib/salesDocPrintColumns'
 
 const COLUMN_DEFS = {
   quantity: { label: 'จำนวน', th: 'w-16 p-1.5 text-right', td: 'p-1.5 text-right font-mono', cell: (it) => Number(it.quantity).toLocaleString('th-TH') },
   unit: { label: 'หน่วย', th: 'w-14 p-1.5 text-left', td: 'p-1.5', cell: (it) => it.unit },
   unitPrice: { label: 'ราคา/หน่วย', th: 'w-24 p-1.5 text-right', td: 'p-1.5 text-right font-mono', cell: (it) => baht(it.unit_price) },
-  discount: { label: 'ส่วนลด%', th: 'w-14 p-1.5 text-right', td: 'p-1.5 text-right font-mono', cell: (it) => Number(it.discount_percent || 0) || '' },
+  discount: { label: 'ส่วนลด %', th: 'w-16 whitespace-nowrap p-1.5 text-right', td: 'p-1.5 text-right font-mono', cell: (it) => Number(it.discount_percent || 0) || '' },
   lineTotal: { label: 'จำนวนเงิน', th: 'w-24 p-1.5 text-right', td: 'p-1.5 text-right font-mono', cell: (it) => baht(it.total_amount) },
 }
 
@@ -37,8 +37,8 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
   const payAccounts = usePaymentAccounts({ includeInactive: true })
   const [installmentLabel, setInstallmentLabel] = useState('')
   const [items, setItems] = useState([])
-  const [cols, setCols] = useState(DEFAULT_PRINT_COLUMNS)
-  const visibleCols = visibleItemColumns(cols)
+  const [show, setShow] = useState(SALES_PRINT.defaults)
+  const visibleCols = visibleItemColumns(show)
   const [qtSupp, setQtSupp] = useState({ quotationItems: [], quotationInstallments: [], project: null, partyRecord: null })
   const q = chain?.quotation
   const bl = docType === 'BL' ? doc : chain?.billings?.find((b) => b.id === doc.billing_id || b.id === doc.invoice_id)
@@ -91,6 +91,8 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
         }))
       : items
 
+  const hasQtItemsBox = !showQtItemsPrimary && qtSupp.quotationItems.length > 0
+
   // CN: อ้างอิงใบกำกับภาษีที่ถูกลดหนี้ แทนใบเสนอราคา/ใบวางบิล (ไม่พบ = ใช้อ้างอิงเดิม)
   const cnTaxRef = docType === 'CN' ? creditNoteTaxInvoiceRef(doc, chain) : null
   const CN_MODE_LABEL = { goods: 'คืนสินค้า', qty: 'ลดจำนวน', price: 'ลดราคา', vat: 'แก้ไขภาษีมูลค่าเพิ่ม', services: 'ลดค่าบริการ' }
@@ -111,15 +113,7 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
           onPrint={() => printElement('printable-report', `${title}-${no}`)}
           onClose={onClose}
         />
-        <div className={PRINT_OPTIONS_BAR}>
-          <PrintOptionRow label="คอลัมน์" aside={<PrintTextAction icon={RotateCcw} onClick={() => setCols(DEFAULT_PRINT_COLUMNS)}>รีเซ็ต</PrintTextAction>}>
-            {Object.entries(COLUMN_DEFS).map(([key, def]) => (
-              <PrintToggleChip key={key} checked={Boolean(cols[key])} onChange={(on) => setCols((cc) => ({ ...cc, [key]: on }))}>
-                {def.label}
-              </PrintToggleChip>
-            ))}
-          </PrintOptionRow>
-        </div>
+        <PrintOptionsBar config={SALES_PRINT} show={show} onChange={setShow} hidden={hasQtItemsBox ? [] : ['quotationItems']} />
         <div className="flex-1 overflow-y-auto bg-slate-200/70 p-4 sm:p-8">
           <div id="printable-report" className="mx-auto max-w-[210mm] bg-white p-10 text-xs leading-relaxed text-black shadow-md">
             <div className="flex items-start justify-between border-b-2 border-black pb-4">
@@ -168,14 +162,14 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
                 {printableItems.map((it, i) => (
                   <tr key={i} className="border-b border-neutral-300 align-top">
                     <td className="p-1.5 text-center">{i + 1}</td>
-                    <td className="p-1.5">{it.item_code ? `[${it.item_code}] ` : ''}{it.item_name}{it.description && <div className="text-[10px] text-neutral-600">{it.description}</div>}</td>
+                    <td className="p-1.5">{it.item_code ? `[${it.item_code}] ` : ''}{it.item_name}{show.descriptions && it.description && <div className="text-[10px] text-neutral-600">{it.description}</div>}</td>
                     {visibleCols.map((k) => <td key={k} className={COLUMN_DEFS[k].td}>{COLUMN_DEFS[k].cell(it)}</td>)}
                   </tr>
                 ))}
               </tbody>
             </table>
 
-            {!showQtItemsPrimary && qtSupp.quotationItems.length > 0 && (
+            {show.quotationItems && hasQtItemsBox && (
               <div className="mb-4 rounded border border-neutral-300 bg-neutral-50 p-2.5 text-[10px]">
                 <div className="font-bold mb-1">รายละเอียดสินค้า/บริการตามใบเสนอราคาอ้างอิง ({q?.quotation_no}):</div>
                 <div className="space-y-0.5">
@@ -206,7 +200,7 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
               {docType === 'CN' && doc.refund_method && <div className="text-[11px] text-neutral-600">วิธีคืนเงิน: {doc.refund_method}</div>}
             </div>
 
-            <div className="mt-12 grid grid-cols-2 gap-8 text-center">
+            {show.signatures && <div className="mt-12 grid grid-cols-2 gap-8 text-center">
               {['ผู้รับเอกสาร / ลูกค้า', 'ผู้มีอำนาจลงนาม'].map((l) => (
                 <div key={l} className="rounded border border-neutral-300 p-4">
                   <div className="h-14" />
@@ -214,7 +208,7 @@ export default function SalesDocPrintModal({ docType, doc, chain, onClose }) {
                   <div className="text-[10px] text-neutral-500">วันที่: ..... / ..... / .........</div>
                 </div>
               ))}
-            </div>
+            </div>}
           </div>
         </div>
     </Modal>

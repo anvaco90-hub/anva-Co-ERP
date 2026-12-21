@@ -75,7 +75,7 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
         return (
           <div
             key={i}
-            className={`rounded-xl border p-3 transition shadow-2xs ${
+            className={`rounded-xl border px-3 py-2 transition shadow-2xs ${
               nameEmpty || qtyEmpty || priceEmpty
                 ? 'border-rose-300 dark:border-rose-800 bg-rose-50/25 dark:bg-rose-950/20'
                 : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'
@@ -166,7 +166,7 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
 
             {/* แถบแจ้งเตือนเมื่อวัสดุมีอยู่ในระบบ หรือดึงมาจากใบเสนอราคาขาย */}
             {(matched || Number(it.sellingPriceRef || 0) > 0 || it.costSource === 'manual') && (
-              <div className="mt-2 pt-1.5 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                 {matched && (
                   <>
                     <span className="font-semibold text-emerald-700 dark:text-emerald-400">พัสดุตรงกับรหัส {matched.item_code}</span>
@@ -204,7 +204,7 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
         )
       })}
 
-      <div className="flex items-center justify-between pt-2">
+      <div className="flex items-center justify-between pt-1">
         <button
           type="button"
           className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 px-3.5 py-2 text-sm font-semibold text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition cursor-pointer"

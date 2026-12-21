@@ -17,11 +17,11 @@ export async function loadProjectCost(projectId, { client = defaultSupabase, can
   const [projectRows, budgetItems, quotations, billings, receipts, pos, expenses, fleet, labor, retention, logs, stockIssues, stockAdjustments] = await Promise.all([
     safe('โครงการ', eq('projects', '*', 'id'), warn),
     safe('งบประมาณ', eq('project_budget_items', '*'), warn),
-    safe('ใบเสนอราคา', eq('quotations', 'id, quotation_no, status, subtotal, after_discount, vat_amount, grand_total, total_amount, issue_date, created_at'), warn),
-    safe('ใบวางบิล', eq('sales_invoices', 'id, invoice_no, installment_seq, issue_date, subtotal, vat_amount, total_amount, status'), warn),
+    safe('ใบเสนอราคา', eq('quotations', 'id, quotation_no, status, subtotal, after_discount, vat_amount, grand_total, total_amount, tax_type, issue_date, created_at'), warn),
+    safe('ใบวางบิล', eq('sales_invoices', 'id, invoice_no, installment_seq, issue_date, due_date, subtotal, vat_amount, total_amount, status'), warn),
     safe('ใบเสร็จ', eq('tax_receipts', 'billing_id, status, issue_date, subtotal, total_amount, wht_amount, wht_rate, net_received'), warn),
-    safe('ใบ PO', eq('purchase_orders', 'id, po_no, order_date, status, subtotal, total_amount, grand_total, vat_amount, custom_vendor_name, vendors(vendor_name), purchase_order_items(po_id, item_id, goods_receipt_items(stock_lots(item_id)))'), warn),
-    safe('ค่าใช้จ่าย', eq('expenses', 'id, expense_no, expense_date, status, po_id, subtotal, vat_amount, total_amount, expense_category, account_code, description'), warn),
+    safe('ใบ PO', eq('purchase_orders', 'id, po_no, order_date, status, subtotal, total_amount, grand_total, vat_amount, custom_vendor_name, vendors(vendor_name), purchase_order_items(po_id, item_id, item_name, quantity, unit, goods_receipt_items(stock_lots(item_id)))'), warn),
+    safe('ค่าใช้จ่าย', eq('expenses', 'id, expense_no, expense_date, status, po_id, vendor_id, subtotal, vat_amount, total_amount, expense_category, account_code, description'), warn),
     safe('ฟีดการ์ด', eq('fleet_card_expenses', 'id, slip_no, vehicle_plate, amount, vat_claim, transaction_date'), warn),
     safe('ค่าแรงรายวัน', eq('daily_labor_lines', 'id, worker_name, amount, end_date, daily_labor_sheets(status)'), warn),
     safe('ค่าประกันงาน', eq('retention_guarantees', 'id, retention_no, contractor_name, contract_amount, vat_enabled, wht_enabled, retention_payments(amount, pay_date)'), warn),
@@ -29,6 +29,10 @@ export async function loadProjectCost(projectId, { client = defaultSupabase, can
     safe('ใบเบิกพัสดุ', eq('stock_issues', `id, issue_no, issue_date, approval_status, stock_issue_items(item_id, quantity, unit_cost, ${stockItem})`), warn),
     safe('คืนคลัง', eq('stock_adjustments', `id, adj_no, item_id, qty_before, qty_after, unit_cost, created_at, ${stockItem}`, 'source_project_id'), warn),
   ])
+  // expenses.vendor_id has no foreign key, so the name cannot be embedded in the select above
+  const vendorIds = [...new Set(expenses.map((e) => e.vendor_id).filter(Boolean))]
+  const vendors = vendorIds.length ? await safe('ร้านของค่าใช้จ่าย', client.from('vendors').select('id, vendor_name').in('id', vendorIds), warn) : []
+  const vendorName = Object.fromEntries(vendors.map((v) => [v.id, v.vendor_name]))
   const qIds = quotations.map((q) => q.id)
   const planned = qIds.length ? await safe('แผนงวด', client.from('quotation_installments').select('quotation_id, seq').in('quotation_id', qIds), warn) : []
 
@@ -60,7 +64,7 @@ export async function loadProjectCost(projectId, { client = defaultSupabase, can
       billings,
       receipts,
       pos,
-      expenses,
+      expenses: expenses.map((e) => ({ ...e, vendor_name: vendorName[e.vendor_id] })),
       fleet,
       laborLines: labor.map((l) => ({ ...l, sheet_status: l.daily_labor_sheets?.status })),
       retentionPayments: retention.flatMap((r) => {

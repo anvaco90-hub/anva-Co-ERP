@@ -6,42 +6,13 @@ import { baht } from '../../lib/projects'
 import { buildBoqPrintGroups, boqLaborSummary } from '../../lib/boqLabor'
 import { printElement } from '../../lib/printElement'
 import Modal from '../common/Modal'
-import PrintModalHeader, { PRINT_OPTIONS_BAR, PrintModeSwitch, PrintOptionRow, PrintToggleChip } from './PrintModalHeader'
-
-// แบบเอกสารสำเร็จรูป: เลือกครั้งเดียวแล้วตั้งราคา/ค่าแรง/ต้นทุนให้
-const DOC_MODES = [
-  { label: 'ใช้ภายใน', hint: 'มีราคาทุน กำไร และรายการค่าแรงครบ', set: { prices: true, labor: true, costs: true } },
-  { label: 'ส่งลูกค้า', hint: 'ไม่มีราคาทุน กำไร และอัตราค่าแรง (รวมเป็นบรรทัดเดียว)', set: { prices: false, labor: false, costs: false } },
-]
-const ROW_MODES = [
-  { label: 'หมวดละ 2 รายการ', set: { allItems: false } },
-  { label: 'ทุกรายการ', set: { allItems: true } },
-]
-const PARTS = [
-  ['categories', 'หัวข้อหมวด'],
-  ['quantity', 'จำนวน'],
-  ['prices', 'ราคาทุน'],
-  ['labor', 'ค่าแรง'],
-  ['costs', 'สรุปต้นทุนและกำไร'],
-]
-
-function ModeSwitch({ modes, show, onPick }) {
-  const active = modes.findIndex((m) => Object.entries(m.set).every(([key, value]) => show[key] === value))
-  return (
-    <PrintModeSwitch
-      options={modes.map((m, i) => ({ value: i, label: m.label, hint: m.hint }))}
-      value={active}
-      onChange={(i) => onPick(modes[i].set)}
-    />
-  )
-}
+import PrintModalHeader, { PrintOptionsBar } from './PrintModalHeader'
+import { BOQ_PRINT } from '../../lib/printOptions'
 
 export default function BOQPrintModal({ boq, items, onClose }) {
   const company = useCompanyProfile()
-  const [show, setShow] = useState({ categories: true, quantity: true, allItems: false, ...DOC_MODES[0].set })
+  const [show, setShow] = useState(BOQ_PRINT.defaults)
   if (!boq) return null
-
-  const change = (patch) => setShow((prev) => ({ ...prev, ...patch }))
 
   const handlePrint = () => {
     printElement('printable-report', `BOQ-${String(boq.boq_no || '').replace(/^BOQ-/, '')}`)
@@ -52,7 +23,7 @@ export default function BOQPrintModal({ boq, items, onClose }) {
   // labor detail hidden: keep the cost visible as one line so the rows still account for the grand total
   const laborLine = show.labor ? { count: 0, total: 0 } : boqLaborSummary(items ?? [])
   let rowNo = 0
-  const columnCount = 2 + (show.quantity ? 2 : 0) + (show.prices ? 2 : 0)
+  const columnCount = 2 + BOQ_PRINT.columns.filter(([key]) => show[key]).length
   const dateStr = new Date(boq.created_at).toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' })
   const kwp = Number(boq.system_size_kwp || 0)
 
@@ -67,15 +38,7 @@ export default function BOQPrintModal({ boq, items, onClose }) {
         />
 
         {/* ตัวเลือกก่อนพิมพ์ */}
-        <div className={`${PRINT_OPTIONS_BAR} space-y-2`}>
-          <PrintOptionRow label="แบบเอกสาร"><ModeSwitch modes={DOC_MODES} show={show} onPick={change} /></PrintOptionRow>
-          <PrintOptionRow label="รายการ"><ModeSwitch modes={ROW_MODES} show={show} onPick={change} /></PrintOptionRow>
-          <PrintOptionRow label="ส่วนที่แสดง">
-            {PARTS.map(([key, label]) => (
-              <PrintToggleChip key={key} checked={Boolean(show[key])} onChange={(on) => change({ [key]: on })}>{label}</PrintToggleChip>
-            ))}
-          </PrintOptionRow>
-        </div>
+        <PrintOptionsBar config={BOQ_PRINT} show={show} onChange={setShow} />
 
         {/* ส่วนเอกสารที่พิมพ์ (A4) จัดแบบเดียวกับใบเสนอราคา */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-8 bg-slate-200/70">
@@ -122,18 +85,10 @@ export default function BOQPrintModal({ boq, items, onClose }) {
                 <tr className="border-y-2 border-black bg-neutral-100 font-bold">
                   <th className="py-2 px-2 text-center w-12">ลำดับ</th>
                   <th className="py-2 px-3 text-left">รายการ / รายละเอียด</th>
-                  {show.quantity && (
-                    <>
-                      <th className="py-2 px-3 text-right w-20">จำนวน</th>
-                      <th className="py-2 px-3 text-center w-20">หน่วย</th>
-                    </>
-                  )}
-                  {show.prices && (
-                    <>
-                      <th className="py-2 px-3 text-right w-28">ราคาทุน/หน่วย</th>
-                      <th className="py-2 px-3 text-right w-28">จำนวนเงิน (บาท)</th>
-                    </>
-                  )}
+                  {show.quantity && <th className="py-2 px-3 text-right w-20">จำนวน</th>}
+                  {show.unit && <th className="py-2 px-3 text-center w-20">หน่วย</th>}
+                  {show.unitPrice && <th className="py-2 px-3 text-right w-28">ราคาทุน/หน่วย</th>}
+                  {show.lineTotal && <th className="py-2 px-3 text-right w-28">จำนวนเงิน (บาท)</th>}
                 </tr>
               </thead>
               <tbody>
@@ -149,22 +104,14 @@ export default function BOQPrintModal({ boq, items, onClose }) {
                         <td className="py-2 px-2 text-center text-neutral-500 font-mono">{show.categories ? idx + 1 : ++rowNo}</td>
                         <td className="py-2 px-3">
                           <div className="font-semibold text-neutral-900">{it.item_name}</div>
-                          {it.description && (
+                          {show.descriptions && it.description && (
                             <div className="text-[10px] text-neutral-600 mt-0.5 whitespace-pre-line leading-relaxed">{it.description}</div>
                           )}
                         </td>
-                        {show.quantity && (
-                          <>
-                            <td className="py-2 px-3 text-right font-mono font-semibold">{Number(it.quantity || 0).toLocaleString('th-TH')}</td>
-                            <td className="py-2 px-3 text-center text-neutral-600">{it.unit || '-'}</td>
-                          </>
-                        )}
-                        {show.prices && (
-                          <>
-                            <td className="py-2 px-3 text-right font-mono">{baht(it.print_unit)}</td>
-                            <td className="py-2 px-3 text-right font-mono font-bold">{baht(it.print_total)}</td>
-                          </>
-                        )}
+                        {show.quantity && <td className="py-2 px-3 text-right font-mono font-semibold">{Number(it.quantity || 0).toLocaleString('th-TH')}</td>}
+                        {show.unit && <td className="py-2 px-3 text-center text-neutral-600">{it.unit || '-'}</td>}
+                        {show.unitPrice && <td className="py-2 px-3 text-right font-mono">{baht(it.print_unit)}</td>}
+                        {show.lineTotal && <td className="py-2 px-3 text-right font-mono font-bold">{baht(it.print_total)}</td>}
                       </tr>
                     ))}
                   </Fragment>
@@ -180,18 +127,10 @@ export default function BOQPrintModal({ boq, items, onClose }) {
                     <td className="py-2 px-3">
                       <div className="font-semibold text-neutral-900">ค่าแรงติดตั้งและบริการ</div>
                     </td>
-                    {show.quantity && (
-                      <>
-                        <td className="py-2 px-3 text-right font-mono font-semibold">1</td>
-                        <td className="py-2 px-3 text-center text-neutral-600">งาน</td>
-                      </>
-                    )}
-                    {show.prices && (
-                      <>
-                        <td className="py-2 px-3 text-right font-mono">{baht(laborLine.total)}</td>
-                        <td className="py-2 px-3 text-right font-mono font-bold">{baht(laborLine.total)}</td>
-                      </>
-                    )}
+                    {show.quantity && <td className="py-2 px-3 text-right font-mono font-semibold">1</td>}
+                    {show.unit && <td className="py-2 px-3 text-center text-neutral-600">งาน</td>}
+                    {show.unitPrice && <td className="py-2 px-3 text-right font-mono">{baht(laborLine.total)}</td>}
+                    {show.lineTotal && <td className="py-2 px-3 text-right font-mono font-bold">{baht(laborLine.total)}</td>}
                   </tr>
                 )}
               </tbody>
@@ -221,7 +160,7 @@ export default function BOQPrintModal({ boq, items, onClose }) {
             </div>
 
             {/* ช่องลงนาม */}
-            <div className="mt-10 grid grid-cols-2 gap-8 text-center text-xs break-inside-avoid">
+            {show.signatures && <div className="mt-10 grid grid-cols-2 gap-8 text-center text-xs break-inside-avoid">
               {[
                 ['ผู้ถอดแบบและประมาณราคา', 'วิศวกรผู้ประมาณราคา'],
                 ['ผู้อนุมัติราคาเสนอขาย', 'ผู้จัดการโครงการ / ผู้มีอำนาจลงนาม'],
@@ -238,7 +177,7 @@ export default function BOQPrintModal({ boq, items, onClose }) {
                   </div>
                 </div>
               ))}
-            </div>
+            </div>}
           </div>
         </div>
     </Modal>

@@ -1,4 +1,5 @@
-import { Check, FileText, Printer, X } from 'lucide-react'
+import { Check, FileText, Printer, RotateCcw, X } from 'lucide-react'
+import { activePrintMode } from '../../lib/printOptions'
 
 // แถบตัวเลือกก่อนพิมพ์: ทุกหน้าต่างพิมพ์ใช้กรอบเดียวกัน
 export const PRINT_OPTIONS_BAR = 'no-print border-b border-slate-200 bg-slate-50 px-6 py-3'
@@ -74,6 +75,9 @@ export function PrintOptionRow({ label, children, aside = null }) {
   )
 }
 
+// ช่องเลือก/กรอกในแถบตัวเลือกพิมพ์: สูงเท่าปุ่มและชิปในแถวเดียวกัน
+export const PRINT_FIELD = 'rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-800 focus:border-emerald-500 focus:outline-none'
+
 /** ปุ่มเลือกแบบ (segmented) เลือกได้ทีละหนึ่ง เช่น แบบเอกสาร / ภาษี / ขนาดซอง */
 export function PrintModeSwitch({ options, value, onChange, disabled = false }) {
   return (
@@ -115,6 +119,59 @@ export function PrintToggleChip({ checked, onChange, disabled = false, children 
       <span>{children}</span>
     </button>
   )
+}
+
+/**
+ * แถบตัวเลือกมาตรฐานของเอกสารทุกชนิด: แบบเอกสาร → คอลัมน์ → ส่วนที่แสดง, รีเซ็ตอยู่ขวาบนเสมอ
+ * config มาจาก lib/printOptions; hidden = key ของชิปที่ไม่เกี่ยวกับเอกสารใบนี้
+ */
+export function PrintOptionsBar({ config, show, onChange, hidden = [] }) {
+  const set = (patch) => onChange({ ...show, ...patch })
+  const chips = (list) => list.filter(([key]) => !hidden.includes(key)).map(([key, label]) => (
+    <PrintToggleChip key={key} checked={Boolean(show[key])} onChange={(on) => set({ [key]: on })}>{label}</PrintToggleChip>
+  ))
+  const [first, ...others] = config.groups
+  const modeSwitch = (g) => (
+    <PrintModeSwitch
+      options={g.modes.map((m, i) => ({ value: i, label: m.label, hint: m.hint }))}
+      value={activePrintMode(g.modes, show)}
+      onChange={(i) => set(g.modes[i].set)}
+    />
+  )
+  const rows = [
+    first && {
+      label: first.label,
+      body: (
+        <>
+          {modeSwitch(first)}
+          {activePrintMode(first.modes, show) < 0 && <span className="text-xs font-medium text-amber-700">ปรับเอง</span>}
+          {others.map((g) => (
+            <div key={g.label} className="ml-3 flex items-center gap-2">
+              <span className="text-xs font-bold text-slate-700">{g.label}</span>
+              {modeSwitch(g)}
+            </div>
+          ))}
+        </>
+      ),
+    },
+    config.columns.length > 0 && { label: 'คอลัมน์', body: chips(config.columns) },
+    { label: 'ส่วนที่แสดง', body: chips(config.parts) },
+  ].filter(Boolean)
+
+  return (
+    <div className={`${PRINT_OPTIONS_BAR} space-y-2`}>
+      {rows.map((r, i) => (
+        <PrintOptionRow key={r.label} label={r.label} aside={i === 0 && <PrintResetAction onClick={() => onChange(config.defaults)} />}>
+          {r.body}
+        </PrintOptionRow>
+      ))}
+    </div>
+  )
+}
+
+/** ปุ่มรีเซ็ต: อยู่ขวาสุดของแถวแรกทุกหน้าต่างพิมพ์ */
+export function PrintResetAction({ onClick }) {
+  return <PrintTextAction icon={RotateCcw} onClick={onClick}>รีเซ็ต</PrintTextAction>
 }
 
 /** ลิงก์เล็กท้ายแถว เช่น รีเซ็ต / เลือกทั้งหมด / ล้าง */

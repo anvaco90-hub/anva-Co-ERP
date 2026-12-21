@@ -5,6 +5,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { localYmd, localToday } from '../src/lib/dates.js'
 import { getDashboardPeriodPresets } from '../src/lib/dashboardUtils.js'
 import { getAvailableAccountingYears } from '../src/lib/accountingDateFilter.js'
@@ -73,7 +74,7 @@ describe('source scan: no UTC day or hard-coded year in screens', () => {
       else if (/\.(js|jsx)$/.test(e.name)) files.push(p)
     }
   }
-  walk(new URL('../src', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))
+  walk(fileURLToPath(new URL('../src', import.meta.url)))
 
   it('no "today" taken from the UTC ISO string', () => {
     const bad = /(new Date\(\)|\bnow|\btoday|\bfirstDay|\bpast\d+|\bp)\.toISOString\(\)\.(slice\(0, ?(10|7)\)|slice\(2, ?7\)|split\('T'\)\[0\])/

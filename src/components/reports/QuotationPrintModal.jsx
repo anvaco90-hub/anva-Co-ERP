@@ -1,7 +1,6 @@
 import { useCompanyProfile } from '../useCompanyProfile'
 import { companyTaxLine, companyAddressLine } from '../../lib/companyProfile'
 import { useState, useMemo } from 'react'
-import { RotateCcw } from 'lucide-react'
 import { baht } from '../../lib/projects'
 import {
   buildCustomerPrintGroups,
@@ -19,7 +18,7 @@ import { printElement } from '../../lib/printElement'
 import R2Image from '../R2Image'
 import Modal from '../common/Modal'
 import CustomerQuotationPaper from './CustomerQuotationPaper'
-import PrintModalHeader, { PRINT_OPTIONS_BAR, PrintModeSwitch, PrintOptionRow, PrintTextAction, PrintToggleChip } from './PrintModalHeader'
+import PrintModalHeader, { PRINT_OPTIONS_BAR, PrintModeSwitch, PrintOptionRow, PrintResetAction, PrintTextAction, PrintToggleChip } from './PrintModalHeader'
 
 const VAT_OPTIONS = [
   { value: 'vat_excluded', label: 'แยก VAT +7%', desc: 'ราคาก่อนภาษี + VAT 7%' },
@@ -301,7 +300,7 @@ export default function QuotationPrintModal({
 
         {/* แถบปรับแต่งเลย์เอาต์ก่อนพรีวิว (Modern ERP Customizer Ribbon) */}
         <div className={`${PRINT_OPTIONS_BAR} space-y-2`}>
-          <PrintOptionRow label="แบบเอกสาร">
+          <PrintOptionRow label="แบบเอกสาร" aside={<PrintResetAction onClick={handleReset} />}>
             <PrintModeSwitch options={DOC_MODES} value={docMode} onChange={changeDocMode} />
           </PrintOptionRow>
 
@@ -324,14 +323,14 @@ export default function QuotationPrintModal({
 
           {/* คอลัมน์ในตาราง (แบบงานเหมาไม่มีคอลัมน์ให้เลือก) */}
           {internal && !headingsOnly && (
-            <PrintOptionRow label="คอลัมน์" aside={<PrintTextAction icon={RotateCcw} onClick={handleReset}>รีเซ็ต</PrintTextAction>}>
+            <PrintOptionRow label="คอลัมน์">
               <PrintToggleChip checked={showQuantity} onChange={setShowQuantity}>จำนวน</PrintToggleChip>
               <PrintToggleChip checked={showUnit} onChange={setShowUnit}>หน่วย</PrintToggleChip>
               <PrintToggleChip checked={showUnitPrice} onChange={setShowUnitPrice}>ราคา/หน่วย</PrintToggleChip>
-              <PrintToggleChip checked={showLineTotal} onChange={setShowLineTotal}>จำนวนเงิน</PrintToggleChip>
               {basePrintMode.showPerItemDiscount && (
                 <PrintToggleChip checked={showDiscountCol} onChange={setShowDiscountCol}>ส่วนลด %</PrintToggleChip>
               )}
+              <PrintToggleChip checked={showLineTotal} onChange={setShowLineTotal}>จำนวนเงิน</PrintToggleChip>
             </PrintOptionRow>
           )}
 

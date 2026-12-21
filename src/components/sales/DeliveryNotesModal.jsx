@@ -1,7 +1,7 @@
 import { useCompanyProfile } from '../useCompanyProfile'
 import { companyTaxLine, companyAddressLine } from '../../lib/companyProfile'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Truck, Printer, Plus, X, Ban } from 'lucide-react'
+import { ArrowLeft, Truck, Printer, Plus, X, Ban } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { toast } from '../../lib/toast'
 import { confirmDialog } from '../../lib/confirmDialog'
@@ -13,6 +13,8 @@ import { deliveryBalance, deliveryLines } from '../../lib/deliveryNotes'
 import { isCancelledStatus } from '../../lib/projectFinancials'
 import Modal from '../common/Modal'
 import Button from '../common/Button'
+import PrintModalHeader, { PrintHeaderAction, PrintOptionsBar } from '../reports/PrintModalHeader'
+import { DELIVERY_PRINT } from '../../lib/printOptions'
 import CollapsibleDetailField from '../common/CollapsibleDetailField'
 
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' }) : '-')
@@ -28,6 +30,7 @@ export default function DeliveryNotesModal({ quotation, items = [], onClose }) {
   const [qty, setQty] = useState({})
   const [errors, setErrors] = useState([])
   const [saving, setSaving] = useState(false)
+  const [show, setShow] = useState(DELIVERY_PRINT.defaults)
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('delivery_notes').select('*').eq('quotation_id', quotation.id).order('created_at', { ascending: false })
@@ -91,22 +94,31 @@ export default function DeliveryNotesModal({ quotation, items = [], onClose }) {
 
   return (
     <Modal onClose={onClose} size="lg" label="ใบส่งสินค้า" className="flex max-h-[94vh] flex-col overflow-hidden">
+      {printing ? (
+        <>
+          <PrintModalHeader
+            icon={Truck}
+            title="พิมพ์ใบส่งสินค้า"
+            docNo={printing.dn_no}
+            subtitle={`ลูกค้า: ${printing.customer_name || quotation.customer_name || '-'}`}
+            actions={<PrintHeaderAction icon={ArrowLeft} onClick={() => setMode('list')}>กลับ</PrintHeaderAction>}
+            onPrint={() => printElement('printable-dn', `ใบส่งสินค้า-${printing.dn_no}`)}
+            onClose={onClose}
+          />
+          <PrintOptionsBar config={DELIVERY_PRINT} show={show} onChange={setShow} />
+        </>
+      ) : (
       <div className="no-print flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 px-5 py-4">
         <div className="flex items-center gap-2">
           <Truck className="h-5 w-5 text-[var(--primary)]" />
           <h3 className="text-base font-bold text-slate-900 dark:text-white">ใบส่งสินค้า · {quotation.quotation_no}</h3>
         </div>
         <div className="flex items-center gap-2">
-          {printing && (
-            <>
-              <Button variant="secondary" onClick={() => setMode('list')}>กลับ</Button>
-              <Button icon={<Printer className="h-4 w-4" />} onClick={() => printElement('printable-dn', `ใบส่งสินค้า-${printing.dn_no}`)}>พิมพ์ / บันทึก PDF</Button>
-            </>
-          )}
           {mode === 'list' && <Button icon={<Plus className="h-4 w-4" />} disabled={allDelivered} onClick={openNew}>ออกใบส่งสินค้า</Button>}
           <button type="button" onClick={onClose} title="ปิด" className="rounded-lg border border-slate-300 dark:border-slate-700 p-2"><X className="h-5 w-5" /></button>
         </div>
       </div>
+      )}
 
       <div className="flex-1 overflow-y-auto p-5 text-sm">
         {mode === 'list' && (
@@ -237,15 +249,15 @@ export default function DeliveryNotesModal({ quotation, items = [], onClose }) {
                   {(printing.items || []).map((it, i) => (
                     <tr key={i} className="border-b border-neutral-300">
                       <td className="py-2 text-center">{i + 1}</td>
-                      <td className="py-2">{it.item_name}{it.description && <div className="text-[11px] text-neutral-600">{it.description}</div>}</td>
+                      <td className="py-2">{it.item_name}{show.descriptions && it.description && <div className="text-[11px] text-neutral-600">{it.description}</div>}</td>
                       <td className="py-2 text-right font-mono">{qtyFmt(it.quantity)}</td>
                       <td className="py-2 text-center">{it.unit || '-'}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              {printing.notes && <div className="mt-4"><b>หมายเหตุ:</b> {printing.notes}</div>}
-              <div className="mt-16 grid grid-cols-2 gap-8 text-center">
+              {show.notes && printing.notes && <div className="mt-4"><b>หมายเหตุ:</b> {printing.notes}</div>}
+              {show.signatures && <div className="mt-16 grid grid-cols-2 gap-8 text-center">
                 {['ผู้ส่งสินค้า', 'ผู้รับสินค้า'].map((l) => (
                   <div key={l} className="rounded border border-neutral-300 p-4">
                     <div className="h-14" />
@@ -253,7 +265,7 @@ export default function DeliveryNotesModal({ quotation, items = [], onClose }) {
                     <div className="text-[10px] text-neutral-500">วันที่: ..... / ..... / .........</div>
                   </div>
                 ))}
-              </div>
+              </div>}
             </div>
           </div>
         )}

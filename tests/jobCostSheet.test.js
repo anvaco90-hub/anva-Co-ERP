@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildJobCostSheet, contractOf, expenseBucket } from '../src/lib/jobCostSheet.js'
+import { buildJobCostSheet, contractOf, costDocGroups, expenseBucket, projectAlerts } from '../src/lib/jobCostSheet.js'
 
 describe('jobCostSheet', () => {
   it('contract from approved quotation, else project amount as VAT-inclusive', () => {
@@ -35,7 +35,7 @@ describe('jobCostSheet', () => {
       retentionPayments: [{ amount: 1000 }],
       officeAllocated: 1500,
     })
-    assert.deepEqual(s.installments[0], { id: 'b1', no: undefined, seq: 1, pct: 30, subtotal: 30000, vat: 2100, total: 32100, received: 32100, wht: 900, whtRate: 3, net: 31200 })
+    assert.deepEqual(s.installments[0], { id: 'b1', no: undefined, seq: 1, date: undefined, dueDate: undefined, pct: 30, subtotal: 30000, vat: 2100, total: 32100, received: 32100, wht: 900, whtRate: 3, net: 31200 })
     assert.deepEqual(s.billed, { count: 1, planned: 3, pct: 30, subtotal: 30000, vat: 2100, total: 32100 })
     assert.deepEqual(s.buckets, { materials: 10000, stock: 0, transport: 2000, fuel: 500, labor: 4000, office: 1500, salary: 0, other: 0 })
     assert.equal(s.totalCost, 18000)
@@ -140,4 +140,39 @@ it('contract value: VAT is not added twice, and withholding tax does not shrink 
   assert.deepEqual([inc.subtotal, inc.vat, inc.total], [1000, 70, 1070])
   const exempt = contractOf({}, [{ status: 'approved', tax_type: 'vat_exempt', after_discount: 500, vat_amount: 0 }])
   assert.deepEqual([exempt.subtotal, exempt.vat, exempt.total], [500, 0, 500])
+})
+
+const docs = {
+  pos: [
+    { id: 'p1', po_no: 'PO1', status: 'open', subtotal: 100, vendors: { vendor_name: 'ร้านเล็ก' }, purchase_order_items: [{ item_id: 'A', item_name: 'สายไฟ', quantity: 2, unit: 'ม้วน' }] },
+    { id: 'p2', po_no: 'PO2', status: 'received', subtotal: 900, vendors: { vendor_name: 'ร้านใหญ่' } },
+  ],
+  expenses: [{ id: 'e1', expense_no: 'EXP1', subtotal: 50, description: 'ค่าขนส่ง', vendor_name: 'ขนส่งเร็ว' }],
+  stockIssues: [{ id: 'i', issue_no: 'ISS1', stock_issue_items: [{ item_id: 'A', quantity: 1, unit_cost: 40, inventory_items: { item_name: 'สายไฟ', unit: 'ม้วน' } }] }],
+}
+
+it('cost documents: biggest first, searchable by number, shop or item; rows already in a PO add nothing', () => {
+  const s = buildJobCostSheet(docs)
+  const ids = (q) => costDocGroups(s, q).flatMap((g) => g.rows.map((r) => r.no))
+  assert.deepEqual(ids(''), ['PO2', 'PO1', 'EXP1', 'ISS1'])
+  assert.deepEqual(ids(' po1 '), ['PO1'])
+  assert.deepEqual(ids('ขนส่งเร็ว'), ['EXP1'])
+  assert.deepEqual(costDocGroups(s, 'สายไฟ').map((g) => [g.key, g.amount]), [['po', 100], ['stock', 0]])
+  assert.deepEqual(ids('ไม่มี'), [])
+  assert.equal(costDocGroups(s).reduce((t, g) => t + g.amount, 0), s.directCost)
+})
+
+it('alerts: what is late, over budget or still waiting; a healthy project has none', () => {
+  const s = buildJobCostSheet({
+    ...docs,
+    project: { budget_total: 500 },
+    billings: [
+      { id: 'b1', installment_seq: 1, subtotal: 100, total_amount: 107, due_date: '2026-12-01' },
+      { id: 'b2', installment_seq: 2, subtotal: 200, total_amount: 214, due_date: '2026-12-18' },
+    ],
+  })
+  const titles = projectAlerts(s, { status: 'in_progress', end_date: '2026-12-10' }, '2026-12-18').map((a) => a.title)
+  assert.deepEqual(titles, ['เลยกำหนดสัญญา', 'ใช้เกินงบรวม', 'เลยกำหนดรับเงิน 1 งวด', 'รอรับเงิน 1 งวด', 'PO ยังรับของไม่ครบ 1 ใบ'])
+  assert.equal(projectAlerts(s, { end_date: '2026-12-10', contract_extension_end: '2026-12-18' }, '2026-12-18').some((a) => a.title === 'เลยกำหนดสัญญา'), false)
+  assert.deepEqual(projectAlerts(buildJobCostSheet({}), {}, '2026-12-18'), [])
 })

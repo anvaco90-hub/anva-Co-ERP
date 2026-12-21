@@ -9,7 +9,7 @@ import {
   poBoughtItemIdsOf,
   resolveExpenseBudgetCategory,
 } from './projectFinancials.js'
-import { BUDGET_CATEGORIES } from './projects.js'
+import { BUDGET_CATEGORIES, baht } from './projects.js'
 
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100
 const live = (rows = []) => rows.filter((r) => !isCancelledStatus(r?.status))
@@ -103,6 +103,8 @@ export function buildJobCostSheet({
         id: b.id,
         no: b.invoice_no,
         seq: b.installment_seq || i + 1,
+        date: b.issue_date,
+        dueDate: b.due_date,
         pct: contract.subtotal ? r2((subtotal / contract.subtotal) * 100) : 0,
         subtotal,
         vat: r2(b.vat_amount),
@@ -134,21 +136,24 @@ export function buildJobCostSheet({
   const stockRows = stockRowsOf(stockIssues, stockAdjustments, poBought)
 
   const lines = []
-  const add = (source, bucket, cat, amount, id, no, date, label) =>
-    lines.push({ source, bucket, category: BUDGET_CATEGORIES[cat] ?? cat, amount: r2(amount), id, no, date, label })
+  const add = (source, bucket, cat, amount, id, no, date, label, extra = {}) =>
+    lines.push({ source, bucket, category: BUDGET_CATEGORIES[cat] ?? cat, amount: r2(amount), id, no, date, label, ...extra })
   const byVendor = new Map()
   const addVendor = (name, amount) => byVendor.set(name, r2((byVendor.get(name) || 0) + amount))
 
   for (const po of livePos) {
     const amt = r2(preVat(po))
     const v = po.vendors?.vendor_name || po.custom_vendor_name || 'ไม่ระบุร้าน'
-    add('po', 'materials', 0, amt, po.id, po.po_no, po.order_date, v)
+    add('po', 'materials', 0, amt, po.id, po.po_no, po.order_date, v, {
+      status: po.status,
+      detail: (po.purchase_order_items || []).filter((i) => i.item_name).map((i) => `${i.item_name} ${Number(i.quantity)} ${i.unit || ''}`.trim()).join(', '),
+    })
     addVendor(v, amt)
   }
   // a PO-linked expense is the PO's bill: counted once through the PO
   for (const e of live(expenses).filter((x) => !x.po_id)) {
     const k = expenseBucket(e)
-    add('expense', k, resolveExpenseBudgetCategory(e), preVat(e), e.id, e.expense_no, e.expense_date, e.description || e.expense_category || '-')
+    add('expense', k, resolveExpenseBudgetCategory(e), preVat(e), e.id, e.expense_no, e.expense_date, e.description || e.expense_category || '-', { detail: e.vendor_name || '' })
     if (k === 'materials') addVendor(e.vendor_name || e.expense_category || 'ไม่ระบุร้าน', r2(preVat(e)))
   }
   for (const r of stockRows.filter((x) => !x.inPo)) add('stock', 'stock', 0, r.amount, r.id, r.no, r.date, r.itemName)
@@ -196,4 +201,46 @@ export function buildJobCostSheet({
     leftAfterCost: r2(received.subtotal - totalCost),
     projectedMargin: r2(contract.subtotal - totalCost),
   }
+}
+
+/** Cost documents per source, biggest first, kept only when they match the search text. Rows already in a PO show but add nothing. */
+export function costDocGroups(sheet, search = '') {
+  const term = search.trim().toLowerCase()
+  const stock = sheet.stockRows.map((r) => ({ ...r, label: r.itemName, detail: `${r.qty} ${r.unit} × ${baht(r.unitCost)}` }))
+  return ['po', 'expense', 'stock', 'fleet', 'labor', 'retention']
+    .map((key) => {
+      const rows = (key === 'stock' ? stock : sheet.lines.filter((l) => l.source === key))
+        .filter((r) => [r.no, r.label, r.detail].join(' ').toLowerCase().includes(term))
+        .sort((a, b) => b.amount - a.amount)
+      return { key, rows, amount: sum(rows.filter((r) => !r.inPo), (r) => r.amount) }
+    })
+    .filter((g) => g.rows.length > 0)
+}
+
+/** What the reader must act on. today is YYYY-MM-DD. */
+export function projectAlerts(sheet, project = {}, today = '') {
+  const out = []
+  const add = (tone, title, text) => out.push({ tone, title, text })
+  const day = (d) => String(d || '').slice(0, 10)
+
+  if (project.status === 'on_hold') add('bad', 'โครงการหยุดชั่วคราว', 'ตรวจสอบก่อนสั่งซื้อหรือวางบิลเพิ่ม')
+  const end = [day(project.end_date), day(project.contract_extension_end)].sort().pop()
+  if (end && end < today && project.status !== 'completed') add('bad', 'เลยกำหนดสัญญา', `${Math.round((new Date(today) - new Date(end)) / 86400000)} วัน`)
+
+  if (sheet.budget > 0 && sheet.remaining < 0) add('bad', 'ใช้เกินงบรวม', baht(-sheet.remaining))
+  // a project whose budget was never split by category has nothing to compare against
+  const over = sheet.categories.some((c) => c.budgeted > 0) ? sheet.categories.filter((c) => c.actual > c.budgeted) : []
+  if (over.length) add('bad', `เกินงบ ${over.length} หมวด`, over.map((c) => `${c.name.replace(/^หมวด/, '')} ${baht(c.actual - c.budgeted)}`).join(', '))
+  if (sheet.contract.subtotal > 0 && sheet.projectedMargin < 0) add('bad', 'คาดว่าขาดทุน', baht(-sheet.projectedMargin))
+
+  const unpaid = sheet.installments.filter((x) => x.total - x.received > 0.01)
+  const late = unpaid.filter((x) => x.dueDate && day(x.dueDate) < today)
+  const owed = (rows) => baht(sum(rows, (x) => x.total - x.received))
+  if (late.length) add('bad', `เลยกำหนดรับเงิน ${late.length} งวด`, `${owed(late)} (รวม VAT)`)
+  if (unpaid.length > late.length) add('warn', `รอรับเงิน ${unpaid.length - late.length} งวด`, `${owed(unpaid.filter((x) => !late.includes(x)))} (รวม VAT)`)
+
+  const waiting = sheet.lines.filter((l) => l.source === 'po' && (l.status === 'open' || l.status === 'partial'))
+  if (waiting.length) add('warn', `PO ยังรับของไม่ครบ ${waiting.length} ใบ`, baht(sum(waiting, (l) => l.amount)))
+  if (sheet.laborPending > 0) add('warn', 'ค่าแรงรายวันค้างจ่าย', `${baht(sheet.laborPending)} (ยังไม่นับในต้นทุน)`)
+  return out
 }

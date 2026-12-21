@@ -1,10 +1,14 @@
 import { useCompanyProfile } from '../useCompanyProfile'
 import { baht } from '../../lib/projects'
 import { printElement } from '../../lib/printElement'
+import { PR_PRINT } from '../../lib/printOptions'
+import { useState } from 'react'
 import Modal from '../common/Modal'
+import PrintModalHeader, { PrintOptionsBar } from './PrintModalHeader'
 
 export default function PRDocumentModal({ pr, items, onClose }) {
   const company = useCompanyProfile()
+  const [show, setShow] = useState(PR_PRINT.defaults)
   if (!pr) return null
 
   const handlePrint = () => {
@@ -21,32 +25,18 @@ export default function PRDocumentModal({ pr, items, onClose }) {
   )
 
   return (
-    <Modal size="lg" className="flex max-h-[95vh] flex-col overflow-hidden">
-        {/* แถบควบคุมด้านบน */}
-        <div className="no-print flex items-center justify-between border-b border-steel-200 bg-steel-100 px-6 py-3">
-          <div className="flex items-center gap-2">
-            <span className="text-xl"></span>
-            <span className="font-bold text-ink">พิมพ์ใบขอซื้อ / บันทึก PDF (PR: {pr.pr_no})</span>
-          </div>
-          <div className="flex items-center gap-3">
-            <button
-              onClick={handlePrint}
-              className="inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white shadow-md hover:bg-[var(--primary-hover)] transition"
-            >
-              <span>️</span>
-              <span>พิมพ์ใบขอซื้อ / บันทึกเป็น PDF</span>
-            </button>
-            <button
-              onClick={onClose}
-              className="rounded-lg border border-steel-300 bg-white px-3 py-2 text-sm font-medium text-steel-700 hover:bg-steel-50"
-            >
-              ปิดหน้าต่าง
-            </button>
-          </div>
-        </div>
+    <Modal onClose={onClose} size="lg" className="flex max-h-[95vh] flex-col overflow-hidden">
+        <PrintModalHeader
+          title="พิมพ์ใบขอซื้อ"
+          docNo={pr.pr_no}
+          subtitle={`ผู้ขอซื้อ: ${pr.creator?.full_name || 'เจ้าหน้าที่หน้างาน / สโตร์'}`}
+          onPrint={handlePrint}
+          onClose={onClose}
+        />
+        <PrintOptionsBar config={PR_PRINT} show={show} onChange={setShow} />
 
         {/* ส่วนเอกสารที่พิมพ์ */}
-        <div className="flex-1 overflow-y-auto p-8 bg-steel-50">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-8 bg-slate-200/70">
           <div
             id="printable-report"
             className="mx-auto max-w-[210mm] bg-white p-8 shadow-sm border border-steel-200 rounded text-black font-sans leading-relaxed text-xs"
@@ -71,11 +61,11 @@ export default function PRDocumentModal({ pr, items, onClose }) {
 
             {/* ข้อมูลโครงการ */}
             <div className="my-4 rounded border border-neutral-300 p-3 text-xs space-y-1">
-              <div>โครงการ: <b className="text-sm">{pr.custom_project_name || (pr.projects ? `${pr.projects.project_code} ${pr.projects.project_name}` : 'ของกลางบริษัท / สต็อกส่วนกลาง')}</b></div>
-              {pr.customer_name && <div>ลูกค้า / ผู้ว่าจ้าง: <b>{pr.customer_name}</b></div>}
-              {pr.suggested_vendor && <div>ร้านค้าแนะนำ / แหล่งซื้อ: <b>{pr.suggested_vendor}</b></div>}
+              {show.internalInfo && <div>โครงการ: <b className="text-sm">{pr.custom_project_name || (pr.projects ? `${pr.projects.project_code} ${pr.projects.project_name}` : 'ของกลางบริษัท / สต็อกส่วนกลาง')}</b></div>}
+              {show.internalInfo && pr.customer_name && <div>ลูกค้า / ผู้ว่าจ้าง: <b>{pr.customer_name}</b></div>}
+              {show.internalInfo && pr.suggested_vendor && <div>ร้านค้าแนะนำ / แหล่งซื้อ: <b>{pr.suggested_vendor}</b></div>}
               <div>ผู้ขอซื้อ: <b>{pr.creator?.full_name || 'เจ้าหน้าที่หน้างาน / สโตร์'}</b></div>
-              {pr.notes && <div>วัตถุประสงค์ / หมายเหตุ: <span className="italic">{pr.notes}</span></div>}
+              {show.internalInfo && pr.notes && <div>วัตถุประสงค์ / หมายเหตุ: <span className="italic">{pr.notes}</span></div>}
             </div>
 
             {/* ตารางรายการขอซื้อ */}
@@ -84,10 +74,10 @@ export default function PRDocumentModal({ pr, items, onClose }) {
                 <tr className="border-y-2 border-black bg-neutral-100 font-bold">
                   <th className="py-2 px-2 text-center w-10">ลำดับ</th>
                   <th className="py-2 px-3 text-left">รายการวัสดุที่ต้องการ</th>
-                  <th className="py-2 px-2 text-right w-24">จำนวน</th>
-                  <th className="py-2 px-2 text-center w-16">หน่วย</th>
-                  <th className="py-2 px-3 text-right w-28">ราคาประมาณการ/หน่วย</th>
-                  <th className="py-2 px-3 text-right w-32">รวมประมาณการ (บาท)</th>
+                  {show.quantity && <th className="py-2 px-2 text-right w-24">จำนวน</th>}
+                  {show.unit && <th className="py-2 px-2 text-center w-16">หน่วย</th>}
+                  {show.unitPrice && <th className="py-2 px-3 text-right w-28">ราคาประมาณการ/หน่วย</th>}
+                  {show.lineTotal && <th className="py-2 px-3 text-right w-32">รวมประมาณการ (บาท)</th>}
                 </tr>
               </thead>
               <tbody>
@@ -97,24 +87,24 @@ export default function PRDocumentModal({ pr, items, onClose }) {
                     <tr key={it.id || idx} className="border-b border-neutral-200">
                       <td className="py-2 px-2 text-center text-neutral-500">{idx + 1}</td>
                       <td className="py-2 px-3 font-medium">{it.item_name}</td>
-                      <td className="py-2 px-2 text-right font-semibold">{it.quantity}</td>
-                      <td className="py-2 px-2 text-center text-neutral-600">{it.unit || '-'}</td>
-                      <td className="py-2 px-3 text-right">{baht(it.estimated_price)}</td>
-                      <td className="py-2 px-3 text-right font-semibold">{baht(estLine)}</td>
+                      {show.quantity && <td className="py-2 px-2 text-right font-semibold">{it.quantity}</td>}
+                      {show.unit && <td className="py-2 px-2 text-center text-neutral-600">{it.unit || '-'}</td>}
+                      {show.unitPrice && <td className="py-2 px-3 text-right">{baht(it.estimated_price)}</td>}
+                      {show.lineTotal && <td className="py-2 px-3 text-right font-semibold">{baht(estLine)}</td>}
                     </tr>
                   )
                 })}
               </tbody>
-              <tfoot>
-                <tr className="border-t-2 border-black font-bold text-sm bg-neutral-100">
-                  <td colSpan={5} className="py-2 px-3 text-right">ยอดรวมประมาณการทั้งสิ้น:</td>
-                  <td className="py-2 px-3 text-right text-sky-800">{baht(totalEstimated)}</td>
-                </tr>
-              </tfoot>
             </table>
+            {show.totals && (
+              <div className="flex justify-end gap-6 border-t-2 border-black bg-neutral-100 px-3 py-2 text-sm font-bold break-inside-avoid">
+                <span>ยอดรวมประมาณการทั้งสิ้น:</span>
+                <span className="text-sky-800">{baht(totalEstimated)}</span>
+              </div>
+            )}
 
             {/* ช่องลงนาม */}
-            <div className="mt-16 grid grid-cols-3 gap-6 text-center text-xs">
+            {show.signatures && <div className="mt-16 grid grid-cols-3 gap-6 text-center text-xs break-inside-avoid">
               <div className="space-y-12">
                 <div className="border-b border-dotted border-black w-3/4 mx-auto" />
                 <div>
@@ -141,7 +131,7 @@ export default function PRDocumentModal({ pr, items, onClose }) {
                   <p className="text-[10px] text-neutral-400">วันที่: ..... / ..... / .........</p>
                 </div>
               </div>
-            </div>
+            </div>}
           </div>
         </div>
     </Modal>
