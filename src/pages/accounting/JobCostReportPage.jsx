@@ -43,22 +43,23 @@ export default function JobCostReportPage() {
   const [stockIssues, setStockIssues] = useState([])
   const [stockAdjustments, setStockAdjustments] = useState([])
   const [salesInvoices, setSalesInvoices] = useState([])
+  const [lotUsage, setLotUsage] = useState([])
 
   const loadData = useCallback(async () => {
     setLoading(true)
     try {
-      const [prjRes, poRes, expRes, issRes, adjRes, invRes] = await Promise.all([
+      const [prjRes, poRes, expRes, issRes, adjRes, invRes, usageRes] = await Promise.all([
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
         fetchAll(() => supabase.from('purchase_orders').select('id, project_id, order_date, created_at, total_amount, grand_total, status, purchase_order_items(item_id, goods_receipt_items(stock_lots(item_id)))')),
         fetchAll(() => supabase.from('expenses').select('id, project_id, po_id, expense_date, created_at, total_amount, status')),
         fetchAll(() => supabase
           .from('stock_issues')
-          .select('id, project_id, issue_date, created_at, approval_status, stock_issue_items(item_id, quantity, unit_cost, inventory_items(avg_unit_cost))'))
+          .select('id, project_id, issue_date, created_at, approval_status, stock_issue_items(id, item_id, quantity, unit_cost, inventory_items(avg_unit_cost))'))
           .then((r) =>
             r.error
               ? fetchAll(() => supabase
                   .from('stock_issues')
-                  .select('id, project_id, issue_date, created_at, stock_issue_items(item_id, quantity, unit_cost, inventory_items(avg_unit_cost))'))
+                  .select('id, project_id, issue_date, created_at, stock_issue_items(id, item_id, quantity, unit_cost, inventory_items(avg_unit_cost))'))
               : r
           ),
         fetchAll(() => supabase
@@ -67,15 +68,20 @@ export default function JobCostReportPage() {
         fetchAll(() => supabase
           .from('sales_invoices')
           .select('id, project_id, issue_date, created_at, total_amount, status')),
+        // 175: lots each issue line used (own PO lots are not costed again; other projects' use credits the buyer)
+        fetchAll(() => supabase
+          .from('stock_issue_lot_usage')
+          .select('id, issue_item_id, qty, lot_unit_cost, lot_type, source_project_id, stock_issues(project_id, issue_date, created_at, approval_status)')),
       ])
 
-      setLoadError(loadErrorOf(prjRes, poRes, expRes, issRes, adjRes, invRes))
+      setLoadError(loadErrorOf(prjRes, poRes, expRes, issRes, adjRes, invRes, usageRes))
       setProjects(prjRes.data || [])
       setPurchaseOrders(poRes.data || [])
       setExpenses(expRes.data || [])
       setStockIssues(issRes.data || [])
       setStockAdjustments(adjRes.data || [])
       setSalesInvoices(invRes.data || [])
+      setLotUsage(usageRes.data || [])
     } finally {
       setLoading(false)
     }
@@ -108,6 +114,7 @@ export default function JobCostReportPage() {
       stockIssues,
       stockAdjustments,
       salesInvoices,
+      lotUsage,
     })
   }, [
     selectedYear,
@@ -119,6 +126,7 @@ export default function JobCostReportPage() {
     stockIssues,
     stockAdjustments,
     salesInvoices,
+    lotUsage,
   ])
 
   const monthlyTrend = useMemo(
@@ -132,6 +140,7 @@ export default function JobCostReportPage() {
         stockIssues,
         stockAdjustments,
         salesInvoices,
+        lotUsage,
       }),
     [
       selectedYear,
@@ -142,6 +151,7 @@ export default function JobCostReportPage() {
       stockIssues,
       stockAdjustments,
       salesInvoices,
+      lotUsage,
     ]
   )
 

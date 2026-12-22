@@ -1,4 +1,4 @@
-import { isStockIssuePosted, poBoughtItemIdsOf } from './projectFinancials.js'
+import { isStockIssuePosted, lotUsageByLine, poBoughtItemIdsOf, splitIssueLineQty } from './projectFinancials.js'
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100
 
@@ -21,12 +21,13 @@ const matchesYearMonth = (isoDate, year, month) => {
   return true
 }
 
-const sumIssueItems = (iss, bought) =>
+// 175: the part of a line taken from the project's own PO lots is already in its PO cost
+const sumIssueItems = (iss, bought, usageByLine) =>
   (iss?.stock_issue_items || []).reduce((sum, line) => {
-    if (bought?.has(line?.item_id ?? line?.inventory_items?.id)) return sum
+    const { costQty } = splitIssueLineQty(line, { projectId: iss.project_id, usage: usageByLine.get(line?.id) || [], bought: bought || new Set() })
     const unitCost =
       Number(line?.unit_cost) > 0 ? Number(line.unit_cost) : Number(line?.inventory_items?.avg_unit_cost || 0)
-    return sum + (Number(line?.quantity) || 0) * unitCost
+    return sum + costQty * unitCost
   }, 0)
 
 export function buildMonthlyJobCostRows({
@@ -38,8 +39,10 @@ export function buildMonthlyJobCostRows({
   stockIssues = [],
   stockAdjustments = [],
   salesInvoices = [],
+  lotUsage = [],
 }) {
   const map = new Map()
+  const usageByLine = lotUsageByLine(lotUsage)
   const ensureRow = (p) => {
     if (!p?.id) return null
     if (!map.has(p.id)) {
@@ -52,6 +55,7 @@ export function buildMonthlyJobCostRows({
         expenseCost: 0,
         storeIssued: 0,
         storeReturned: 0,
+        storeTransferredOut: 0,
         storeNetCost: 0,
         totalCost: 0,
         grossProfit: 0,
@@ -99,7 +103,7 @@ export function buildMonthlyJobCostRows({
     if (!isStockIssuePosted(iss)) continue
     if (!matchesYearMonth(iss.issue_date || iss.created_at, year, month)) continue
     const row = map.get(iss.project_id)
-    if (row) row.storeIssued = round2(row.storeIssued + sumIssueItems(iss, poBought.get(iss.project_id)))
+    if (row) row.storeIssued = round2(row.storeIssued + sumIssueItems(iss, poBought.get(iss.project_id), usageByLine))
   }
 
   for (const adj of stockAdjustments || []) {
@@ -115,9 +119,21 @@ export function buildMonthlyJobCostRows({
     }
   }
 
+  // 175: a project's PO lots used by another project's (or office) approved issue: credit the buying project,
+  // in the month of that issue, at the lot cost
+  for (const u of lotUsage || []) {
+    const iss = u?.stock_issues
+    if (u?.lot_type !== 'receipt' || !u.source_project_id || !iss || iss.project_id === u.source_project_id) continue
+    if (isCancelled(iss.status) || !isStockIssuePosted(iss)) continue
+    if (!matchesYearMonth(iss.issue_date || iss.created_at, year, month)) continue
+    const row = map.get(u.source_project_id)
+    if (row) row.storeTransferredOut = round2(row.storeTransferredOut + Number(u.qty || 0) * Number(u.lot_unit_cost || 0))
+  }
+
   const rows = []
   for (const r of map.values()) {
-    r.storeNetCost = round2(Math.max(0, r.storeIssued - r.storeReturned))
+    // the credit is not clamped at 0: it gives back PO cost, not store cost
+    r.storeNetCost = round2(Math.max(0, r.storeIssued - r.storeReturned) - r.storeTransferredOut)
     r.totalCost = round2(r.poCost + r.expenseCost + r.storeNetCost)
     r.grossProfit = round2(r.revenue - r.totalCost)
     r.marginPct = r.revenue > 0 ? round2((r.grossProfit / r.revenue) * 100) : 0
@@ -138,6 +154,7 @@ export function buildMonthlyTrendForProject({
   stockIssues = [],
   stockAdjustments = [],
   salesInvoices = [],
+  lotUsage = [],
 }) {
   const targetProjects =
     projectId === 'ALL' ? projects : (projects || []).filter((p) => p.id === projectId)
@@ -153,6 +170,7 @@ export function buildMonthlyTrendForProject({
       stockIssues,
       stockAdjustments,
       salesInvoices,
+      lotUsage,
     })
 
     const revenue = round2(rows.reduce((s, r) => s + r.revenue, 0))

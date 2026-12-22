@@ -74,3 +74,29 @@ test('stock bought on the project PO is not counted again, across months', () =>
   })
   assert.equal(rows[0].storeNetCost, 100)
 })
+
+// P10 (175): own-PO lots are not costed again; lots used by another project credit the buyer in that month
+test('lot usage: own PO lots skipped, other project use credited to the buyer', () => {
+  const rows = buildMonthlyJobCostRows({
+    year: 2026,
+    month: 12,
+    projects: sampleData.projects,
+    purchaseOrders: [{ project_id: 'p1', order_date: '2026-12-01', grand_total: 1000, status: 'approved', purchase_order_items: [{ item_id: 'X' }] }],
+    stockIssues: [
+      { project_id: 'p1', issue_date: '2026-12-02', approval_status: 'อนุมัติแล้ว', stock_issue_items: [{ id: 'l1', item_id: 'X', quantity: 3, unit_cost: 100 }] },
+      { project_id: 'p2', issue_date: '2026-12-03', approval_status: 'อนุมัติแล้ว', stock_issue_items: [{ id: 'l2', item_id: 'X', quantity: 2, unit_cost: 100 }] },
+    ],
+    lotUsage: [
+      { issue_item_id: 'l1', qty: 2, lot_unit_cost: 90, lot_type: 'receipt', source_project_id: 'p1', stock_issues: { project_id: 'p1', issue_date: '2026-12-02', approval_status: 'อนุมัติแล้ว' } },
+      { issue_item_id: 'l1', qty: 1, lot_unit_cost: 80, lot_type: 'receipt', source_project_id: null, stock_issues: { project_id: 'p1', issue_date: '2026-12-02', approval_status: 'อนุมัติแล้ว' } },
+      { issue_item_id: 'l2', qty: 2, lot_unit_cost: 90, lot_type: 'receipt', source_project_id: 'p1', stock_issues: { project_id: 'p2', issue_date: '2026-12-03', approval_status: 'อนุมัติแล้ว' } },
+    ],
+  })
+  const p1 = rows.find((r) => r.project_id === 'p1')
+  const p2 = rows.find((r) => r.project_id === 'p2')
+  assert.equal(p1.storeIssued, 100) // only the 1 unit from the central lot
+  assert.equal(p1.storeTransferredOut, 180) // 2 x 90 used by p2
+  assert.equal(p1.storeNetCost, -80)
+  assert.equal(p1.totalCost, 920)
+  assert.equal(p2.storeIssued, 200)
+})

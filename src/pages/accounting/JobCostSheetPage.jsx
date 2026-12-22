@@ -34,6 +34,7 @@ const SOURCES = {
   fleet: 'ค่าน้ำมัน (ฟีดการ์ด)',
   labor: 'ค่าแรงรายวัน',
   retention: 'ค่าประกันงาน',
+  payroll: 'เงินเดือน (รอบจ่ายที่ระบุโครงการ)',
 }
 const TOP_DOCS = 5
 const DOC_PATHS = { po: '/purchasing/po/', expense: '/accounting/expenses/' }
@@ -363,7 +364,9 @@ function Report({ sheet, project: p, companyName, lastUpdate, canSeeOffice, exte
     {
       k: 'กำไรคาดการณ์',
       v: hasContract ? baht(sheet.projectedMargin) : '-',
-      sub: hasContract ? `${((sheet.projectedMargin / sheet.contract.subtotal) * 100).toFixed(1)}% ของสัญญา` : 'คำนวณได้เมื่อมีมูลค่าสัญญา',
+      sub: hasContract
+        ? `${((sheet.projectedMargin / sheet.contract.subtotal) * 100).toFixed(1)}% ของสัญญา${sheet.credited.subtotal > 0 ? ` (หักใบลดหนี้ ${baht(sheet.credited.subtotal)})` : ''}`
+        : 'คำนวณได้เมื่อมีมูลค่าสัญญา',
       tone: !hasContract ? '' : sheet.projectedMargin < 0 ? bad : good,
     },
   ]
@@ -455,6 +458,7 @@ function Report({ sheet, project: p, companyName, lastUpdate, canSeeOffice, exte
         <Section title="เงินเข้าเทียบต้นทุน" note="ก่อน VAT" className="break-inside-avoid md:col-span-2 print:col-span-2">
           <Line k="วางบิลแล้ว" v={baht(sheet.billed.subtotal)} />
           <Line k="รับเงินแล้ว" v={baht(sheet.received.subtotal)} />
+          {sheet.credited.refunded > 0 && <Line k="หัก คืนเงินตามใบลดหนี้" v={baht(-sheet.credited.refunded)} />}
           <Line k="หัก ต้นทุนรวม" v={baht(sheet.totalCost ? -sheet.totalCost : 0)} />
           <Line strong k="คงเหลือตอนนี้" v={baht(sheet.leftAfterCost)} tone={sheet.leftAfterCost < 0 ? bad : sheet.leftAfterCost > 0 ? good : ''} />
           {sheet.leftAfterCost < 0 && <p className={`text-xs ${muted}`}>ต้นทุนสูงกว่าเงินที่รับเข้ามา</p>}

@@ -15,7 +15,6 @@ import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
 import { exportToCSV, formatThaiDate } from '../../lib/accounting'
 import { openFile, uploadFile } from '../../lib/files'
-import { getRoleCodes } from '../../lib/accountRoles'
 import {
   createDefaultAccountingDateFilter,
   matchesAccountingDateFilter,
@@ -24,7 +23,7 @@ import {
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import PayExpenseModal from '../../components/expenses/PayExpenseModal'
 import { ReasonDialog } from '../expenses/ExpenseDetailPage'
-import { cancelExpense, createExpense, setExpenseStatus, withPayState } from '../../lib/expensesApi'
+import { cancelExpense, createExpense, reimburseExpenseAdvance, setExpenseStatus, withPayState } from '../../lib/expensesApi'
 import Pagination from '../../components/Pagination'
 import SearchableSelect from '../../components/SearchableSelect'
 import {
@@ -68,7 +67,6 @@ import {
 import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
 import Modal from '../../components/common/Modal'
-import { nextJournalNo, randomJournalNo } from '../../lib/journalNo'
 import StatusBadge, { STATUS_TONES } from '../../components/common/StatusBadge'
 import Button from '../../components/common/Button'
 import PageHeader from '../../components/common/PageHeader'
@@ -229,24 +227,8 @@ export default function ExpensesPage() {
     setReimbursing(true)
     try {
       const exp = reimburseTarget
-      // pay_expense (059) credited the advance to role employee_advance_payable for the net of its employee_advance payments
-      const liabilityCode = (await getRoleCodes()).employee_advance_payable
-      if (!liabilityCode) throw new Error('ยังไม่ได้ผูกบัญชี "เงินสำรองจ่ายค้างคืนพนักงาน" (employee_advance_payable) ในหน้าตั้งค่าบัญชี')
-      const { data: advPays, error: advErr } = await supabase
-        .from('payment_transactions')
-        .select('amount_paid, status')
-        .eq('document_type', 'EXP')
-        .eq('document_id', exp.id)
-        .eq('payment_method', 'employee_advance')
-      if (advErr) throw advErr
-      const netPay = Math.round((advPays || [])
-        .filter((p) => (p.status || 'active') !== 'cancelled')
-        .reduce((s, p) => s + Number(p.amount_paid || 0), 0) * 100) / 100
-      if (!(netPay > 0)) throw new Error('ไม่พบรายการพนักงานสำรองจ่ายที่ยังไม่ยกเลิกของ EXP นี้')
-      const dateStr = reimburseDate || localToday()
-      const { data: reimbNo } = await supabase.rpc('next_monthly_doc_no', { p_prefix: 'PV-REIMB', p_date: dateStr })
-      const pvNo = reimbNo || randomJournalNo('PV-REIMB', dateStr)
-      const jvNo = await nextJournalNo('PAY', dateStr, supabase)
+      const bank = payAccounts.banks.find((b) => b.code === reimburseBank)
+      if (!bank) throw new Error('ไม่พบบัญชีธนาคารที่เลือก')
 
       // 0. อัปโหลดไฟล์สลิปหลักฐานการโอนคืน (ถ้ามี)
       let uploadedSlipUrl = null
@@ -254,122 +236,16 @@ export default function ExpensesPage() {
         uploadedSlipUrl = (await uploadFile(reimburseFile, 'delivery-notes')).r2Key
       }
 
-      // 1. สร้างสมุดรายวันตัดเงินคืนพนักงาน: Dr. เงินสำรองจ่ายค้างคืน (employee_advance_payable) / Cr. บัญชีบริษัท
-      const { data: coaRows } = await supabase
-        .from('chart_of_accounts')
-        .select('id, account_code')
-        .in('account_code', [liabilityCode, reimburseBank])
-
-      const coaMap = (coaRows || []).reduce((acc, c) => ({ ...acc, [c.account_code]: c.id }), {})
-      const liabilityAccId = coaMap[liabilityCode]
-      const bankAccId = coaMap[reimburseBank]
-      // a JV without lines would mark the advance as repaid with nothing posted
-      if (!liabilityAccId || !bankAccId) throw new Error(`ไม่พบผังบัญชี ${!liabilityAccId ? liabilityCode : reimburseBank}`)
-
-      const { data: jv, error: jvErr } = await supabase
-        .from('journal_entries')
-        .insert({
-          entry_no: jvNo,
-          entry_date: dateStr,
-          reference_type: 'PAY',
-          reference_id: exp.id,
-          project_id: exp.project_id || null,
-          description: `โอนคืนเงินสำรองจ่ายค่าใช้จ่าย ${exp.expense_no} ให้แก่ ${exp.advance_payer_name || 'ผู้สำรองจ่าย'} [${pvNo}]${reimburseFile ? ` [สลิป: ${reimburseFile.name}]` : ''}`,
-          // อนุมัติเป็นขั้นสุดท้าย: JV ที่อนุมัติแล้วลบบรรทัดไม่ได้ (trigger) ทำให้ rollbackJv ไม่ได้
-          accounting_status: 'รอดำเนินการ',
-        })
-        .select()
-        .single()
-      if (jvErr || !jv?.id) throw new Error(`สร้างสมุดรายวันไม่สำเร็จ: ${jvErr?.message || 'ไม่ทราบสาเหตุ'}`)
-
-      // undo the JV when a later step fails, so a retry does not post the reimbursement twice
-      const rollbackJv = async (msg) => {
-        await supabase.from('journal_entry_lines').delete().eq('journal_entry_id', jv.id)
-        const { error: delErr } = await supabase.from('journal_entries').delete().eq('id', jv.id)
-        throw new Error(delErr ? `${msg} (ลบสมุดรายวัน ${jvNo} ไม่สำเร็จ กรุณาลบเอง)` : msg)
-      }
-
-      {
-        const { error: lineErr } = await supabase.from('journal_entry_lines').insert([
-          {
-            journal_entry_id: jv.id,
-            account_id: liabilityAccId,
-            debit: netPay,
-            credit: 0,
-            line_description: `ตัดเคลียร์ยอดเงินสำรองจ่าย - ${exp.expense_no}`,
-          },
-          {
-            journal_entry_id: jv.id,
-            account_id: bankAccId,
-            debit: 0,
-            credit: netPay,
-            line_description: `โอนเงินจากบัญชีบริษัท (${reimburseBank}) คืนแก่ ${exp.advance_payer_name || 'ผู้สำรองจ่าย'}`,
-          },
-        ])
-        if (lineErr) await rollbackJv(`บันทึกรายการสมุดรายวันไม่สำเร็จ: ${lineErr.message}`)
-      }
-
-      // 2. บันทึกลง payment_transactions (self-healing: drop columns this DB does not have, like PaymentActionModal)
-      const ptPayload = {
-        transaction_no: pvNo,
-        // not 'EXP': expenses_with_payment sums every EXP-typed row as paid, and pay_expense already counted this advance
-        document_type: 'AP',
-        document_id: exp.id,
-        document_no: exp.expense_no,
-        project_id: exp.project_id || null,
-        payment_stage: 'advance_reimburse',
-        payment_channel: 'โอนเงิน',
-        payment_method: 'transfer',
-        amount: netPay,
-        amount_paid: netPay,
-        payment_date: dateStr,
-        company_bank_account: reimburseBank,
-        slip_reference_no: reimburseSlip || uploadedSlipUrl || null,
-        slip_keys: uploadedSlipUrl ? [uploadedSlipUrl] : [],
-        notes: `โอนเงินคืนสำรองจ่ายให้แก่ ${exp.advance_payer_name || 'ผู้สำรองจ่าย'}`,
-        journal_entry_id: jv.id,
-      }
-      for (let attempt = 0; ; attempt++) {
-        const { error: ptErr } = await supabase.from('payment_transactions').insert(ptPayload)
-        if (!ptErr) break
-        const colMatch =
-          ptErr?.message?.match(/column "(.*?)" of relation "payment_transactions" does not exist/i) ||
-          ptErr?.message?.match(/Could not find the '(.*?)' column of 'payment_transactions'/i)
-        if (attempt < 5 && colMatch?.[1] && colMatch[1] in ptPayload) {
-          delete ptPayload[colMatch[1]]
-          continue
-        }
-        await rollbackJv(`บันทึกรายการจ่ายเงินไม่สำเร็จ: ${ptErr.message}`)
-      }
-
-      const { error: approveErr } = await supabase.from('journal_entries').update({ accounting_status: 'อนุมัติแล้ว' }).eq('id', jv.id)
-      if (approveErr) throw new Error(`บันทึก ${jvNo} / ${pvNo} แล้ว แต่อนุมัติสมุดรายวันไม่สำเร็จ: ${approveErr.message} (ห้ามกดคืนเงินซ้ำ ให้อนุมัติ JV เอง)`)
-
-      // 3. อัปเดตสถานะ expenses แบบ Self-healing
-      let expUpdatePayload = {
-        // status/accounting_status belong to the EXP's own JV and payments, leave them alone
-        reimbursement_status: 'คืนเงินแล้ว',
-        reimbursement_date: dateStr,
-        updated_at: new Date().toISOString(),
-      }
-
-      for (let attempt = 0; ; attempt++) {
-        const { error: upErr } = await supabase
-          .from('expenses')
-          .update(expUpdatePayload)
-          .eq('id', exp.id)
-
-        if (!upErr) break
-        const colMatch =
-          upErr?.message?.match(/column "(.*?)" of relation "expenses" does not exist/i) ||
-          upErr?.message?.match(/Could not find the '(.*?)' column of 'expenses'/i)
-        if (attempt < 3 && colMatch && colMatch[1]) {
-          delete expUpdatePayload[colMatch[1]]
-          continue
-        }
-        // JV + payment already saved: do not roll back, tell the user so a retry does not post twice
-        throw new Error(`บันทึกสมุดรายวัน ${jvNo} / ${pvNo} แล้ว แต่ปรับสถานะ EXP ไม่สำเร็จ: ${upErr.message} (ห้ามกดคืนเงินซ้ำ)`)
-      }
+      // 1-3. JV (Dr employee_advance_payable / Cr bank), PV-REIMB payment and EXP status in one RPC (168):
+      // the EXP row is locked and a second reimbursement is refused, so a double click or a second tab cannot post twice
+      await reimburseExpenseAdvance({
+        expenseId: exp.id,
+        paymentAccountId: bank.id,
+        payDate: reimburseDate || localToday(),
+        slipReference: reimburseSlip || null,
+        slipKey: uploadedSlipUrl,
+        slipName: reimburseFile?.name || null,
+      })
 
       toast(`คืนเงินสำรองจ่าย ${reimburseTarget.expense_no} แล้ว`, 'success')
       setReimburseTarget(null)

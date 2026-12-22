@@ -35,6 +35,7 @@ import {
   findInactiveEmployeesWithHeldAssets,
   findPendingCheckouts,
   computeAbsentDeduction,
+  sumPayrollOtHours,
 } from '../../lib/hrUtils'
 import EmployeeDetailModal from './EmployeeDetailModal'
 import AttendanceCheckInModal from './AttendanceCheckInModal'
@@ -661,15 +662,13 @@ export default function HRDashboard() {
 
   const payrollPreviewRows = useMemo(() => {
     return selectedEmployees.map((e) => {
-      const otHours = attendance
-        .filter(
-          (a) =>
-            a.emp_id === e.id &&
-            a.ot_status !== 'rejected' &&
-            (!payrollForm.payPeriodStart || a.work_date >= payrollForm.payPeriodStart) &&
-            (!payrollForm.payPeriodEnd || a.work_date <= payrollForm.payPeriodEnd)
-        )
-        .reduce((s, a) => s + Number(a.ot_hours || 0), 0)
+      // only approved OT is paid (audit H1); unapproved hours are shown, not paid
+      const { approvedHours: otHours, unapprovedHours: otUnapprovedHours } = sumPayrollOtHours({
+        empId: e.id,
+        attendance,
+        payPeriodStart: payrollForm.payPeriodStart,
+        payPeriodEnd: payrollForm.payPeriodEnd,
+      })
 
       const salary = Number(e.salary || 0)
       const absentInfo = computeAbsentDeduction({
@@ -708,6 +707,7 @@ export default function HRDashboard() {
         absentDeduction,
         effectiveBaseSalary,
         otHours,
+        otUnapprovedHours,
         otRate,
         otAmount,
         diligenceBonus,
@@ -1528,7 +1528,7 @@ export default function HRDashboard() {
                     <input type="number" step="0.5" min="0" value={payrollForm.whtPct} onChange={(e) => setPayrollForm({ ...payrollForm, whtPct: e.target.value })} className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-right font-mono" />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">โครงการ (อ้างอิง)</label>
+                    <label className="block font-semibold text-slate-700 mb-1">โครงการ (นับเป็นต้นทุนค่าแรงของโครงการ)</label>
                     <SearchableSelect
                       size="sm"
                       icon={Building2}
@@ -1620,7 +1620,12 @@ export default function HRDashboard() {
                                 <div className="text-xs text-rose-500">ขาด {r.absentDays} วัน</div>
                               )}
                             </td>
-                            <td className="px-3 py-1.5 text-right font-mono text-purple-700">{baht(r.otAmount)}</td>
+                            <td className="px-3 py-1.5 text-right font-mono">
+                              <div className="text-purple-700">{baht(r.otAmount)}</div>
+                              {r.otUnapprovedHours > 0 && (
+                                <div className="text-xs text-amber-600">ยังไม่อนุมัติ {r.otUnapprovedHours} ชม. (ไม่รวมจ่าย)</div>
+                              )}
+                            </td>
                             <td className="px-3 py-1.5 text-right">
                               <CurrencyInput
                                 value={empExtras[r.emp.id]?.diligenceBonus ?? ''}

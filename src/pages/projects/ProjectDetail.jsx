@@ -286,8 +286,8 @@ export default function ProjectDetail() {
   const allocatedBudget = items.reduce((s, i) => s + Number(i.budgeted_amount || 0), 0);
   const poTotalSpent = sheet.sources.po;
   const expTotalSpent = sheet.sources.expense;
-  const siteTotalSpent = sheet.sources.fleet + sheet.sources.labor + sheet.sources.retention;
-  const { netStoreCost, netStoreDelta, issuedTotal: storeIssuedTotal, returnedTotal: storeReturnedTotal } = sheet.store;
+  const siteTotalSpent = sheet.sources.fleet + sheet.sources.labor + sheet.sources.retention + sheet.sources.payroll;
+  const { netStoreCost, netStoreDelta, issuedTotal: storeIssuedTotal, returnedTotal: storeReturnedTotal, transferredOut: storeTransferredOut } = sheet.store;
   const totalActualSpent = sheet.directCost;
   const remainingBudget = sheet.remaining;
   const budgetUsagePct = sheet.usagePct.toFixed(1);
@@ -1035,7 +1035,7 @@ export default function ProjectDetail() {
       <ProjectDocuments
         docs={docs}
         actions={docActions}
-        storeSummary={`เบิก ${baht(storeIssuedTotal)} · คืน ${baht(storeReturnedTotal)} · สุทธิ ${signedStore} บาท`}
+        storeSummary={`เบิก ${baht(storeIssuedTotal)} · คืน ${baht(storeReturnedTotal)}${storeTransferredOut > 0 ? ` · ของที่ซื้อถูกโครงการอื่นเบิก ${baht(storeTransferredOut)}` : ''} · สุทธิ ${signedStore} บาท`}
       />
     </div>
   );

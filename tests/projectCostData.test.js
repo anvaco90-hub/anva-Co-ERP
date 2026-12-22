@@ -42,3 +42,34 @@ test('retention payments are costed at the pre-VAT work amount, to the satang wh
   assert.equal(Math.round(parts.reduce((a, b) => a + b, 0) * 100) / 100, 10000)
   assert.deepEqual(retentionPaymentCosts({ contract_amount: 10000, vat_enabled: true, wht_enabled: false }, [{ amount: 5350 }]), [5000])
 })
+
+test('credit notes and payroll runs of the project are loaded into the sheet input', async () => {
+  const client = fakeClient()
+  const { input } = await loadProjectCost('p1', { client, canSeeOffice: false })
+  assert.ok(client.tables.includes('credit_notes'))
+  assert.deepEqual(input.creditNotes, [])
+  assert.ok(client.tables.includes('payroll_entries'))
+  assert.deepEqual(input.payrollEntries, [])
+})
+
+// every query result must land in its own input key (a Promise.all order slip once swapped two of them)
+test('each table lands in its own input key', async () => {
+  const tagged = {
+    from(table) {
+      const q = { then: (ok) => ok({ data: table === 'staff_site_logs' ? [] : [{ table }], error: null }) }
+      for (const m of ['select', 'eq', 'is', 'in', 'order']) q[m] = () => q
+      return q
+    },
+  }
+  const { input } = await loadProjectCost('p1', { client: tagged, canSeeOffice: false })
+  const keyOf = {
+    budgetItems: 'project_budget_items', quotations: 'quotations', billings: 'sales_invoices', receipts: 'tax_receipts',
+    creditNotes: 'credit_notes', pos: 'purchase_orders', fleet: 'fleet_card_expenses', stockIssues: 'stock_issues',
+    stockAdjustments: 'stock_adjustments', payrollEntries: 'payroll_entries', lotUsage: 'stock_issue_lot_usage',
+    lotTransfersOut: 'stock_issue_lot_usage',
+  }
+  for (const [key, table] of Object.entries(keyOf)) assert.equal(input[key][0].table, table, key)
+  assert.equal(input.project.table, 'projects')
+  assert.equal(input.expenses[0].table, 'expenses')
+  assert.equal(input.laborLines[0].table, 'daily_labor_lines')
+})

@@ -68,6 +68,20 @@ export const voidPaymentPreparation = ({ id, reason }, client = defaultSupabase)
 export const cancelExpensePayment = (paymentId, reason, client = defaultSupabase) =>
   rpc(client, 'cancel_expense_payment', { p_payment_id: paymentId, p_reason: reason })
 
+// 168: one transaction, locks the EXP and refuses a second reimbursement
+export const reimburseExpenseAdvance = (
+  { expenseId, paymentAccountId, payDate, slipReference = null, slipKey = null, slipName = null },
+  client = defaultSupabase
+) =>
+  rpc(client, 'reimburse_expense_advance', {
+    p_expense_id: expenseId,
+    p_payment_account_id: paymentAccountId,
+    p_pay_date: payDate,
+    p_slip_reference: slipReference,
+    p_slip_key: slipKey,
+    p_slip_name: slipName,
+  })
+
 export async function fetchExpenses(
   { search = '', payStatus = '', projectId = '', from = '', to = '', page = 1, pageSize = 20 } = {},
   client = defaultSupabase

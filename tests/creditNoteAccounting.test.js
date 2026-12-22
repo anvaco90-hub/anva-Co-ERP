@@ -271,31 +271,30 @@ describe('Credit Note from INV: WHT reversal and posting guards', () => {
 
 })
 
-describe('Credit Note from INV: atomic posting with compensation', () => {
+describe('Credit Note posting: one RPC transaction (migration 170)', () => {
   const inv = {
-    id: 'rc-3', receipt_no: 'IV2026120003', billing_id: 'bl-3', quotation_id: 'qt-3',
+    id: 'rc-3', receipt_no: 'IV2026120003', billing_id: 'bl-3', quotation_id: 'qt-3', customer_id: 'cu-3',
     subtotal: 100000, vat_rate: 7, vat_amount: 7000, total_amount: 107000,
     wht_amount: 0, net_received: 107000, status: 'ออกแล้ว',
   }
   const base = { taxReceipt: inv, refundMethod: 'bank', refundAccountCode: '1110-02', mode: 'services', returnScope: 'all' }
-  // Recording fake: result keyed `table:op` (op = insert | update | delete | select), falling back to `table`.
+  // Recording fake: table writes go to `log`, rpc calls to `rpcLog`; reads answered from `results`.
   const recordingClient = (results) => {
     const log = []
+    const rpcLog = []
     return {
       log,
-      rpc: async () => ({ data: 'CN2026120009', error: null }),
+      rpcLog,
+      rpc: async (name, args) => {
+        rpcLog.push({ name, args })
+        if (name === 'next_monthly_doc_no') return { data: 'CN2026120009', error: null }
+        return results[`rpc:${name}`] ?? { data: { journal_entry_id: 'jv-9', new_remaining: 0, credit_note: { id: 'cn-1', journal_entry_id: 'jv-9' } }, error: null }
+      },
       from: (table) => {
-        const rec = { table, op: 'select', args: [] }
+        const rec = { table, op: 'select' }
         const q = {}
-        for (const m of ['select', 'eq', 'neq', 'in', 'single', 'maybeSingle', 'order']) q[m] = (...a) => (rec.args.push([m, ...a]), q)
-        for (const m of ['insert', 'update', 'delete']) {
-          q[m] = (v) => {
-            rec.op = m
-            rec.value = v
-            log.push(rec)
-            return q
-          }
-        }
+        for (const m of ['select', 'eq', 'neq', 'in', 'single', 'maybeSingle', 'order']) q[m] = () => q
+        for (const m of ['insert', 'update', 'delete']) q[m] = (v) => ((rec.op = m), (rec.value = v), log.push(rec), q)
         q.then = (res) => res(results[`${table}:${rec.op}`] ?? results[table] ?? { data: null, error: null })
         return q
       },
@@ -303,54 +302,52 @@ describe('Credit Note from INV: atomic posting with compensation', () => {
   }
   const ok = (extra = {}) => ({
     'credit_notes:select': { data: [], error: null },
-    'credit_notes:insert': { data: { id: 'cn-1' }, error: null },
     quotations: { data: { type: 'solar' } },
     sales_invoices: { data: { is_legacy: false } },
-    chart_of_accounts: { data: ['4110-02', '1110-02', '1160-01', '2130-03'].map((c) => ({ id: `id-${c}`, account_code: c })) },
-    'journal_entries:insert': { data: { id: 'jv-9' }, error: null },
+    chart_of_accounts: { data: ['4110-02', '4110-01', '1130-01', '1110-02', '1160-01', '2130-03'].map((c) => ({ id: `id-${c}`, account_code: c })) },
     ...extra,
   })
-  const ops = (log) => log.map((r) => `${r.op}:${r.table}`)
 
-  it('writes the CN row first and approves the JV last', async () => {
+  it('INV: sends CN row, JV header and balanced lines in one post_credit_note call, no direct table writes', async () => {
     const c = recordingClient(ok())
     const r = await createCreditNote(base, c)
     assert.equal(r.journalEntryId, 'jv-9')
-    assert.deepEqual(ops(c.log), [
-      'insert:credit_notes',
-      'insert:journal_entries',
-      'insert:journal_entry_lines',
-      'insert:tax_records',
-      'update:credit_notes',
-      'update:journal_entries',
-    ])
-    assert.deepEqual(c.log.at(-2).value, { journal_entry_id: 'jv-9' })
-    assert.deepEqual(c.log.at(-1).value, { accounting_status: 'อนุมัติแล้ว' })
+    assert.equal(r.newRemainingAmount, 0)
+    assert.deepEqual(c.log, [], 'no direct insert/update/delete')
+    const post = c.rpcLog.find((x) => x.name === 'post_credit_note')
+    assert.ok(post, 'post_credit_note called')
+    const { p_cn, p_jv, p_lines, p_invoice_note } = post.args
+    assert.equal(p_cn.cn_no, 'CN2026120009')
+    assert.equal(p_cn.tax_receipt_id, 'rc-3')
+    assert.equal(p_cn.invoice_id, 'bl-3')
+    assert.equal(p_cn.total_amount, 107000)
+    assert.equal(p_jv.reference_type, 'CN')
+    assert.equal(p_jv.entry_no, 'JV-CN2026120009')
+    assert.equal(p_invoice_note, null, 'INV CN never touches the BL')
+    const dr = p_lines.reduce((s, l) => s + l.debit, 0)
+    const cr = p_lines.reduce((s, l) => s + l.credit, 0)
+    assert.equal(dr, 107000)
+    assert.equal(cr, 107000)
+    assert.ok(p_lines.every((l) => l.account_id && !('journal_entry_id' in l)))
   })
 
-  it('writes nothing else when the CN row insert fails', async () => {
-    const c = recordingClient(ok({ 'credit_notes:insert': { data: null, error: { message: 'dup' } } }))
-    await assert.rejects(createCreditNote(base, c), /dup/)
-    assert.deepEqual(ops(c.log), ['insert:credit_notes'])
+  it('legacy BL: passes the BL note and returns the remaining amount from the RPC', async () => {
+    const bl = { id: 'bl-9', invoice_no: 'BL2026120009', subtotal: 1000, vat_rate: 7, vat_amount: 70, total_amount: 1070, remaining_amount: 1070, status: 'รอชำระ' }
+    const c = recordingClient(ok({ 'rpc:post_credit_note': { data: { journal_entry_id: 'jv-l', new_remaining: 535, credit_note: { id: 'cn-l' } }, error: null } }))
+    const r = await createCreditNote({ invoice: bl, creditNoteNo: 'CN-202612-1234', mode: 'services', returnScope: 'partial', partialType: 'percentage', partialValue: 50 }, c)
+    assert.equal(r.newRemainingAmount, 535)
+    assert.deepEqual(c.log, [])
+    const { p_cn, p_jv, p_invoice_note } = c.rpcLog.find((x) => x.name === 'post_credit_note').args
+    assert.equal(p_cn.invoice_id, 'bl-9')
+    assert.equal(p_cn.tax_receipt_id, null)
+    assert.equal(p_jv.reference_type, 'MANUAL')
+    assert.match(p_invoice_note, /^\[ออกใบลดหนี้ CN-202612-1234 จำนวน 535\.00 บ\.\]$/)
   })
 
-  it('deletes everything it wrote when the tax record insert fails, never approving the JV', async () => {
-    const c = recordingClient(ok({ 'tax_records:insert': { data: null, error: { message: 'boom' } } }))
-    await assert.rejects(createCreditNote(base, c), /boom/)
-    const written = ops(c.log)
-    assert.ok(!c.log.some((r) => r.table === 'journal_entries' && r.op === 'update'), 'JV must not be approved')
-    for (const d of ['delete:tax_records', 'delete:journal_entry_lines', 'delete:journal_entries', 'delete:credit_notes']) {
-      assert.ok(written.includes(d), `missing ${d}`)
-    }
-    const cnDelete = c.log.find((r) => r.table === 'credit_notes' && r.op === 'delete')
-    assert.deepEqual(cnDelete.args.find((a) => a[0] === 'eq'), ['eq', 'id', 'cn-1'])
-  })
-
-  it('deletes everything it wrote when approving the JV fails', async () => {
-    const c = recordingClient(ok({ 'journal_entries:update': { data: null, error: { message: 'approve failed' } } }))
-    await assert.rejects(createCreditNote(base, c), /approve failed/)
-    assert.ok(ops(c.log).includes('delete:credit_notes'))
-    assert.ok(ops(c.log).includes('delete:journal_entries'))
+  it('RPC failure: rejects with "nothing saved" and does no client-side cleanup writes', async () => {
+    const c = recordingClient(ok({ 'rpc:post_credit_note': { data: null, error: { message: 'boom' } } }))
+    await assert.rejects(createCreditNote(base, c), /ไม่มีรายการใดถูกบันทึก: boom/)
+    assert.deepEqual(c.log, [])
   })
 })
 
@@ -370,7 +367,7 @@ describe('Credit Note from a cash INV (no BL, no QT)', () => {
       'journal_entries:insert': { data: { id: 'jv-c' }, error: null },
     }
     const c = {
-      rpc: async () => ({ data: 'CN2026120010', error: null }),
+      rpc: async (name, args) => (name === 'post_credit_note' ? (log.push({ table: 'journal_entry_lines', op: 'insert', value: args.p_lines }), { data: { journal_entry_id: 'jv-c' }, error: null }) : { data: 'CN2026120010', error: null }),
       from: (table) => {
         touched.push(table)
         const rec = { table, op: 'select' }
@@ -398,7 +395,7 @@ describe('Credit Note account roles (roleCodes)', () => {
   const run = async (codes, roleCodes) => {
     const log = []
     const c = {
-      rpc: async () => ({ data: 'CN2026120011', error: null }),
+      rpc: async (name, args) => (name === 'post_credit_note' ? (log.push({ table: 'journal_entry_lines', op: 'insert', value: args.p_lines }), { data: { journal_entry_id: 'jv-r' }, error: null }) : { data: 'CN2026120011', error: null }),
       from: (table) => {
         const rec = { table, op: 'select' }
         const q = {}

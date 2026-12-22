@@ -2,13 +2,15 @@
 // All cost amounts are pre-VAT (VAT is claimed back, not a project cost).
 import { fleetVat } from './moduleJournal.js'
 import {
-  calculateStoreMaterialNetCost,
   isApprovedQuotationStatus,
   isCancelledStatus,
   isStockIssuePosted,
+  lotTransfersOutOf,
+  lotUsageByLine,
   normalizeBudgetCategory,
   poBoughtItemIdsOf,
   resolveExpenseBudgetCategory,
+  splitIssueLineQty,
 } from './projectFinancials.js'
 import { BUDGET_CATEGORIES, baht } from './projects.js'
 
@@ -55,39 +57,69 @@ export function contractOf(project, quotations = []) {
   return { subtotal, vat: r2(total - subtotal), total, source: total ? 'มูลค่าสัญญาในโครงการ' : '' }
 }
 
-// Stock issued (and returned, negative) for the project. Same filters as calculateStoreMaterialNetCost;
-// inPo rows are already paid for through the project's PO.
-function stockRowsOf(issues, adjustments, poBought) {
-  const row = (line, qty, base) => {
+// Stock issued, returned (negative) and handed to other projects (negative) for the project.
+// inPo rows are already paid for through the project's PO: shown, not added. kind: issue | return | transfer.
+function stockRowsOf(issues, adjustments, poBought, projectId, lotUsage, transfersOut) {
+  const priced = (line, qty, base, kind, inPo = false) => {
     const item = line.inventory_items || {}
-    const itemId = line.item_id ?? item.id
     const unitCost = Number(line.unit_cost) > 0 ? Number(line.unit_cost) : Number(item.avg_unit_cost || 0)
-    return { ...base, itemName: item.item_name || '-', unit: item.unit || '', qty, unitCost, amount: r2(qty * unitCost), inPo: itemId != null && poBought.has(itemId) }
+    return { ...base, kind, itemName: item.item_name || '-', unit: item.unit || '', qty, unitCost, amount: r2(qty * unitCost), inPo }
   }
+  const usageByLine = lotUsageByLine(lotUsage)
   const issued = issues
     .filter((i) => !isCancelledStatus(i.status) && isStockIssuePosted(i))
-    .flatMap((i) => (i.stock_issue_items || []).map((l, n) => row(l, Number(l.quantity) || 0, { id: `${i.id}-${n}`, no: i.issue_no, date: i.issue_date })))
+    .flatMap((i) => (i.stock_issue_items || []).flatMap((l, n) => {
+      const base = { id: `${i.id}-${n}`, no: i.issue_no, date: i.issue_date }
+      const { inPoQty, costQty } = splitIssueLineQty(l, { projectId, usage: usageByLine.get(l.id) || [], bought: poBought })
+      return [
+        ...(costQty > 0 || inPoQty === 0 ? [priced(l, costQty, base, 'issue')] : []),
+        ...(inPoQty > 0 ? [priced(l, inPoQty, { ...base, id: `${base.id}-po` }, 'issue', true)] : []),
+      ]
+    }))
   const returned = adjustments
     .map((a) => ({ a, diff: Number(a.qty_after || 0) - Number(a.qty_before || 0) }))
     .filter((x) => x.diff > 0)
-    .map(({ a, diff }) => row(a, -diff, { id: a.id, no: a.adj_no, date: a.created_at }))
-  return [...issued, ...returned]
+    .map(({ a, diff }) => priced(a, -diff, { id: a.id, no: a.adj_no, date: a.created_at }, 'return', a.item_id != null && poBought.has(a.item_id)))
+  // valued at the lot's cost: what this project's PO paid for those units
+  const handedOut = lotTransfersOutOf(transfersOut, projectId).map((u, n) => {
+    const iss = u.stock_issues
+    const to = iss.projects?.project_code || (iss.project_id ? 'โครงการอื่น' : 'ใช้ในออฟฟิศ')
+    return {
+      id: `out-${iss.id}-${n}`, no: iss.issue_no, date: iss.issue_date, kind: 'transfer',
+      itemName: `${u.inventory_items?.item_name || '-'} (เบิกไป ${to})`, unit: u.inventory_items?.unit || '',
+      qty: -Number(u.qty || 0), unitCost: Number(u.lot_unit_cost || 0), amount: r2(-Number(u.qty || 0) * Number(u.lot_unit_cost || 0)), inPo: false,
+    }
+  })
+  return [...issued, ...returned, ...handedOut]
+}
+
+function storeSummaryOf(rows) {
+  const counted = rows.filter((r) => !r.inPo)
+  const issuedTotal = sum(counted.filter((r) => r.kind === 'issue'), (r) => r.amount)
+  const returnedTotal = -sum(counted.filter((r) => r.kind === 'return'), (r) => r.amount)
+  const transferredOut = -sum(counted.filter((r) => r.kind === 'transfer'), (r) => r.amount)
+  const netStoreDelta = r2(issuedTotal - returnedTotal - transferredOut)
+  return { issuedTotal, returnedTotal, transferredOut, netStoreDelta, netStoreCost: Math.max(0, netStoreDelta) }
 }
 
 export function buildJobCostSheet({
   budgetItems = [],
   stockIssues = [],
   stockAdjustments = [],
+  lotUsage = [],
+  lotTransfersOut = [],
   project = {},
   quotations = [],
   plannedInstallments = [],
   billings = [],
   receipts = [],
+  creditNotes = [],
   pos = [],
   expenses = [],
   fleet = [],
   laborLines = [],
   retentionPayments = [],
+  payrollEntries = [],
   officeAllocated = 0,
   salaryAllocated = 0,
 }) {
@@ -130,11 +162,20 @@ export function buildJobCostSheet({
     wht: sum(liveReceipts, (r) => r.wht_amount),
     net: sum(liveReceipts, (r) => r.net_received ?? Number(r.total_amount || 0) - Number(r.wht_amount || 0)),
   }
+  // active credit notes cut revenue (GL Dr revenue); only cash/bank refunds take back money already received
+  const liveCns = live(creditNotes)
+  const refunds = liveCns.filter((c) => c.refund_method === 'cash' || c.refund_method === 'bank')
+  const credited = {
+    count: liveCns.length,
+    subtotal: sum(liveCns, (c) => c.subtotal),
+    total: sum(liveCns, (c) => c.total_amount),
+    refunded: sum(refunds, (c) => c.subtotal),
+  }
 
   // costs: every amount becomes one line; buckets, categories and months all come from the lines
   const livePos = live(pos)
   const poBought = poBoughtItemIdsOf(livePos)
-  const stockRows = stockRowsOf(stockIssues, stockAdjustments, poBought)
+  const stockRows = stockRowsOf(stockIssues, stockAdjustments, poBought, project?.id || null, lotUsage, lotTransfersOut)
 
   const lines = []
   const add = (source, bucket, cat, amount, id, no, date, label, extra = {}) =>
@@ -162,12 +203,16 @@ export function buildJobCostSheet({
   const laborPaid = laborLines.filter((l) => l.sheet_status === 'จ่ายแล้ว')
   for (const l of laborPaid) add('labor', 'labor', 1, l.amount, l.id, null, l.end_date, l.worker_name || 'ค่าแรงรายวัน')
   for (const p of retentionPayments) add('retention', 'labor', 3, p.amount, p.id, p.retention_no, p.pay_date, p.contractor_name || 'ค่าประกันงาน')
+  // payroll runs saved with this project: employer cost = gross pay + employer social security (payroll posts no JV)
+  for (const e of payrollEntries.filter((x) => x.status === 'paid' || x.status === 'approved')) {
+    add('payroll', 'labor', 1, Number(e.gross_pay || 0) + Number(e.ssf_employer || 0), e.id, e.run_code, e.pay_date, e.emp_name || 'เงินเดือนพนักงาน')
+  }
 
   const total = (rows) => sum(rows, (l) => l.amount)
   const buckets = Object.fromEntries(COST_BUCKETS.map(([k]) => [k, total(lines.filter((l) => l.bucket === k))]))
   buckets.office = r2(officeAllocated)
   buckets.salary = r2(salaryAllocated)
-  const sources = Object.fromEntries(['po', 'expense', 'stock', 'fleet', 'labor', 'retention'].map((k) => [k, total(lines.filter((l) => l.source === k))]))
+  const sources = Object.fromEntries(['po', 'expense', 'stock', 'fleet', 'labor', 'retention', 'payroll'].map((k) => [k, total(lines.filter((l) => l.source === k))]))
   const directCost = total(lines)
   const totalCost = r2(directCost + buckets.office + buckets.salary)
 
@@ -182,7 +227,7 @@ export function buildJobCostSheet({
 
   return {
     contract,
-    store: calculateStoreMaterialNetCost(stockIssues, stockAdjustments, poBought),
+    store: storeSummaryOf(stockRows),
     stockRows,
     lines,
     sources,
@@ -195,12 +240,13 @@ export function buildJobCostSheet({
     installments,
     billed,
     received,
+    credited,
     buckets,
     vendors: [...byVendor.entries()].map(([name, amount]) => ({ name, amount })).sort((a, b) => b.amount - a.amount),
     laborPending: sum(laborLines.filter((l) => l.sheet_status === 'ร่าง'), (l) => l.amount),
     totalCost,
-    leftAfterCost: r2(received.subtotal - totalCost),
-    projectedMargin: r2(contract.subtotal - totalCost),
+    leftAfterCost: r2(received.subtotal - credited.refunded - totalCost),
+    projectedMargin: r2(contract.subtotal - credited.subtotal - totalCost),
   }
 }
 
@@ -208,7 +254,7 @@ export function buildJobCostSheet({
 export function costDocGroups(sheet, search = '') {
   const term = search.trim().toLowerCase()
   const stock = sheet.stockRows.map((r) => ({ ...r, label: r.itemName, detail: `${r.qty} ${r.unit} × ${baht(r.unitCost)}` }))
-  return ['po', 'expense', 'stock', 'fleet', 'labor', 'retention']
+  return ['po', 'expense', 'stock', 'fleet', 'labor', 'retention', 'payroll']
     .map((key) => {
       const rows = (key === 'stock' ? stock : sheet.lines.filter((l) => l.source === key))
         .filter((r) => [r.no, r.label, r.detail].join(' ').toLowerCase().includes(term))

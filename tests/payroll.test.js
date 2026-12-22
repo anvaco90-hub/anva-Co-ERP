@@ -28,6 +28,11 @@ test('a failed insert is reported to the caller', async () => {
   await assert.rejects(savePayrollRun([entry], fakeDb({ message: 'boom' })), { message: 'boom' })
 })
 
+test('an overlapping-period refusal from the database (169) is reported in Thai', async () => {
+  const db = fakeDb({ code: '23P01', message: 'conflicting key value violates exclusion constraint "payroll_entries_no_overlap"' })
+  await assert.rejects(savePayrollRun([entry], db), /งวดที่ทับซ้อน/)
+})
+
 // a query builder that answers range() from `rows`
 const fakeQuery = (rows, seen = []) => {
   const q = {

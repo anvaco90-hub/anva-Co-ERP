@@ -15,6 +15,7 @@ import {
   getTodayAttendanceStatus,
   findPendingCheckouts,
   computeAbsentDeduction,
+  sumPayrollOtHours,
 } from '../src/lib/hrUtils.js'
 import { computePayrollTotals } from '../src/lib/payroll.js'
 
@@ -238,4 +239,19 @@ test('computeAbsentDeduction counts absent days in period and calculates daily d
   assert.equal(res.absentDays, 2)
   assert.equal(res.dailyRate, 1000)
   assert.equal(res.deductionAmount, 2000)
+})
+
+test('sumPayrollOtHours pays only approved OT in the period and reports the rest as unapproved', () => {
+  const attendance = [
+    { emp_id: 'e1', work_date: '2026-12-02', ot_hours: 3, ot_status: 'approved' },
+    { emp_id: 'e1', work_date: '2026-12-03', ot_hours: 10, ot_status: 'pending' },
+    { emp_id: 'e1', work_date: '2026-12-04', ot_hours: 2, ot_status: 'none' },
+    { emp_id: 'e1', work_date: '2026-12-05', ot_hours: 4, ot_status: 'rejected' },
+    { emp_id: 'e1', work_date: '2026-11-30', ot_hours: 5, ot_status: 'approved' },
+    { emp_id: 'e2', work_date: '2026-12-02', ot_hours: 7, ot_status: 'approved' },
+  ]
+  assert.deepEqual(
+    sumPayrollOtHours({ empId: 'e1', attendance, payPeriodStart: '2026-12-01', payPeriodEnd: '2026-12-31' }),
+    { approvedHours: 3, unapprovedHours: 12 }
+  )
 })

@@ -380,6 +380,26 @@ export function findPendingCheckouts(attendance = []) {
 }
 
 /**
+ * OT hours of one employee in a pay period. Only approved OT is paid; OT still waiting
+ * (pending, or 'none' with hours from rows before migration 084) is returned as unapprovedHours
+ * so payroll can show it instead of paying or dropping it silently.
+ */
+export function sumPayrollOtHours({ empId, attendance = [], payPeriodStart, payPeriodEnd }) {
+  let approvedHours = 0
+  let unapprovedHours = 0
+  for (const a of attendance || []) {
+    if (!a || a.emp_id !== empId) continue
+    const wd = String(a.work_date || '')
+    if ((payPeriodStart && wd < payPeriodStart) || (payPeriodEnd && wd > payPeriodEnd)) continue
+    const h = Number(a.ot_hours || 0)
+    if (!(h > 0) || a.ot_status === 'rejected') continue
+    if (a.ot_status === 'approved') approvedHours += h
+    else unapprovedHours += h
+  }
+  return { approvedHours: round2(approvedHours), unapprovedHours: round2(unapprovedHours) }
+}
+
+/**
  * คำนวณยอดหักขาดงานอัตโนมัติจากบันทึก attendance ที่ status = 'absent' ในงวดเงินเดือน
  */
 export function computeAbsentDeduction({
