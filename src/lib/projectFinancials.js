@@ -57,16 +57,23 @@ export function normalizeBudgetCategory(rawCat) {
   return BUDGET_CATEGORIES[0]
 }
 
-/**
- * Map an expense record (`expenses`) to the matching canonical project budget category.
- */
-export function resolveExpenseBudgetCategory(exp) {
-  const code = String(exp?.account_code || '').trim()
+/** Budget category fixed by the account code prefix, or null when the expense text decides. */
+export function budgetCategoryByCode(accountCode) {
+  const code = String(accountCode || '').trim()
   if (code.startsWith('511')) return BUDGET_CATEGORIES[0]
   if (code.startsWith('512')) return BUDGET_CATEGORIES[1]
   if (code.startsWith('514') || code.startsWith('152')) return BUDGET_CATEGORIES[2]
   if (code.startsWith('513')) return BUDGET_CATEGORIES[3]
   if (code.startsWith('52') || code.startsWith('53')) return BUDGET_CATEGORIES[4]
+  return null
+}
+
+/**
+ * Map an expense record (`expenses`) to the matching canonical project budget category.
+ */
+export function resolveExpenseBudgetCategory(exp) {
+  const byCode = budgetCategoryByCode(exp?.account_code)
+  if (byCode) return byCode
 
   const catText = `${exp?.expense_category || ''} ${exp?.description || ''}`
   if (/แรง|ช่าง/i.test(catText)) return BUDGET_CATEGORIES[1]

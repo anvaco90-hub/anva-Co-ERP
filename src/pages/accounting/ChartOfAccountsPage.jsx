@@ -15,6 +15,8 @@ import StatusTabs from '../../components/common/StatusTabs'
 import { localToday } from '../../lib/dates'
 import { isProtectedAccount } from '../../lib/journalGuards'
 import { toast } from '../../lib/toast'
+import { budgetCategoryByCode } from '../../lib/projectFinancials'
+import { BUDGET_CATEGORIES } from '../../lib/projects'
 
 export const ACCOUNT_CATEGORIES = [
   { id: 'Asset', name: '1. สินทรัพย์', codePrefix: '1', badgeCls: 'bg-sky-100 text-sky-800 border-sky-300' },
@@ -611,6 +613,13 @@ export function AccountFormModal({ account, onClose, onSuccess }) {
               title={codeLocked ? 'รหัสบัญชีนี้ระบบใช้ลงบัญชีอัตโนมัติ (บทบาทบัญชี/ฟังก์ชันระบบ) จึงเปลี่ยนรหัสไม่ได้' : undefined}
               className="erp-field disabled:cursor-not-allowed disabled:opacity-60"
             />
+            {accountCode.trim() && (accountCategory === 'Expense' || budgetCategoryByCode(accountCode)) && (
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                หมวดงบโครงการเมื่อลงค่าใช้จ่าย: {budgetCategoryByCode(accountCode)
+                  ? `${BUDGET_CATEGORIES.indexOf(budgetCategoryByCode(accountCode)) + 1}. ${budgetCategoryByCode(accountCode)}`
+                  : 'ไม่ตายตัว (เดาจากข้อความในรายการ)'}
+              </p>
+            )}
           </div>
 
           <div>

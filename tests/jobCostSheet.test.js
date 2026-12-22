@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildJobCostSheet, contractOf, costDocGroups, expenseBucket, projectAlerts, quotationChoices } from '../src/lib/jobCostSheet.js'
-import { boqImportedRows, budgetUnitCost, editedBudgetAmount } from '../src/lib/projectFinancials.js'
+import { boqImportedRows, budgetCategoryByCode, budgetUnitCost, editedBudgetAmount } from '../src/lib/projectFinancials.js'
 
 describe('jobCostSheet', () => {
   it('contract from approved quotation, else project amount as VAT-inclusive', () => {
@@ -257,4 +257,10 @@ it('forecast profit uses the budget until spending passes it; unpaid and open am
 it('office allocation counts against the budget, not on top of it', () => {
   const s = buildJobCostSheet({ project: { budget_total: 500, contract_amount: 1070 }, officeAllocated: 100, expenses: [{ id: 'e', subtotal: 100 }] })
   assert.equal(s.projectedMargin, 500)
+})
+
+it('budgetCategoryByCode: prefix decides, unknown prefix is null', () => {
+  assert.match(budgetCategoryByCode(' 5280-01 '), /โสหุ้ย/)
+  assert.match(budgetCategoryByCode('1520-01'), /เครื่องจักร/)
+  assert.equal(budgetCategoryByCode('6100-01'), null)
 })
