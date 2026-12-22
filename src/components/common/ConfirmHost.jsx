@@ -43,7 +43,7 @@ export default function ConfirmHost() {
             <>{parts[0]}<mark className="rounded bg-emerald-100 px-1 font-semibold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">“{parts[1]}”</mark>{parts[2]}</>
           ) : req.message}
         </p>
-        {req.details && <ul className="list-disc space-y-0.5 pl-5 text-sm text-slate-600 dark:text-slate-400">{req.details.map((d, i) => <li key={i}>{d}</li>)}</ul>}
+        {req.details && <ul className="list-disc space-y-0.5 max-h-[50vh] overflow-y-auto py-0.5 pl-5 text-sm text-slate-600 dark:text-slate-400">{req.details.map((d, i) => <li key={i}>{d}</li>)}</ul>}
         {req.input && (
           <textarea
             rows={3}
