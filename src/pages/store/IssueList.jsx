@@ -507,7 +507,7 @@ export default function IssueList() {
 
       {/* 2. Sub-Tabs & Filter Card (จัดเลย์เอาต์มาตรฐานเหมือนทั้งโมดูล) */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2 space-y-2">
-        {/* แถวบน: หมวดหมู่แท็บแยกกรอบสีอิสระ (ซ้าย) + ค้นหาด่วน & เรียงลำดับมาตรฐาน & สลับมุมมอง (ขวา) */}
+        {/* 1. ประเภทรายการ + มุมมอง */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <StatusTabs
             items={[
@@ -520,36 +520,6 @@ export default function IssueList() {
             value={activeTab}
             onChange={setActiveTab}
           />
-
-          {/* ช่องค้นหาด่วน + เรียงลำดับมาตรฐาน + ปุ่มสลับมุมมอง */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
-              <input
-                type="text"
-                placeholder="ค้นหารหัส, ชื่อพัสดุ, เลขที่..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-48 sm:w-60 h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 pl-8 pr-7 text-sm font-semibold text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-amber-500"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  aria-label="ล้างคำค้นหา"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 dark:text-slate-500"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-
-            <TableSortFilter
-              value={sortBy}
-              onChange={setSortBy}
-              options={ISSUE_SORT_OPTIONS}
-            />
-
             {/* View Mode Toggle: ตาราง vs การ์ด */}
             <div className="flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800 p-0.5">
               <button
@@ -579,14 +549,31 @@ export default function IssueList() {
                 <span className="hidden sm:inline">การ์ด</span>
               </button>
             </div>
-          </div>
         </div>
 
-        {/* แถวล่าง: ตัวกรองโครงการ + ช่วงเวลาดูย้อนหลัง + ปฏิทินกำหนดเอง */}
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-            {/* โครงการ & ช่วงเวลา */}
-            <div className="flex flex-wrap items-center gap-2">
+        {/* 2. ค้นหา */}
+        <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2 text-sm dark:border-slate-800">
+          <span className="w-20 shrink-0 text-xs font-bold text-slate-500 dark:text-slate-400">ค้นหา</span>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
+              <input
+                type="text"
+                placeholder="ค้นหารหัส, ชื่อพัสดุ, เลขที่..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-48 sm:w-60 h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 pl-8 pr-7 text-sm font-semibold text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-amber-500"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="ล้างคำค้นหา"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 dark:text-slate-500"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
               <div className="w-64">
                 <SearchableSelect
                   size="sm"
@@ -598,12 +585,17 @@ export default function IssueList() {
                   options={projects.map((p) => ({ value: p.id, badge: p.project_code, label: p.project_name || p.project_code, keywords: `${p.project_code} ${p.project_name || ''}` }))}
                 />
               </div>
+            <TableSortFilter
+              value={sortBy}
+              onChange={setSortBy}
+              options={ISSUE_SORT_OPTIONS}
+            />
+        </div>
 
-              {/* ช่วงเวลา presets */}
-              <div className="flex flex-wrap items-center gap-1">
-                <span className="font-bold text-slate-600 dark:text-slate-300 mr-1 flex items-center gap-1">
-                  <Calendar className="h-3.5 w-3.5" /> ช่วงเวลา:
-                </span>
+        {/* 3. ช่วงเวลา */}
+        <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2 text-sm dark:border-slate-800">
+          <span className="w-20 shrink-0 text-xs font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1"><Calendar className="h-3.5 w-3.5" /> ช่วงเวลา</span>
+          <div className="flex flex-wrap items-center gap-1">
                 {[
                   { id: 'all', label: 'ทั้งหมด' },
                   { id: 'today', label: 'วันนี้' },
@@ -632,11 +624,8 @@ export default function IssueList() {
                     </button>
                   )
                 })}
-              </div>
-            </div>
-
-            {/* Custom Date Inputs */}
-            <div className="flex items-center gap-1.5">
+          </div>
+          <div className="flex items-center gap-1.5 sm:ml-auto">
               <span className="text-slate-500 dark:text-slate-400 text-sm">ตั้งแต่:</span>
               <input
                 type="date"
@@ -657,7 +646,6 @@ export default function IssueList() {
                 }}
                 className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:border-amber-500"
               />
-            </div>
           </div>
         </div>
       </div>

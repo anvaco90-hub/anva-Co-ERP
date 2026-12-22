@@ -172,6 +172,10 @@ export function getLocationBreadcrumb(pathname = '/', search = '') {
     return { module: 'ทะเบียนคู่ค้าและลูกค้า', feature: 'รายชื่อผู้ติดต่อ', modulePath: '/contacts' }
   }
 
+  if (pathname.startsWith('/audit-log')) {
+    return { module: 'ประวัติการแก้ไข', feature: 'ประวัติการแก้ไข', modulePath: '/audit-log' }
+  }
+
   if (pathname.startsWith('/hr')) {
     const hrTabLabels = {
       employees: 'ข้อมูลพนักงาน',

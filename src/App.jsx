@@ -181,9 +181,11 @@ export default function App() {
           <Route path="chart-of-accounts" element={<ChartOfAccountsPage />} />
           <Route path="account-settings" element={guard('/accounting/account-settings', <AccountSettingsPage />)} />
           <Route path="dashboard" element={<AccountingDashboard />} />
-          <Route path="audit-log" element={<AuditLogPage />} />
+          {/* old URL from before audit log became its own module */}
+          <Route path="audit-log" element={<Navigate to="/audit-log" replace />} />
           <Route path="period-lock" element={<PeriodLockPage />} />
         </Route>
+        <Route path="audit-log" element={guard('/audit-log', <AuditLogPage />)} />
         <Route path="hr" element={guard('/hr', <HRDashboard />)} />
         <Route path="contacts" element={guard('/contacts', <ContactsLayout />)}>
           <Route index element={<ContactsPage />} />

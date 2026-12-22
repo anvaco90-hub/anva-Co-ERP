@@ -8,7 +8,8 @@ import { formatThaiDate } from "../../lib/accounting";
 import { can } from "../../lib/permissions";
 import ProjectStatusControl from "./ProjectStatusControl";
 import { contractOf } from "../../lib/jobCostSheet";
-import { Briefcase, Edit2, FileText, Plus, Trash2 } from "lucide-react";
+import { Briefcase, Edit2, Eye, FileText, Plus, Trash2 } from "lucide-react";
+import RowActionMenu from "../../components/common/RowActionMenu";
 import { deleteProject, projectActionErrorText } from "../../lib/projectDelete";
 import { toast } from "../../lib/toast";
 import Button from "../../components/common/Button";
@@ -241,19 +242,16 @@ export default function ProjectList() {
                         </td>
                         <td className="whitespace-nowrap px-3 py-2">
                           <div className="flex items-center justify-center gap-1">
-                            <Link to={`/accounting/job-cost-sheet?project=${p.id}`} title="รายงานสรุป" aria-label={`รายงานสรุป ${p.project_name}`} className="rounded-lg border border-slate-300 p-1.5 text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
-                              <FileText className="h-4 w-4" />
+                            <Link to={`/projects/${p.id}`} title="ดูรายละเอียด" aria-label={`ดูรายละเอียด ${p.project_name}`} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700">
+                              <Eye className="h-4 w-4" />
                             </Link>
-                            {can(profile.role, "projects") && (
-                              <Link to={`/projects/${p.id}/edit`} title="แก้ไขโครงการ" aria-label={`แก้ไข ${p.project_name}`} className="rounded-lg border border-slate-300 p-1.5 text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
-                                <Edit2 className="h-4 w-4" />
-                              </Link>
-                            )}
-                            {can(profile.role, "projects") && (
-                              <button type="button" onClick={() => handleDelete(p)} title="ลบโครงการ" aria-label={`ลบ ${p.project_name}`} className="rounded-lg border border-slate-300 p-1.5 text-rose-600 transition hover:bg-rose-50 dark:border-slate-700 dark:text-rose-400 dark:hover:bg-rose-950/40">
-                                <Trash2 className="h-4 w-4" />
-                              </button>
-                            )}
+                            <RowActionMenu
+                              actions={[
+                                { label: "แก้ไขโครงการ", icon: Edit2, hidden: !can(profile.role, "projects"), onClick: () => navigate(`/projects/${p.id}/edit`) },
+                                { label: "รายงานสรุป", icon: FileText, onClick: () => navigate(`/accounting/job-cost-sheet?project=${p.id}`) },
+                                { label: "ลบโครงการ", icon: Trash2, danger: true, divider: true, hidden: !can(profile.role, "projects"), onClick: () => handleDelete(p) },
+                              ]}
+                            />
                           </div>
                         </td>
                       </tr>

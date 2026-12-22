@@ -28,6 +28,7 @@ import {
   Boxes,
   Calculator,
   UserCheck,
+  History,
   LogOut,
   Sun,
   Moon,
@@ -174,6 +175,8 @@ export default function Layout() {
       case '/site-work':
       case '/accounting/dashboard':
         return <ClipboardList className="h-4 w-4 shrink-0" />
+      case '/audit-log':
+        return <History className="h-4 w-4 shrink-0" />
       case '/hr':
         return <UserCheck className="h-4 w-4 shrink-0" />
       default:
