@@ -1,9 +1,11 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { rowClick } from "../../lib/rowClick";
+import { Link, useNavigate } from "react-router-dom";
 import { FileText, Search } from "lucide-react";
 import StatusBadge from "../../components/common/StatusBadge";
 import StatusTabs from "../../components/common/StatusTabs";
 import { baht } from "../../lib/projects";
+import { formatThaiDate } from "../../lib/accounting";
 import { DOC_GROUPS, filterProjectDocs } from "../../lib/projectDocs";
 
 const LIMIT = 8;
@@ -13,13 +15,13 @@ const KIND_TONE = {
   accounting: "border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300",
   store: "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
 };
-const thaiDate = (ymd) => (ymd ? new Date(`${ymd.slice(0, 10)}T00:00:00`).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "2-digit" }) : "-");
 
 /**
  * เอกสารทุกฝ่ายของโครงการในตารางเดียว กรองตามฝ่ายและค้นหาได้
  * actions: [{ group, label, to }] ลิงก์สร้าง/เปิดหน้าของแต่ละฝ่าย
  */
 export default function ProjectDocuments({ docs, actions, storeSummary }) {
+  const navigate = useNavigate();
   const [group, setGroup] = useState("");
   const [search, setSearch] = useState("");
   const [showAll, setShowAll] = useState(false);
@@ -82,14 +84,14 @@ export default function ProjectDocuments({ docs, actions, storeSummary }) {
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {rows.map((d) => (
-                <tr key={d.key} className={`transition hover:bg-slate-50 dark:hover:bg-slate-800/60 ${d.cancelled ? "bg-rose-50/50 dark:bg-rose-950/20" : ""}`}>
+                <tr key={d.key} className={`transition hover:bg-slate-50 dark:hover:bg-slate-800/60 ${d.cancelled ? "bg-rose-50/50 dark:bg-rose-950/20" : ""}`} {...rowClick(d.to && (() => navigate(d.to)))}>
                   <td className="px-3 py-1.5">
                     <span className={`inline-block rounded border px-1.5 text-xs font-bold ${KIND_TONE[d.group]}`}>{d.kind}</span>
                   </td>
                   <td className="whitespace-nowrap px-3 py-1.5 font-mono font-semibold">
                     {d.to ? <Link to={d.to} className="text-sky-700 hover:underline dark:text-sky-400">{d.no || "-"}</Link> : d.no || "-"}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-1.5 text-slate-500 dark:text-slate-400">{thaiDate(d.date)}</td>
+                  <td className="whitespace-nowrap px-3 py-1.5 text-slate-500 dark:text-slate-400">{formatThaiDate(d.date)}</td>
                   <td className="max-w-0 truncate px-3 py-1.5 text-slate-700 dark:text-slate-300" title={d.detail || undefined}>{d.detail || "-"}</td>
                   <td className={`whitespace-nowrap px-3 py-1.5 text-right font-mono font-semibold tabular-nums ${d.cancelled ? "text-slate-400 line-through" : "text-slate-900 dark:text-slate-100"}`}>
                     {d.amount == null ? "-" : baht(d.amount)}

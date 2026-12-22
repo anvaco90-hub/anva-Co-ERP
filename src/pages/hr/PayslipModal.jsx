@@ -80,7 +80,7 @@ export default function PayslipModal({ entry, employee, onClose }) {
 
   return (
     <Modal onClose={onClose} size="md" className="overflow-hidden text-sm">
-        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-3.5">
+        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-4 py-2.5">
           <div>
             <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">สลิปเงินเดือน (Payslip)</h3>
             <p className="text-xs text-slate-500">{entry.run_code} · {entry.emp_name}</p>
@@ -90,7 +90,7 @@ export default function PayslipModal({ entry, employee, onClose }) {
           </button>
         </div>
 
-        <div className="p-5 space-y-4">
+        <div className="p-4 space-y-3">
           <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
             <div><span className="text-slate-500">แผนก:</span> <strong>{entry.department || employee?.department || '-'}</strong></div>
             <div><span className="text-slate-500">วันที่จ่าย:</span> <strong>{entry.pay_date}</strong></div>
@@ -116,7 +116,7 @@ export default function PayslipModal({ entry, employee, onClose }) {
             </div>
           </div>
 
-          <div className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 flex items-center justify-between font-bold text-emerald-900">
+          <div className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 flex items-center justify-between font-bold text-emerald-900">
             <span>ยอดโอนสุทธิ ({thaiBahtText(netPay)})</span>
             <span className="text-base font-mono">{baht(netPay)} บาท</span>
           </div>

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Ban, Building2, ExternalLink, FilePlus2, Package, Plus, Printer, RefreshCw, User, X, ZoomIn } from 'lucide-react'
 import StatusBadge from '../../components/common/StatusBadge'
+import LoadError from '../../components/common/LoadError'
+import { formatThaiDate } from '../../lib/accounting'
 import R2Image, { useFileUrl } from '../../components/R2Image'
 import BackfillBillingItemsModal from '../../components/sales/BackfillBillingItemsModal'
 import CancelDocDialog from '../../components/sales/CancelDocDialog'
@@ -106,7 +108,7 @@ export default function SalesDocDetailPage({ docType }) {
     return (
       <div className="space-y-3">
         <Link to={meta.base} className="text-sm text-sky-700 hover:underline">← กลับไปหน้ารายการ</Link>
-        <p role="alert" className="text-sm text-rose-600">{error}</p>
+        <LoadError error={error} onRetry={load} />
       </div>
     )
   }
@@ -322,9 +324,9 @@ export default function SalesDocDetailPage({ docType }) {
         <section className={card}>
           <h2 className="text-sm font-bold text-slate-900 dark:text-white mb-3">ข้อมูลเอกสาร</h2>
           <dl className="space-y-1.5 text-sm">
-            <Row k="วันที่ออก" v={doc.issue_date || '-'} />
-            {docType === 'BL' && <Row k="ครบกำหนด" v={doc.due_date || '-'} />}
-            {docType === 'INV' && <Row k="วันที่รับเงิน" v={doc.received_date || '-'} />}
+            <Row k="วันที่ออก" v={formatThaiDate(doc.issue_date)} />
+            {docType === 'BL' && <Row k="ครบกำหนด" v={formatThaiDate(doc.due_date)} />}
+            {docType === 'INV' && <Row k="วันที่รับเงิน" v={formatThaiDate(doc.received_date)} />}
             {docType === 'INV' && <Row k="บัญชีรับเงิน" v={accountNameByCode(payAccounts.all, doc.receive_account_code)} />}
             {docType === 'CN' && doc.refund_method && <Row k="วิธีคืนเงิน" v={doc.refund_method} />}
             {blDoc && (qt || blDoc.installment_seq) && (

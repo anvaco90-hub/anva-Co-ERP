@@ -325,6 +325,16 @@ export function deriveExpenseRow(row, { payStatus, payments = [], vendors = [] }
 // these own a journal or a PO: status changes only through the RPCs
 export const isRpcDoc = (row) => row.is_legacy === false && Boolean(row.journal_entry_id || row.po_id)
 
+// สีป้ายสถานะค่าใช้จ่าย (ค่า = โทนของ StatusBadge) ใช้ร่วมกันทุกหน้า
+export const EXPENSE_STATUS_TONE = {
+  'รอดำเนินการ': 'draft',
+  'รอชำระเงิน': 'warning',
+  'ชำระบางส่วน': 'progress',
+  'รอคืนเงินสำรองจ่าย': 'warning',
+  'จ่ายเงินแล้ว': 'success',
+  'ยกเลิก': 'danger',
+}
+
 // all five statuses; `hint` set = greyed out, with the reason
 export function expenseStatusOptionsFor(row, payStatus) {
   if (!isRpcDoc(row) || row.status === 'ยกเลิก') return [] // old-style docs are view-only

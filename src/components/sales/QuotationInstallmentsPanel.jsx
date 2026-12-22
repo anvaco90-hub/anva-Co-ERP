@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { rowClick } from '../../lib/rowClick'
+import { Link, useNavigate } from 'react-router-dom'
 import { loadQuotationInstallments } from '../../lib/salesBilling'
 import { baht } from '../../lib/projects'
 
@@ -12,6 +13,7 @@ const STATUS_CLS = {
 
 /** Installment table of a QT: per-row BL status, with a shortcut to the BL form preset to that QT + installment. */
 export default function QuotationInstallmentsPanel({ quotation, canBill }) {
+  const navigate = useNavigate()
   const [rows, setRows] = useState([])
   const [error, setError] = useState('')
 
@@ -41,7 +43,7 @@ export default function QuotationInstallmentsPanel({ quotation, canBill }) {
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.seq} className="border-t border-slate-100 dark:border-slate-800">
+            <tr key={r.seq} className="border-t border-slate-100 dark:border-slate-800" {...rowClick(r.billing && (() => navigate(`/sales/billing/${r.billing.id}`)))}>
               <td className="py-1">{r.seq}. {r.label}</td>
               <td className="py-1 text-right tabular-nums">{baht(r.amount)}</td>
               <td className="py-1 pl-6">

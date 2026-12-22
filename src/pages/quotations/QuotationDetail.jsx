@@ -18,6 +18,7 @@ import { findRenamedCustomer, quotationCustomerPatch } from '../../lib/contactsU
 import { useAuth } from '../../context/AuthContext'
 import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
+import { formatThaiDate } from '../../lib/accounting'
 import { inferQuotationTaxType, round2 } from '../../lib/tax'
 import { fetchQuotationLinkedDocs } from '../../lib/salesBilling'
 import { computeQuotationWorkflow, getCustomerApprovalDisplay } from '../../lib/salesFlowUtils'
@@ -53,14 +54,10 @@ import BackorderNoticeModal from '../../components/quotations/BackorderNoticeMod
 import DocumentChain from '../../components/common/DocumentChain'
 import { buildDocumentChain } from '../../lib/documentChain'
 import Modal from '../../components/common/Modal'
-
-const STATUS_MAP = {
-  draft: { label: 'ฉบับร่าง (Draft)', color: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700' },
-  sent: { label: 'ส่งลูกค้าแล้ว (Sent)', color: 'bg-sky-50 dark:bg-sky-950/50 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-800' },
-  approved: { label: 'ลูกค้าอนุมัติ (Approved)', color: 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' },
-  rejected: { label: 'ปฏิเสธ (Rejected)', color: 'bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800' },
-  expired: { label: 'หมดอายุ (Expired)', color: 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800' },
-}
+import StatusBadge from '../../components/common/StatusBadge'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
+import { QUOTATION_STATUS_LABELS } from '../../lib/quotationListUtils'
 
 const CARD = 'rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm'
 
@@ -86,6 +83,7 @@ export default function QuotationDetail() {
   const [stockLots, setStockLots] = useState([])
   const [sourceBoq, setSourceBoq] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [showPrintModal, setShowPrintModal] = useState(false)
   const [showBackorderModal, setShowBackorderModal] = useState(false)
   const [updatingStatus, setUpdatingStatus] = useState(false)
@@ -259,6 +257,7 @@ export default function QuotationDetail() {
 
   const fetchDetail = async () => {
     setLoading(true)
+    setLoadError('')
     try {
       const [qRes, itemsRes] = await Promise.all([
         supabase
@@ -275,6 +274,7 @@ export default function QuotationDetail() {
       ])
 
       if (qRes.error) throw qRes.error
+      if (itemsRes.error) throw itemsRes.error
       const qt = qRes.data
       setQuotation(qt)
       setItems(itemsRes.data || [])
@@ -314,9 +314,12 @@ export default function QuotationDetail() {
       setLinkedDocs(docsResult)
       setSourceBoq(matchedBoqResult)
       setInventoryItems(invRes?.data || [])
-      setStockLots(lotsRes?.error ? [] : lotsRes?.data || [])
+      setStockLots(lotsRes?.data || [])
+      setLoadError(loadErrorOf(invRes, lotsRes))
     } catch (err) {
       console.error('Failed to load quotation detail:', err)
+      // PGRST116 = no such row, 22P02 = the id is not a uuid: both mean "not found", not a failed load
+      if (!['PGRST116', '22P02'].includes(err.code)) setLoadError(loadErrorOf({ error: err }))
     } finally {
       setLoading(false)
     }
@@ -465,6 +468,8 @@ export default function QuotationDetail() {
     )
   }
 
+  if (!quotation && loadError) return <LoadError error={loadError} onRetry={fetchDetail} />
+
   if (!quotation) {
     return (
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center text-slate-500 dark:text-slate-400">
@@ -474,11 +479,6 @@ export default function QuotationDetail() {
         </Link>
       </div>
     )
-  }
-
-  const statusInfo = STATUS_MAP[quotation.status] || {
-    label: quotation.status,
-    color: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700',
   }
 
   const flow = computeQuotationWorkflow({
@@ -712,9 +712,7 @@ export default function QuotationDetail() {
             <span className={`inline-flex items-center px-2.5 py-0.5 text-xs font-semibold rounded-full border whitespace-nowrap ${typeMeta.badgeCls}`}>
               {typeMeta.label}
             </span>
-            <span className={`inline-flex items-center px-2.5 py-0.5 text-xs font-semibold rounded-full border whitespace-nowrap ${statusInfo.color}`}>
-              {statusInfo.label}
-            </span>
+            <StatusBadge status={quotation.status} label={QUOTATION_STATUS_LABELS[quotation.status]} />
             {quotation.customer_po_no && (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-semibold rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap">
                 <FileCheck className="h-3 w-3" />
@@ -755,11 +753,9 @@ export default function QuotationDetail() {
               disabled={updatingStatus}
               className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 h-8 px-2.5 text-sm font-medium shadow-2xs focus:outline-none cursor-pointer"
             >
-              <option value="draft">ฉบับร่าง (Draft)</option>
-              <option value="sent">ส่งลูกค้าแล้ว (Sent)</option>
-              <option value="approved">ลูกค้าอนุมัติ (Approved)</option>
-              <option value="rejected">ปฏิเสธ (Rejected)</option>
-              <option value="expired">หมดอายุ (Expired)</option>
+              {Object.entries(QUOTATION_STATUS_LABELS)
+                .filter(([key]) => key !== 'partial' || quotation.status === 'partial') // set by receiving money, not by hand
+                .map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </select>
 
             {/* ปุ่มแก้ไข */}
@@ -875,10 +871,10 @@ export default function QuotationDetail() {
             </span>
           </Info>
           <Info label="วันที่ออก">
-            <span className="tabular-nums">{quotation.issue_date ? new Date(quotation.issue_date).toLocaleDateString('th-TH') : '-'}</span>
+            <span className="tabular-nums">{formatThaiDate(quotation.issue_date)}</span>
           </Info>
           <Info label={`ยืนราคา ${quotation.validity_days || 30} วัน ถึง`}>
-            <span className="tabular-nums">{quotation.expiry_date ? new Date(quotation.expiry_date).toLocaleDateString('th-TH') : '-'}</span>
+            <span className="tabular-nums">{formatThaiDate(quotation.expiry_date)}</span>
           </Info>
           <Info label="ผู้เสนอราคา / ผู้ออกใบ">
             {[...new Set([quotation.sales_person, quotation.issued_by_name].filter(Boolean))].join(' / ') || '-'}

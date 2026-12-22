@@ -15,6 +15,7 @@ import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import EnvelopePrintModal from '../../components/reports/EnvelopePrintModal'
 import { Building2, Edit3, Mail, Printer, ChevronDown, ChevronUp, Plus, X } from 'lucide-react'
 import Modal from '../../components/common/Modal'
+import PageHeader from '../../components/common/PageHeader'
 
 const EMPTY = { vendor_code: '', vendor_name: '', contact_person: '', phone: '', tax_id: '', address: '' }
 
@@ -173,29 +174,27 @@ export default function Vendors() {
 
   return (
     <div className="space-y-4 max-w-5xl pb-12">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2">
-            <Building2 className="h-5 w-5 text-sky-600 dark:text-sky-400" />
-            <span>ทะเบียนคู่ค้า / ร้านค้า (Vendors)</span>
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">บันทึกข้อมูลร้านค้า พร้อมประวัติการสั่งซื้อ จัดการแก้ไข และพิมพ์จ่าหน้าซอง</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <input
-            className="input text-sm max-w-xs"
-            placeholder="ค้นหารหัส / ชื่อร้านค้า..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <Link
-            to="/contacts?role=vendor"
-            className="btn-ghost !py-1.5 text-sm text-sky-700 dark:text-sky-400 whitespace-nowrap"
-          >
-            ไปที่สมุดรายชื่อคู่ค้า →
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        icon={Building2}
+        title="ผู้ขาย"
+        subtitle="ข้อมูลร้านค้าและประวัติการสั่งซื้อ"
+        actions={(
+          <>
+            <input
+              className="input text-sm sm:!w-56"
+              placeholder="ค้นหารหัส / ชื่อร้านค้า..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <Link
+              to="/contacts?role=vendor"
+              className="btn-ghost !py-1.5 text-sm text-sky-700 dark:text-sky-400 whitespace-nowrap"
+            >
+              ไปที่สมุดรายชื่อคู่ค้า →
+            </Link>
+          </>
+        )}
+      />
 
       {error && <div className="rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 p-3 text-sm font-semibold text-rose-700 dark:text-rose-300">{error}</div>}
       {success && <div className="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 p-3 text-sm font-semibold text-emerald-800 dark:text-emerald-300">{success}</div>}
@@ -362,7 +361,7 @@ export default function Vendors() {
 
       {/* Modal แก้ไขข้อมูลผู้ขาย */}
       {editingVendor && (
-        <Modal onClose={() => setEditingVendor(null)} size="sm" className="p-6 space-y-4">
+        <Modal onClose={() => { if (!editBusy) setEditingVendor(null) }} size="sm" className="p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <h3 className="font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
                 <Edit3 className="h-4 w-4 text-amber-600 dark:text-amber-400" />

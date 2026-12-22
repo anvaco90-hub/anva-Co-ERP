@@ -80,16 +80,16 @@ export default function CompanyProfileForm({ canWrite }) {
   )
 
   return (
-    <form onSubmit={save} className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <form onSubmit={save} className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm dark:border-slate-800 dark:bg-slate-900">
       <p className="text-slate-500 dark:text-slate-400">ข้อมูลนี้แสดงบนเอกสารพิมพ์ทุกใบ รวมถึงหนังสือรับรองหัก ณ ที่จ่าย (50 ทวิ) ช่องที่เว้นว่างจะไม่แสดง</p>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {input('ชื่อบริษัท (ตามหนังสือรับรอง) *', 'name', {}, 'sm:col-span-2')}
         {input('เลขประจำตัวผู้เสียภาษี 13 หลัก', 'taxId', { inputMode: 'numeric', onChange: (e) => set({ taxId: digitsInput(e.target.value, 13) }), onBlur: () => set({ taxId: normalizeTaxId(f.taxId) }) })}
         {input('รหัสสาขา (สำนักงานใหญ่ = 00000)', 'branchCode', { inputMode: 'numeric', onChange: (e) => set({ branchCode: digitsInput(e.target.value, 5) }) })}
-        {input('ที่อยู่', 'address', {}, 'sm:col-span-2')}
+        {input('ที่อยู่', 'address', {}, 'sm:col-span-2 lg:col-span-3')}
         {input('รหัสไปรษณีย์', 'postcode', { inputMode: 'numeric', onChange: (e) => set({ postcode: digitsInput(e.target.value, 5) }) })}
         {input('โทรศัพท์', 'phone')}
-        {input('ชื่อผู้มีอำนาจลงนาม', 'signerName')}
+        {input('ชื่อผู้มีอำนาจลงนาม', 'signerName', {}, 'lg:col-span-2')}
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <ImageField label="รูปลายเซ็นผู้ลงนาม" fileKey={f.signatureKey} onChange={(signatureKey) => set({ signatureKey })} />

@@ -1,16 +1,27 @@
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
+import { rowClick } from '../../lib/rowClick'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
+import Pagination from '../../components/Pagination'
 import { baht } from '../../lib/projects'
 import { fmtDateTime, formatDateTimeParts } from '../../lib/purchasing'
 import { formatIntQty, toIntQty } from '../../lib/store'
+import { RETURN_REASON_BY_TARGET, reasonForTarget } from '../../lib/storeReasons'
 import { returnableQty } from '../../lib/returnableQty'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
+import AdjustmentDetailModal from './AdjustmentDetailModal'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import SearchableItemSelect from '../../components/SearchableItemSelect'
 import SearchableSelect from '../../components/SearchableSelect'
 import TableSortFilter from '../../components/TableSortFilter'
+import PageHeader from '../../components/common/PageHeader'
+import Button from '../../components/common/Button'
+import StatusTabs from '../../components/common/StatusTabs'
+import TableState from '../../components/common/TableState'
+import { toast } from '../../lib/toast'
 import {
   RotateCcw,
   CheckCircle2,
@@ -18,7 +29,7 @@ import {
   TrendingDown,
   TrendingUp,
   Boxes,
-  ArrowLeft,
+  ArrowUpFromLine,
   Building2,
   FileSpreadsheet,
   Clock,
@@ -30,7 +41,6 @@ import {
   MapPin,
   Search,
   X,
-  DollarSign,
   Filter,
   Tag,
 } from 'lucide-react'
@@ -106,6 +116,7 @@ export default function AdjustStock() {
   const [items, setItems] = useState([])
   const [projects, setProjects] = useState([])
   const [history, setHistory] = useState([])
+  const [viewingAdj, setViewingAdj] = useState(null) // { row, project, unitCost }
 
   // Selection
   const [itemId, setItemId] = useState('')
@@ -131,8 +142,11 @@ export default function AdjustStock() {
 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [loadError, setLoadError] = useState('')
+  const [histPage, setHistPage] = useState(1)
+  const [histPageSize, setHistPageSize] = useState(20)
   const [errors, setErrors] = useState({})
-  const [done, setDone] = useState('')
+  const [histLoading, setHistLoading] = useState(true)
 
   // ตัวกรองประวัติ
   const [histSearch, setHistSearch] = useState('')
@@ -145,31 +159,23 @@ export default function AdjustStock() {
   const [endDate, setEndDate] = useState('')
 
   const loadHistory = useCallback(async () => {
-    try {
-      const { data, error } = await supabase
-        .from('stock_adjustments')
-        .select(
-          'id, adj_no, qty_before, qty_after, unit_cost, reason, created_at, source_project_id, item_id, inventory_items(id, item_code, item_name, unit, avg_unit_cost), projects:source_project_id(id, project_code, project_name)'
-        )
-        .order('created_at', { ascending: false })
-        .limit(200)
-
-      if (!error && data) {
-        setHistory(data)
-      } else {
-        // Fallback without project foreign join if needed
-        const { data: fbData } = await supabase
-          .from('stock_adjustments')
-          .select(
-            'id, adj_no, qty_before, qty_after, unit_cost, reason, created_at, source_project_id, item_id, inventory_items(id, item_code, item_name, unit, avg_unit_cost)'
-          )
-          .order('created_at', { ascending: false })
-          .limit(200)
-        if (fbData) setHistory(fbData)
-      }
-    } catch {
-      // ignore
+    setHistLoading(true)
+    const read = (cols) => fetchAll(() => supabase
+      .from('stock_adjustments')
+      .select(cols)
+      .order('created_at', { ascending: false }))
+    let res = await read(
+      'id, adj_no, qty_before, qty_after, unit_cost, reason, created_at, source_project_id, item_id, inventory_items(id, item_code, item_name, unit, avg_unit_cost), projects:source_project_id(id, project_code, project_name)'
+    )
+    // Fallback without project foreign join if needed
+    if (res.error) {
+      res = await read(
+        'id, adj_no, qty_before, qty_after, unit_cost, reason, created_at, source_project_id, item_id, inventory_items(id, item_code, item_name, unit, avg_unit_cost)'
+      )
     }
+    if (res.data) setHistory(res.data)
+    setLoadError(loadErrorOf(res))
+    setHistLoading(false)
   }, [])
 
   const loadItems = useCallback(() => {
@@ -177,7 +183,10 @@ export default function AdjustStock() {
       .from('inventory_items')
       .select('*') // '*' so is_active arrives once migration 161 is applied (an explicit column fails before)
       .order('item_name'))
-      .then(({ data }) => setItems(data ?? []))
+      .then((res) => {
+        setItems(res.data ?? [])
+        if (res.error) setLoadError(loadErrorOf(res))
+      })
   }, [])
 
   useEffect(() => {
@@ -203,8 +212,9 @@ export default function AdjustStock() {
       .from('projects')
       .select('id, project_code, project_name')
       .order('project_code')
-      .then(({ data }) => {
-        const list = data ?? []
+      .then((res) => {
+        if (res.error) setLoadError(loadErrorOf(res))
+        const list = res.data ?? []
         setProjects(list)
         if (initialProjectId && list.some((p) => p.id === initialProjectId)) {
           setTargetType('project')
@@ -222,9 +232,8 @@ export default function AdjustStock() {
     setActiveTab(tab)
     setErrors({})
     setError('')
-    setDone('')
     if (tab === 'return_stock') {
-      setSelectedReason('ของเหลือใช้จากโครงการ (ปิดงาน)')
+      setSelectedReason(RETURN_REASON_BY_TARGET[targetType])
     } else {
       setSelectedReason('สินค้าชำรุด/เสื่อมสภาพ')
     }
@@ -268,7 +277,7 @@ export default function AdjustStock() {
     return () => {
       cancelled = true
     }
-  }, [activeTab, targetType, origin, itemId, done])
+  }, [activeTab, targetType, origin, itemId])
 
   const item = items.find((i) => i.id === itemId)
   const currentStoreQty = toIntQty(item?.qty_on_hand || 0)
@@ -284,7 +293,6 @@ export default function AdjustStock() {
 
   async function save() {
     setError('')
-    setDone('')
     const newErrors = {}
 
     if (!itemId) {
@@ -351,10 +359,11 @@ export default function AdjustStock() {
     }
 
     setBusy(false)
-    setDone(
+    toast(
       activeTab === 'return_stock'
-        ? `บันทึกคืนของสำเร็จ: ยอดในสโตร์รวมเป็น ${formatIntQty(calculatedTotal)} ${item?.unit || ''} เรียบร้อยแล้ว`
-        : `บันทึกตัดยอดสำเร็จ: ยอดคงเหลือในสโตร์เป็น ${formatIntQty(calculatedTotal)} ${item?.unit || ''} เรียบร้อยแล้ว`
+        ? `บันทึกคืนของสำเร็จ: ยอดในสโตร์รวมเป็น ${formatIntQty(calculatedTotal)} ${item?.unit || ''}`
+        : `บันทึกตัดยอดสำเร็จ: ยอดคงเหลือในสโตร์เป็น ${formatIntQty(calculatedTotal)} ${item?.unit || ''}`,
+      'success'
     )
     if (activeTab === 'return_stock') {
       setHistKind('return')
@@ -484,6 +493,9 @@ export default function AdjustStock() {
       return timeB - timeA
     })
   }, [history, histKind, selectedProjectId, periodPreset, startDate, endDate, histSearch, histSort, projectMap])
+  // a filter change can leave the page past the end
+  const histPageNow = Math.min(histPage, Math.max(1, Math.ceil(filteredHistory.length / histPageSize)))
+  const pagedHistory = filteredHistory.slice((histPageNow - 1) * histPageSize, histPageNow * histPageSize)
 
   // Summary Metrics of filtered data (จำนวนรายการ + ยอดเงินมูลค่าการคืน / ตัดชำรุด)
   const metrics = useMemo(() => {
@@ -541,47 +553,27 @@ export default function AdjustStock() {
   }
 
   return (
-    <div className="w-full space-y-6 font-sans text-slate-900 dark:text-slate-100">
-      {/* 1. Header Banner */}
-      <div className="rounded-2xl bg-gradient-to-r from-slate-900 via-slate-900 to-slate-800 p-6 text-white shadow-md border border-slate-700">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="rounded-md bg-emerald-400 text-slate-950 font-black px-2.5 py-0.5 text-sm uppercase tracking-wider">
-                STORE RETURN & ADJUST
-              </span>
-              <span className="text-sm text-slate-300">
-                ระบบคืนของเข้าสโตร์และตัดชำรุด (จำนวนเต็ม int)
-              </span>
-            </div>
-            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
-              คืนของ / ตัดชำรุด (Return & Adjust)
-            </h1>
-            <p className="mt-1 text-sm sm:text-sm text-slate-300">
-              รับของเหลือจากโครงการ/หน้างานกลับเข้าสโตร์ หรือบันทึกตัดชำรุด/สูญหาย
-            </p>
-          </div>
+    <div className="w-full space-y-3 pb-10 font-sans text-slate-900 dark:text-slate-100">
+      <PageHeader
+        icon={RotateCcw}
+        title="คืนของ / ตัดชำรุด"
+        subtitle="รับของเหลือจากโครงการ/หน้างานกลับเข้าสโตร์ หรือบันทึกตัดชำรุด/สูญหาย"
+        actions={
+          <Button as={Link} to="/store/issue/new" size="sm" variant="secondary" icon={<ArrowUpFromLine className="h-4 w-4" />}>เบิกของ</Button>
+        }
+      />
 
-          <div className="flex items-center gap-2 self-start sm:self-center">
-            <Link
-              to="/store/issue/new"
-              className="rounded-lg bg-hivis text-slate-950 hover:bg-amber-400 font-semibold px-4 py-2 text-sm transition shadow-xs flex items-center gap-1.5"
-            >
-              <span>ไปที่หน้าเบิกของ</span>
-            </Link>
-          </div>
-        </div>
-      </div>
+      <LoadError error={loadError} onRetry={() => { loadHistory(); loadItems() }} loading={histLoading} />
 
       {/* 2. Main Action Card */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xs space-y-5">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 space-y-3">
 
         {/* เลือกแท็บการทำงาน: 1. คืนของเหลือ | 2. ตัดชำรุด/ปรับยอด */}
         <div className="flex items-center gap-2 max-w-md">
           <button
             type="button"
             onClick={() => handleTabChange('return_stock')}
-            className={`flex-1 rounded-lg py-2.5 px-3 text-sm font-semibold transition flex items-center justify-center gap-2 cursor-pointer border shadow-2xs ${activeTab === 'return_stock'
+            className={`flex-1 rounded-lg h-9 px-3 text-sm font-semibold transition flex items-center justify-center gap-2 cursor-pointer border shadow-2xs ${activeTab === 'return_stock'
                 ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-md font-semibold ring-2 ring-emerald-500/20'
                 : 'border-emerald-300/80 dark:border-emerald-800/80 bg-white dark:bg-slate-800 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-slate-700'
               }`}
@@ -593,7 +585,7 @@ export default function AdjustStock() {
           <button
             type="button"
             onClick={() => handleTabChange('reduce_stock')}
-            className={`flex-1 rounded-lg py-2.5 px-3 text-sm font-semibold transition flex items-center justify-center gap-2 cursor-pointer border shadow-2xs ${activeTab === 'reduce_stock'
+            className={`flex-1 rounded-lg h-9 px-3 text-sm font-semibold transition flex items-center justify-center gap-2 cursor-pointer border shadow-2xs ${activeTab === 'reduce_stock'
                 ? 'bg-rose-600 text-white border-rose-700 shadow-md font-semibold ring-2 ring-rose-500/20'
                 : 'border-rose-300/80 dark:border-rose-800/80 bg-white dark:bg-slate-800 text-rose-800 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-slate-700'
               }`}
@@ -604,7 +596,7 @@ export default function AdjustStock() {
         </div>
 
         {/* ฟอร์มกรอกข้อมูล */}
-        <div className="space-y-5 text-sm">
+        <div className="space-y-3 text-sm">
 
           {/* ส่วนที่ 1: เลือกแหล่งที่มา (โครงการ / ออฟฟิศ / หน้างาน) */}
           <div className="space-y-3">
@@ -624,6 +616,7 @@ export default function AdjustStock() {
                     type="button"
                     onClick={() => {
                       setTargetType(opt.id)
+                      if (activeTab === 'return_stock') setSelectedReason(reasonForTarget(RETURN_REASON_BY_TARGET, targetType, opt.id, selectedReason))
                       if (errors.origin) setErrors((prev) => ({ ...prev, origin: '' }))
                       if (errors.targetLocation) setErrors((prev) => ({ ...prev, targetLocation: '' }))
                     }}
@@ -713,7 +706,7 @@ export default function AdjustStock() {
                 </span>
               </span>
               <span className="text-xs text-slate-500 dark:text-slate-400">
-                เลือกประเภทเหตุผลที่ตรงกับความเป็นจริง
+                {activeTab === 'return_stock' ? 'ระบบเลือกให้ตามต้นทาง เปลี่ยนเองได้' : 'เลือกประเภทเหตุผลที่ตรงกับความเป็นจริง'}
               </span>
             </div>
 
@@ -727,8 +720,8 @@ export default function AdjustStock() {
                     onClick={() => setSelectedReason(r.id)}
                     className={`rounded-xl px-3 py-2 text-sm font-semibold transition flex items-center gap-2 border cursor-pointer ${active
                         ? activeTab === 'return_stock'
-                          ? 'bg-emerald-900 dark:bg-emerald-800 text-amber-300 dark:text-amber-200 border-emerald-900 dark:border-emerald-600 shadow-sm'
-                          : 'bg-rose-900 dark:bg-rose-800 text-amber-300 dark:text-amber-200 border-rose-900 dark:border-rose-600 shadow-sm'
+                          ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                          : 'bg-rose-600 text-white border-rose-700'
                         : 'bg-white dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
                       }`}
                   >
@@ -745,7 +738,7 @@ export default function AdjustStock() {
             <label className="block text-sm sm:text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
               <Boxes className="h-4 w-4 text-slate-700 dark:text-slate-400" />
               <span>
-                3. เลือกวัสดุที่ต้องการ{activeTab === 'return_stock' ? 'คืน' : 'ตัดลด'} (จำนวนเต็ม int) *
+                3. เลือกวัสดุที่ต้องการ{activeTab === 'return_stock' ? 'คืน' : 'ตัดลด'} *
               </span>
             </label>
 
@@ -790,7 +783,7 @@ export default function AdjustStock() {
                 <div className="rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/40 dark:bg-emerald-950/30 p-4 space-y-3">
                   <div>
                     <label className="block text-sm font-bold text-emerald-950 dark:text-emerald-200 mb-1">
-                      จำนวนที่เหลือคืนมา ({item.unit}) (จำนวนเต็ม int) *
+                      จำนวนที่เหลือคืนมา ({item.unit}) *
                     </label>
                     <input
                       className={fieldErrorClass(
@@ -842,7 +835,7 @@ export default function AdjustStock() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
                     <div>
                       <label className="block text-sm font-bold text-rose-950 dark:text-rose-200 mb-1">
-                        จำนวนที่ต้องการตัดลด ({item.unit}) (จำนวนเต็ม int) *
+                        จำนวนที่ต้องการตัดลด ({item.unit}) *
                       </label>
                       <input
                         className={fieldErrorClass(
@@ -916,145 +909,34 @@ export default function AdjustStock() {
               <span>{error}</span>
             </div>
           )}
-          {done && (
-            <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-sm font-semibold text-emerald-800 flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-              <span>{done}</span>
-            </div>
-          )}
         </div>
       </div>
 
       {/* 3. สรุปมูลค่าการเคลื่อนไหว & ประวัติการคืนของและปรับยอด */}
-      <div className="space-y-4">
-        {/* สรุปสถิติ 4 การ์ด (จำนวนรายการ และ ยอดเงินมูลค่าการคืน/ปรับลด) */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 shadow-2xs">
-            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
-              <span className="text-xs font-bold uppercase tracking-wider">รายการทั้งหมด</span>
-              <RotateCcw className="h-4 w-4 text-slate-400 dark:text-slate-500" />
-            </div>
-            <div className="mt-1 flex items-baseline gap-1.5">
-              <span className="text-xl font-black font-mono text-slate-900 dark:text-white">
-                {metrics.totalCount}
-              </span>
-              <span className="text-sm text-slate-500 dark:text-slate-400">รายการ</span>
-            </div>
-            <p className="mt-0.5 text-xs text-slate-400 truncate dark:text-slate-500">ประวัติความเคลื่อนไหวทั้งหมด</p>
-          </div>
-
-          <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/50 dark:bg-emerald-950/20 p-3.5 shadow-2xs">
-            <div className="flex items-center justify-between text-emerald-700 dark:text-emerald-400">
-              <span className="text-xs font-bold uppercase tracking-wider flex items-center gap-1">
-                <TrendingUp className="h-3.5 w-3.5" /> รับคืนเข้าสต็อก
-              </span>
-              <span className="font-mono text-xs font-semibold text-emerald-800 dark:text-emerald-200">
-                {metrics.returnCount} รายการ
-              </span>
-            </div>
-            <div className="mt-1 flex items-baseline gap-1 font-mono font-black text-emerald-700 dark:text-emerald-400">
-              <span className="text-xl">{baht(metrics.returnTotalVal)}</span>
-              <span className="text-sm font-normal">บาท</span>
-            </div>
-            <p className="mt-0.5 text-xs text-emerald-600/80 dark:text-emerald-400/70 truncate">มูลค่าของเหลือคืนเข้าคลัง</p>
-          </div>
-
-          <div className="rounded-xl border border-rose-200 dark:border-rose-900/50 bg-rose-50/50 dark:bg-rose-950/20 p-3.5 shadow-2xs">
-            <div className="flex items-center justify-between text-rose-700 dark:text-rose-400">
-              <span className="text-xs font-bold uppercase tracking-wider flex items-center gap-1">
-                <TrendingDown className="h-3.5 w-3.5" /> ตัดชำรุด/ลดยอด
-              </span>
-              <span className="font-mono text-xs font-semibold text-rose-800 dark:text-rose-200">
-                {metrics.damageCount} รายการ
-              </span>
-            </div>
-            <div className="mt-1 flex items-baseline gap-1 font-mono font-black text-rose-700 dark:text-rose-400">
-              <span className="text-xl">{baht(metrics.damageTotalVal)}</span>
-              <span className="text-sm font-normal">บาท</span>
-            </div>
-            <p className="mt-0.5 text-xs text-rose-600/80 dark:text-rose-400/70 truncate">มูลค่าตัดจำหน่าย/สูญหาย</p>
-          </div>
-
-          <div className={`rounded-xl border p-3.5 shadow-2xs ${metrics.netVal >= 0
-              ? 'border-indigo-200 dark:border-indigo-900/50 bg-indigo-50/40 dark:bg-indigo-950/20'
-              : 'border-amber-200 dark:border-amber-900/50 bg-amber-50/40 dark:bg-amber-950/20'
-            }`}>
-            <div className="flex items-center justify-between text-indigo-700 dark:text-indigo-400">
-              <span className="text-xs font-bold uppercase tracking-wider flex items-center gap-1">
-                <DollarSign className="h-3.5 w-3.5" /> มูลค่าคืนสุทธิ
-              </span>
-            </div>
-            <div className={`mt-1 flex items-baseline gap-1 font-mono font-black ${metrics.netVal >= 0 ? 'text-indigo-700 dark:text-indigo-300' : 'text-amber-700 dark:text-amber-400'
-              }`}>
-              <span className="text-xl">
-                {metrics.netVal > 0 ? '+' : ''}{baht(metrics.netVal)}
-              </span>
-              <span className="text-sm font-normal">บาท</span>
-            </div>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 truncate">รับคืนหักตัดชำรุด</p>
-          </div>
-        </div>
-
+      <div>
         {/* แผงตาราง/การ์ดประวัติ */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-4">
-          {/* ส่วนหัว และตัวเลือกประเภท */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
-            <div>
-              <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                <RotateCcw className="h-4 w-4 text-slate-700 dark:text-amber-400" />
-                <span>ประวัติการคืนของและปรับยอด ({filteredHistory.length} รายการ)</span>
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                ตรวจสอบรายการคืนของจากโครงการและการตัดลดที่ผ่านมา พร้อมคำนวณมูลค่าเงินและราคาต้นทุน
-              </p>
-            </div>
-
-            {/* แถบ Pills แยกประเภท: ทั้งหมด / คืนของ / ตัดชำรุด */}
-            <div className="flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-sm font-bold border border-slate-200 dark:border-slate-700">
-              <button
-                type="button"
-                onClick={() => setHistKind('all')}
-                className={`rounded-lg px-3 py-1 transition flex items-center gap-1.5 cursor-pointer ${histKind === 'all'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-amber-400 font-semibold shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                  }`}
-              >
-                <span>ทั้งหมด</span>
-                <span className="rounded-full bg-slate-200 dark:bg-slate-700 px-1.5 text-xs">{history.length}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setHistKind('return')}
-                className={`rounded-lg px-3 py-1 transition flex items-center gap-1.5 cursor-pointer ${histKind === 'return'
-                    ? 'bg-[var(--primary)] text-white font-semibold shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-emerald-600'
-                  }`}
-              >
-                <RotateCcw className="h-3 w-3" />
-                <span>คืนของ</span>
-                <span className="rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 px-1.5 text-xs">
-                  {history.filter((h) => Number(h.qty_after) > Number(h.qty_before)).length}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setHistKind('damage')}
-                className={`rounded-lg px-3 py-1 transition flex items-center gap-1.5 cursor-pointer ${histKind === 'damage'
-                    ? 'bg-rose-600 text-white font-semibold shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-rose-600'
-                  }`}
-              >
-                <TrendingDown className="h-3 w-3" />
-                <span>ตัดชำรุด/ลดยอด</span>
-                <span className="rounded-full bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-300 px-1.5 text-xs">
-                  {history.filter((h) => Number(h.qty_after) <= Number(h.qty_before)).length}
-                </span>
-              </button>
-            </div>
-          </div>
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+          <div className="space-y-2 border-b border-slate-200 p-2 dark:border-slate-800">
+          <h2 className="flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-slate-100">
+            <RotateCcw className="h-4 w-4 text-slate-500 dark:text-slate-400" /> ประวัติการคืนของและปรับยอด
+          </h2>
+          <StatusTabs
+            items={[
+              { key: 'all', label: 'ทั้งหมด', count: history.length },
+              { key: 'return', label: 'คืนของ', count: history.filter((h) => Number(h.qty_after) > Number(h.qty_before)).length, tone: 'success' },
+              { key: 'damage', label: 'ตัดชำรุด/ลดยอด', count: history.filter((h) => Number(h.qty_after) <= Number(h.qty_before)).length, tone: 'danger' },
+            ]}
+            value={histKind}
+            onChange={setHistKind}
+            summary={
+              <>
+                แสดง <b>{metrics.totalCount}</b> รายการ · รับคืน <b className="text-emerald-700 dark:text-emerald-400">{baht(metrics.returnTotalVal)}</b> · ตัดลด <b className="text-rose-700 dark:text-rose-400">{baht(metrics.damageTotalVal)}</b> · สุทธิ <b>{metrics.netVal > 0 ? '+' : ''}{baht(metrics.netVal)}</b> บาท
+              </>
+            }
+          />
 
           {/* แถบตัวกรองแถว 1: ค้นหา + เรียงลำดับ + สลับโหมดมุมมอง */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 text-sm bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <div className="relative flex-1 min-w-[220px] max-w-md">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
               <input
@@ -1113,7 +995,7 @@ export default function AdjustStock() {
           </div>
 
           {/* แถบตัวกรองแถว 2: โครงการ + ช่วงเวลา presets + ปฏิทินกำหนดเอง */}
-          <div className="flex flex-wrap items-center justify-between gap-3 text-sm bg-slate-50/70 dark:bg-slate-800/40 p-3 rounded-xl border border-slate-200/80 dark:border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <div className="flex flex-wrap items-center gap-2">
               {/* เลือกโครงการ */}
               <div className="min-w-[240px]">
@@ -1207,40 +1089,39 @@ export default function AdjustStock() {
             </div>
           </div>
 
-          {filteredHistory.length === 0 ? (
-            <div className="py-12 text-center text-sm text-slate-400 dark:text-slate-500">
-              <RotateCcw className="h-8 w-8 mx-auto text-slate-300 dark:text-slate-600 mb-2 opacity-60" />
-              <p className="font-semibold">ไม่พบข้อมูลประวัติการปรับสต็อกหรือคืนของตามเงื่อนไขที่เลือก</p>
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={clearAllFilters}
-                  className="mt-2 text-sky-600 hover:underline cursor-pointer font-semibold"
-                >
-                  ล้างตัวกรองเพื่อดูข้อมูลทั้งหมด
-                </button>
-              )}
-            </div>
-          ) : viewMode === 'table' ? (
+          </div>
+
+          {viewMode === 'table' ? (
             /* 1. มุมมองตาราง (Table View) พร้อมคอลัมน์ราคาต่อหน่วยและมูลค่ารวม */
-            <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+            <div className="overflow-x-auto">
                 <table className="table-auto w-full text-sm text-left">
                   <thead className="erp-thead">
                     <tr>
-                      <th className="py-3 px-3.5 w-[120px] whitespace-nowrap">เลขที่</th>
-                      <th className="py-3 px-3 w-[140px] whitespace-nowrap">วันที่ / เวลา</th>
-                      <th className="py-3 px-3 w-[220px]">พัสดุ</th>
-                      <th className="py-3 px-3 w-[80px] text-right whitespace-nowrap">ยอดก่อน</th>
-                      <th className="py-3 px-3 w-[100px] text-right whitespace-nowrap">จำนวนปรับ</th>
-                      <th className="py-3 px-3 w-[80px] text-right whitespace-nowrap">ยอดหลัง</th>
-                      <th className="py-3 px-3 w-[100px] text-right whitespace-nowrap">ราคา/หน่วย</th>
-                      <th className="py-3 px-3.5 w-[120px] text-right whitespace-nowrap">มูลค่ารวม (บาท)</th>
-                      <th className="py-3 px-3 w-[190px] whitespace-nowrap">โครงการ / แหล่งที่มา</th>
-                      <th className="py-3 px-3.5 min-w-[200px]">เหตุผล / รายละเอียด</th>
+                      <th className="py-2 px-3.5 w-[120px] whitespace-nowrap">เลขที่</th>
+                      <th className="py-2 px-3 w-[140px] whitespace-nowrap">วันที่ / เวลา</th>
+                      <th className="py-2 px-3 w-[220px]">พัสดุ</th>
+                      <th className="py-2 px-3 w-[80px] text-right whitespace-nowrap">ยอดก่อน</th>
+                      <th className="py-2 px-3 w-[100px] text-right whitespace-nowrap">จำนวนปรับ</th>
+                      <th className="py-2 px-3 w-[80px] text-right whitespace-nowrap">ยอดหลัง</th>
+                      <th className="py-2 px-3 w-[100px] text-right whitespace-nowrap">ราคา/หน่วย</th>
+                      <th className="py-2 px-3.5 w-[120px] text-right whitespace-nowrap">มูลค่ารวม (บาท)</th>
+                      <th className="py-2 px-3 w-[190px] whitespace-nowrap">โครงการ / แหล่งที่มา</th>
+                      <th className="py-2 px-3.5 min-w-[200px]">เหตุผล / รายละเอียด</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {filteredHistory.map((h) => {
+                    <TableState
+                      cols={10}
+                      loading={histLoading}
+                      isEmpty={filteredHistory.length === 0}
+                      emptyText={loadError ? 'โหลดประวัติไม่สำเร็จ' : hasActiveFilters ? (
+                        <>
+                          ไม่พบรายการตรงตามเงื่อนไข{' '}
+                          <button type="button" onClick={clearAllFilters} className="cursor-pointer font-semibold text-sky-700 hover:underline dark:text-sky-400">ล้างตัวกรอง</button>
+                        </>
+                      ) : 'ยังไม่มีประวัติการคืนของหรือตัดชำรุด'}
+                    >
+                    {pagedHistory.map((h) => {
                       const isIncrease = Number(h.qty_after) > Number(h.qty_before)
                       const diffQty = Math.abs(Number(h.qty_after || 0) - Number(h.qty_before || 0))
                       const unit = h.inventory_items?.unit || ''
@@ -1261,11 +1142,11 @@ export default function AdjustStock() {
                       const proj = projectMap.get(h.source_project_id) || h.projects
 
                       return (
-                        <tr key={h.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
-                          <td className="py-3 px-3.5 font-mono font-bold text-slate-900 dark:text-amber-400 whitespace-nowrap">
+                        <tr key={h.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition" {...rowClick(() => setViewingAdj({ row: h, project: proj, unitCost: effectiveUnitCost }))}>
+                          <td className="py-2 px-3.5 font-mono font-bold text-slate-900 dark:text-amber-400 whitespace-nowrap">
                             {h.adj_no || '-'}
                           </td>
-                          <td className="py-3 px-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                          <td className="py-2 px-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">
                             {(() => {
                               const { date, time } = formatDateTimeParts(h.created_at)
                               if (date === '-') return '-'
@@ -1280,7 +1161,7 @@ export default function AdjustStock() {
                               )
                             })()}
                           </td>
-                          <td className="py-3 px-3 min-w-[200px]">
+                          <td className="py-2 px-3 min-w-[200px]">
                             <div className="font-bold text-slate-900 dark:text-slate-100 leading-snug">
                               {h.inventory_items?.item_name || '-'}
                             </div>
@@ -1290,11 +1171,11 @@ export default function AdjustStock() {
                               </span>
                             </div>
                           </td>
-                          <td className="py-3 px-3 text-right font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                          <td className="py-2 px-3 text-right font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
                             <span className="font-semibold">{formatIntQty(h.qty_before)}</span>{' '}
                             <span className="text-xs text-slate-400 dark:text-slate-500">{unit}</span>
                           </td>
-                          <td className="py-3 px-3 text-right font-mono font-bold whitespace-nowrap">
+                          <td className="py-2 px-3 text-right font-mono font-bold whitespace-nowrap">
                             <span
                               className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-sm font-black ${isIncrease
                                   ? 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800'
@@ -1304,20 +1185,20 @@ export default function AdjustStock() {
                               {isIncrease ? `+${formatIntQty(diffQty)}` : `-${formatIntQty(diffQty)}`} {unit}
                             </span>
                           </td>
-                          <td className="py-3 px-3 text-right font-mono font-bold whitespace-nowrap">
+                          <td className="py-2 px-3 text-right font-mono font-bold whitespace-nowrap">
                             <span className="text-slate-900 dark:text-white">
                               {formatIntQty(h.qty_after)}
                             </span>{' '}
                             <span className="text-xs text-slate-400 font-normal dark:text-slate-500">{unit}</span>
                           </td>
-                          <td className="py-3 px-3 text-right font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                          <td className="py-2 px-3 text-right font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
                             {effectiveUnitCost > 0 ? (
                               <span>{baht(effectiveUnitCost)} บ.</span>
                             ) : (
                               <span className="text-slate-400 dark:text-slate-500">-</span>
                             )}
                           </td>
-                          <td className="py-3 px-3.5 text-right font-mono whitespace-nowrap">
+                          <td className="py-2 px-3.5 text-right font-mono whitespace-nowrap">
                             {lineTotal > 0 ? (
                               <span
                                 className={`text-sm font-black ${isIncrease
@@ -1331,7 +1212,7 @@ export default function AdjustStock() {
                               <span className="text-slate-400 dark:text-slate-500">-</span>
                             )}
                           </td>
-                          <td className="py-3 px-3 whitespace-nowrap">
+                          <td className="py-2 px-3 whitespace-nowrap">
                             {proj ? (
                               <span
                                 className="inline-flex items-center gap-1 font-semibold text-indigo-900 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 px-2 py-0.5 rounded-md border border-indigo-200 dark:border-indigo-900 text-sm max-w-[200px] truncate"
@@ -1351,7 +1232,7 @@ export default function AdjustStock() {
                               <span className="text-slate-400 text-sm dark:text-slate-500">ของกลาง / สโตร์</span>
                             )}
                           </td>
-                          <td className="py-3 px-3.5 min-w-[200px]">
+                          <td className="py-2 px-3.5 min-w-[200px]">
                             {parsed.badge && (
                               <div className="mb-1">
                                 <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold border ${badgeColor}`}>
@@ -1366,13 +1247,17 @@ export default function AdjustStock() {
                         </tr>
                       )
                     })}
+                    </TableState>
                   </tbody>
                 </table>
             </div>
           ) : (
             /* 2. มุมมองการ์ด (Cards View) */
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              {filteredHistory.map((h) => {
+            <div className="grid grid-cols-1 gap-3 p-3 md:grid-cols-2 lg:grid-cols-3">
+              {filteredHistory.length === 0 && (
+                <p className="erp-empty col-span-full">{histLoading ? 'กำลังโหลดข้อมูล...' : 'ไม่พบรายการ'}</p>
+              )}
+              {pagedHistory.map((h) => {
                 const isIncrease = Number(h.qty_after) > Number(h.qty_before)
                 const diffQty = Math.abs(Number(h.qty_after || 0) - Number(h.qty_before || 0))
                 const unit = h.inventory_items?.unit || ''
@@ -1495,8 +1380,19 @@ export default function AdjustStock() {
               })}
             </div>
           )}
+          {filteredHistory.length > 0 && (
+            <Pagination
+              className="px-3 border-t border-slate-200 dark:border-slate-800"
+              currentPage={histPageNow}
+              totalItems={filteredHistory.length}
+              pageSize={histPageSize}
+              onPageChange={setHistPage}
+              onPageSizeChange={(size) => { setHistPageSize(size); setHistPage(1) }}
+            />
+          )}
         </div>
       </div>
+      {viewingAdj && <AdjustmentDetailModal {...viewingAdj} onClose={() => setViewingAdj(null)} />}
     </div>
   )
 }

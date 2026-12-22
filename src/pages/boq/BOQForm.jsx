@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { baht } from '../../lib/projects'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
+import CurrencyInput from '../../components/CurrencyInput'
 import CustomerSelectField from '../../components/CustomerSelectField'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import SearchableSelect from '../../components/SearchableSelect'
@@ -133,15 +134,13 @@ function LineRow({ no, nameField, quantity, qtyStep = '1', unit, unitCost, total
           onChange={(v) => onField('unit', v)}
           onCustomChange={(v) => onField('unit', v)}
         />
-        <input
-          type="number"
-          min="0"
-          step="0.01"
-          aria-label={`ราคาต่อหน่วย รายการ ${no}`}
+        <CurrencyInput
+          ariaLabel={`ราคาต่อหน่วย รายการ ${no}`}
           placeholder="ราคา/หน่วย"
-          className="input !px-2.5 !py-1.5 text-right tabular-nums"
+          showScaleHelper={false}
+          maxDecimals={4}
           value={unitCost}
-          onChange={(e) => onField(costField, e.target.value)}
+          onChange={(v) => onField(costField, v)}
         />
         <span className="flex h-9 items-center justify-end text-sm font-bold tabular-nums text-slate-900 dark:text-slate-100">{baht(total)}</span>
         <div className="col-span-2 flex h-9 items-center justify-end gap-1 lg:col-span-1">

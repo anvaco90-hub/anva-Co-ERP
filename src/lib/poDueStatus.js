@@ -105,21 +105,3 @@ export function getPoDueStatus(po) {
     isAlert: false,
   }
 }
-
-/**
- * จัดรูปแบบวันที่ไทยแบบย่อหรือเต็ม
- */
-export function formatThaiDate(dateStr, full = false) {
-  if (!dateStr) return '-'
-  try {
-    const d = new Date(dateStr)
-    return d.toLocaleDateString('th-TH', {
-      year: 'numeric',
-      month: full ? 'long' : 'short',
-      day: 'numeric',
-    })
-  } catch {
-    return dateStr
-  }
-}
-

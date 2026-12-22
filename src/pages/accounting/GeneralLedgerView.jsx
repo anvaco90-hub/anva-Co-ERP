@@ -1,6 +1,8 @@
 import { useState, useEffect, Fragment } from 'react'
 import { X } from 'lucide-react'
 import { supabase, fetchAll } from '../../lib/supabase'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import { baht } from '../../lib/projects'
 import SearchableSelect from '../../components/SearchableSelect'
 import SourceItemsBreakdown from '../../components/accounting/SourceItemsBreakdown'
@@ -14,6 +16,7 @@ export default function GeneralLedgerView() {
   const [entries, setEntries] = useState([])
   const [coaList, setCoaList] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [expandedId, setExpandedId] = useState(null)
   const [selectedEntry, setSelectedEntry] = useState(null)
   const [selectedCoa, setSelectedCoa] = useState(null)
@@ -46,8 +49,10 @@ export default function GeneralLedgerView() {
 
       setEntries(jvRes.data || [])
       setCoaList(coaRes.data || [])
+      setLoadError(loadErrorOf(jvRes, coaRes))
     } catch (err) {
       console.error('Error loading GL:', err)
+      setLoadError(loadErrorOf({ error: err }))
     } finally {
       setLoading(false)
     }
@@ -109,6 +114,7 @@ export default function GeneralLedgerView() {
 
   return (
     <div className="space-y-4">
+      <LoadError error={loadError} onRetry={loadData} loading={loading} />
       {/* Sub-Tabs: Journals vs COA */}
       <div className="flex items-center justify-between border-b border-slate-200 pb-2 dark:border-slate-700">
         <div className="flex gap-2">

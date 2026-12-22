@@ -1,4 +1,6 @@
 import { useEffect, useState, useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { rowClick } from '../lib/rowClick'
 import { getItemProjectUsageHistory } from '../lib/purchasingHistory'
 import { baht } from '../lib/projects'
 import { Calendar, Filter, Building2, ShoppingCart, ArrowDownLeft, X } from 'lucide-react'
@@ -6,6 +8,9 @@ import Modal from './common/Modal'
 import { localYmd } from '../lib/dates'
 
 export default function ItemProjectUsageModal({ item, onClose }) {
+  const navigate = useNavigate()
+  // close first: on a detail page the same component stays mounted for the next document
+  const goTo = (path) => { onClose?.(); navigate(path) }
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState('summary') // 'summary' | 'po' | 'issues'
   const [data, setData] = useState({
@@ -305,7 +310,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                         </thead>
                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                           {data.byProject.map((p) => (
-                            <tr key={p.projectId} className="hover:bg-slate-50 transition">
+                            <tr key={p.projectId} className="hover:bg-slate-50 transition" {...rowClick(p.projectId !== 'general' && (() => goTo(`/projects/${p.projectId}`)))}>
                               <td className="py-2.5 px-3">
                                 <div className="font-bold text-slate-900 dark:text-slate-100">{p.projectCode}</div>
                                 <div className="text-slate-500 text-xs dark:text-slate-400">{p.projectName || '-'}</div>
@@ -355,7 +360,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                         </thead>
                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                           {filteredPos.map((p) => (
-                            <tr key={p.id} className="hover:bg-slate-50 transition">
+                            <tr key={p.id} className="hover:bg-slate-50 transition" {...rowClick(p.poId && (() => goTo(`/purchasing/po/${p.poId}`)))}>
                               <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-400">{p.date || '-'}</td>
                               <td className="py-2.5 px-3 font-mono font-bold text-sky-800">{p.poNo}</td>
                               <td className="py-2.5 px-3 text-slate-800 font-medium truncate max-w-[140px] dark:text-slate-200" title={p.vendorName}>

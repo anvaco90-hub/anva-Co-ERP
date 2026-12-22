@@ -1,8 +1,11 @@
 import { useCompanyProfile } from '../components/useCompanyProfile'
+import { rowClick } from '../lib/rowClick'
 import { useEffect, useState, useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { supabase, fetchAll } from '../lib/supabase'
+import LoadError from '../components/common/LoadError'
+import { loadErrorOf } from '../lib/loadError'
 import { withPayState, withPaymentSchedules } from '../lib/expensesApi'
 import { baht, STATUS_LABELS, STATUS_STYLES } from '../lib/projects'
 import { isCancelledStatus } from '../lib/projectFinancials'
@@ -15,7 +18,6 @@ import {
   computeDashboardPaymentMetrics,
   getDashboardAgingReferenceDate,
   getDashboardPeriodPresets,
-  hasAnyLiveData,
 } from '../lib/dashboardUtils'
 import { getAvailableAccountingYears } from '../lib/accountingDateFilter'
 import {
@@ -61,6 +63,7 @@ const THAI_MONTHS = [
 const isCostExpense = (exp) => !exp.po_id && exp.status !== 'ยกเลิก'
 
 export default function Dashboard() {
+  const navigate = useNavigate()
   const company = useCompanyProfile()
   const { profile } = useAuth()
 
@@ -68,6 +71,7 @@ export default function Dashboard() {
   // 1. Data States
   // ----------------------------------------------------------------------------
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [lastRefreshed, setLastRefreshed] = useState(new Date())
 
   // Department Datasets
@@ -84,7 +88,7 @@ export default function Dashboard() {
   const [taxRecords, setTaxRecords] = useState([])
 
   // Simulation / Demo Mode State
-  const [isDemoMode, setIsDemoMode] = useState(true)
+  const [isDemoMode, setIsDemoMode] = useState(false)
   const [liveDbData, setLiveDbData] = useState(null)
 
   // ----------------------------------------------------------------------------
@@ -129,8 +133,7 @@ export default function Dashboard() {
 
   // Helper to switch back to Live Database Data
   const applyLiveDbData = (data) => {
-    const d = data || liveDbData
-    if (!d) return
+    const d = data || liveDbData || {}
     setIsDemoMode(false)
     setInvoices(d.invoices || [])
     setQuotations(d.quotations || [])
@@ -147,9 +150,7 @@ export default function Dashboard() {
 
   const toggleDemoMode = () => {
     if (isDemoMode) {
-      if (liveDbData) {
-        applyLiveDbData()
-      }
+      applyLiveDbData()
     } else {
       applyDemoData()
     }
@@ -181,10 +182,10 @@ export default function Dashboard() {
           .select('id, invoice_no, issue_date, due_date, subtotal, vat_rate, vat_amount, total_amount, paid_amount, remaining_amount, is_opening_balance, status, notes, customer_id, contact_id, project_id, projects(project_code, project_name)')
           .order('issue_date', { ascending: false })),
 
-        supabase
+        fetchAll(() => supabase
           .from('quotations')
           .select('id, quotation_no, issue_date, quotation_date, customer_name, total_amount, grand_total, status, project_id')
-          .order('issue_date', { ascending: false }),
+          .order('issue_date', { ascending: false })),
 
         fetchAll(() => supabase
           .from('quotation_items')
@@ -210,33 +211,27 @@ export default function Dashboard() {
           .select('id, project_code, project_name, customer_name, contract_amount, status, start_date, end_date')
           .order('project_code'),
 
-        supabase
+        fetchAll(() => supabase
           .from('inventory_items')
-          .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, reorder_point'),
+          .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, reorder_point')),
 
-        supabase
+        fetchAll(() => supabase
           .from('purchase_orders')
           .select('id, po_no, order_date, total_amount, status, vendor_id, project_id, custom_vendor_name, vendors(vendor_name), projects(project_name, project_code)')
-          .order('order_date', { ascending: false })
-          .then(async (res) => {
-            if (res.error) {
-              const fb = await supabase.from('purchase_orders').select('*').order('order_date', { ascending: false });
-              return fb;
-            }
-            return res;
-          }),
+          .order('order_date', { ascending: false }))
+          .then((res) => (res.error
+            ? fetchAll(() => supabase.from('purchase_orders').select('*').order('order_date', { ascending: false }))
+            : res)),
 
-        supabase
+        fetchAll(() => supabase
           .from('tax_records')
           .select('id, tax_type, tax_month, tax_year, document_date, document_no, project_id, base_amount, vat_amount, status')
-          .order('document_date', { ascending: false })
-          .then((res) => (res.error ? { data: [] } : res)),
+          .order('document_date', { ascending: false })),
 
-        supabase
+        fetchAll(() => supabase
           .from('goods_receipts')
           .select('id, grn_no, po_id, received_date')
-          .order('received_date', { ascending: false })
-          .then((res) => (res.error ? { data: [] } : res)),
+          .order('received_date', { ascending: false })),
 
         fetchUnifiedCustomers().catch(() => []),
         fetchUnifiedVendors().catch(() => []),
@@ -279,16 +274,14 @@ export default function Dashboard() {
       }
       setLiveDbData(realData)
 
-      // Show Live DB whenever ANY real ERP data exists; fall back to Demo only on a completely empty database
-      if (hasAnyLiveData(realData)) {
-        applyLiveDbData(realData)
-      } else {
-        applyDemoData()
-      }
+      // ข้อมูลจำลองแสดงเฉพาะเมื่อผู้ใช้กดเอง: โหลดพลาดหรือฐานว่างต้องไม่กลายเป็นตัวเลขจำลอง
+      applyLiveDbData(realData)
+      setLoadError(loadErrorOf(invRes, qtRes, qtItemsRes, apRes, expRes, payRes, prjRes, invItemsRes, poRes, taxRes, grRes))
       setLastRefreshed(new Date())
     } catch (err) {
-      console.warn('Could not fetch live DB data, using simulation dataset:', err)
-      applyDemoData()
+      console.error('Could not fetch dashboard data:', err)
+      applyLiveDbData({})
+      setLoadError(loadErrorOf({ error: err }))
     } finally {
       setLoading(false)
     }
@@ -414,7 +407,7 @@ export default function Dashboard() {
       const amount = Number(inv.subtotal || inv.total_amount || 0)
 
       if (!map[pName]) {
-        map[pName] = { name: pName, code: pCode, totalAmount: 0, count: 0 }
+        map[pName] = { name: pName, code: pCode, projectId: inv.project_id || null, totalAmount: 0, count: 0 }
       }
       map[pName].totalAmount += amount
       map[pName].count += 1
@@ -837,6 +830,8 @@ export default function Dashboard() {
         </div>
       </section>
 
+      <LoadError error={loadError} onRetry={fetchDashboardData} loading={loading} />
+
       {isDemoMode && (
         <p role="status" className="flex items-start gap-2 rounded-xl border border-[#F3C3B2] bg-[#FFF3EE] px-4 py-3 text-sm text-[#7A2A10] dark:border-[#6B3322] dark:bg-[#2B1812] dark:text-[#FFB59E]">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -1163,7 +1158,7 @@ export default function Dashboard() {
                   </thead>
                   <tbody className="divide-y divide-slate-50 dark:divide-slate-800 bg-white dark:bg-slate-900">
                     {displayedSalesByProject.map((p) => (
-                      <tr key={p.name} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
+                      <tr key={p.name} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition" {...rowClick(p.projectId && (() => navigate(`/projects/${p.projectId}`)))}>
                         <td className="py-3 px-3 text-center">
                           <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-sm font-semibold ${p.rank === 1 ? 'bg-[#07382A] text-[#F5F4EC] dark:bg-[#8FD4B1] dark:text-[#06261B]' : 'bg-[var(--surface-2)] text-[var(--text-muted)]'}`}>{p.rank}
                           </span>

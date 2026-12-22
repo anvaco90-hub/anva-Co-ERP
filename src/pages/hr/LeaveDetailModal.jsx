@@ -8,8 +8,7 @@ export default function LeaveDetailModal({
   leave,
   employee = null,
   allLeaves = [],
-  canApproveManager = false,
-  canApproveFinal = false,
+  canApprove = false,
   onAction,
   onRequestReject,
   onClose,
@@ -39,7 +38,7 @@ export default function LeaveDetailModal({
 
   return (
     <Modal onClose={onClose} size="md" className="max-h-[90vh] overflow-y-auto text-sm">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-5 py-3.5">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-2.5">
           <div className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 border border-sky-200 text-[#1E88E5]">
               <FileText className="h-4 w-4" />
@@ -63,9 +62,9 @@ export default function LeaveDetailModal({
           </div>
         </div>
 
-        <div className="p-5 space-y-4">
+        <div className="p-4 space-y-3">
           {/* Structured Leave Info */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
                 <div className="text-xs font-medium text-slate-500 flex items-center gap-1">
@@ -168,14 +167,16 @@ export default function LeaveDetailModal({
                 <span className="inline-flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 text-slate-400" /> 1. พนักงานยื่นใบลา</span>
                 <span className="font-mono text-slate-500">{leave.created_at ? new Date(leave.created_at).toLocaleString('th-TH') : leave.start_date}</span>
               </div>
-              <div className="flex items-center justify-between text-slate-700">
-                <span className="inline-flex items-center gap-1.5"><CheckCircle2 className={`h-3.5 w-3.5 ${leave.manager_approved_by ? 'text-sky-600' : 'text-slate-300'}`} /> 2. หัวหน้าอนุมัติ</span>
-                <span className="text-slate-500">{leave.manager_approved_by ? `${leave.manager_approved_by}` : 'รอดำเนินการ'}</span>
-              </div>
+              {leave.manager_approved_by && (
+                <div className="flex items-center justify-between text-slate-700">
+                  <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-sky-600" /> หัวหน้าอนุมัติ</span>
+                  <span className="text-slate-500">{leave.manager_approved_by}</span>
+                </div>
+              )}
               <div className="flex items-center justify-between text-slate-700">
                 <span className="inline-flex items-center gap-1.5">
                   {leave.status === 'rejected' ? <XCircle className="h-3.5 w-3.5 text-rose-600" /> : <CheckCircle2 className={`h-3.5 w-3.5 ${leave.status === 'approved' ? 'text-emerald-600' : 'text-slate-300'}`} />}
-                  3. อนุมัติขั้นสุดท้าย (HR)
+                  2. HR อนุมัติ
                 </span>
                 <span className="text-slate-500">
                   {leave.status === 'approved' ? (leave.approved_by || leave.approver || 'อนุมัติแล้ว') : leave.status === 'rejected' ? (leave.reject_reason || 'ไม่อนุมัติ') : 'รอดำเนินการ'}
@@ -237,17 +238,12 @@ export default function LeaveDetailModal({
 
           {/* Footer Actions */}
           <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
-            {leave.status === 'pending' && canApproveManager && (
-              <button type="button" onClick={() => { onAction?.(leave, 'manager_approved'); onClose?.() }} className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 font-semibold text-white cursor-pointer">
-                หัวหน้าอนุมัติ
-              </button>
-            )}
-            {(leave.status === 'pending' || leave.status === 'manager_approved') && canApproveFinal && (
+            {(leave.status === 'pending' || leave.status === 'manager_approved') && canApprove && (
               <button type="button" onClick={() => { onAction?.(leave, 'approved'); onClose?.() }} className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-3.5 py-2 font-semibold text-white cursor-pointer">
-                อนุมัติขั้นสุดท้าย
+                อนุมัติ
               </button>
             )}
-            {(leave.status === 'pending' || leave.status === 'manager_approved') && (canApproveManager || canApproveFinal) && (
+            {(leave.status === 'pending' || leave.status === 'manager_approved') && canApprove && (
               <button
                 type="button"
                 onClick={() => {

@@ -1,11 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Plus, Search, Trash2 } from 'lucide-react'
 import { FieldError, fieldErrorClass } from '../FieldError'
+import CurrencyInput from '../CurrencyInput'
 import SearchableSelect from '../SearchableSelect'
 import { emptyItem, lineTotal } from '../../lib/salesDocForm'
 import { baht } from '../../lib/projects'
 import { formatIntQty } from '../../lib/store'
 import { round2 } from '../../lib/tax'
+import InlineNote from '../common/InlineNote'
 
 const cell = 'w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-1 focus:ring-emerald-600/20'
 const th = 'py-2.5 px-2 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap'
@@ -13,14 +15,8 @@ const th = 'py-2.5 px-2 border-r border-slate-200/70 dark:border-slate-700/60 wh
 /** Line items table of a BL / INV. With catalogItems the name cell searches the store (free text still allowed). errors use keys `items.<i>.<field>` (validateSalesDocForm). */
 export default function DocItemsEditor({ items = [], onChange, readOnly = false, errors = {}, catalogItems = null, showDiscount = true }) {
   const update = (i, field, value) => onChange(items.map((it, j) => (j === i ? { ...it, [field]: value } : it)))
-  const remove = (i) => {
-    setOpenDetail((s) => new Set([...s].filter((j) => j !== i).map((j) => (j > i ? j - 1 : j))))
-    onChange(items.filter((_, j) => j !== i))
-  }
+  const remove = (i) => onChange(items.filter((_, j) => j !== i))
   const err = (i, f) => errors[`items.${i}.${f}`]
-  // line detail stays hidden behind "+ รายละเอียด" until opened or filled (row index, like the table keys)
-  const [openDetail, setOpenDetail] = useState(() => new Set())
-  const showDetail = (it, i) => Boolean(it.description) || openDetail.has(i)
 
   const catalogOptions = useMemo(
     () => (catalogItems || []).map((c) => ({
@@ -122,21 +118,13 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
                         </div>
                       )}
                       <FieldError error={err(i, 'item_name')} />
-                      {showDetail(it, i) ? (
-                        <input
-                          aria-label={`รายละเอียดรายการที่ ${i + 1}`}
-                          autoFocus={!it.description}
-                          value={it.description || ''}
-                          onChange={(e) => update(i, 'description', e.target.value)}
-                          placeholder="รายละเอียด (ถ้ามี)"
-                          className={`${cell} text-xs`}
-                        />
-                      ) : (
-                        <button type="button" onClick={() => setOpenDetail((s) => new Set(s).add(i))} className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-emerald-700 dark:text-slate-400 dark:hover:text-emerald-400 cursor-pointer">
-                          <Plus className="h-3 w-3" />
-                          <span>รายละเอียด</span>
-                        </button>
-                      )}
+                      <InlineNote
+                        label="รายละเอียด"
+                        ariaLabel={`รายละเอียดรายการที่ ${i + 1}`}
+                        inputClassName={`${cell} text-xs`}
+                        value={it.description}
+                        onChange={(v) => update(i, 'description', v)}
+                      />
                     </td>
                     <td className="py-2 px-2">
                       <input
@@ -152,12 +140,13 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
                       <input aria-label={`หน่วยรายการที่ ${i + 1}`} value={it.unit || ''} onChange={(e) => update(i, 'unit', e.target.value)} className={cell} />
                     </td>
                     <td className="py-2 px-2">
-                      <input
-                        type="number" min="0" step="any" inputMode="decimal"
-                        aria-label={`ราคาต่อหน่วยรายการที่ ${i + 1}`}
+                      <CurrencyInput
+                        ariaLabel={`ราคาต่อหน่วยรายการที่ ${i + 1}`}
+                        showScaleHelper={false}
+                        maxDecimals={4}
                         value={it.unit_price}
-                        onChange={(e) => update(i, 'unit_price', e.target.value)}
-                        className={fieldErrorClass(err(i, 'unit_price'), `${cell} text-right tabular-nums`)}
+                        onChange={(v) => update(i, 'unit_price', v)}
+                        className={fieldErrorClass(err(i, 'unit_price'), '')}
                       />
                       <FieldError error={err(i, 'unit_price')} />
                     </td>

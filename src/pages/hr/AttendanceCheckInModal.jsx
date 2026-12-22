@@ -179,7 +179,7 @@ export default function AttendanceCheckInModal({
 
   return (
     <Modal onClose={onClose} size="sm" className="overflow-hidden">
-        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-3.5">
+        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-4 py-2.5">
           <div className="flex items-center gap-2">
             <Clock className="h-5 w-5 text-[#1E88E5]" />
             <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">ลงเวลาเข้า-ออกงาน (GPS &amp; Photo)</h3>
@@ -189,7 +189,7 @@ export default function AttendanceCheckInModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4 text-sm">
+        <form onSubmit={handleSubmit} className="p-4 space-y-3 text-sm">
           {error && (
             <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700 font-medium">
               {error}

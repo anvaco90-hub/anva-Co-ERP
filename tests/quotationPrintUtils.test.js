@@ -406,5 +406,5 @@ it('procurement flow: step label and step number feed the PR/PO status cell', as
   assert.deepEqual(pending.stepStates, { s1: 'done', s2: 'active', s3: 'pending', s4: 'pending' })
   const partial = computeProcurementFlow({ mode: 'po', po: { status: 'partial', purchase_order_items: [{ quantity: 2, qty_received: 1 }] } })
   assert.equal(partial.currentStep, 3)
-  assert.equal(partial.currentStepLabel.replace(/^ขั้นที่\s*\d+\/\d+\s*·\s*/, ''), 'รับของบางส่วน')
+  assert.equal(partial.currentStepLabel.replace(/^ขั้นที่\s*\d+\/\d+\s*·\s*/, ''), 'รับบางส่วน')
 })

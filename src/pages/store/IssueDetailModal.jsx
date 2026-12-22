@@ -43,6 +43,12 @@ export default function IssueDetailModal({
   if (!record) return null
 
   const isIssue = record.kind === 'issue'
+  // stock moves only on approval, so a waiting or rejected issue must not read as done
+  const stockState = isIssue && record.approvalStatus === 'รออนุมัติ'
+    ? { text: 'รออนุมัติ ยังไม่ตัดสต็อก', cls: 'text-amber-700 dark:text-amber-400', Icon: Clock }
+    : isIssue && record.approvalStatus === 'ไม่อนุมัติ'
+      ? { text: 'ไม่อนุมัติ ไม่มีการตัดสต็อก', cls: 'text-rose-700 dark:text-rose-400', Icon: XCircle }
+      : { text: 'บันทึกสต็อกและประวัติเรียบร้อย', cls: 'text-emerald-700 dark:text-emerald-400', Icon: CheckCircle2 }
   const isReturn = record.kind === 'return'
   const isAdjust = record.kind === 'adjust'
 
@@ -355,9 +361,9 @@ export default function IssueDetailModal({
 
               <div>
                 <span className="text-slate-400 dark:text-slate-400">การบันทึกสถานะ:</span>
-                <div className="font-bold text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1.5">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  <span>บันทึกสต็อกและประวัติเรียบร้อย</span>
+                <div className={`font-bold mt-1 flex items-center gap-1.5 ${stockState.cls}`}>
+                  <stockState.Icon className="h-3.5 w-3.5" />
+                  <span>{stockState.text}</span>
                 </div>
               </div>
             </div>
@@ -472,9 +478,9 @@ export default function IssueDetailModal({
 
         {/* 4. Footer */}
         <div className="flex items-center justify-between border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-6 py-3.5 text-sm">
-          <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-bold">
-            <CheckCircle2 className="h-4 w-4" />
-            <span>สถานะ: ตัดยอดสต็อกและบันทึกประวัติสมบูรณ์ (Completed)</span>
+          <div className={`flex items-center gap-2 font-bold ${stockState.cls}`}>
+            <stockState.Icon className="h-4 w-4" />
+            <span>สถานะ: {stockState.text}</span>
           </div>
 
           <button

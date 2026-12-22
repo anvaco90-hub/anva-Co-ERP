@@ -2,7 +2,8 @@ import { toast } from '../../lib/toast'
 import { confirmDanger, confirmDialog } from '../../lib/confirmDialog'
 import { useEffect, useState, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
+import { loadErrorOf } from '../../lib/loadError'
 import { baht } from '../../lib/projects'
 import { useAuth } from '../../context/AuthContext'
 import { can, errorMessage } from '../../lib/permissions'
@@ -16,9 +17,13 @@ import BOQPrintModal from '../../components/reports/BOQPrintModal'
 import EnvelopePrintModal from '../../components/reports/EnvelopePrintModal'
 import QuotationShareModal from '../../components/quotations/QuotationShareModal'
 import Pagination from '../../components/Pagination'
-import SkeletonTable from '../../components/common/SkeletonTable'
+import PageHeader from '../../components/common/PageHeader'
+import TableState from '../../components/common/TableState'
+import StatusTabs from '../../components/common/StatusTabs'
+import StatusBadge from '../../components/common/StatusBadge'
 import Button from '../../components/common/Button'
 import {
+  Calculator,
   Plus,
   Search,
   ArrowRight,
@@ -38,20 +43,13 @@ import {
   Trash2,
 } from 'lucide-react'
 
-const STATUS_MAP = {
-  draft: { label: 'ฉบับร่าง (Draft)', color: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600' },
-  approved: { label: 'อนุมัติแล้ว (Approved)', color: 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' },
-  converted_to_quotation: { label: 'เปิดใบเสนอราคาแล้ว', color: 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800' },
-  archived: { label: 'เก็บถาวร', color: 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-300 dark:border-slate-600' },
-  cancelled: { label: 'ยกเลิก', color: 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800' },
-}
-
 export default function BOQList() {
   const navigate = useNavigate()
   const { profile } = useAuth()
   const canEdit = can(profile?.role, 'quotations')
   const [boqs, setBoqs] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [printTarget, setPrintTarget] = useState(null) // { boq, items }
   const [envelopeTarget, setEnvelopeTarget] = useState(null)
   const [shareTarget, setShareTarget] = useState(null)
@@ -65,13 +63,11 @@ export default function BOQList() {
     try {
       // ดึงข้อมูล boqs และ projects ควบคู่กัน (แก้ปัญหา PostgREST Foreign Key Relationship Error: PGRST200)
       const [boqsRes, projectsRes] = await Promise.all([
-        supabase.from('boqs').select('*').order('created_at', { ascending: false }),
+        fetchAll(() => supabase.from('boqs').select('*').order('created_at', { ascending: false })),
         supabase.from('projects').select('id, project_code, project_name'),
       ])
 
-      if (boqsRes.error && boqsRes.error.code !== '42P01') {
-        console.error(boqsRes.error)
-      }
+      setLoadError(loadErrorOf(boqsRes, projectsRes))
 
       const projMap = new Map((projectsRes.data || []).map((p) => [p.id, p]))
       const merged = (boqsRes.data || []).map((b) => ({
@@ -82,6 +78,7 @@ export default function BOQList() {
       setBoqs(merged)
     } catch (err) {
       console.error('Failed to load BOQs:', err)
+      setLoadError(loadErrorOf({ error: err }))
     } finally {
       setLoading(false)
     }
@@ -218,104 +215,97 @@ export default function BOQList() {
   // สรุปยอด (ไม่นับที่ยกเลิก)
   const activeBoqs = boqs.filter((b) => b.status !== 'cancelled')
   const totalValue = activeBoqs.reduce((s, b) => s + Number(b.grand_total || 0), 0)
+  const statusTabs = [
+    ['all', 'ทั้งหมด', 'neutral', true],
+    ['draft', 'ฉบับร่าง', 'neutral', true],
+    ['approved', 'อนุมัติแล้ว', 'success', true],
+    ['converted_to_quotation', 'เปิดใบเสนอราคาแล้ว', 'info', true],
+    ['archived', 'เก็บถาวร', 'neutral', false],
+    ['cancelled', 'ยกเลิก', 'danger', false],
+  ]
+    .map(([key, label, tone, always]) => ({ key, label, tone, always, count: key === 'all' ? boqs.length : boqs.filter((b) => b.status === key).length }))
+    .filter((t) => t.always || t.count > 0 || t.key === filterStatus)
   const totalKwp = activeBoqs.reduce((s, b) => s + Number(b.system_size_kwp || 0), 0)
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       {/* 1. Header & Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">BOQ</h1>
-        <Button as={Link} to="/boq/new" size="sm" icon={<Plus className="h-4 w-4" />}>สร้าง BOQ ใหม่</Button>
-      </div>
+      <PageHeader
+        icon={Calculator}
+        title="BOQ"
+        subtitle="ถอดแบบ คิดต้นทุน และแปลงเป็นใบเสนอราคา"
+        actions={<Button as={Link} to="/boq/new" size="sm" icon={<Plus className="h-4 w-4" />}>สร้าง BOQ ใหม่</Button>}
+      />
 
       {/* 2. Search and Filters */}
-      <div className="rounded-2xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 p-3 shadow-2xs space-y-2.5">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="relative w-full sm:w-80">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <input
-              type="text"
-              placeholder="ค้นหาเลขที่ BOQ, ชื่องาน, ลูกค้า..."
-              className="input pl-9 text-sm"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 self-stretch sm:self-auto">
-            <span className="text-sm text-slate-600 dark:text-slate-300 tabular-nums">
-              {activeBoqs.length} งาน · <b>{totalKwp.toLocaleString()}</b> kWp · รวม <b>฿{baht(totalValue)}</b>
-            </span>
-            <select
-              className="input text-sm font-semibold w-auto"
-              value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value)}
-            >
-              <option value="all">สถานะทั้งหมด</option>
-              <option value="draft">ฉบับร่าง (Draft)</option>
-              <option value="approved">อนุมัติแล้ว (Approved)</option>
-              <option value="converted_to_quotation">เปิดใบเสนอราคาแล้ว</option>
-              <option value="cancelled">ยกเลิก</option>
-            </select>
-          </div>
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2 shadow-2xs space-y-1.5">
+        <StatusTabs
+          items={statusTabs}
+          value={filterStatus}
+          onChange={(key) => setFilterStatus(filterStatus === key ? 'all' : key)}
+          summary={<>{activeBoqs.length} งาน · <b>{totalKwp.toLocaleString()}</b> kWp · รวม <b>฿{baht(totalValue)}</b></>}
+        />
+        <div className="relative max-w-sm">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+          <input
+            type="text"
+            aria-label="ค้นหา BOQ"
+            placeholder="ค้นหาเลขที่ BOQ, ชื่องาน, ลูกค้า..."
+            className="input pl-9 py-1.5 text-sm"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
         </div>
+      </div>
 
-        {/* Table List */}
-        {loading ? (
-          <div className="rounded-xl border border-slate-300 dark:border-slate-600 overflow-hidden">
-            <SkeletonTable rows={5} cols={9} />
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="py-12 text-center text-sm text-slate-400 dark:text-slate-500 border border-dashed border-slate-300 dark:border-slate-600 rounded-xl space-y-2">
-            <div>ยังไม่มีรายการ BOQ ในระบบ</div>
-            <Link
-              to="/boq/new"
-              className="inline-block text-sm font-bold text-sky-600 dark:text-sky-400 hover:underline"
-            >
-              + คลิกเพื่อเริ่มสร้าง BOQ โครงการแรก
-            </Link>
-          </div>
-        ) : (
-          <div className="overflow-x-auto rounded-2xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 shadow-xs">
-            <table className="table-auto w-full text-sm min-w-[950px] divide-y divide-slate-300 dark:divide-slate-600 border-collapse">
+      {/* 3. Table */}
+          <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+            <table className="table-auto w-full text-sm min-w-[950px] divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
               <thead className="erp-thead">
                 <tr>
-                  <th className="py-2 px-3 text-center w-36 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">เลขที่ BOQ</th>
-                  <th className="py-2 px-3.5 min-w-[200px] border-r border-slate-300 dark:border-slate-600">ชื่องาน / รายละเอียดโครงการ</th>
-                  <th className="py-2 px-3.5 min-w-[180px] border-r border-slate-300 dark:border-slate-600">ลูกค้า / โครงการ</th>
-                  <th className="py-2 px-3 text-center w-28 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ขนาด (kWp)</th>
-                  <th className="py-2 px-3 text-right w-28 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ค่าวัสดุ</th>
-                  <th className="py-2 px-3 text-right w-28 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ค่าแรง</th>
-                  <th className="py-2 px-3.5 text-right w-36 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ราคาเสนอขาย (สุทธิ)</th>
-                  <th className="py-2 px-3 text-center w-36 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">สถานะ</th>
+                  <th className="py-2 px-3 text-center w-36 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">เลขที่ BOQ</th>
+                  <th className="py-2 px-3.5 min-w-[200px] border-r border-slate-200/70 dark:border-slate-700/60">ชื่องาน / รายละเอียดโครงการ</th>
+                  <th className="py-2 px-3.5 min-w-[180px] border-r border-slate-200/70 dark:border-slate-700/60">ลูกค้า / โครงการ</th>
+                  <th className="py-2 px-3 text-center w-28 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">ขนาด (kWp)</th>
+                  <th className="py-2 px-3 text-right w-28 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">ค่าวัสดุ</th>
+                  <th className="py-2 px-3 text-right w-28 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">ค่าแรง</th>
+                  <th className="py-2 px-3.5 text-right w-36 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">ราคาเสนอขาย (สุทธิ)</th>
+                  <th className="py-2 px-3 text-center w-36 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">สถานะ</th>
                   <th className="py-2 px-3 text-center w-28 whitespace-nowrap">การจัดการ</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-300 dark:divide-slate-600 bg-white dark:bg-slate-900">
-                {paginatedBoqs.map((b, rowIdx) => {
-                  const st = STATUS_MAP[b.status] || {
-                    label: b.status,
-                    color: 'bg-slate-100 text-slate-700 border-slate-300',
-                  }
+              <tbody className="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900">
+                <TableState
+                  cols={9}
+                  loading={loading}
+                  error={loadError}
+                  onRetry={fetchBOQs}
+                  isEmpty={filtered.length === 0}
+                  emptyText={boqs.length > 0 ? 'ไม่พบ BOQ ตามเงื่อนไขที่เลือก' : (
+                    <>
+                      <div>ยังไม่มีรายการ BOQ ในระบบ</div>
+                      <Link to="/boq/new" className="mt-1 inline-block text-sm font-bold text-sky-600 dark:text-sky-400 hover:underline">
+                        + คลิกเพื่อเริ่มสร้าง BOQ โครงการแรก
+                      </Link>
+                    </>
+                  )}
+                >
+                {paginatedBoqs.map((b) => {
                   return (
                     <tr
                       key={b.id}
                       onClick={() => navigate(`/boq/${b.id}`)}
-                      className={`transition-colors border-b border-slate-300 dark:border-slate-600 cursor-pointer ${
-                        rowIdx % 2 === 0
-                          ? 'bg-white dark:bg-slate-900'
-                          : 'bg-slate-50/70 dark:bg-slate-800/40'
-                      } hover:!bg-amber-50/80 dark:hover:!bg-slate-800/90`}
+                      className="transition-colors border-b border-slate-200 dark:border-slate-800 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60"
                     >
                       {/* 1. เลขที่ BOQ */}
-                      <td className="py-2 px-3 text-center font-mono font-bold text-sky-800 dark:text-sky-400 whitespace-nowrap align-middle border-r border-slate-300 dark:border-slate-600">
+                      <td className="py-1.5 px-3 text-center font-mono font-bold text-sky-800 dark:text-sky-400 whitespace-nowrap align-middle border-r border-slate-200/70 dark:border-slate-700/60">
                         <span className="hover:underline">
                           {b.boq_no}
                         </span>
                       </td>
 
                       {/* 2. ชื่องาน / รายละเอียดโครงการ */}
-                      <td className="py-2 px-3.5 align-middle border-r border-slate-300 dark:border-slate-600">
+                      <td className="py-1.5 px-3.5 align-middle border-r border-slate-200/70 dark:border-slate-700/60">
                         <div className="font-bold text-slate-900 dark:text-slate-100 truncate max-w-[220px]" title={b.title}>
                           {b.title}
                         </div>
@@ -327,7 +317,7 @@ export default function BOQList() {
                       </td>
 
                       {/* 3. ลูกค้า / โครงการ */}
-                      <td className="py-2 px-3.5 align-middle border-r border-slate-300 dark:border-slate-600">
+                      <td className="py-1.5 px-3.5 align-middle border-r border-slate-200/70 dark:border-slate-700/60">
                         <div className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[200px]" title={b.customer_name}>
                           {b.customer_name || '-'}
                         </div>
@@ -350,36 +340,34 @@ export default function BOQList() {
                       </td>
 
                       {/* 4. ขนาด (kWp) */}
-                      <td className="py-2 px-3 text-center align-middle border-r border-slate-300 dark:border-slate-600 whitespace-nowrap font-mono font-bold text-amber-700 dark:text-amber-400">
+                      <td className="py-1.5 px-3 text-center align-middle border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap font-mono font-bold text-amber-700 dark:text-amber-400">
                         {Number(b.system_size_kwp || 0) > 0
                           ? `${Number(b.system_size_kwp).toLocaleString()} kWp`
                           : '-'}
                       </td>
 
                       {/* 5. ค่าวัสดุ */}
-                      <td className="py-2 px-3 text-right font-mono text-slate-600 dark:text-slate-300 align-middle border-r border-slate-300 dark:border-slate-600 tabular-nums">
+                      <td className="py-1.5 px-3 text-right font-mono text-slate-600 dark:text-slate-300 align-middle border-r border-slate-200/70 dark:border-slate-700/60 tabular-nums">
                         {baht(b.total_material_cost || 0)}
                       </td>
 
                       {/* 6. ค่าแรง */}
-                      <td className="py-2 px-3 text-right font-mono text-amber-800 dark:text-amber-400 align-middle border-r border-slate-300 dark:border-slate-600 tabular-nums">
+                      <td className="py-1.5 px-3 text-right font-mono text-amber-800 dark:text-amber-400 align-middle border-r border-slate-200/70 dark:border-slate-700/60 tabular-nums">
                         {baht(b.total_labor_cost || 0)}
                       </td>
 
                       {/* 7. ราคาเสนอขาย (สุทธิ) */}
-                      <td className="py-2 px-3.5 text-right font-mono font-black text-emerald-700 dark:text-emerald-400 text-sm align-middle border-r border-slate-300 dark:border-slate-600 tabular-nums">
+                      <td className="py-1.5 px-3.5 text-right font-mono font-black text-emerald-700 dark:text-emerald-400 text-sm align-middle border-r border-slate-200/70 dark:border-slate-700/60 tabular-nums">
                         ฿{baht(b.grand_total || 0)}
                       </td>
 
                       {/* 8. สถานะ */}
-                      <td className="py-2 px-3 text-center align-middle border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">
-                        <span className={`inline-block px-2.5 py-0.5 text-xs font-bold rounded-full border ${st.color}`}>
-                          {st.label}
-                        </span>
+                      <td className="py-1.5 px-3 text-center align-middle border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">
+                        <StatusBadge status={b.status} />
                       </td>
 
                       {/* 9. การจัดการ */}
-                      <td className="py-2 px-3 text-center whitespace-nowrap align-middle" onClick={(e) => e.stopPropagation()}>
+                      <td className="py-1.5 px-3 text-center whitespace-nowrap align-middle" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-center gap-1.5">
                         <button
                           type="button"
@@ -395,15 +383,12 @@ export default function BOQList() {
                     </tr>
                   )
                 })}
+                </TableState>
               </tbody>
             </table>
-          </div>
-        )}
-
-        {/* แถบเปลี่ยนหน้า (Pagination < 1 2 3 4 5 6 >) */}
         {!loading && filtered.length > 0 && (
-          <div className="rounded-2xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-5 py-3 shadow-xs mt-4">
             <Pagination
+              className="px-3 border-t border-slate-200 dark:border-slate-800"
               currentPage={currentPage}
               totalItems={filtered.length}
               pageSize={pageSize}
@@ -414,9 +399,8 @@ export default function BOQList() {
               }}
               pageSizeOptions={[10, 20, 50]}
             />
-          </div>
         )}
-      </div>
+          </div>
 
       {printTarget && <BOQPrintModal boq={printTarget.boq} items={printTarget.items} onClose={() => setPrintTarget(null)} />}
       {envelopeTarget && <EnvelopePrintModal quotation={envelopeTarget} docName="BOQ" docCode="BOQ" onClose={() => setEnvelopeTarget(null)} />}

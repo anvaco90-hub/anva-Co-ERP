@@ -9,21 +9,24 @@ import { tryDeleteDocument, showBlockedByLinks } from '../../lib/deleteFlow'
 import { baht } from '../../lib/projects'
 import { requireWrite, errorMessage } from '../../lib/permissions'
 import { useAuth } from '../../context/AuthContext'
-import { laborTotals, laborWht, lineAmount, lineDays, validateLaborLines, workDays } from '../../lib/dailyLabor'
+import { laborTotals, laborWht, lineAmount, lineDays, nextDay, validateLaborLines, workDays } from '../../lib/dailyLabor'
 import Button from '../../components/common/Button'
 import PageHeader from '../../components/common/PageHeader'
 import Modal from '../../components/common/Modal'
 import DetailModal, { DetailSection, DetailRow } from '../../components/common/DetailModal'
 import CurrencyInput from '../../components/CurrencyInput'
-import WhtRateInput from '../../components/WhtRateInput'
+import WhtRateRadio from '../../components/WhtRateRadio'
 import { parseWhtRate, whtRateToInput } from '../../lib/whtRate'
-import SearchableProjectSelect from '../../components/SearchableProjectSelect'
+import SearchableSelect from '../../components/SearchableSelect'
+import { RADIO, RADIO_LABEL } from '../../lib/formChoices'
+import { fieldErrorClass } from '../../components/FieldError'
 import StatusBadge from '../../components/common/StatusBadge'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import { PAY_ACCOUNTS, laborEntries, laborPrefix } from '../../lib/moduleJournal'
 import { postedKeys, postModuleJvs, unpostModuleJvs } from '../../lib/moduleJournalApi'
 import { localToday } from '../../lib/dates'
 import { formatThaiDate } from '../../lib/accounting'
+import InlineNote from '../../components/common/InlineNote'
 
 const inputCls = 'erp-field'
 const money = (v) => <span className="tabular-nums">{baht(v || 0)} บาท</span>
@@ -222,34 +225,34 @@ export default function DailyLaborPage() {
         return (
           <DetailModal icon={HardHat} kind="ค่าแรงรายวัน" no={s.title} status={<StatusBadge status={s.status} />} onClose={() => setViewing(null)}
             actions={<Button onClick={() => { setViewing(null); openEdit(s) }}>แก้ไข</Button>}>
-            <DetailSection title="ข้อมูลรายการ">
-              <DetailRow label="หัวหน้าช่าง">{s.lead_name || '-'}</DetailRow>
-              {s.lead_bank_name && <DetailRow label="บัญชีหัวหน้าช่าง">{s.lead_bank_name} {s.lead_bank_account_no || ''}</DetailRow>}
-              <DetailRow label="จำนวนคน">{new Set(lines.map((l) => l.worker_name)).size} คน</DetailRow>
-              <DetailRow label="วันที่จ่าย">{thDate(s.paid_date)}</DetailRow>
-              {s.notes && <DetailRow label="หมายเหตุ"><span className="block whitespace-pre-line text-left">{s.notes}</span></DetailRow>}
+            <DetailSection title="ข้อมูลรายการ" columns={2}>
+              <DetailRow stacked label="หัวหน้าช่าง">{s.lead_name || '-'}</DetailRow>
+              <DetailRow stacked label="จำนวนคน">{new Set(lines.map((l) => l.worker_name)).size} คน</DetailRow>
+              <DetailRow stacked label="วันที่จ่าย">{thDate(s.paid_date)}</DetailRow>
+              {s.lead_bank_name ? <DetailRow stacked label="บัญชีหัวหน้าช่าง">{s.lead_bank_name} {s.lead_bank_account_no || ''}</DetailRow> : <DetailRow stacked label="บัญชีหัวหน้าช่าง">-</DetailRow>}
+              {s.notes && <DetailRow stacked label="หมายเหตุ" span="sm:col-span-2"><span className="block whitespace-pre-line font-normal">{s.notes}</span></DetailRow>}
             </DetailSection>
             <section>
               <h4 className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">รายชื่อคนงาน ({lines.length} แถว)</h4>
               <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
-                <table className="w-full text-sm">
-                  <thead className="erp-thead"><tr><th className="px-3 py-2">ชื่อ</th><th className="px-3 py-2">หน้างาน</th><th className="px-3 py-2">ช่วงวันที่</th><th className="px-3 py-2 text-right">วัน</th><th className="px-3 py-2 text-right">ค่าแรง/วัน</th><th className="px-3 py-2 text-right">รวม</th></tr></thead>
+                <table className="w-full text-[13px]">
+                  <thead className="erp-thead text-xs"><tr><th className="px-3 py-1.5">ชื่อ</th><th className="px-3 py-1.5">หน้างาน</th><th className="px-3 py-1.5">ช่วงวันที่</th><th className="px-3 py-1.5 text-right">วัน</th><th className="px-3 py-1.5 text-right">ค่าแรง/วัน</th><th className="px-3 py-1.5 text-right">รวม</th></tr></thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {lines.map((l, i) => (
-                      <tr key={l.id || i}>
-                        <td className="px-3 py-2">{l.worker_name}{l.pay_via_lead && <span className="ml-1 text-xs text-slate-400">(โอนผ่านหัวหน้า)</span>}</td>
-                        <td className="px-3 py-2">{projectName(l.project_id)}</td>
-                        <td className="px-3 py-2 whitespace-nowrap">{thDate(l.start_date)} – {thDate(l.end_date)}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">{lineDays(l)}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">{baht(l.daily_rate || 0)}</td>
-                        <td className="px-3 py-2 text-right tabular-nums font-semibold">{baht(lineAmount(l))}</td>
+                      <tr key={l.id || i} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                        <td className="px-3 py-1.5">{l.worker_name}{l.pay_via_lead && <span className="ml-1 text-xs text-slate-400">(โอนผ่านหัวหน้า)</span>}</td>
+                        <td className="px-3 py-1.5">{projectName(l.project_id)}</td>
+                        <td className="px-3 py-1.5 whitespace-nowrap">{thDate(l.start_date)} – {thDate(l.end_date)}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">{lineDays(l)}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">{baht(l.daily_rate || 0)}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums font-semibold">{baht(lineAmount(l))}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             </section>
-            <DetailSection title="สรุปยอดเงิน">
+            <DetailSection title="สรุปยอดเงิน" className="sm:ml-auto sm:w-full sm:max-w-xs">
               <DetailRow label="ค่าแรงรวม">{money(t.total)}</DetailRow>
               {t.viaLead > 0 && <DetailRow label="โอนผ่านหัวหน้าช่าง">{money(w.leadNet)}</DetailRow>}
               {rate > 0 && <DetailRow label={`หัก ณ ที่จ่าย (${rate}%)`}>{money(w.wht)}</DetailRow>}
@@ -272,16 +275,40 @@ export default function DailyLaborPage() {
   )
 }
 
+// one row per worker: columns from xl up, stacked with labels below that
+const ROW = 'xl:grid-cols-[1.75rem_minmax(0,1.25fr)_minmax(0,1.35fr)_8.75rem_8.75rem_3.75rem_6.5rem_6.25rem_2rem] xl:gap-2'
+const dateCls = `${inputCls} !px-2`
+function Cell({ label, wide = false, children }) {
+  return (
+    <div className={`min-w-0 ${wide ? 'col-span-2 xl:col-span-1' : ''}`}>
+      <span className="mb-0.5 block text-xs font-medium text-slate-500 xl:hidden dark:text-slate-400">{label}</span>
+      {children}
+    </div>
+  )
+}
+
 function LaborSheetModal({ draft, projects, canWrite, onClose, onSaved }) {
   const [sheet, setSheet] = useState(draft)
   const [whtRaw, setWhtRaw] = useState(() => whtRateToInput(draft.wht_rate)) // free input string; sheet.wht_rate keeps the saved value
   const [errors, setErrors] = useState([])
   const [saving, setSaving] = useState(false)
-  const [openNote, setOpenNote] = useState(() => new Set())
   const set = (patch) => setSheet((s) => ({ ...s, ...patch }))
   const setLine = (i, patch) => set({ lines: sheet.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) })
+  const addWorker = () => set({ lines: [...sheet.lines, emptyLine(sheet.lines.at(-1))] })
+  // same worker at another site: a new row right below, starting the day after this one ends
+  const addSite = (i) => {
+    const l = sheet.lines[i]
+    const row = { ...emptyLine(l), worker_name: l.worker_name, project_id: '', start_date: nextDay(l.end_date), end_date: '' }
+    set({ lines: [...sheet.lines.slice(0, i + 1), row, ...sheet.lines.slice(i + 1)] })
+  }
+  const projectOptions = useMemo(
+    () => projects.map((p) => ({ value: p.id, label: p.project_name, badge: p.project_code, keywords: `${p.project_code} ${p.project_name}` })),
+    [projects]
+  )
+  const hasLead = sheet.lines.some((l) => l.pay_via_lead) || Boolean(sheet.lead_name)
   const totals = useMemo(() => laborTotals(sheet.lines), [sheet.lines])
   const whtParsed = parseWhtRate(whtRaw)
+  const tried = errors.length > 0 // after a refused save, mark the fields still missing
   const wht = useMemo(() => laborWht(sheet.lines, whtParsed.rate), [sheet.lines, whtParsed.rate])
 
   const save = async () => {
@@ -341,132 +368,149 @@ function LaborSheetModal({ draft, projects, canWrite, onClose, onSaved }) {
   }
 
   return (
-    <Modal onClose={onClose} size="xl" label="รายการค่าแรงรายวัน">
-      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 px-5 py-4">
+    <Modal onClose={onClose} size="xl" label="รายการค่าแรงรายวัน" className="flex max-h-[92vh] !max-w-7xl flex-col overflow-hidden">
+      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 px-5 py-3">
         <HardHat className="h-5 w-5 text-[var(--primary)]" />
         <h3 className="text-base font-bold text-slate-900 dark:text-white">{sheet.id ? 'แก้ไขรายการค่าแรง' : 'สร้างรายการค่าแรง'}</h3>
       </div>
 
-      <div className="space-y-4 p-5 text-sm">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-          <label className="sm:col-span-2">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 text-sm text-slate-700 dark:text-slate-300">
+        <div className="grid grid-cols-1 gap-x-6 gap-y-3 lg:grid-cols-[minmax(0,1fr)_auto_auto]">
+          <label>
             <span className="erp-label">ชื่อรายการ *</span>
-            <input className={inputCls} value={sheet.title} placeholder="เช่น ค่าแรงช่าง 1-15 ม.ค." onChange={(e) => set({ title: e.target.value })} />
+            <input className={fieldErrorClass(tried && !sheet.title.trim(), inputCls)} autoFocus={!sheet.id} value={sheet.title} placeholder="เช่น ค่าแรงช่าง 1-15 ม.ค." onChange={(e) => set({ title: e.target.value })} />
           </label>
-          <label>
+          <div>
             <span className="erp-label">สถานะ</span>
-            <select className={inputCls} value={sheet.status} onChange={(e) => set({ status: e.target.value })}>
-              {['ร่าง', 'จ่ายแล้ว', 'ยกเลิก'].map((s) => <option key={s}>{s}</option>)}
-            </select>
-          </label>
-          {sheet.status === 'จ่ายแล้ว' && (
-            <label>
-              <span className="erp-label">วันที่จ่าย *</span>
-              <input type="date" className={inputCls} value={sheet.paid_date || ''} onChange={(e) => set({ paid_date: e.target.value })} />
-            </label>
-          )}
-          <label>
+            <div role="radiogroup" aria-label="สถานะ" className="flex min-h-10 flex-wrap items-center gap-x-4 gap-y-1.5">
+              {['ร่าง', 'จ่ายแล้ว', 'ยกเลิก'].map((v) => (
+                <label key={v} className={RADIO_LABEL}>
+                  <input type="radio" name="labor-status" className={RADIO} checked={sheet.status === v} onChange={() => set({ status: v })} /> {v}
+                </label>
+              ))}
+              {sheet.status === 'จ่ายแล้ว' && (
+                <label className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                  วันที่จ่าย *
+                  <input type="date" className={`${fieldErrorClass(tried && !sheet.paid_date, inputCls)} !w-36`} value={sheet.paid_date || ''} onChange={(e) => set({ paid_date: e.target.value })} />
+                </label>
+              )}
+            </div>
+          </div>
+          <div>
             <span className="erp-label">หัก ณ ที่จ่าย (ภ.ง.ด.3)</span>
-            <WhtRateInput value={whtRaw} onChange={setWhtRaw} className={`${inputCls} pr-8`} />
-          </label>
+            <WhtRateRadio name="labor-wht" value={whtRaw} onChange={setWhtRaw} />
+          </div>
         </div>
 
-        <div className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300"><Users className="h-4 w-4 text-slate-400" />รายชื่อคนงาน</span>
-          <Button variant="secondary" size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => set({ lines: [...sheet.lines, emptyLine(sheet.lines.at(-1))] })}>
-            เพิ่มคน / เปลี่ยนหน้างาน
-          </Button>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1000px] text-sm">
-            <thead className="erp-thead">
-              <tr>
-                <th className="px-3 py-2.5 w-8">#</th>
-                <th className="px-3 py-2.5">ชื่อ *</th>
-                <th className="px-3 py-2.5 w-56">หน้างาน</th>
-                <th className="px-3 py-2.5 w-32">เริ่ม</th>
-                <th className="px-3 py-2.5 w-32">สิ้นสุด</th>
-                <th className="px-3 py-2.5 w-20 text-right">วัน</th>
-                <th className="px-3 py-2.5 w-28 text-right">ค่าแรง/วัน</th>
-                <th className="px-3 py-2.5 w-28 text-right">ค่าแรงสุทธิ</th>
-                <th className="px-3 py-2.5 w-20 text-center">โอนผ่านหัวหน้า</th>
-                <th className="px-3 py-2.5">หมายเหตุ</th>
-                <th className="px-3 py-2.5 w-8" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+        <section>
+          <h4 className="mb-1.5 flex items-center gap-2 font-semibold"><Users className="h-4 w-4 text-slate-400" />รายชื่อคนงาน ({sheet.lines.length} แถว)</h4>
+          <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700">
+            <div className={`hidden bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600 xl:grid dark:bg-slate-800 dark:text-slate-300 ${ROW}`}>
+              <span className="text-center">#</span>
+              <span>ชื่อ *</span>
+              <span>หน้างาน</span>
+              <span>เริ่ม *</span>
+              <span>สิ้นสุด *</span>
+              <span className="text-right">วัน</span>
+              <span className="text-right">ค่าแรง/วัน *</span>
+              <span className="text-right">รวม</span>
+              <span />
+            </div>
+            <div className="divide-y divide-slate-200 dark:divide-slate-700">
               {sheet.lines.map((l, i) => {
                 const range = workDays(l.start_date, l.end_date)
                 return (
-                  <tr key={i} className="erp-input-row">
-                    <td className="px-3 py-2.5 text-center text-slate-500">{i + 1}</td>
-                    <td className="px-3 py-2.5"><input className={inputCls} value={l.worker_name} onChange={(e) => setLine(i, { worker_name: e.target.value })} /></td>
-                    <td className="px-3 py-2.5">
-                      <SearchableProjectSelect projects={projects} value={l.project_id} onChange={(v) => setLine(i, { project_id: v })} />
-                    </td>
-                    <td className="px-3 py-2.5"><input type="date" className={inputCls} value={l.start_date} onChange={(e) => setLine(i, { start_date: e.target.value })} /></td>
-                    <td className="px-3 py-2.5"><input type="date" className={inputCls} value={l.end_date} onChange={(e) => setLine(i, { end_date: e.target.value })} /></td>
-                    <td className="px-3 py-2.5">
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.5"
-                        className={`${inputCls} text-right tabular-nums`}
-                        value={l.days}
-                        placeholder={String(range)}
-                        title="เว้นว่าง = นับทุกวันในช่วง; ใส่เองเมื่อมีวันหยุด"
-                        onChange={(e) => setLine(i, { days: e.target.value })}
-                      />
-                    </td>
-                    <td className="px-3 py-2.5"><CurrencyInput className="!h-10 !py-2 !text-sm" value={l.daily_rate} showScaleHelper={false} onChange={(v) => setLine(i, { daily_rate: v })} /></td>
-                    <td className="px-3 py-2.5 text-right tabular-nums font-semibold">
-                      {baht(lineAmount(l))}
-                      <span className="block text-sm font-normal text-slate-400">{lineDays(l)} วัน</span>
-                    </td>
-                    <td className="px-3 py-2.5 text-center">
-                      <input type="checkbox" checked={Boolean(l.pay_via_lead)} onChange={(e) => setLine(i, { pay_via_lead: e.target.checked })} />
-                    </td>
-                    <td className="px-3 py-2.5">
-                      {l.note || openNote.has(i)
-                        ? <input className={inputCls} autoFocus={!l.note} value={l.note} onChange={(e) => setLine(i, { note: e.target.value })} />
-                        : <button type="button" className="text-sm font-medium text-slate-500 hover:text-[var(--primary)]" onClick={() => setOpenNote((s) => new Set(s).add(i))}>+ หมายเหตุ</button>}
-                    </td>
-                    <td className="px-3 py-2.5 text-center">
-                      <button type="button" className="text-rose-600" title="ลบแถว" onClick={() => { setOpenNote(new Set()); set({ lines: sheet.lines.filter((_, j) => j !== i) }) }}>
+                  <div key={i} className="space-y-1.5 px-3 py-2">
+                    <div className={`grid grid-cols-2 items-center gap-2 sm:grid-cols-4 ${ROW}`}>
+                      <span className="hidden text-center text-slate-500 xl:block">{i + 1}</span>
+                      <Cell label={`${i + 1}. ชื่อ *`} wide>
+                        <input className={fieldErrorClass(tried && !l.worker_name.trim(), inputCls)} aria-label={`ชื่อคนงานแถวที่ ${i + 1}`} placeholder="ชื่อคนงาน" autoFocus={i > 0 && !l.worker_name} value={l.worker_name} onChange={(e) => setLine(i, { worker_name: e.target.value })} />
+                      </Cell>
+                      <Cell label="หน้างาน" wide>
+                        <SearchableSelect options={projectOptions} value={l.project_id || ''} onChange={(v) => setLine(i, { project_id: v || '' })} placeholder="พิมพ์รหัสหรือชื่อโครงการ..." />
+                      </Cell>
+                      <Cell label="เริ่ม *">
+                        <input type="date" aria-label={`วันที่เริ่มแถวที่ ${i + 1}`} className={fieldErrorClass(tried && !range, dateCls)} value={l.start_date} onChange={(e) => setLine(i, { start_date: e.target.value })} />
+                      </Cell>
+                      <Cell label="สิ้นสุด *">
+                        <input type="date" aria-label={`วันที่สิ้นสุดแถวที่ ${i + 1}`} min={l.start_date || undefined} className={fieldErrorClass(tried && !range, dateCls)} value={l.end_date} onChange={(e) => setLine(i, { end_date: e.target.value })} />
+                      </Cell>
+                      <Cell label="วัน">
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.5"
+                          aria-label={`จำนวนวันแถวที่ ${i + 1}`}
+                          className={`${fieldErrorClass(lineDays(l) > range, inputCls)} !px-2 text-right tabular-nums`}
+                          value={l.days ?? ''}
+                          placeholder={String(range)}
+                          title="เว้นว่าง = นับทุกวันในช่วง; ใส่เองเมื่อมีวันหยุด"
+                          onChange={(e) => setLine(i, { days: e.target.value })}
+                        />
+                      </Cell>
+                      <Cell label="ค่าแรง/วัน *">
+                        <CurrencyInput className={`!h-10 !py-2 !text-sm ${tried && !(Number(l.daily_rate) > 0) ? '!border-rose-400' : ''}`} value={l.daily_rate} showScaleHelper={false} onChange={(v) => setLine(i, { daily_rate: v })} />
+                      </Cell>
+                      <Cell label="รวม">
+                        <div className="text-right font-bold tabular-nums text-slate-900 dark:text-slate-100">{baht(lineAmount(l))}</div>
+                      </Cell>
+                      <button type="button" aria-label={`ลบแถวที่ ${i + 1}`} title="ลบแถว" className="justify-self-end rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer dark:hover:bg-rose-950/40" onClick={() => set({ lines: sheet.lines.filter((_, j) => j !== i) })}>
                         <Trash2 className="h-4 w-4" />
                       </button>
-                    </td>
-                  </tr>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 xl:pl-9">
+                      <label className={RADIO_LABEL}>
+                        <input type="checkbox" className={RADIO} checked={Boolean(l.pay_via_lead)} onChange={(e) => setLine(i, { pay_via_lead: e.target.checked })} /> โอนผ่านหัวหน้าช่าง
+                      </label>
+                      <InlineNote className="grow basis-full sm:basis-0" inputClassName={`${inputCls} !h-8 !min-h-0 !py-1`} ariaLabel={`หมายเหตุแถวที่ ${i + 1}`} value={l.note || ''} onChange={(v) => setLine(i, { note: v })} />
+                      <button type="button" className="inline-flex items-center gap-1 font-medium text-slate-500 hover:text-[var(--primary)] cursor-pointer dark:text-slate-400" title="คนเดิมย้ายไปทำอีกหน้างาน" onClick={() => addSite(i)}>
+                        <Plus className="h-3.5 w-3.5" /> หน้างานอื่นของคนนี้
+                      </button>
+                    </div>
+                  </div>
                 )
               })}
-            </tbody>
-          </table>
-        </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="space-y-2 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300"><UserCog className="h-4 w-4 text-slate-400" />หัวหน้าช่าง (รับโอนรวม)</div>
-            <input className={inputCls} placeholder="ชื่อหัวหน้าช่าง" value={sheet.lead_name || ''} onChange={(e) => set({ lead_name: e.target.value })} />
-            <div className="grid grid-cols-2 gap-2">
-              <input className={inputCls} placeholder="ธนาคาร" value={sheet.lead_bank_name || ''} onChange={(e) => set({ lead_bank_name: e.target.value })} />
-              <input className={inputCls} placeholder="เลขบัญชี" value={sheet.lead_bank_account_no || ''} onChange={(e) => set({ lead_bank_account_no: e.target.value })} />
+            </div>
+            <div className="border-t border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
+              <Button variant="secondary" size="sm" icon={<Plus className="h-4 w-4" />} onClick={addWorker}>เพิ่มคน</Button>
             </div>
           </div>
-          <div className="space-y-1.5 rounded-lg border border-slate-200 dark:border-slate-800 p-4 tabular-nums">
-            <div className="flex justify-between"><span>รวมโอนให้หัวหน้าช่าง ({totals.viaLeadCount} คน)</span><span className="font-semibold">{baht(totals.viaLead)}</span></div>
-            <div className="flex justify-between"><span>จ่ายแยกรายคน</span><span className="font-semibold">{baht(totals.direct)}</span></div>
-            <div className="flex justify-between border-t border-slate-200 dark:border-slate-700 pt-1.5 text-sm font-bold"><span>ค่าแรงรวมทั้งหมด</span><span>{baht(totals.total)}</span></div>
-            {wht.wht > 0 && <div className="flex justify-between text-rose-600"><span>หัก ณ ที่จ่าย {whtParsed.rate}%</span><span>{baht(wht.wht)}</span></div>}
-            {wht.wht > 0 && <div className="flex justify-between font-bold"><span>ยอดโอนสุทธิ</span><span>{baht(wht.net)}</span></div>}
+        </section>
+
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+          <div className="space-y-3">
+            {hasLead && (
+              <div className="space-y-2 rounded-lg border border-slate-200 dark:border-slate-800 p-3">
+                <div className="flex items-center gap-2 font-semibold"><UserCog className="h-4 w-4 text-slate-400" />หัวหน้าช่าง (รับโอนรวม)</div>
+                <input className={fieldErrorClass(tried && totals.viaLead > 0 && !sheet.lead_name?.trim(), inputCls)} aria-label="ชื่อหัวหน้าช่าง" placeholder="ชื่อหัวหน้าช่าง *" value={sheet.lead_name || ''} onChange={(e) => set({ lead_name: e.target.value })} />
+                <div className="grid grid-cols-2 gap-2">
+                  <input className={inputCls} aria-label="ธนาคาร" placeholder="ธนาคาร" value={sheet.lead_bank_name || ''} onChange={(e) => set({ lead_bank_name: e.target.value })} />
+                  <input className={inputCls} aria-label="เลขบัญชี" placeholder="เลขบัญชี" value={sheet.lead_bank_account_no || ''} onChange={(e) => set({ lead_bank_account_no: e.target.value })} />
+                </div>
+              </div>
+            )}
+            <CollapsibleDetailField value={sheet.notes || ''} onChange={(v) => set({ notes: v })} addLabel="เพิ่มหมายเหตุ" editLabel="หมายเหตุ" />
+          </div>
+          <div className="space-y-1.5 rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/60 p-3 tabular-nums">
+            {hasLead && <div className="flex justify-between"><span>รวมโอนให้หัวหน้าช่าง ({totals.viaLeadCount} คน)</span><span className="font-semibold">{baht(totals.viaLead)}</span></div>}
+            {hasLead && <div className="flex justify-between"><span>จ่ายแยกรายคน</span><span className="font-semibold">{baht(totals.direct)}</span></div>}
+            <div className="flex justify-between font-bold"><span>ค่าแรงรวมทั้งหมด</span><span>{baht(totals.total)}</span></div>
+            {wht.wht > 0 && <div className="flex justify-between text-rose-600 dark:text-rose-400"><span>หัก ณ ที่จ่าย {whtParsed.rate}%</span><span>-{baht(wht.wht)}</span></div>}
+            <div className="flex justify-between border-t border-slate-200 dark:border-slate-700 pt-1.5 text-base font-bold text-emerald-700 dark:text-emerald-400"><span>ยอดโอนสุทธิ</span><span>{baht(wht.net)}</span></div>
           </div>
         </div>
-
-        <CollapsibleDetailField value={sheet.notes || ''} onChange={(v) => set({ notes: v })} addLabel="เพิ่มหมายเหตุ" editLabel="หมายเหตุ" />
-        {errors.map((e) => <p key={e} className="font-semibold text-rose-600">{e}</p>)}
       </div>
 
-      <div className="flex justify-end gap-2 border-t border-slate-200 dark:border-slate-800 px-5 py-3">
-        <Button variant="secondary" onClick={onClose}>ยกเลิก</Button>
-        <Button loading={saving} onClick={save}>บันทึก</Button>
+      <div className="border-t border-slate-200 dark:border-slate-800 px-5 py-3 text-sm">
+        {errors.length > 0 && (
+          <ul role="alert" className="mb-2 list-disc rounded-lg border border-rose-200 bg-rose-50 py-2 pl-8 pr-3 font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
+            {errors.map((e) => <li key={e}>{e}</li>)}
+          </ul>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>ยกเลิก</Button>
+          <Button loading={saving} disabled={saving} onClick={save}>บันทึก</Button>
+        </div>
       </div>
     </Modal>
   )

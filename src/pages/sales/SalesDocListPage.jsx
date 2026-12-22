@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import StatusTabs from '../../components/common/StatusTabs'
+import Button from '../../components/common/Button'
 import FloatingMenu from '../../components/common/FloatingMenu'
 import { Link, useNavigate } from 'react-router-dom'
-import { Ban, Eye, FilePlus2, FileText, MoreVertical, Plus, Printer, Receipt, RefreshCw, Search, X } from 'lucide-react'
+import { Ban, Eye, FilePlus2, FileText, MoreVertical, Plus, Printer, Receipt, Search, X } from 'lucide-react'
 import StatusBadge from '../../components/common/StatusBadge'
+import PageHeader from '../../components/common/PageHeader'
+import TableState from '../../components/common/TableState'
+import { NAV_ICONS } from '../../components/common/moduleTabs'
+import { formatThaiDate } from '../../lib/accounting'
 import Pagination from '../../components/Pagination'
 import CancelDocDialog from '../../components/sales/CancelDocDialog'
 import SalesDocPrintModal from '../../components/reports/SalesDocPrintModal'
@@ -23,7 +28,8 @@ async function attachDisplay(docType, rows) {
   const ids = (key) => [...new Set(rows.map((r) => r[key]).filter(Boolean))]
   const byId = async (table, cols, list) => {
     if (!list.length) return new Map()
-    const { data } = await supabase.from(table).select(cols).in('id', list)
+    const { data, error } = await supabase.from(table).select(cols).in('id', list)
+    if (error) throw error
     return new Map((data || []).map((x) => [x.id, x]))
   }
   const [qts, bls, invs] = await Promise.all([
@@ -174,18 +180,12 @@ export default function SalesDocListPage({ docType }) {
   return (
     <div className="space-y-2">
       {/* 1. Header & action */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight">{meta.title}</h1>
-        {canWrite && (
-          <Link
-            to={`${meta.base}/new`}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)]   px-3.5 py-1.5 text-sm font-semibold text-white dark:text-slate-950 shadow-xs transition"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>{meta.createLabel}</span>
-          </Link>
-        )}
-      </div>
+      <PageHeader
+        icon={NAV_ICONS[meta.base]}
+        title={meta.title}
+        subtitle={meta.subtitle}
+        actions={canWrite && <Button as={Link} to={`${meta.base}/new`} size="sm" icon={<Plus className="h-4 w-4" />}>{meta.createLabel}</Button>}
+      />
 
       {/* 2. Status + search + date range */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2 space-y-1.5">
@@ -238,15 +238,7 @@ export default function SalesDocListPage({ docType }) {
         </div>
       </div>
 
-      {error && <p role="alert" className="text-sm text-rose-600">{error}</p>}
-
       {/* 3. Table */}
-      {loading ? (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center text-slate-400 dark:text-slate-500">
-          <RefreshCw className="mx-auto h-5 w-5 animate-spin mb-2" aria-hidden="true" />
-          <p className="text-sm">กำลังโหลดรายการ...</p>
-        </div>
-      ) : (
         <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
           <table className="table-auto w-full text-left text-sm divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
             <thead className="erp-thead">
@@ -260,23 +252,28 @@ export default function SalesDocListPage({ docType }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-              {data.rows.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="erp-empty">
+              <TableState
+                cols={6}
+                loading={loading}
+                error={error}
+                onRetry={load}
+                isEmpty={data.rows.length === 0}
+                emptyText={
+                  <>
                     <FileText className="mx-auto h-7 w-7 text-slate-300 dark:text-slate-600 mb-2" aria-hidden="true" />
                     <div className="font-medium text-slate-600 dark:text-slate-300">ไม่พบเอกสารตามเงื่อนไขที่เลือก</div>
                     {hasFilter && <p className="text-xs mt-0.5">ลองเปลี่ยนคำค้นหา หรือกด &quot;ล้างตัวกรอง&quot;</p>}
-                  </td>
-                </tr>
-              ) : (
-                data.rows.map((row, i) => {
+                  </>
+                }
+              >
+                {                data.rows.map((row) => {
                   const st = docStatus(row)
                   const open = menuId === row.id
                   return (
                     <tr
                       key={row.id}
                       onClick={() => navigate(`${meta.base}/${row.id}`)}
-                      className={`cursor-pointer transition-colors ${i % 2 === 0 ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/70 dark:bg-slate-800/40'} ${open ? 'relative z-30' : ''} hover:bg-emerald-50/70 dark:hover:bg-slate-800/90`}
+                      className={`cursor-pointer transition-colors ${open ? 'relative z-30' : ''} hover:bg-slate-50 dark:hover:bg-slate-800/60`}
                     >
                       <td className="py-1 px-3.5 text-center align-middle whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
                         <Link
@@ -286,7 +283,7 @@ export default function SalesDocListPage({ docType }) {
                         >
                           {docNo(docType, row)}
                         </Link>
-                        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums">{docDate(row)}</div>
+                        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums">{formatThaiDate(docDate(row))}</div>
                       </td>
                       <td className="py-1 px-4 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
                         <div className="font-semibold text-slate-900 dark:text-slate-100">{row._party}</div>
@@ -371,20 +368,19 @@ export default function SalesDocListPage({ docType }) {
                       </td>
                     </tr>
                   )
-                })
-              )}
+                })}
+              </TableState>
             </tbody>
           </table>
-        </div>
-      )}
-
       <Pagination
+            className="px-3 border-t border-slate-200 dark:border-slate-800"
         currentPage={page}
         totalItems={data.count}
         pageSize={pageSize}
         onPageChange={setPage}
         onPageSizeChange={(n) => { setPageSize(n); setPage(1) }}
       />
+        </div>
 
       {printing && <SalesDocPrintModal docType={docType} doc={printing.doc} chain={printing.chain} onClose={() => setPrinting(null)} />}
       {cancelId && (

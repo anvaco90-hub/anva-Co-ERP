@@ -8,8 +8,9 @@ export const LEAVE_TYPE_LABELS = {
 }
 
 export const LEAVE_STATUS_META = {
-  pending: { label: 'รอหัวหน้าอนุมัติ', tone: 'amber' },
-  manager_approved: { label: 'หัวหน้าอนุมัติ (รอ HR)', tone: 'sky' },
+  pending: { label: 'รออนุมัติ', tone: 'amber' },
+  // old two-step leaves only: HR approval alone is final now
+  manager_approved: { label: 'หัวหน้าอนุมัติแล้ว (รอ HR)', tone: 'sky' },
   approved: { label: 'อนุมัติแล้ว', tone: 'emerald' },
   rejected: { label: 'ไม่อนุมัติ', tone: 'rose' },
 }
@@ -403,4 +404,21 @@ export function computeAbsentDeduction({
 
   const deductionAmount = Math.min(salary, round2(absentDays * dailyRate))
   return { absentDays, dailyRate, deductionAmount }
+}
+
+export const HR_ASSET_CATEGORIES = [
+  { name: 'โทรศัพท์', prefix: 'PHN' },
+  { name: 'คอมพิวเตอร์และไอที', prefix: 'IT' },
+  { name: 'ยานพาหนะ', prefix: 'VEH' },
+  { name: 'เครื่องมือวัดและก่อสร้าง', prefix: 'TLS' },
+  { name: 'อุปกรณ์สำนักงาน', prefix: 'OFF' },
+]
+
+/** Next free asset code of a category, e.g. AST-IT-02. '' for a category without a prefix. */
+export function nextHrAssetCode(category, codes = []) {
+  const prefix = HR_ASSET_CATEGORIES.find((c) => c.name === category)?.prefix
+  if (!prefix) return ''
+  const pattern = new RegExp(`^AST-${prefix}-(\\d+)$`, 'i')
+  const last = codes.reduce((max, code) => Math.max(max, Number(pattern.exec(String(code || '').trim())?.[1] || 0)), 0)
+  return `AST-${prefix}-${String(last + 1).padStart(2, '0')}`
 }

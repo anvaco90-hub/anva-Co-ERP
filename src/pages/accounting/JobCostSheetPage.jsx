@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { rowClick } from '../../lib/rowClick'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { toast } from '../../lib/toast'
 import { baht } from '../../lib/projects'
@@ -158,6 +159,7 @@ function ProjectPicker({ projects, onPick }) {
 
 /** เอกสารต้นทุนแยกตามที่มา โชว์ใบที่ยอดสูงสุดก่อน ค้นหาแล้วโชว์ทุกใบที่ตรง · ตอนพิมพ์แสดงครบทุกแถว */
 function CostDetails({ sheet }) {
+  const navigate = useNavigate()
   const [open, setOpen] = useState({})
   const [q, setQ] = useState('')
   const term = q.trim()
@@ -193,7 +195,7 @@ function CostDetails({ sheet }) {
                     <td className={`px-2 py-1.5 ${num}`}>{baht(amount)}</td>
                   </tr>
                   {rows.map((r, i) => (
-                    <tr key={r.id || i} className={`break-inside-avoid border-t border-slate-100 align-top dark:border-slate-800 ${showAll || i < TOP_DOCS ? '' : 'hidden print:table-row'}`}>
+                    <tr key={r.id || i} className={`break-inside-avoid border-t border-slate-100 align-top dark:border-slate-800 ${showAll || i < TOP_DOCS ? '' : 'hidden print:table-row'}`} {...rowClick(DOC_PATHS[key] && r.id && (() => navigate(`${DOC_PATHS[key]}${r.id}`)))}>
                       <td className="px-2 py-1 whitespace-nowrap">
                         {DOC_PATHS[key] && r.id ? (
                           <Link to={`${DOC_PATHS[key]}${r.id}`} className="font-medium text-sky-700 hover:underline dark:text-sky-400">{r.no || 'เปิดเอกสาร'}</Link>
@@ -348,6 +350,7 @@ export default function JobCostSheetPage() {
 }
 
 function Report({ sheet, project: p, companyName, lastUpdate, canSeeOffice, extension, setExtension, saveExtension }) {
+  const navigate = useNavigate()
   const hasContract = sheet.contract.subtotal > 0
   const hasBudget = sheet.budget > 0
   const overBudget = hasBudget && sheet.remaining < 0
@@ -472,7 +475,7 @@ function Report({ sheet, project: p, companyName, lastUpdate, canSeeOffice, exte
               </thead>
               <tbody>
                 {sheet.installments.map((x) => (
-                  <tr key={x.id} className="border-t border-slate-100 dark:border-slate-800">
+                  <tr key={x.id} className="border-t border-slate-100 dark:border-slate-800" {...rowClick(() => navigate(`/sales/billing/${x.id}`))}>
                     <td className="py-1.5 pr-3 whitespace-nowrap">งวดที่ {x.seq}</td>
                     <td className="py-1.5 whitespace-nowrap">
                       <Link to={`/sales/billing/${x.id}`} className="font-medium text-sky-700 hover:underline dark:text-sky-400">{x.no || 'เปิดเอกสาร'}</Link>

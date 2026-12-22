@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { rowClick } from '../../lib/rowClick'
 import { Plus, Trash2, Fuel, Pencil, Calendar, Search, Car, List, BookCheck, Landmark } from 'lucide-react'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { useOutletContext } from 'react-router-dom'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
@@ -58,7 +59,7 @@ export default function FleetCardPage() {
   const load = useCallback(async () => {
     setLoading(true)
     const [f, v, p] = await Promise.all([
-      supabase.from('fleet_card_expenses').select('*, projects(project_code, project_name)').order('transaction_date', { ascending: false }),
+      fetchAll(() => supabase.from('fleet_card_expenses').select('*, projects(project_code, project_name)').order('transaction_date', { ascending: false })),
       supabase.from('fleet_vehicles').select('id, plate').order('plate'),
       supabase.from('projects').select('id, project_code, project_name').order('project_name'),
     ])
@@ -194,7 +195,7 @@ export default function FleetCardPage() {
               <tr><td colSpan={grid.months.length + 2} className="erp-empty">ไม่มีข้อมูลในช่วงที่เลือก</td></tr>
             ) : (
               grid.rows.map((g) => (
-                <tr key={g.key} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                <tr key={g.key} className="hover:bg-slate-50 dark:hover:bg-slate-800/50" {...rowClick(() => setQ(g.key))}>
                   <td className="py-3 px-4 font-semibold">{g.key}</td>
                   {grid.months.map((m) => <td key={m} className="py-3 px-4 text-right tabular-nums">{g.byMonth[m] ? baht(g.byMonth[m]) : '-'}</td>)}
                   <td className="py-3 px-4 text-right tabular-nums font-semibold">{baht(g.total)}</td>
@@ -262,15 +263,15 @@ export default function FleetCardPage() {
 
       {viewing && (
         <DetailModal icon={Fuel} kind="การเติมน้ำมัน" no={viewing.vehicle_plate} onClose={() => setViewing(null)}
-          status={<span className={`text-sm font-semibold ${viewing.paid_date ? 'text-emerald-600' : 'text-amber-600'}`}>{viewing.paid_date ? 'ชำระแล้ว' : 'ยังไม่ชำระ'}</span>}
+          status={<span className={`text-xs font-semibold ${viewing.paid_date ? 'text-emerald-600' : 'text-amber-600'}`}>{viewing.paid_date ? 'ชำระแล้ว' : 'ยังไม่ชำระ'}</span>}
           actions={<Button onClick={() => { const r = viewing; setViewing(null); setEditing({ ...r, project_id: r.project_id || '', paid_date: r.paid_date || '', slip_no: r.slip_no || '', site_name: r.site_name || '' }) }}>แก้ไข</Button>}>
-          <DetailSection title="ข้อมูลการเติม">
-            <DetailRow label="วันที่เติม">{thDate(viewing.transaction_date)}</DetailRow>
-            <DetailRow label="ทะเบียนรถ">{viewing.vehicle_plate}</DetailRow>
-            <DetailRow label="ปั๊ม">{viewing.station_name || '-'}</DetailRow>
-            <DetailRow label="ผู้เบิก">{viewing.driver_name || '-'}</DetailRow>
-            <DetailRow label="ฝ่าย">{viewing.division || '-'}</DetailRow>
-            <DetailRow label="หน้างาน / โครงการ">{[viewing.site_name, viewing.projects?.project_name].filter(Boolean).join(' · ') || '-'}</DetailRow>
+          <DetailSection title="ข้อมูลการเติม" columns={2}>
+            <DetailRow stacked label="วันที่เติม">{thDate(viewing.transaction_date)}</DetailRow>
+            <DetailRow stacked label="ทะเบียนรถ">{viewing.vehicle_plate}</DetailRow>
+            <DetailRow stacked label="ปั๊ม">{viewing.station_name || '-'}</DetailRow>
+            <DetailRow stacked label="ผู้เบิก">{viewing.driver_name || '-'}</DetailRow>
+            <DetailRow stacked label="ฝ่าย">{viewing.division || '-'}</DetailRow>
+            <DetailRow stacked label="หน้างาน / โครงการ">{[viewing.site_name, viewing.projects?.project_name].filter(Boolean).join(' · ') || '-'}</DetailRow>
           </DetailSection>
           <DetailSection title="เอกสารและการชำระ">
             <DetailRow label="เลขที่ใบกำกับ">{viewing.slip_no || '-'}{viewing.vat_claim ? ' (ขอคืน VAT)' : ''}</DetailRow>

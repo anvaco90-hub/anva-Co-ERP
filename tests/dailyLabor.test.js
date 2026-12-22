@@ -1,8 +1,14 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { workDays, lineAmount, laborTotals, validateLaborLines } from '../src/lib/dailyLabor.js'
+import { workDays, lineAmount, laborTotals, nextDay, validateLaborLines } from '../src/lib/dailyLabor.js'
 
 describe('dailyLabor', () => {
+  it('nextDay crosses month and year ends, empty stays empty', () => {
+    assert.equal(nextDay('2026-01-31'), '2026-02-01')
+    assert.equal(nextDay('2026-12-31'), '2027-01-01')
+    assert.equal(nextDay(''), '')
+  })
+
   it('counts days inclusively', () => {
     assert.equal(workDays('2026-01-01', '2026-01-10'), 10)
     assert.equal(workDays('2026-01-10', '2026-01-01'), 0)

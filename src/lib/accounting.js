@@ -12,7 +12,12 @@ export const formatBaht = (n, showSymbol = true) => {
   return showSymbol ? `฿${formatted}` : formatted
 }
 
-export const formatThaiDate = (dateStr, showBuddhistYear = true) => {
+/** วันที่ในเอกสารพิมพ์ เช่น 1 ธันวาคม 2569 */
+export const formatThaiDateLong = (dateStr) =>
+  dateStr ? new Date(dateStr).toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' }) : '-'
+
+/** วันที่บนหน้าจอทั้งระบบ เช่น 01 ธ.ค. 2569 */
+export const formatThaiDate = (dateStr) => {
   if (!dateStr) return '-'
   try {
     const d = new Date(dateStr)
@@ -23,8 +28,7 @@ export const formatThaiDate = (dateStr, showBuddhistYear = true) => {
       'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'
     ]
     const month = monthNames[d.getMonth()]
-    const year = showBuddhistYear ? d.getFullYear() + 543 : d.getFullYear()
-    return `${day} ${month} ${year}`
+    return `${day} ${month} ${d.getFullYear() + 543}`
   } catch {
     return dateStr
   }

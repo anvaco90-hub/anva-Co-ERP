@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useOutletContext } from 'react-router-dom'
 import { X, Eye, FileText, LayoutDashboard, Plus, Search, Receipt, CalendarClock, ShieldCheck, Fuel } from 'lucide-react'
 import { supabase, fetchAll } from '../../lib/supabase'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import { withPayState } from '../../lib/expensesApi'
 import { PO_PAYMENT_SELECT, poPaymentModalProps } from '../../lib/purchasing'
 import { isCancelledStatus } from '../../lib/projectFinancials'
@@ -23,7 +25,7 @@ import { DetailSection, DetailRow } from '../../components/common/DetailModal'
 import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
 import { formatThaiDate } from '../../lib/accounting'
 
-const sectionCard = 'rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900'
+const sectionCard = 'rounded-xl border border-slate-200 bg-white px-3.5 py-3 shadow-2xs dark:border-slate-800 dark:bg-slate-900'
 const SectionTitle = ({ icon: Icon, children, right = null }) => (
   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 p-4 dark:border-slate-800">
     <div className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300"><Icon className="h-4 w-4 text-slate-400" />{children}</div>
@@ -46,6 +48,7 @@ export default function AccountingDashboard() {
   const [projects, setProjects] = useState([])
   const [vendors, setVendors] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
 
   // Modals & Actions
   const navigate = useNavigate()
@@ -66,8 +69,8 @@ export default function AccountingDashboard() {
       const [apRes, grRes, retRes, fltRes, expRes, prjRes, vndRes] = await Promise.all([
         fetchAll(() => supabase.from('accounts_payable').select('*').order('created_at', { ascending: false })),
         fetchAll(() => supabase.from('goods_receipts').select('po_id').not('po_id', 'is', null)),
-        supabase.from('retention_guarantees').select('*, projects(project_code, project_name)').order('created_at', { ascending: false }),
-        supabase.from('fleet_card_expenses').select('*, projects(project_code, project_name)').order('transaction_date', { ascending: false }).order('created_at', { ascending: false }),
+        fetchAll(() => supabase.from('retention_guarantees').select('*, projects(project_code, project_name)').order('created_at', { ascending: false })),
+        fetchAll(() => supabase.from('fleet_card_expenses').select('*, projects(project_code, project_name)').order('transaction_date', { ascending: false }).order('created_at', { ascending: false })),
         fetchAll(() => supabase
           .from('expenses')
           .select('*, projects(project_code, project_name)')
@@ -77,6 +80,7 @@ export default function AccountingDashboard() {
         fetchUnifiedVendors().then((data) => ({ data, error: null })).catch((error) => ({ data: [], error })),
       ])
 
+      setLoadError(loadErrorOf(apRes, grRes, retRes, fltRes, expRes, prjRes, vndRes))
       setApList(apRes.data || [])
       // if the receipts cannot be read, keep null so no AP row is left out of the totals
       setReceivedPoIds(grRes.error ? null : new Set((grRes.data || []).map((g) => g.po_id)))
@@ -87,6 +91,7 @@ export default function AccountingDashboard() {
       setVendors(vndRes.data || [])
     } catch (err) {
       console.error('Error loading accounting data:', err)
+      setLoadError(loadErrorOf({ error: err }))
     } finally {
       setLoading(false)
     }
@@ -148,7 +153,7 @@ export default function AccountingDashboard() {
   const getBusinessStatusBadge = (status) => {
     switch (status) {
       case 'รอดำเนินการ': return <StatusBadge status="warning" label="รอดำเนินการ" />
-      case 'อนุมัติแล้ว': return <StatusBadge status="waiting_approval" label="อนุมัติแล้ว" />
+      case 'อนุมัติแล้ว': return <StatusBadge status="approved" />
       case 'จ่ายเงินแล้ว': return <StatusBadge status="paid" label="จ่ายเงินแล้ว" />
       case 'ยกเลิก': return <StatusBadge status="cancelled" />
       default: return <StatusBadge status="draft" label={status || 'ฉบับร่าง'} />
@@ -194,6 +199,7 @@ export default function AccountingDashboard() {
         subtitle="ดูภาพรวมค่าใช้จ่าย เจ้าหนี้ ค่าประกันงาน และค่าน้ำมันในหน้าเดียว"
         actions={<Button icon={<Plus className="h-4 w-4" />} onClick={() => navigate('/accounting/expenses/new')}>บันทึกค่าใช้จ่าย</Button>}
       />
+      <LoadError error={loadError} onRetry={loadData} loading={loading} />
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">

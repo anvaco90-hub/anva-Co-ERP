@@ -13,6 +13,7 @@ import CurrencyInput from '../../components/CurrencyInput'
 import StatusBadge from '../../components/common/StatusBadge'
 import { allocationEntries, allocPrefix } from '../../lib/moduleJournal'
 import { postedKeys, postModuleJvs, unpostModuleJvs } from '../../lib/moduleJournalApi'
+import InlineNote from '../../components/common/InlineNote'
 
 const inputCls = 'erp-field'
 const card = 'rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm'
@@ -20,9 +21,9 @@ const SectionTitle = ({ icon: Icon, children }) => (
   <div className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300"><Icon className="h-4 w-4 text-slate-400" />{children}</div>
 )
 const MonthField = ({ month, setMonth }) => (
-  <label>
-    <span className="erp-label flex items-center gap-1"><Calendar className="h-3.5 w-3.5" />เดือน</span>
-    <input type="month" className={inputCls} value={month} onChange={(e) => setMonth(e.target.value)} />
+  <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+    <span className="inline-flex items-center gap-1 whitespace-nowrap"><Calendar className="h-3.5 w-3.5 text-slate-400" />เดือน</span>
+    <input type="month" className={`${inputCls} !w-auto min-w-[10.5rem] !py-1.5`} value={month} onChange={(e) => setMonth(e.target.value)} />
   </label>
 )
 const rowCls = 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
@@ -77,7 +78,7 @@ export default function SiteAllocationPage() {
   const canWrite = () => requireWrite(profile?.role, 'accounting')
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <PageHeader
         icon={MapPin}
         title="ลงหน้างาน & ปันส่วนค่าใช้จ่ายออฟฟิศ"
@@ -89,13 +90,13 @@ export default function SiteAllocationPage() {
           const Icon = t.icon
           return (
             <button key={t.key} type="button" onClick={() => setTab(t.key)}
-              className={`flex items-center gap-3 rounded-xl border p-3 text-left transition cursor-pointer ${active
+              className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition cursor-pointer ${active
                 ? 'border-[var(--primary)] bg-white ring-2 ring-[var(--primary)]/20 dark:bg-slate-900'
                 : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'}`}>
-              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${active ? 'bg-[var(--primary)] text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}>{t.step}</span>
+              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${active ? 'bg-[var(--primary)] text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}>{t.step}</span>
               <span className="min-w-0 flex-1">
-                <span className={`flex items-center gap-1.5 text-sm font-semibold ${active ? 'text-slate-900 dark:text-slate-100' : 'text-slate-700 dark:text-slate-300'}`}><Icon className="h-4 w-4 text-slate-400" />{t.label}</span>
-                <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{t.desc}</span>
+                <span className={`flex items-center gap-1.5 text-[13px] font-semibold ${active ? 'text-slate-900 dark:text-slate-100' : 'text-slate-700 dark:text-slate-300'}`}><Icon className="h-3.5 w-3.5 shrink-0 text-slate-400" /><span className="truncate">{t.label}</span></span>
+                <span className="block truncate text-[11px] text-slate-500 dark:text-slate-400">{t.desc}</span>
               </span>
               <ChevronRight className={`h-4 w-4 shrink-0 ${active ? 'text-[var(--primary)]' : 'text-slate-300 dark:text-slate-600'}`} />
             </button>
@@ -103,9 +104,9 @@ export default function SiteAllocationPage() {
         })}
       </div>
       {tab !== 'report' && (
-        <div className={`${card} flex flex-wrap items-end gap-3 p-3 text-sm`}>
+        <div className={`${card} flex flex-wrap items-center gap-3 px-3.5 py-2 text-xs`}>
           <MonthField month={month} setMonth={setMonth} />
-          <div className="pb-2 text-slate-600 dark:text-slate-300">กำลังทำงานกับเดือน <span className="font-semibold text-slate-900 dark:text-slate-100">{thaiMonth(month)}</span></div>
+          <div className="text-slate-500 dark:text-slate-400">กำลังทำงานกับเดือน <span className="font-semibold text-slate-900 dark:text-slate-100">{thaiMonth(month)}</span></div>
         </div>
       )}
       {tab === 'log' && <LogTab {...{ staff, projects, logs, month, setMonth, canWrite, reload: load }} />}
@@ -122,10 +123,8 @@ function LogTab({ staff, projects, logs, month, setMonth, canWrite, reload }) {
   const [newName, setNewName] = useState('')
   const [newDiv, setNewDiv] = useState('โยธา')
   const [saving, setSaving] = useState(false)
-  const [openNote, setOpenNote] = useState(() => new Set())
 
   useEffect(() => {
-    setOpenNote(new Set())
     setRows(logs.filter((l) => l.month === month).map((l) => ({ staff_id: l.staff_id, project_id: l.project_id || '', days: String(l.days), note: l.note || '' })))
   }, [logs, month])
   const setRow = (i, patch) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)))
@@ -211,11 +210,9 @@ function LogTab({ staff, projects, logs, month, setMonth, canWrite, reload }) {
                 </td>
                 <td className="px-3 py-2.5"><input type="number" min="0.5" max="31" step="0.5" className={`${inputCls} w-full text-right`} value={r.days} onChange={(e) => setRow(i, { days: e.target.value })} /></td>
                 <td className="px-3 py-2.5">
-                  {r.note || openNote.has(i)
-                    ? <input className={inputCls} autoFocus={!r.note} value={r.note} onChange={(e) => setRow(i, { note: e.target.value })} />
-                    : <button type="button" className="text-sm font-medium text-slate-500 hover:text-[var(--primary)]" onClick={() => setOpenNote((s) => new Set(s).add(i))}>+ หมายเหตุ</button>}
+                  <InlineNote inputClassName={inputCls} ariaLabel={`หมายเหตุแถวที่ ${i + 1}`} value={r.note} onChange={(v) => setRow(i, { note: v })} />
                 </td>
-                <td className="text-center"><button type="button" className="text-rose-600" title="ลบแถว" onClick={() => { setOpenNote(new Set()); setRows((rs) => rs.filter((_, j) => j !== i)) }}><Trash2 className="h-4 w-4" /></button></td>
+                <td className="text-center"><button type="button" className="text-rose-600" title="ลบแถว" onClick={() => { setRows((rs) => rs.filter((_, j) => j !== i)) }}><Trash2 className="h-4 w-4" /></button></td>
               </tr>
             ))}
           </tbody>
@@ -223,19 +220,31 @@ function LogTab({ staff, projects, logs, month, setMonth, canWrite, reload }) {
         </div>
       </div>
 
-      <div className={`${card} space-y-3 self-start p-4 text-sm`}>
+      <div className={`${card} space-y-2.5 self-start p-3.5 text-sm`}>
         <SectionTitle icon={Users}>รายชื่อพนักงานและฝ่าย ({staff.length})</SectionTitle>
         <p className="text-xs text-slate-500 dark:text-slate-400">เพิ่มชื่อที่นี่ก่อน แล้วจึงเลือกในตารางวันลงหน้างาน</p>
-        <div className="flex gap-2">
-          <input className={`${inputCls} flex-1`} placeholder="ชื่อ-สกุล" value={newName} onChange={(e) => setNewName(e.target.value)} />
-          <select className={inputCls} value={newDiv} onChange={(e) => setNewDiv(e.target.value)}>{STAFF_DIVISIONS.map((d) => <option key={d}>{d}</option>)}</select>
-          <Button variant="secondary" icon={<Plus className="h-4 w-4" />} onClick={addStaff}>เพิ่ม</Button>
+        <div className="space-y-2">
+          <input
+            className={`${inputCls} w-full`}
+            placeholder="พิมพ์ชื่อ-สกุลพนักงาน..."
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addStaff() } }}
+          />
+          <div className="flex items-center gap-2">
+            <select className={`${inputCls} min-w-0 flex-1`} value={newDiv} onChange={(e) => setNewDiv(e.target.value)}>
+              {STAFF_DIVISIONS.map((d) => <option key={d}>{d}</option>)}
+            </select>
+            <Button variant="secondary" size="sm" className="shrink-0 whitespace-nowrap" icon={<Plus className="h-4 w-4" />} onClick={addStaff}>
+              เพิ่ม
+            </Button>
+          </div>
         </div>
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
           {staff.map((s) => (
             <div key={s.id} className="flex items-center justify-between gap-2 py-1.5">
-              <span className="font-medium text-slate-800 dark:text-slate-200">{s.name}</span>
-              <select className={inputCls} value={s.division} onChange={(e) => setDivision(s, e.target.value)}>{STAFF_DIVISIONS.map((d) => <option key={d}>{d}</option>)}</select>
+              <span className="min-w-0 truncate text-[13px] font-medium text-slate-800 dark:text-slate-200">{s.name}</span>
+              <select className={`${inputCls} !w-auto min-w-[6.5rem] !py-1 text-xs shrink-0`} value={s.division} onChange={(e) => setDivision(s, e.target.value)}>{STAFF_DIVISIONS.map((d) => <option key={d}>{d}</option>)}</select>
             </div>
           ))}
         </div>

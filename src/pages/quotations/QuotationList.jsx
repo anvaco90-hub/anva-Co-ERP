@@ -2,15 +2,20 @@ import { toast } from '../../lib/toast'
 import { tryDeleteDocument, showBlockedByLinks } from '../../lib/deleteFlow'
 import { useEffect, useState, useMemo } from 'react'
 import StatusTabs from '../../components/common/StatusTabs'
+import PageHeader from '../../components/common/PageHeader'
+import TableState from '../../components/common/TableState'
+import StatusBadge from '../../components/common/StatusBadge'
 import FloatingMenu from '../../components/common/FloatingMenu'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
+import { loadErrorOf } from '../../lib/loadError'
 import { fetchUnifiedCustomers } from '../../lib/contactsSync'
 import DocAlertPills, { docAlerts, docCustomer } from '../../components/common/DocAlertPills'
 import { findRenamedCustomer } from '../../lib/contactsUtils'
 import { useAuth } from '../../context/AuthContext'
 import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
+import { formatThaiDate } from '../../lib/accounting'
 import { getCustomerApprovalDisplay } from '../../lib/salesFlowUtils'
 import {
   buildQuotationPurchasingMap,
@@ -20,6 +25,7 @@ import {
   getQuotationTypeMeta,
   isQuotationApproved,
   resolveInitialStatusFilter,
+  QUOTATION_STATUS_LABELS,
 } from '../../lib/quotationListUtils'
 import CreateQuotationModal from '../../components/quotations/CreateQuotationModal'
 import QuotationPrintModal from '../../components/reports/QuotationPrintModal'
@@ -42,7 +48,6 @@ import {
   FileText,
   Search,
   Plus,
-  RefreshCw,
   ShoppingCart,
   Calendar,
   CheckCircle2,
@@ -52,33 +57,6 @@ import {
   Ban,
 } from 'lucide-react'
 import SearchableSelect from '../../components/SearchableSelect'
-
-const STATUS_CONFIG = {
-  draft: {
-    label: 'ฉบับร่าง',
-    cls: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700',
-  },
-  sent: {
-    label: 'ส่งลูกค้าแล้ว',
-    cls: 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800',
-  },
-  approved: {
-    label: 'ลูกค้าอนุมัติแล้ว',
-    cls: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 font-bold',
-  },
-  rejected: {
-    label: 'ปฏิเสธ / ยกเลิก',
-    cls: 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800',
-  },
-  expired: {
-    label: 'หมดอายุยืนราคา',
-    cls: 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800',
-  },
-  partial: {
-    label: 'รับชำระบางส่วน',
-    cls: 'bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800',
-  },
-}
 
 const PURCHASING_BADGE_TONES = {
   emerald: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
@@ -123,6 +101,7 @@ export default function QuotationList() {
   const [linkedPrs, setLinkedPrs] = useState([])
   const [linkedPos, setLinkedPos] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
 
   // ตัวกรองแบบกระชับ (Clean Filters)
   const [search, setSearch] = useState('')
@@ -225,15 +204,15 @@ export default function QuotationList() {
 
   // สถานะที่ใช้น้อยแสดงเฉพาะเมื่อมีเอกสารอยู่ เพื่อให้แถบอยู่ในบรรทัดเดียว
   const statusTabs = [
-    ['all', 'ทั้งหมด', 'neutral', true],
-    ['draft', 'ฉบับร่าง', 'warning', true],
-    ['sent', 'ส่งลูกค้าแล้ว', 'info', true],
-    ['approved', 'ลูกค้าอนุมัติแล้ว', 'success', true],
-    ['partial', 'รับชำระบางส่วน', 'info', false],
-    ['rejected', 'ปฏิเสธ / ยกเลิก', 'danger', false],
-    ['expired', 'หมดอายุยืนราคา', 'warning', false],
+    ['all', 'neutral', true],
+    ['draft', 'neutral', true],
+    ['sent', 'info', true],
+    ['approved', 'success', true],
+    ['partial', 'info', false],
+    ['rejected', 'danger', false],
+    ['expired', 'warning', false],
   ]
-    .map(([key, label, tone, always]) => ({ key, label, tone, always, count: filterQuotations(quotations, { filterStatus: key }).length }))
+    .map(([key, tone, always]) => ({ key, label: QUOTATION_STATUS_LABELS[key] || 'ทั้งหมด', tone, always, count: filterQuotations(quotations, { filterStatus: key }).length }))
     .filter((t) => t.always || t.count > 0 || t.key === filterStatus)
 
   const clearAllFilters = () => {
@@ -258,39 +237,39 @@ export default function QuotationList() {
     setLoading(true)
     try {
       const [qRes, projRes, prRes, poRes] = await Promise.all([
-        supabase
+        fetchAll(() => supabase
           .from('quotations')
           .select('*, projects(id, project_code, project_name, status)')
-          .order('created_at', { ascending: false }),
+          .order('created_at', { ascending: false })),
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
-        supabase.from('purchase_requisitions').select('id, pr_no, status, notes, quotation_id, sales_quotation_no'),
-        supabase.from('purchase_orders').select('id, po_no, pr_id, status, notes, quotation_id, sales_quotation_no'),
+        fetchAll(() => supabase.from('purchase_requisitions').select('id, pr_no, status, notes, quotation_id, sales_quotation_no')),
+        fetchAll(() => supabase.from('purchase_orders').select('id, po_no, pr_id, status, notes, quotation_id, sales_quotation_no')),
       ])
 
-      if (qRes.error) {
-        console.error(qRes.error)
-        setQuotations([])
-      } else {
-        setQuotations(qRes.data || [])
-      }
+      let failed = loadErrorOf(qRes, projRes)
+      setQuotations(qRes.data || [])
       setProjects(projRes.data || [])
 
       if (!prRes.error) {
         setLinkedPrs(prRes.data || [])
       } else {
-        const prFb = await supabase.from('purchase_requisitions').select('id, pr_no, status, notes')
-        setLinkedPrs(prFb.error ? [] : prFb.data || [])
+        const prFb = await fetchAll(() => supabase.from('purchase_requisitions').select('id, pr_no, status, notes'))
+        setLinkedPrs(prFb.data || [])
+        failed ||= loadErrorOf(prFb)
       }
 
       if (!poRes.error) {
         setLinkedPos(poRes.data || [])
       } else {
-        const poFb = await supabase.from('purchase_orders').select('id, po_no, pr_id, status, notes')
-        setLinkedPos(poFb.error ? [] : poFb.data || [])
+        const poFb = await fetchAll(() => supabase.from('purchase_orders').select('id, po_no, pr_id, status, notes'))
+        setLinkedPos(poFb.data || [])
+        failed ||= loadErrorOf(poFb)
       }
+      setLoadError(failed)
     } catch (err) {
       console.error(err)
       setQuotations([])
+      setLoadError(loadErrorOf({ error: err }))
     } finally {
       setLoading(false)
     }
@@ -409,10 +388,12 @@ export default function QuotationList() {
     <div className="space-y-2">
 
       {/* 1. Header & Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight">ใบเสนอราคา (QT)</h1>
-        <Button size="sm" onClick={() => setCreateModalOpen(true)} icon={<Plus className="h-4 w-4" />}>สร้างใบเสนอราคา</Button>
-      </div>
+      <PageHeader
+        icon={FileText}
+        title="ใบเสนอราคา (QT)"
+        subtitle="เสนอราคา ติดตามการอนุมัติ และออกเอกสารต่อ"
+        actions={<Button size="sm" onClick={() => setCreateModalOpen(true)} icon={<Plus className="h-4 w-4" />}>สร้างใบเสนอราคา</Button>}
+      />
 
       {/* 2. สถานะ + ค้นหา + ตัวกรอง */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2 shadow-2xs space-y-1.5">
@@ -528,12 +509,6 @@ export default function QuotationList() {
       </div>
 
       {/* 4. Main High-Legibility Table */}
-      {loading ? (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center text-slate-400 dark:text-slate-500">
-          <RefreshCw className="mx-auto h-5 w-5 animate-spin mb-2" />
-          <p className="text-sm">กำลังโหลดรายการใบเสนอราคา...</p>
-        </div>
-      ) : (
         <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
           <table className="table-auto w-full text-left text-sm divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
             <thead className="erp-thead">
@@ -547,17 +522,21 @@ export default function QuotationList() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900">
-              {filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="erp-empty">
+              <TableState
+                cols={6}
+                loading={loading}
+                error={loadError}
+                onRetry={fetchQuotations}
+                isEmpty={filtered.length === 0}
+                emptyText={
+                  <>
                     <FileText className="mx-auto h-7 w-7 text-slate-300 dark:text-slate-600 mb-2" />
                     <div className="font-medium text-slate-600 dark:text-slate-300">ไม่พบใบเสนอราคาตามเงื่อนไขที่เลือก</div>
                     <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">ลองเปลี่ยนคำค้นหา หรือกด &quot;ล้างตัวกรอง&quot;</p>
-                  </td>
-                </tr>
-              ) : (
-                paginatedQuotations.map((q, rowIdx) => {
-                  const status = STATUS_CONFIG[q.status] || STATUS_CONFIG.draft
+                  </>
+                }
+              >
+                {                paginatedQuotations.map((q) => {
                   const expInfo = getExpiryInfo(q)
                   const isMenuOpen = actionMenuId === q.id
                   const approval = getCustomerApprovalDisplay(q)
@@ -570,11 +549,7 @@ export default function QuotationList() {
                     <tr
                       key={q.id}
                       onClick={() => navigate(`/quotations/${q.id}`)}
-                      className={`group cursor-pointer transition-colors border-b border-slate-200 dark:border-slate-800 ${
-                        rowIdx % 2 === 0
-                          ? 'bg-white dark:bg-slate-900'
-                          : 'bg-slate-50/70 dark:bg-slate-800/40'
-                      } ${isMenuOpen ? 'relative z-30' : ''} hover:bg-emerald-50/70 dark:hover:bg-slate-800/90`}
+                      className={`group cursor-pointer transition-colors border-b border-slate-200 dark:border-slate-800 ${isMenuOpen ? 'relative z-30' : ''} hover:bg-slate-50 dark:hover:bg-slate-800/60`}
                       title="คลิกเพื่อดูรายละเอียดใบเสนอราคา"
                     >
                       {/* 1. เลขที่ QT + ประเภท + วันที่ */}
@@ -590,7 +565,7 @@ export default function QuotationList() {
                           <span className={`inline-flex items-center px-1.5 rounded text-xs font-bold border ${typeMeta.badgeCls}`}>
                             {typeMeta.shortLabel}
                           </span>
-                          <span>{q.quotation_date || q.issue_date}</span>
+                          <span>{formatThaiDate(q.quotation_date || q.issue_date)}</span>
                         </div>
                       </td>
 
@@ -648,7 +623,7 @@ export default function QuotationList() {
                       {/* 3. วันสิ้นสุดยืนราคา */}
                       <td className="py-1 px-3 text-center align-middle whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
                         <div className="text-slate-700 dark:text-slate-300 text-sm font-semibold tabular-nums">
-                          {q.valid_until || q.expiry_date || '-'}
+                          {formatThaiDate(q.valid_until || q.expiry_date)}
                         </div>
                         {expInfo && (
                           <div className="flex items-center justify-center gap-1 text-xs">
@@ -670,9 +645,7 @@ export default function QuotationList() {
 
                       {/* 5. สถานะเอกสาร */}
                       <td className="py-1 px-3 align-middle text-center whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
-                        <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold border ${status.cls}`}>
-                          {status.label}
-                        </span>
+                        <StatusBadge status={q.status} label={QUOTATION_STATUS_LABELS[q.status]} />
                         {isApproved && (
                           <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                             {approval.isDirectQt ? 'เซ็นอนุมัติตาม QT' : approval.shortLabel}
@@ -826,17 +799,13 @@ export default function QuotationList() {
                       </td>
                     </tr>
                   )
-                })
-              )}
+                })}
+              </TableState>
             </tbody>
           </table>
-        </div>
-      )}
-
-      {/* แถบเปลี่ยนหน้า */}
       {filtered.length > 0 && (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2.5 shadow-2xs">
           <Pagination
+            className="px-3 border-t border-slate-200 dark:border-slate-800"
             currentPage={currentPage}
             totalItems={filtered.length}
             pageSize={pageSize}
@@ -847,8 +816,8 @@ export default function QuotationList() {
             }}
             pageSizeOptions={[10, 15, 30, 50]}
           />
-        </div>
       )}
+        </div>
 
       <CreateQuotationModal
         isOpen={createModalOpen}

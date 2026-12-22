@@ -54,20 +54,23 @@ export async function savePayrollRun(entries, db = supabase) {
 }
 
 /**
- * โหลดประวัติ payroll_entries ทั้งหมด (หรือเฉพาะโครงการ)
- * @param {{ projectId?: string, limit?: number }} opts
+ * โหลดประวัติ payroll_entries ทั้งหมด หรือเฉพาะโครงการ / ช่วงวันที่จ่าย / สถานะ
+ * @param {{ projectId?: string, from?: string, to?: string, status?: string }} opts
  * @returns {Promise<Array>}
  */
-export async function fetchPayrollHistory({ projectId, limit = 100 } = {}) {
-  let q = supabase
-    .from('payroll_entries')
-    .select('*, projects(project_code, project_name)')
-    .order('pay_date', { ascending: false })
-    .limit(limit)
-
-  if (projectId) q = q.eq('project_id', projectId)
-
-  const { data, error } = await q
+export async function fetchPayrollHistory({ projectId, from, to, status } = {}, db = supabase) {
+  // every row: the duplicate-pay check, the yearly totals and the report are wrong on a cut-off list
+  const { data, error } = await fetchAll(() => {
+    let q = db
+      .from('payroll_entries')
+      .select('*, projects(project_code, project_name)')
+      .order('pay_date', { ascending: false })
+    if (projectId) q = q.eq('project_id', projectId)
+    if (from) q = q.gte('pay_date', from)
+    if (to) q = q.lte('pay_date', to)
+    if (status) q = q.eq('status', status)
+    return q
+  })
   if (error) throw new Error(`fetchPayrollHistory failed: ${error.message}`)
   return data || []
 }

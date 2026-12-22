@@ -31,6 +31,9 @@ const DOC_TYPES = [
   { value: 'general', label: 'เอกสารอื่นๆ' },
 ]
 
+// leave is counted in whole days; an old half-day quota rounds up in the employee's favour
+const wholeDays = (v) => (v == null || v === '' ? '' : Math.ceil(Number(v)))
+
 export default function EmployeeDetailModal({
   employee,
   employees = [],
@@ -58,9 +61,9 @@ export default function EmployeeDetailModal({
     avatar_url: employee?.avatar_url || '',
     bank_name: employee?.bank_name || '',
     bank_account_no: employee?.bank_account_no || '',
-    annual_leave_quota: employee?.annual_leave_quota ?? '',
-    sick_leave_quota: employee?.sick_leave_quota ?? '',
-    personal_leave_quota: employee?.personal_leave_quota ?? '',
+    annual_leave_quota: wholeDays(employee?.annual_leave_quota),
+    sick_leave_quota: wholeDays(employee?.sick_leave_quota),
+    personal_leave_quota: wholeDays(employee?.personal_leave_quota),
     manager_id: employee?.manager_id || '',
   })
   const [saving, setSaving] = useState(false)
@@ -268,7 +271,7 @@ export default function EmployeeDetailModal({
 
   return (
     <Modal onClose={onClose} size="md" className="max-h-[90vh] overflow-y-auto">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-3.5">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2.5">
           <div className="flex items-center gap-2">
             <UserCheck className="h-5 w-5 text-[#1E88E5]" />
             <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
@@ -284,7 +287,7 @@ export default function EmployeeDetailModal({
           </button>
         </div>
 
-        <form onSubmit={handleSave} className="p-5 space-y-5 text-sm">
+        <form onSubmit={handleSave} className="p-4 space-y-3 text-sm">
           {error && (
             <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700 font-medium">
               {error}
@@ -292,7 +295,7 @@ export default function EmployeeDetailModal({
           )}
 
           {/* Top Profile Header: Photo + Core Info */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col sm:flex-row gap-5 items-center sm:items-start">
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 flex flex-col sm:flex-row gap-3 items-center sm:items-start">
             <div className="flex flex-col items-center gap-2 shrink-0">
               <div className="h-24 w-24 rounded-xl border-2 border-slate-200 bg-white overflow-hidden flex items-center justify-center shadow-2xs">
                 {form.avatar_url ? (
@@ -374,7 +377,7 @@ export default function EmployeeDetailModal({
           </div>
 
           {/* ภ.ง.ด.1 / 1ก */}
-          <div className="rounded-xl border border-slate-200 p-4 space-y-3">
+          <div className="rounded-xl border border-slate-200 p-3 space-y-3">
             <h4 className="font-bold text-slate-800 border-b border-slate-100 pb-2">ข้อมูลยื่นภาษี (ภ.ง.ด.1 / 1ก)</h4>
             <label className="block font-semibold text-slate-700">เลขบัตรประชาชน (13 หลัก)
               <input
@@ -399,7 +402,7 @@ export default function EmployeeDetailModal({
           </div>
 
           {/* Section 2: Contact, Employment & Salary */}
-          <div className="rounded-xl border border-slate-200 p-4 space-y-3">
+          <div className="rounded-xl border border-slate-200 p-3 space-y-3">
             <h4 className="font-bold text-slate-800 border-b border-slate-100 pb-2">ข้อมูลการจ้างงาน &amp; บัญชีรับเงินเดือน</h4>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
@@ -518,7 +521,7 @@ export default function EmployeeDetailModal({
                     <label className="block font-semibold text-slate-600 mb-1">โควตาลาพักร้อน (วัน)</label>
                     <input
                       type="number"
-                      step="0.5"
+                      step="1"
                       min="0"
                       disabled={!canEdit}
                       value={form.annual_leave_quota}
@@ -536,7 +539,7 @@ export default function EmployeeDetailModal({
                     <label className="block font-semibold text-slate-600 mb-1">โควตาลาป่วย (วัน)</label>
                     <input
                       type="number"
-                      step="0.5"
+                      step="1"
                       min="0"
                       disabled={!canEdit}
                       value={form.sick_leave_quota}
@@ -554,7 +557,7 @@ export default function EmployeeDetailModal({
                     <label className="block font-semibold text-slate-600 mb-1">โควตาลากิจ (วัน)</label>
                     <input
                       type="number"
-                      step="0.5"
+                      step="1"
                       min="0"
                       disabled={!canEdit}
                       value={form.personal_leave_quota}
@@ -606,7 +609,7 @@ export default function EmployeeDetailModal({
                 <button
                   type="button"
                   onClick={() => setShowLeaveHistory((v) => !v)}
-                  className="w-full px-4 py-3 bg-slate-50/70 hover:bg-slate-100/70 flex items-center justify-between gap-2 text-left cursor-pointer transition"
+                  className="w-full px-3 py-2 bg-slate-50/70 hover:bg-slate-100/70 flex items-center justify-between gap-2 text-left cursor-pointer transition"
                 >
                   <div className="flex items-center gap-2 font-bold text-slate-800">
                     <Calendar className="h-4 w-4 text-[#1E88E5]" />
@@ -619,7 +622,7 @@ export default function EmployeeDetailModal({
                 </button>
 
                 {showLeaveHistory && (
-                  <div className="p-4 space-y-3 border-t border-slate-200 bg-white">
+                  <div className="p-3 space-y-3 border-t border-slate-200 bg-white">
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
                       <SearchableSelect
                         size="sm"
@@ -763,7 +766,7 @@ export default function EmployeeDetailModal({
 
           {/* Section 3.6: Salary, Position & Department History */}
           {!isNew && (
-            <div className="rounded-xl border border-slate-200 p-4 space-y-2.5">
+            <div className="rounded-xl border border-slate-200 p-3 space-y-2.5">
               <h4 className="font-bold text-slate-800 flex items-center gap-1.5 border-b border-slate-100 pb-2">
                 <History className="h-4 w-4 text-[#1E88E5]" />
                 <span>ประวัติการปรับเงินเดือน / ย้ายตำแหน่ง ({historyList.length})</span>
@@ -805,7 +808,7 @@ export default function EmployeeDetailModal({
 
           {/* Section 4: Online Documents */}
           {!isNew && (
-            <div className="rounded-xl border border-slate-200 p-4 space-y-3">
+            <div className="rounded-xl border border-slate-200 p-3 space-y-3">
               <h4 className="font-bold text-slate-800 flex items-center gap-1.5">
                 <FileText className="h-4 w-4 text-[#1E88E5]" />
                 <span>เอกสารส่วนตัวออนไลน์ ({docs.length})</span>

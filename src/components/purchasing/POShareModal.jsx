@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { baht } from '../../lib/projects'
-import { formatThaiDate } from '../../lib/poDueStatus'
+import { formatThaiDate } from '../../lib/accounting'
 import { Check, Copy, Share2, MessageCircle, ExternalLink, X } from 'lucide-react'
 import Modal from '../common/Modal'
 

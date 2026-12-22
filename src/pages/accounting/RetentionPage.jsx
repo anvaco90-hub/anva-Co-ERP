@@ -21,6 +21,7 @@ import CollapsibleDetailField from '../../components/common/CollapsibleDetailFie
 import { PAY_ACCOUNTS, retentionEntries, retentionPrefix } from '../../lib/moduleJournal'
 import { postedKeys, postModuleJvs, unpostModuleJvs } from '../../lib/moduleJournalApi'
 import { formatThaiDate } from '../../lib/accounting'
+import InlineNote from '../../components/common/InlineNote'
 
 const inputCls = 'erp-field'
 const TRADES = [['โยธา', 'โยธา'], ['โซล่าเซลล์', 'โซล่าเซลล์'], ['general', 'ทั่วไป']]
@@ -226,15 +227,15 @@ export default function RetentionPage() {
           <DetailModal icon={ShieldCheck} kind="ค่าประกันงาน" no={r.contractor_name} onClose={() => setViewing(null)}
             status={rem && <span className={`text-sm font-semibold ${rem.level === 'due_soon' ? 'text-amber-600' : 'text-rose-600'}`}>{remLabel(rem)}</span>}
             actions={<Button onClick={() => { setViewing(null); openEdit(r) }}>แก้ไข</Button>}>
-            <DetailSection title="ข้อมูลงาน">
-              <DetailRow label="ประเภทงาน">{r.trade_type || '-'}</DetailRow>
-              <DetailRow label="หน้างาน">{r.projects?.project_code ? `${r.projects.project_code} - ${r.projects.project_name}` : r.projects?.project_name || '-'}</DetailRow>
-              {r.work_detail && <DetailRow label="รายละเอียดงาน"><span className="block whitespace-pre-line text-left">{r.work_detail}</span></DetailRow>}
-              {r.bank_name && <DetailRow label="บัญชีรับเงิน">{r.bank_name} {r.bank_account_no || ''}</DetailRow>}
-              <DetailRow label="กำหนดจ่ายเงินประกัน">{thDate(r.release_date)}</DetailRow>
-              <DetailRow label="ระยะรับประกัน">{r.warranty_period_months ? `${r.warranty_period_months} เดือน` : '-'}</DetailRow>
+            <DetailSection title="ข้อมูลงาน" columns={2}>
+              <DetailRow stacked label="ประเภทงาน">{r.trade_type || '-'}</DetailRow>
+              <DetailRow stacked label="ระยะรับประกัน">{r.warranty_period_months ? `${r.warranty_period_months} เดือน` : '-'}</DetailRow>
+              <DetailRow stacked label="หน้างาน" span="sm:col-span-2">{r.projects?.project_code ? `${r.projects.project_code} - ${r.projects.project_name}` : r.projects?.project_name || '-'}</DetailRow>
+              <DetailRow stacked label="กำหนดจ่ายเงินประกัน">{thDate(r.release_date)}</DetailRow>
+              {r.bank_name ? <DetailRow stacked label="บัญชีรับเงิน">{r.bank_name} {r.bank_account_no || ''}</DetailRow> : <DetailRow stacked label="บัญชีรับเงิน">-</DetailRow>}
+              {r.work_detail && <DetailRow stacked label="รายละเอียดงาน" span="sm:col-span-2"><span className="block whitespace-pre-line font-normal">{r.work_detail}</span></DetailRow>}
             </DetailSection>
-            <DetailSection title="สรุปยอดเงิน">
+            <DetailSection title="สรุปยอดเงิน" className="sm:ml-auto sm:w-full sm:max-w-xs">
               <DetailRow label="ยอดงานก่อน VAT">{money(c.subtotal)}</DetailRow>
               {c.vat > 0 && <DetailRow label="VAT">{money(c.vat)}</DetailRow>}
               {c.wht > 0 && <DetailRow label="หัก ณ ที่จ่าย">{money(c.wht)}</DetailRow>}
@@ -284,7 +285,6 @@ function RetentionModal({ draft, projects, canWrite, onClose, onSaved }) {
   const [f, setF] = useState(draft)
   const [errors, setErrors] = useState([])
   const [saving, setSaving] = useState(false)
-  const [openNote, setOpenNote] = useState(() => new Set())
   const set = (patch) => setF((x) => ({ ...x, ...patch }))
   const setPay = (i, patch) => set({ payments: f.payments.map((p, j) => (j === i ? { ...p, ...patch } : p)) })
   const c = calcRetention(f)
@@ -363,11 +363,11 @@ function RetentionModal({ draft, projects, canWrite, onClose, onSaved }) {
 
   return (
     <Modal onClose={onClose} size="lg" label="ค่าประกันงาน">
-      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 px-5 py-4">
+      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 px-5 py-3">
         <ShieldCheck className="h-5 w-5 text-[var(--primary)]" />
         <h3 className="text-base font-bold text-slate-900 dark:text-white">{f.id ? 'แก้ไขค่าประกันงาน' : 'เพิ่มค่าประกันงาน'}</h3>
       </div>
-      <div className="space-y-4 p-5 text-sm">
+      <div className="space-y-3 p-4 sm:p-5 text-sm">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {field('ชื่อช่าง / บริษัท *', <input className={inputCls} value={f.contractor_name} onChange={(e) => set({ contractor_name: e.target.value })} />)}
           {field('ประเภทช่าง', <select className={inputCls} value={f.trade_type} onChange={(e) => set({ trade_type: e.target.value })}>{TRADES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>)}
@@ -375,19 +375,27 @@ function RetentionModal({ draft, projects, canWrite, onClose, onSaved }) {
           <CollapsibleDetailField className="sm:col-span-3" value={f.work_detail || ''} onChange={(v) => set({ work_detail: v })} addLabel="เพิ่มรายละเอียดงานที่ทำ" editLabel="รายละเอียดงานที่ทำ" />
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_18rem] items-start">
           <div className="space-y-3">
             {field('ยอดงาน (ก่อน VAT) *', <CurrencyInput className="!h-10 !py-2 !text-sm" value={f.contract_amount} showScaleHelper={false} onChange={(v) => set({ contract_amount: v })} />)}
-            <div className="flex gap-4">
-              <label className="flex items-center gap-1.5"><input type="checkbox" checked={Boolean(f.wht_enabled)} onChange={(e) => set({ wht_enabled: e.target.checked })} /> หัก ณ ที่จ่าย 3%</label>
+            <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-2.5 dark:border-slate-800 dark:bg-slate-800/30 space-y-2">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                <label className="inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
+                  <input type="checkbox" checked={Boolean(f.wht_enabled)} onChange={(e) => set({ wht_enabled: e.target.checked })} />
+                  <span>หัก ณ ที่จ่าย 3%</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
+                  <input type="checkbox" checked={Boolean(f.vat_enabled)} onChange={(e) => set({ vat_enabled: e.target.checked })} />
+                  <span>ภาษีมูลค่าเพิ่ม 7%</span>
+                </label>
+              </div>
               {f.wht_enabled && (
-                <select className={inputCls} value={f.wht_form || ''} onChange={(e) => set({ wht_form: e.target.value })} title="แบบยื่นหัก ณ ที่จ่าย">
-                  <option value="" disabled>-- เลือกแบบยื่น --</option>
+                <select className={`${inputCls} !py-1.5 text-xs`} value={f.wht_form || ''} onChange={(e) => set({ wht_form: e.target.value })} title="แบบยื่นหัก ณ ที่จ่าย">
+                  <option value="" disabled>-- เลือกแบบยื่นหัก ณ ที่จ่าย --</option>
                   <option value="WHT_3">ภ.ง.ด.3 (บุคคลธรรมดา)</option>
                   <option value="WHT_53">ภ.ง.ด.53 (นิติบุคคล)</option>
                 </select>
               )}
-              <label className="flex items-center gap-1.5"><input type="checkbox" checked={Boolean(f.vat_enabled)} onChange={(e) => set({ vat_enabled: e.target.checked })} /> ภาษีมูลค่าเพิ่ม 7%</label>
             </div>
             <div className="grid grid-cols-2 gap-3">
               {field('เงินประกัน (%)', <input type="number" min="0" step="0.5" className={`${inputCls} text-right`} value={f.retention_rate} onChange={(e) => set({ retention_rate: e.target.value, retention_amount: '' })} />)}
@@ -398,7 +406,7 @@ function RetentionModal({ draft, projects, canWrite, onClose, onSaved }) {
               {field('เลขบัญชี', <input className={inputCls} value={f.bank_account_no || ''} onChange={(e) => set({ bank_account_no: e.target.value })} />)}
             </div>
           </div>
-          <div className="space-y-1.5 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
+          <div className="space-y-1.5 rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-800/40 p-3.5 text-[13px]">
             {line('ยอดงาน', baht(c.subtotal))}
             {c.vat > 0 && line('VAT 7%', baht(c.vat))}
             {c.wht > 0 && line('หัก ณ ที่จ่าย 3%', baht(c.wht))}
@@ -428,10 +436,8 @@ function RetentionModal({ draft, projects, canWrite, onClose, onSaved }) {
               </select>
               <input type="date" className={inputCls} value={p.pay_date} onChange={(e) => setPay(i, { pay_date: e.target.value })} />
               <CurrencyInput className="!h-10 !py-2 !text-sm" value={p.amount} showScaleHelper={false} onChange={(v) => setPay(i, { amount: v })} />
-              {p.note || openNote.has(i)
-                ? <input className={inputCls} placeholder="หมายเหตุ" autoFocus={!p.note} value={p.note} onChange={(e) => setPay(i, { note: e.target.value })} />
-                : <button type="button" className="justify-self-start text-sm font-medium text-slate-500 hover:text-[var(--primary)]" onClick={() => setOpenNote((s) => new Set(s).add(i))}>+ หมายเหตุ</button>}
-              <button type="button" className="text-rose-600" title="ลบ" onClick={() => { setOpenNote(new Set()); set({ payments: f.payments.filter((_, j) => j !== i) }) }}><Trash2 className="h-4 w-4" /></button>
+              <InlineNote inputClassName={inputCls} ariaLabel={`หมายเหตุแถวที่ ${i + 1}`} value={p.note} onChange={(v) => setPay(i, { note: v })} />
+              <button type="button" className="text-rose-600" title="ลบ" onClick={() => { set({ payments: f.payments.filter((_, j) => j !== i) }) }}><Trash2 className="h-4 w-4" /></button>
             </div>
           ))}
         </div>

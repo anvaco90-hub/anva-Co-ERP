@@ -5,6 +5,7 @@ import { priceAfterPick } from '../../lib/purchasingPricing'
 import { baht } from '../../lib/projects'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import { Trash2 } from 'lucide-react'
+import CurrencyInput from '../../components/CurrencyInput'
 import SearchableItemSelect from '../../components/SearchableItemSelect'
 
 // ตารางแก้รายการวัสดุ ใช้ร่วมกันทั้งใบขอซื้อและใบสั่งซื้อ
@@ -133,15 +134,15 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
 
               {/* ช่องราคา */}
               <div>
-                <input
-                  className={fieldErrorClass(priceEmpty, 'input text-sm w-full font-mono text-right')}
-                  type="number"
-                  min="0"
-                  step="0.01"
+                <CurrencyInput
+                  className={fieldErrorClass(priceEmpty, 'h-[38px]')}
+                  maxDecimals={4}
+                  showScaleHelper={false}
                   placeholder={priceLabel}
+                  ariaLabel={priceLabel}
                   disabled={locked}
                   value={it.price}
-                  onChange={(e) => upd(i, 'price', e.target.value)}
+                  onChange={(v) => upd(i, 'price', v)}
                 />
                 {priceEmpty && <FieldError error="ช่องว่างนะ (ระบุราคา)" />}
               </div>

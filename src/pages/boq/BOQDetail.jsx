@@ -41,18 +41,13 @@ import {
   Copy,
 } from 'lucide-react'
 import Modal from '../../components/common/Modal'
+import StatusBadge from '../../components/common/StatusBadge'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import { localYmd } from '../../lib/dates'
 import { PROJECT_INSTALLMENTS } from '../../lib/quotationDefaults'
 import { defaultVatPoint } from '../../lib/salesDocuments'
 import { saveInstallmentPlan } from '../../lib/salesDocumentsApi'
-
-const STATUS_MAP = {
-  draft: { label: 'ฉบับร่าง (Draft)', color: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600' },
-  approved: { label: 'อนุมัติแล้ว (Approved)', color: 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' },
-  converted_to_quotation: { label: 'เปิดใบเสนอราคาแล้ว', color: 'bg-sky-50 dark:bg-sky-950/50 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-800' },
-  archived: { label: 'เก็บถาวร', color: 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-300 dark:border-slate-600' },
-  cancelled: { label: 'ยกเลิก', color: 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800' },
-}
 
 export default function BOQDetail() {
   const { id } = useParams()
@@ -63,6 +58,7 @@ export default function BOQDetail() {
   const [items, setItems] = useState([])
   const [unifiedCustomers, setUnifiedCustomers] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [converting, setConverting] = useState(false)
   const [showConvertModal, setShowConvertModal] = useState(false)
   const [convertTaxType, setConvertTaxType] = useState('vat_excluded')
@@ -96,6 +92,7 @@ export default function BOQDetail() {
 
   const fetchDetail = async () => {
     setLoading(true)
+    setLoadError('')
     try {
       // ดึงข้อมูล boq, boq_items, inventory_items และ unifiedCustomers ควบคู่กัน
       const [bRes, itemsRes, invRes, custList] = await Promise.all([
@@ -116,6 +113,7 @@ export default function BOQDetail() {
       ])
 
       if (bRes.error) throw bRes.error
+      if (itemsRes.error) throw itemsRes.error
 
       setUnifiedCustomers(custList || [])
 
@@ -162,6 +160,8 @@ export default function BOQDetail() {
       setExistingQuotation(linkedQt)
     } catch (err) {
       console.error('Failed to load BOQ detail:', err)
+      // PGRST116 = no such row, 22P02 = the id is not a uuid: both mean "not found", not a failed load
+      if (!['PGRST116', '22P02'].includes(err.code)) setLoadError(loadErrorOf({ error: err }))
     } finally {
       setLoading(false)
     }
@@ -384,6 +384,8 @@ export default function BOQDetail() {
     )
   }
 
+  if (!boq && loadError) return <LoadError error={loadError} onRetry={fetchDetail} />
+
   if (!boq) {
     return (
       <div className="rounded-2xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 p-12 text-center space-y-3">
@@ -393,11 +395,6 @@ export default function BOQDetail() {
         </Link>
       </div>
     )
-  }
-
-  const st = STATUS_MAP[boq.status] || {
-    label: boq.status,
-    color: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600',
   }
 
   return (
@@ -417,9 +414,7 @@ export default function BOQDetail() {
                 <span className="text-xs font-mono text-sky-300 font-semibold whitespace-nowrap">
                   BOQ DOCUMENT
                 </span>
-                <span className={`inline-flex items-center px-2.5 py-0.5 text-sm font-bold rounded-full border shadow-2xs whitespace-nowrap ${st.color}`}>
-                  {st.label}
-                </span>
+                <StatusBadge status={boq.status} />
                 {existingQuotation && (
                   <Link
                     to={`/quotations/${existingQuotation.id}`}
@@ -1020,7 +1015,7 @@ export default function BOQDetail() {
         {/* Action Callout Bar */}
         <div className="bg-slate-50 dark:bg-slate-800/80 px-5 py-3 border-t border-slate-300 dark:border-slate-600 flex flex-wrap items-center justify-between gap-3">
           <div className="text-sm text-slate-500 dark:text-slate-400">
-            สถานะปัจจุบัน: <span className={`inline-block px-2 py-0.5 text-xs font-bold rounded-full border ${st.color}`}>{st.label}</span>
+            สถานะปัจจุบัน: <StatusBadge status={boq.status} />
           </div>
           <div className="flex items-center gap-2">
             {existingQuotation ? (

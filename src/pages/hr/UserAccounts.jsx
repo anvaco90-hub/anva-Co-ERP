@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { rowClick } from '../../lib/rowClick'
 import { KeyRound, Pencil, UserCheck, UserPlus, UserX, RefreshCw } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { callAdminUsers } from '../../lib/userAccounts'
@@ -73,11 +74,11 @@ export default function UserAccounts({ accounts, error, reload, callerId, caller
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {error && <p role="alert" className="text-sm text-rose-600">โหลดบัญชีผู้ใช้ไม่สำเร็จ: {error}</p>}
 
       {form && (
-        <form onSubmit={submit} className={`${surface} space-y-4 p-4`}>
+        <form onSubmit={submit} className={`${surface} space-y-3 p-3`}>
           <div>
             <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">{TITLES[form.mode]}</h2>
             {form.mode !== 'create' && <p className={`text-sm ${muted}`}>{form.email}</p>}
@@ -133,7 +134,7 @@ export default function UserAccounts({ accounts, error, reload, callerId, caller
         rows={accounts}
         empty={error ? 'ยังแสดงรายการไม่ได้' : 'ยังไม่มีบัญชีผู้ใช้'}
         renderRow={(a) => (
-          <tr key={a.id} className={rowCls}>
+          <tr key={a.id} className={rowCls} {...rowClick((a.role !== 'admin' || callerRole === 'admin') && (() => open('edit', a)))}>
             <td className={`${td()} ${strong}`}>{a.full_name || '-'}{a.id === callerId && <span className={`ml-1.5 font-normal ${muted}`}>(คุณ)</span>}</td>
             <td className={td()}>{a.email}</td>
             <td className={td()}>{ROLE_LABELS[a.role] || a.role || '-'}</td>

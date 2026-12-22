@@ -1,12 +1,20 @@
 import { getFileUrl } from '../../lib/files'
+import { rowClick } from '../../lib/rowClick'
 import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { toast } from '../../lib/toast'
 import { confirmDialog, confirmDanger } from '../../lib/confirmDialog'
 import { resolveWhtRow, whtRowsForOutput, whtDocKey, siblingIds } from '../../lib/whtPayee'
 import { groupCertificates, build50TawiPages, wrap50Tawi } from '../../lib/wht50Tawi'
 import WhtPayeeModal from './WhtPayeeModal'
+import WhtDetailModal from './WhtDetailModal'
+import Button from '../../components/common/Button'
+import PageHeader from '../../components/common/PageHeader'
+import StatusTabs from '../../components/common/StatusTabs'
+import TableState from '../../components/common/TableState'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { supabase, fetchAll } from '../../lib/supabase'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import { fetchUnifiedVendors, buildEntityLookupMap } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
 import { formatThaiDate } from '../../lib/accounting'
@@ -48,26 +56,22 @@ const WHT_STATUS_OPTIONS = ['รอยื่นภาษี', 'ดำเนิ�
 const WHT_STATUS_META = {
   รอยื่นภาษี: {
     label: 'รอยื่นภาษี',
-    pill: 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100/80',
-    iconColor: 'text-amber-600',
+    tone: 'warning',
     Icon: Clock,
   },
   ดำเนินการแล้ว: {
     label: 'ดำเนินการแล้ว',
-    pill: 'bg-sky-50 text-[#0077A8] border-sky-200 hover:bg-sky-100/80',
-    iconColor: 'text-[#00AEEF]',
+    tone: 'progress',
     Icon: FileCheck2,
   },
   ยื่นภาษีแล้ว: {
     label: 'ยื่นภาษีแล้ว',
-    pill: 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100/80',
-    iconColor: 'text-emerald-600',
+    tone: 'success',
     Icon: CheckCircle2,
   },
   ยกเลิก: {
     label: 'ยกเลิก',
-    pill: 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100/80',
-    iconColor: 'text-rose-600',
+    tone: 'danger',
     Icon: Ban,
   },
 }
@@ -92,10 +96,12 @@ export default function WithholdingTaxPage() {
   const [vendors, setVendors] = useState([])
   const [projects, setProjects] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
 
   // Create WT Modal
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [payeeRow, setPayeeRow] = useState(null)
+  const [viewingRow, setViewingRow] = useState(null)
   const [editRows, setEditRows] = useState(null) // the lines of the document being edited
   const [rdRows, setRdRows] = useState(null) // page records offered to the upload file
 
@@ -116,7 +122,7 @@ export default function WithholdingTaxPage() {
       const vendorMap = buildEntityLookupMap(venList || [])
       // contact_id may point at a contact not flagged as vendor, which the vendor list leaves out
       const ids = [...new Set((taxRes.data || []).map((r) => r.contact_id).filter(Boolean))]
-      const { data: contacts } = ids.length
+      const { data: contacts, error: contactsError } = ids.length
         ? await supabase.from('contacts').select('*').in('id', ids)
         : { data: [] }
       const contactMap = new Map((contacts || []).map((c) => [c.id, c]))
@@ -130,6 +136,7 @@ export default function WithholdingTaxPage() {
         }
       })
       setRecords(enriched)
+      setLoadError(loadErrorOf(taxRes, prjRes, { error: contactsError }))
       setVendors(venList || [])
       setProjects(prjRes.data || [])
     } finally {
@@ -150,6 +157,14 @@ export default function WithholdingTaxPage() {
       return matchesWhtFilingFilter(r, filingFilter, { filedFrom, filedTo })
     })
   }, [records, selectedYear, selectedMonth, formFilter, filingFilter, filedFrom, filedTo])
+
+  const filingCounts = useMemo(() => {
+    const scope = records.filter((r) =>
+      Number(r.tax_year) === Number(selectedYear)
+      && Number(r.tax_month) === Number(selectedMonth)
+      && (formFilter === 'ALL' || r.tax_type === formFilter))
+    return Object.fromEntries(['ALL', 'PENDING', 'FILED'].map((k) => [k, scope.filter((r) => matchesWhtFilingFilter(r, k, { filedFrom, filedTo })).length]))
+  }, [records, selectedYear, selectedMonth, formFilter, filedFrom, filedTo])
 
   // search narrows the table and totals on screen only
   const filteredRecords = useMemo(() => {
@@ -293,88 +308,76 @@ export default function WithholdingTaxPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-            หัก ณ ที่จ่ายและหนังสือรับรอง 50 ทวิ
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            ออกหนังสือรับรอง 50 ทวิ (ภ.ง.ด. ทุกแบบ) ประทับลายเซ็นอิเล็กทรอนิกส์ และส่งออกไฟล์ยื่นแบบภาษีออนไลน์
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <PageHeader
+        icon={Percent}
+        title="หัก ณ ที่จ่าย (WT)"
+        subtitle="ออกหนังสือรับรอง 50 ทวิ พิมพ์ใบแนบ และส่งออกไฟล์ยื่นแบบ ภ.ง.ด."
+        actions={<>
           {/* ภ.ง.ด.1 / 1ก have their own buttons on the payroll panel */}
           {!PAYROLL_FORMS[formFilter] && (<>
-          <button
-            type="button"
-            onClick={handlePrintSheet}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-3.5 py-2 text-sm font-semibold shadow-2xs transition cursor-pointer"
-          >
-            <FileText className="h-4 w-4 text-[#1E88E5]" />
-            <span>พิมพ์ใบแนบ</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleOnlineFilingExport}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-3.5 py-2 text-sm font-semibold shadow-2xs transition cursor-pointer"
-          >
-            <Send className="h-4 w-4 text-[#1E88E5]" />
-            <span>ยื่นแบบภาษีออนไลน์</span>
-          </button>
+            <Button size="sm" variant="secondary" icon={<FileText className="h-4 w-4" />} onClick={handlePrintSheet}>พิมพ์ใบแนบ</Button>
+            <Button size="sm" variant="secondary" icon={<Send className="h-4 w-4" />} onClick={handleOnlineFilingExport}>ยื่นแบบภาษีออนไลน์</Button>
           </>)}
-          <button
-            type="button"
-            onClick={() => requireWrite(profile?.role, 'accounting') && setShowCreateModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-4 py-2 text-sm font-semibold text-white shadow-2xs transition cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            <span>สร้างใหม่</span>
-          </button>
-        </div>
-      </div>
+          <Button size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => requireWrite(profile?.role, 'accounting') && setShowCreateModal(true)}>สร้างใหม่</Button>
+        </>}
+      />
+
+      <LoadError error={loadError} onRetry={loadData} loading={loading} />
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 shadow-sm">
           <div className="text-sm font-semibold text-slate-500 dark:text-slate-400">ฐานภาษีที่จ่ายรวม (ก่อน VAT)</div>
-          <div className="mt-1 text-xl font-bold tabular-nums text-slate-900 dark:text-white">{baht(summary.totalBase)} บาท</div>
+          <div className="mt-0.5 text-lg font-bold tabular-nums text-slate-900 dark:text-white">{baht(summary.totalBase)} บาท</div>
         </div>
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 shadow-sm">
           <div className="text-sm font-semibold text-slate-500 dark:text-slate-400">ภาษีหัก ณ ที่จ่ายรวม</div>
-          <div className="mt-1 text-xl font-bold tabular-nums text-[#1E88E5] dark:text-sky-400">{baht(summary.totalWht)} บาท</div>
+          <div className="mt-0.5 text-lg font-bold tabular-nums text-[#1E88E5] dark:text-sky-400">{baht(summary.totalWht)} บาท</div>
         </div>
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 shadow-sm">
           <div className="text-sm font-semibold text-slate-500 dark:text-slate-400">แยกตามแบบฟอร์ม</div>
-          <div className="mt-1.5 text-sm font-bold text-slate-800 dark:text-slate-200">
+          <div className="mt-0.5 text-sm font-bold text-slate-800 dark:text-slate-200">
             {summary.formCounts.length === 0 ? '-' : summary.formCounts.map((f, i) => (
               <span key={f.id}>{i > 0 && ' · '}{f.label}: <span className="text-[#1E88E5] tabular-nums">{f.count}</span></span>
             ))}
           </div>
         </div>
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 shadow-sm">
           <div className="text-sm font-semibold text-slate-500 dark:text-slate-400">สถานะรอยื่นกรมสรรพากร</div>
-          <div className="mt-1 text-xl font-bold tabular-nums text-amber-600 dark:text-amber-400">{summary.pendingCount} รายการ</div>
+          <div className="mt-0.5 text-lg font-bold tabular-nums text-amber-600 dark:text-amber-400">{summary.pendingCount} รายการ</div>
         </div>
       </div>
 
       {/* Filters */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2 space-y-2">
+        <StatusTabs
+          ariaLabel="กรองสถานะการยื่น"
+          value={filingFilter}
+          onChange={(v) => { setFilingFilter(v); setCurrentPage(1) }}
+          items={[
+            { key: 'ALL', label: 'ทั้งหมด', count: filingCounts.ALL },
+            { key: 'PENDING', label: 'ยังไม่ยื่น', count: filingCounts.PENDING, tone: 'warning' },
+            { key: 'FILED', label: 'ยื่นแล้ว', count: filingCounts.FILED, tone: 'success' },
+          ]}
+        />
+        <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2 dark:border-slate-800">
           <select
+            aria-label="เดือนภาษี"
             value={selectedMonth}
             onChange={(e) => { setSelectedMonth(Number(e.target.value)); setCurrentPage(1) }}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold"
+            className="erp-field !h-9 !w-auto"
           >
             {THAI_MONTHS.map((m, idx) => (
               <option key={m} value={idx + 1}>{m}</option>
             ))}
           </select>
           <select
+            aria-label="ปีภาษี"
             value={selectedYear}
             onChange={(e) => { setSelectedYear(Number(e.target.value)); setCurrentPage(1) }}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold"
+            className="erp-field !h-9 !w-auto"
           >
             {[now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].map((y) => (
               <option key={y} value={y}>พ.ศ. {y + 543}</option>
@@ -382,15 +385,16 @@ export default function WithholdingTaxPage() {
           </select>
 
           <div className="flex flex-wrap items-center gap-1 ml-1">
-            {[{ id: 'ALL', label: 'แสดงทั้งหมด' }, ...WHT_FORMS].map((f) => (
+            {[{ id: 'ALL', label: 'ทุกแบบ' }, ...WHT_FORMS].map((f) => (
               <button
                 key={f.id}
                 type="button"
                 onClick={() => { setFormFilter(f.id); setCurrentPage(1) }}
-                className={`rounded-lg px-3 py-1.5 text-sm font-semibold border transition cursor-pointer ${
+                aria-pressed={formFilter === f.id}
+                className={`h-8 rounded-lg px-2.5 text-sm font-semibold border transition cursor-pointer ${
                   formFilter === f.id
                     ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
-                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 dark:hover:bg-slate-700'
                 }`}
               >
                 {f.label}
@@ -398,33 +402,23 @@ export default function WithholdingTaxPage() {
             ))}
           </div>
 
-          <select
-            value={filingFilter}
-            onChange={(e) => { setFilingFilter(e.target.value); setCurrentPage(1) }}
-            aria-label="กรองสถานะการยื่น"
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold"
-          >
-            <option value="ALL">ทุกสถานะการยื่น</option>
-            <option value="PENDING">ยังไม่ยื่น</option>
-            <option value="FILED">ยื่นแล้ว</option>
-          </select>
-          <label className="flex items-center gap-1 text-sm text-slate-500">
+          <label className="flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400">
             ยื่นวันที่
-            <input type="date" value={filedFrom} onChange={(e) => { setFiledFrom(e.target.value); setCurrentPage(1) }} aria-label="ยื่นตั้งแต่วันที่" className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm" />
+            <input type="date" value={filedFrom} onChange={(e) => { setFiledFrom(e.target.value); setCurrentPage(1) }} aria-label="ยื่นตั้งแต่วันที่" className="erp-field !h-9 !w-auto" />
             ถึง
-            <input type="date" value={filedTo} onChange={(e) => { setFiledTo(e.target.value); setCurrentPage(1) }} aria-label="ยื่นถึงวันที่" className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm" />
+            <input type="date" value={filedTo} onChange={(e) => { setFiledTo(e.target.value); setCurrentPage(1) }} aria-label="ยื่นถึงวันที่" className="erp-field !h-9 !w-auto" />
           </label>
-        </div>
 
-        <div className="relative w-full sm:w-72">
-          <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
-          <input
-            type="text"
-            placeholder="ค้นหาเลข WT, ชื่อผู้ถูกหัก, เลขผู้เสียภาษี..."
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setCurrentPage(1) }}
-            className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-slate-300 text-sm"
-          />
+          <div className="relative w-full sm:ml-auto sm:w-72">
+            <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              placeholder="ค้นหาเลข WT, ชื่อผู้ถูกหัก, เลขผู้เสียภาษี..."
+              value={search}
+              onChange={(e) => { setSearch(e.target.value); setCurrentPage(1) }}
+              className="erp-field !h-9 !pl-9"
+            />
+          </div>
         </div>
       </div>
 
@@ -459,11 +453,12 @@ export default function WithholdingTaxPage() {
       )}
 
       {/* Table */}
-      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+        <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="erp-thead">
             <tr>
-              <th className="py-3 px-3 w-9 text-center">
+              <th className="py-2 px-3 w-9 text-center">
                 <input
                   type="checkbox"
                   checked={paginatedRecords.length > 0 && paginatedRecords.every((r) => selectedIds.includes(r.id))}
@@ -475,26 +470,22 @@ export default function WithholdingTaxPage() {
                   className="h-3.5 w-3.5 rounded cursor-pointer"
                 />
               </th>
-              <th className="py-3 px-3 whitespace-nowrap">วันที่</th>
-              <th className="py-3 px-3 whitespace-nowrap">เลขที่เอกสาร</th>
-              <th className="py-3 px-3 min-w-[200px]">ชื่อผู้ถูกหัก ณ ที่จ่าย</th>
-              <th className="py-3 px-3 text-center whitespace-nowrap">แบบฟอร์ม / ภาษี</th>
-              <th className="py-3 px-3 text-right whitespace-nowrap">ภาษีหัก</th>
-              <th className="py-3 px-3 text-center whitespace-nowrap">สถานะ</th>
-              <th className="py-3 px-4 text-right whitespace-nowrap">จัดการ</th>
+              <th className="py-2 px-3 whitespace-nowrap">วันที่</th>
+              <th className="py-2 px-3 whitespace-nowrap">เลขที่เอกสาร</th>
+              <th className="py-2 px-3 min-w-[200px]">ชื่อผู้ถูกหัก ณ ที่จ่าย</th>
+              <th className="py-2 px-3 text-center whitespace-nowrap">แบบฟอร์ม / ภาษี</th>
+              <th className="py-2 px-3 text-right whitespace-nowrap">ภาษีหัก</th>
+              <th className="py-2 px-3 text-center whitespace-nowrap">สถานะ</th>
+              <th className="py-2 px-3 text-right whitespace-nowrap">จัดการ</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-            {loading ? (
-              <tr><td colSpan={8} className="erp-empty">กำลังโหลดข้อมูล...</td></tr>
-            ) : paginatedRecords.length === 0 ? (
-              <tr><td colSpan={8} className="erp-empty">ไม่พบรายการหัก ณ ที่จ่ายในรอบเดือนที่เลือก</td></tr>
-            ) : (
-              paginatedRecords.map((row) => {
+            <TableState cols={8} loading={loading} isEmpty={paginatedRecords.length === 0} emptyText={loadError ? 'โหลดรายการไม่สำเร็จ' : 'ไม่พบรายการหัก ณ ที่จ่ายในรอบเดือนที่เลือก'}>
+              {paginatedRecords.map((row) => {
                 const formShort = WHT_FORMS.find((f) => f.id === row.tax_type)?.label || row.tax_type
                 return (
-                  <tr key={row.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
-                    <td className="py-3 px-3 text-center">
+                  <tr key={row.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60" {...rowClick(() => setViewingRow(row))}>
+                    <td className="py-2 px-3 text-center">
                       <input
                         type="checkbox"
                         checked={selectedIds.includes(row.id)}
@@ -504,16 +495,16 @@ export default function WithholdingTaxPage() {
                         className="h-3.5 w-3.5 rounded cursor-pointer"
                       />
                     </td>
-                    <td className="py-3 px-3 whitespace-nowrap">
-                      <div className="flex items-center gap-1.5 font-mono text-slate-600 dark:text-slate-300">
+                    <td className="py-2 px-3 whitespace-nowrap">
+                      <div className="flex items-center gap-1.5 tabular-nums text-slate-600 dark:text-slate-300">
                         <span className={`h-2 w-2 rounded-full ${row.status === 'ยกเลิก' ? 'bg-slate-400' : 'bg-[#1E88E5]'}`} />
-                        <span>{row.document_date}</span>
+                        <span>{formatThaiDate(row.document_date)}</span>
                       </div>
                     </td>
-                    <td className="py-3 px-3 whitespace-nowrap font-mono font-bold text-[#1E88E5]">
+                    <td className="py-2 px-3 whitespace-nowrap font-mono font-bold text-[#1E88E5]">
                       {row.document_no}
                     </td>
-                    <td className="py-3 px-3">
+                    <td className="py-2 px-3">
                       <div className="font-semibold text-slate-800 dark:text-slate-100">{row.resolved_name}</div>
                       <div className="text-xs text-slate-400 font-mono">
                         Tax ID: {row.resolved_tax_id} · {row.income_type || 'ค่าบริการ'}
@@ -537,15 +528,15 @@ export default function WithholdingTaxPage() {
                         </div>
                       )}
                     </td>
-                    <td className="py-3 px-3 text-center whitespace-nowrap">
+                    <td className="py-2 px-3 text-center whitespace-nowrap">
                       <div className="font-bold text-slate-800 dark:text-slate-200">{formShort}</div>
                       <div className="text-xs font-semibold text-amber-700 dark:text-amber-400">{row.wht_rate || 3}%</div>
                     </td>
-                    <td className="py-3 px-3 text-right tabular-nums whitespace-nowrap">
+                    <td className="py-2 px-3 text-right tabular-nums whitespace-nowrap">
                       <div className="text-slate-500 dark:text-slate-400">{baht(row.base_amount)}</div>
                       <div className="font-bold text-purple-800 dark:text-purple-400">{baht(row.wht_amount)}</div>
                     </td>
-                    <td className="py-3 px-3 text-center whitespace-nowrap">
+                    <td className="py-2 px-3 text-center whitespace-nowrap">
                       {(() => {
                         const curStatus = WHT_STATUS_META[row.status] ? row.status : 'รอยื่นภาษี'
                         return (
@@ -574,7 +565,7 @@ export default function WithholdingTaxPage() {
                         </div>
                       )}
                     </td>
-                    <td className="py-3 px-4 text-right whitespace-nowrap">
+                    <td className="py-2 px-3 text-right whitespace-nowrap">
                       <RowActionMenu
                         actions={[
                           {
@@ -620,13 +611,14 @@ export default function WithholdingTaxPage() {
                     </td>
                   </tr>
                 )
-              })
-            )}
+              })}
+            </TableState>
           </tbody>
         </table>
+        </div>
 
-        {!loading && filteredRecords.length > 0 && (
-          <div className="border-t border-slate-200 bg-white px-4 py-2.5 space-y-2">
+        {filteredRecords.length > 0 && (
+          <div className="px-3 border-t border-slate-200 dark:border-slate-800 py-1 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex-1 min-w-[260px]">
                 <Pagination
@@ -640,14 +632,15 @@ export default function WithholdingTaxPage() {
               </div>
               <button
                 type="button"
+                aria-expanded={showAllTotals}
                 onClick={() => setShowAllTotals((v) => !v)}
-                className="rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-sm font-semibold text-slate-700 cursor-pointer shrink-0"
+                className="h-8 shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
               >
                 {showAllTotals ? 'ซ่อนยอดรวมทั้งหมด' : 'แสดงยอดรวมทั้งหมด'}
               </button>
             </div>
             {showAllTotals && (
-              <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-2 flex flex-wrap justify-end gap-6 text-sm">
+              <div className="rounded-xl bg-slate-50 border border-slate-200 dark:bg-slate-800 dark:border-slate-700 px-4 py-2 flex flex-wrap justify-end gap-6 text-sm">
                 <div>ฐานภาษีรวม: <strong className="tabular-nums">{baht(summary.totalBase)} บาท</strong></div>
                 <div className="text-purple-800">ภาษีหัก ณ ที่จ่ายรวม: <strong className="tabular-nums">{baht(summary.totalWht)} บาท</strong></div>
               </div>
@@ -665,6 +658,14 @@ export default function WithholdingTaxPage() {
           month={selectedMonth}
           onClose={() => setRdRows(null)}
           onDownloaded={() => markFiled(rdRows)}
+        />
+      )}
+
+      {viewingRow && (
+        <WhtDetailModal
+          row={viewingRow}
+          onClose={() => setViewingRow(null)}
+          actions={<Button variant="secondary" icon={<Printer className="h-4 w-4" />} onClick={() => handlePrint50Tawi(certificateLines([viewingRow]), true)}>พิมพ์ 50 ทวิ</Button>}
         />
       )}
 

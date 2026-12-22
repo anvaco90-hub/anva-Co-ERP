@@ -1,4 +1,5 @@
 import { confirmDanger } from '../../lib/confirmDialog'
+import { rowClick } from "../../lib/rowClick";
 import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { deleteProject, projectActionErrorText } from "../../lib/projectDelete";
@@ -22,6 +23,7 @@ import {
 } from "../../lib/dashboardSimulationData";
 import { buildProjectDocs } from "../../lib/projectDocs";
 import { toast } from "../../lib/toast";
+import { formatThaiDate } from "../../lib/accounting";
 import Button from "../../components/common/Button";
 import StatusBadge from "../../components/common/StatusBadge";
 import StatusTabs from "../../components/common/StatusTabs";
@@ -31,7 +33,6 @@ import { AlertCircle, ArrowLeft, Calendar, Check, Download, Edit2, FileText, Lay
 const FORM_LABEL = "mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300";
 const FORM_FIELD = "h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100";
 
-const thaiDate = (ymd) => (ymd ? new Date(`${ymd.slice(0, 10)}T00:00:00`).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" }) : "-");
 
 function UsageBar({ pct }) {
   return (
@@ -53,16 +54,18 @@ function Figure({ label, value, note, tone = "", bar = null }) {
   );
 }
 
-async function safeListQuery(promise, label) {
+async function safeListQuery(promise, label, warn) {
   try {
     const res = await promise;
     if (res?.error) {
       console.warn(`ProjectDetail [${label}] warning:`, res.error.message || res.error);
+      warn.push(`${label}: ${res.error.message}`);
       return [];
     }
     return res?.data || [];
   } catch (err) {
     console.warn(`ProjectDetail [${label}] query failed:`, err);
+    warn.push(`${label}: ${err.message}`);
     return [];
   }
 }
@@ -124,6 +127,7 @@ export default function ProjectDetail() {
         setProject(pRes.data);
         setIsSimulation(false);
 
+        const listWarnings = [];
         const [
           dbItems,
           dbPRs,
@@ -138,27 +142,33 @@ export default function ProjectDetail() {
         ] = await Promise.all([
           safeListQuery(
             supabase.from("project_budget_items").select("*").eq("project_id", id).order("category"),
-            "project_budget_items"
+            "งบประมาณ",
+            listWarnings
           ),
           safeListQuery(
             supabase.from("purchase_requisitions").select("*").eq("project_id", id).order("request_date", { ascending: false }),
-            "purchase_requisitions"
+            "ใบขอซื้อ",
+            listWarnings
           ),
           safeListQuery(
             supabase.from("purchase_orders").select("*, purchase_order_items(po_id, item_id)").eq("project_id", id).order("order_date", { ascending: false }),
-            "purchase_orders"
+            "ใบ PO",
+            listWarnings
           ),
           safeListQuery(
             supabase.from("expenses").select("*").eq("project_id", id).order("expense_date", { ascending: false }),
-            "expenses"
+            "ค่าใช้จ่าย",
+            listWarnings
           ),
           safeListQuery(
             supabase.from("quotations").select("*").eq("project_id", id).order("issue_date", { ascending: false }),
-            "quotations"
+            "ใบเสนอราคา",
+            listWarnings
           ),
           safeListQuery(
             supabase.from("boqs").select("*").eq("project_id", id).order("created_at", { ascending: false }),
-            "boqs"
+            "BOQ",
+            listWarnings
           ),
           safeListQuery(
             supabase
@@ -172,7 +182,8 @@ export default function ProjectDetail() {
                 }
                 return res;
               }),
-            "stock_issues"
+            "ใบเบิกพัสดุ",
+            listWarnings
           ),
           safeListQuery(
             supabase
@@ -186,7 +197,8 @@ export default function ProjectDetail() {
                 }
                 return res;
               }),
-            "stock_adjustments"
+            "คืนคลัง",
+            listWarnings
           ),
           safeListQuery(
             supabase
@@ -194,12 +206,13 @@ export default function ProjectDetail() {
               .select("id, invoice_no, issue_date, due_date, total_amount, paid_amount, remaining_amount, status, is_opening_balance")
               .eq("project_id", id)
               .order("issue_date", { ascending: false }),
-            "sales_invoices"
+            "ใบวางบิล",
+            listWarnings
           ),
           loadProjectCost(id),
         ]);
         setCostInput(cost.input);
-        setCostWarnings(cost.warnings);
+        setCostWarnings([...new Set([...listWarnings, ...cost.warnings])]);
 
         setItems(dbItems);
         setPurchaseRequisitions(dbPRs);
@@ -212,6 +225,9 @@ export default function ProjectDetail() {
         setSalesInvoices(dbInvoices);
         return;
       }
+
+      // 22P02 = the id is not a uuid (demo ids); any other error is a failed load, not a missing project
+      if (pRes.error && pRes.error.code !== "22P02") throw pRes.error;
 
       // Only allow simulation mode if explicitly navigating to a demo ID (prj-...)
       const simMatch = SIMULATED_PROJECTS.find((p) => p.id === id);
@@ -553,10 +569,13 @@ export default function ProjectDetail() {
     return (
       <div className="mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xs space-y-4 dark:bg-slate-900 dark:border-slate-700">
         <AlertCircle className="h-10 w-10 text-amber-600 mx-auto" />
-        <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">ไม่พบข้อมูลโครงการนี้ในระบบ</h2>
+        <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">{actionError ? "โหลดข้อมูลไม่สำเร็จ" : "ไม่พบข้อมูลโครงการนี้ในระบบ"}</h2>
         <p className="text-sm text-slate-500 dark:text-slate-400">
           {actionError || "โครงการอาจถูกลบไปแล้ว หรือรหัสโครงการในลิงก์ไม่ถูกต้อง"}
         </p>
+        {actionError && (
+          <button type="button" onClick={load} className="mx-auto block cursor-pointer text-sm font-semibold text-sky-700 hover:underline dark:text-sky-400">ลองใหม่</button>
+        )}
         <Link
           to="/projects"
           className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--primary-hover)]"
@@ -604,7 +623,7 @@ export default function ProjectDetail() {
               <span>ลูกค้า: <strong className="text-slate-800 dark:text-slate-200">{project.client_name || project.customer_name || "-"}</strong></span>
               <span className="flex items-center gap-1">
                 <Calendar className="h-3.5 w-3.5 shrink-0" />
-                {project.start_date || project.end_date ? `${thaiDate(project.start_date)} – ${thaiDate(project.end_date)}` : "ยังไม่กำหนดวัน"}
+                {project.start_date || project.end_date ? `${formatThaiDate(project.start_date)} – ${formatThaiDate(project.end_date)}` : "ยังไม่กำหนดวัน"}
                 {durationDays ? ` (${durationDays} วัน)` : ""}
               </span>
               <span className="flex min-w-0 items-center gap-1">
@@ -792,7 +811,7 @@ export default function ProjectDetail() {
                   const remain = cat.budgeted - cat.actualSpent;
                   const empty = !cat.budgeted && !cat.actualSpent;
                   return (
-                    <tr key={cat.name} className={`transition hover:bg-slate-50 dark:hover:bg-slate-800/60 ${empty ? "text-slate-400 dark:text-slate-500" : ""}`}>
+                    <tr key={cat.name} className={`transition hover:bg-slate-50 dark:hover:bg-slate-800/60 ${empty ? "text-slate-400 dark:text-slate-500" : ""}`} {...rowClick(() => { setItemFilter(cat.name); setViewMode("itemized"); })}>
                       <td className="whitespace-nowrap px-3 py-1.5 font-semibold">
                         <button type="button" title="ดูรายการย่อยของหมวดนี้" onClick={() => { setItemFilter(cat.name); setViewMode("itemized"); }} className="cursor-pointer text-left hover:text-sky-700 hover:underline dark:hover:text-sky-400">
                           {idx + 1}. {cat.name}

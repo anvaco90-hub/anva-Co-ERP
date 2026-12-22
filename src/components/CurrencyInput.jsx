@@ -12,6 +12,7 @@ import { getThaiDigitScale, formatWithCommas, parseNumberFromCommas } from '../l
  * @param {boolean} showScaleHelper - แสดงป้ายบอกหลักด้านล่างหรือไม่ (ค่าเริ่มต้น true)
  * @param {boolean} allowNegative - อนุญาตให้ใส่ค่าติดลบหรือไม่
  * @param {string} className - คลาสตกแต่งเพิ่มเติม
+ * @param {number} maxDecimals - ทศนิยมสูงสุดที่กรอกและแสดง (ค่าเริ่มต้น 2, ราคาต่อหน่วยใช้ 4)
  */
 export default function CurrencyInput({
   value = '',
@@ -27,6 +28,8 @@ export default function CurrencyInput({
   id,
   min,
   max,
+  maxDecimals = 2,
+  ariaLabel,
 }) {
   const [isFocused, setIsFocused] = useState(false)
   const [displayVal, setDisplayVal] = useState('')
@@ -48,14 +51,14 @@ export default function CurrencyInput({
         setDisplayVal(
           num.toLocaleString('th-TH', {
             minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
+            maximumFractionDigits: maxDecimals,
           })
         )
       } else {
         setDisplayVal(clean)
       }
     }
-  }, [value, isFocused])
+  }, [value, isFocused, maxDecimals])
 
   const handleInputChange = (e) => {
     let inputVal = e.target.value
@@ -72,9 +75,9 @@ export default function CurrencyInput({
       sanitized = `${parts[0]}.${parts.slice(1).join('')}`
     }
 
-    // จำกัดทศนิยมไม่เกิน 2 ตำแหน่ง
-    if (parts.length === 2 && parts[1].length > 2) {
-      sanitized = `${parts[0]}.${parts[1].slice(0, 2)}`
+    // จำกัดทศนิยมไม่เกิน maxDecimals ตำแหน่ง
+    if (parts.length === 2 && parts[1].length > maxDecimals) {
+      sanitized = `${parts[0]}.${parts[1].slice(0, maxDecimals)}`
     }
 
     // จัดรูปแบบแสดงผลพร้อมจุลภาค
@@ -95,10 +98,10 @@ export default function CurrencyInput({
       const num = Number(rawVal)
       const formatted = num.toLocaleString('th-TH', {
         minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
+        maximumFractionDigits: maxDecimals,
       })
       setDisplayVal(formatted)
-      if (onChange) {
+      if (onChange && Number(value) !== num) {
         onChange(String(num))
       }
     }
@@ -149,6 +152,7 @@ export default function CurrencyInput({
         inputMode="decimal"
         name={name}
         id={id}
+        aria-label={ariaLabel}
         required={required}
         disabled={disabled}
         min={min}
