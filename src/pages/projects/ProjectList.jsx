@@ -7,7 +7,9 @@ import { localToday } from "../../lib/dates";
 import { can } from "../../lib/permissions";
 import ProjectStatusControl from "./ProjectStatusControl";
 import { contractOf } from "../../lib/jobCostSheet";
-import { Briefcase, Edit2, FileText, Plus } from "lucide-react";
+import { Briefcase, Edit2, FileText, Plus, Trash2 } from "lucide-react";
+import { deleteProject, projectActionErrorText } from "../../lib/projectDelete";
+import { toast } from "../../lib/toast";
 import Button from "../../components/common/Button";
 import ListToolbar from "../../components/common/ListToolbar";
 import PageHeader from "../../components/common/PageHeader";
@@ -38,7 +40,7 @@ const PROJECT_SORT_OPTIONS = [
   { value: "date_desc", label: "สร้างล่าสุดก่อน" },
   { value: "date_asc", label: "สร้างเก่าสุดก่อน" },
 ];
-const STATUS_TONE = { in_progress: "info", on_hold: "danger", completed: "success" };
+const STATUS_TONE = { in_progress: "info", on_hold: "danger", completed: "success", cancelled: "neutral" };
 
 export default function ProjectList() {
   const navigate = useNavigate();
@@ -107,6 +109,16 @@ export default function ProjectList() {
         setLoading(false);
       });
   }, []);
+
+  const handleDelete = async (p) => {
+    try {
+      const { deleted, cancelledAt } = await deleteProject(p);
+      if (deleted) setProjects((prev) => prev.filter((x) => x.id !== p.id));
+      if (cancelledAt) setProjects((prev) => prev.map((x) => (x.id === p.id ? { ...x, status: "cancelled", updated_at: cancelledAt } : x)));
+    } catch (err) {
+      toast(projectActionErrorText(err), "error");
+    }
+  };
 
   const q = search.trim().toLowerCase();
   const shown = useMemo(() => {
@@ -191,7 +203,7 @@ export default function ProjectList() {
                     <th className="w-32 px-3 py-2 text-right">งบควบคุม</th>
                     <th className="w-36 px-3 py-2 text-right" title="มูลค่าสัญญาก่อน VAT ลบงบควบคุม">กำไรคาดการณ์</th>
                     <th className="w-44 px-3 py-2">สถานะ</th>
-                    <th className="w-20 px-3 py-2 text-center">จัดการ</th>
+                    <th className="w-28 px-3 py-2 text-center">จัดการ</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -200,7 +212,7 @@ export default function ProjectList() {
                     const budgetAmt = Number(p.budget_total || 0);
                     const preVat = Number(p.contract_pre_vat || 0);
                     const grossMargin = preVat > 0 ? preVat - budgetAmt : 0;
-                    const overdue = p.end_date && p.end_date < today && p.status !== "completed";
+                    const overdue = p.end_date && p.end_date < today && !["completed", "cancelled"].includes(p.status);
                     return (
                       <tr
                         key={p.id}
@@ -247,6 +259,11 @@ export default function ProjectList() {
                               <Link to={`/projects/${p.id}/edit`} title="แก้ไขโครงการ" aria-label={`แก้ไข ${p.project_name}`} className="rounded-lg border border-slate-300 p-1.5 text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
                                 <Edit2 className="h-4 w-4" />
                               </Link>
+                            )}
+                            {can(profile.role, "projects") && (
+                              <button type="button" onClick={() => handleDelete(p)} title="ลบโครงการ" aria-label={`ลบ ${p.project_name}`} className="rounded-lg border border-slate-300 p-1.5 text-rose-600 transition hover:bg-rose-50 dark:border-slate-700 dark:text-rose-400 dark:hover:bg-rose-950/40">
+                                <Trash2 className="h-4 w-4" />
+                              </button>
                             )}
                           </div>
                         </td>

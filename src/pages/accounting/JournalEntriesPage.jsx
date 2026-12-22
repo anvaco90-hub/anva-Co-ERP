@@ -11,10 +11,13 @@ import CurrencyInput from '../../components/CurrencyInput'
 import {
   BookOpen, Plus, CheckCircle2, Lock, AlertCircle, ChevronDown, ChevronRight,
   Search, Filter, RefreshCw, FileText, Check, Trash2, Calendar, Building2,
-  Eye, X, Printer, ExternalLink, Calculator, Tag, MessageSquare, Layers, Scale, Receipt
+  Eye, X, Printer, ExternalLink, Calculator, Tag, MessageSquare, Layers, Scale, Receipt, RotateCcw
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
+import { promptDialog } from '../../lib/confirmDialog'
+import { rpcErrorText } from '../../lib/rpcErrors'
+import { canReverseJournal, reversedJournalIds } from '../../lib/journalGuards'
 import Modal from '../../components/common/Modal'
 import PageHeader from '../../components/common/PageHeader'
 import Button from '../../components/common/Button'
@@ -119,6 +122,31 @@ export default function JournalEntriesPage() {
       setActionLoading(null)
     }
   }
+
+  // Action: Reverse an approved manual entry (migration 164 reverse_journal_entry: new approved mirrored JV dated today)
+  const handleReverseEntry = async (entry) => {
+    if (!requireWrite(profile?.role, 'accounting')) return
+    const reason = await promptDialog(
+      'กลับรายการ {subject}?\nระบบจะสร้างสมุดรายวันใหม่ที่สลับเดบิต/เครดิต ลงวันที่วันนี้ และอนุมัติทันที รายการเดิมไม่ถูกแก้ไข',
+      { title: 'กลับรายการสมุดรายวัน', confirmLabel: 'กลับรายการ', cancelLabel: 'ปิด', danger: true, placeholder: 'เหตุผลการกลับรายการ (บังคับ)', subject: entry.entry_no }
+    )
+    if (!reason?.trim()) return
+    setActionLoading(entry.id)
+    setToastMsg({ text: '', type: '' })
+    try {
+      const { error } = await supabase.rpc('reverse_journal_entry', { p_entry_id: entry.id, p_reason: reason.trim() })
+      if (error) throw error
+      setToastMsg({ text: `กลับรายการ ${entry.entry_no} เรียบร้อยแล้ว`, type: 'success' })
+      loadData()
+    } catch (err) {
+      console.error('Error reversing entry:', err)
+      setToastMsg({ text: `กลับรายการไม่สำเร็จ: ${rpcErrorText(err)}`, type: 'error' })
+    } finally {
+      setActionLoading(null)
+    }
+  }
+
+  const reversedIds = useMemo(() => reversedJournalIds(entries), [entries])
 
   // Filter entries
   const dateScopedEntries = useMemo(
@@ -468,6 +496,21 @@ export default function JournalEntriesPage() {
                               >
                                 <Check className="h-3 w-3" />
                                 {actionLoading === entry.id ? 'กำลังบันทึก...' : 'อนุมัติ'}
+                              </button>
+                            )}
+                            {canReverseJournal(entry, reversedIds) && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  handleReverseEntry(entry)
+                                }}
+                                disabled={actionLoading === entry.id}
+                                title="กลับรายการ: สร้าง JV ใหม่ที่สลับเดบิต/เครดิต (รายการเดิมไม่ถูกแก้ไข)"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-rose-200 text-rose-600 text-xs font-semibold hover:bg-rose-50 disabled:opacity-40 transition cursor-pointer"
+                              >
+                                <RotateCcw className="h-3 w-3" />
+                                {actionLoading === entry.id ? 'กำลังบันทึก...' : 'กลับรายการ'}
                               </button>
                             )}
                           </div>

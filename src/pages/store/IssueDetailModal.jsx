@@ -36,6 +36,7 @@ export default function IssueDetailModal({
   canApprove = false,
   onApprove = null,
   onReject = null,
+  onCancelIssue = null,
   approving = false,
 }) {
   const company = useCompanyProfile()
@@ -110,6 +111,10 @@ export default function IssueDetailModal({
                     <span className="inline-flex items-center gap-1 rounded-md bg-rose-500/20 px-2 py-0.5 text-xs font-semibold text-rose-300 border border-rose-400/40">
                       <XCircle className="h-3 w-3" /> ไม่อนุมัติ
                     </span>
+                  ) : record.approvalStatus === 'ยกเลิก' ? (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-slate-500/25 px-2 py-0.5 text-xs font-semibold text-slate-300 border border-slate-400/40" title={record.rejectReason ? `เหตุผล: ${record.rejectReason}` : undefined}>
+                      <XCircle className="h-3 w-3" /> ยกเลิก{record.rejectReason ? ` · ${record.rejectReason}` : ''}
+                    </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/20 px-2 py-0.5 text-xs font-semibold text-emerald-300 border border-emerald-400/40">
                       <CheckCircle2 className="h-3 w-3" /> อนุมัติแล้ว
@@ -176,6 +181,18 @@ export default function IssueDetailModal({
                   <span>ไม่อนุมัติ</span>
                 </button>
               </>
+            )}
+            {isIssue && record.approvalStatus === 'อนุมัติแล้ว' && canApprove && onCancelIssue && (
+              <button
+                type="button"
+                disabled={approving}
+                onClick={() => onCancelIssue(record)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-700 px-3 py-2 text-sm font-semibold text-white transition cursor-pointer shadow-xs disabled:opacity-50"
+                title="คืนสต็อกและกลับรายการบัญชีต้นทุน"
+              >
+                <XCircle className="h-3.5 w-3.5" />
+                <span>{approving ? 'กำลังดำเนินการ...' : 'ยกเลิกใบเบิก'}</span>
+              </button>
             )}
             <button
               type="button"

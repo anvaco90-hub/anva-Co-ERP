@@ -5,7 +5,7 @@ import { useOutletContext } from 'react-router-dom'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
 import { toast } from '../../lib/toast'
-import { confirmDialog } from '../../lib/confirmDialog'
+import { tryDeleteDocument, showBlockedByLinks } from '../../lib/deleteFlow'
 import { baht } from '../../lib/projects'
 import { localToday } from '../../lib/dates'
 import { requireWrite, errorMessage } from '../../lib/permissions'
@@ -104,10 +104,27 @@ export default function RetentionPage() {
     })
   const remove = async (r) => {
     if (!requireWrite(profile?.role, 'accounting')) return
-    if (!(await confirmDialog(`ลบค่าประกันงานของ ${r.contractor_name}?`, { danger: true, confirmLabel: 'ลบ' }))) return
-    const { error } = await supabase.from('retention_guarantees').delete().eq('id', r.id)
-    if (error) return toast(errorMessage(error), 'error')
-    load()
+    let unpostInstead = false
+    try {
+      const { deleted } = await tryDeleteDocument({
+        type: 'RET',
+        id: r.id,
+        docNo: r.retention_no || r.contractor_name,
+        remove: async () => {
+          const { error } = await supabase.from('retention_guarantees').delete().eq('id', r.id)
+          if (error) throw error
+        },
+        deps: {
+          showBlocked: async (a) => {
+            unpostInstead = await showBlockedByLinks(isPosted(r) ? { ...a, actionLabel: 'ยกเลิกลงบัญชี' } : a)
+          },
+        },
+      })
+      if (deleted) load()
+    } catch (err) {
+      toast(errorMessage(err), 'error')
+    }
+    if (unpostInstead) await unpost(r)
   }
 
   return (

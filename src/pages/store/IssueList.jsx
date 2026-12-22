@@ -11,6 +11,7 @@ import TableSortFilter from '../../components/TableSortFilter'
 import IssueDetailModal from './IssueDetailModal'
 import { confirmDialog, promptDialog } from '../../lib/confirmDialog'
 import { toast } from '../../lib/toast'
+import { rpcErrorText } from '../../lib/rpcErrors'
 import {
   History,
   ArrowUpFromLine,
@@ -211,6 +212,29 @@ export default function IssueList() {
       window.dispatchEvent(new Event('store-issues-updated'))
     } catch (err) {
       toast(err?.message || 'ปฏิเสธใบเบิกไม่สำเร็จ', 'error')
+    } finally {
+      setApprovingId(null)
+    }
+  }
+
+  // ยกเลิกใบเบิกที่อนุมัติแล้ว: คืนสต็อก + กลับรายการบัญชีใน cancel_stock_issue (migration 162)
+  const handleCancelIssue = async (rec) => {
+    if (!rec?.rawId || approvingId) return
+    const reason = await promptDialog(
+      'ยกเลิกใบเบิก {subject}?\nระบบจะคืนจำนวนเข้าสต็อกและกลับรายการบัญชีต้นทุน เอกสารยังอยู่ในสถานะยกเลิก',
+      { title: 'ยกเลิกใบเบิก', confirmLabel: 'ยกเลิกใบเบิก', cancelLabel: 'ปิด', danger: true, placeholder: 'เหตุผลการยกเลิก (บังคับ)', subject: rec.code }
+    )
+    if (!reason?.trim()) return
+    setApprovingId(rec.rawId)
+    try {
+      const { error: cErr } = await supabase.rpc('cancel_stock_issue', { p_issue_id: rec.rawId, p_reason: reason.trim() })
+      if (cErr) throw cErr
+      setSelectedRecord(null)
+      await loadData()
+      window.dispatchEvent(new Event('store-issues-updated'))
+      toast(`ยกเลิกใบเบิก ${rec.code} เรียบร้อยแล้ว`, 'success')
+    } catch (err) {
+      toast('ยกเลิกใบเบิกไม่สำเร็จ: ' + rpcErrorText(err), 'error')
     } finally {
       setApprovingId(null)
     }
@@ -422,7 +446,8 @@ export default function IssueList() {
     for (const r of filteredRecords) {
       if (r.kind === 'issue') {
         // ใบที่ไม่อนุมัติไม่ได้ตัดสต็อกจริง จึงไม่นับในมูลค่าเบิกรวม
-        if (r.approvalStatus === 'ไม่อนุมัติ') continue
+        // ใบที่ยกเลิก (162) คืนสต็อกและกลับรายการแล้ว ก็ไม่นับเช่นกัน
+        if (r.approvalStatus === 'ไม่อนุมัติ' || r.approvalStatus === 'ยกเลิก') continue
         issueTotal += r.totalAmount
         issueCount++
       } else if (r.kind === 'return') {
@@ -882,6 +907,10 @@ export default function IssueList() {
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
                                 <XCircle className="h-2.5 w-2.5" /> ไม่อนุมัติ
                               </span>
+                            ) : r.approvalStatus === 'ยกเลิก' ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-slate-100 text-slate-600 border border-slate-300 line-through decoration-slate-400" title={r.rejectReason ? `เหตุผล: ${r.rejectReason}` : undefined}>
+                                <XCircle className="h-2.5 w-2.5" /> ยกเลิก
+                              </span>
                             ) : (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                 <CheckCircle2 className="h-2.5 w-2.5" /> อนุมัติแล้ว
@@ -1031,6 +1060,18 @@ export default function IssueList() {
                                 <X className="h-3.5 w-3.5" />
                               </button>
                             </>
+                          )}
+                          {isIssue && r.approvalStatus === 'อนุมัติแล้ว' && canApprove && (
+                            <button
+                              type="button"
+                              disabled={approvingId === r.rawId}
+                              onClick={() => handleCancelIssue(r)}
+                              className="inline-flex items-center justify-center h-7 w-7 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 transition cursor-pointer shadow-2xs disabled:opacity-50"
+                              title="ยกเลิกใบเบิก (คืนสต็อกและกลับรายการบัญชี)"
+                              aria-label="ยกเลิกใบเบิก"
+                            >
+                              <XCircle className="h-3.5 w-3.5" />
+                            </button>
                           )}
                           <button
                             type="button"
@@ -1375,6 +1416,7 @@ export default function IssueList() {
           canApprove={canApprove}
           onApprove={handleApproveIssue}
           onReject={handleRejectIssue}
+          onCancelIssue={handleCancelIssue}
           approving={approvingId === selectedRecord.rawId}
         />
       )}

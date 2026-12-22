@@ -24,7 +24,8 @@ export default function SearchableItemSelect({
   const selectedItem = items.find((i) => i.id === value)
   const customName = !selectedItem && allowCustom ? String(customValue || '').trim() : ''
   const trimmedQuery = query.trim()
-  const hasExactMatch = items.some((it) => (it.item_name || '').trim().toLowerCase() === trimmedQuery.toLowerCase())
+  // active only: an inactive item's exact name must not hide the "use as new" option
+  const hasExactMatch = items.some((it) => it.is_active !== false && (it.item_name || '').trim().toLowerCase() === trimmedQuery.toLowerCase())
   const showCustomOption = allowCustom && trimmedQuery && !hasExactMatch
   const useCustom = () => {
     onCustom?.(trimmedQuery)
@@ -37,7 +38,7 @@ export default function SearchableItemSelect({
   const availableItems = (filterAvailableOnly
     ? items.filter((it) => Number(it.qty_on_hand || 0) > 0)
     : items
-  ).filter((it) => !disabledItemIds.includes(it.id))
+  ).filter((it) => it.is_active !== false && !disabledItemIds.includes(it.id)) // inactive items: not offered, but `selectedItem` above still shows them
 
   const filtered = query.trim()
     ? availableItems.filter(

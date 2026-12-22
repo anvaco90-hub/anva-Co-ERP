@@ -1,4 +1,4 @@
-import { poBoughtItemIdsOf } from './projectFinancials.js'
+import { isStockIssuePosted, poBoughtItemIdsOf } from './projectFinancials.js'
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100
 
@@ -96,7 +96,7 @@ export function buildMonthlyJobCostRows({
 
   for (const iss of stockIssues || []) {
     if (!iss?.project_id || isCancelled(iss.status)) continue
-    if (iss.approval_status === 'รออนุมัติ' || iss.approval_status === 'ไม่อนุมัติ') continue
+    if (!isStockIssuePosted(iss)) continue
     if (!matchesYearMonth(iss.issue_date || iss.created_at, year, month)) continue
     const row = map.get(iss.project_id)
     if (row) row.storeIssued = round2(row.storeIssued + sumIssueItems(iss, poBought.get(iss.project_id)))

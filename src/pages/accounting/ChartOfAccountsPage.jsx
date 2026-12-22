@@ -12,6 +12,7 @@ import PageHeader from '../../components/common/PageHeader'
 import Button from '../../components/common/Button'
 import StatusBadge from '../../components/common/StatusBadge'
 import { localToday } from '../../lib/dates'
+import { isProtectedAccount } from '../../lib/journalGuards'
 
 export const ACCOUNT_CATEGORIES = [
   { id: 'Asset', name: '1. สินทรัพย์', codePrefix: '1', badgeCls: 'bg-sky-100 text-sky-800 border-sky-300' },
@@ -554,6 +555,15 @@ export function AccountFormModal({ account, onClose, onSuccess }) {
   const [isActive, setIsActive] = useState(account?.is_active ?? true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [roleAccountIds, setRoleAccountIds] = useState(() => new Set())
+
+  // codes used by DB functions / account roles cannot be renamed (migration 164 trg_coa_protect_code)
+  useEffect(() => {
+    if (!isEdit) return
+    supabase.from('accounting_account_roles').select('account_id').eq('account_id', account.id)
+      .then(({ data }) => setRoleAccountIds(new Set((data || []).map((r) => r.account_id))))
+  }, [isEdit, account?.id])
+  const codeLocked = isEdit && isProtectedAccount(account, roleAccountIds)
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -643,7 +653,9 @@ export function AccountFormModal({ account, onClose, onSuccess }) {
               placeholder="เช่น 5140-02"
               value={accountCode}
               onChange={(e) => setAccountCode(e.target.value)}
-              className="erp-field"
+              disabled={codeLocked}
+              title={codeLocked ? 'รหัสบัญชีนี้ระบบใช้ลงบัญชีอัตโนมัติ (บทบาทบัญชี/ฟังก์ชันระบบ) จึงเปลี่ยนรหัสไม่ได้' : undefined}
+              className="erp-field disabled:cursor-not-allowed disabled:opacity-60"
             />
           </div>
 

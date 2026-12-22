@@ -44,6 +44,7 @@ begin
   end loop;
   select id into v_ap from public.chart_of_accounts where account_code = '2110-01';
 
+  perform set_config('app.void_journal', 'on', true);  -- allow test cleanup past 164 guard
   update public.journal_entries set accounting_status = 'ยกเลิก'
   where (reference_type = 'PAY' and reference_id = v_po)
      or (reference_type = 'RI' and reference_id in (select id from public.goods_receipts where po_id = v_po));

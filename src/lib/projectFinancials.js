@@ -15,6 +15,15 @@ export function isCancelledStatus(status) {
   )
 }
 
+// stock_issues has no `status` column: approval_status is the only state. Pending never moved stock;
+// rejected never did; cancelled (cancel_stock_issue, migration 162) put the stock and the cost back.
+const STOCK_ISSUE_NOT_POSTED = new Set(['รออนุมัติ', 'ไม่อนุมัติ', 'ยกเลิก'])
+
+/** True when the issue's stock and cost count (approved, or a legacy row without approval_status). */
+export function isStockIssuePosted(issue) {
+  return !STOCK_ISSUE_NOT_POSTED.has(issue?.approval_status)
+}
+
 /**
  * Check whether a quotation status indicates customer approval or conversion.
  */
@@ -86,7 +95,7 @@ export function calculateStoreMaterialNetCost(stockIssues = [], stockAdjustments
   let issuedTotal = 0
   for (const iss of stockIssues || []) {
     if (!iss || isCancelledStatus(iss.status)) continue
-    if (iss.approval_status === 'รออนุมัติ' || iss.approval_status === 'ไม่อนุมัติ') continue
+    if (!isStockIssuePosted(iss)) continue
     for (const line of iss.stock_issue_items || []) {
       if (isPoBought(line?.item_id ?? line?.inventory_items?.id)) continue
       const unitCost =

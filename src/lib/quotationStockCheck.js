@@ -72,7 +72,8 @@ export function isServiceOrLaborItem(item) {
 export function buildIssuedQtyByItemId(issues = []) {
   const map = new Map()
   for (const iss of issues || []) {
-    if (iss?.approval_status === 'ไม่อนุมัติ') continue
+    // ไม่อนุมัติ / ยกเลิก (162 คืนสต็อกแล้ว) = ไม่ได้เบิกออกไป
+    if (isCancelledStatus(iss?.approval_status)) continue
     for (const it of iss?.stock_issue_items || []) {
       if (!it?.item_id) continue
       const cur = map.get(it.item_id) || 0
@@ -83,9 +84,8 @@ export function buildIssuedQtyByItemId(issues = []) {
 }
 
 /** ตัดสต็อกแล้วจริงเฉพาะใบที่อนุมัติ (079: ค่าเริ่มต้น 'อนุมัติแล้ว') ใช้กับต้นทุนและรายงาน */
-export function isStockIssuePosted(issue) {
-  return issue?.approval_status !== 'รออนุมัติ' && issue?.approval_status !== 'ไม่อนุมัติ'
-}
+// defined in projectFinancials.js (a leaf module) so cost helpers share it without an import cycle
+export { isStockIssuePosted } from './projectFinancials.js'
 
 /**
  * เทียบรายการใบเสนอราคากับยอดคงเหลือจริงใน `inventory_items.qty_on_hand` รายบรรทัด

@@ -3,6 +3,7 @@ export const STATUS_LABELS = {
   in_progress: 'กำลังก่อสร้าง',
   on_hold: 'หยุดชั่วคราว',
   completed: 'เสร็จสิ้น',
+  cancelled: 'ยกเลิก',
 }
 
 export const STATUS_STYLES = {
@@ -10,7 +11,11 @@ export const STATUS_STYLES = {
   in_progress: 'bg-hivis/30 text-ink',
   on_hold: 'bg-red-100 text-red-800',
   completed: 'bg-green-100 text-green-800',
+  cancelled: 'bg-slate-200 text-slate-600 line-through',
 }
+
+/** Choices of the status control (ProjectStatusControl adds icons). */
+export const STATUS_OPTIONS = Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }))
 
 export const BUDGET_CATEGORIES = [
   'หมวดค่าอุปกรณ์และวัสดุก่อสร้างหลัก',

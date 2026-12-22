@@ -1,5 +1,7 @@
 import { toast } from '../../lib/toast'
 import { confirmDanger } from '../../lib/confirmDialog'
+import { tryDeleteDocument, showBlockedByLinks } from '../../lib/deleteFlow'
+import { rpcErrorText } from '../../lib/rpcErrors'
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react'
 import FloatingMenu from '../../components/common/FloatingMenu'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -427,30 +429,58 @@ export default function ItemsMaster() {
   }
 
   // ลบวัสดุพร้อมเคลียร์ความสัมพันธ์ (Cascade Delete ปลอดภัย)
+  // วัสดุที่มีประวัติรับ/เบิก/ปรับปรุง ลบไม่ได้ (document_links('ITEM')) ให้ปิดใช้งานแทน
   async function handleDeleteItem(item) {
-    if (!await confirmDanger(`คุณต้องการลบวัสดุ "${item.item_name}" (รหัส: ${item.item_code}) ออกจากระบบหรือไม่?\n\nระบบจะปลดล็อกความสัมพันธ์ในเอกสารและลบออกจากระบบอย่างปลอดภัย`)) {
-      return
-    }
-
     setSaving(true)
     setError('')
 
     try {
-      const { error: rpcErr } = await supabase.rpc('delete_inventory_item_cascade', { p_item_id: item.id })
-      if (rpcErr) throw rpcErr
+      let deactivate = false
+      const { deleted } = await tryDeleteDocument({
+        type: 'ITEM',
+        id: item.id,
+        docNo: `${item.item_code} ${item.item_name}`,
+        remove: async () => {
+          const { error: rpcErr } = await supabase.rpc('delete_inventory_item_cascade', { p_item_id: item.id })
+          if (rpcErr) throw rpcErr
+        },
+        deps: {
+          showBlocked: async (a) => {
+            deactivate = await showBlockedByLinks(item.is_active === false ? a : { ...a, actionLabel: 'ปิดใช้งาน' })
+          },
+        },
+      })
 
-      // ลบวัสดุสำเร็จแล้ว → ลบรูปของวัสดุนี้บน R2 ด้วย
-      discardFile(item.image_url)
+      if (deleted) {
+        // ลบวัสดุสำเร็จแล้ว → ลบรูปของวัสดุนี้บน R2 ด้วย
+        discardFile(item.image_url)
 
-      setSuccess(`ลบวัสดุ "${item.item_name}" ออกจากระบบเรียบร้อยแล้ว`)
-      setTimeout(() => setSuccess(''), 3000)
-      load()
+        setSuccess(`ลบวัสดุ "${item.item_name}" ออกจากระบบเรียบร้อยแล้ว`)
+        setTimeout(() => setSuccess(''), 3000)
+        load()
+      }
+      if (deactivate) await setItemActive(item, false)
     } catch (err) {
       console.error('Delete item error:', err)
-      setError(`ไม่สามารถลบวัสดุได้: ${err.message || 'เกิดข้อผิดพลาดในการลบ'}`)
+      setError(`ไม่สามารถลบวัสดุได้: ${rpcErrorText(err)}`)
     } finally {
       setSaving(false)
       setUploading(false)
+    }
+  }
+
+  // ปิด/เปิดใช้งานวัสดุ: ปิดแล้วไม่แสดงในช่องเลือกวัสดุของเอกสารใหม่ แต่ประวัติเดิมยังอยู่
+  async function setItemActive(item, active) {
+    setError('')
+    try {
+      // .single(): RLS refusal (0 rows) becomes an error
+      const { error: updErr } = await supabase.from('inventory_items').update({ is_active: active }).eq('id', item.id).select('id').single()
+      if (updErr) throw updErr
+      setSuccess(`${active ? 'เปิดใช้งาน' : 'ปิดใช้งาน'}วัสดุ "${item.item_name}" เรียบร้อยแล้ว`)
+      setTimeout(() => setSuccess(''), 3000)
+      load()
+    } catch (err) {
+      setError(`${active ? 'เปิดใช้งาน' : 'ปิดใช้งาน'}วัสดุไม่สำเร็จ: ${rpcErrorText(err)}`)
     }
   }
 
@@ -1217,6 +1247,7 @@ export default function ItemsMaster() {
                       {/* 3. ชื่อวัสดุ */}
                       <td className="py-3.5 px-3 font-bold text-slate-900 dark:text-slate-100 max-w-[280px]" title={it.item_name}>
                         <div className="line-clamp-2 leading-snug">{it.item_name}</div>
+                        {it.is_active === false && <span className="mt-0.5 inline-block rounded-md bg-slate-200 px-1.5 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">ปิดใช้งาน</span>}
                       </td>
 
                       {/* 4. หมวดหมู่ */}
@@ -1334,6 +1365,20 @@ export default function ItemsMaster() {
                                   </button>
                                 )}
 
+                                {it.is_active === false && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setActionMenuId(null)
+                                      setItemActive(it, true)
+                                    }}
+                                    className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 font-semibold transition cursor-pointer"
+                                  >
+                                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                                    <span>เปิดใช้งาน</span>
+                                  </button>
+                                )}
+
                                 <div className="border-t border-slate-100 dark:border-slate-700/60 my-1" />
 
                                 <button
@@ -1403,6 +1448,7 @@ export default function ItemsMaster() {
                       <h4 className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate" title={it.item_name}>
                         {it.item_name}
                       </h4>
+                      {it.is_active === false && <span className="inline-block rounded-md bg-slate-200 px-1.5 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">ปิดใช้งาน</span>}
                       <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
                         ราคาเฉลี่ย: <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{baht(it.avg_unit_cost)}</span> บ.
                       </p>
@@ -1443,6 +1489,16 @@ export default function ItemsMaster() {
                       <Trash2 className="h-3 w-3" />
                       <span>ลบ</span>
                     </button>
+                    {it.is_active === false && (
+                      <button
+                        type="button"
+                        onClick={() => setItemActive(it, true)}
+                        className="col-span-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 py-1.5 text-sm font-semibold transition flex items-center justify-center gap-1"
+                      >
+                        <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                        <span>เปิดใช้งาน</span>
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

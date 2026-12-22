@@ -61,6 +61,8 @@ import ExpenseModuleDashboardPage from './pages/expenses/ExpenseModuleDashboardP
 import TaxReportsPage from './pages/accounting/TaxReportsPage'
 import ChartOfAccountsPage from './pages/accounting/ChartOfAccountsPage'
 import AccountSettingsPage from './pages/accounting/AccountSettingsPage'
+import AuditLogPage from './pages/accounting/AuditLogPage'
+import PeriodLockPage from './pages/accounting/PeriodLockPage'
 import HRDashboard from './pages/hr/HRDashboard'
 import ContactsPage from './pages/contacts/ContactsPage'
 import ContactsLayout from './pages/contacts/ContactsLayout'
@@ -179,6 +181,8 @@ export default function App() {
           <Route path="chart-of-accounts" element={<ChartOfAccountsPage />} />
           <Route path="account-settings" element={guard('/accounting/account-settings', <AccountSettingsPage />)} />
           <Route path="dashboard" element={<AccountingDashboard />} />
+          <Route path="audit-log" element={<AuditLogPage />} />
+          <Route path="period-lock" element={<PeriodLockPage />} />
         </Route>
         <Route path="hr" element={guard('/hr', <HRDashboard />)} />
         <Route path="contacts" element={guard('/contacts', <ContactsLayout />)}>

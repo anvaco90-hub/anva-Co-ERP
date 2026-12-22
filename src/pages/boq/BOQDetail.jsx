@@ -1,5 +1,6 @@
 import { toast } from '../../lib/toast'
-import { confirmDanger } from '../../lib/confirmDialog'
+import { tryDeleteDocument } from '../../lib/deleteFlow'
+import { can } from '../../lib/permissions'
 import { useEffect, useState, useMemo, Fragment, useRef } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
@@ -279,11 +280,16 @@ export default function BOQDetail() {
   // ลบ BOQ
   const handleDelete = async () => {
     try {
-      const live = await findLiveBoqQuotation(supabase, boq)
-      if (live) return toast(`ลบไม่ได้: มีใบเสนอราคา ${live.quotation_no} ใช้ BOQ นี้อยู่`, 'error')
-      if (!await confirmDanger(`ยืนยันการลบ BOQ ${boq?.boq_no} หรือไม่?`)) return
-      const { error } = await supabase.from('boqs').delete().eq('id', boq.id)
-      if (error) throw error
+      const r = await tryDeleteDocument({
+        type: 'BOQ',
+        id: boq.id,
+        docNo: boq.boq_no,
+        remove: async () => {
+          const { error } = await supabase.from('boqs').delete().eq('id', boq.id)
+          if (error) throw error
+        },
+      })
+      if (!r.deleted) return
       toast('ลบเอกสาร BOQ เรียบร้อยแล้ว')
       navigate('/boq')
     } catch (err) {
@@ -482,6 +488,7 @@ export default function BOQDetail() {
             </Link>
 
             {/* ทางเลือก A: เมนูเพิ่มเติม [ ⋮ ] รวมปุ่มลบเอกสาร */}
+            {can(profile?.role, 'quotations') && (
             <div className="relative" ref={moreMenuRef}>
               <button
                 type="button"
@@ -512,6 +519,7 @@ export default function BOQDetail() {
                 </div>
               )}
             </div>
+            )}
 
             {/* ปุ่มย้อนกลับ */}
             <Link

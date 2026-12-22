@@ -15,7 +15,7 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
   useEffect(() => {
     fetchAll(() => supabase
       .from('inventory_items')
-      .select('id, item_code, item_name, unit, avg_unit_cost')
+      .select('*') // '*' so is_active arrives once migration 161 is applied (an explicit column fails before)
       .order('item_name'))
       .then(({ data }) => setCatalog(data ?? []))
   }, [])
@@ -32,7 +32,7 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
       }
       // ถ้าเลือกหรือพิมพ์ชื่อที่ตรงกับ catalog ให้ช่วยดึงหน่วย ราคาเฉลี่ย และรหัสสินค้ามาอัตโนมัติ
       if (k === 'item_name') {
-        const found = catalog.find((c) => c.item_name.toLowerCase() === String(v || '').trim().toLowerCase())
+        const found = catalog.find((c) => c.is_active !== false && c.item_name.toLowerCase() === String(v || '').trim().toLowerCase())
         if (found) {
           next.item_id = found.id
           if (!next.unit && found.unit) next.unit = found.unit
@@ -67,7 +67,8 @@ export default function ItemsEditor({ items, onChange, priceLabel, showErrors = 
     <div className="space-y-2">
       {items.map((it, i) => {
         const locked = Number(it.received) > 0
-        const matched = catalog.find((c) => c.item_name.toLowerCase() === String(it.item_name || '').trim().toLowerCase())
+        // an inactive item matches only a line already linked to it
+        const matched = catalog.find((c) => (c.is_active !== false || c.id === it.item_id) && c.item_name.toLowerCase() === String(it.item_name || '').trim().toLowerCase())
         const nameEmpty = showErrors && !String(it.item_name || '').trim()
         const qtyEmpty = showErrors && (!it.quantity || Number(it.quantity) <= 0)
         const priceEmpty = showErrors && (it.price === '' || isNaN(Number(it.price)))

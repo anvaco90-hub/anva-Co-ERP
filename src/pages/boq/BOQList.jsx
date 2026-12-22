@@ -8,6 +8,8 @@ import { useAuth } from '../../context/AuthContext'
 import { can, errorMessage } from '../../lib/permissions'
 import { fetchUnifiedCustomers } from '../../lib/contactsSync'
 import { findLiveBoqQuotation, matchBoqCustomer } from '../../lib/boqToQuotation'
+import { fetchDocumentLinks } from '../../lib/documentLinks'
+import { tryDeleteDocument } from '../../lib/deleteFlow'
 import { localYmd } from '../../lib/dates'
 import RowActionMenu from '../../components/common/RowActionMenu'
 import BOQPrintModal from '../../components/reports/BOQPrintModal'
@@ -99,7 +101,14 @@ export default function BOQList() {
   }
 
   const hasLiveQuotation = async (b, verb) => {
-    const live = await findLiveBoqQuotation(supabase, b)
+    let live
+    try {
+      const qt = (await fetchDocumentLinks('BOQ', b.id)).find((l) => l.doc_type === 'QT')
+      live = qt && { quotation_no: qt.doc_no }
+    } catch {
+      // shortcut: falls back to the client check while migration 158 (document_links) is unapplied, remove once 158 is live on every env
+      live = await findLiveBoqQuotation(supabase, b)
+    }
     if (live) toast(`${verb}ไม่ได้: มีใบเสนอราคา ${live.quotation_no} ใช้ BOQ นี้อยู่`, 'error')
     return Boolean(live)
   }
@@ -157,11 +166,16 @@ export default function BOQList() {
   }
 
   const handleDelete = async (b) => {
-    if (await hasLiveQuotation(b, 'ลบ')) return
-    if (!await confirmDanger(`ยืนยันการลบ BOQ ${b.boq_no}? ข้อมูลจะถูกลบออกจากระบบอย่างถาวร`)) return
-    assertTouched(await supabase.from('boqs').delete().eq('id', b.id).select('id'))
-    setBoqs((prev) => prev.filter((x) => x.id !== b.id))
-    toast(`ลบแล้ว ${b.boq_no}`, 'success')
+    await tryDeleteDocument({
+      type: 'BOQ',
+      id: b.id,
+      docNo: b.boq_no,
+      remove: async () => {
+        assertTouched(await supabase.from('boqs').delete().eq('id', b.id).select('id'))
+        setBoqs((prev) => prev.filter((x) => x.id !== b.id))
+        toast(`ลบแล้ว ${b.boq_no}`, 'success')
+      },
+    })
   }
 
   const rowActions = (b) => {

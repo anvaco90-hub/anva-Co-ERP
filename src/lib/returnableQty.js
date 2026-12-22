@@ -1,11 +1,11 @@
 // Max qty a project may still return for one item = approved issues − earlier returns.
 // shortcut: counts only issues/returns tied to that project; returns booked as office/site have no project and are not netted.
-const NOT_ISSUED = new Set(['รออนุมัติ', 'ไม่อนุมัติ'])
+import { isStockIssuePosted } from './projectFinancials.js'
 
 export function returnableQty({ issues = [], adjustments = [], projectId, itemId }) {
   let issued = 0
   for (const iss of issues) {
-    if (iss.project_id !== projectId || NOT_ISSUED.has(iss.approval_status)) continue
+    if (iss.project_id !== projectId || !isStockIssuePosted(iss)) continue
     for (const line of iss.stock_issue_items || []) {
       if (line.item_id === itemId) issued += Number(line.quantity || 0)
     }

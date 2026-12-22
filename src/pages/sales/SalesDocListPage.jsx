@@ -388,7 +388,7 @@ export default function SalesDocListPage({ docType }) {
 
       {printing && <SalesDocPrintModal docType={docType} doc={printing.doc} chain={printing.chain} onClose={() => setPrinting(null)} />}
       {cancelId && (
-        <CancelDocDialog docType={docType} docId={cancelId} onClose={() => setCancelId(null)} onDone={() => { setCancelId(null); load() }} />
+        <CancelDocDialog docType={docType} docId={cancelId} docNo={docNo(docType, data.rows.find((r) => r.id === cancelId) || {})} onClose={() => setCancelId(null)} onDone={() => { setCancelId(null); load() }} />
       )}
     </div>
   )

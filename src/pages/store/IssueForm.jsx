@@ -95,11 +95,11 @@ export default function IssueForm() {
       supabase
         .from('projects')
         .select('id, project_code, project_name')
-        .neq('status', 'completed')
+        .not('status', 'in', '(completed,cancelled)')
         .order('project_code'),
       fetchAll(() => supabase
         .from('inventory_items')
-        .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost, image_url')
+        .select('*') // '*' so is_active arrives once migration 161 is applied (an explicit column fails before)
         .gt('qty_on_hand', 0)
         .order('item_name')),
     ]).then(async ([pRes, iRes]) => {

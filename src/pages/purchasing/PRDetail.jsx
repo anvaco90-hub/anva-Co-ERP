@@ -1,6 +1,8 @@
 import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { toast } from '../../lib/toast'
-import { confirmDanger } from '../../lib/confirmDialog'
+import { promptDialog } from '../../lib/confirmDialog'
+import { tryDeleteDocument, showBlockedByLinks } from '../../lib/deleteFlow'
+import { rpcErrorText } from '../../lib/rpcErrors'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
@@ -14,7 +16,7 @@ import StatusBadge from '../../components/common/StatusBadge'
 import AuditPanel from './AuditPanel'
 import PRDocumentModal from '../../components/reports/PRDocumentModal'
 import PurchasingDocumentChain, { ApLink } from '../../components/purchasing/PurchasingDocumentChain'
-import { computeProcurementFlow } from '../../lib/purchasingFlow'
+import { computeProcurementFlow, prActions } from '../../lib/purchasingFlow'
 import { extractPrSourceQuotation } from '../../lib/salesFlowUtils'
 import {
   ArrowLeft,
@@ -36,6 +38,7 @@ import {
   FolderGit2,
   MoreVertical,
   PackageCheck,
+  X,
 } from 'lucide-react'
 
 export default function PRDetail() {
@@ -110,23 +113,48 @@ export default function PRDetail() {
   }, [id])
 
   async function remove() {
-    if (!await confirmDanger('ยืนยันลบใบขอซื้อนี้? (ข้อมูลจะถูกจัดเก็บเข้าบันทึกประวัติ)')) return
     setDeleting(true)
+    let cancelInstead = false
     try {
-      const { error: rpcErr } = await supabase.rpc('delete_purchase_requisition', {
-        p_pr_id: id,
-        p_reason: 'ลบจากหน้ารายละเอียดใบขอซื้อ',
+      const { deleted } = await tryDeleteDocument({
+        type: 'PR',
+        id,
+        docNo: pr.pr_no,
+        remove: async () => {
+          const { error: rpcErr } = await supabase.rpc('delete_purchase_requisition', {
+            p_pr_id: id,
+            p_reason: 'ลบจากหน้ารายละเอียดใบขอซื้อ',
+          })
+          if (rpcErr) throw rpcErr
+        },
+        deps: {
+          showBlocked: async (a) => {
+            const { canCancel } = prActions(pr, a.links.filter((l) => l.doc_type === 'PO'))
+            cancelInstead = await showBlockedByLinks(canCancel ? { ...a, actionLabel: 'ยกเลิกใบขอซื้อแทน' } : a)
+          },
+        },
       })
-      if (rpcErr) {
-        const { error: directErr } = await supabase.from('purchase_requisitions').delete().eq('id', id)
-        if (directErr) throw directErr
-      }
-      navigate('/purchasing?tab=pr')
+      if (deleted) return navigate('/purchasing?tab=pr')
     } catch (err) {
-      toast('ไม่สามารถลบใบขอซื้อได้: ' + (err.message || err))
+      toast('ไม่สามารถลบใบขอซื้อได้: ' + rpcErrorText(err))
     } finally {
       setDeleting(false)
     }
+    if (cancelInstead) await cancelPr()
+  }
+
+  // ยกเลิก PR (ได้เมื่อไม่มี PO หรือ PO ทุกใบยกเลิกแล้ว — ตรวจซ้ำใน cancel_purchase_requisition)
+  async function cancelPr() {
+    const reason = await promptDialog(
+      pos.length > 0
+        ? `ยกเลิกใบขอซื้อ ${pr.pr_no}? ใบสั่งซื้อที่ยกเลิกแล้วยังอ้างอิงใบขอซื้อนี้อยู่ จึงลบไม่ได้ ใช้การยกเลิกแทน`
+        : `ยกเลิกใบขอซื้อ ${pr.pr_no}? เอกสารจะยังอยู่ในระบบในสถานะยกเลิก`,
+      { title: 'ยกเลิกใบขอซื้อ', confirmLabel: 'ยกเลิกใบขอซื้อ', cancelLabel: 'ปิด', danger: true, placeholder: 'เหตุผลการยกเลิก' }
+    )
+    if (!reason?.trim()) return
+    const { error: rpcErr } = await supabase.rpc('cancel_purchase_requisition', { p_pr_id: id, p_reason: reason.trim() })
+    if (rpcErr) return toast('ยกเลิกใบขอซื้อไม่สำเร็จ: ' + rpcErrorText(rpcErr))
+    setPr((prev) => ({ ...prev, status: 'cancelled' }))
   }
 
   if (error) {
@@ -159,6 +187,7 @@ export default function PRDetail() {
     pr.custom_project_name ||
     (pr.projects ? `[${pr.projects.project_code}] ${pr.projects.project_name}` : 'ของกลางบริษัท / สต็อกส่วนกลาง')
   const activePos = pos.filter((p) => p.status !== 'cancelled')
+  const prActs = prActions(pr, pos)
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 pb-20 pt-2 font-sans space-y-3">
@@ -222,7 +251,7 @@ export default function PRDetail() {
                 </Link>
               )}
 
-              {canEdit && (
+              {canEdit && (prActs.canCancel || prActs.canDelete) && (
                 <div className="relative" ref={moreMenuRef}>
                   <button
                     type="button"
@@ -239,6 +268,20 @@ export default function PRDetail() {
 
                   {showMoreMenu && (
                     <div className="absolute right-0 mt-2 w-48 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 py-1.5 text-sm shadow-lg z-50 animate-in fade-in zoom-in-95">
+                      {prActs.canCancel && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowMoreMenu(false)
+                            cancelPr()
+                          }}
+                          className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-500/15 transition cursor-pointer font-medium"
+                        >
+                          <X className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                          <span>ยกเลิกใบขอซื้อ</span>
+                        </button>
+                      )}
+                      {prActs.canDelete && (
                       <button
                         type="button"
                         onClick={() => {
@@ -251,6 +294,7 @@ export default function PRDetail() {
                         <Trash2 className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
                         <span>{deleting ? 'กำลังลบ...' : 'ลบใบขอซื้อ'}</span>
                       </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -526,7 +570,7 @@ export default function PRDetail() {
                       สามารถดึงรายการวัสดุทั้งหมดในใบขอซื้อนี้ไปสร้างใบสั่งซื้อได้อย่างรวดเร็ว
                     </div>
                   </div>
-                  {canEdit && (
+                  {canEdit && pr.status !== 'cancelled' && (
                     <Link
                       to={`/purchasing/po/new?pr=${pr.id}`}
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--primary)]  hover:bg-[var(--primary-hover)] text-white dark:text-slate-950 font-semibold text-sm shadow-sm transition"

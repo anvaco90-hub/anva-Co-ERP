@@ -162,7 +162,7 @@ export default function ReceiptsList() {
       .then(({ data, error }) => (error ? setError('โหลดไม่สำเร็จ') : setRows(data ?? [])))
 
     fetchAll(() => supabase.from('inventory_items')
-      .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost')
+      .select('*') // '*' so is_active arrives once migration 161 is applied (an explicit column fails before)
       .order('item_name'))
       .then(({ data }) => setItems(data ?? []))
 

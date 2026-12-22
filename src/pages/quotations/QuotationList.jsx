@@ -1,5 +1,5 @@
 import { toast } from '../../lib/toast'
-import { confirmDanger } from '../../lib/confirmDialog'
+import { tryDeleteDocument, showBlockedByLinks } from '../../lib/deleteFlow'
 import { useEffect, useState, useMemo } from 'react'
 import StatusTabs from '../../components/common/StatusTabs'
 import FloatingMenu from '../../components/common/FloatingMenu'
@@ -330,12 +330,21 @@ export default function QuotationList() {
   }
 
   const handleDelete = async (qToDelete) => {
-    if (!await confirmDanger(`ยืนยันการลบใบเสนอราคา ${qToDelete.quotation_no}? ข้อมูลจะถูกลบออกจากระบบอย่างถาวร`)) return
+    setActionMenuId(null)
+    let cancelInstead = false
     try {
-      const { error } = await supabase.from('quotations').delete().eq('id', qToDelete.id)
-      if (error) throw error
-      setQuotations((prev) => prev.filter((q) => q.id !== qToDelete.id))
-      setActionMenuId(null)
+      await tryDeleteDocument({
+        type: 'QT',
+        id: qToDelete.id,
+        docNo: qToDelete.quotation_no,
+        remove: async () => {
+          const { error } = await supabase.from('quotations').delete().eq('id', qToDelete.id)
+          if (error) throw error
+          setQuotations((prev) => prev.filter((q) => q.id !== qToDelete.id))
+        },
+        deps: { showBlocked: async (a) => { cancelInstead = await showBlockedByLinks({ ...a, actionLabel: 'ยกเลิกใบเสนอราคาแทน' }) } },
+      })
+      if (cancelInstead) setCancelTarget(qToDelete)
     } catch (err) {
       toast('ไม่สามารถลบใบเสนอราคาได้: ' + (err.message || 'โปรดตรวจสอบสิทธิ์'))
     }
@@ -877,6 +886,7 @@ export default function QuotationList() {
         <CancelDocDialog
           docType="QT"
           docId={cancelTarget.id}
+          docNo={cancelTarget.quotation_no}
           onClose={() => setCancelTarget(null)}
           onDone={() => {
             setCancelTarget(null)

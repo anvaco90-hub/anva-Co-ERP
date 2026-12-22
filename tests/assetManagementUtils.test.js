@@ -5,6 +5,7 @@ import {
   generateAssetCode,
   hasOverlappingDepreciationPeriod,
   calcMonthsUsed,
+  canRepostPeriod,
 } from '../src/lib/assetManagementUtils.js'
 
 test('generateAssetCode matches AST-YYYYMM-XXX', () => {
@@ -38,6 +39,16 @@ test('hasOverlappingDepreciationPeriod detects overlapping active postings only'
   ]
   assert.equal(hasOverlappingDepreciationPeriod(postings, '2026-01-15', '2026-02-15'), true)
   assert.equal(hasOverlappingDepreciationPeriod(postings, '2026-02-01', '2026-02-28'), false)
+})
+
+test('canRepostPeriod is false while a non-cancelled posting covers the period, true after cancel', () => {
+  const period = { start: '2026-03-01', end: '2026-03-31' }
+  const posted = { period_start: '2026-03-01', period_end: '2026-03-31', status: 'posted' }
+  assert.equal(canRepostPeriod([posted], period), false)
+  assert.equal(canRepostPeriod([{ ...posted, status: null }], period), false) // null status = default 'posted'
+  assert.equal(canRepostPeriod([{ ...posted, period_start: '2026-01-01', period_end: '2026-12-31' }], period), false) // overlap
+  assert.equal(canRepostPeriod([{ ...posted, status: 'cancelled' }], period), true)
+  assert.equal(canRepostPeriod([], period), true)
 })
 
 test('calcMonthsUsed calculates months between start date and reference date', () => {

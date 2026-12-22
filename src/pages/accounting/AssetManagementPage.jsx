@@ -1,7 +1,9 @@
 import { printElement } from '../../lib/printElement'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import { toast } from '../../lib/toast'
-import { confirmDialog, confirmDanger } from '../../lib/confirmDialog'
+import { confirmDialog, promptDialog } from '../../lib/confirmDialog'
+import { tryDeleteDocument } from '../../lib/deleteFlow'
+import { rpcErrorText } from '../../lib/rpcErrors'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { localToday } from '../../lib/dates'
 import { supabase } from '../../lib/supabase'
@@ -20,7 +22,7 @@ import {
   generateAssetCode,
   calcMonthsUsed,
   formatThaiDateDMY,
-  hasOverlappingDepreciationPeriod,
+  canRepostPeriod,
   computePeriodDepreciation,
   buildDepreciationCsvRows,
 } from '../../lib/assetManagementUtils'
@@ -500,7 +502,7 @@ export default function AssetManagementPage() {
   }, [depreciationRows])
 
   const isPeriodLocked = useMemo(
-    () => hasOverlappingDepreciationPeriod(postings, periodStart, periodEnd),
+    () => !canRepostPeriod(postings, { start: periodStart, end: periodEnd }),
     [postings, periodStart, periodEnd]
   )
 
@@ -526,6 +528,16 @@ export default function AssetManagementPage() {
     setPostingDepr(true)
     setPostingMsg('')
     try {
+      // fresh read: another tab/user may have posted this period after the page loaded
+      // shortcut: check-then-insert, no DB unique constraint on the period; add one if concurrent posting happens
+      const { data: freshPostings, error: freshErr } = await supabase
+        .from('asset_depreciation_postings')
+        .select('period_start, period_end, status')
+      if (freshErr) throw freshErr
+      if (!canRepostPeriod(freshPostings || [], { start: periodStart, end: periodEnd })) {
+        await loadData()
+        throw new Error(`ช่วงเวลา ${periodStart} ถึง ${periodEnd} มีการบันทึกบัญชีค่าเสื่อมราคาไปแล้ว (กรุณายกเลิกงวดเดิมในแท็บประวัติก่อนหากต้องการคำนวณใหม่)`)
+      }
       const totalDepr = Math.round(deprTotals.periodDepr * 100) / 100
       const jvNo = await nextJournalNo('DEP', periodEnd, supabase)
       const { data: coaRows } = await supabase
@@ -966,10 +978,21 @@ export default function AssetManagementPage() {
                                 danger: true,
                                 onClick: async () => {
                                   if (!requireWrite(profile?.role, 'accounting')) return
-                                  if (!await confirmDanger(`ยืนยันลบสินทรัพย์ ${a.asset_code}?`)) return
-                                  const { error: delErr } = await supabase.from('company_assets').delete().eq('id', a.id)
-                                  if (delErr) { toast(`ลบสินทรัพย์ไม่สำเร็จ: ${delErr.message}`); return }
-                                  await loadData()
+                                  // blocked by any non-cancelled DEP posting dated after purchase (conservative rule, migration 158)
+                                  try {
+                                    const { deleted } = await tryDeleteDocument({
+                                      type: 'ASSET',
+                                      id: a.id,
+                                      docNo: a.asset_code,
+                                      remove: async () => {
+                                        const { error: delErr } = await supabase.from('company_assets').delete().eq('id', a.id)
+                                        if (delErr) throw delErr
+                                      },
+                                    })
+                                    if (deleted) await loadData()
+                                  } catch (err) {
+                                    toast(`ลบสินทรัพย์ไม่สำเร็จ: ${rpcErrorText(err)}`)
+                                  }
                                 },
                               },
                             ]}
@@ -1232,9 +1255,14 @@ export default function AssetManagementPage() {
                               type="button"
                               onClick={async () => {
                                 if (!requireWrite(profile?.role, 'accounting')) return
-                                if (!await confirmDanger(`ยืนยันยกเลิกงวด ${p.posting_no} เพื่อปลดล็อกช่วงเวลา?`)) return
-                                const { error: cancelErr } = await supabase.from('asset_depreciation_postings').update({ status: 'cancelled' }).eq('id', p.id)
-                                if (cancelErr) { toast(`ยกเลิกงวดไม่สำเร็จ: ${cancelErr.message}`); return }
+                                const reason = await promptDialog(
+                                  'ยกเลิกงวด {subject}?\nระบบจะกลับรายการสมุดรายวันค่าเสื่อมราคาของงวดนี้ (ลงวันที่วันนี้) แล้วปลดล็อกช่วงเวลาให้ลงบัญชีใหม่ได้',
+                                  { title: 'ยกเลิกงวดค่าเสื่อมราคา', confirmLabel: 'ยกเลิกงวด', cancelLabel: 'ปิด', danger: true, placeholder: 'เหตุผลการยกเลิก (บังคับ)', subject: p.posting_no }
+                                )
+                                if (!reason?.trim()) return
+                                // reverses the approved JV too (migration 163); a status-only update left the depreciation in the ledger
+                                const { error: cancelErr } = await supabase.rpc('cancel_asset_depreciation_posting', { p_posting_id: p.id, p_reason: reason.trim() })
+                                if (cancelErr) { toast(`ยกเลิกงวดไม่สำเร็จ: ${rpcErrorText(cancelErr)}`); return }
                                 await loadData()
                               }}
                               className="rounded-lg border border-rose-200 px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer"

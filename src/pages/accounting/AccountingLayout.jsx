@@ -10,6 +10,8 @@ import {
   FileText,
   ShieldCheck,
   Settings,
+  History,
+  Lock,
 } from 'lucide-react'
 import { createDefaultAccountingDateFilter } from '../../lib/accountingDateFilter'
 import { NAV_ITEMS } from '../../lib/roles'
@@ -21,6 +23,8 @@ const accountingTabs = [
   { to: '/accounting/po-tax-filing', label: 'ยื่นภาษีซื้อจาก PO', icon: Receipt },
   { to: '/accounting/chart-of-accounts', label: 'ผังบัญชี', icon: FileText },
   { to: '/accounting/account-settings', label: 'ตั้งค่าบัญชี', icon: Settings },
+  { to: '/accounting/audit-log', label: 'ประวัติการแก้ไข', icon: History },
+  { to: '/accounting/period-lock', label: 'ล็อกงวดบัญชี', icon: Lock },
 ]
 
 const reportTabs = [

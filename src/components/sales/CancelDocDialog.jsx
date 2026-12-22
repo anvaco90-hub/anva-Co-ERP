@@ -4,7 +4,7 @@ import { cancelDocument, previewCancel } from '../../lib/salesDocumentsApi'
 import Modal from '../common/Modal'
 
 /** Previews the cascade (QT -> BL -> INV -> CN) a cancel would touch; blockers (action 'block') disable confirm. */
-export default function CancelDocDialog({ docType, docId, onClose, onDone }) {
+export default function CancelDocDialog({ docType, docId, docNo, onClose, onDone }) {
   const [items, setItems] = useState(null)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
@@ -31,7 +31,7 @@ export default function CancelDocDialog({ docType, docId, onClose, onDone }) {
 
   return (
     <Modal size="sm" className="space-y-3 p-5">
-        <h3 className="text-base font-bold">ยืนยันการยกเลิกเอกสาร</h3>
+        <h3 className="text-base font-bold">{`ยืนยันการยกเลิก ${docType}${docNo ? ` ${docNo}` : ''}`}</h3>
         {!items && !error && <p className="text-sm text-slate-500">กำลังตรวจสอบเอกสารที่เกี่ยวข้อง...</p>}
         {items && (
           <ul className="space-y-1 text-sm">

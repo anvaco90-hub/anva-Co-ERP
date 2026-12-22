@@ -1,7 +1,9 @@
 import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { companyTaxLine, companyAddressLine } from '../../lib/companyProfile'
 import { toast } from '../../lib/toast'
-import { confirmDialog, confirmDanger, promptDialog } from '../../lib/confirmDialog'
+import { confirmDialog, promptDialog } from '../../lib/confirmDialog'
+import { tryDeleteDocument, showBlockedByLinks } from '../../lib/deleteFlow'
+import { fetchDocumentLinks } from '../../lib/documentLinks'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
@@ -26,7 +28,7 @@ import PODocumentModal from '../../components/reports/PODocumentModal'
 import EnvelopePrintModal from '../../components/reports/EnvelopePrintModal'
 import POShareModal from '../../components/purchasing/POShareModal'
 import PurchasingDocumentChain, { ApLink } from '../../components/purchasing/PurchasingDocumentChain'
-import { computeProcurementFlow } from '../../lib/purchasingFlow'
+import { computeProcurementFlow, poActionsFromLinks } from '../../lib/purchasingFlow'
 import { PAYMENT_TYPES } from './POForm'
 import { getPoDueStatus, formatThaiDate } from '../../lib/poDueStatus'
 import {
@@ -73,7 +75,7 @@ import {
 import { uploadQuotationFile, openFile } from '../../lib/files'
 import R2Image from '../../components/R2Image'
 import Modal from '../../components/common/Modal'
-import { isRpcMissing } from '../../lib/rpcErrors'
+import { rpcErrorText } from '../../lib/rpcErrors'
 
 // ฟังก์ชันระบุหมวดหมู่วัสดุและสีสันสไตล์ไทวัสดุ & วิศวกรรมโซลาร์เซลล์
 function getMaterialCategory(itemName = '') {
@@ -160,6 +162,7 @@ export default function PODetail() {
   const [uploadingQuotation, setUploadingQuotation] = useState(false)
   const [previewQuotationModal, setPreviewQuotationModal] = useState(null)
   const [showMoreActions, setShowMoreActions] = useState(false)
+  const [poLinks, setPoLinks] = useState(null) // document_links('PO'): drives the delete/cancel buttons
 
   const handleDirectQuotationUpload = async (e) => {
     const file = e.target.files?.[0]
@@ -255,6 +258,8 @@ export default function PODetail() {
         .or(`and(document_type.eq.PO,document_id.eq.${id})${apIds.length ? `,and(document_type.eq.AP,document_id.in.(${apIds.join(',')}))` : ''}`)
         .order('payment_date', { ascending: false })
       setPayments(payRows || [])
+      // shortcut: a failed lookup shows the buttons (the DB guard still refuses), until document_links is live everywhere
+      setPoLinks(await fetchDocumentLinks('PO', id).catch(() => []))
       setQty(Object.fromEntries(computedItems.map((i) => [i.id, String(Math.max(0, Number(i.quantity) - Number(i.qty_received)))])))
     } catch (err) {
       console.error('Error loading PO details:', err)
@@ -354,41 +359,18 @@ export default function PODetail() {
     setCancelling(true)
     setError('')
     try {
-      // 1. Try RPC
       const { error: rpcErr } = await supabase.rpc('cancel_purchase_order', {
         p_po_id: id,
         p_reason: cancelReason.trim(),
       })
-
-      // a business error (no permission, already cancelled) must reach the user; fall back only when the RPC is missing
-      if (rpcErr && !isRpcMissing(rpcErr)) throw rpcErr
-      if (rpcErr) {
-        console.warn('cancel_purchase_order RPC missing, running direct fallback:', rpcErr)
-        // 2. Direct Fallback
-        const remarksWithReason = [po.remarks, `[ยกเลิกเมื่อ ${new Date().toLocaleString('th-TH')}]: ${cancelReason.trim()}`].filter(Boolean).join(' | ')
-        const { error: updErr } = await supabase.from('purchase_orders').update({
-          status: 'cancelled',
-          remarks: remarksWithReason,
-          updated_at: new Date().toISOString(),
-        }).eq('id', id)
-
-        if (updErr) throw updErr
-
-        // Release linked PR if any
-        if (po.pr_id) {
-          await supabase.from('purchase_requisitions').update({
-            status: 'approved',
-            updated_at: new Date().toISOString(),
-          }).eq('id', po.pr_id).throwOnError()
-        }
-      }
+      if (rpcErr) throw rpcErr
 
       setDone('ยกเลิกใบสั่งซื้อเรียบร้อยแล้ว (สถานะเปลี่ยนเป็นยกเลิก และปลดล็อค PR ให้ใช้งานได้ต่อ)')
       setShowCancelModal(false)
       load()
     } catch (err) {
       console.error('Cancel PO failed:', err)
-      setError(err.message || 'ยกเลิกใบสั่งซื้อไม่สำเร็จ')
+      setError(rpcErrorText(err))
     } finally {
       setCancelling(false)
     }
@@ -404,10 +386,28 @@ export default function PODetail() {
   }
 
   async function removePo() {
-    if (!await confirmDanger('ลบใบสั่งซื้อนี้? (ประวัติการลบจะถูกเก็บไว้)')) return
-    const { error } = await supabase.rpc('delete_purchase_order', { p_po_id: id, p_reason: null })
-    if (error) return setError(error.message)
-    navigate('/purchasing?tab=po')
+    let cancelInstead = false
+    try {
+      const { deleted } = await tryDeleteDocument({
+        type: 'PO',
+        id,
+        docNo: po.po_no,
+        remove: async () => {
+          const { error: rpcErr } = await supabase.rpc('delete_purchase_order', { p_po_id: id, p_reason: null })
+          if (rpcErr) throw rpcErr
+        },
+        deps: {
+          showBlocked: async (a) => {
+            const { canCancel } = poActionsFromLinks(po, a.links)
+            cancelInstead = await showBlockedByLinks(canCancel ? { ...a, actionLabel: 'ยกเลิกใบสั่งซื้อแทน' } : a)
+          },
+        },
+      })
+      if (deleted) return navigate('/purchasing?tab=po')
+      if (cancelInstead) cancelPo()
+    } catch (err) {
+      setError(rpcErrorText(err))
+    }
   }
 
   if (!po) return <p className={error ? 'p-4 text-red-600' : 'p-4 text-slate-500'}>{error || 'กำลังโหลดข้อมูล...'}</p>
@@ -423,6 +423,7 @@ export default function PODetail() {
   const canEdit = can(profile.role, 'purchasing') && po.status !== 'cancelled' && po.status !== 'received'
   const canReceive = can(profile.role, 'purchasing') && ['open', 'partial'].includes(po.status) && !isFullyReceived
   const anyQty = items.some((i) => Number(qty[i.id]) > 0)
+  const poActs = poActionsFromLinks(po, poLinks)
 
   const dueStatus = getPoDueStatus(po)
 
@@ -572,7 +573,7 @@ export default function PODetail() {
                         <span>คัดลอกลิงก์ / แชร์ LINE</span>
                       </button>
 
-                      {can(profile.role, 'purchasing') && po.status !== 'cancelled' && (
+                      {can(profile.role, 'purchasing') && poActs.canCancel && (
                         <>
                           <div className="my-1 border-t border-slate-100 dark:border-slate-700" />
                           <button
@@ -589,7 +590,7 @@ export default function PODetail() {
                         </>
                       )}
 
-                      {can(profile.role, 'purchasing') && !isFullyReceived && (
+                      {can(profile.role, 'purchasing') && poActs.canDelete && (
                         <button
                           type="button"
                           onClick={() => {

@@ -168,7 +168,7 @@ export function computeQuotationWorkflow({
   const activePOs = (pos || []).filter((po) => po && !isCancelledStatus(po.status))
   const activeInvoices = (invoices || []).filter((inv) => inv && !isCancelledStatus(inv.status))
   const activeIssues = (issues || []).filter(
-    (iss) => iss && !isCancelledStatus(iss.status) && iss.approval_status !== 'ไม่อนุมัติ'
+    (iss) => iss && !isCancelledStatus(iss.status) && !isCancelledStatus(iss.approval_status)
   )
 
   const receivedPoCount = activePOs.filter((po) => isPoReceivedStatus(po.status)).length

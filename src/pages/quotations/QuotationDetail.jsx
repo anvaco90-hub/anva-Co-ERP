@@ -1,5 +1,6 @@
 import { toast } from '../../lib/toast'
-import { confirmDialog, confirmDanger } from '../../lib/confirmDialog'
+import { confirmDialog } from '../../lib/confirmDialog'
+import { tryDeleteDocument, showBlockedByLinks } from '../../lib/deleteFlow'
 import { useEffect, useState, useRef, useMemo } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import {
@@ -393,26 +394,36 @@ export default function QuotationDetail() {
   }
 
   const handleDelete = async () => {
-    if (!await confirmDanger(`ยืนยันการลบใบเสนอราคา ${quotation?.quotation_no} หรือไม่? ข้อมูลจะถูกลบถาวร`)) {
-      return
-    }
     setDeleting(true)
+    let cancelInstead = false
     try {
-      const { error } = await supabase.from('quotations').delete().eq('id', quotation.id)
-      if (error) throw error
+      const r = await tryDeleteDocument({
+        type: 'QT',
+        id: quotation.id,
+        docNo: quotation.quotation_no,
+        remove: async () => {
+          const { error } = await supabase.from('quotations').delete().eq('id', quotation.id)
+          if (error) throw error
 
-      // หากลบใบเสนอราคาที่แปลงมาจาก BOQ ให้คืนสถานะ BOQ เป็น approved หากไม่มีใบเสนอราคาอื่นผูกอยู่
-      if (sourceBoq?.id && sourceBoq.status === 'converted_to_quotation') {
-        const { data: remainingQt } = await supabase
-          .from('quotations')
-          .select('id')
-          .eq('ref_no', sourceBoq.boq_no)
-          .limit(1)
-        if (!remainingQt || remainingQt.length === 0) {
-          await supabase.from('boqs').update({ status: 'approved' }).eq('id', sourceBoq.id)
-        }
+          // หากลบใบเสนอราคาที่แปลงมาจาก BOQ ให้คืนสถานะ BOQ เป็น approved หากไม่มีใบเสนอราคาอื่นผูกอยู่
+          if (sourceBoq?.id && sourceBoq.status === 'converted_to_quotation') {
+            const { data: remainingQt } = await supabase
+              .from('quotations')
+              .select('id')
+              .eq('ref_no', sourceBoq.boq_no)
+              .limit(1)
+            if (!remainingQt || remainingQt.length === 0) {
+              await supabase.from('boqs').update({ status: 'approved' }).eq('id', sourceBoq.id)
+            }
+          }
+        },
+        deps: { showBlocked: async (a) => { cancelInstead = await showBlockedByLinks({ ...a, actionLabel: 'ยกเลิกใบเสนอราคาแทน' }) } },
+      })
+      if (!r.deleted) {
+        setDeleting(false)
+        if (cancelInstead) setShowCancelDialog(true)
+        return
       }
-
       toast('ลบใบเสนอราคาเรียบร้อยแล้ว')
       navigate('/quotations')
     } catch (err) {
@@ -1003,6 +1014,7 @@ export default function QuotationDetail() {
         <CancelDocDialog
           docType="QT"
           docId={quotation.id}
+          docNo={quotation.quotation_no}
           onClose={() => setShowCancelDialog(false)}
           onDone={() => {
             setShowCancelDialog(false)

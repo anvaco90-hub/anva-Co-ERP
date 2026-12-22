@@ -1,6 +1,9 @@
 import { printElement } from '../../lib/printElement'
 import { toast } from '../../lib/toast'
-import { confirmDanger } from '../../lib/confirmDialog'
+import { promptDialog } from '../../lib/confirmDialog'
+import { tryDeleteDocument, showBlockedByLinks } from '../../lib/deleteFlow'
+import { fetchDocumentLinks } from '../../lib/documentLinks'
+import { poActionsFromLinks, prActions } from '../../lib/purchasingFlow'
 import { Fragment, useCallback, useEffect, useState, useMemo } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import FloatingMenu from '../../components/common/FloatingMenu'
@@ -24,7 +27,7 @@ import SearchableSelect from '../../components/SearchableSelect'
 import Pagination from '../../components/Pagination'
 import TableSortFilter from '../../components/TableSortFilter'
 import Button from '../../components/common/Button'
-import { isRpcMissing } from '../../lib/rpcErrors'
+import { rpcErrorText } from '../../lib/rpcErrors'
 import ListToolbar from '../../components/common/ListToolbar'
 import StatusTabs from '../../components/common/StatusTabs'
 import SkeletonTable from '../../components/common/SkeletonTable'
@@ -331,22 +334,64 @@ export default function PurchasingHub() {
     setActiveDropdown({ type, id: item.id, item, anchorEl: e.currentTarget })
   }
 
+  // document_links('PO') ของ PO ที่เปิดเมนูอยู่: ปุ่มลบ/ยกเลิกแสดงตามเอกสารที่เชื่อมจริงในฐานข้อมูล
+  const [menuPoLinks, setMenuPoLinks] = useState(null) // { id, links }
+  const menuPoId = activeDropdown?.type === 'po' ? activeDropdown.id : null
+  useEffect(() => {
+    if (!menuPoId) return
+    let alive = true
+    setMenuPoLinks(null)
+    fetchDocumentLinks('PO', menuPoId)
+      .then((links) => alive && setMenuPoLinks({ id: menuPoId, links }))
+      // shortcut: a failed lookup shows the buttons (the DB guard still refuses), until document_links is live everywhere
+      .catch(() => alive && setMenuPoLinks({ id: menuPoId, links: [] }))
+    return () => { alive = false }
+  }, [menuPoId])
+
   // ฟังก์ชันลบ PR จากหน้ารายการ
   const handleDeletePr = async (prToDelete) => {
-    const linked = poByPrId[prToDelete.id] || []
-    if (linked.length > 0) {
-      toast(`ไม่สามารถลบใบขอซื้อ ${prToDelete.pr_no} ได้ เนื่องจากมีใบสั่งซื้อ (PO) อ้างอิงอยู่ (${linked.map((p) => p.po_no).join(', ')})`)
-      return
-    }
-    if (!await confirmDanger(`ยืนยันการลบใบขอซื้อ ${prToDelete.pr_no}? รายการขอซื้อจะถูกลบออกจากระบบ`)) return
+    setActiveDropdown(null)
+    let cancelInstead = false
     try {
-      const { error } = await supabase.from('purchase_requisitions').delete().eq('id', prToDelete.id)
-      if (error) throw error
-      setPrs((prev) => prev.filter((p) => p.id !== prToDelete.id))
-      setActiveDropdown(null)
+      const { deleted } = await tryDeleteDocument({
+        type: 'PR',
+        id: prToDelete.id,
+        docNo: prToDelete.pr_no,
+        remove: async () => {
+          const { error } = await supabase.rpc('delete_purchase_requisition', {
+            p_pr_id: prToDelete.id,
+            p_reason: 'ลบจากหน้ารายการจัดซื้อ',
+          })
+          if (error) throw error
+        },
+        deps: {
+          showBlocked: async (a) => {
+            const { canCancel } = prActions(prToDelete, a.links.filter((l) => l.doc_type === 'PO'))
+            cancelInstead = await showBlockedByLinks(canCancel ? { ...a, actionLabel: 'ยกเลิกใบขอซื้อแทน' } : a)
+          },
+        },
+      })
+      if (deleted) setPrs((prev) => prev.filter((p) => p.id !== prToDelete.id))
+      if (cancelInstead) await handleCancelPr(prToDelete)
     } catch (err) {
-      toast('ไม่สามารถลบใบขอซื้อได้: ' + (err.message || 'โปรดตรวจสอบสิทธิ์'))
+      toast('ไม่สามารถลบใบขอซื้อได้: ' + rpcErrorText(err))
     }
+  }
+
+  // ยกเลิก PR (ได้เมื่อไม่มี PO หรือ PO ทุกใบยกเลิกแล้ว — ตรวจซ้ำใน cancel_purchase_requisition)
+  const handleCancelPr = async (pr) => {
+    setActiveDropdown(null)
+    const hasCancelledPo = (poByPrId[pr.id] || []).length > 0
+    const reason = await promptDialog(
+      hasCancelledPo
+        ? `ยกเลิกใบขอซื้อ ${pr.pr_no}? ใบสั่งซื้อที่ยกเลิกแล้วยังอ้างอิงใบขอซื้อนี้อยู่ จึงลบไม่ได้ ใช้การยกเลิกแทน`
+        : `ยกเลิกใบขอซื้อ ${pr.pr_no}? เอกสารจะยังอยู่ในระบบในสถานะยกเลิก`,
+      { title: 'ยกเลิกใบขอซื้อ', confirmLabel: 'ยกเลิกใบขอซื้อ', cancelLabel: 'ปิด', danger: true, placeholder: 'เหตุผลการยกเลิก' }
+    )
+    if (!reason?.trim()) return
+    const { error } = await supabase.rpc('cancel_purchase_requisition', { p_pr_id: pr.id, p_reason: reason.trim() })
+    if (error) return toast('ยกเลิกใบขอซื้อไม่สำเร็จ: ' + rpcErrorText(error))
+    loadData()
   }
 
   // ฟังก์ชันคำนวณและตั้งค่าปุ่มลัดวันที่ด่วน
@@ -444,22 +489,34 @@ export default function PurchasingHub() {
 
   // ฟังก์ชันลบ PO
   const handleDeletePo = async (poToDelete) => {
-    if (!await confirmDanger(`ยืนยันการลบใบสั่งซื้อ ${poToDelete.po_no}? ข้อมูลและรายการวัสดุจะถูกลบออกจากระบบ`)) return
+    setActiveDropdown(null)
+    let cancelInstead = false
     try {
-      const { error: rpcErr } = await supabase.rpc('delete_purchase_order', {
-        p_po_id: poToDelete.id,
-        p_reason: 'ลบจากหน้ารายการจัดซื้อ',
+      const { deleted } = await tryDeleteDocument({
+        type: 'PO',
+        id: poToDelete.id,
+        docNo: poToDelete.po_no,
+        remove: async () => {
+          const { error } = await supabase.rpc('delete_purchase_order', {
+            p_po_id: poToDelete.id,
+            p_reason: 'ลบจากหน้ารายการจัดซื้อ',
+          })
+          if (error) throw error
+        },
+        deps: {
+          showBlocked: async (a) => {
+            const { canCancel } = poActionsFromLinks(poToDelete, a.links)
+            cancelInstead = await showBlockedByLinks(canCancel ? { ...a, actionLabel: 'ยกเลิกใบสั่งซื้อแทน' } : a)
+          },
+        },
       })
-      if (rpcErr && !isRpcMissing(rpcErr)) throw rpcErr
-      if (rpcErr) {
-        // Fallback delete (RPC missing only)
-        const { error: directErr } = await supabase.from('purchase_orders').delete().eq('id', poToDelete.id)
-        if (directErr) throw directErr
+      if (deleted) setPos((prev) => prev.filter((p) => p.id !== poToDelete.id))
+      if (cancelInstead) {
+        setPoToCancel(poToDelete)
+        setCancelListReason('')
       }
-      setPos((prev) => prev.filter((p) => p.id !== poToDelete.id))
-      setActiveDropdown(null)
     } catch (err) {
-      toast('ไม่สามารถลบใบสั่งซื้อได้: ' + (err.message || 'โปรดตรวจสอบสิทธิ์หรือรายการตรวจรับของ'))
+      toast('ไม่สามารถลบใบสั่งซื้อได้: ' + rpcErrorText(err))
     }
   }
 
@@ -475,28 +532,12 @@ export default function PurchasingHub() {
         p_po_id: poToCancel.id,
         p_reason: cancelListReason.trim(),
       })
-      if (rpcErr && !isRpcMissing(rpcErr)) throw rpcErr
-      if (rpcErr) {
-        const remarksWithReason = [poToCancel.remarks, `[ยกเลิกเมื่อ ${new Date().toLocaleString('th-TH')}]: ${cancelListReason.trim()}`].filter(Boolean).join(' | ')
-        const { error: updErr } = await supabase.from('purchase_orders').update({
-          status: 'cancelled',
-          remarks: remarksWithReason,
-          updated_at: new Date().toISOString(),
-        }).eq('id', poToCancel.id)
-        if (updErr) throw updErr
-
-        if (poToCancel.pr_id) {
-          await supabase.from('purchase_requisitions').update({
-            status: 'approved',
-            updated_at: new Date().toISOString(),
-          }).eq('id', poToCancel.pr_id).throwOnError()
-        }
-      }
+      if (rpcErr) throw rpcErr
       setPoToCancel(null)
       setCancelListReason('')
       loadData()
     } catch (err) {
-      toast('ยกเลิกใบสั่งซื้อไม่สำเร็จ: ' + (err.message || 'เกิดข้อผิดพลาด'))
+      toast('ยกเลิกใบสั่งซื้อไม่สำเร็จ: ' + rpcErrorText(err))
     } finally {
       setCancellingList(false)
     }
@@ -2620,6 +2661,7 @@ export default function PurchasingHub() {
           {activeDropdown.type === 'po' && (() => {
             const po = activeDropdown.item
             const poPayable = getPoPayable(po)
+            const poActs = poActionsFromLinks(po, menuPoLinks?.id === po.id ? menuPoLinks.links : null)
 
             return (
               <div className="space-y-1">
@@ -2704,7 +2746,7 @@ export default function PurchasingHub() {
                     </Link>
                   )}
 
-                  {canCreate && po.status !== 'cancelled' && (
+                  {canCreate && poActs.canCancel && (
                     <button
                       type="button"
                       onClick={() => {
@@ -2719,7 +2761,11 @@ export default function PurchasingHub() {
                     </button>
                   )}
 
-                  {canCreate && (
+                  {canCreate && menuPoLinks?.id !== po.id && (
+                    <div className="px-2.5 py-1.5 text-xs text-slate-400">กำลังตรวจสอบเอกสารที่เชื่อมอยู่...</div>
+                  )}
+
+                  {canCreate && poActs.canDelete && (
                     <button
                       type="button"
                       onClick={() => {
@@ -2740,6 +2786,7 @@ export default function PurchasingHub() {
           {activeDropdown.type === 'pr' && (() => {
             const pr = activeDropdown.item
             const linkedPos = poByPrId[pr.id] || []
+            const prActs = prActions(pr, linkedPos)
 
             return (
               <div className="space-y-1">
@@ -2790,7 +2837,18 @@ export default function PurchasingHub() {
                     </Link>
                   )}
 
-                  {canCreate && linkedPos.length === 0 && (
+                  {canCreate && prActs.canCancel && (
+                    <button
+                      type="button"
+                      onClick={() => handleCancelPr(pr)}
+                      className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer text-left border-t border-slate-100 dark:border-slate-800 mt-1 pt-1"
+                    >
+                      <XCircle className="h-3.5 w-3.5 text-rose-600" />
+                      <span>ยกเลิกใบขอซื้อ</span>
+                    </button>
+                  )}
+
+                  {canCreate && prActs.canDelete && (
                     <button
                       type="button"
                       onClick={() => {

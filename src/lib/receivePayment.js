@@ -106,6 +106,7 @@ export async function executeReceivePayment({
 
   // ใช้สถานะ 'รออนุมัติ' ก่อน เพื่อไม่ให้ติด trigger ตรวจดุลบัญชีก่อนสร้าง journal_entry_lines
   let currentJvId = null
+  let jvErrMsg = '' // DB reason (e.g. period lock, migration 165) shown to the user when both inserts fail
   try {
     const { data: jv, error: jvErr } = await supabase
       .from('journal_entries')
@@ -125,8 +126,9 @@ export async function executeReceivePayment({
       currentJvId = jv.id
     } else {
       console.warn('JV insert warning:', jvErr?.message)
+      jvErrMsg = jvErr?.message || ''
       // Fallback: insert without status field
-      const { data: fbJv } = await supabase
+      const { data: fbJv, error: fbErr } = await supabase
         .from('journal_entries')
         .insert({
           entry_no: jvNo,
@@ -138,12 +140,16 @@ export async function executeReceivePayment({
         })
         .select('id')
       if (fbJv && fbJv[0]) currentJvId = fbJv[0].id
+      else if (fbErr?.message && fbErr.message !== jvErrMsg) jvErrMsg = [jvErrMsg, fbErr.message].filter(Boolean).join(' / ')
     }
   } catch (e) {
     console.warn('Journal entry create error:', e)
+    jvErrMsg = jvErrMsg || e?.message || ''
   }
   if (!currentJvId) {
-    throw new Error('สร้างรายการบัญชี (JV) ไม่สำเร็จ — ยังไม่ได้บันทึกการจ่ายเงิน')
+    throw new Error(jvErrMsg
+      ? `สร้างรายการบัญชี (JV) ไม่สำเร็จ: ${jvErrMsg} — ยังไม่ได้บันทึกการจ่ายเงิน`
+      : 'สร้างรายการบัญชี (JV) ไม่สำเร็จ — ยังไม่ได้บันทึกการจ่ายเงิน')
   }
 
   // 3. บันทึกบรรทัดเดบิต/เครดิต (Journal Entry Lines)

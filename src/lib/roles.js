@@ -63,6 +63,8 @@ export const NAV_ITEMS = [
       { path: '/accounting/po-tax-filing', label: 'ยื่นภาษีซื้อจากใบ PO', roles: ALL_ROLES },
       { path: '/accounting/chart-of-accounts', label: 'ผังบัญชี (Chart of Accounts)', roles: ALL_ROLES },
       { path: '/accounting/account-settings', label: 'ตั้งค่าบัญชี', roles: ALL_ROLES },
+      { path: '/accounting/audit-log', label: 'ประวัติการแก้ไข (Audit Log)', roles: ALL_ROLES },
+      { path: '/accounting/period-lock', label: 'ล็อกงวดบัญชี', roles: ALL_ROLES },
     ],
   },
   {

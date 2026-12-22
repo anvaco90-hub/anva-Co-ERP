@@ -261,7 +261,7 @@ export default function BOQForm() {
   const [presetRows, setPresetRows] = useState([])
   const presets = useMemo(() => buildPresets(presetRows), [presetRows])
   const catalogOptions = useMemo(
-    () => catalog.map((c) => ({ value: c.item_name, label: c.item_name, badge: c.item_code, subLabel: 'จากคลังสินค้า' })),
+    () => catalog.filter((c) => c.is_active !== false).map((c) => ({ value: c.item_name, label: c.item_name, badge: c.item_code, subLabel: 'จากคลังสินค้า' })),
     [catalog]
   )
 
@@ -309,7 +309,7 @@ export default function BOQForm() {
 
     fetchAll(() => supabase
       .from('inventory_items')
-      .select('id, item_code, item_name, unit, avg_unit_cost')
+      .select('*') // '*' so is_active arrives once migration 161 is applied (an explicit column fails before)
       .order('item_name'))
       .then(({ data }) => setCatalog(data ?? []))
 

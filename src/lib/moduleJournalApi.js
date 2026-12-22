@@ -3,6 +3,7 @@ import { supabase } from './supabase'
 import { toast } from './toast'
 import { confirmDialog } from './confirmDialog'
 import { errorMessage } from './permissions'
+import { isRpcMissing } from './rpcErrors'
 import { baht } from './projects'
 import { entriesTotal } from './moduleJournal'
 
@@ -18,7 +19,7 @@ export async function postModuleJvs(prefix, entries, what) {
   const ok = await confirmDialog(`ลงบัญชี${what} ${entries.length} รายการ ยอดรวม ${baht(entriesTotal(entries))}? (ถ้าเคยลงแล้วจะแทนที่ของเดิม)`)
   if (!ok) return false
   const { error } = await supabase.rpc('post_module_jvs', { p_prefix: prefix, p_entries: entries })
-  if (error) { toast(`ลงบัญชีไม่สำเร็จ (รัน migration 113 แล้วหรือยัง): ${errorMessage(error)}`, 'error'); return false }
+  if (error) { toast(`ลงบัญชีไม่สำเร็จ${isRpcMissing(error) ? ' (รัน migration 113 แล้วหรือยัง)' : ''}: ${errorMessage(error)}`, 'error'); return false }
   toast('ลงบัญชีแล้ว', 'success')
   return true
 }

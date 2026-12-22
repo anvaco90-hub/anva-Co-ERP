@@ -1,6 +1,7 @@
 import { confirmDanger } from '../../lib/confirmDialog'
 import { useCallback, useEffect, useRef, useState, useMemo } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { deleteProject, projectActionErrorText } from "../../lib/projectDelete";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../context/AuthContext";
 import { BUDGET_CATEGORIES, baht, calcDurationDays } from "../../lib/projects";
@@ -68,6 +69,7 @@ async function safeListQuery(promise, label) {
 
 export default function ProjectDetail() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { profile } = useAuth();
   const canEdit = can(profile.role, "projects");
   const canIssue = can(profile.role, "stock_issue");
@@ -622,6 +624,18 @@ export default function ProjectDetail() {
             )}
             {canEdit && !isSimulation && (
               <Button as={Link} to={`/projects/${id}/edit`} variant="secondary" size="sm" icon={<Edit2 className="h-4 w-4" />}>แก้ไข</Button>
+            )}
+            {canEdit && !isSimulation && (
+              <Button variant="secondary" size="sm" icon={<Trash2 className="h-4 w-4 text-rose-600" />} tooltip="ลบโครงการ (ลบได้เมื่อไม่มีเอกสารที่เกี่ยวข้อง)"
+                onClick={async () => {
+                  try {
+                    const { deleted, cancelledAt } = await deleteProject(project);
+                    if (deleted) navigate("/projects");
+                    if (cancelledAt) setProject((p) => ({ ...p, status: "cancelled", updated_at: cancelledAt }));
+                  } catch (err) {
+                    toast(projectActionErrorText(err), "error");
+                  }
+                }}>ลบ</Button>
             )}
           </div>
         </div>

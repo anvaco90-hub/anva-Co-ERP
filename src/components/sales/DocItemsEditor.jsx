@@ -28,6 +28,7 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
       label: c.item_name,
       badge: c.item_code,
       subLabel: `คงเหลือ ${formatIntQty(c.qty_on_hand || 0)} ${c.unit || ''}`,
+      active: c.is_active !== false,
     })),
     [catalogItems]
   )
@@ -99,7 +100,7 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
                           allowCustom
                           value={catalogItems.some((c) => c.id === it.item_id) ? it.item_id : it.item_name}
                           onChange={(val, opt) => pickItem(i, val, opt)}
-                          options={catalogOptions.filter((o) => o.value === it.item_id || !items.some((x) => x.item_id === o.value))}
+                          options={catalogOptions.filter((o) => o.value === it.item_id || (o.active && !items.some((x) => x.item_id === o.value)))}
                           maxOptions={60}
                           customLabel={(text) => `ใช้ "${text}" เป็นชื่อรายการ`}
                           placeholder="ค้นหาสินค้าจากสโตร์ หรือพิมพ์ชื่อเอง..."

@@ -1,13 +1,13 @@
-import { CalendarClock, CheckCircle2, HardHat, PauseCircle } from 'lucide-react'
+import { CalendarClock, CheckCircle2, HardHat, PauseCircle, XCircle } from 'lucide-react'
 import StatusPillMenu from '../../components/common/StatusPillMenu'
 import StatusBadge from './StatusBadge'
-import { STATUS_LABELS, STATUS_STYLES, setProjectStatus } from '../../lib/projects'
+import { STATUS_LABELS, STATUS_OPTIONS, STATUS_STYLES, setProjectStatus } from '../../lib/projects'
 import { supabase } from '../../lib/supabase'
 import { toast } from '../../lib/toast'
 import { errorMessage } from '../../lib/permissions'
 
-const ICONS = { planning: CalendarClock, in_progress: HardHat, on_hold: PauseCircle, completed: CheckCircle2 }
-const OPTIONS = Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label, Icon: ICONS[value], iconColor: 'text-slate-500' }))
+const ICONS = { planning: CalendarClock, in_progress: HardHat, on_hold: PauseCircle, completed: CheckCircle2, cancelled: XCircle }
+const OPTIONS = STATUS_OPTIONS.map((o) => ({ ...o, Icon: ICONS[o.value], iconColor: 'text-slate-500' }))
 
 export default function ProjectStatusControl({ project, canEdit, onChanged }) {
   if (!canEdit || !ICONS[project.status]) return <StatusBadge status={project.status} />

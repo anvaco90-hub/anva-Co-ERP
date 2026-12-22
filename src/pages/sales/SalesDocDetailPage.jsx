@@ -604,7 +604,7 @@ export default function SalesDocDetailPage({ docType }) {
 
       {printOpen && <SalesDocPrintModal docType={docType} doc={doc} chain={chain} onClose={() => setPrintOpen(false)} />}
       {cancelOpen && (
-        <CancelDocDialog docType={docType} docId={doc.id} onClose={() => setCancelOpen(false)} onDone={() => { setCancelOpen(false); load() }} />
+        <CancelDocDialog docType={docType} docId={doc.id} docNo={docNo(docType, doc)} onClose={() => setCancelOpen(false)} onDone={() => { setCancelOpen(false); load() }} />
       )}
       {backfillOpen && (
         <BackfillBillingItemsModal

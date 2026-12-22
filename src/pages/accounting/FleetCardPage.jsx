@@ -5,7 +5,7 @@ import { useOutletContext } from 'react-router-dom'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
 import { toast } from '../../lib/toast'
-import { confirmDialog } from '../../lib/confirmDialog'
+import { tryDeleteDocument, showBlockedByLinks } from '../../lib/deleteFlow'
 import { baht } from '../../lib/projects'
 import { localToday } from '../../lib/dates'
 import { requireWrite, errorMessage } from '../../lib/permissions'
@@ -107,10 +107,26 @@ export default function FleetCardPage() {
   }
   const remove = async (r) => {
     if (!requireWrite(profile?.role, 'accounting')) return
-    if (!(await confirmDialog(`ลบรายการเติมน้ำมัน ${r.vehicle_plate} ${baht(r.amount)} บาท?`, { danger: true, confirmLabel: 'ลบ' }))) return
-    const { error } = await supabase.from('fleet_card_expenses').delete().eq('id', r.id)
-    if (error) return toast(errorMessage(error), 'error')
-    load()
+    // the journal is month-level: un-post the row's own month, not the filter month (oneMonth)
+    const month = String(r.transaction_date || '').slice(0, 7)
+    let unpostInstead = false
+    try {
+      const { deleted } = await tryDeleteDocument({
+        type: 'FLEET',
+        id: r.id,
+        docNo: r.slip_no || `${r.vehicle_plate} ${baht(r.amount)} บาท`,
+        remove: async () => {
+          const { error } = await supabase.from('fleet_card_expenses').delete().eq('id', r.id)
+          if (error) throw error
+        },
+        // FLEET links are only the month's journals (migration 158), so a block always means "posted"
+        deps: { showBlocked: async (a) => { unpostInstead = await showBlockedByLinks({ ...a, actionLabel: 'ยกเลิกการลงบัญชี' }) } },
+      })
+      if (deleted) load()
+    } catch (err) {
+      toast(errorMessage(err), 'error')
+    }
+    if (unpostInstead && (await unpostModuleJvs(fleetPrefix(month), `ค่าน้ำมันเดือน ${month}`))) load()
   }
 
   return (

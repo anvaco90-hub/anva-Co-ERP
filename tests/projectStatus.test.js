@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { setProjectStatus } from '../src/lib/projects.js'
+import { readFileSync } from 'node:fs'
+import { setProjectStatus, STATUS_LABELS, STATUS_STYLES, STATUS_OPTIONS } from '../src/lib/projects.js'
 
 const fake = (result) => {
   const calls = []
@@ -23,6 +24,32 @@ test('a refused update (no row) throws', async () => {
 
 test('an unknown status never reaches the database', async () => {
   const client = fake({ data: {}, error: null })
-  await assert.rejects(setProjectStatus(client, 'p1', 'cancelled'))
+  await assert.rejects(setProjectStatus(client, 'p1', 'bogus'))
   assert.equal(client.calls.length, 0)
+})
+
+test('cancelled project status has a Thai label and a style', () => {
+  assert.equal(STATUS_LABELS.cancelled, 'ยกเลิก')
+  assert.ok(STATUS_STYLES.cancelled)
+})
+
+test('cancelled is saved (migration 161 allows it in projects_status_check)', async () => {
+  const client = fake({ data: { updated_at: 'T' }, error: null })
+  assert.equal(await setProjectStatus(client, 'p1', 'cancelled'), 'T')
+  assert.equal(client.calls.find((c) => c[0] === 'update')[1].status, 'cancelled')
+})
+
+test('status control offers every status, cancelled included', () => {
+  assert.deepEqual(STATUS_OPTIONS.map((o) => o.value), Object.keys(STATUS_LABELS))
+  assert.deepEqual(STATUS_OPTIONS.find((o) => o.value === 'cancelled'), { value: 'cancelled', label: 'ยกเลิก' })
+})
+
+test('every status has a style and a control icon (a status without an icon renders read-only)', () => {
+  const src = readFileSync(new URL('../src/pages/projects/ProjectStatusControl.jsx', import.meta.url), 'utf8')
+  const icons = /const ICONS = \{([^}]*)\}/.exec(src)?.[1] ?? ''
+  for (const key of Object.keys(STATUS_LABELS)) {
+    assert.ok(STATUS_STYLES[key], `style for ${key}`)
+    assert.match(icons, new RegExp(`\\b${key}:`), `icon for ${key}`)
+  }
+  assert.match(src, /STATUS_OPTIONS/, 'control builds its options from STATUS_OPTIONS')
 })

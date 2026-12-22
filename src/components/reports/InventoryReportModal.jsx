@@ -129,7 +129,8 @@ export default function InventoryReportModal({
           })
 
           // 2. เบิกจ่าย
-          ; (issuesRes.data || []).filter(isStockIssuePosted).forEach((iss) => {
+          // ยกเลิก (162) ยังนับเป็นจ่ายออก: ของที่คืนกลับมาอยู่ในล็อต adjustment ที่นับเป็นรับเข้าแล้ว
+          ; (issuesRes.data || []).filter((iss) => isStockIssuePosted(iss) || iss.approval_status === 'ยกเลิก').forEach((iss) => {
             ; (iss.stock_issue_items || []).forEach((item) => {
               if (!item.item_id) return
               if (!moveMap[item.item_id]) moveMap[item.item_id] = { inQty: 0, outQty: 0, adjQty: 0 }

@@ -125,6 +125,7 @@ export default function POForm() {
     if (!id) {
       supabase.from('purchase_requisitions')
         .select('id, pr_no, request_date, status, project_id, projects(id, project_code, project_name)')
+        .neq('status', 'cancelled')
         .order('request_date', { ascending: false })
         .then(({ data }) => setPendingPrs(data ?? []))
     }
@@ -319,6 +320,11 @@ export default function POForm() {
     ])
     if (a.error) {
       return setError('ไม่พบข้อมูลใบขอซื้อ')
+    }
+    // ?pr=<id> can still point at a cancelled PR; create_purchase_order (160) refuses it too
+    if (a.data.status === 'cancelled') {
+      setPr(null)
+      return setError('ใบขอซื้อนี้ถูกยกเลิกแล้ว ออกใบสั่งซื้อไม่ได้')
     }
     setError('')
     setPr(a.data)
@@ -681,7 +687,7 @@ export default function POForm() {
   const ready = hasVendor && itemsValid(items) && (id ? po : (isDirectPo || pr || items.length > 0))
   const hasReceived = items.some((i) => Number(i.received) > 0)
 
-  // ตัวเลือกสำหรับ SearchableSelect ในการพิมพ์ค้นหา (เพิ่มตัวเลือกสั่งซื้อตรง และค้นหา PR ได้ทุกสถานะ)
+  // ตัวเลือกสำหรับ SearchableSelect ในการพิมพ์ค้นหา (เพิ่มตัวเลือกสั่งซื้อตรง และค้นหา PR ได้ทุกสถานะ ยกเว้นที่ยกเลิกแล้ว)
   const prOptions = [
     {
       value: 'DIRECT_PO',

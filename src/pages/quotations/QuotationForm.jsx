@@ -321,7 +321,7 @@ export default function QuotationForm() {
       supabase.from('projects').select('id, project_code, project_name, client_name').order('project_code'),
       fetchUnifiedCustomers({ includeInactive: true }).catch(() => []),
       supabase.from('boqs').select('*').order('created_at', { ascending: false }),
-      fetchAll(() => supabase.from('inventory_items').select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost').order('item_name')),
+      fetchAll(() => supabase.from('inventory_items').select('*').order('item_name')),
     ]).then(([projRes, unifiedCusts, boqRes, invRes]) => {
       const projList = projRes.data ?? []
       const custList = unifiedCusts ?? []
@@ -726,6 +726,7 @@ export default function QuotationForm() {
         label: c.item_name,
         badge: c.item_code,
         subLabel: `คงเหลือ ${formatIntQty(c.qty_on_hand || 0)} ${c.unit || ''}`,
+        active: c.is_active !== false,
       })),
     [catalog]
   )
@@ -1547,7 +1548,7 @@ export default function QuotationForm() {
                             } else handleSelectCatalogItem(idx, val)
                           }}
                           options={catalogOptions
-                            .filter((o) => o.value === it.item_id || !items.some((x) => x.item_id === o.value))
+                            .filter((o) => o.value === it.item_id || (o.active && !items.some((x) => x.item_id === o.value)))
                             .map((o) => (o.value === it.item_id ? { ...o, subLabel: '' } : o))}
                           maxOptions={60}
                           customLabel={(text) => `ใช้ "${text}" เป็นรายการใหม่`}
@@ -1564,7 +1565,7 @@ export default function QuotationForm() {
                           onChange={(val) => updItem(idx, 'item_name', val || '')}
                           options={catalogOptions
                             .map((o) => ({ ...o, value: o.label }))
-                            .filter((o) => o.value === it.item_name || !items.some((x) => x.item_name === o.value))}
+                            .filter((o) => o.value === it.item_name || (o.active && !items.some((x) => x.item_name === o.value)))}
                           maxOptions={60}
                           customLabel={(text) => `ใช้ "${text}" เป็นชื่อรายการ`}
                           placeholder="ระบุชื่อสินค้า / บริการ หรือเลือกจากคลังสินค้า..."

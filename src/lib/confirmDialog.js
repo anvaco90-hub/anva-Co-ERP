@@ -3,18 +3,25 @@
 let listener = null
 
 /** @returns {Promise<boolean>} true = confirmed. Resolves false when no host is mounted, so nothing destructive runs silently. */
-export function confirmDialog(message, { title = 'ยืนยัน', confirmLabel = 'ยืนยัน', cancelLabel = 'ยกเลิก', danger = false } = {}) {
+export function confirmDialog(message, { title = 'ยืนยัน', confirmLabel = 'ยืนยัน', cancelLabel = 'ยกเลิก', danger = false, subject, alertOnly = false, details } = {}) {
   return new Promise((resolve) => {
     if (!listener) return resolve(false)
-    listener({ message, title, confirmLabel, cancelLabel, danger, resolve })
+    listener({ message, title, confirmLabel, cancelLabel, danger, subject, alertOnly, details, resolve })
   })
 }
 
+/** Splits `message` around the `{subject}` token so the UI can highlight the subject. @returns {string[]} [before, subject, after], or [message] when there is no token or subject. */
+export function splitSubject(message, subject) {
+  if (!subject || typeof message !== 'string' || !message.includes('{subject}')) return [message]
+  const i = message.indexOf('{subject}')
+  return [message.slice(0, i), subject, message.slice(i + '{subject}'.length)]
+}
+
 /** Replacement for window.prompt. @returns {Promise<string|null>} entered text, or null when cancelled / no host mounted. */
-export function promptDialog(message, { title = 'ระบุข้อมูล', confirmLabel = 'ยืนยัน', cancelLabel = 'ยกเลิก', danger = false, placeholder = '' } = {}) {
+export function promptDialog(message, { title = 'ระบุข้อมูล', confirmLabel = 'ยืนยัน', cancelLabel = 'ยกเลิก', danger = false, placeholder = '', subject } = {}) {
   return new Promise((resolve) => {
     if (!listener) return resolve(null)
-    listener({ message, title, confirmLabel, cancelLabel, danger, input: { placeholder }, resolve })
+    listener({ message, title, confirmLabel, cancelLabel, danger, subject, input: { placeholder }, resolve })
   })
 }
 

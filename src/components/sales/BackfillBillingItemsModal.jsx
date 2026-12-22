@@ -81,7 +81,7 @@ export default function BackfillBillingItemsModal({
         .limit(200),
       supabase
         .from('inventory_items')
-        .select('id, item_code, item_name, unit, avg_unit_cost, qty_on_hand, item_categories(name)')
+        .select('*, item_categories(name)') // '*' so is_active arrives once migration 161 is applied (an explicit column fails before)
         .order('item_name'),
     ])
       .then(([qtRes, itemRes]) => {

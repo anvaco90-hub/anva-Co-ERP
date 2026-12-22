@@ -111,3 +111,23 @@ export function computeProcurementFlow({
     },
   }
 }
+
+/**
+ * Delete/cancel buttons of a PO, from its `document_links('PO')` rows (null = not loaded yet: show neither).
+ * Mirrors the DB: delete needs no links and no payment (guard 159 + delete_purchase_order 160);
+ * cancel_purchase_order refuses a paid PO (PV/AP links, deposit) and reverses receipts itself.
+ */
+export function poActionsFromLinks(po, links) {
+  if (!po || !links) return { canDelete: false, canCancel: false }
+  const paid = Number(po.deposit_paid_amount || 0) > 0 || links.some((l) => l.doc_type === 'PV' || l.doc_type === 'AP')
+  return { canDelete: links.length === 0 && !paid, canCancel: po.status !== 'cancelled' && !paid }
+}
+
+/** Delete/cancel buttons of a PR. Any PO row (even cancelled) blocks delete via the FK; cancel needs every PO cancelled. */
+export function prActions(pr, linkedPos = []) {
+  if (!pr) return { canDelete: false, canCancel: false }
+  return {
+    canDelete: linkedPos.length === 0,
+    canCancel: pr.status !== 'cancelled' && linkedPos.every((p) => p.status === 'cancelled'),
+  }
+}

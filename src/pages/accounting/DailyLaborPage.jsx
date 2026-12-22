@@ -5,7 +5,7 @@ import { useOutletContext } from 'react-router-dom'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
 import { toast } from '../../lib/toast'
-import { confirmDialog } from '../../lib/confirmDialog'
+import { tryDeleteDocument, showBlockedByLinks } from '../../lib/deleteFlow'
 import { baht } from '../../lib/projects'
 import { requireWrite, errorMessage } from '../../lib/permissions'
 import { useAuth } from '../../context/AuthContext'
@@ -95,10 +95,27 @@ export default function DailyLaborPage() {
 
   const remove = async (sheet) => {
     if (!requireWrite(profile?.role, 'expenses')) return
-    if (!(await confirmDialog(`ลบรายการค่าแรง "${sheet.title}"?`, { danger: true, confirmLabel: 'ลบ' }))) return
-    const { error } = await supabase.from('daily_labor_sheets').delete().eq('id', sheet.id)
-    if (error) return toast(errorMessage(error), 'error')
-    load()
+    let unpostInstead = false
+    try {
+      const { deleted } = await tryDeleteDocument({
+        type: 'LABOR',
+        id: sheet.id,
+        docNo: sheet.title,
+        remove: async () => {
+          const { error } = await supabase.from('daily_labor_sheets').delete().eq('id', sheet.id)
+          if (error) throw error
+        },
+        deps: {
+          showBlocked: async (a) => {
+            unpostInstead = await showBlockedByLinks(isPosted(sheet) ? { ...a, actionLabel: 'ยกเลิกลงบัญชี' } : a)
+          },
+        },
+      })
+      if (deleted) load()
+    } catch (err) {
+      toast(errorMessage(err), 'error')
+    }
+    if (unpostInstead) await unpost(sheet)
   }
 
   const isPosted = (sheet) => [...posted].some((k) => k.startsWith(laborPrefix(sheet.id)))

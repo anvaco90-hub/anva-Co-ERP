@@ -5,6 +5,7 @@ import {
   calculateStoreMaterialNetCost,
   isApprovedQuotationStatus,
   isCancelledStatus,
+  isStockIssuePosted,
   normalizeBudgetCategory,
   poBoughtItemIdsOf,
   resolveExpenseBudgetCategory,
@@ -64,7 +65,7 @@ function stockRowsOf(issues, adjustments, poBought) {
     return { ...base, itemName: item.item_name || '-', unit: item.unit || '', qty, unitCost, amount: r2(qty * unitCost), inPo: itemId != null && poBought.has(itemId) }
   }
   const issued = issues
-    .filter((i) => !isCancelledStatus(i.status) && i.approval_status !== 'รออนุมัติ' && i.approval_status !== 'ไม่อนุมัติ')
+    .filter((i) => !isCancelledStatus(i.status) && isStockIssuePosted(i))
     .flatMap((i) => (i.stock_issue_items || []).map((l, n) => row(l, Number(l.quantity) || 0, { id: `${i.id}-${n}`, no: i.issue_no, date: i.issue_date })))
   const returned = adjustments
     .map((a) => ({ a, diff: Number(a.qty_after || 0) - Number(a.qty_before || 0) }))
@@ -225,7 +226,7 @@ export function projectAlerts(sheet, project = {}, today = '') {
 
   if (project.status === 'on_hold') add('bad', 'โครงการหยุดชั่วคราว', 'ตรวจสอบก่อนสั่งซื้อหรือวางบิลเพิ่ม')
   const end = [day(project.end_date), day(project.contract_extension_end)].sort().pop()
-  if (end && end < today && project.status !== 'completed') add('bad', 'เลยกำหนดสัญญา', `${Math.round((new Date(today) - new Date(end)) / 86400000)} วัน`)
+  if (end && end < today && !['completed', 'cancelled'].includes(project.status)) add('bad', 'เลยกำหนดสัญญา', `${Math.round((new Date(today) - new Date(end)) / 86400000)} วัน`)
 
   if (sheet.budget > 0 && sheet.remaining < 0) add('bad', 'ใช้เกินงบรวม', baht(-sheet.remaining))
   // a project whose budget was never split by category has nothing to compare against

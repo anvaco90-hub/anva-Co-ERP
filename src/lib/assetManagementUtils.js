@@ -90,6 +90,11 @@ export function hasOverlappingDepreciationPeriod(postings = [], periodStart, per
   })
 }
 
+/** True when `period` ({ start, end }) can be posted: no non-cancelled posting overlaps it (overlaps would double-depreciate too). */
+export function canRepostPeriod(postings = [], period = {}) {
+  return !hasOverlappingDepreciationPeriod(postings, period.start, period.end)
+}
+
 /**
  * Compute Pro-rata Daily Straight-Line depreciation (supporting 365/366 leap year & salvage cap).
  */
