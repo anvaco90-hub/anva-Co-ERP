@@ -4,9 +4,7 @@ import { STORE_TABS } from '../../lib/roles'
 import { can } from '../../lib/permissions'
 import { Outlet, useLocation, Link } from 'react-router-dom'
 import ModuleTabsBar from '../../components/common/ModuleTabsBar'
-import AlertBanner from '../../components/common/AlertBanner'
 import { supabase } from '../../lib/supabase'
-import { getPoDueStatus } from '../../lib/poDueStatus'
 import {
   Package,
   Layers,
@@ -29,7 +27,6 @@ export default function StoreLayout() {
   const location = useLocation()
   const { profile } = useAuth()
   const [pendingPoCount, setPendingPoCount] = useState(0)
-  const [nextPo, setNextPo] = useState(null) // the awaited PO due first
   const [pendingIssueCount, setPendingIssueCount] = useState(0)
 
   useEffect(() => {
@@ -37,10 +34,8 @@ export default function StoreLayout() {
       Promise.all([
         supabase
           .from('purchase_orders')
-          .select('id, po_no, status, expected_delivery_date, custom_vendor_name, vendors(vendor_name)', { count: 'exact' })
-          .in('status', ['open', 'partial', 'pending_receipt'])
-          .order('expected_delivery_date', { ascending: true, nullsFirst: false })
-          .limit(1),
+          .select('id', { count: 'exact', head: true })
+          .in('status', ['open', 'partial', 'pending_receipt']),
         supabase
           .from('stock_issues')
           .select('id', { count: 'exact', head: true })
@@ -48,7 +43,6 @@ export default function StoreLayout() {
           .then((r) => (r.error ? { count: 0 } : r)),
       ]).then(([poRes, issRes]) => {
         setPendingPoCount(poRes.count || 0)
-        setNextPo(poRes.data?.[0] || null)
         setPendingIssueCount(issRes.count || 0)
       })
     }
@@ -57,8 +51,6 @@ export default function StoreLayout() {
     window.addEventListener('store-issues-updated', fetchPendingCounts)
     return () => window.removeEventListener('store-issues-updated', fetchPendingCounts)
   }, [location.pathname])
-
-  const onReceiving = location.pathname === '/store/receipts' && new URLSearchParams(location.search).get('tab') === 'pending'
 
   const flatItems = STORE_TABS.filter((t) => !t.module || can(profile?.role, t.module)).map((t) => ({
     to: t.path,
@@ -71,34 +63,12 @@ export default function StoreLayout() {
         : t.path === '/store/issues'
           ? pendingIssueCount
           : undefined,
-    badgeHighlight: t.path === '/store/receipts',
+    badgeHighlight: t.path === '/store/receipts' || t.path === '/store/issues',
   }))
 
   return (
     <div className="space-y-4 pb-12 text-slate-900 dark:text-slate-100">
       <ModuleTabsBar attached accent="amber" items={flatItems} />
-
-      {/* พัสดุที่สั่งแล้วรอรับเข้า (ในแท็บตรวจรับเห็นรายการอยู่แล้ว) */}
-      {pendingPoCount > 0 && !onReceiving && (
-        <AlertBanner
-          tone="sky"
-          title={`รอรับของ ${pendingPoCount} ใบสั่งซื้อ`}
-          detail={nextPo && `ถึงกำหนดก่อน ${nextPo.po_no} ${nextPo.custom_vendor_name || nextPo.vendors?.vendor_name || ''} (${getPoDueStatus(nextPo).label})`}
-          actionLabel="ไปตรวจรับ"
-          to="/store/receipts?tab=pending"
-        />
-      )}
-
-      {/* Pending Issue Approval Alert Banner */}
-      {pendingIssueCount > 0 && (
-        <AlertBanner
-          tone="amber"
-          title={`ใบเบิกรออนุมัติ ${pendingIssueCount} รายการ`}
-          detail="อนุมัติเพื่อตัดสต็อกและบันทึกต้นทุนเข้าโครงการ"
-          actionLabel="ไปอนุมัติ"
-          to="/store/issues?tab=pending"
-        />
-      )}
 
       {/* Main Page Content */ }
                 < div >

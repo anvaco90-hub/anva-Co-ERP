@@ -1,17 +1,22 @@
 import { useEffect, useState } from 'react'
 import Button from './Button'
-import { X } from 'lucide-react'
+import { ChevronDown, ChevronUp, X } from 'lucide-react'
 import { subscribeConfirm, splitSubject } from '../../lib/confirmDialog'
+
+// long detail lists (e.g. every doc blocking a delete) show this many, the rest behind "แสดงทั้งหมด"
+const DETAILS_PREVIEW = 6
 
 /** Renders the dialog behind confirmDialog(). Mount once near the app root. */
 export default function ConfirmHost() {
   const [req, setReq] = useState(null)
   const [text, setText] = useState('')
+  const [showAll, setShowAll] = useState(false)
 
   useEffect(() => subscribeConfirm((r) => {
     // a second request while one is open cancels the first rather than leaving its promise pending
     setReq((prev) => { prev?.resolve(prev.input ? null : false); return r })
     setText('')
+    setShowAll(false)
   }), [])
 
   useEffect(() => {
@@ -43,7 +48,24 @@ export default function ConfirmHost() {
             <>{parts[0]}<mark className="rounded bg-emerald-100 px-1 font-semibold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">“{parts[1]}”</mark>{parts[2]}</>
           ) : req.message}
         </p>
-        {req.details && <ul className="list-disc space-y-0.5 pl-5 text-sm text-slate-600 dark:text-slate-400">{req.details.map((d, i) => <li key={i}>{d}</li>)}</ul>}
+        {req.details && (
+          <div>
+            <ul className={`list-disc space-y-0.5 pl-5 text-sm text-slate-600 dark:text-slate-400 ${showAll ? 'max-h-72 overflow-y-auto pr-1' : ''}`}>
+              {(showAll ? req.details : req.details.slice(0, DETAILS_PREVIEW)).map((d, i) => <li key={i}>{d}</li>)}
+            </ul>
+            {req.details.length > DETAILS_PREVIEW && (
+              <button
+                type="button"
+                onClick={() => setShowAll((v) => !v)}
+                aria-expanded={showAll}
+                className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+              >
+                {showAll ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                {showAll ? 'แสดงน้อยลง' : `แสดงทั้งหมด (อีก ${req.details.length - DETAILS_PREVIEW} รายการ)`}
+              </button>
+            )}
+          </div>
+        )}
         {req.input && (
           <textarea
             rows={3}

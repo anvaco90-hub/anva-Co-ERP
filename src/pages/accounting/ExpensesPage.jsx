@@ -73,6 +73,7 @@ import StatusBadge, { STATUS_TONES } from '../../components/common/StatusBadge'
 import Button from '../../components/common/Button'
 import PageHeader from '../../components/common/PageHeader'
 import TableState from '../../components/common/TableState'
+import RowActionMenu from '../../components/common/RowActionMenu'
 
 // ไอคอนเฉพาะหน้านี้ ส่วนสีใช้ชุดกลางของ StatusBadge
 const statusMetaOf = (status, Icon) => {
@@ -1393,44 +1394,6 @@ export default function ExpensesPage() {
                     {/* Actions */}
                     <td className="py-2 px-3 text-right whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">
-                        {row.is_legacy === false && !row.po_id && row.status !== 'ยกเลิก' && payStatusById[row.id] !== 'ชำระเงินแล้ว' && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              openPay(row)
-                            }}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-emerald-50 hover:text-emerald-600 hover:border-emerald-200 transition cursor-pointer"
-                            title="บันทึกการจ่ายเงิน (จ่ายได้หลายงวด)"
-                            aria-label="บันทึกการจ่ายเงิน"
-                          >
-                            <CreditCard className="h-3.5 w-3.5" />
-                          </button>
-                        )}
-                        {row.is_legacy === false && (
-                          <Link
-                            to={`/accounting/expenses/${row.id}`}
-                            onClick={(e) => e.stopPropagation()}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-violet-50 hover:text-violet-600 hover:border-violet-200 transition"
-                            title="หน้าเอกสาร: ยกเลิกการจ่าย / ยกเลิกเอกสาร"
-                            aria-label="หน้าเอกสาร"
-                          >
-                            <FileText className="h-3.5 w-3.5" />
-                          </Link>
-                        )}
-                        {row.is_legacy === false && <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            // RPC docs (058) must go through update_expense so their JV is reposted
-                            navigate(`/accounting/expenses/${row.id}?edit=1`)
-                          }}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-amber-50 hover:text-amber-600 hover:border-amber-200 transition cursor-pointer"
-                          title="แก้ไขค่าใช้จ่าย"
-                          aria-label="แก้ไขค่าใช้จ่าย"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>}
                         <button
                           type="button"
                           onClick={(e) => {
@@ -1443,21 +1406,40 @@ export default function ExpensesPage() {
                         >
                           <Eye className="h-4 w-4" />
                         </button>
-                        {isReimbursable && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              if (!requireWrite(profile?.role, 'accounting')) return
-                              setReimburseTarget(row)
-                            }}
-                            className="inline-flex items-center gap-1 rounded-lg bg-[var(--primary)] px-2.5 py-1 text-sm font-semibold text-white shadow-sm hover:bg-[var(--primary-hover)] transition cursor-pointer"
-                            title="กดเพื่อโอนเงินคืนสำรองจ่ายให้พนักงาน"
-                          >
-                            <ArrowRightLeft className="h-3 w-3" />
-                            <span>คืนเงิน</span>
-                          </button>
-                        )}
+                        <RowActionMenu
+                          actions={[
+                            {
+                              label: 'บันทึกการจ่ายเงิน',
+                              icon: CreditCard,
+                              hidden: !(row.is_legacy === false && !row.po_id && row.status !== 'ยกเลิก' && payStatusById[row.id] !== 'ชำระเงินแล้ว'),
+                              onClick: () => openPay(row),
+                            },
+                            {
+                              label: 'แก้ไขค่าใช้จ่าย',
+                              icon: Pencil,
+                              hidden: row.is_legacy !== false,
+                              // RPC docs (058) must go through update_expense so their JV is reposted
+                              onClick: () => navigate(`/accounting/expenses/${row.id}?edit=1`),
+                            },
+                            {
+                              label: 'หน้าเอกสาร (ยกเลิกการจ่าย / ยกเลิกเอกสาร)',
+                              icon: FileText,
+                              hidden: row.is_legacy !== false,
+                              onClick: () => navigate(`/accounting/expenses/${row.id}`),
+                            },
+                            {
+                              label: 'คืนเงินสำรองจ่าย',
+                              icon: ArrowRightLeft,
+                              hidden: !isReimbursable,
+                              divider: true,
+                              onClick: () => {
+                                if (!requireWrite(profile?.role, 'accounting')) return
+                                setReimburseTarget(row)
+                              },
+                            },
+                          ]}
+                          widthClass="w-64"
+                        />
                       </div>
                     </td>
                   </tr>

@@ -978,7 +978,6 @@ export default function HRDashboard() {
       {activeTab !== 'approvals' && pendingLeaveItems.length > 0 && (
         <AlertBanner
           title={`ใบลารออนุมัติ ${pendingLeaveItems.length} รายการ`}
-          detail={`ล่าสุด ${pendingLeaveItems[0].emp_name} (${LEAVE_TYPE_LABELS[pendingLeaveItems[0].leave_type] || pendingLeaveItems[0].leave_type} · ${pendingLeaveItems[0].start_date}) · เหตุผล: ${pendingLeaveItems[0].reason || '-'}`}
           actionLabel="ไปอนุมัติ"
           onClick={() => selectHrTab('approvals')}
         />
@@ -1327,7 +1326,7 @@ export default function HRDashboard() {
                       <td className="px-3 py-1.5 font-mono whitespace-nowrap">{l.start_date} ถึง {l.end_date}</td>
                       <td className="px-3 py-1.5 text-center font-bold whitespace-nowrap">{l.days} วัน</td>
                       <td className="px-3 py-1.5 max-w-[260px]">
-                        <div className="truncate" title={l.reason || ''}>{l.reason || '-'}</div>
+                        <div className="line-clamp-2" title={l.reason || ''}>{l.reason || '-'}</div>
                         {l.status === 'rejected' && l.reject_reason && (
                           <div className="truncate text-xs text-rose-600" title={l.reject_reason}>ไม่อนุมัติ: {l.reject_reason}</div>
                         )}
@@ -1412,7 +1411,12 @@ export default function HRDashboard() {
                       <span>{l.emp_name}</span>
                       <span className="text-purple-700">{LEAVE_TYPE_LABELS[l.leave_type] || l.leave_type} ({l.days} วัน)</span>
                     </div>
-                    <div className="text-xs text-slate-500">{l.start_date} – {l.end_date} · {l.reason}</div>
+                    <div className="text-xs text-slate-500">{l.start_date} – {l.end_date}</div>
+                    {/* เหตุผลแยกบรรทัด อ่านได้ครบก่อนกดอนุมัติ; ฟอร์มยื่นลาบันทึก '-' เมื่อไม่กรอก */}
+                    <div className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-sm leading-relaxed text-slate-700 whitespace-pre-line break-words">
+                      <span className="text-xs font-semibold text-slate-500">เหตุผล: </span>
+                      {l.reason && l.reason.trim() !== '-' ? l.reason : <span className="text-slate-400">ไม่ได้ระบุเหตุผล</span>}
+                    </div>
                     {l.attachment_url && (
                       <FileLink fileKey={l.attachment_url} className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E88E5] hover:underline">
                         <ExternalLink className="h-3 w-3" />
@@ -1427,6 +1431,15 @@ export default function HRDashboard() {
                       )}
                       <button type="button" onClick={() => openRejectModal('leave', l)} className="rounded-lg border border-rose-200 text-rose-600 px-2.5 py-1 font-semibold cursor-pointer">
                         ปฏิเสธ
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedLeave(l)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                        title="ดูรายละเอียดใบลา รูปแนบ และประวัติการลา"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        <span>รายละเอียด</span>
                       </button>
                     </div>
                   </div>

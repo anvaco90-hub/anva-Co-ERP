@@ -29,12 +29,12 @@ const initcap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase()
 const isExpenseAccount = (a) => a.is_active !== false && ['Expense', 'Asset'].includes(a.account_category ?? initcap(a.account_type))
 const blank = (v) => v == null || String(v).trim() === ''
 
-const input = 'w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-1 focus:ring-emerald-600/20 disabled:bg-slate-100 dark:disabled:bg-slate-900 disabled:text-slate-500'
-const label = 'block text-sm font-bold text-slate-700 dark:text-slate-200 mb-1'
+const input = 'w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-1 focus:ring-emerald-600/20 disabled:bg-slate-100 dark:disabled:bg-slate-900 disabled:text-slate-500'
+const label = 'block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1'
 
 function Section({ title, children }) {
   return (
-    <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-2xs space-y-4">
+    <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 sm:p-4 shadow-2xs space-y-3">
       <h3 className="text-sm font-bold text-slate-900 dark:text-white">{title}</h3>
       {children}
     </section>
@@ -401,14 +401,14 @@ export default function ExpenseFormPage() {
   if (loading) return <p className="p-6 text-sm text-slate-500">กำลังโหลด...</p>
 
   return (
-    <div className="space-y-4 pb-12">
+    <div className="space-y-3 pb-12">
       <div className="flex items-center gap-3">
         <Link to={backTo} aria-label="ย้อนกลับ" className="rounded-xl border border-slate-300 dark:border-slate-700 p-2 hover:bg-slate-50 dark:hover:bg-slate-800">
           <ArrowLeft className="h-4 w-4" />
         </Link>
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">{title}</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight">{title}</h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             {po ? `อ้างอิงใบสั่งซื้อ ${po.po_no}` : 'เลขที่เอกสารออกอัตโนมัติเมื่อบันทึก'}
           </p>
         </div>
@@ -425,9 +425,8 @@ export default function ExpenseFormPage() {
       )}
 
       {locked && (
-        <div className="rounded-2xl border border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30 p-3 text-sm text-amber-900 dark:text-amber-200">
-          <p className="font-bold">ยอดผูกกับ PO แก้ที่ PO</p>
-          <p>แก้ได้เฉพาะหมวดบัญชีต่อบรรทัด หัก ณ ที่จ่าย ไฟล์แนบ และหมายเหตุ · ค่าใช้จ่ายจาก PO ไม่สร้างสมุดรายวันซ้ำ (PO/GRN บันทึกต้นทุนแล้ว)</p>
+        <div className="rounded-xl border border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+          <p><b>ยอดผูกกับ PO แก้ที่ PO</b> · แก้ได้เฉพาะหมวดบัญชีต่อบรรทัด หัก ณ ที่จ่าย ไฟล์แนบ และหมายเหตุ · ค่าใช้จ่ายจาก PO ไม่สร้างสมุดรายวันซ้ำ (PO/GRN บันทึกต้นทุนแล้ว)</p>
           {poMismatch && (
             <p className="mt-1 font-bold text-rose-700 dark:text-rose-300">
               ยอดรวมจากรายการ ({baht(totals.total_amount)}) ไม่เท่ากับยอด PO ({baht(poTotal)}) กรุณาแก้ที่ PO ก่อน
@@ -437,7 +436,8 @@ export default function ExpenseFormPage() {
       )}
 
       <Section title="ผู้จำหน่ายและเอกสาร">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+          <div className="sm:col-span-2 lg:col-span-4">
           <Field id="vendor" group title={form.expenseKind === 'internal' ? 'ผู้จำหน่าย (ไม่บังคับ)' : 'ผู้จำหน่าย *'} error={errors.vendor}>
             {locked ? (
               <div className={input}>{vendorName || '-'}</div>
@@ -452,11 +452,13 @@ export default function ExpenseFormPage() {
                 error={errors.vendor}
               />
             )}
-            <div className="mt-2 grid grid-cols-1 gap-1 text-xs text-slate-500 dark:text-slate-400">
-              <span>เลขผู้เสียภาษี: <b className="font-mono text-slate-700 dark:text-slate-200">{vendor?.tax_id || po?.vendors?.tax_id || '-'}</b></span>
-              <span>ที่อยู่: {vendor?.address || po?.vendors?.address || '-'}</span>
-            </div>
+            <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400" title={vendor?.address || po?.vendors?.address || ''}>
+              เลขภาษี <b className="font-mono text-slate-700 dark:text-slate-200">{vendor?.tax_id || po?.vendors?.tax_id || '-'}</b>
+              {' · '}ที่อยู่ {vendor?.address || po?.vendors?.address || '-'}
+            </p>
           </Field>
+          </div>
+          <div className="sm:col-span-2 lg:col-span-4">
           <Field id="project" group title="โครงการ (ว่าง = สำนักงานใหญ่)">
             {locked ? (
               <div className={input}>{projects.find((p) => p.id === form.projectId)?.project_name || 'สำนักงานใหญ่'}</div>
@@ -464,17 +466,23 @@ export default function ExpenseFormPage() {
               <SearchableProjectSelect id="project" projects={projects} value={form.projectId} onChange={(v) => set({ projectId: v || '' })} />
             )}
           </Field>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+          </div>
+          <div className="lg:col-span-2">
           <Field id="expdate" title="วันที่ *" error={errors.expenseDate}>
             <input id="expdate" type="date" value={form.expenseDate} onChange={(e) => set({ expenseDate: e.target.value })} className={fieldErrorClass(errors.expenseDate, input)} />
           </Field>
+          </div>
+          <div className="lg:col-span-2">
           <Field id="duedate" title="ครบกำหนดชำระ">
             <input id="duedate" type="date" value={form.dueDate} min={form.expenseDate} onChange={(e) => set({ dueDate: e.target.value })} className={input} />
           </Field>
+          </div>
+          <div className="lg:col-span-3">
           <Field id="refno" title="เลขที่อ้างอิง">
             <input id="refno" value={form.referenceNo} disabled={locked} onChange={(e) => set({ referenceNo: e.target.value })} className={input} />
           </Field>
+          </div>
+          <div className="lg:col-span-3">
           <Field id="taxtype" title="ประเภทราคา">
             <select id="taxtype" value={form.taxType} disabled={locked} onChange={(e) => set({ taxType: e.target.value })} className={input}>
               <option value="vat_excluded">ราคาแยก VAT +7%</option>
@@ -482,8 +490,11 @@ export default function ExpenseFormPage() {
               <option value="vat_exempt">ไม่มี VAT</option>
             </select>
           </Field>
+          </div>
+          <div className="sm:col-span-2 lg:col-span-6 lg:self-end">
+            <CollapsibleDetailField value={form.description} onChange={(v) => set({ description: v })} addLabel="เพิ่มรายละเอียด" editLabel="รายละเอียด" placeholder="ว่าง = ใช้ชื่อรายการแรก" />
+          </div>
         </div>
-        <CollapsibleDetailField value={form.description} onChange={(v) => set({ description: v })} addLabel="เพิ่มรายละเอียด" editLabel="รายละเอียด" placeholder="ว่าง = ใช้ชื่อรายการแรก" />
       </Section>
 
       <Section title="รายการ">
