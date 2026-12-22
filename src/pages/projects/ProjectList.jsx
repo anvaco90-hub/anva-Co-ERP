@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { supabase } from "../../lib/supabase";
+import { fetchAll, supabase } from "../../lib/supabase";
 import { useAuth } from "../../context/AuthContext";
 import { STATUS_LABELS, baht } from "../../lib/projects";
 import { localToday } from "../../lib/dates";
@@ -57,10 +57,14 @@ export default function ProjectList() {
       supabase.from("projects").select("*").order("created_at", { ascending: false }),
       supabase
         .from("quotations")
-        .select("id, project_id, quotation_no, status, tax_type, subtotal, after_discount, vat_amount")
+        .select("id, project_id, quotation_no, status, tax_type, subtotal, after_discount, vat_amount, issue_date, created_at")
         .order("issue_date", { ascending: false }),
+      // a failed read only loses the fallback budget, not the list
+      fetchAll(() => supabase.from("project_budget_items").select("id, project_id, budgeted_amount")).catch(() => ({ data: [] })),
     ])
-      .then(([pRes, qRes]) => {
+      .then(([pRes, qRes, bRes]) => {
+        const itemBudget = {};
+        (bRes.data || []).forEach((b) => { itemBudget[b.project_id] = (itemBudget[b.project_id] || 0) + Number(b.budgeted_amount || 0); });
         if (pRes.error) {
           console.error(pRes.error);
           setError("ไม่สามารถโหลดข้อมูลโครงการได้");
@@ -81,9 +85,9 @@ export default function ProjectList() {
           const contract = contractOf(p, quotesByPrj[p.id] || []);
           return {
             ...p,
-            contract_amount: contract.total,
+            // same rule as the project page: the typed budget, else the sum of the budget items
+            budget_total: Number(p.budget_total) > 0 ? p.budget_total : Math.round((itemBudget[p.id] || 0) * 100) / 100,
             contract_pre_vat: contract.subtotal,
-            contract_has_vat: contract.vat > 0,
           };
         });
 
@@ -124,8 +128,8 @@ export default function ProjectList() {
       if (sortBy === "name_desc") return (b.project_name || "").localeCompare(a.project_name || "", "th");
       if (sortBy === "code_asc") return (a.project_code || "").localeCompare(b.project_code || "", undefined, { numeric: true });
       if (sortBy === "code_desc") return (b.project_code || "").localeCompare(a.project_code || "", undefined, { numeric: true });
-      if (sortBy === "amount_desc") return Number(b.contract_amount || b.budget_total || 0) - Number(a.contract_amount || a.budget_total || 0);
-      if (sortBy === "amount_asc") return Number(a.contract_amount || a.budget_total || 0) - Number(b.contract_amount || b.budget_total || 0);
+      if (sortBy === "amount_desc") return Number(b.contract_pre_vat || b.budget_total || 0) - Number(a.contract_pre_vat || a.budget_total || 0);
+      if (sortBy === "amount_asc") return Number(a.contract_pre_vat || a.budget_total || 0) - Number(b.contract_pre_vat || b.budget_total || 0);
       if (sortBy === "date_asc") return (a.created_at || a.start_date || "").localeCompare(b.created_at || b.start_date || "");
       // Default: date_desc
       return (b.created_at || b.start_date || "").localeCompare(a.created_at || a.start_date || "");
@@ -141,15 +145,13 @@ export default function ProjectList() {
     return shown.slice(start, start + pageSize);
   }, [shown, currentPage, pageSize]);
 
-  const shownContract = shown.reduce((sum, p) => sum + Number(p.contract_amount || 0), 0);
-  const contracted = shown.filter((p) => Number(p.contract_amount) > 0);
-  const totalVatLabel = contracted.every((p) => p.contract_has_vat) ? "รวม VAT" : contracted.some((p) => p.contract_has_vat) ? "บางโครงการไม่รวม VAT" : "ไม่รวม VAT";
+  const shownContract = shown.reduce((sum, p) => sum + Number(p.contract_pre_vat || 0), 0);
   const tabs = [
     { key: "", label: "ทั้งหมด", count: projects.length },
     ...Object.entries(STATUS_LABELS).map(([key, label]) => ({ key, label, count: projects.filter((p) => p.status === key).length, tone: STATUS_TONE[key] })),
   ];
   const summary = shown.length > 0 && (
-    <>{shown.length} โครงการ · สัญญารวม <b>{baht(shownContract)}</b> บาท ({totalVatLabel})</>
+    <>{shown.length} โครงการ · สัญญารวม <b>{baht(shownContract)}</b> บาท (ก่อน VAT)</>
   );
 
   return (
@@ -157,7 +159,7 @@ export default function ProjectList() {
       <PageHeader
         icon={Briefcase}
         title="โครงการและงบประมาณ"
-        subtitle="มูลค่าสัญญา งบควบคุม และกำไรคาดการณ์ของแต่ละโครงการ"
+        subtitle="มูลค่าสัญญา งบควบคุม และกำไรตามงบของแต่ละโครงการ"
         actions={can(profile.role, "projects") && (
           <Button as={Link} to="/projects/new" size="sm" icon={<Plus className="h-4 w-4" />}>สร้างโครงการ</Button>
         )}
@@ -188,18 +190,18 @@ export default function ProjectList() {
                     <th className="px-3 py-2">โครงการ</th>
                     <th className="w-48 px-3 py-2">ลูกค้า</th>
                     <th className="w-48 px-3 py-2">ระยะเวลา</th>
-                    <th className="w-36 px-3 py-2 text-right">มูลค่าสัญญา</th>
+                    <th className="w-36 px-3 py-2 text-right">สัญญา (ก่อน VAT)</th>
                     <th className="w-32 px-3 py-2 text-right">งบควบคุม</th>
-                    <th className="w-36 px-3 py-2 text-right" title="มูลค่าสัญญาก่อน VAT ลบงบควบคุม">กำไรคาดการณ์</th>
+                    <th className="w-36 px-3 py-2 text-right" title="มูลค่าสัญญาก่อน VAT ลบงบควบคุม ยังไม่ดูต้นทุนจริง">กำไรตามงบ</th>
                     <th className="w-44 px-3 py-2">สถานะ</th>
                     <th className="w-28 px-3 py-2 text-center">จัดการ</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {paginatedProjects.map((p) => {
-                    const contractAmt = Number(p.contract_amount || 0);
                     const budgetAmt = Number(p.budget_total || 0);
                     const preVat = Number(p.contract_pre_vat || 0);
+                    const contractAmt = preVat;
                     const grossMargin = preVat > 0 ? preVat - budgetAmt : 0;
                     const overdue = p.end_date && p.end_date < today && !["completed", "cancelled"].includes(p.status);
                     return (
@@ -222,7 +224,6 @@ export default function ProjectList() {
                         </td>
                         <td className="px-3 py-2 text-right font-mono font-semibold tabular-nums">
                           {contractAmt > 0 ? baht(contractAmt) : "-"}
-                          {contractAmt > 0 && !p.contract_has_vat && <div className="font-sans text-xs font-normal text-slate-500 dark:text-slate-400">ไม่รวม VAT</div>}
                         </td>
                         <td className="px-3 py-2 text-right font-mono tabular-nums text-indigo-700 dark:text-indigo-400">{baht(budgetAmt)}</td>
                         <td className={`px-3 py-2 text-right font-mono font-semibold tabular-nums ${grossMargin >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>

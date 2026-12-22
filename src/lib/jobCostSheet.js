@@ -2,12 +2,10 @@
 // All cost amounts are pre-VAT (VAT is claimed back, not a project cost).
 import { fleetVat } from './moduleJournal.js'
 import {
-  calculateStoreMaterialNetCost,
   isApprovedQuotationStatus,
   isCancelledStatus,
   isStockIssuePosted,
   normalizeBudgetCategory,
-  poBoughtItemIdsOf,
   resolveExpenseBudgetCategory,
 } from './projectFinancials.js'
 import { BUDGET_CATEGORIES, baht } from './projects.js'
@@ -39,11 +37,21 @@ export function expenseBucket(e) {
   return 'other'
 }
 
-/** Contract from approved quotations (else active ones, else project.contract_amount as a VAT-inclusive total). */
+const latestFirst = (a, b) =>
+  `${b.issue_date || ''} ${b.created_at || ''} ${b.quotation_no || ''}`.localeCompare(`${a.issue_date || ''} ${a.created_at || ''} ${a.quotation_no || ''}`)
+
+/** Quotations the user can pick as the contract: only while none is approved and there is more than one. Newest first. */
+export function quotationChoices(quotations = []) {
+  const active = live(quotations)
+  return active.length > 1 && !active.some((q) => isApprovedQuotationStatus(q.status)) ? [...active].sort(latestFirst) : []
+}
+
+/** Contract from approved quotations; else one unapproved one (the chosen, else the newest);
+ * else project.contract_amount as a VAT-inclusive total. */
 export function contractOf(project, quotations = []) {
   const active = live(quotations)
   const approved = active.filter((q) => isApprovedQuotationStatus(q.status))
-  const qs = approved.length ? approved : active
+  const qs = approved.length ? approved : [active.find((q) => q.id === project?.contract_quotation_id) || [...active].sort(latestFirst)[0]].filter(Boolean)
   if (qs.length) {
     // after_discount / subtotal carry the VAT inside when the quotation's prices include it
     const subtotal = sum(qs, (q) => Number((Number(q.after_discount) > 0 ? q.after_discount : q.subtotal) || 0) - (q.tax_type === 'vat_included' ? Number(q.vat_amount || 0) : 0))
@@ -55,14 +63,39 @@ export function contractOf(project, quotations = []) {
   return { subtotal, vat: r2(total - subtotal), total, source: total ? 'มูลค่าสัญญาในโครงการ' : '' }
 }
 
-// Stock issued (and returned, negative) for the project. Same filters as calculateStoreMaterialNetCost;
-// inPo rows are already paid for through the project's PO.
-function stockRowsOf(issues, adjustments, poBought) {
+// item_id -> quantity the project's POs bought. A line edited after receipt can lose its item_id; the lot keeps it.
+function poQtyOf(pos) {
+  const out = new Map()
+  for (const l of pos.flatMap((po) => po.purchase_order_items || [])) {
+    const id = l.item_id || (l.goods_receipt_items || []).flatMap((g) => g.stock_lots || []).find((s) => s.item_id)?.item_id
+    if (id) out.set(id, (out.get(id) || 0) + (l.quantity == null ? Infinity : Number(l.quantity) || 0))
+  }
+  return out
+}
+
+// Marks as inPo the issued quantity the PO already paid for, oldest issue first, at most (issued - returned).
+function splitByPo(rows, poQty) {
+  const left = new Map()
+  for (const r of rows) if (poQty.has(r.itemId)) left.set(r.itemId, (left.get(r.itemId) || 0) + r.qty)
+  for (const [id, net] of left) left.set(id, Math.min(Math.max(net, 0), poQty.get(id)))
+  const part = (r, qty, inPo, id = r.id) => ({ ...r, id, qty, amount: r2(qty * r.unitCost), inPo })
+  return [...rows]
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+    .flatMap((r) => {
+      const take = r.qty > 0 ? Math.min(r.qty, left.get(r.itemId) || 0) : 0
+      if (!take) return [r]
+      left.set(r.itemId, left.get(r.itemId) - take)
+      return take === r.qty ? [part(r, take, true)] : [part(r, take, true), part(r, r2(r.qty - take), false, `${r.id}-rest`)]
+    })
+}
+
+// Stock issued (and returned, negative) for the project.
+function stockRowsOf(issues, adjustments, poQty) {
   const row = (line, qty, base) => {
     const item = line.inventory_items || {}
     const itemId = line.item_id ?? item.id
     const unitCost = Number(line.unit_cost) > 0 ? Number(line.unit_cost) : Number(item.avg_unit_cost || 0)
-    return { ...base, itemName: item.item_name || '-', unit: item.unit || '', qty, unitCost, amount: r2(qty * unitCost), inPo: itemId != null && poBought.has(itemId) }
+    return { ...base, itemId, itemName: item.item_name || '-', unit: item.unit || '', qty, unitCost, amount: r2(qty * unitCost), inPo: false }
   }
   const issued = issues
     .filter((i) => !isCancelledStatus(i.status) && isStockIssuePosted(i))
@@ -71,7 +104,7 @@ function stockRowsOf(issues, adjustments, poBought) {
     .map((a) => ({ a, diff: Number(a.qty_after || 0) - Number(a.qty_before || 0) }))
     .filter((x) => x.diff > 0)
     .map(({ a, diff }) => row(a, -diff, { id: a.id, no: a.adj_no, date: a.created_at }))
-  return [...issued, ...returned]
+  return splitByPo([...issued, ...returned], poQty)
 }
 
 // The expense's pre-VAT amount shared over its lines' categories; the last share takes the rounding rest.
@@ -147,8 +180,12 @@ export function buildJobCostSheet({
 
   // costs: every amount becomes one line; buckets, categories and months all come from the lines
   const livePos = live(pos)
-  const poBought = poBoughtItemIdsOf(livePos)
-  const stockRows = stockRowsOf(stockIssues, stockAdjustments, poBought)
+  const stockRows = stockRowsOf(stockIssues, stockAdjustments, poQtyOf(livePos))
+  const charged = stockRows.filter((x) => !x.inPo)
+  const issuedTotal = sum(charged.filter((x) => x.qty > 0), (x) => x.amount)
+  const returnedTotal = r2(-sum(charged.filter((x) => x.qty < 0), (x) => x.amount))
+  const netStoreDelta = r2(issuedTotal - returnedTotal)
+  const store = { issuedTotal, returnedTotal, netStoreDelta, netStoreCost: Math.max(0, netStoreDelta) }
 
   const lines = []
   const add = (source, bucket, cat, amount, id, no, date, label, extra = {}) =>
@@ -159,7 +196,9 @@ export function buildJobCostSheet({
   for (const po of livePos) {
     const amt = r2(preVat(po))
     const v = po.vendors?.vendor_name || po.custom_vendor_name || 'ไม่ระบุร้าน'
-    add('po', 'materials', normalizeBudgetCategory(po.budget_category), amt, po.id, po.po_no, po.order_date, v, {
+    const cat = normalizeBudgetCategory(po.budget_category)
+    const i = BUDGET_CATEGORIES.indexOf(cat)
+    add('po', i === 0 ? 'materials' : i === 1 || i === 3 ? 'labor' : 'other', cat, amt, po.id, po.po_no, po.order_date, v, {
       status: po.status,
       detail: (po.purchase_order_items || []).filter((i) => i.item_name).map((i) => `${i.item_name} ${Number(i.quantity)} ${i.unit || ''}`.trim()).join(', '),
     })
@@ -168,10 +207,12 @@ export function buildJobCostSheet({
   // a PO-linked expense is the PO's bill: counted once through the PO
   for (const e of live(expenses).filter((x) => !x.po_id)) {
     const k = expenseBucket(e)
-    add('expense', k, resolveExpenseBudgetCategory(e), preVat(e), e.id, e.expense_no, e.expense_date, e.description || e.expense_category || '-', { detail: e.vendor_name || '', split: expenseSplit(e, r2(preVat(e))) })
+    // remaining_amount includes VAT: its share of the total is applied to the pre-VAT cost
+    const unpaid = e.pay_status === 'รอชำระเงิน' || e.pay_status === 'ชำระบางส่วน' ? r2((preVat(e) * Number(e.remaining_amount || 0)) / (Number(e.total_amount) || 1)) : 0
+    add('expense', k, resolveExpenseBudgetCategory(e), preVat(e), e.id, e.expense_no, e.expense_date, e.description || e.expense_category || '-', { detail: e.vendor_name || '', split: expenseSplit(e, r2(preVat(e))), unpaid })
     if (k === 'materials') addVendor(e.vendor_name || e.expense_category || 'ไม่ระบุร้าน', r2(preVat(e)))
   }
-  for (const r of stockRows.filter((x) => !x.inPo)) add('stock', 'stock', 0, r.amount, r.id, r.no, r.date, r.itemName)
+  for (const r of charged) add('stock', 'stock', 0, r.amount, r.id, r.no, r.date, r.itemName)
   for (const f of fleet) add('fleet', 'fuel', 4, fleetVat(f).base, f.id, f.slip_no, f.transaction_date, f.vehicle_plate || 'ค่าน้ำมัน')
   const laborPaid = laborLines.filter((l) => l.sheet_status === 'จ่ายแล้ว')
   for (const l of laborPaid) add('labor', 'labor', 1, l.amount, l.id, null, l.end_date, l.worker_name || 'ค่าแรงรายวัน')
@@ -196,7 +237,9 @@ export function buildJobCostSheet({
 
   return {
     contract,
-    store: calculateStoreMaterialNetCost(stockIssues, stockAdjustments, poBought),
+    store,
+    // counted as used, but not yet received (PO) or paid (expense)
+    pending: { po: total(lines.filter((l) => l.source === 'po' && (l.status === 'open' || l.status === 'partial'))), expense: sum(lines, (l) => l.unpaid) },
     stockRows,
     lines,
     sources,
@@ -216,7 +259,8 @@ export function buildJobCostSheet({
     laborPending: sum(laborLines.filter((l) => l.sheet_status === 'ร่าง'), (l) => l.amount),
     totalCost,
     leftAfterCost: r2(received.subtotal - totalCost),
-    projectedMargin: r2(contract.subtotal - totalCost),
+    // the budget stands for the cost until actual spending passes it
+    projectedMargin: r2(contract.subtotal - Math.max(budget, totalCost)),
   }
 }
 
@@ -258,6 +302,7 @@ export function projectAlerts(sheet, project = {}, today = '') {
 
   const waiting = sheet.lines.filter((l) => l.source === 'po' && (l.status === 'open' || l.status === 'partial'))
   if (waiting.length) add('warn', `PO ยังรับของไม่ครบ ${waiting.length} ใบ`, baht(sum(waiting, (l) => l.amount)))
+  if (sheet.pending.expense > 0) add('warn', 'ค่าใช้จ่ายยังไม่จ่าย', `${baht(sheet.pending.expense)} (นับในต้นทุนแล้ว)`)
   if (sheet.laborPending > 0) add('warn', 'ค่าแรงรายวันค้างจ่าย', `${baht(sheet.laborPending)} (ยังไม่นับในต้นทุน)`)
   return out
 }

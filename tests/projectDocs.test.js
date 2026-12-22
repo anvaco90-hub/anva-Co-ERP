@@ -46,3 +46,14 @@ test('duration counts both end days and rejects reversed or missing dates', () =
   assert.equal(calcDurationDays('2026-12-31', '2026-12-01'), null)
   assert.equal(calcDurationDays('', '2026-12-01'), null)
 })
+
+test('an expense shows its payment status, not the never-changing document status', () => {
+  const [paid, hidden, cancelled] = buildProjectDocs({ expenses: [
+    { id: '1', expense_no: 'A', expense_date: '2026-03-03', status: 'รอดำเนินการ', is_legacy: false, pay_status: 'ชำระเงินแล้ว' },
+    { id: '2', expense_no: 'B', expense_date: '2026-03-02', status: 'รอดำเนินการ', is_legacy: false },
+    { id: '3', expense_no: 'C', expense_date: '2026-03-01', status: 'ยกเลิก', is_legacy: false },
+  ] })
+  assert.equal(paid.status.label, 'ชำระเงินแล้ว')
+  assert.equal(hidden.status.label, 'บันทึกแล้ว')
+  assert.equal(cancelled.cancelled, true)
+})

@@ -36,6 +36,10 @@ export async function loadProjectCost(projectId, { client = defaultSupabase, can
   const qIds = quotations.map((q) => q.id)
   const planned = qIds.length ? await safe('แผนงวด', client.from('quotation_installments').select('quotation_id, seq').in('quotation_id', qIds), warn) : []
 
+  // payment_transactions is readable by accounting roles only, so others would see everything as unpaid
+  const pay = canSeeOffice ? await safe('สถานะจ่าย', eq('expenses_with_payment', 'id, pay_status, remaining_amount'), warn) : []
+  const payById = Object.fromEntries(pay.map((r) => [r.id, r]))
+
   // office cost share for each month this project has site days
   const months = canSeeOffice ? [...new Set(logs.filter((l) => l.project_id === projectId).map((l) => l.month))] : []
   let officeAllocated = 0
@@ -64,7 +68,7 @@ export async function loadProjectCost(projectId, { client = defaultSupabase, can
       billings,
       receipts,
       pos,
-      expenses: expenses.map((e) => ({ ...e, vendor_name: vendorName[e.vendor_id] })),
+      expenses: expenses.map((e) => ({ ...e, pay_status: payById[e.id]?.pay_status, remaining_amount: payById[e.id]?.remaining_amount, vendor_name: vendorName[e.vendor_id] })),
       fleet,
       laborLines: labor.map((l) => ({ ...l, sheet_status: l.daily_labor_sheets?.status })),
       retentionPayments: retention.flatMap((r) => {

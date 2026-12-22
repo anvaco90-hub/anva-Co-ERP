@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildJobCostSheet, contractOf, costDocGroups, expenseBucket, projectAlerts } from '../src/lib/jobCostSheet.js'
+import { buildJobCostSheet, contractOf, costDocGroups, expenseBucket, projectAlerts, quotationChoices } from '../src/lib/jobCostSheet.js'
 import { boqImportedRows, budgetUnitCost, editedBudgetAmount } from '../src/lib/projectFinancials.js'
 
 describe('jobCostSheet', () => {
@@ -220,4 +220,41 @@ it('a PO is costed in its budget category; without one it stays materials', () =
 
 it('rows from any BOQ count as already imported, manual rows do not', () => {
   assert.deepEqual(boqImportedRows([{ po_ref: 'BOQ-1' }, { po_ref: 'BOQ-1' }, { po_ref: 'BOQ-2' }, { po_ref: '-' }, {}]), { count: 3, refs: ['BOQ-1', 'BOQ-2'] })
+})
+
+it('the store charges the quantity the PO did not pay for', () => {
+  const s = buildJobCostSheet({
+    pos: [{ id: 'po', subtotal: 500, purchase_order_items: [{ item_id: 'A', quantity: 5 }] }],
+    stockIssues: [{ id: 'i', issue_date: '2026-01-01', stock_issue_items: [{ item_id: 'A', quantity: 8, unit_cost: 100 }] }],
+  })
+  assert.equal(s.sources.stock, 300)
+  assert.equal(s.store.netStoreCost, 300)
+  assert.deepEqual(s.stockRows.map((r) => [r.qty, r.inPo]), [[5, true], [3, false]])
+})
+
+it('without an approved quotation one is the contract: the chosen, else the newest', () => {
+  const qs = [
+    { id: 'a', quotation_no: 'QT1', status: 'draft', issue_date: '2026-01-01', after_discount: 100, vat_amount: 7 },
+    { id: 'b', quotation_no: 'QT2', status: 'draft', issue_date: '2026-02-01', after_discount: 200, vat_amount: 14 },
+  ]
+  assert.equal(contractOf({}, qs).source, 'QT2')
+  assert.equal(contractOf({ contract_quotation_id: 'a' }, qs).source, 'QT1')
+  assert.deepEqual(quotationChoices(qs).map((q) => q.id), ['b', 'a'])
+  const approved = [...qs, { id: 'c', quotation_no: 'QT3', status: 'approved', after_discount: 50, vat_amount: 0 }]
+  assert.equal(contractOf({ contract_quotation_id: 'a' }, approved).source, 'QT3')
+  assert.deepEqual(quotationChoices(approved), [])
+})
+
+it('forecast profit uses the budget until spending passes it; unpaid and open amounts are reported', () => {
+  const base = { project: { budget_total: 500, contract_amount: 1070 }, pos: [{ id: 'po', subtotal: 100, status: 'open', budget_category: 'หมวดค่าผู้รับเหมาช่วงและบริการภายนอก' }] }
+  const under = buildJobCostSheet({ ...base, expenses: [{ id: 'e', subtotal: 100, total_amount: 107, remaining_amount: 53.5, pay_status: 'ชำระบางส่วน' }] })
+  assert.equal(under.projectedMargin, 500)
+  assert.deepEqual(under.pending, { po: 100, expense: 50 })
+  assert.equal(under.buckets.labor, 100)
+  assert.equal(buildJobCostSheet({ ...base, expenses: [{ id: 'e', subtotal: 800 }] }).projectedMargin, 100)
+})
+
+it('office allocation counts against the budget, not on top of it', () => {
+  const s = buildJobCostSheet({ project: { budget_total: 500, contract_amount: 1070 }, officeAllocated: 100, expenses: [{ id: 'e', subtotal: 100 }] })
+  assert.equal(s.projectedMargin, 500)
 })

@@ -7,7 +7,7 @@ import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../context/AuthContext";
 import { BUDGET_CATEGORIES, baht, calcDurationDays } from "../../lib/projects";
 import { can } from "../../lib/permissions";
-import { buildJobCostSheet } from "../../lib/jobCostSheet";
+import { buildJobCostSheet, quotationChoices } from "../../lib/jobCostSheet";
 import { loadProjectCost } from "../../lib/projectCostData";
 import {
   boqImportedRows,
@@ -78,6 +78,7 @@ export default function ProjectDetail() {
   const navigate = useNavigate();
   const { profile } = useAuth();
   const canEdit = can(profile.role, "projects");
+  const canAccounting = can(profile.role, "accounting");
   const canIssue = can(profile.role, "stock_issue");
   const canReturnStock = can(profile.role, "stock_master");
 
@@ -212,7 +213,7 @@ export default function ProjectDetail() {
             "ใบวางบิล",
             listWarnings
           ),
-          loadProjectCost(id),
+          loadProjectCost(id, { canSeeOffice: canAccounting }),
         ]);
         setCostInput(cost.input);
         setCostWarnings([...new Set([...listWarnings, ...cost.warnings])]);
@@ -220,7 +221,8 @@ export default function ProjectDetail() {
         setItems(dbItems);
         setPurchaseRequisitions(dbPRs);
         setPurchaseOrders(dbPOs);
-        setExpenses(dbExps);
+        const payById = Object.fromEntries((cost.input.expenses || []).map((e) => [e.id, e.pay_status]));
+        setExpenses(dbExps.map((e) => ({ ...e, pay_status: payById[e.id] })));
         setQuotations(dbQuotes);
         setBoqs(dbBoqs);
         setStockIssues(dbIssues);
@@ -271,7 +273,7 @@ export default function ProjectDetail() {
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, canAccounting]);
 
   useEffect(() => {
     load();
@@ -294,12 +296,23 @@ export default function ProjectDetail() {
   const totalActualSpent = sheet.directCost;
   const remainingBudget = sheet.remaining;
   const budgetUsagePct = sheet.usagePct.toFixed(1);
-  const projectedGrossMargin = contractAmount > 0 ? contractAmount - totalBudget : 0;
+  const projectedGrossMargin = contractAmount > 0 ? sheet.projectedMargin : 0;
+  const choices = quotationChoices(costInput.quotations);
+  // the column comes with migration 169; before that there is nothing to save into
+  const canChooseContract = canEdit && !isSimulation && choices.length > 0 && "contract_quotation_id" in (costInput.project || {});
+  const { po: pendingPo, expense: pendingExp } = sheet.pending;
   const projectedGrossMarginPct = contractAmount > 0 ? ((projectedGrossMargin / contractAmount) * 100).toFixed(1) : "0.0";
-  const billedTotal = sheet.billed.total;
-  const collectedTotal = sheet.received.total;
+  const billedTotal = sheet.billed.subtotal;
+  const collectedTotal = sheet.received.subtotal;
   const categorySummary = sheet.categories.map((c) => ({ ...c, actualSpent: c.actual }));
   const shownItems = itemFilter ? items.filter((i) => normalizeBudgetCategory(i.category) === itemFilter) : items;
+
+  const chooseContract = async (quotationId) => {
+    const value = quotationId || null;
+    const { error } = await supabase.from("projects").update({ contract_quotation_id: value }).eq("id", id).select("id").single();
+    if (error) return setActionError(`เลือกใบเสนอราคาไม่สำเร็จ: ${error.message}`);
+    setCostInput((c) => ({ ...c, project: { ...c.project, contract_quotation_id: value } }));
+  };
 
   const durationDays = calcDurationDays(project?.start_date, project?.end_date);
 
@@ -661,8 +674,8 @@ export default function ProjectDetail() {
         </div>
 
         <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-slate-200 pt-3 dark:border-slate-700 md:grid-cols-3 xl:grid-cols-6">
-          <Figure label="มูลค่าสัญญา" value={contractAmount > 0 ? baht(sheet.contract.total) : "-"}
-            note={contractAmount > 0 ? `${sheet.contract.vat > 0 ? "รวม VAT" : "ไม่รวม VAT"} · ${contractSourceLabel}` : contractSourceLabel} />
+          <Figure label="มูลค่าสัญญา (ก่อน VAT)" value={contractAmount > 0 ? baht(contractAmount) : "-"}
+            note={contractAmount > 0 ? `${sheet.contract.vat > 0 ? `รวม VAT ${baht(sheet.contract.total)}` : "ไม่มี VAT"} · ${contractSourceLabel}` : contractSourceLabel} />
           <Figure label="กำไรคาดการณ์ (ก่อน VAT)" value={contractAmount > 0 ? baht(projectedGrossMargin) : "-"} tone={contractAmount > 0 ? signTone(projectedGrossMargin) : ""}
             note={contractAmount > 0 ? `${projectedGrossMarginPct}% ของสัญญา` : "รอใบเสนอราคา/สัญญา"} />
           <Figure label="งบประมาณ" value={baht(totalBudget)} tone="text-indigo-700 dark:text-indigo-400"
@@ -670,11 +683,27 @@ export default function ProjectDetail() {
           <Figure label="ใช้จริง" value={baht(totalActualSpent)} tone="text-amber-700 dark:text-amber-400" note={`${budgetUsagePct}% ของงบ`} bar={usage} />
           <Figure label="งบคงเหลือ" value={baht(remainingBudget)} tone={signTone(remainingBudget)}
             note={<StatusBadge variant="plain" status={health[1]} label={health[0]} />} />
-          <Figure label="วางบิลลูกค้าแล้ว" value={baht(billedTotal)} note={`รับเงินแล้ว ${baht(collectedTotal)}`} />
+          <Figure label="วางบิลแล้ว (ก่อน VAT)" value={baht(billedTotal)} note={`รับเงินแล้ว ${baht(collectedTotal)}`} />
         </div>
         <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
           ใช้จริงมาจาก: PO {baht(poTotalSpent)} · ค่าใช้จ่าย {baht(expTotalSpent)} · สโตร์ {signedStore} · หน้างาน {baht(siteTotalSpent)}
+          {(pendingPo > 0 || pendingExp > 0) && (
+            <span className="text-amber-700 dark:text-amber-400">
+              {" "}| ในยอดนี้ค้าง: {[pendingPo > 0 && `PO ยังรับของไม่ครบ ${baht(pendingPo)}`, pendingExp > 0 && `ค่าใช้จ่ายยังไม่จ่าย ${baht(pendingExp)}`].filter(Boolean).join(" · ")}
+            </span>
+          )}
         </p>
+        {canChooseContract && (
+          <label className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+            ใบเสนอราคาที่ใช้เป็นมูลค่าสัญญา (ยังไม่มีใบอนุมัติ)
+            <select className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              value={choices.some((q) => q.id === costInput.project.contract_quotation_id) ? costInput.project.contract_quotation_id : ""}
+              onChange={(e) => chooseContract(e.target.value)}>
+              <option value="">ใบล่าสุด ({choices[0].quotation_no})</option>
+              {choices.map((q) => <option key={q.id} value={q.id}>{q.quotation_no} · {baht(q.grand_total || q.total_amount)}</option>)}
+            </select>
+          </label>
+        )}
       </section>
 
       {costWarnings.length > 0 && (

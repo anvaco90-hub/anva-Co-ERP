@@ -363,7 +363,7 @@ function Report({ sheet, project: p, companyName, lastUpdate, canSeeOffice, exte
     {
       k: 'กำไรคาดการณ์',
       v: hasContract ? baht(sheet.projectedMargin) : '-',
-      sub: hasContract ? `${((sheet.projectedMargin / sheet.contract.subtotal) * 100).toFixed(1)}% ของสัญญา` : 'คำนวณได้เมื่อมีมูลค่าสัญญา',
+      sub: hasContract ? `${((sheet.projectedMargin / sheet.contract.subtotal) * 100).toFixed(1)}% ของสัญญา (หักงบ หรือต้นทุนจริงถ้าเกินงบ)` : 'คำนวณได้เมื่อมีมูลค่าสัญญา',
       tone: !hasContract ? '' : sheet.projectedMargin < 0 ? bad : good,
     },
   ]
@@ -430,7 +430,7 @@ function Report({ sheet, project: p, companyName, lastUpdate, canSeeOffice, exte
           ) : (
             <p className={`mb-3 ${muted}`}>ยังไม่ได้ตั้งงบประมาณ ใช้ไปแล้ว {baht(sheet.directCost)} บาท</p>
           )}
-          {usedCategories.length > 0 && (
+          {(usedCategories.length > 0 || sheet.unallocated !== 0) && (
             <table className="w-full text-left text-sm">
               <thead>
                 <tr><th className={th}>หมวด</th><th className={`${th} text-right`}>งบ</th><th className={`${th} text-right`}>ใช้จริง</th><th className={`${th} text-right`}>คงเหลือ</th></tr>
@@ -447,6 +447,14 @@ function Report({ sheet, project: p, companyName, lastUpdate, canSeeOffice, exte
                     </tr>
                   )
                 })}
+                {sheet.unallocated !== 0 && (
+                  <tr className={`border-t border-slate-100 dark:border-slate-800 ${muted}`}>
+                    <td className="py-1 pr-2">{sheet.unallocated > 0 ? 'ยังไม่ได้แบ่งหมวด' : 'แบ่งเกินงบ'}</td>
+                    <td className={`py-1 pl-2 ${num}`}>{baht(sheet.unallocated)}</td>
+                    <td />
+                    <td className={`py-1 pl-2 ${num} ${sheet.unallocated < 0 ? bad : ''}`}>{baht(sheet.unallocated)}</td>
+                  </tr>
+                )}
               </tbody>
             </table>
           )}
