@@ -74,6 +74,20 @@ function stockRowsOf(issues, adjustments, poBought) {
   return [...issued, ...returned]
 }
 
+// The expense's pre-VAT amount shared over its lines' categories; the last share takes the rounding rest.
+// line_total may include VAT, so it is only used as a proportion.
+function expenseSplit(e, amount) {
+  const rows = (e.expense_items || []).filter((i) => Number(i.line_total) > 0)
+  const whole = sum(rows, (i) => i.line_total)
+  if (!whole) return undefined
+  let rest = amount
+  return rows.map((i, n) => {
+    const share = n === rows.length - 1 ? rest : r2((amount * Number(i.line_total)) / whole)
+    rest = r2(rest - share)
+    return { category: resolveExpenseBudgetCategory({ ...e, account_code: i.account_code || e.account_code }), amount: share }
+  })
+}
+
 export function buildJobCostSheet({
   budgetItems = [],
   stockIssues = [],
@@ -145,7 +159,7 @@ export function buildJobCostSheet({
   for (const po of livePos) {
     const amt = r2(preVat(po))
     const v = po.vendors?.vendor_name || po.custom_vendor_name || 'ไม่ระบุร้าน'
-    add('po', 'materials', 0, amt, po.id, po.po_no, po.order_date, v, {
+    add('po', 'materials', normalizeBudgetCategory(po.budget_category), amt, po.id, po.po_no, po.order_date, v, {
       status: po.status,
       detail: (po.purchase_order_items || []).filter((i) => i.item_name).map((i) => `${i.item_name} ${Number(i.quantity)} ${i.unit || ''}`.trim()).join(', '),
     })
@@ -154,7 +168,7 @@ export function buildJobCostSheet({
   // a PO-linked expense is the PO's bill: counted once through the PO
   for (const e of live(expenses).filter((x) => !x.po_id)) {
     const k = expenseBucket(e)
-    add('expense', k, resolveExpenseBudgetCategory(e), preVat(e), e.id, e.expense_no, e.expense_date, e.description || e.expense_category || '-', { detail: e.vendor_name || '' })
+    add('expense', k, resolveExpenseBudgetCategory(e), preVat(e), e.id, e.expense_no, e.expense_date, e.description || e.expense_category || '-', { detail: e.vendor_name || '', split: expenseSplit(e, r2(preVat(e))) })
     if (k === 'materials') addVendor(e.vendor_name || e.expense_category || 'ไม่ระบุร้าน', r2(preVat(e)))
   }
   for (const r of stockRows.filter((x) => !x.inPo)) add('stock', 'stock', 0, r.amount, r.id, r.no, r.date, r.itemName)
@@ -175,7 +189,7 @@ export function buildJobCostSheet({
   const budget = Number(project.budget_total) > 0 ? r2(project.budget_total) : budgeted
   const categories = BUDGET_CATEGORIES.map((name) => {
     const items = budgetItems.filter((i) => normalizeBudgetCategory(i.category) === name)
-    return { name, itemsCount: items.length, budgeted: sum(items, (i) => i.budgeted_amount), actual: total(lines.filter((l) => l.category === name)) }
+    return { name, itemsCount: items.length, budgeted: sum(items, (i) => i.budgeted_amount), actual: total(lines.flatMap((l) => l.split || [l]).filter((l) => l.category === name)) }
   })
   const months = [...new Set(lines.map((l) => String(l.date || '').slice(0, 7)))].sort()
   const monthly = months.map((month) => ({ month, amount: total(lines.filter((l) => String(l.date || '').slice(0, 7) === month)) }))
@@ -188,6 +202,8 @@ export function buildJobCostSheet({
     sources,
     directCost,
     budget,
+    // typed budget not yet given to a category (negative: items exceed it); 0 when the budget is the item sum
+    unallocated: r2(budget - budgeted),
     remaining: r2(budget - directCost),
     usagePct: budget > 0 ? Math.round((directCost / budget) * 1000) / 10 : 0,
     categories,

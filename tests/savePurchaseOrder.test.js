@@ -18,7 +18,9 @@ test('save_purchase_order sets every extra field POForm sends', () => {
   const block = src.slice(src.indexOf('const extraFields = {'), src.indexOf('}', src.indexOf('custom_vendor_name:')))
   const sent = [...block.matchAll(/^\s{8}(\w+):/gm)].map((m) => m[1])
   assert.ok(sent.length >= 28)
-  for (const col of sent) assert.match(sql, new RegExp(`\\b${col} = r\\.${col}\\b`), `${col} missing in 135`)
+  // columns added later are patched into the live body by their own migration
+  const patched = read('supabase/migrations/168_po_budget_category.sql')
+  for (const col of sent) assert.match(sql + patched, new RegExp(`\\b${col} = (case when p_extra \\? '+${col}'+ then )?r\\.${col}\\b`), `${col} missing in 135 / 168`)
 })
 
 test('POForm leaves the payment state and AP re-sync of an edited PO to the RPC (136)', () => {

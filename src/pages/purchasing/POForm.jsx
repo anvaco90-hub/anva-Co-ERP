@@ -17,7 +17,7 @@ import { useAuth } from '../../context/AuthContext'
 import { EMPTY_ITEM, itemsValid } from '../../lib/purchasing'
 import { digitsInput, normalizeTaxIdInput, PHONE_DIGITS } from '../../lib/taxId'
 import { getItemVendorHistory } from '../../lib/purchasingHistory'
-import { baht } from '../../lib/projects'
+import { baht, BUDGET_CATEGORIES } from '../../lib/projects'
 import { formatThaiDate } from '../../lib/accounting'
 import { calculateTaxBreakdown, inferPoTaxType, inferQuotationTaxType } from '../../lib/tax'
 import { buildPurchaseItemsFromQuotation, computeRemainingPrItems, repriceAutoItems, splitPrNotes, poTaxTypeFromPr } from '../../lib/purchasingPricing'
@@ -112,6 +112,7 @@ export default function POForm() {
   const [prMultiPoInfo, setPrMultiPoInfo] = useState(null)
   const [projects, setProjects] = useState([])
   const [projectId, setProjectId] = useState('')
+  const [budgetCategory, setBudgetCategory] = useState('') // '' = materials (migration 168)
 
   // โหลดรายชื่อผู้ขายและโครงการ
   // auto-filled prices are pre-VAT costs: add VAT while the PO price includes it
@@ -148,6 +149,7 @@ export default function POForm() {
         if (dupRes.data) {
           setDuplicateBanner(true)
           if (dupRes.data.project_id) setProjectId(dupRes.data.project_id)
+          setBudgetCategory(dupRes.data.budget_category || '')
           if (dupRes.data.custom_project_name) {
             setCustomProjectName(dupRes.data.custom_project_name)
             if (!dupRes.data.project_id) setProjectMode('custom')
@@ -269,6 +271,7 @@ export default function POForm() {
       if (a.data.custom_vendor_name && !a.data.vendor_id) setVendorMode('custom')
 
       setProjectId(a.data.project_id || '')
+      setBudgetCategory(a.data.budget_category || '')
       setCustomProjectName(a.data.custom_project_name || '')
       if (a.data.custom_project_name && !a.data.project_id) setProjectMode('custom')
 
@@ -646,6 +649,7 @@ export default function POForm() {
         customer_name: customerName.trim() || null,
         custom_project_name: finalCustomProjectName || null,
         custom_vendor_name: finalCustomVendorName || null,
+        budget_category: budgetCategory || null,
       }
 
       // one RPC saves the PO, its items, the extra fields and (edit of a paid PO) the payment state and AP row in one transaction (migrations 135, 136)
@@ -997,6 +1001,18 @@ export default function POForm() {
                     customPlaceholder="กด Enter เพื่อใช้ชื่อลูกค้านี้"
                   />
                 </div>
+
+                {projectMode === 'select' && projectId && (
+                  <div className="sm:col-span-2">
+                    <label htmlFor="po-budget-category" className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      หมวดงบประมาณ
+                    </label>
+                    <select id="po-budget-category" className="input text-sm" value={budgetCategory} onChange={(e) => setBudgetCategory(e.target.value)}>
+                      <option value="">{BUDGET_CATEGORIES[0]} (ค่าเริ่มต้น)</option>
+                      {BUDGET_CATEGORIES.slice(1).map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </div>
+                )}
               </div>
             </div>
 

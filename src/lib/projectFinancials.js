@@ -129,3 +129,24 @@ export function calculateStoreMaterialNetCost(stockIssues = [], stockAdjustments
     netStoreCost: Math.max(0, netStoreDelta),
   }
 }
+
+/** Budget of an edited row: recomputed only when quantity or price changed, so a rename keeps the stored amount
+ * (unit_cost is rounded to satang, and quantity x unit_cost does not always give the budget back). */
+export function editedBudgetAmount(original, edited) {
+  const qty = Number(edited?.quantity) || 1
+  const cost = Number(edited?.unit_cost) || 0
+  if (original && qty === (Number(original.quantity) || 1) && cost === budgetUnitCost(original)) return Number(original.budgeted_amount) || 0
+  return Math.round(qty * cost * 100) / 100
+}
+
+/** Unit price of a budget row. Older rows have only budgeted_amount (unit_cost stayed 0), so derive it. */
+export function budgetUnitCost(item) {
+  if (Number(item?.unit_cost) > 0) return Number(item.unit_cost)
+  return Math.round(((Number(item?.budgeted_amount) || 0) / (Number(item?.quantity) || 1)) * 1e6) / 1e6
+}
+
+/** Budget rows already pulled from any BOQ (po_ref holds the BOQ number): pulling again adds to them. */
+export function boqImportedRows(items = []) {
+  const rows = items.filter((i) => /^BOQ/i.test(i?.po_ref || ''))
+  return { count: rows.length, refs: [...new Set(rows.map((i) => i.po_ref))] }
+}

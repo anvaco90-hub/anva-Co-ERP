@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildJobCostSheet, contractOf, costDocGroups, expenseBucket, projectAlerts } from '../src/lib/jobCostSheet.js'
+import { boqImportedRows, budgetUnitCost, editedBudgetAmount } from '../src/lib/projectFinancials.js'
 
 describe('jobCostSheet', () => {
   it('contract from approved quotation, else project amount as VAT-inclusive', () => {
@@ -175,4 +176,48 @@ it('alerts: what is late, over budget or still waiting; a healthy project has no
   assert.deepEqual(titles, ['เลยกำหนดสัญญา', 'ใช้เกินงบรวม', 'เลยกำหนดรับเงิน 1 งวด', 'รอรับเงิน 1 งวด', 'PO ยังรับของไม่ครบ 1 ใบ'])
   assert.equal(projectAlerts(s, { end_date: '2026-12-10', contract_extension_end: '2026-12-18' }, '2026-12-18').some((a) => a.title === 'เลยกำหนดสัญญา'), false)
   assert.deepEqual(projectAlerts(buildJobCostSheet({}), {}, '2026-12-18'), [])
+})
+
+it('an expense is split over budget categories by its lines, pre-VAT and to the satang', () => {
+  const s = buildJobCostSheet({ expenses: [{ id: 'e', subtotal: 100, account_code: '5110-01', expense_items: [
+    { line_total: 107, account_code: '5110-01' }, { line_total: 107, account_code: '5120-01' }, { line_total: 107, account_code: '5130-01' },
+  ] }] })
+  assert.deepEqual(s.categories.map((c) => c.actual), [33.33, 33.33, 0, 33.34, 0, 0])
+  assert.equal(s.lines.length, 1)
+  assert.equal(s.directCost, 100)
+})
+
+it('an expense with no line amounts keeps the header account', () => {
+  const s = buildJobCostSheet({ expenses: [{ id: 'e', subtotal: 100, account_code: '5120-01', expense_items: [{ line_total: 0, account_code: '5110-01' }] }] })
+  assert.equal(s.categories[1].actual, 100)
+})
+
+it('unallocated is the typed budget less the budget items; negative when over-allocated', () => {
+  const items = (n) => [{ category: 'หมวดค่าแรงงานและการติดตั้ง', budgeted_amount: n }]
+  assert.equal(buildJobCostSheet({ project: { budget_total: 100 }, budgetItems: items(80) }).unallocated, 20)
+  assert.equal(buildJobCostSheet({ project: { budget_total: 100 }, budgetItems: items(130) }).unallocated, -30)
+  assert.equal(buildJobCostSheet({ budgetItems: items(80) }).unallocated, 0)
+})
+
+it('editing a row without a unit cost keeps its budget', () => {
+  assert.equal(budgetUnitCost({ unit_cost: 0, quantity: 1, budgeted_amount: 5000 }), 5000)
+  assert.equal(Math.round(budgetUnitCost({ unit_cost: 0, quantity: 3, budgeted_amount: 100 }) * 3 * 100) / 100, 100)
+  assert.equal(budgetUnitCost({ unit_cost: 25, quantity: 4, budgeted_amount: 100 }), 25)
+})
+
+it('a rename keeps the stored budget; changing quantity or price recomputes it', () => {
+  const rename = (row) => editedBudgetAmount(row, { ...row, unit_cost: String(budgetUnitCost(row)), item_name: 'x' })
+  assert.equal(rename({ unit_cost: 33.33, quantity: 3, budgeted_amount: 100 }), 100)
+  assert.equal(rename({ unit_cost: 100, quantity: 0.5, budgeted_amount: 100 }), 100)
+  assert.equal(rename({ unit_cost: 0, quantity: 3, budgeted_amount: 100 }), 100)
+  assert.equal(editedBudgetAmount({ unit_cost: 10, quantity: 2, budgeted_amount: 20 }, { unit_cost: '10', quantity: '5' }), 50)
+})
+
+it('a PO is costed in its budget category; without one it stays materials', () => {
+  const s = buildJobCostSheet({ pos: [{ id: 'a', subtotal: 100, budget_category: 'หมวดค่าผู้รับเหมาช่วงและบริการภายนอก' }, { id: 'b', subtotal: 40 }] })
+  assert.deepEqual(s.categories.map((c) => c.actual), [40, 0, 0, 100, 0, 0])
+})
+
+it('rows from any BOQ count as already imported, manual rows do not', () => {
+  assert.deepEqual(boqImportedRows([{ po_ref: 'BOQ-1' }, { po_ref: 'BOQ-1' }, { po_ref: 'BOQ-2' }, { po_ref: '-' }, {}]), { count: 3, refs: ['BOQ-1', 'BOQ-2'] })
 })
