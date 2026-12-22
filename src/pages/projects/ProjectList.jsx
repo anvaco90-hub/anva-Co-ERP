@@ -8,6 +8,7 @@ import { formatThaiDate } from "../../lib/accounting";
 import { can } from "../../lib/permissions";
 import ProjectStatusControl from "./ProjectStatusControl";
 import { contractOf } from "../../lib/jobCostSheet";
+import { loadProjectTotals } from "../../lib/projectCostData";
 import { Briefcase, Edit2, FileText, Plus, Trash2 } from "lucide-react";
 import { deleteProject, projectActionErrorText } from "../../lib/projectDelete";
 import { toast } from "../../lib/toast";
@@ -51,6 +52,22 @@ export default function ProjectList() {
   const [pageSize, setPageSize] = useState(20);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  // actual cost per project for the profit column; null = not loaded or a source failed
+  const [costs, setCosts] = useState(null);
+  const canSeeOffice = can(profile?.role, "accounting");
+
+  useEffect(() => {
+    if (!projects.length || costs) return;
+    loadProjectTotals(projects, { canSeeOffice })
+      .then(({ totals, warnings }) => {
+        if (warnings.length) console.error("project costs:", warnings);
+        setCosts(warnings.length ? new Map() : totals);
+      })
+      .catch((err) => {
+        console.error(err);
+        setCosts(new Map());
+      });
+  }, [projects, costs, canSeeOffice]);
 
   useEffect(() => {
     Promise.all([
@@ -159,7 +176,7 @@ export default function ProjectList() {
       <PageHeader
         icon={Briefcase}
         title="โครงการและงบประมาณ"
-        subtitle="มูลค่าสัญญา งบควบคุม และกำไรตามงบของแต่ละโครงการ"
+        subtitle="มูลค่าสัญญา งบควบคุม และกำไรคาดการณ์ของแต่ละโครงการ"
         actions={can(profile.role, "projects") && (
           <Button as={Link} to="/projects/new" size="sm" icon={<Plus className="h-4 w-4" />}>สร้างโครงการ</Button>
         )}
@@ -192,7 +209,7 @@ export default function ProjectList() {
                     <th className="w-48 px-3 py-2">ระยะเวลา</th>
                     <th className="w-36 px-3 py-2 text-right">สัญญา (ก่อน VAT)</th>
                     <th className="w-32 px-3 py-2 text-right">งบควบคุม</th>
-                    <th className="w-36 px-3 py-2 text-right" title="มูลค่าสัญญาก่อน VAT ลบงบควบคุม ยังไม่ดูต้นทุนจริง">กำไรตามงบ</th>
+                    <th className="w-36 px-3 py-2 text-right" title="สัญญาก่อน VAT ลบค่าที่มากกว่าระหว่างงบกับต้นทุนจริง">กำไรคาดการณ์</th>
                     <th className="w-44 px-3 py-2">สถานะ</th>
                     <th className="w-28 px-3 py-2 text-center">จัดการ</th>
                   </tr>
@@ -202,7 +219,9 @@ export default function ProjectList() {
                     const budgetAmt = Number(p.budget_total || 0);
                     const preVat = Number(p.contract_pre_vat || 0);
                     const contractAmt = preVat;
-                    const grossMargin = preVat > 0 ? preVat - budgetAmt : 0;
+                    const cost = costs?.get(p.id);
+                    // same rule as the project page: contract - max(budget, actual cost)
+                    const grossMargin = preVat - Math.max(budgetAmt, cost ?? 0);
                     const overdue = p.end_date && p.end_date < today && !["completed", "cancelled"].includes(p.status);
                     return (
                       <tr
@@ -226,10 +245,10 @@ export default function ProjectList() {
                           {contractAmt > 0 ? baht(contractAmt) : "-"}
                         </td>
                         <td className="px-3 py-2 text-right font-mono tabular-nums text-indigo-700 dark:text-indigo-400">{baht(budgetAmt)}</td>
-                        <td className={`px-3 py-2 text-right font-mono font-semibold tabular-nums ${grossMargin >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
-                          {preVat > 0 ? (
+                        <td className={`px-3 py-2 text-right font-mono font-semibold tabular-nums ${preVat <= 0 || cost === undefined || grossMargin >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                          {preVat > 0 && cost !== undefined ? (
                             <>{baht(grossMargin)}<div className="text-xs font-normal">{((grossMargin / preVat) * 100).toFixed(1)}%</div></>
-                          ) : <span className="font-sans text-xs font-normal text-slate-400">รอสัญญา</span>}
+                          ) : <span className="font-sans text-xs font-normal text-slate-400">{preVat <= 0 ? "รอสัญญา" : costs ? "โหลดต้นทุนไม่ได้" : "กำลังคิด..."}</span>}
                         </td>
                         <td className="whitespace-nowrap px-3 py-2">
                           <ProjectStatusControl

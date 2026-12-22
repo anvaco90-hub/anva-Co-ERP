@@ -15,7 +15,8 @@ import StatusTabs from '../../components/common/StatusTabs'
 import { localToday } from '../../lib/dates'
 import { isProtectedAccount } from '../../lib/journalGuards'
 import { toast } from '../../lib/toast'
-import { budgetCategoryByCode } from '../../lib/projectFinancials'
+import { accountNameCodeMismatch, budgetCategoryByCode } from '../../lib/projectFinancials'
+import { confirmDialog } from '../../lib/confirmDialog'
 import { BUDGET_CATEGORIES } from '../../lib/projects'
 
 export const ACCOUNT_CATEGORIES = [
@@ -527,6 +528,21 @@ export function AccountFormModal({ account, onClose, onSuccess }) {
 
     if (!accountCode.trim()) return setError('กรุณาระบุรหัสบัญชี')
     if (!accountNameTh.trim()) return setError('กรุณาระบุชื่อบัญชีภาษาไทย')
+
+    // checked only when these change, so an old account can still be renamed or deactivated
+    const code = accountCode.trim()
+    if (!isEdit || code !== account.account_code || accountCategory !== account.account_category) {
+      const group = ACCOUNT_CATEGORIES.find((c) => c.id === accountCategory)
+      if (group && !code.startsWith(group.codePrefix)) {
+        return setError(`รหัสบัญชีในหมวด "${group.name}" ต้องขึ้นต้นด้วย ${group.codePrefix}`)
+      }
+    }
+    const codeOrNameChanged = !isEdit || code !== account.account_code || accountNameTh.trim() !== account.account_name_th
+    const mismatch = codeOrNameChanged && accountNameCodeMismatch(code, accountNameTh)
+    if (mismatch && !(await confirmDialog(
+      `ชื่อบัญชีดูเป็น "${mismatch.byName}" แต่รหัส ${code} จะนับเข้า "${mismatch.byCode}" บันทึกต่อไหม?`,
+      { title: 'รหัสกับชื่ออาจไม่ตรงกัน', confirmLabel: 'บันทึกต่อ' }
+    ))) return
 
     setSaving(true)
     try {

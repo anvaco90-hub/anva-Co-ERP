@@ -64,7 +64,7 @@ export function contractOf(project, quotations = []) {
 }
 
 // item_id -> quantity the project's POs bought. A line edited after receipt can lose its item_id; the lot keeps it.
-function poQtyOf(pos) {
+export function poQtyOf(pos) {
   const out = new Map()
   for (const l of pos.flatMap((po) => po.purchase_order_items || [])) {
     const id = l.item_id || (l.goods_receipt_items || []).flatMap((g) => g.stock_lots || []).find((s) => s.item_id)?.item_id
@@ -90,7 +90,7 @@ function splitByPo(rows, poQty) {
 }
 
 // Stock issued (and returned, negative) for the project.
-function stockRowsOf(issues, adjustments, poQty) {
+export function stockRowsOf(issues, adjustments, poQty) {
   const row = (line, qty, base) => {
     const item = line.inventory_items || {}
     const itemId = line.item_id ?? item.id
@@ -99,7 +99,7 @@ function stockRowsOf(issues, adjustments, poQty) {
   }
   const issued = issues
     .filter((i) => !isCancelledStatus(i.status) && isStockIssuePosted(i))
-    .flatMap((i) => (i.stock_issue_items || []).map((l, n) => row(l, Number(l.quantity) || 0, { id: `${i.id}-${n}`, no: i.issue_no, date: i.issue_date })))
+    .flatMap((i) => (i.stock_issue_items || []).map((l, n) => row(l, Number(l.quantity) || 0, { id: `${i.id}-${n}`, no: i.issue_no, date: i.issue_date || i.created_at })))
   const returned = adjustments
     .map((a) => ({ a, diff: Number(a.qty_after || 0) - Number(a.qty_before || 0) }))
     .filter((x) => x.diff > 0)

@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildJobCostSheet, contractOf, costDocGroups, expenseBucket, projectAlerts, quotationChoices } from '../src/lib/jobCostSheet.js'
-import { boqImportedRows, budgetCategoryByCode, budgetUnitCost, editedBudgetAmount } from '../src/lib/projectFinancials.js'
+import { accountNameCodeMismatch, boqImportedRows, budgetCategoryByCode, budgetUnitCost, editedBudgetAmount } from '../src/lib/projectFinancials.js'
 
 describe('jobCostSheet', () => {
   it('contract from approved quotation, else project amount as VAT-inclusive', () => {
@@ -263,4 +263,11 @@ it('budgetCategoryByCode: prefix decides, unknown prefix is null', () => {
   assert.match(budgetCategoryByCode(' 5280-01 '), /โสหุ้ย/)
   assert.match(budgetCategoryByCode('1520-01'), /เครื่องจักร/)
   assert.equal(budgetCategoryByCode('6100-01'), null)
+})
+
+it('accountNameCodeMismatch: flags only a clear conflict between name and code', () => {
+  assert.match(accountNameCodeMismatch('5280-01', 'ค่าเช่ารถ').byName, /เครื่องจักร/)
+  assert.equal(accountNameCodeMismatch('5140-02', 'ค่าเช่าเครน'), null)
+  assert.equal(accountNameCodeMismatch('5270-01', 'ค่าใช้จ่ายเบ็ดเตล็ด'), null)
+  assert.equal(accountNameCodeMismatch('6100-01', 'ค่าเช่ารถ'), null)
 })

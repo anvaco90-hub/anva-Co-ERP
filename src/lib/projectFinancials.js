@@ -68,6 +68,23 @@ export function budgetCategoryByCode(accountCode) {
   return null
 }
 
+/** Budget category the wording points to, or null when no keyword matches. */
+export function budgetCategoryByText(text) {
+  const t = String(text || '')
+  if (/แรง|ช่าง/.test(t)) return BUDGET_CATEGORIES[1]
+  if (/เครื่องจักร|เครน|รถ|เช่า/.test(t)) return BUDGET_CATEGORIES[2]
+  if (/รับเหมา/.test(t)) return BUDGET_CATEGORIES[3]
+  if (/วัสดุ|อุปกรณ์|สาย|ท่อ|แผง|อินเวอร์เตอร์/.test(t)) return BUDGET_CATEGORIES[0]
+  return null
+}
+
+/** The account name points to another budget category than its code prefix: { byCode, byName }, else null. */
+export function accountNameCodeMismatch(accountCode, accountName) {
+  const byCode = budgetCategoryByCode(accountCode)
+  const byName = budgetCategoryByText(accountName)
+  return byCode && byName && byCode !== byName ? { byCode, byName } : null
+}
+
 /**
  * Map an expense record (`expenses`) to the matching canonical project budget category.
  */
@@ -75,12 +92,7 @@ export function resolveExpenseBudgetCategory(exp) {
   const byCode = budgetCategoryByCode(exp?.account_code)
   if (byCode) return byCode
 
-  const catText = `${exp?.expense_category || ''} ${exp?.description || ''}`
-  if (/แรง|ช่าง/i.test(catText)) return BUDGET_CATEGORIES[1]
-  if (/เครื่องจักร|เครน|รถ|เช่า/i.test(catText)) return BUDGET_CATEGORIES[2]
-  if (/รับเหมา/i.test(catText)) return BUDGET_CATEGORIES[3]
-  if (/วัสดุ|อุปกรณ์|สาย|ท่อ|แผง|อินเวอร์เตอร์/i.test(catText)) return BUDGET_CATEGORIES[0]
-  return BUDGET_CATEGORIES[4]
+  return budgetCategoryByText(`${exp?.expense_category || ''} ${exp?.description || ''}`) || BUDGET_CATEGORIES[4]
 }
 
 /**

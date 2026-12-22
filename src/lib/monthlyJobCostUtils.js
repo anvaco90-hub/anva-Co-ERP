@@ -1,4 +1,4 @@
-import { isStockIssuePosted, poBoughtItemIdsOf } from './projectFinancials.js'
+import { poQtyOf, stockRowsOf } from './jobCostSheet.js'
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100
 
@@ -20,14 +20,6 @@ const matchesYearMonth = (isoDate, year, month) => {
   if (month !== 'ALL' && Number(month) > 0 && m !== Number(month)) return false
   return true
 }
-
-const sumIssueItems = (iss, bought) =>
-  (iss?.stock_issue_items || []).reduce((sum, line) => {
-    if (bought?.has(line?.item_id ?? line?.inventory_items?.id)) return sum
-    const unitCost =
-      Number(line?.unit_cost) > 0 ? Number(line.unit_cost) : Number(line?.inventory_items?.avg_unit_cost || 0)
-    return sum + (Number(line?.quantity) || 0) * unitCost
-  }, 0)
 
 export function buildMonthlyJobCostRows({
   year,
@@ -63,13 +55,6 @@ export function buildMonthlyJobCostRows({
 
   for (const p of projects || []) ensureRow(p)
 
-  // items bought on a project's POs (any month) are already in its PO cost
-  const poBought = new Map()
-  for (const po of purchaseOrders || []) {
-    if (!po?.project_id || isCancelled(po.status)) continue
-    poBought.set(po.project_id, new Set([...(poBought.get(po.project_id) || []), ...poBoughtItemIdsOf([po])]))
-  }
-
   for (const inv of salesInvoices || []) {
     if (!inv?.project_id || isCancelled(inv.status)) continue
     if (!matchesYearMonth(inv.issue_date || inv.created_at, year, month)) continue
@@ -94,34 +79,31 @@ export function buildMonthlyJobCostRows({
     if (row) row.expenseCost = round2(row.expenseCost + Number(exp.total_amount || 0))
   }
 
-  for (const iss of stockIssues || []) {
-    if (!iss?.project_id || isCancelled(iss.status)) continue
-    if (!isStockIssuePosted(iss)) continue
-    if (!matchesYearMonth(iss.issue_date || iss.created_at, year, month)) continue
-    const row = map.get(iss.project_id)
-    if (row) row.storeIssued = round2(row.storeIssued + sumIssueItems(iss, poBought.get(iss.project_id)))
-  }
-
-  for (const adj of stockAdjustments || []) {
-    if (!adj?.source_project_id) continue
-    const delta = Number(adj.qty_after || 0) - Number(adj.qty_before || 0)
-    if (delta <= 0) continue
-    if (poBought.get(adj.source_project_id)?.has(adj.item_id ?? adj.inventory_items?.id)) continue
-    if (!matchesYearMonth(adj.created_at, year, month)) continue
-    const row = map.get(adj.source_project_id)
-    if (row) {
-      const uc = Number(adj.unit_cost) > 0 ? Number(adj.unit_cost) : Number(adj.inventory_items?.avg_unit_cost || 0)
-      row.storeReturned = round2(row.storeReturned + delta * uc)
+  // Same rule as the project cost sheet: PO-bought stock is skipped up to the PO quantity.
+  // Split over all dates first, then keep the month, so the PO quantity is used only once.
+  for (const row of map.values()) {
+    const id = row.project_id
+    const poQty = poQtyOf((purchaseOrders || []).filter((po) => po?.project_id === id && !isCancelled(po.status)))
+    const stock = stockRowsOf(
+      (stockIssues || []).filter((i) => i?.project_id === id),
+      (stockAdjustments || []).filter((x) => x?.source_project_id === id),
+      poQty
+    )
+    for (const r of stock) {
+      if (r.inPo || !matchesYearMonth(r.date, year, month)) continue
+      if (r.qty > 0) row.storeIssued = round2(row.storeIssued + r.amount)
+      else row.storeReturned = round2(row.storeReturned - r.amount)
     }
   }
 
   const rows = []
   for (const r of map.values()) {
-    r.storeNetCost = round2(Math.max(0, r.storeIssued - r.storeReturned))
+    // negative in a month that only returned stock issued earlier
+    r.storeNetCost = round2(r.storeIssued - r.storeReturned)
     r.totalCost = round2(r.poCost + r.expenseCost + r.storeNetCost)
     r.grossProfit = round2(r.revenue - r.totalCost)
     r.marginPct = r.revenue > 0 ? round2((r.grossProfit / r.revenue) * 100) : 0
-    if (r.revenue > 0 || r.totalCost > 0) {
+    if (r.revenue > 0 || r.totalCost !== 0 || r.storeNetCost !== 0) {
       rows.push(r)
     }
   }

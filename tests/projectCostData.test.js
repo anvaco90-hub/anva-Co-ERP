@@ -1,7 +1,7 @@
 import { retentionPaymentCosts } from '../src/lib/retention.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { loadProjectCost } from '../src/lib/projectCostData.js'
+import { loadProjectCost, loadProjectTotals } from '../src/lib/projectCostData.js'
 
 const fakeClient = (errors = {}) => {
   const tables = []
@@ -41,4 +41,16 @@ test('retention payments are costed at the pre-VAT work amount, to the satang wh
   const parts = retentionPaymentCosts(vatAndWht, [{ amount: 3466.67 }, { amount: 3466.67 }, { amount: 3466.66 }])
   assert.equal(Math.round(parts.reduce((a, b) => a + b, 0) * 100) / 100, 10000)
   assert.deepEqual(retentionPaymentCosts({ contract_amount: 10000, vat_enabled: true, wht_enabled: false }, [{ amount: 5350 }]), [5000])
+})
+
+test('list totals match the project sheet, grouped per project', async () => {
+  const data = {
+    purchase_orders: [{ id: 'po1', project_id: 'p1', status: 'open', subtotal: 100 }, { id: 'po2', project_id: 'p2', status: 'open', subtotal: 7 }],
+    expenses: [{ id: 'e1', project_id: 'p1', subtotal: 50 }],
+    daily_labor_lines: [{ id: 'l1', project_id: 'p2', amount: 30, daily_labor_sheets: { status: 'จ่ายแล้ว' } }],
+  }
+  const client = { from: (table) => ({ select: () => ({ order: () => ({ range: async () => ({ data: data[table] || [], error: null }) }) }) }) }
+  const { totals, warnings } = await loadProjectTotals([{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }], { client })
+  assert.deepEqual(warnings, [])
+  assert.deepEqual([...totals], [['p1', 150], ['p2', 37], ['p3', 0]])
 })
