@@ -1,5 +1,5 @@
 import {
-  BookOpen, Boxes, Building2, Calculator, CreditCard, FileCheck2, FileMinus2, FileSpreadsheet, FileText, Fuel, HardHat, Landmark,
+  BookOpen, Boxes, Building2, Calculator, CreditCard, FileCheck2, FileMinus2, FileSpreadsheet, FileText, Fuel, HardHat, History, Landmark, Lock,
   LayoutDashboard, MapPin, Network, Package, Percent, Receipt, ClipboardList, Settings, ShieldCheck, ShoppingCart, TrendingUp, Users, Wallet, Workflow,
 } from 'lucide-react'
 import { NAV_ITEMS } from '../../lib/roles'
@@ -29,6 +29,8 @@ export const NAV_ICONS = {
   '/accounting/po-tax-filing': Receipt,
   '/accounting/chart-of-accounts': Network,
   '/accounting/account-settings': Settings,
+  '/accounting/audit-log': History,
+  '/accounting/period-lock': Lock,
   '/accounting/ar-aging': Users,
   '/accounting/ap-aging': Building2,
   '/accounting/ap-by-po': ShoppingCart,

@@ -43,6 +43,7 @@ Principle: invoke the skill that matches the task before starting work. Direct u
 ## 3. ERP-specific rules
 - Changes touching linked modules (Stock, GR/RI, PO/PR, Accounting, Project Budget, Supabase) must pass `erp-workflow-guard` before and after.
 - UI: lists, forms, status badges, money/quantity formats stay uniform. Reuse existing components (`src/components/common`, `SearchableSelect`, `CurrencyInput`, `StatusBadge`, etc.). Do not invent styles.
+- Layout: build or compact every page with `docs/superpowers/specs/2026-12-21-compact-layout-template.md` (reference page: `HRDashboard.jsx`).
 - The user prefers the OLD expense look (`ExpensesPage` + `ExpenseFormModal`) on the new RPC backend. Do not swap the main page for the new EXP UI without asking.
 - Expense data goes through RPC wrappers in `src/lib/expensesApi.js` (`createExpense/updateExpense/cancelExpense/payExpense/cancelExpensePayment`). No new direct inserts into `expenses` / `expense_items` for RPC docs (`is_legacy=false`).
 - Money paths: journal entries must balance; roll back the JV on failure (`rollbackJv`); keep `isPaid` / `payStatusById` logic intact.
