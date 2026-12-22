@@ -284,7 +284,7 @@ export default function ProjectDetail() {
   const totalBudget = sheet.budget;
   const budgetFromItemsOnly = !(Number(project?.budget_total) > 0) && sheet.budget > 0;
   const allocatedBudget = items.reduce((s, i) => s + Number(i.budgeted_amount || 0), 0);
-  const poTotalSpent = sheet.sources.po;
+  const poTotalSpent = sheet.sources.po + sheet.sources.stockIn;
   const expTotalSpent = sheet.sources.expense;
   const siteTotalSpent = sheet.sources.fleet + sheet.sources.labor + sheet.sources.retention + sheet.sources.payroll;
   const { netStoreCost, netStoreDelta, issuedTotal: storeIssuedTotal, returnedTotal: storeReturnedTotal, transferredOut: storeTransferredOut } = sheet.store;

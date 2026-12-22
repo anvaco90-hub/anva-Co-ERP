@@ -2,8 +2,9 @@ import { useCompanyProfile } from '../useCompanyProfile'
 import { companyAddressLine } from '../../lib/companyProfile'
 import { useEffect, useState, useMemo } from 'react'
 import { baht } from '../../lib/projects'
-import { supabase } from '../../lib/supabase'
-import { isStockIssuePosted } from '../../lib/quotationStockCheck'
+import { supabase, fetchAll } from '../../lib/supabase'
+import { loadErrorOf } from '../../lib/loadError'
+import { stockMovementsOf } from '../../lib/stockMovements'
 import R2Image from '../R2Image'
 import Modal from '../common/Modal'
 import PrintModalHeader, { PRINT_FIELD, PRINT_OPTIONS_BAR, PrintModeSwitch, PrintOptionRow, PrintResetAction, PrintTextAction, PrintToggleChip } from './PrintModalHeader'
@@ -60,6 +61,7 @@ export default function InventoryReportModal({
   // 5. ข้อมูลความเคลื่อนไหว (Movements: รับเข้า / เบิกจ่าย / ปรับยอด)
   const [movements, setMovements] = useState({})
   const [loadingMovements, setLoadingMovements] = useState(false)
+  const [movementsError, setMovementsError] = useState('')
 
   // คำนวณช่วงวันที่ตามตัวเลือก
   const dateRange = useMemo(() => {
@@ -100,55 +102,35 @@ export default function InventoryReportModal({
     let isMounted = true
     async function fetchMovements() {
       setLoadingMovements(true)
+      setMovementsError('')
       try {
+        // paged (a long period passes 1000 rows) and checked: a failed load must not print as zero movement (audit G3)
         const [lotsRes, issuesRes, adjRes] = await Promise.all([
-          supabase
+          fetchAll(() => supabase
             .from('stock_lots')
-            .select('item_id, qty_received, received_date')
+            .select('id, item_id, lot_type, qty_received, received_date')
             .gte('received_date', dateRange.start)
-            .lte('received_date', dateRange.end),
-          supabase
+            .lte('received_date', dateRange.end)),
+          fetchAll(() => supabase
             .from('stock_issues')
             .select('id, issue_date, approval_status, stock_issue_items(item_id, quantity)')
             .gte('issue_date', dateRange.start)
-            .lte('issue_date', dateRange.end),
-          supabase
+            .lte('issue_date', dateRange.end)),
+          fetchAll(() => supabase
             .from('stock_adjustments')
-            .select('item_id, qty_before, qty_after, created_at')
+            .select('id, item_id, qty_before, qty_after, created_at')
             .gte('created_at', dateRange.start)
-            .lte('created_at', dateRange.end + 'T23:59:59'),
+            .lte('created_at', dateRange.end + 'T23:59:59')),
         ])
-
-        const moveMap = {}
-
-          // 1. รับเข้า
-          ; (lotsRes.data || []).forEach((lot) => {
-            if (!lot.item_id) return
-            if (!moveMap[lot.item_id]) moveMap[lot.item_id] = { inQty: 0, outQty: 0, adjQty: 0 }
-            moveMap[lot.item_id].inQty += Number(lot.qty_received || 0)
-          })
-
-          // 2. เบิกจ่าย
-          // ยกเลิก (162) ยังนับเป็นจ่ายออก: ของที่คืนกลับมาอยู่ในล็อต adjustment ที่นับเป็นรับเข้าแล้ว
-          ; (issuesRes.data || []).filter((iss) => isStockIssuePosted(iss) || iss.approval_status === 'ยกเลิก').forEach((iss) => {
-            ; (iss.stock_issue_items || []).forEach((item) => {
-              if (!item.item_id) return
-              if (!moveMap[item.item_id]) moveMap[item.item_id] = { inQty: 0, outQty: 0, adjQty: 0 }
-              moveMap[item.item_id].outQty += Number(item.quantity || 0)
-            })
-          })
-
-          // 3. ปรับปรุง
-          ; (adjRes.data || []).forEach((adj) => {
-            if (!adj.item_id) return
-            if (!moveMap[adj.item_id]) moveMap[adj.item_id] = { inQty: 0, outQty: 0, adjQty: 0 }
-            const diff = Number(adj.qty_after || 0) - Number(adj.qty_before || 0)
-            moveMap[adj.item_id].adjQty += diff
-          })
-
-        if (isMounted) setMovements(moveMap)
+        const failed = loadErrorOf(lotsRes, issuesRes, adjRes)
+        if (failed) throw new Error(failed)
+        if (isMounted) setMovements(stockMovementsOf({ lots: lotsRes.data, issues: issuesRes.data, adjustments: adjRes.data }))
       } catch (err) {
         console.error('Error loading movements:', err)
+        if (isMounted) {
+          setMovements({})
+          setMovementsError(err.message || 'โหลดความเคลื่อนไหวสต็อกไม่สำเร็จ')
+        }
       } finally {
         if (isMounted) setLoadingMovements(false)
       }
@@ -454,6 +436,11 @@ export default function InventoryReportModal({
             {loadingMovements && (
               <div className="text-center py-2 text-xs text-neutral-500 no-print">
                 กำลังคำนวณยอดรับเข้าและเบิกจ่ายประจำงวด...
+              </div>
+            )}
+            {movementsError && (
+              <div className="my-2 rounded border border-rose-300 bg-rose-50 p-2 text-center text-xs font-semibold text-rose-700">
+                โหลดยอดรับเข้า/เบิกจ่ายไม่สำเร็จ ตัวเลขความเคลื่อนไหวด้านล่างไม่ครบ: {movementsError}
               </div>
             )}
 

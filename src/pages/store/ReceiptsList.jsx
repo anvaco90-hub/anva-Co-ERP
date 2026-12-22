@@ -42,6 +42,8 @@ import Button from '../../components/common/Button'
 import StatusTabs from '../../components/common/StatusTabs'
 import TableState from '../../components/common/TableState'
 import CurrencyInput from '../../components/CurrencyInput'
+import { usePaymentAccounts } from '../../components/usePaymentAccounts'
+import { NO_PAYMENT_ACCOUNTS_MSG, paymentAccountLabel } from '../../lib/paymentAccountOptions'
 import { toast } from '../../lib/toast'
 import { localToday, localYmd } from '../../lib/dates'
 import { nextItemCode } from '../../lib/nextItemCode'
@@ -169,6 +171,14 @@ export default function ReceiptsList() {
   const [unitPrice, setUnitPrice] = useState('')
   const [projectId, setProjectId] = useState('')
   const [taxInvoiceDate, setTaxInvoiceDate] = useState(localToday())
+  const [payAccountCode, setPayAccountCode] = useState('')
+  const payAccounts = usePaymentAccounts()
+  // preselect the first cash account (store petty cash), else the first bank, once loaded
+  useEffect(() => {
+    if (payAccounts.loading) return
+    const first = payAccounts.cash[0] || payAccounts.banks[0]
+    if (first) setPayAccountCode((v) => v || first.code)
+  }, [payAccounts.loading, payAccounts.cash, payAccounts.banks])
 
   const loadData = useCallback(() => {
     setLoadError('')
@@ -178,11 +188,18 @@ export default function ReceiptsList() {
       set(res.data ?? [])
       if (res.error) setLoadError(loadErrorOf(res))
     }
-    fetchAll(() => supabase.from('stock_lots')
-      .select('id, item_id, grn_item_id, lot_type, received_date, qty_received, qty_remaining, unit_cost, created_at, inventory_items(id, item_code, item_name, unit, avg_unit_cost), projects(id, project_code, project_name), goods_receipt_items(goods_receipts(id, grn_no, po_id, purchase_orders(id, po_no, vendors(id, vendor_code, vendor_name))))')
-      .order('created_at', { ascending: false })
-      .order('received_date', { ascending: false }))
-      .then(fill(setRows))
+    Promise.all([
+      fetchAll(() => supabase.from('stock_lots')
+        .select('id, item_id, grn_item_id, lot_type, received_date, qty_received, qty_remaining, unit_cost, created_at, inventory_items(id, item_code, item_name, unit, avg_unit_cost), projects(id, project_code, project_name), goods_receipt_items(goods_receipts(id, grn_no, po_id, purchase_orders(id, po_no, vendors(id, vendor_code, vendor_name))))')
+        .order('created_at', { ascending: false })
+        .order('received_date', { ascending: false })),
+      // 177: a direct stock-in lot has an STK-IN journal whose reference_id is the lot id
+      fetchAll(() => supabase.from('journal_entries').select('reference_id, entry_no').eq('reference_type', 'STK-IN')),
+    ]).then(([lots, jvs]) => {
+      const stkIn = new Map((jvs.data || []).map((j) => [j.reference_id, j.entry_no]))
+      fill(setRows)({ ...lots, data: lots.data ? lots.data.map((r) => ({ ...r, stk_in_no: stkIn.get(r.id) || null })) : lots.data })
+      if (jvs.error) setLoadError(loadErrorOf(jvs))
+    })
 
     fetchAll(() => supabase.from('inventory_items')
       .select('*') // '*' so is_active arrives once migration 161 is applied (an explicit column fails before)
@@ -365,46 +382,25 @@ export default function ReceiptsList() {
     const price = Number(unitPrice)
     if (!quantity || quantity <= 0) return setError('จำนวนต้องมากกว่า 0')
     if (isNaN(price) || price < 0) return setError('ราคาต่อชิ้นไม่ถูกต้อง')
+    if (quantity * price > 0 && !payAccountCode) return setError(payAccounts.all.length ? 'กรุณาเลือกบัญชีที่จ่ายเงิน' : NO_PAYMENT_ACCOUNTS_MSG)
 
     setSaving(true)
     setError('')
 
     try {
-      // the list may be stale (an issue or receipt since it loaded): read the row now, and write back only if it is unchanged
-      const { data: it, error: readErr } = await supabase
-        .from('inventory_items')
-        .select('qty_on_hand, avg_unit_cost')
-        .eq('id', selectedItemId)
-        .single()
-      if (readErr || !it) throw new Error(`อ่านยอดสต็อกปัจจุบันไม่สำเร็จ: ${readErr?.message || 'ไม่พบวัสดุ'}`)
-      const curQty = Number(it.qty_on_hand || 0)
-      const curAvg = Number(it.avg_unit_cost || 0)
-      const newQty = curQty + quantity
-      const newAvg = newQty > 0 ? Math.round(((curQty * curAvg) + (quantity * price)) / newQty * 100) / 100 : price
+      // one transaction: stock, lot and the Dr 1140-01 / Cr cash-bank journal (migration 177)
+      const { data: res, error: rpcErr } = await supabase.rpc('receive_stock_direct', {
+        p_item_id: selectedItemId,
+        p_qty: quantity,
+        p_unit_cost: price,
+        p_received_date: taxInvoiceDate || localToday(),
+        p_project_id: projectId || null,
+        p_pay_account_code: payAccountCode || null,
+        p_note: null,
+      })
+      if (rpcErr) throw rpcErr
 
-      // 1. บันทึกล็อต
-      const { data: lotRow, error: lotErr } = await supabase.from('stock_lots').insert({
-        item_id: selectedItemId,
-        source_project_id: projectId || null,
-        lot_type: 'receipt',
-        qty_received: quantity,
-        qty_remaining: quantity,
-        unit_cost: price,
-        received_date: taxInvoiceDate || localToday(),
-      }).select('id').single()
-      if (lotErr) throw lotErr
-
-      // 2. อัปเดตสต็อกคงเหลือ (ล้มแล้วลบล็อตที่เพิ่งสร้าง ไม่ให้ล็อตกับยอดคงเหลือไม่ตรงกัน)
-      const { data: updRows, error: updErr } = await supabase.from('inventory_items').update({
-        qty_on_hand: newQty,
-        avg_unit_cost: newAvg,
-      }).eq('id', selectedItemId).eq('qty_on_hand', curQty).select('id')
-      if (updErr || !updRows?.length) {
-        if (lotRow?.id) await supabase.from('stock_lots').delete().eq('id', lotRow.id)
-        throw updErr || new Error('ยอดสต็อกเปลี่ยนระหว่างบันทึก (มีการเบิก/รับของ) กรุณาลองใหม่ — ยังไม่ได้รับเข้า')
-      }
-
-      toast(`รับเข้า "${selectedItem?.item_name}" จำนวน ${quantity} ${selectedItem?.unit || ''} (ราคา @${baht(price)} บ.) เรียบร้อย (เพิ่มสต็อกเท่านั้น ไม่ได้ลงบัญชี)`, 'success')
+      toast(`รับเข้า "${selectedItem?.item_name}" จำนวน ${quantity} ${selectedItem?.unit || ''} (ราคา @${baht(price)} บ.) เรียบร้อย${res?.entry_no ? ` ลงบัญชี ${res.entry_no}` : ''}`, 'success')
       setSelectedItemId('')
       setQty('')
       setUnitPrice('')
@@ -549,7 +545,7 @@ export default function ReceiptsList() {
                 <span>รับวัสดุเข้าสโตร์โดยตรง</span>
               </h3>
               <p className="text-sm text-emerald-800 dark:text-emerald-300 mt-0.5">
-                ระบุจำนวน ราคาต่อหน่วย และโครงการที่ตัดต้นทุน (เพิ่มสต็อกเท่านั้น ไม่ลงบัญชีและภาษีซื้อ)
+                ระบุจำนวน ราคาต่อหน่วย บัญชีที่จ่ายเงิน และโครงการที่ตัดต้นทุน (ลงบัญชีสินค้าคงเหลือคู่เงินสด/ธนาคาร ไม่บันทึกภาษีซื้อ)
               </p>
             </div>
             <button
@@ -572,6 +568,23 @@ export default function ReceiptsList() {
                 value={taxInvoiceDate}
                 onChange={(e) => setTaxInvoiceDate(e.target.value)}
               />
+            </div>
+            <div>
+              <label className="block text-sm font-bold text-emerald-950 dark:text-emerald-200 mb-1">
+                จ่ายเงินจากบัญชี *
+              </label>
+              {!payAccounts.loading && !payAccounts.all.length ? (
+                <div className="p-2 rounded-lg border border-rose-300 bg-rose-50 text-sm text-rose-800">{NO_PAYMENT_ACCOUNTS_MSG}</div>
+              ) : (
+                <select className="input w-full text-sm" value={payAccountCode} onChange={(e) => setPayAccountCode(e.target.value)}>
+                  <optgroup label="เงินสด">
+                    {payAccounts.cash.map((c) => <option key={c.code} value={c.code}>{paymentAccountLabel(c)}</option>)}
+                  </optgroup>
+                  <optgroup label="ธนาคาร">
+                    {payAccounts.banks.map((b) => <option key={b.code} value={b.code}>{paymentAccountLabel(b)}</option>)}
+                  </optgroup>
+                </select>
+              )}
             </div>
           </div>
 
@@ -622,7 +635,7 @@ export default function ReceiptsList() {
 
             <div>
               <label className="block truncate text-sm font-semibold text-emerald-950 dark:text-emerald-200 mb-1">
-                โครงการที่ตัดต้นทุน (ถ้ามี)
+                โครงการที่ตัดต้นทุน (ถ้ามี: นับเป็นต้นทุนโครงการทันที)
               </label>
               <SearchableProjectSelect
                 projects={projects}
@@ -1220,8 +1233,11 @@ export default function ReceiptsList() {
                     {/* 10. บัญชี */}
                     <td className="py-2.5 px-3 whitespace-nowrap">
                       {/* a PO receipt lot has an RI journal; an adjustment lot has an ADJ journal (adjust_stock, migration 043); direct stock-in and opening lots post none */}
+                      {/* direct stock-in since migration 177 posts an STK-IN journal (stk_in_no) */}
                       {r.grn_item_id ? (
                         <StatusBadge variant="plain" status="success" label="ลงบัญชี (RI)" />
+                      ) : r.stk_in_no ? (
+                        <StatusBadge variant="plain" status="success" label={`ลงบัญชี (${r.stk_in_no})`} />
                       ) : r.lot_type === 'adjustment' ? (
                         <StatusBadge variant="plain" status="warning" label="ผ่านใบปรับยอด" />
                       ) : (

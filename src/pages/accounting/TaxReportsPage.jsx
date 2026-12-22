@@ -89,24 +89,24 @@ export default function TaxReportsPage() {
       const startIso = `${selectedYear}-${pad(selectedMonth)}-01`
       const endDay = new Date(selectedYear, selectedMonth, 0).getDate()
       const endIso = `${selectedYear}-${pad(selectedMonth)}-${pad(endDay)}`
-      const { data: cnList, error: cnErr } = await supabase
+      const { data: cnList, error: cnErr } = await fetchAll(() => supabase
         .from('credit_notes')
         .select('*, sales_invoices(invoice_no)')
         .gte('issue_date', startIso)
         .lte('issue_date', endIso)
         .order('issue_date', { ascending: false })
-        .order('created_at', { ascending: false })
+        .order('created_at', { ascending: false }))
       const cnRes = (cnList || []).filter((c) => !isCancelledStatus(c.status))
 
       const cnQtIds = [...new Set((cnRes || []).map((c) => c.quotation_id).filter(Boolean))]
       const cnItemsByQtId = new Map()
       let qtItemsErr = null
       if (cnQtIds.length > 0) {
-        const { data: qtItems, error: itemsErr } = await supabase
+        // fetchAll orders by id, the order this list was already read in
+        const { data: qtItems, error: itemsErr } = await fetchAll(() => supabase
           .from('quotation_items')
           .select('id, quotation_id, item_name, description, quantity, unit, unit_price, total_amount')
-          .in('quotation_id', cnQtIds)
-          .order('id', { ascending: true })
+          .in('quotation_id', cnQtIds))
         qtItemsErr = itemsErr
         ;(qtItems || []).forEach((it) => {
           if (!cnItemsByQtId.has(it.quotation_id)) cnItemsByQtId.set(it.quotation_id, [])

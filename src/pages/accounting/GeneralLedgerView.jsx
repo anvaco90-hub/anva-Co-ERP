@@ -151,6 +151,7 @@ export default function GeneralLedgerView() {
                 { value: 'RI', label: 'RI - ใบรับของเข้าคลัง', badge: 'RI' },
                 { value: 'ISS', label: 'ISS - เบิกวัสดุเข้าหน้างาน/โครงการ', badge: 'ISS' },
                 { value: 'ADJ', label: 'ADJ - คืนวัสดุ/ปรับปรุงสต็อก', badge: 'ADJ' },
+                { value: 'STK-IN', label: 'STK-IN - รับวัสดุเข้าสโตร์ตรง (ไม่ผ่าน PO)', badge: 'STK-IN' },
                 { value: 'EXP', label: 'EXP - ค่าใช้จ่าย', badge: 'EXP' },
                 { value: 'RC', label: 'RC - ใบเสร็จรับเงิน', badge: 'RC' },
                 { value: 'PAY', label: 'PAY - ใบสำคัญจ่าย', badge: 'PAY' },

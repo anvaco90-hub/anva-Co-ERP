@@ -100,3 +100,20 @@ test('lot usage: own PO lots skipped, other project use credited to the buyer', 
   assert.equal(p1.totalCost, 920)
   assert.equal(p2.storeIssued, 200)
 })
+
+// P7 (177): approved direct stock-in journals of a project add to its purchase cost in their month
+test('direct stock-in journals add to the project purchase cost', () => {
+  const rows = buildMonthlyJobCostRows({
+    year: 2026,
+    month: 12,
+    projects: sampleData.projects,
+    stockIns: [
+      { project_id: 'p1', entry_date: '2026-12-05', accounting_status: 'อนุมัติแล้ว', journal_entry_lines: [{ debit: 700 }, { debit: 0 }] },
+      { project_id: 'p1', entry_date: '2026-11-05', accounting_status: 'อนุมัติแล้ว', journal_entry_lines: [{ debit: 50 }] },
+      { project_id: 'p1', entry_date: '2026-12-06', accounting_status: 'รอดำเนินการ', journal_entry_lines: [{ debit: 80 }] },
+    ],
+  })
+  const p1 = rows.find((r) => r.project_id === 'p1')
+  assert.equal(p1.poCost, 700)
+  assert.equal(p1.totalCost, 700)
+})

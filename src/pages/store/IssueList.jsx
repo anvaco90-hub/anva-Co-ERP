@@ -65,6 +65,8 @@ export default function IssueList() {
   const [searchParams] = useSearchParams()
   const { profile } = useAuth()
   const canApprove = STOCK_APPROVER_ROLES.includes(profile?.role)
+  // 181: a requester cannot approve their own issue, except admin (the DB refuses it too)
+  const isOwnIssue = (r) => Boolean(r?.requestedBy) && r.requestedBy === profile?.id && profile?.role !== 'admin'
   const canIssue = can(profile?.role, 'stock_issue')
   const canManage = can(profile?.role, 'stock_master')
   const [approvingId, setApprovingId] = useState(null)
@@ -124,7 +126,7 @@ export default function IssueList() {
     const issPromise = fetchAll(() => supabase
       .from('stock_issues')
       .select(
-        'id, issue_no, issue_date, notes, created_at, issue_target, issue_reason, target_location, approval_status, approved_at, reject_reason, projects(id, project_code, project_name), issuer:profiles!issued_by(full_name), approver:profiles!approved_by(full_name), stock_issue_items(quantity, unit_cost, inventory_items(id, item_name, unit, item_code, avg_unit_cost))'
+        'id, issue_no, issue_date, notes, created_at, issue_target, issue_reason, target_location, approval_status, approved_at, reject_reason, requested_by, projects(id, project_code, project_name), issuer:profiles!issued_by(full_name), approver:profiles!approved_by(full_name), stock_issue_items(quantity, unit_cost, inventory_items(id, item_name, unit, item_code, avg_unit_cost))'
       )
       .order('created_at', { ascending: false }))
 
@@ -275,6 +277,7 @@ export default function IssueList() {
         kind: 'issue',
         code: r.issue_no || 'ISSUE',
         approvalStatus: r.approval_status || 'อนุมัติแล้ว',
+        requestedBy: r.requested_by || null,
         approverName: r.approver?.full_name || null,
         approvedAt: r.approved_at || null,
         rejectReason: r.reject_reason || null,
@@ -898,10 +901,10 @@ export default function IssueList() {
                             <>
                               <button
                                 type="button"
-                                disabled={approvingId === r.rawId}
+                                disabled={approvingId === r.rawId || isOwnIssue(r)}
                                 onClick={() => handleApproveIssue(r)}
                                 className="inline-flex items-center justify-center h-7 w-7 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white transition cursor-pointer shadow-2xs disabled:opacity-50"
-                                title="อนุมัติใบเบิก (ตัดสต็อกและลงต้นทุน)"
+                                title={isOwnIssue(r) ? 'ใบเบิกของคุณเอง ต้องให้ผู้มีอำนาจคนอื่นอนุมัติ' : 'อนุมัติใบเบิก (ตัดสต็อกและลงต้นทุน)'}
                               >
                                 <Check className="h-3.5 w-3.5" />
                               </button>

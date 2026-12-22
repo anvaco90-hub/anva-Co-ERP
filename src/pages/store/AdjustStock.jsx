@@ -343,12 +343,14 @@ export default function AdjustStock() {
     const qtyApplied = activeTab === 'return_stock' ? toIntQty(returnedQty) : toIntQty(reducedQty)
     const actionLabel = activeTab === 'return_stock' ? 'คืนของ' : 'ตัดชำรุด/ลดยอด'
 
-    const fullReason = `[${actionLabel}: ${selectedReason} | แหล่งที่มา: ${targetSummary}] จำนวน ${formatIntQty(qtyApplied)} ${item?.unit || ''} (เดิมมี ${formatIntQty(currentStoreQty)} รวมเป็น ${formatIntQty(calculatedTotal)}) ${notes.trim()}`.trim()
+    // before/after on-hand are stored on the stock_adjustments row by the DB, not taken from this (possibly stale) page
+    const fullReason = `[${actionLabel}: ${selectedReason} | แหล่งที่มา: ${targetSummary}] จำนวน ${formatIntQty(qtyApplied)} ${item?.unit || ''} ${notes.trim()}`.trim()
 
-    const { error: rpcErr } = await supabase.rpc('adjust_stock', {
+    // send the change: the DB adds it to the on-hand under the row lock (migration 178)
+    const { error: rpcErr } = await supabase.rpc('adjust_stock_by', {
       p_item_id: itemId,
       p_source_project_id: targetType === 'project' && origin ? origin : null,
-      p_new_qty: toIntQty(calculatedTotal),
+      p_delta: activeTab === 'return_stock' ? qtyApplied : -qtyApplied,
       p_unit_cost: unitCostNum,
       p_reason: fullReason,
     })
@@ -361,8 +363,8 @@ export default function AdjustStock() {
     setBusy(false)
     toast(
       activeTab === 'return_stock'
-        ? `บันทึกคืนของสำเร็จ: ยอดในสโตร์รวมเป็น ${formatIntQty(calculatedTotal)} ${item?.unit || ''}`
-        : `บันทึกตัดยอดสำเร็จ: ยอดคงเหลือในสโตร์เป็น ${formatIntQty(calculatedTotal)} ${item?.unit || ''}`,
+        ? `บันทึกคืนของสำเร็จ: รับคืน ${formatIntQty(qtyApplied)} ${item?.unit || ''}`
+        : `บันทึกตัดยอดสำเร็จ: ตัดลด ${formatIntQty(qtyApplied)} ${item?.unit || ''}`,
       'success'
     )
     if (activeTab === 'return_stock') {

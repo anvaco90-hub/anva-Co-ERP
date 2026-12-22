@@ -2,6 +2,8 @@ import CollapsibleDetailField from '../../components/common/CollapsibleDetailFie
 import { useState, useEffect, useMemo } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import {
@@ -48,6 +50,7 @@ export default function ArAgingPage() {
   const [customers, setCustomers] = useState([])
   const [projects, setProjects] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [showOpeningModal, setShowOpeningModal] = useState(false)
   const [showInvoiceModal, setShowInvoiceModal] = useState(false)
   const [showCreditNoteModal, setShowCreditNoteModal] = useState(false)
@@ -57,6 +60,7 @@ export default function ArAgingPage() {
 
   const loadData = async () => {
     setLoading(true)
+    setLoadError('')
     try {
       const [invRes, custRes, prjRes] = await Promise.all([
         fetchAll(() => supabase
@@ -69,17 +73,18 @@ export default function ArAgingPage() {
           .from('projects')
           .select('id, project_code, project_name')
           .order('project_code'),
-        supabase
+        // a failed or truncated CN / receipt load overstates what customers owe: page through and report errors (audit G2)
+        // status: cancelled CNs must not count (isCancelledStatus below needs it)
+        fetchAll(() => supabase
           .from('credit_notes')
-          .select('id, cn_no, invoice_id, quotation_id, total_amount, subtotal, vat_amount, issue_date, reason, mode, return_scope, refund_method')
-          .then((res) => (res.error ? [] : res.data || []))
-          .catch(() => []),
-        supabase
+          .select('id, cn_no, invoice_id, quotation_id, status, total_amount, subtotal, vat_amount, issue_date, reason, mode, return_scope, refund_method')),
+        fetchAll(() => supabase
           .from('tax_receipts')
           .select('*')
-          .neq('status', 'ยกเลิก')
-          .then((res) => (res.error ? [] : res.data || [])),
-      ]).then(async ([rawInvRes, unifiedCusts, rawPrjRes, cnList, invList]) => {
+          .neq('status', 'ยกเลิก')),
+      ]).then(async ([rawInvRes, unifiedCusts, rawPrjRes, cnRes, rcRes]) => {
+        const cnList = cnRes.data || []
+        const invList = rcRes.data || []
         // CN is issued only from an active INV (spec 6.5); one active INV per BL
         const activeInvByBilling = new Map((invList || []).map((r) => [r.billing_id, r]))
         const custList = unifiedCusts || []
@@ -99,11 +104,10 @@ export default function ArAgingPage() {
         const itemsByBlId = new Map()
         const [qtItemsRes, blItemsRes] = await Promise.all([
           qtIds.length > 0
-            ? supabase
+            ? fetchAll(() => supabase
                 .from('quotation_items')
                 .select('id, quotation_id, item_name, description, quantity, unit, unit_price, total_amount')
-                .in('quotation_id', qtIds)
-                .order('id', { ascending: true })
+                .in('quotation_id', qtIds))
             : Promise.resolve({ data: [] }),
           noQtInvIds.length > 0
             ? supabase
@@ -154,6 +158,7 @@ export default function ArAgingPage() {
             cnReason: matchedCn?.reason || null,
           }
         })
+        setLoadError(loadErrorOf(rawInvRes, rawPrjRes, cnRes, rcRes, qtItemsRes))
         return [
           { ...rawInvRes, data: enriched },
           { data: custList, error: null },
@@ -332,6 +337,7 @@ export default function ArAgingPage() {
           </>
         }
       />
+      <LoadError error={loadError} onRetry={loadData} loading={loading} />
 
       {toastMsg.text && (
         <div

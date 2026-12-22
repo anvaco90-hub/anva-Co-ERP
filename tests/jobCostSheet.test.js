@@ -119,6 +119,22 @@ it('lot usage covering part of a line: the rest keeps the old item rule', () => 
   assert.equal(bought.store.issuedTotal, 10) // 1 from Z's lot costed, uncovered 3 skipped (bought on A's PO)
 })
 
+// P7 (177): a direct stock-in for the project is costed at once; its own lot is then skipped when issued
+it('direct stock-in (STK-IN journal) is project cost; issues from its lot are not costed again', () => {
+  const s = buildJobCostSheet({
+    project: { id: 'A' },
+    stockIns: [
+      { id: 'j1', entry_no: 'JV1', entry_date: '2026-12-01', accounting_status: 'อนุมัติแล้ว', journal_entry_lines: [{ debit: 500 }, { debit: 0 }] },
+      { id: 'j2', entry_no: 'JV2', entry_date: '2026-12-01', accounting_status: 'รอดำเนินการ', journal_entry_lines: [{ debit: 900 }] },
+    ],
+    stockIssues: [{ id: 'i1', approval_status: 'อนุมัติแล้ว', stock_issue_items: [{ id: 'l1', item_id: 'X', quantity: 5, unit_cost: 100 }] }],
+    lotUsage: [{ issue_item_id: 'l1', qty: 5, lot_type: 'receipt', source_project_id: 'A' }],
+  })
+  assert.equal(s.sources.stockIn, 500)
+  assert.equal(s.sources.stock, 0)
+  assert.equal(s.directCost, 500)
+})
+
 it('salaryAllocated lands in its own bucket and total cost', () => {
   const s = buildJobCostSheet({ officeAllocated: 100, salaryAllocated: 250 })
   assert.equal(s.buckets.office, 100)

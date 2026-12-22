@@ -29,6 +29,7 @@ const monthLabel = (m) => (m ? new Date(`${m}-01`).toLocaleDateString('th-TH', {
 
 const SOURCES = {
   po: 'สั่งซื้อ (PO)',
+  stockIn: 'รับเข้าสโตร์ตรง (ไม่ผ่าน PO)',
   expense: 'ค่าใช้จ่ายทั่วไป',
   stock: 'เบิกจากสต็อก (หักของคืนแล้ว)',
   fleet: 'ค่าน้ำมัน (ฟีดการ์ด)',

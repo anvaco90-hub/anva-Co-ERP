@@ -1,20 +1,21 @@
 // Reads everything buildJobCostSheet needs for one project. Used by the summary report and the project page.
 import { retentionPaymentCosts } from './retention.js'
-import { supabase as defaultSupabase } from './supabase.js'
+import { supabase as defaultSupabase, fetchAll } from './supabase.js'
 import { allocateOfficeCost, allocateSalaries, officeCost } from './siteAllocation.js'
 
-// one source failing (e.g. a migration not applied yet) must not blank the whole sheet
-async function safe(label, q, warn) {
-  const { data, error } = await q
+// one source failing (e.g. a migration not applied yet) must not blank the whole sheet;
+// paged, so a source past 1000 rows is read whole instead of cut short (audit G4)
+async function safe(label, makeQuery, warn) {
+  const { data, error } = await fetchAll(makeQuery)
   if (error) warn.push(`${label}: ${error.message}`)
   return data || []
 }
 
 export async function loadProjectCost(projectId, { client = defaultSupabase, canSeeOffice = false } = {}) {
   const warn = []
-  const eq = (t, sel, col = 'project_id') => client.from(t).select(sel).eq(col, projectId)
+  const eq = (t, sel, col = 'project_id') => () => client.from(t).select(sel).eq(col, projectId)
   const stockItem = 'inventory_items(id, item_name, unit, avg_unit_cost)'
-  const [projectRows, budgetItems, quotations, billings, receipts, creditNotes, pos, expenses, fleet, labor, retention, logs, stockIssues, stockAdjustments, lotUsage, lotTransfersOut, payroll] = await Promise.all([
+  const [projectRows, budgetItems, quotations, billings, receipts, creditNotes, pos, expenses, fleet, labor, retention, ownLogs, stockIssues, stockAdjustments, lotUsage, lotTransfersOut, payroll, stockIns] = await Promise.all([
     safe('โครงการ', eq('projects', '*', 'id'), warn),
     safe('งบประมาณ', eq('project_budget_items', '*'), warn),
     safe('ใบเสนอราคา', eq('quotations', 'id, quotation_no, status, subtotal, after_discount, vat_amount, grand_total, total_amount, tax_type, issue_date, created_at'), warn),
@@ -26,33 +27,39 @@ export async function loadProjectCost(projectId, { client = defaultSupabase, can
     safe('ฟีดการ์ด', eq('fleet_card_expenses', 'id, slip_no, vehicle_plate, amount, vat_claim, transaction_date'), warn),
     safe('ค่าแรงรายวัน', eq('daily_labor_lines', 'id, worker_name, amount, end_date, daily_labor_sheets(status)'), warn),
     safe('ค่าประกันงาน', eq('retention_guarantees', 'id, retention_no, contractor_name, contract_amount, vat_enabled, wht_enabled, retention_payments(amount, pay_date)'), warn),
-    safe('ลงหน้างาน', client.from('staff_site_logs').select('staff_id, month, project_id, days'), warn),
+    canSeeOffice ? safe('ลงหน้างาน', eq('staff_site_logs', 'month'), warn) : [],
     safe('ใบเบิกพัสดุ', eq('stock_issues', `id, issue_no, issue_date, approval_status, stock_issue_items(id, item_id, quantity, unit_cost, ${stockItem})`), warn),
     safe('คืนคลัง', eq('stock_adjustments', `id, adj_no, item_id, qty_before, qty_after, unit_cost, created_at, ${stockItem}`, 'source_project_id'), warn),
     // 175: lots this project's issues used, and this project's PO lots used by other issues
-    safe('lot ที่เบิก', client.from('stock_issue_lot_usage').select('issue_item_id, qty, lot_type, source_project_id, stock_issues!inner(project_id)').eq('stock_issues.project_id', projectId), warn),
-    safe('lot ที่โครงการอื่นเบิก', client.from('stock_issue_lot_usage').select('qty, lot_unit_cost, lot_type, source_project_id, inventory_items(item_name, unit), stock_issues(id, issue_no, issue_date, project_id, approval_status, projects(project_code))').eq('source_project_id', projectId).eq('lot_type', 'receipt'), warn),
+    safe('lot ที่เบิก', () => client.from('stock_issue_lot_usage').select('issue_item_id, qty, lot_type, source_project_id, stock_issues!inner(project_id)').eq('stock_issues.project_id', projectId), warn),
+    safe('lot ที่โครงการอื่นเบิก', () => client.from('stock_issue_lot_usage').select('qty, lot_unit_cost, lot_type, source_project_id, inventory_items(item_name, unit), stock_issues(id, issue_no, issue_date, project_id, approval_status, projects(project_code))').eq('source_project_id', projectId).eq('lot_type', 'receipt'), warn),
     safe('รอบจ่ายเงินเดือน', eq('payroll_entries', 'id, run_code, emp_name, pay_date, gross_pay, ssf_employer, status'), warn),
+    // 177: direct stock-in (no PO) for this project, read from its journal (Dr 1140-01)
+    safe('รับเข้าสโตร์ตรง', () => eq('journal_entries', 'id, entry_no, entry_date, description, accounting_status, journal_entry_lines(debit)')().eq('reference_type', 'STK-IN'), warn),
   ])
   // expenses.vendor_id has no foreign key, so the name cannot be embedded in the select above
   const vendorIds = [...new Set(expenses.map((e) => e.vendor_id).filter(Boolean))]
-  const vendors = vendorIds.length ? await safe('ร้านของค่าใช้จ่าย', client.from('vendors').select('id, vendor_name').in('id', vendorIds), warn) : []
+  const vendors = vendorIds.length ? await safe('ร้านของค่าใช้จ่าย', () => client.from('vendors').select('id, vendor_name').in('id', vendorIds), warn) : []
   const vendorName = Object.fromEntries(vendors.map((v) => [v.id, v.vendor_name]))
   const qIds = quotations.map((q) => q.id)
-  const planned = qIds.length ? await safe('แผนงวด', client.from('quotation_installments').select('quotation_id, seq').in('quotation_id', qIds), warn) : []
+  const planned = qIds.length ? await safe('แผนงวด', () => client.from('quotation_installments').select('quotation_id, seq').in('quotation_id', qIds), warn) : []
 
   // office cost share for each month this project has site days
-  const months = canSeeOffice ? [...new Set(logs.filter((l) => l.project_id === projectId).map((l) => l.month))] : []
+  // only those months are read: every project's logs there (the split base) and office expenses dated in them
+  const months = [...new Set(ownLogs.map((l) => l.month))].sort()
   let officeAllocated = 0
   let salaryAllocated = 0
   if (months.length) {
-    const officeExp = await safe('ค่าใช้จ่ายออฟฟิศ', client.from('expenses').select('expense_date, status, is_asset, subtotal, total_amount, project_id').is('project_id', null), warn)
+    const logs = await safe('ลงหน้างาน', () => client.from('staff_site_logs').select('staff_id, month, project_id, days').in('month', months), warn)
+    const [y, m] = months[months.length - 1].split('-').map(Number)
+    const after = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`
+    const officeExp = await safe('ค่าใช้จ่ายออฟฟิศ', () => client.from('expenses').select('expense_date, status, is_asset, subtotal, total_amount, project_id').is('project_id', null).gte('expense_date', `${months[0]}-01`).lt('expense_date', after), warn)
     for (const m of months) {
       const cost = officeCost(officeExp.filter((e) => String(e.expense_date).startsWith(m)))
       const row = allocateOfficeCost(cost, logs.filter((l) => l.month === m)).find((r) => r.key === projectId)
       officeAllocated += row?.amount || 0
     }
-    const sal = await safe('เงินเดือนออฟฟิศ', client.from('staff_salaries').select('staff_id, month, amount').in('month', months), warn)
+    const sal = await safe('เงินเดือนออฟฟิศ', () => client.from('staff_salaries').select('staff_id, month, amount').in('month', months), warn)
     for (const m of months) {
       const salaries = Object.fromEntries(sal.filter((s) => s.month === m).map((s) => [s.staff_id, s.amount]))
       salaryAllocated += allocateSalaries(salaries, logs.filter((l) => l.month === m)).find((r) => r.key === projectId)?.amount || 0
@@ -84,6 +91,7 @@ export async function loadProjectCost(projectId, { client = defaultSupabase, can
       payrollEntries: payroll,
       lotUsage,
       lotTransfersOut,
+      stockIns,
     },
   }
 }

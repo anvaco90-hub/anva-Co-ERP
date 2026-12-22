@@ -120,6 +120,7 @@ export function buildJobCostSheet({
   laborLines = [],
   retentionPayments = [],
   payrollEntries = [],
+  stockIns = [],
   officeAllocated = 0,
   salaryAllocated = 0,
 }) {
@@ -192,6 +193,10 @@ export function buildJobCostSheet({
     })
     addVendor(v, amt)
   }
+  // 177: direct stock-in with this project = bought for it, costed at once like a PO (its lots are skipped when issued)
+  for (const j of stockIns.filter((x) => x.accounting_status === 'อนุมัติแล้ว')) {
+    add('stockIn', 'materials', 0, sum(j.journal_entry_lines || [], (l) => l.debit), j.id, j.entry_no, j.entry_date, j.description || 'รับเข้าสโตร์ตรง')
+  }
   // a PO-linked expense is the PO's bill: counted once through the PO
   for (const e of live(expenses).filter((x) => !x.po_id)) {
     const k = expenseBucket(e)
@@ -212,7 +217,7 @@ export function buildJobCostSheet({
   const buckets = Object.fromEntries(COST_BUCKETS.map(([k]) => [k, total(lines.filter((l) => l.bucket === k))]))
   buckets.office = r2(officeAllocated)
   buckets.salary = r2(salaryAllocated)
-  const sources = Object.fromEntries(['po', 'expense', 'stock', 'fleet', 'labor', 'retention', 'payroll'].map((k) => [k, total(lines.filter((l) => l.source === k))]))
+  const sources = Object.fromEntries(['po', 'stockIn', 'expense', 'stock', 'fleet', 'labor', 'retention', 'payroll'].map((k) => [k, total(lines.filter((l) => l.source === k))]))
   const directCost = total(lines)
   const totalCost = r2(directCost + buckets.office + buckets.salary)
 
@@ -254,7 +259,7 @@ export function buildJobCostSheet({
 export function costDocGroups(sheet, search = '') {
   const term = search.trim().toLowerCase()
   const stock = sheet.stockRows.map((r) => ({ ...r, label: r.itemName, detail: `${r.qty} ${r.unit} × ${baht(r.unitCost)}` }))
-  return ['po', 'expense', 'stock', 'fleet', 'labor', 'retention', 'payroll']
+  return ['po', 'stockIn', 'expense', 'stock', 'fleet', 'labor', 'retention', 'payroll']
     .map((key) => {
       const rows = (key === 'stock' ? stock : sheet.lines.filter((l) => l.source === key))
         .filter((r) => [r.no, r.label, r.detail].join(' ').toLowerCase().includes(term))

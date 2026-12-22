@@ -40,6 +40,7 @@ export function buildMonthlyJobCostRows({
   stockAdjustments = [],
   salesInvoices = [],
   lotUsage = [],
+  stockIns = [],
 }) {
   const map = new Map()
   const usageByLine = lotUsageByLine(lotUsage)
@@ -89,6 +90,14 @@ export function buildMonthlyJobCostRows({
       const amt = Number(po.grand_total > 0 ? po.grand_total : po.total_amount || 0)
       row.poCost = round2(row.poCost + amt)
     }
+  }
+
+  // 177: direct stock-in (no PO) with a project is that project's purchase, in the month of its journal
+  for (const j of stockIns || []) {
+    if (!j?.project_id || j.accounting_status !== 'อนุมัติแล้ว') continue
+    if (!matchesYearMonth(j.entry_date, year, month)) continue
+    const row = map.get(j.project_id)
+    if (row) row.poCost = round2(row.poCost + (j.journal_entry_lines || []).reduce((s, l) => s + Number(l.debit || 0), 0))
   }
 
   for (const exp of expenses || []) {
@@ -155,6 +164,7 @@ export function buildMonthlyTrendForProject({
   stockAdjustments = [],
   salesInvoices = [],
   lotUsage = [],
+  stockIns = [],
 }) {
   const targetProjects =
     projectId === 'ALL' ? projects : (projects || []).filter((p) => p.id === projectId)
@@ -171,6 +181,7 @@ export function buildMonthlyTrendForProject({
       stockAdjustments,
       salesInvoices,
       lotUsage,
+      stockIns,
     })
 
     const revenue = round2(rows.reduce((s, r) => s + r.revenue, 0))

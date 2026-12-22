@@ -1,4 +1,4 @@
-import { supabase as defaultSupabase } from './supabase.js'
+import { supabase as defaultSupabase, fetchAll } from './supabase.js'
 import {
   fetchUnifiedCustomers,
   ensureLegacyCustomerId,
@@ -256,26 +256,28 @@ export async function fetchSalesDocs(
 }
 
 /** Docs a new doc of docType can reference: BL -> approved QT, INV -> unpaid BL without INV, CN -> issued INV. */
+// paged: a candidate list past 1000 rows must not drop docs from the picker (audit G8)
 export async function fetchReferenceCandidates(docType, client = defaultSupabase) {
   if (docType === 'BL') {
     // same rule as the QT page's billing panel (canBillQuotation): any issued QT
     const rows = unwrap(
-      await client
+      await fetchAll(() => client
         .from('quotations')
         .select('*')
         .not('status', 'in', `(${QT_NOT_BILLABLE.join(',')})`)
-        .order('created_at', { ascending: false })
+        .order('created_at', { ascending: false }))
     ) || []
     return rows.filter(canBillQuotation)
   }
   if (docType === 'INV') {
     const bls = unwrap(
-      await client.from('sales_invoices').select('*').eq('status', 'รอเก็บเงิน').order('created_at', { ascending: false })
+      await fetchAll(() => client.from('sales_invoices').select('*').eq('status', 'รอเก็บเงิน').order('created_at', { ascending: false }))
     ) || []
     if (!bls.length) return []
     // 103: a BL stays รอเก็บเงิน until fully paid, so partly-paid BLs can take another receipt
+    // joined on the BL status, not .in(ids): hundreds of open BLs would overflow the request URL
     const invs = unwrap(
-      await client.from('tax_receipts').select('billing_id, status, total_amount').in('billing_id', bls.map((b) => b.id)).neq('status', 'ยกเลิก')
+      await fetchAll(() => client.from('tax_receipts').select('billing_id, status, total_amount, sales_invoices!inner(status)').eq('sales_invoices.status', 'รอเก็บเงิน').neq('status', 'ยกเลิก'))
     ) || []
     const paidBy = new Map()
     for (const r of invs) paidBy.set(r.billing_id, (paidBy.get(r.billing_id) || 0) + Number(r.total_amount ?? Infinity))
@@ -283,7 +285,7 @@ export async function fetchReferenceCandidates(docType, client = defaultSupabase
   }
   if (docType === 'CN') {
     return unwrap(
-      await client.from('tax_receipts').select('*').eq('status', 'ออกแล้ว').order('created_at', { ascending: false })
+      await fetchAll(() => client.from('tax_receipts').select('*').eq('status', 'ออกแล้ว').order('created_at', { ascending: false }))
     ) || []
   }
   throw new Error(`ไม่รู้จักประเภทเอกสาร ${docType}`)

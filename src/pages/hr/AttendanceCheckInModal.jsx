@@ -100,14 +100,17 @@ export default function AttendanceCheckInModal({
       const emp = employees.find((x) => x.id === empId)
       const nowIso = new Date().toISOString()
 
+      // a failed lookup must stop here: read as "no row today" it inserts a second row (audit G9)
+      // shortcut: check-then-insert, two devices in the same second can both insert; add unique (emp_id, work_date) if seen
       if (mode === 'check_in') {
-        const { data: dupRow } = await supabase
+        const { data: dupRow, error: dupErr } = await supabase
           .from('attendance_records')
           .select('id, check_in_at')
           .eq('emp_id', empId)
           .eq('work_date', todayIso)
           .limit(1)
           .maybeSingle()
+        if (dupErr) throw new Error(`ตรวจการลงเวลาของวันนี้ไม่สำเร็จ: ${dupErr.message}`)
 
         if (dupRow?.id) {
           setError('พนักงานรายนี้ลงเวลาเข้างานวันนี้แล้ว ไม่สามารถ Check-in ซ้ำได้ กรุณาใช้โหมด Check-out')
@@ -118,7 +121,7 @@ export default function AttendanceCheckInModal({
       }
 
       if (mode === 'check_out') {
-        const { data: existing } = await supabase
+        const { data: existing, error: existingErr } = await supabase
           .from('attendance_records')
           .select('id')
           .eq('emp_id', empId)
@@ -126,6 +129,7 @@ export default function AttendanceCheckInModal({
           .order('created_at', { ascending: false })
           .limit(1)
           .maybeSingle()
+        if (existingErr) throw new Error(`ตรวจการลงเวลาของวันนี้ไม่สำเร็จ: ${existingErr.message}`)
 
         if (existing?.id) {
           const otVal = Number(otHours || 0)

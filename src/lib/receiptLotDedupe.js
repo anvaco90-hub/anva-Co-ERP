@@ -48,10 +48,11 @@ export function receiptTotalValue(rows) {
 }
 
 // view 'accounting': only lots that posted a journal: PO receipts (grn_item_id set) and adjustments (adjust_stock posts a JV).
+// Direct stock-in lots with an STK-IN journal (stk_in_no, migration 177) count too.
 // source: 'all' | 'receipt' (real receipts) | 'adjustment' | 'migration'.
 export function filterReceiptView(rows, { view = 'business', source = 'all' } = {}) {
   return (rows || []).filter((r) => {
-    if (view === 'accounting' && !r.grn_item_id && r.lot_type !== 'adjustment') return false
+    if (view === 'accounting' && !r.grn_item_id && !r.stk_in_no && r.lot_type !== 'adjustment') return false
     if (source === 'all') return true
     if (source === 'receipt') return isRealReceipt(r)
     return r.lot_type === source

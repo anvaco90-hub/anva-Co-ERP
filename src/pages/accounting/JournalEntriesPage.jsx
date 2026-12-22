@@ -304,6 +304,7 @@ export default function JournalEntriesPage() {
                 { value: 'RI', label: 'RI - รับวัสดุเข้าสโตร์', badge: 'RI' },
                 { value: 'ISS', label: 'ISS - เบิกวัสดุเข้าโครงการ/หน้างาน', badge: 'ISS' },
                 { value: 'ADJ', label: 'ADJ - คืนวัสดุ/ปรับปรุงสต็อก', badge: 'ADJ' },
+                { value: 'STK-IN', label: 'STK-IN - รับวัสดุเข้าสโตร์ตรง (ไม่ผ่าน PO)', badge: 'STK-IN' },
                 { value: 'EXP', label: 'EXP - ค่าใช้จ่าย', badge: 'EXP' },
                 { value: 'RC', label: 'RC - รับชำระเงิน', badge: 'RC' },
                 { value: 'PAY', label: 'PAY - จ่ายชำระเงิน', badge: 'PAY' },

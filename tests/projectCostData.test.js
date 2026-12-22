@@ -11,7 +11,7 @@ const fakeClient = (errors = {}) => {
       tables.push(table)
       const data = table === 'staff_site_logs' ? [{ staff_id: 's', month: '2026-03', project_id: 'p1', days: 1 }] : []
       const q = { then: (ok) => ok(errors[table] ? { data: null, error: { message: errors[table] } } : { data, error: null }) }
-      for (const m of ['select', 'eq', 'is', 'in', 'order']) q[m] = () => q
+      for (const m of ['select', 'eq', 'is', 'in', 'order', 'range', 'gte', 'lt']) q[m] = () => q
       return q
     },
   }
@@ -57,7 +57,7 @@ test('each table lands in its own input key', async () => {
   const tagged = {
     from(table) {
       const q = { then: (ok) => ok({ data: table === 'staff_site_logs' ? [] : [{ table }], error: null }) }
-      for (const m of ['select', 'eq', 'is', 'in', 'order']) q[m] = () => q
+      for (const m of ['select', 'eq', 'is', 'in', 'order', 'range', 'gte', 'lt']) q[m] = () => q
       return q
     },
   }
@@ -66,10 +66,44 @@ test('each table lands in its own input key', async () => {
     budgetItems: 'project_budget_items', quotations: 'quotations', billings: 'sales_invoices', receipts: 'tax_receipts',
     creditNotes: 'credit_notes', pos: 'purchase_orders', fleet: 'fleet_card_expenses', stockIssues: 'stock_issues',
     stockAdjustments: 'stock_adjustments', payrollEntries: 'payroll_entries', lotUsage: 'stock_issue_lot_usage',
-    lotTransfersOut: 'stock_issue_lot_usage',
+    lotTransfersOut: 'stock_issue_lot_usage', stockIns: 'journal_entries',
   }
   for (const [key, table] of Object.entries(keyOf)) assert.equal(input[key][0].table, table, key)
   assert.equal(input.project.table, 'projects')
   assert.equal(input.expenses[0].table, 'expenses')
   assert.equal(input.laborLines[0].table, 'daily_labor_lines')
+})
+
+// G4: office share reads only the months this project has site days, and every source is paged
+test('office allocation reads logs and office expenses of the project site months only', async () => {
+  const calls = []
+  const client = {
+    from(table) {
+      const q = { then: (ok) => ok({ data: table === 'staff_site_logs' ? [{ staff_id: 's', month: '2026-12', project_id: 'p1', days: 1 }] : [], error: null }) }
+      for (const m of ['select', 'eq', 'is', 'in', 'order', 'range', 'gte', 'lt']) q[m] = (...a) => { calls.push([table, m, ...a]); return q }
+      return q
+    },
+  }
+  await loadProjectCost('p1', { client, canSeeOffice: true })
+  const has = (t, m, ...a) => calls.some((c) => c[0] === t && c[1] === m && JSON.stringify(c.slice(2)) === JSON.stringify(a))
+  assert.ok(has('staff_site_logs', 'eq', 'project_id', 'p1'))
+  assert.ok(has('staff_site_logs', 'in', 'month', ['2026-12']))
+  assert.ok(has('expenses', 'gte', 'expense_date', '2026-12-01'))
+  assert.ok(has('expenses', 'lt', 'expense_date', '2027-01-01'))
+})
+
+test('a source past 1000 rows is read in full', async () => {
+  const client = {
+    from(table) {
+      let from = 0
+      const q = {
+        range: (a) => { from = a; return q },
+        then: (ok) => ok({ data: table === 'fleet_card_expenses' ? Array.from({ length: from === 0 ? 1000 : 5 }, () => ({ amount: 1 })) : [], error: null }),
+      }
+      for (const m of ['select', 'eq', 'is', 'in', 'order', 'gte', 'lt']) q[m] = () => q
+      return q
+    },
+  }
+  const { input } = await loadProjectCost('p1', { client, canSeeOffice: false })
+  assert.equal(input.fleet.length, 1005)
 })

@@ -44,11 +44,12 @@ export default function JobCostReportPage() {
   const [stockAdjustments, setStockAdjustments] = useState([])
   const [salesInvoices, setSalesInvoices] = useState([])
   const [lotUsage, setLotUsage] = useState([])
+  const [stockIns, setStockIns] = useState([])
 
   const loadData = useCallback(async () => {
     setLoading(true)
     try {
-      const [prjRes, poRes, expRes, issRes, adjRes, invRes, usageRes] = await Promise.all([
+      const [prjRes, poRes, expRes, issRes, adjRes, invRes, usageRes, stkInRes] = await Promise.all([
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
         fetchAll(() => supabase.from('purchase_orders').select('id, project_id, order_date, created_at, total_amount, grand_total, status, purchase_order_items(item_id, goods_receipt_items(stock_lots(item_id)))')),
         fetchAll(() => supabase.from('expenses').select('id, project_id, po_id, expense_date, created_at, total_amount, status')),
@@ -72,9 +73,15 @@ export default function JobCostReportPage() {
         fetchAll(() => supabase
           .from('stock_issue_lot_usage')
           .select('id, issue_item_id, qty, lot_unit_cost, lot_type, source_project_id, stock_issues(project_id, issue_date, created_at, approval_status)')),
+        // 177: direct stock-in journals (Dr 1140-01) of projects
+        fetchAll(() => supabase
+          .from('journal_entries')
+          .select('id, project_id, entry_date, accounting_status, journal_entry_lines(debit)')
+          .eq('reference_type', 'STK-IN')
+          .not('project_id', 'is', null)),
       ])
 
-      setLoadError(loadErrorOf(prjRes, poRes, expRes, issRes, adjRes, invRes, usageRes))
+      setLoadError(loadErrorOf(prjRes, poRes, expRes, issRes, adjRes, invRes, usageRes, stkInRes))
       setProjects(prjRes.data || [])
       setPurchaseOrders(poRes.data || [])
       setExpenses(expRes.data || [])
@@ -82,6 +89,7 @@ export default function JobCostReportPage() {
       setStockAdjustments(adjRes.data || [])
       setSalesInvoices(invRes.data || [])
       setLotUsage(usageRes.data || [])
+      setStockIns(stkInRes.data || [])
     } finally {
       setLoading(false)
     }
@@ -115,6 +123,7 @@ export default function JobCostReportPage() {
       stockAdjustments,
       salesInvoices,
       lotUsage,
+      stockIns,
     })
   }, [
     selectedYear,
@@ -127,6 +136,7 @@ export default function JobCostReportPage() {
     stockAdjustments,
     salesInvoices,
     lotUsage,
+    stockIns,
   ])
 
   const monthlyTrend = useMemo(
@@ -141,6 +151,7 @@ export default function JobCostReportPage() {
         stockAdjustments,
         salesInvoices,
         lotUsage,
+        stockIns,
       }),
     [
       selectedYear,
@@ -152,6 +163,7 @@ export default function JobCostReportPage() {
       stockAdjustments,
       salesInvoices,
       lotUsage,
+      stockIns,
     ]
   )
 
@@ -200,7 +212,7 @@ export default function JobCostReportPage() {
       <PageHeader
         icon={BarChart3}
         title="ต้นทุนงานรายเดือน"
-        subtitle="รายได้ ต้นทุน PO ค่าใช้จ่าย และเบิกสโตร์สุทธิของแต่ละโครงการตามช่วงเวลา"
+        subtitle="รายได้ ต้นทุนซื้อ (PO/ซื้อตรง) ค่าใช้จ่าย และเบิกสโตร์สุทธิของแต่ละโครงการตามช่วงเวลา"
         actions={
           <>
             <Button variant="secondary" icon={<RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />} onClick={loadData} disabled={loading}>รีเฟรช</Button>
@@ -290,7 +302,7 @@ export default function JobCostReportPage() {
               <tr>
                 <th className="py-3 px-4">โครงการ</th>
                 <th className="py-3 px-3 text-right">รายได้ (INV)</th>
-                <th className="py-3 px-3 text-right">ต้นทุน PO</th>
+                <th className="py-3 px-3 text-right">ต้นทุนซื้อ (PO/ซื้อตรง)</th>
                 <th className="py-3 px-3 text-right">ค่าใช้จ่าย</th>
                 <th className="py-3 px-3 text-right">เบิกสโตร์สุทธิ</th>
                 <th className="py-3 px-3 text-right">ต้นทุนรวม</th>
@@ -358,7 +370,7 @@ export default function JobCostReportPage() {
               <tr>
                 <th className="py-3 px-4">เดือน (พ.ศ. {Number(selectedYear) + 543})</th>
                 <th className="py-3 px-3 text-right">รายได้ (INV)</th>
-                <th className="py-3 px-3 text-right">ต้นทุน PO</th>
+                <th className="py-3 px-3 text-right">ต้นทุนซื้อ (PO/ซื้อตรง)</th>
                 <th className="py-3 px-3 text-right">ค่าใช้จ่าย</th>
                 <th className="py-3 px-3 text-right">เบิกสโตร์สุทธิ</th>
                 <th className="py-3 px-3 text-right">ต้นทุนรวม</th>

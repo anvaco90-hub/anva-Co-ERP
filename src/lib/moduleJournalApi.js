@@ -1,5 +1,5 @@
 // RPC wrappers for migration 113 (post_module_jvs / unpost_module_jvs).
-import { supabase } from './supabase'
+import { supabase, fetchAll } from './supabase'
 import { toast } from './toast'
 import { confirmDialog } from './confirmDialog'
 import { errorMessage } from './permissions'
@@ -7,16 +7,27 @@ import { isRpcMissing } from './rpcErrors'
 import { baht } from './projects'
 import { entriesTotal } from './moduleJournal'
 
-/** Source keys already posted that start with like (e.g. 'LABOR:'). Empty set when 113 is not applied. */
+// paged and checked: a failed or cut-short read must not look like "not posted yet" (audit G5)
+async function readPostedKeys(like) {
+  const { data, error } = await fetchAll(() => supabase.from('journal_entries').select('source_key').like('source_key', `${like}%`))
+  return { keys: new Set((data || []).map((r) => r.source_key)), error }
+}
+
+/** Source keys already posted that start with like (e.g. 'LABOR:'). On a failed read: a toast, then an empty set. */
 export async function postedKeys(like) {
-  const { data } = await supabase.from('journal_entries').select('source_key').like('source_key', `${like}%`)
-  return new Set((data || []).map((r) => r.source_key))
+  const { keys, error } = await readPostedKeys(like)
+  if (error) toast(`โหลดสถานะการลงบัญชีไม่สำเร็จ: ${errorMessage(error)}`, 'error')
+  return keys
 }
 
 /** Confirms, then replaces every JV under prefix with entries. Returns true on success. */
 export async function postModuleJvs(prefix, entries, what) {
   if (!entries.length) { toast('ไม่มียอดให้ลงบัญชี', 'error'); return false }
-  const ok = await confirmDialog(`ลงบัญชี${what} ${entries.length} รายการ ยอดรวม ${baht(entriesTotal(entries))}? (ถ้าเคยลงแล้วจะแทนที่ของเดิม)`)
+  // re-read here, not from the page state: posting replaces every JV under prefix
+  const { keys, error: readError } = await readPostedKeys(prefix)
+  if (readError) { toast(`ตรวจสถานะการลงบัญชีไม่สำเร็จ จึงยังไม่ลงบัญชี: ${errorMessage(readError)}`, 'error'); return false }
+  const replaced = keys.size ? ` สมุดรายวันเดิม ${keys.size} รายการจะถูกแทนที่` : ''
+  const ok = await confirmDialog(`ลงบัญชี${what} ${entries.length} รายการ ยอดรวม ${baht(entriesTotal(entries))}?${replaced || ' (ถ้าเคยลงแล้วจะแทนที่ของเดิม)'}`, { danger: Boolean(keys.size) })
   if (!ok) return false
   const { error } = await supabase.rpc('post_module_jvs', { p_prefix: prefix, p_entries: entries })
   if (error) { toast(`ลงบัญชีไม่สำเร็จ${isRpcMissing(error) ? ' (รัน migration 113 แล้วหรือยัง)' : ''}: ${errorMessage(error)}`, 'error'); return false }
