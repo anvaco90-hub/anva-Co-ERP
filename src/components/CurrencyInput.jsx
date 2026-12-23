@@ -175,7 +175,7 @@ export default function CurrencyInput({
           </span>
           {hasValue && (
             <span
-              className="text-[9px] text-slate-500 dark:text-slate-400 font-medium truncate max-w-[120px] text-right"
+              className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate max-w-[120px] text-right"
               title={scaleInfo.bahtText}
             >
               {scaleInfo.bahtText}

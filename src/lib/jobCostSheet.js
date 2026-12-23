@@ -5,8 +5,11 @@ import {
   isApprovedQuotationStatus,
   isCancelledStatus,
   isStockIssuePosted,
+  lotTransfersOutOf,
+  lotUsageByLine,
   normalizeBudgetCategory,
   resolveExpenseBudgetCategory,
+  splitIssueLineQty,
 } from './projectFinancials.js'
 import { BUDGET_CATEGORIES, baht } from './projects.js'
 
@@ -73,38 +76,85 @@ export function poQtyOf(pos) {
   return out
 }
 
-// Marks as inPo the issued quantity the PO already paid for, oldest issue first, at most (issued - returned).
-function splitByPo(rows, poQty) {
-  const left = new Map()
-  for (const r of rows) if (poQty.has(r.itemId)) left.set(r.itemId, (left.get(r.itemId) || 0) + r.qty)
-  for (const [id, net] of left) left.set(id, Math.min(Math.max(net, 0), poQty.get(id)))
-  const part = (r, qty, inPo, id = r.id) => ({ ...r, id, qty, amount: r2(qty * r.unitCost), inPo })
-  return [...rows]
-    .sort((a, b) => String(a.date).localeCompare(String(b.date)))
-    .flatMap((r) => {
-      const take = r.qty > 0 ? Math.min(r.qty, left.get(r.itemId) || 0) : 0
-      if (!take) return [r]
-      left.set(r.itemId, left.get(r.itemId) - take)
-      return take === r.qty ? [part(r, take, true)] : [part(r, take, true), part(r, r2(r.qty - take), false, `${r.id}-rest`)]
-    })
+const byDate = (a, b) => String(a.base.date).localeCompare(String(b.base.date))
+const qtyByItem = (rows, f) => rows.reduce((m, r) => m.set(r.itemId, (m.get(r.itemId) || 0) + f(r)), new Map())
+const takeFrom = (left, id, want) => {
+  const n = Math.min(want, left.get(id) || 0)
+  if (n > 0) left.set(id, left.get(id) - n)
+  return n
 }
 
-// Stock issued (and returned, negative) for the project.
-export function stockRowsOf(issues, adjustments, poQty) {
-  const row = (line, qty, base) => {
+// Stock issued, returned (negative) and handed to other projects (negative) for the project.
+// inPo rows are already paid for through the project's PO: shown, not added. kind: issue | return | transfer.
+// Lots recorded at issue (175) decide first. Quantity no lot covers is inPo up to what the PO bought,
+// oldest issue first, at most (issued - returned).
+export function stockRowsOf(issues, adjustments, poQty, projectId = null, lotUsage = [], transfersOut = []) {
+  const priced = (line, qty, base, kind, inPo) => {
     const item = line.inventory_items || {}
-    const itemId = line.item_id ?? item.id
     const unitCost = Number(line.unit_cost) > 0 ? Number(line.unit_cost) : Number(item.avg_unit_cost || 0)
-    return { ...base, itemId, itemName: item.item_name || '-', unit: item.unit || '', qty, unitCost, amount: r2(qty * unitCost), inPo: false }
+    return { ...base, kind, itemName: item.item_name || '-', unit: item.unit || '', qty, unitCost, amount: r2(qty * unitCost), inPo }
   }
+  const itemIdOf = (line) => line.item_id ?? line.inventory_items?.id
+  const usageByLine = lotUsageByLine(lotUsage)
   const issued = issues
     .filter((i) => !isCancelledStatus(i.status) && isStockIssuePosted(i))
-    .flatMap((i) => (i.stock_issue_items || []).map((l, n) => row(l, Number(l.quantity) || 0, { id: `${i.id}-${n}`, no: i.issue_no, date: i.issue_date || i.created_at })))
+    .flatMap((i) => (i.stock_issue_items || []).map((line, n) => {
+      const qty = Number(line.quantity) || 0
+      const usage = usageByLine.get(line.id) || []
+      return {
+        line, qty, itemId: itemIdOf(line),
+        base: { id: `${i.id}-${n}`, no: i.issue_no, date: i.issue_date || i.created_at },
+        own: splitIssueLineQty(line, { projectId, usage }).inPoQty,
+        uncovered: Math.max(0, r2(qty - usage.reduce((s, u) => s + (Number(u.qty) || 0), 0))),
+      }
+    }))
+    .sort(byDate)
   const returned = adjustments
-    .map((a) => ({ a, diff: Number(a.qty_after || 0) - Number(a.qty_before || 0) }))
-    .filter((x) => x.diff > 0)
-    .map(({ a, diff }) => row(a, -diff, { id: a.id, no: a.adj_no, date: a.created_at }))
-  return splitByPo([...issued, ...returned], poQty)
+    .map((a) => ({ line: a, qty: Number(a.qty_after || 0) - Number(a.qty_before || 0), itemId: itemIdOf(a), base: { id: a.id, no: a.adj_no, date: a.created_at } }))
+    .filter((x) => x.qty > 0)
+    .sort(byDate)
+
+  const ownQty = qtyByItem(issued, (x) => x.own)
+  const uncoveredQty = qtyByItem(issued, (x) => x.uncovered)
+  const returnedQty = qtyByItem(returned, (x) => x.qty)
+  const poLeft = new Map()
+  for (const [id, bought] of poQty) {
+    const own = ownQty.get(id) || 0
+    // returns first give back units from own lots, which were never charged
+    const returnedRest = Math.max(0, (returnedQty.get(id) || 0) - own)
+    poLeft.set(id, Math.min(Math.max(0, (uncoveredQty.get(id) || 0) - returnedRest), Math.max(0, bought - own)))
+  }
+  const split = (x, sign, kind, inPoQty) => {
+    const rest = r2(x.qty - inPoQty)
+    return [
+      ...(inPoQty > 0 ? [priced(x.line, sign * inPoQty, { ...x.base, id: rest ? `${x.base.id}-po` : x.base.id }, kind, true)] : []),
+      ...(rest || inPoQty <= 0 ? [priced(x.line, sign * rest, x.base, kind, false)] : []),
+    ]
+  }
+  // valued at the lot's cost: what this project's PO paid for those units
+  const handedOut = lotTransfersOutOf(transfersOut, projectId).map((u, n) => {
+    const iss = u.stock_issues
+    const to = iss.projects?.project_code || (iss.project_id ? 'โครงการอื่น' : 'ใช้ในออฟฟิศ')
+    return {
+      id: `out-${iss.id}-${n}`, no: iss.issue_no, date: iss.issue_date || iss.created_at, kind: 'transfer',
+      itemName: `${u.inventory_items?.item_name || '-'} (เบิกไป ${to})`, unit: u.inventory_items?.unit || '',
+      qty: -Number(u.qty || 0), unitCost: Number(u.lot_unit_cost || 0), amount: r2(-Number(u.qty || 0) * Number(u.lot_unit_cost || 0)), inPo: false,
+    }
+  })
+  return [
+    ...issued.flatMap((x) => split(x, 1, 'issue', r2(x.own + takeFrom(poLeft, x.itemId, x.uncovered)))),
+    ...returned.flatMap((x) => split(x, -1, 'return', takeFrom(ownQty, x.itemId, x.qty))),
+    ...handedOut,
+  ]
+}
+
+function storeSummaryOf(rows) {
+  const counted = rows.filter((r) => !r.inPo)
+  const issuedTotal = sum(counted.filter((r) => r.kind === 'issue'), (r) => r.amount)
+  const returnedTotal = r2(-sum(counted.filter((r) => r.kind === 'return'), (r) => r.amount))
+  const transferredOut = r2(-sum(counted.filter((r) => r.kind === 'transfer'), (r) => r.amount))
+  const netStoreDelta = r2(issuedTotal - returnedTotal - transferredOut)
+  return { issuedTotal, returnedTotal, transferredOut, netStoreDelta, netStoreCost: Math.max(0, netStoreDelta) }
 }
 
 // The expense's pre-VAT amount shared over its lines' categories; the last share takes the rounding rest.
@@ -125,16 +175,21 @@ export function buildJobCostSheet({
   budgetItems = [],
   stockIssues = [],
   stockAdjustments = [],
+  lotUsage = [],
+  lotTransfersOut = [],
   project = {},
   quotations = [],
   plannedInstallments = [],
   billings = [],
   receipts = [],
+  creditNotes = [],
   pos = [],
   expenses = [],
   fleet = [],
   laborLines = [],
   retentionPayments = [],
+  payrollEntries = [],
+  stockIns = [],
   officeAllocated = 0,
   salaryAllocated = 0,
 }) {
@@ -177,15 +232,20 @@ export function buildJobCostSheet({
     wht: sum(liveReceipts, (r) => r.wht_amount),
     net: sum(liveReceipts, (r) => r.net_received ?? Number(r.total_amount || 0) - Number(r.wht_amount || 0)),
   }
+  // active credit notes cut revenue (GL Dr revenue); only cash/bank refunds take back money already received
+  const liveCns = live(creditNotes)
+  const refunds = liveCns.filter((c) => c.refund_method === 'cash' || c.refund_method === 'bank')
+  const credited = {
+    count: liveCns.length,
+    subtotal: sum(liveCns, (c) => c.subtotal),
+    total: sum(liveCns, (c) => c.total_amount),
+    refunded: sum(refunds, (c) => c.subtotal),
+  }
 
   // costs: every amount becomes one line; buckets, categories and months all come from the lines
   const livePos = live(pos)
-  const stockRows = stockRowsOf(stockIssues, stockAdjustments, poQtyOf(livePos))
+  const stockRows = stockRowsOf(stockIssues, stockAdjustments, poQtyOf(livePos), project?.id || null, lotUsage, lotTransfersOut)
   const charged = stockRows.filter((x) => !x.inPo)
-  const issuedTotal = sum(charged.filter((x) => x.qty > 0), (x) => x.amount)
-  const returnedTotal = r2(-sum(charged.filter((x) => x.qty < 0), (x) => x.amount))
-  const netStoreDelta = r2(issuedTotal - returnedTotal)
-  const store = { issuedTotal, returnedTotal, netStoreDelta, netStoreCost: Math.max(0, netStoreDelta) }
 
   const lines = []
   const add = (source, bucket, cat, amount, id, no, date, label, extra = {}) =>
@@ -204,6 +264,10 @@ export function buildJobCostSheet({
     })
     addVendor(v, amt)
   }
+  // 177: direct stock-in with this project = bought for it, costed at once like a PO (its lots are skipped when issued)
+  for (const j of stockIns.filter((x) => x.accounting_status === 'อนุมัติแล้ว')) {
+    add('stockIn', 'materials', 0, sum(j.journal_entry_lines || [], (l) => l.debit), j.id, j.entry_no, j.entry_date, j.description || 'รับเข้าสโตร์ตรง')
+  }
   // a PO-linked expense is the PO's bill: counted once through the PO
   for (const e of live(expenses).filter((x) => !x.po_id)) {
     const k = expenseBucket(e)
@@ -217,12 +281,16 @@ export function buildJobCostSheet({
   const laborPaid = laborLines.filter((l) => l.sheet_status === 'จ่ายแล้ว')
   for (const l of laborPaid) add('labor', 'labor', 1, l.amount, l.id, null, l.end_date, l.worker_name || 'ค่าแรงรายวัน')
   for (const p of retentionPayments) add('retention', 'labor', 3, p.amount, p.id, p.retention_no, p.pay_date, p.contractor_name || 'ค่าประกันงาน')
+  // payroll runs saved with this project: employer cost = gross pay + employer social security (payroll posts no JV)
+  for (const e of payrollEntries.filter((x) => x.status === 'paid' || x.status === 'approved')) {
+    add('payroll', 'labor', 1, Number(e.gross_pay || 0) + Number(e.ssf_employer || 0), e.id, e.run_code, e.pay_date, e.emp_name || 'เงินเดือนพนักงาน')
+  }
 
   const total = (rows) => sum(rows, (l) => l.amount)
   const buckets = Object.fromEntries(COST_BUCKETS.map(([k]) => [k, total(lines.filter((l) => l.bucket === k))]))
   buckets.office = r2(officeAllocated)
   buckets.salary = r2(salaryAllocated)
-  const sources = Object.fromEntries(['po', 'expense', 'stock', 'fleet', 'labor', 'retention'].map((k) => [k, total(lines.filter((l) => l.source === k))]))
+  const sources = Object.fromEntries(['po', 'stockIn', 'expense', 'stock', 'fleet', 'labor', 'retention', 'payroll'].map((k) => [k, total(lines.filter((l) => l.source === k))]))
   const directCost = total(lines)
   const totalCost = r2(directCost + buckets.office + buckets.salary)
 
@@ -237,7 +305,7 @@ export function buildJobCostSheet({
 
   return {
     contract,
-    store,
+    store: storeSummaryOf(stockRows),
     // counted as used, but not yet received (PO) or paid (expense)
     pending: { po: total(lines.filter((l) => l.source === 'po' && (l.status === 'open' || l.status === 'partial'))), expense: sum(lines, (l) => l.unpaid) },
     stockRows,
@@ -254,13 +322,14 @@ export function buildJobCostSheet({
     installments,
     billed,
     received,
+    credited,
     buckets,
     vendors: [...byVendor.entries()].map(([name, amount]) => ({ name, amount })).sort((a, b) => b.amount - a.amount),
     laborPending: sum(laborLines.filter((l) => l.sheet_status === 'ร่าง'), (l) => l.amount),
     totalCost,
-    leftAfterCost: r2(received.subtotal - totalCost),
+    leftAfterCost: r2(received.subtotal - credited.refunded - totalCost),
     // the budget stands for the cost until actual spending passes it
-    projectedMargin: r2(contract.subtotal - Math.max(budget, totalCost)),
+    projectedMargin: r2(contract.subtotal - credited.subtotal - Math.max(budget, totalCost)),
   }
 }
 
@@ -268,7 +337,7 @@ export function buildJobCostSheet({
 export function costDocGroups(sheet, search = '') {
   const term = search.trim().toLowerCase()
   const stock = sheet.stockRows.map((r) => ({ ...r, label: r.itemName, detail: `${r.qty} ${r.unit} × ${baht(r.unitCost)}` }))
-  return ['po', 'expense', 'stock', 'fleet', 'labor', 'retention']
+  return ['po', 'stockIn', 'expense', 'stock', 'fleet', 'labor', 'retention', 'payroll']
     .map((key) => {
       const rows = (key === 'stock' ? stock : sheet.lines.filter((l) => l.source === key))
         .filter((r) => [r.no, r.label, r.detail].join(' ').toLowerCase().includes(term))

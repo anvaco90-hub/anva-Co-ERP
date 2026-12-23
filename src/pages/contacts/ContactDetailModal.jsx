@@ -104,7 +104,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
                     </span>
                   )}
                 </div>
-                <div className="text-sm text-slate-400 mt-0.5 flex items-center gap-2 dark:text-slate-500">
+                <div className="text-xs text-slate-400 mt-0.5 flex items-center gap-2 dark:text-slate-500">
                   <span>เลขผู้เสียภาษี: <b className="font-mono text-slate-200">{taxId}</b></span>
                   <span>·</span>
                   <span>{branchText}</span>
@@ -353,12 +353,12 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
                     <table className="w-full text-left text-sm divide-y divide-slate-200 dark:divide-slate-800">
                       <thead className="erp-thead">
                         <tr>
-                          <th className="py-2.5 px-3">เลขที่ใบเสนอราคา</th>
-                          <th className="py-2.5 px-3">วันที่ออก</th>
-                          <th className="py-2.5 px-3">วันครบกำหนด</th>
-                          <th className="py-2.5 px-3 text-right">ยอดรวม (บาท)</th>
-                          <th className="py-2.5 px-3 text-center">สถานะ</th>
-                          <th className="py-2.5 px-3 text-right">ลิงก์</th>
+                          <th className="py-2 px-3">เลขที่ใบเสนอราคา</th>
+                          <th className="py-2 px-3">วันที่ออก</th>
+                          <th className="py-2 px-3">วันครบกำหนด</th>
+                          <th className="py-2 px-3 text-right">ยอดรวม (บาท)</th>
+                          <th className="py-2 px-3 text-center">สถานะ</th>
+                          <th className="py-2 px-3 text-right">ลิงก์</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 bg-white dark:bg-slate-900 dark:divide-slate-800">
@@ -366,7 +366,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
                           const approval = getCustomerApprovalDisplay(q)
                           return (
                           <tr key={q.id} className="hover:bg-slate-50" {...rowClick(() => navigate(`/quotations/${q.id}`))}>
-                            <td className="py-2.5 px-3 font-bold text-sky-700 font-mono">
+                            <td className="py-1.5 px-3 font-bold text-sky-700 font-mono">
                               <Link to={`/quotations/${q.id}`} className="hover:underline">
                                 {q.quotation_no}
                               </Link>
@@ -376,12 +376,12 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
                                 </div>
                               )}
                             </td>
-                            <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">{formatThaiDate(q.issue_date)}</td>
-                            <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">{q.valid_until ? formatThaiDate(q.valid_until) : '-'}</td>
-                            <td className="py-2.5 px-3 text-right font-bold text-slate-900 dark:text-slate-100">
+                            <td className="py-1.5 px-3 text-slate-600 dark:text-slate-400">{formatThaiDate(q.issue_date)}</td>
+                            <td className="py-1.5 px-3 text-slate-600 dark:text-slate-400">{q.valid_until ? formatThaiDate(q.valid_until) : '-'}</td>
+                            <td className="py-1.5 px-3 text-right tabular-nums font-bold text-slate-900 dark:text-slate-100">
                               {baht(q.grand_total || q.total_amount)}
                             </td>
-                            <td className="py-2.5 px-3 text-center">
+                            <td className="py-1.5 px-3 text-center">
                               <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-bold ${
                                 q.status === 'approved'
                                   ? 'bg-emerald-100 text-emerald-800'
@@ -392,7 +392,7 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
                                 {q.status === 'approved' ? 'อนุมัติแล้ว' : q.status === 'sent' ? 'ส่งให้ลูกค้าแล้ว' : 'ฉบับร่าง'}
                               </span>
                             </td>
-                            <td className="py-2.5 px-3 text-right">
+                            <td className="py-1.5 px-3 text-right tabular-nums">
                               <Link
                                 to={`/quotations/${q.id}`}
                                 className="text-sky-700 hover:text-sky-900 font-semibold inline-flex items-center gap-1"
@@ -436,31 +436,31 @@ export default function ContactDetailModal({ contact, onClose, onEdit }) {
                     <table className="w-full text-left text-sm divide-y divide-slate-200 dark:divide-slate-800">
                       <thead className="erp-thead">
                         <tr>
-                          <th className="py-2.5 px-3">เลขที่ PO</th>
-                          <th className="py-2.5 px-3">วันที่สั่งซื้อ</th>
-                          <th className="py-2.5 px-3">กำหนดส่งของ</th>
-                          <th className="py-2.5 px-3 text-right">ยอดรวม (บาท)</th>
-                          <th className="py-2.5 px-3 text-center">สถานะรับของ</th>
-                          <th className="py-2.5 px-3 text-right">ลิงก์</th>
+                          <th className="py-2 px-3">เลขที่ PO</th>
+                          <th className="py-2 px-3">วันที่สั่งซื้อ</th>
+                          <th className="py-2 px-3">กำหนดส่งของ</th>
+                          <th className="py-2 px-3 text-right">ยอดรวม (บาท)</th>
+                          <th className="py-2 px-3 text-center">สถานะรับของ</th>
+                          <th className="py-2 px-3 text-right">ลิงก์</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 bg-white dark:bg-slate-900 dark:divide-slate-800">
                         {pos.map((p) => (
                           <tr key={p.id} className="hover:bg-slate-50" {...rowClick(() => navigate(`/purchasing/po/${p.id}`))}>
-                            <td className="py-2.5 px-3 font-bold text-emerald-700 font-mono">
+                            <td className="py-1.5 px-3 font-bold text-emerald-700 font-mono">
                               <Link to={`/purchasing/po/${p.id}`} className="hover:underline">
                                 {p.po_no}
                               </Link>
                             </td>
-                            <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">{formatThaiDate(p.order_date)}</td>
-                            <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">{p.expected_delivery_date ? formatThaiDate(p.expected_delivery_date) : '-'}</td>
-                            <td className="py-2.5 px-3 text-right font-bold text-slate-900 dark:text-slate-100">
+                            <td className="py-1.5 px-3 text-slate-600 dark:text-slate-400">{formatThaiDate(p.order_date)}</td>
+                            <td className="py-1.5 px-3 text-slate-600 dark:text-slate-400">{p.expected_delivery_date ? formatThaiDate(p.expected_delivery_date) : '-'}</td>
+                            <td className="py-1.5 px-3 text-right tabular-nums font-bold text-slate-900 dark:text-slate-100">
                               {baht(p.total_amount)}
                             </td>
-                            <td className="py-2.5 px-3 text-center">
+                            <td className="py-1.5 px-3 text-center">
                               <StatusBadge status={p.status} />
                             </td>
-                            <td className="py-2.5 px-3 text-right">
+                            <td className="py-1.5 px-3 text-right tabular-nums">
                               <Link
                                 to={`/purchasing/po/${p.id}`}
                                 className="text-emerald-700 hover:text-emerald-900 font-semibold inline-flex items-center gap-1"

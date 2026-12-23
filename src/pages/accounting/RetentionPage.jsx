@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { rowClick } from '../../lib/rowClick'
 import { Plus, Trash2, ShieldCheck, Pencil, BellRing, Search, List, Wallet, Landmark } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useOutletContext } from 'react-router-dom'
@@ -13,6 +14,8 @@ import { useAuth } from '../../context/AuthContext'
 import { calcRetention, retentionBalances, retentionReminder } from '../../lib/retention'
 import Button from '../../components/common/Button'
 import PageHeader from '../../components/common/PageHeader'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import Modal from '../../components/common/Modal'
 import DetailModal, { DetailSection, DetailRow } from '../../components/common/DetailModal'
 import CurrencyInput from '../../components/CurrencyInput'
@@ -37,6 +40,7 @@ export default function RetentionPage() {
   const [rows, setRows] = useState([])
   const [projects, setProjects] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [editing, setEditing] = useState(null)
   const [posted, setPosted] = useState(new Set())
   const [payCode, setPayCode] = useState(PAY_ACCOUNTS[0][0])
@@ -54,7 +58,7 @@ export default function RetentionPage() {
       supabase.from('retention_guarantees').select('*, projects(project_code, project_name), retention_payments(*)').order('release_date', { ascending: true }),
       supabase.from('projects').select('id, project_code, project_name').order('project_name'),
     ])
-    if (r.error) toast(`โหลดค่าประกันงานไม่สำเร็จ (รัน migration 107 แล้วหรือยัง): ${r.error.message}`, 'error')
+    setLoadError(r.error ? `${loadErrorOf(r)} (รัน migration 107 แล้วหรือยัง)` : loadErrorOf(p))
     setRows(r.data || [])
     setPosted(await postedKeys('RET:'))
     setProjects(p.data || [])
@@ -145,6 +149,7 @@ export default function RetentionPage() {
           </>
         }
       />
+      <LoadError error={loadError} onRetry={load} loading={loading} />
 
       {alerts.length > 0 && (
         <div className="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 p-4 text-sm text-amber-800 dark:text-amber-300">
@@ -171,15 +176,15 @@ export default function RetentionPage() {
         <table className="w-full text-left text-sm">
           <thead className="erp-thead">
             <tr>
-              <th className="py-3 px-4">ช่าง / บริษัท</th>
-              <th className="py-3 px-4">หน้างาน</th>
-              <th className="py-3 px-4 text-right">ยอดทั้งหมด</th>
-              <th className="py-3 px-4 text-right">จ่ายแล้ว</th>
-              <th className="py-3 px-4 text-right">คงเหลือ</th>
-              <th className="py-3 px-4 text-right">เงินประกัน</th>
-              <th className="py-3 px-4 whitespace-nowrap">กำหนดจ่ายประกัน</th>
-              <th className="py-3 px-4 text-center">ประกัน</th>
-              <th className="py-3 px-4 text-right">จัดการ</th>
+              <th className="py-2 px-3">ช่าง / บริษัท</th>
+              <th className="py-2 px-3">หน้างาน</th>
+              <th className="py-2 px-3 text-right">ยอดทั้งหมด</th>
+              <th className="py-2 px-3 text-right">จ่ายแล้ว</th>
+              <th className="py-2 px-3 text-right">คงเหลือ</th>
+              <th className="py-2 px-3 text-right">เงินประกัน</th>
+              <th className="py-2 px-3 whitespace-nowrap">กำหนดจ่ายประกัน</th>
+              <th className="py-2 px-3 text-center">ประกัน</th>
+              <th className="py-2 px-3 text-right">จัดการ</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -189,22 +194,22 @@ export default function RetentionPage() {
               <tr><td colSpan={9} className="erp-empty">ยังไม่มีค่าประกันงาน</td></tr>
             ) : (
               shown.map(({ r, c, b, rem }) => (
-                <tr key={r.id} onClick={() => setViewing({ r, c, b, rem })} title="คลิกเพื่อดูรายละเอียด" className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                  <td className="py-3 px-4 font-semibold text-slate-800 dark:text-slate-100">{r.contractor_name}</td>
-                  <td className="py-3 px-4">{r.projects?.project_name || '-'}</td>
-                  <td className="py-3 px-4 text-right tabular-nums">{baht(c.total)}</td>
-                  <td className="py-3 px-4 text-right tabular-nums">{baht(b.paid)}</td>
-                  <td className="py-3 px-4 text-right tabular-nums font-semibold">{baht(b.left)}</td>
-                  <td className="py-3 px-4 text-right tabular-nums">
+                <tr key={r.id} {...rowClick(() => setViewing({ r, c, b, rem }))} title="คลิกเพื่อดูรายละเอียด" className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                  <td className="py-1.5 px-3 font-semibold text-slate-800 dark:text-slate-100">{r.contractor_name}</td>
+                  <td className="py-1.5 px-3">{r.projects?.project_name || '-'}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums">{baht(c.total)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums">{baht(b.paid)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums font-semibold">{baht(b.left)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums">
                     {baht(c.retention)}
                     {b.retentionLeft <= 0.005 && c.retention > 0 && <div className="text-sm text-emerald-600">จ่ายคืนแล้ว</div>}
                   </td>
-                  <td className="py-3 px-4 whitespace-nowrap">
+                  <td className="py-1.5 px-3 whitespace-nowrap">
                     {r.release_date ? formatThaiDate(r.release_date) : '-'}
                     {rem && <div className={`text-sm font-semibold ${rem.level === 'due_soon' ? 'text-amber-600' : 'text-rose-600'}`}>{remLabel(rem)}</div>}
                   </td>
-                  <td className="py-3 px-4 text-center">{r.warranty_period_months ? `${r.warranty_period_months} เดือน` : '-'}</td>
-                  <td className="py-3 px-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                  <td className="py-1.5 px-3 text-center">{r.warranty_period_months ? `${r.warranty_period_months} เดือน` : '-'}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                     {r.status !== 'cancelled' && (isPosted(r)
                       ? <Button size="sm" variant="ghost" className="mr-1 text-emerald-700" title="ลงใหม่หลังแก้ยอด/เพิ่มงวดจ่าย หรือยกเลิก" onClick={() => post(r, c)}>ลงบัญชีใหม่</Button>
                       : <Button size="sm" variant="secondary" className="mr-1" onClick={() => post(r, c)}>ลงบัญชี</Button>)}
@@ -253,10 +258,10 @@ export default function RetentionPage() {
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                       {pays.map((p, i) => (
                         <tr key={p.id || i}>
-                          <td className="px-3 py-2 whitespace-nowrap">{thDate(p.pay_date)}</td>
-                          <td className="px-3 py-2">{(p.kind || 'work') === 'retention' ? 'คืนเงินประกัน' : 'ค่างาน'}</td>
-                          <td className="px-3 py-2">{p.note || '-'}</td>
-                          <td className="px-3 py-2 text-right tabular-nums font-semibold">{baht(p.amount)}</td>
+                          <td className="px-3 py-1.5 whitespace-nowrap">{thDate(p.pay_date)}</td>
+                          <td className="px-3 py-1.5">{(p.kind || 'work') === 'retention' ? 'คืนเงินประกัน' : 'ค่างาน'}</td>
+                          <td className="px-3 py-1.5">{p.note || '-'}</td>
+                          <td className="px-3 py-1.5 text-right tabular-nums font-semibold">{baht(p.amount)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -406,7 +411,7 @@ function RetentionModal({ draft, projects, canWrite, onClose, onSaved }) {
               {field('เลขบัญชี', <input className={inputCls} value={f.bank_account_no || ''} onChange={(e) => set({ bank_account_no: e.target.value })} />)}
             </div>
           </div>
-          <div className="space-y-1.5 rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-800/40 p-3.5 text-[13px]">
+          <div className="space-y-1.5 rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-800/40 p-3.5 text-sm">
             {line('ยอดงาน', baht(c.subtotal))}
             {c.vat > 0 && line('VAT 7%', baht(c.vat))}
             {c.wht > 0 && line('หัก ณ ที่จ่าย 3%', baht(c.wht))}

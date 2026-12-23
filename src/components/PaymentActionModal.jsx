@@ -381,7 +381,7 @@ export default function PaymentActionModal({
               <h3 className="font-bold text-slate-900 text-base dark:text-slate-100">
                 จ่ายชำระเงิน (Disbursement Execution - PAY)
               </h3>
-              <p className="text-sm text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 เอกสาร: <span className="font-mono font-bold text-sky-800">{docNo}</span> · {contactName}
                 {docType === 'PO' && (
                   <span className="ml-1.5 font-bold text-emerald-700 dark:text-emerald-400">

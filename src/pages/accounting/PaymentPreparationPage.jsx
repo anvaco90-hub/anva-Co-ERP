@@ -314,7 +314,7 @@ export default function PaymentPreparationPage() {
                 const attachCount = Array.isArray(doc.attachments) ? doc.attachments.length : 0
                 return (
                 <tr key={doc.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60" {...rowClick(() => setViewingDoc(doc))}>
-                  <td className="py-2 px-3 text-center">
+                  <td className="py-1.5 px-3 text-center">
                     <input
                       type="checkbox"
                       checked={selectedPayIds.includes(doc.id)}
@@ -322,8 +322,8 @@ export default function PaymentPreparationPage() {
                       className="h-3.5 w-3.5 rounded cursor-pointer"
                     />
                   </td>
-                  <td className="py-2 px-3 tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">{formatThaiDate(doc.pay_date)}</td>
-                  <td className="py-2 px-3 font-mono font-bold text-[#1E88E5] whitespace-nowrap">
+                  <td className="py-1.5 px-3 tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">{formatThaiDate(doc.pay_date)}</td>
+                  <td className="py-1.5 px-3 font-mono font-bold text-[#1E88E5] whitespace-nowrap">
                     <span className="inline-flex items-center gap-1.5">
                       <span>{doc.pay_no}</span>
                       {attachCount > 0 && (
@@ -331,7 +331,7 @@ export default function PaymentPreparationPage() {
                       )}
                     </span>
                   </td>
-                  <td className="py-2 px-3">
+                  <td className="py-1.5 px-3">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-semibold text-slate-800 dark:text-slate-100">{doc.recipient_name}</span>
                       <span className="rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2 py-0.5 text-xs font-semibold">
@@ -346,11 +346,11 @@ export default function PaymentPreparationPage() {
                       {doc.request_reason} · อนุมัติ {(doc.approved_by_list || []).length}/{(doc.approvers || []).length || 1} คน
                     </div>
                   </td>
-                  <td className="py-2 px-3 text-right font-bold tabular-nums text-slate-900 dark:text-slate-100">{baht(doc.net_amount)}</td>
-                  <td className="py-2 px-3 text-center whitespace-nowrap">
+                  <td className="py-1.5 px-3 text-right font-bold tabular-nums text-slate-900 dark:text-slate-100">{baht(doc.net_amount)}</td>
+                  <td className="py-1.5 px-3 text-center whitespace-nowrap">
                     <StatusBadge status={STATUS_TONE[doc.status] || 'warning'} label={doc.status} />
                   </td>
-                  <td className="py-2 px-3 text-right whitespace-nowrap">
+                  <td className="py-1.5 px-3 text-right tabular-nums whitespace-nowrap">
                     <RowActionMenu
                       actions={[
                         {

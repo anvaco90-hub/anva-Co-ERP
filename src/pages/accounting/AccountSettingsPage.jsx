@@ -20,6 +20,8 @@ import {
 import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
 import PageHeader from '../../components/common/PageHeader'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import CompanyProfileForm from './CompanyProfileForm'
 import Button from '../../components/common/Button'
 import StatusBadge from '../../components/common/StatusBadge'
@@ -112,6 +114,7 @@ export default function AccountSettingsPage() {
   const [groupFilter, setGroupFilter] = useState('ALL')
   const [onlyUnconfigured, setOnlyUnconfigured] = useState(false)
   const [roleSearch, setRoleSearch] = useState('')
+  const [loadError, setLoadError] = useState('')
 
   const load = useCallback(async () => {
     try {
@@ -129,8 +132,10 @@ export default function AccountSettingsPage() {
       setRoles(map)
       setDraft(map)
       setPays(p)
+      setLoadError('')
     } catch (e) {
       toast(e.message || 'โหลดข้อมูลไม่สำเร็จ', 'error')
+      setLoadError(loadErrorOf({ error: e }))
     }
   }, [])
 
@@ -240,6 +245,7 @@ export default function AccountSettingsPage() {
           </Button>
         }
       />
+      <LoadError error={loadError} onRetry={load} />
 
       {/* แท็บหลัก + สรุปสถานะการตั้งค่า */}
       <StatusTabs
@@ -469,7 +475,7 @@ export default function AccountSettingsPage() {
                     <td className="px-3 py-1.5 text-center whitespace-nowrap">
                       <StatusBadge group={p.is_active ? 'success' : 'danger'} label={p.is_active ? 'ใช้งาน' : 'ปิดใช้งาน'} />
                     </td>
-                    <td className="px-3 py-1.5 text-right whitespace-nowrap space-x-2">
+                    <td className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap space-x-2">
                       <button
                         type="button"
                         onClick={() => requireWrite(profile?.role, 'accounting') && setPayForm({ ...emptyPay, ...p })}

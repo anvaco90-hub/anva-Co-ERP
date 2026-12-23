@@ -3,13 +3,10 @@ import ProtectedRoute from './components/ProtectedRoute'
 import Layout from './components/Layout'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
-import Placeholder from './pages/Placeholder'
 import PurchasingLayout from './pages/purchasing/PurchasingLayout'
 import PurchasingHub from './pages/purchasing/PurchasingHub'
-import PRList from './pages/purchasing/PRList'
 import PRForm from './pages/purchasing/PRForm'
 import PRDetail from './pages/purchasing/PRDetail'
-import POList from './pages/purchasing/POList'
 import POForm from './pages/purchasing/POForm'
 import PODetail from './pages/purchasing/PODetail'
 import Vendors from './pages/purchasing/Vendors'
@@ -87,11 +84,6 @@ function ExpenseDetailOrEdit() {
   return <ProtectedRoute write="expenses" fallback={`/accounting/expenses/${id}`}><ExpenseFormPage /></ProtectedRoute>
 }
 const guard = (path, el) => <ProtectedRoute roles={rolesOf(path)}>{el}</ProtectedRoute>
-const guarded = (path, title, step) => (
-  <ProtectedRoute roles={rolesOf(path)}>
-    <Placeholder title={title} step={step} />
-  </ProtectedRoute>
-)
 
 export default function App() {
   return (
@@ -181,9 +173,11 @@ export default function App() {
           <Route path="chart-of-accounts" element={<ChartOfAccountsPage />} />
           <Route path="account-settings" element={guard('/accounting/account-settings', <AccountSettingsPage />)} />
           <Route path="dashboard" element={<AccountingDashboard />} />
-          <Route path="audit-log" element={<AuditLogPage />} />
+          {/* old URL from before audit log became its own module */}
+          <Route path="audit-log" element={<Navigate to="/audit-log" replace />} />
           <Route path="period-lock" element={<PeriodLockPage />} />
         </Route>
+        <Route path="audit-log" element={guard('/audit-log', <AuditLogPage />)} />
         <Route path="hr" element={guard('/hr', <HRDashboard />)} />
         <Route path="contacts" element={guard('/contacts', <ContactsLayout />)}>
           <Route index element={<ContactsPage />} />

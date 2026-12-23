@@ -43,22 +43,24 @@ export default function JobCostReportPage() {
   const [stockIssues, setStockIssues] = useState([])
   const [stockAdjustments, setStockAdjustments] = useState([])
   const [salesInvoices, setSalesInvoices] = useState([])
+  const [lotUsage, setLotUsage] = useState([])
+  const [stockIns, setStockIns] = useState([])
 
   const loadData = useCallback(async () => {
     setLoading(true)
     try {
-      const [prjRes, poRes, expRes, issRes, adjRes, invRes] = await Promise.all([
+      const [prjRes, poRes, expRes, issRes, adjRes, invRes, usageRes, stkInRes] = await Promise.all([
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
         fetchAll(() => supabase.from('purchase_orders').select('id, project_id, order_date, created_at, total_amount, grand_total, status, purchase_order_items(item_id, quantity, goods_receipt_items(stock_lots(item_id)))')),
         fetchAll(() => supabase.from('expenses').select('id, project_id, po_id, expense_date, created_at, total_amount, status')),
         fetchAll(() => supabase
           .from('stock_issues')
-          .select('id, project_id, issue_date, created_at, approval_status, stock_issue_items(item_id, quantity, unit_cost, inventory_items(avg_unit_cost))'))
+          .select('id, project_id, issue_date, created_at, approval_status, stock_issue_items(id, item_id, quantity, unit_cost, inventory_items(avg_unit_cost))'))
           .then((r) =>
             r.error
               ? fetchAll(() => supabase
                   .from('stock_issues')
-                  .select('id, project_id, issue_date, created_at, stock_issue_items(item_id, quantity, unit_cost, inventory_items(avg_unit_cost))'))
+                  .select('id, project_id, issue_date, created_at, stock_issue_items(id, item_id, quantity, unit_cost, inventory_items(avg_unit_cost))'))
               : r
           ),
         fetchAll(() => supabase
@@ -67,15 +69,27 @@ export default function JobCostReportPage() {
         fetchAll(() => supabase
           .from('sales_invoices')
           .select('id, project_id, issue_date, created_at, total_amount, status')),
+        // 175: lots each issue line used (own PO lots are not costed again; other projects' use credits the buyer)
+        fetchAll(() => supabase
+          .from('stock_issue_lot_usage')
+          .select('id, issue_item_id, qty, lot_unit_cost, lot_type, source_project_id, stock_issues(project_id, issue_date, created_at, approval_status)')),
+        // 177: direct stock-in journals (Dr 1140-01) of projects
+        fetchAll(() => supabase
+          .from('journal_entries')
+          .select('id, project_id, entry_date, accounting_status, journal_entry_lines(debit)')
+          .eq('reference_type', 'STK-IN')
+          .not('project_id', 'is', null)),
       ])
 
-      setLoadError(loadErrorOf(prjRes, poRes, expRes, issRes, adjRes, invRes))
+      setLoadError(loadErrorOf(prjRes, poRes, expRes, issRes, adjRes, invRes, usageRes, stkInRes))
       setProjects(prjRes.data || [])
       setPurchaseOrders(poRes.data || [])
       setExpenses(expRes.data || [])
       setStockIssues(issRes.data || [])
       setStockAdjustments(adjRes.data || [])
       setSalesInvoices(invRes.data || [])
+      setLotUsage(usageRes.data || [])
+      setStockIns(stkInRes.data || [])
     } finally {
       setLoading(false)
     }
@@ -108,6 +122,8 @@ export default function JobCostReportPage() {
       stockIssues,
       stockAdjustments,
       salesInvoices,
+      lotUsage,
+      stockIns,
     })
   }, [
     selectedYear,
@@ -119,6 +135,8 @@ export default function JobCostReportPage() {
     stockIssues,
     stockAdjustments,
     salesInvoices,
+    lotUsage,
+    stockIns,
   ])
 
   const monthlyTrend = useMemo(
@@ -132,6 +150,8 @@ export default function JobCostReportPage() {
         stockIssues,
         stockAdjustments,
         salesInvoices,
+        lotUsage,
+        stockIns,
       }),
     [
       selectedYear,
@@ -142,6 +162,8 @@ export default function JobCostReportPage() {
       stockIssues,
       stockAdjustments,
       salesInvoices,
+      lotUsage,
+      stockIns,
     ]
   )
 
@@ -190,7 +212,7 @@ export default function JobCostReportPage() {
       <PageHeader
         icon={BarChart3}
         title="ต้นทุนงานรายเดือน"
-        subtitle="รายได้ ต้นทุน PO ค่าใช้จ่าย และเบิกสโตร์สุทธิของแต่ละโครงการตามช่วงเวลา"
+        subtitle="รายได้ ต้นทุนซื้อ (PO/ซื้อตรง) ค่าใช้จ่าย และเบิกสโตร์สุทธิของแต่ละโครงการตามช่วงเวลา"
         actions={
           <>
             <Button variant="secondary" icon={<RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />} onClick={loadData} disabled={loading}>รีเฟรช</Button>
@@ -278,14 +300,14 @@ export default function JobCostReportPage() {
           <table className="w-full min-w-[980px] text-left text-sm border-collapse">
             <thead className="erp-thead whitespace-nowrap">
               <tr>
-                <th className="py-3 px-4">โครงการ</th>
-                <th className="py-3 px-3 text-right">รายได้ (INV)</th>
-                <th className="py-3 px-3 text-right">ต้นทุน PO</th>
-                <th className="py-3 px-3 text-right">ค่าใช้จ่าย</th>
-                <th className="py-3 px-3 text-right">เบิกสโตร์สุทธิ</th>
-                <th className="py-3 px-3 text-right">ต้นทุนรวม</th>
-                <th className="py-3 px-3 text-right">กำไรขั้นต้น</th>
-                <th className="py-3 px-4 text-right">อัตรากำไร</th>
+                <th className="py-2 px-3">โครงการ</th>
+                <th className="py-2 px-3 text-right">รายได้ (INV)</th>
+                <th className="py-2 px-3 text-right">ต้นทุนซื้อ (PO/ซื้อตรง)</th>
+                <th className="py-2 px-3 text-right">ค่าใช้จ่าย</th>
+                <th className="py-2 px-3 text-right">เบิกสโตร์สุทธิ</th>
+                <th className="py-2 px-3 text-right">ต้นทุนรวม</th>
+                <th className="py-2 px-3 text-right">กำไรขั้นต้น</th>
+                <th className="py-2 px-3 text-right">อัตรากำไร</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -300,7 +322,7 @@ export default function JobCostReportPage() {
               ) : (
                 projectRows.map((r) => (
                   <tr key={r.project_id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50" {...rowClick(r.project_id && (() => navigate(`/projects/${r.project_id}`)))}>
-                    <td className="py-3 px-4">
+                    <td className="py-1.5 px-3">
                       <Link
                         to={`/projects/${r.project_id}`}
                         className="inline-flex items-center gap-1.5 font-semibold text-slate-800 hover:text-sky-600"
@@ -310,15 +332,15 @@ export default function JobCostReportPage() {
                         <span>{r.project_name}</span>
                       </Link>
                     </td>
-                    <td className="py-3 px-3 text-right tabular-nums font-semibold text-emerald-700">{baht(r.revenue)}</td>
-                    <td className="py-3 px-3 text-right tabular-nums">{baht(r.poCost)}</td>
-                    <td className="py-3 px-3 text-right tabular-nums">{baht(r.expenseCost)}</td>
-                    <td className="py-3 px-3 text-right tabular-nums text-amber-700">{baht(r.storeNetCost)}</td>
-                    <td className="py-3 px-3 text-right tabular-nums font-bold text-slate-900">{baht(r.totalCost)}</td>
-                    <td className={`py-3 px-3 text-right tabular-nums font-bold ${r.grossProfit >= 0 ? 'text-sky-600' : 'text-rose-600'}`}>
+                    <td className="py-1.5 px-3 text-right tabular-nums font-semibold text-emerald-700">{baht(r.revenue)}</td>
+                    <td className="py-1.5 px-3 text-right tabular-nums">{baht(r.poCost)}</td>
+                    <td className="py-1.5 px-3 text-right tabular-nums">{baht(r.expenseCost)}</td>
+                    <td className="py-1.5 px-3 text-right tabular-nums text-amber-700">{baht(r.storeNetCost)}</td>
+                    <td className="py-1.5 px-3 text-right tabular-nums font-bold text-slate-900">{baht(r.totalCost)}</td>
+                    <td className={`py-1.5 px-3 text-right tabular-nums font-bold ${r.grossProfit >= 0 ? 'text-sky-600' : 'text-rose-600'}`}>
                       {baht(r.grossProfit)}
                     </td>
-                    <td className="py-3 px-4 text-right tabular-nums font-semibold">{r.marginPct.toFixed(1)}%</td>
+                    <td className="py-1.5 px-3 text-right tabular-nums font-semibold">{r.marginPct.toFixed(1)}%</td>
                   </tr>
                 ))
               )}
@@ -326,16 +348,16 @@ export default function JobCostReportPage() {
             {projectRows.length > 0 && (
               <tfoot className="bg-slate-50 border-t-2 border-slate-200 font-bold text-slate-800 dark:bg-slate-800/50 dark:border-slate-700 dark:text-slate-100 whitespace-nowrap">
                 <tr>
-                  <td className="py-3 px-4">รวมทั้งหมด ({projectRows.length} โครงการ)</td>
-                  <td className="py-3 px-3 text-right tabular-nums text-emerald-700">{baht(totals.revenue)}</td>
-                  <td className="py-3 px-3 text-right tabular-nums">{baht(totals.poCost)}</td>
-                  <td className="py-3 px-3 text-right tabular-nums">{baht(totals.expenseCost)}</td>
-                  <td className="py-3 px-3 text-right tabular-nums text-amber-700">{baht(totals.storeNetCost)}</td>
-                  <td className="py-3 px-3 text-right tabular-nums">{baht(totals.totalCost)}</td>
-                  <td className={`py-3 px-3 text-right tabular-nums ${totals.grossProfit >= 0 ? 'text-sky-600' : 'text-rose-600'}`}>
+                  <td className="py-1.5 px-3">รวมทั้งหมด ({projectRows.length} โครงการ)</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums text-emerald-700">{baht(totals.revenue)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums">{baht(totals.poCost)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums">{baht(totals.expenseCost)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums text-amber-700">{baht(totals.storeNetCost)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums">{baht(totals.totalCost)}</td>
+                  <td className={`py-1.5 px-3 text-right tabular-nums ${totals.grossProfit >= 0 ? 'text-sky-600' : 'text-rose-600'}`}>
                     {baht(totals.grossProfit)}
                   </td>
-                  <td className="py-3 px-4 text-right tabular-nums">{totals.marginPct.toFixed(1)}%</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums">{totals.marginPct.toFixed(1)}%</td>
                 </tr>
               </tfoot>
             )}
@@ -346,29 +368,29 @@ export default function JobCostReportPage() {
           <table className="w-full min-w-[920px] text-left text-sm border-collapse">
             <thead className="erp-thead whitespace-nowrap">
               <tr>
-                <th className="py-3 px-4">เดือน (พ.ศ. {Number(selectedYear) + 543})</th>
-                <th className="py-3 px-3 text-right">รายได้ (INV)</th>
-                <th className="py-3 px-3 text-right">ต้นทุน PO</th>
-                <th className="py-3 px-3 text-right">ค่าใช้จ่าย</th>
-                <th className="py-3 px-3 text-right">เบิกสโตร์สุทธิ</th>
-                <th className="py-3 px-3 text-right">ต้นทุนรวม</th>
-                <th className="py-3 px-3 text-right">กำไรขั้นต้น</th>
-                <th className="py-3 px-4 text-right">อัตรากำไร</th>
+                <th className="py-2 px-3">เดือน (พ.ศ. {Number(selectedYear) + 543})</th>
+                <th className="py-2 px-3 text-right">รายได้ (INV)</th>
+                <th className="py-2 px-3 text-right">ต้นทุนซื้อ (PO/ซื้อตรง)</th>
+                <th className="py-2 px-3 text-right">ค่าใช้จ่าย</th>
+                <th className="py-2 px-3 text-right">เบิกสโตร์สุทธิ</th>
+                <th className="py-2 px-3 text-right">ต้นทุนรวม</th>
+                <th className="py-2 px-3 text-right">กำไรขั้นต้น</th>
+                <th className="py-2 px-3 text-right">อัตรากำไร</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {monthlyTrend.map((m) => (
                 <tr key={m.month} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                  <td className="py-2.5 px-4 font-semibold text-slate-800">{THAI_MONTHS_FULL[m.month - 1]}</td>
-                  <td className="py-2.5 px-3 text-right tabular-nums font-semibold text-emerald-700">{baht(m.revenue)}</td>
-                  <td className="py-2.5 px-3 text-right tabular-nums">{baht(m.poCost)}</td>
-                  <td className="py-2.5 px-3 text-right tabular-nums">{baht(m.expenseCost)}</td>
-                  <td className="py-2.5 px-3 text-right tabular-nums text-amber-700">{baht(m.storeNetCost)}</td>
-                  <td className="py-2.5 px-3 text-right tabular-nums font-bold text-slate-900">{baht(m.totalCost)}</td>
-                  <td className={`py-2.5 px-3 text-right tabular-nums font-bold ${m.grossProfit >= 0 ? 'text-sky-600' : 'text-rose-600'}`}>
+                  <td className="py-1.5 px-3 font-semibold text-slate-800">{THAI_MONTHS_FULL[m.month - 1]}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums font-semibold text-emerald-700">{baht(m.revenue)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums">{baht(m.poCost)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums">{baht(m.expenseCost)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums text-amber-700">{baht(m.storeNetCost)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums font-bold text-slate-900">{baht(m.totalCost)}</td>
+                  <td className={`py-1.5 px-3 text-right tabular-nums font-bold ${m.grossProfit >= 0 ? 'text-sky-600' : 'text-rose-600'}`}>
                     {baht(m.grossProfit)}
                   </td>
-                  <td className="py-2.5 px-4 text-right tabular-nums font-semibold">{m.marginPct.toFixed(1)}%</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums font-semibold">{m.marginPct.toFixed(1)}%</td>
                 </tr>
               ))}
             </tbody>

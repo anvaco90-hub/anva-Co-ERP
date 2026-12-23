@@ -685,7 +685,7 @@ export default function StockList() {
                           <span className="text-base font-black font-mono text-slate-900 dark:text-white tracking-tight">{baht(cost)}</span>
                         ) : lastPrices.get(lastPriceKey(it.item_name)) ? (
                           <span className="text-base font-black font-mono text-slate-500 dark:text-slate-300 tracking-tight" title="ราคาจาก PO ล่าสุด (อ้างอิงเท่านั้น ยังไม่ได้รับเข้าสโตร์)">
-                            {baht(lastPrices.get(lastPriceKey(it.item_name)))}<span className="ml-1 text-[10px] font-semibold align-middle">PO ล่าสุด</span>
+                            {baht(lastPrices.get(lastPriceKey(it.item_name)))}<span className="ml-1 text-[11px] font-semibold align-middle">PO ล่าสุด</span>
                           </span>
                         ) : (
                           <span className="text-sm font-semibold text-slate-400 dark:text-slate-500">ยังไม่มีราคา</span>
@@ -759,7 +759,7 @@ export default function StockList() {
                 <tr className="text-left">
                   <th className="py-2 pl-4 pr-3 whitespace-nowrap">รหัสพัสดุ</th>
                   <th className="py-2 px-3 whitespace-nowrap">รูปภาพ</th>
-                  <th className="py-2 px-3.5 min-w-[200px]">ชื่อวัสดุ / อุปกรณ์</th>
+                  <th className="py-2 px-3 min-w-[200px]">ชื่อวัสดุ / อุปกรณ์</th>
                   <th className="py-2 px-3 text-right whitespace-nowrap">คงเหลือในคลัง</th>
                   <th className="py-2 px-2.5 text-center whitespace-nowrap">หน่วย</th>
                   <th className="py-2 px-3 whitespace-nowrap">หมวดหมู่</th>
@@ -787,7 +787,7 @@ export default function StockList() {
                         {/* รหัส */}
                         <td
                           data-lot-toggle="true"
-                          className="py-2 pl-4 whitespace-nowrap font-mono font-bold text-slate-900 dark:text-amber-400 cursor-pointer hover:text-sky-700 dark:hover:text-amber-300 transition"
+                          className="py-1.5 pl-4 whitespace-nowrap font-mono font-bold text-slate-900 dark:text-amber-400 cursor-pointer hover:text-sky-700 dark:hover:text-amber-300 transition"
                           onClick={(e) => {
                             e.stopPropagation()
                             setOpen(isOpen ? null : i.id)
@@ -799,7 +799,7 @@ export default function StockList() {
                         </td>
 
                         {/* รูปภาพ */}
-                        <td className="py-2 px-3">
+                        <td className="py-1.5 px-3">
                           {i.image_url ? (
                             <R2Image
                               fileKey={i.image_url}
@@ -817,14 +817,14 @@ export default function StockList() {
 
                         {/* ชื่อวัสดุ */}
                         <td
-                          className="py-2 px-3.5 font-bold text-slate-900 dark:text-slate-100 cursor-pointer max-w-[280px]"
+                          className="py-1.5 px-3 font-bold text-slate-900 dark:text-slate-100 cursor-pointer max-w-[280px]"
                           onClick={() => openDetailModal(i)}
                         >
                           <span className="hover:text-sky-700 dark:hover:text-amber-400 transition">{i.item_name}</span>
                         </td>
 
                         {/* คงเหลือ */}
-                        <td className="py-2 px-3 text-right font-mono font-bold">
+                        <td className="py-1.5 px-3 text-right tabular-nums font-mono font-bold">
                           <span
                             className={
                               isItemOut
@@ -848,32 +848,32 @@ export default function StockList() {
                         </td>
 
                         {/* หน่วย */}
-                        <td className="py-2 px-2.5 text-center text-slate-600 dark:text-slate-400 text-sm">{i.unit || '-'}</td>
+                        <td className="py-1.5 px-2.5 text-center text-slate-600 dark:text-slate-400 text-sm">{i.unit || '-'}</td>
 
                         {/* หมวด */}
-                        <td className="py-2 px-3 text-slate-600 dark:text-slate-300 text-sm">
+                        <td className="py-1.5 px-3 text-slate-600 dark:text-slate-300 text-sm">
                           <span className="whitespace-nowrap rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
                             {i.item_categories?.name ?? '-'}
                           </span>
                         </td>
 
                         {/* ราคา/หน่วย */}
-                        <td className="py-2 px-3 text-right font-mono text-sm text-slate-800 dark:text-slate-300">{Number(i.avg_unit_cost) > 0 ? `${baht(i.avg_unit_cost)} บ.` : lastPrices.get(lastPriceKey(i.item_name)) ? (
-                          <span className="text-slate-500" title="ราคาจาก PO ล่าสุด (อ้างอิงเท่านั้น)">{baht(lastPrices.get(lastPriceKey(i.item_name)))} บ. <span className="text-[10px] font-semibold">PO ล่าสุด</span></span>
+                        <td className="py-1.5 px-3 text-right tabular-nums font-mono text-sm text-slate-800 dark:text-slate-300">{Number(i.avg_unit_cost) > 0 ? `${baht(i.avg_unit_cost)} บ.` : lastPrices.get(lastPriceKey(i.item_name)) ? (
+                          <span className="text-slate-500" title="ราคาจาก PO ล่าสุด (อ้างอิงเท่านั้น)">{baht(lastPrices.get(lastPriceKey(i.item_name)))} บ. <span className="text-[11px] font-semibold">PO ล่าสุด</span></span>
                         ) : <span className="text-slate-400">ยังไม่มีราคา</span>}</td>
 
                         {/* มูลค่า */}
-                        <td className="py-2 px-3 text-right font-mono font-bold text-sm text-slate-900 dark:text-slate-100">
+                        <td className="py-1.5 px-3 text-right tabular-nums font-mono font-bold text-sm text-slate-900 dark:text-slate-100">
                           {baht(Number(i.qty_on_hand || 0) * Number(i.avg_unit_cost || 0))} บ.
                         </td>
 
                         {/* จุดเตือน */}
-                        <td className="py-2 px-3 text-right font-mono text-sm text-slate-400 dark:text-slate-500">
+                        <td className="py-1.5 px-3 text-right tabular-nums font-mono text-sm text-slate-400 dark:text-slate-500">
                           {i.reorder_point ? formatIntQty(i.reorder_point) : '-'}
                         </td>
 
                         {/* ปุ่มจัดการ */}
-                        <td className="py-2 text-center pr-4">
+                        <td className="py-1.5 text-center pr-4">
                           <div className="flex items-center justify-center gap-1.5">
                             {canIssue && (
                               <Link
@@ -1236,7 +1236,7 @@ export default function StockList() {
                         <span className="text-sm font-mono font-semibold text-slate-900 dark:text-amber-400">
                           {selectedDetailItem.item_code}
                         </span>
-                        <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-sm font-semibold text-slate-600 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                        <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
                           {selectedDetailItem.item_categories?.name || 'วัสดุทั่วไป'}
                         </span>
                       </div>

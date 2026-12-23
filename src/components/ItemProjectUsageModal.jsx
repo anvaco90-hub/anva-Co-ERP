@@ -107,7 +107,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                 <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
                   ประวัติการเคลื่อนไหวและการใช้วัสดุ (Material Movement History)
                 </h3>
-                <div className="mt-0.5 flex flex-wrap items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+                <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                   <span className="font-semibold text-sky-700 dark:text-amber-400 font-mono">[{item.item_code || 'ITM'}]</span>
                   <span className="font-bold text-slate-900 dark:text-slate-100 text-sm">{item.item_name}</span>
                   {item.unit && <span className="bg-slate-200/60 dark:bg-slate-800 px-1.5 py-0.2 rounded text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">{item.unit}</span>}
@@ -301,7 +301,7 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                       <table className="w-full text-left text-sm">
                         <thead className="erp-thead">
                           <tr>
-                            <th className="py-2.5 px-3">โครงการ</th>
+                            <th className="py-2 px-3">โครงการ</th>
                             <th className="text-right px-3">ยอดสั่งซื้อรวม (PO)</th>
                             <th className="text-right px-3">รับของแล้ว</th>
                             <th className="text-right px-3">เบิกไปใช้ (Issue)</th>
@@ -311,20 +311,20 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                           {data.byProject.map((p) => (
                             <tr key={p.projectId} className="hover:bg-slate-50 transition" {...rowClick(p.projectId !== 'general' && (() => goTo(`/projects/${p.projectId}`)))}>
-                              <td className="py-2.5 px-3">
+                              <td className="py-1.5 px-3">
                                 <div className="font-bold text-slate-900 dark:text-slate-100">{p.projectCode}</div>
                                 <div className="text-slate-500 text-xs dark:text-slate-400">{p.projectName || '-'}</div>
                               </td>
-                              <td className="py-2.5 px-3 text-right font-mono font-bold text-sky-800">
+                              <td className="py-1.5 px-3 text-right tabular-nums font-mono font-bold text-sky-800">
                                 {p.totalPurchased > 0 ? `${p.totalPurchased} ${item.unit || ''}` : '-'}
                               </td>
-                              <td className="py-2.5 px-3 text-right font-mono font-medium text-emerald-700">
+                              <td className="py-1.5 px-3 text-right tabular-nums font-mono font-medium text-emerald-700">
                                 {p.totalReceived > 0 ? `${p.totalReceived} ${item.unit || ''}` : '0'}
                               </td>
-                              <td className="py-2.5 px-3 text-right font-mono font-medium text-amber-800">
+                              <td className="py-1.5 px-3 text-right tabular-nums font-mono font-medium text-amber-800">
                                 {p.totalIssued > 0 ? `${p.totalIssued} ${item.unit || ''}` : '-'}
                               </td>
-                              <td className="py-2.5 px-3 text-slate-500 font-mono text-xs dark:text-slate-400">
+                              <td className="py-1.5 px-3 text-slate-500 font-mono text-xs dark:text-slate-400">
                                 {p.lastDate || '-'}
                               </td>
                             </tr>
@@ -348,10 +348,10 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                       <table className="w-full text-left text-sm">
                         <thead className="erp-thead">
                           <tr>
-                            <th className="py-2.5 px-3">วันที่สั่งซื้อ</th>
-                            <th className="py-2.5 px-3">เลขที่ PO</th>
-                            <th className="py-2.5 px-3">ร้านค้า / ผู้จำหน่าย</th>
-                            <th className="py-2.5 px-3">โครงการ</th>
+                            <th className="py-2 px-3">วันที่สั่งซื้อ</th>
+                            <th className="py-2 px-3">เลขที่ PO</th>
+                            <th className="py-2 px-3">ร้านค้า / ผู้จำหน่าย</th>
+                            <th className="py-2 px-3">โครงการ</th>
                             <th className="text-right px-3">จำนวน</th>
                             <th className="text-right px-3">ราคา/หน่วย</th>
                             <th className="text-right px-3">มูลค่ารวม</th>
@@ -361,24 +361,24 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                           {filteredPos.map((p) => (
                             <tr key={p.id} className="hover:bg-slate-50 transition" {...rowClick(p.poId && (() => goTo(`/purchasing/po/${p.poId}`)))}>
-                              <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-400">{p.date || '-'}</td>
-                              <td className="py-2.5 px-3 font-mono font-bold text-sky-800">{p.poNo}</td>
-                              <td className="py-2.5 px-3 text-slate-800 font-medium truncate max-w-[140px] dark:text-slate-200" title={p.vendorName}>
+                              <td className="py-1.5 px-3 font-mono text-slate-600 dark:text-slate-400">{p.date || '-'}</td>
+                              <td className="py-1.5 px-3 font-mono font-bold text-sky-800">{p.poNo}</td>
+                              <td className="py-1.5 px-3 text-slate-800 font-medium truncate max-w-[140px] dark:text-slate-200" title={p.vendorName}>
                                 {p.vendorName}
                               </td>
-                              <td className="py-2.5 px-3 text-slate-600 truncate max-w-[150px] dark:text-slate-400" title={p.projectName}>
+                              <td className="py-1.5 px-3 text-slate-600 truncate max-w-[150px] dark:text-slate-400" title={p.projectName}>
                                 <span className="font-semibold">{p.projectCode}</span> {p.projectName}
                               </td>
-                              <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900 dark:text-slate-100">
+                              <td className="py-1.5 px-3 text-right tabular-nums font-mono font-bold text-slate-900 dark:text-slate-100">
                                 {p.quantity} <span className="text-xs text-slate-400 font-normal dark:text-slate-500">{p.unit}</span>
                               </td>
-                              <td className="py-2.5 px-3 text-right font-mono text-slate-700 dark:text-slate-300">
+                              <td className="py-1.5 px-3 text-right tabular-nums font-mono text-slate-700 dark:text-slate-300">
                                 {baht(p.unitPrice)}
                               </td>
-                              <td className="py-2.5 px-3 text-right font-mono font-bold text-sky-900">
+                              <td className="py-1.5 px-3 text-right tabular-nums font-mono font-bold text-sky-900">
                                 {baht(p.totalAmount)}
                               </td>
-                              <td className="py-2.5 px-3 text-right font-mono">
+                              <td className="py-1.5 px-3 text-right tabular-nums font-mono">
                                 <span className={`px-1.5 py-0.5 rounded text-xs font-bold ${
                                   p.qtyReceived >= p.quantity
                                     ? 'bg-emerald-100 text-emerald-800'
@@ -410,25 +410,25 @@ export default function ItemProjectUsageModal({ item, onClose }) {
                       <table className="w-full text-left text-sm">
                         <thead className="erp-thead">
                           <tr>
-                            <th className="py-2.5 px-3">วันที่เบิก</th>
-                            <th className="py-2.5 px-3">เลขที่ใบเบิก (Issue)</th>
-                            <th className="py-2.5 px-3">โครงการที่นำไปใช้</th>
+                            <th className="py-2 px-3">วันที่เบิก</th>
+                            <th className="py-2 px-3">เลขที่ใบเบิก (Issue)</th>
+                            <th className="py-2 px-3">โครงการที่นำไปใช้</th>
                             <th className="text-right px-3">จำนวนที่เบิก</th>
-                            <th className="py-2.5 px-3">หมายเหตุ</th>
+                            <th className="py-2 px-3">หมายเหตุ</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                           {filteredIssues.map((iss) => (
                             <tr key={iss.id} className="hover:bg-slate-50 transition">
-                              <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-400">{iss.date || '-'}</td>
-                              <td className="py-2.5 px-3 font-mono font-bold text-emerald-800">{iss.issueNo}</td>
-                              <td className="py-2.5 px-3 text-slate-800 font-medium dark:text-slate-200">
+                              <td className="py-1.5 px-3 font-mono text-slate-600 dark:text-slate-400">{iss.date || '-'}</td>
+                              <td className="py-1.5 px-3 font-mono font-bold text-emerald-800">{iss.issueNo}</td>
+                              <td className="py-1.5 px-3 text-slate-800 font-medium dark:text-slate-200">
                                 <span className="font-semibold">{iss.projectCode}</span> {iss.projectName}
                               </td>
-                              <td className="py-2.5 px-3 text-right font-mono font-bold text-amber-900">
+                              <td className="py-1.5 px-3 text-right tabular-nums font-mono font-bold text-amber-900">
                                 {iss.quantity} <span className="text-xs text-slate-400 font-normal dark:text-slate-500">{item.unit || ''}</span>
                               </td>
-                              <td className="py-2.5 px-3 text-slate-500 text-xs truncate max-w-[180px] dark:text-slate-400">
+                              <td className="py-1.5 px-3 text-slate-500 text-xs truncate max-w-[180px] dark:text-slate-400">
                                 {iss.notes || '-'}
                               </td>
                             </tr>

@@ -65,7 +65,7 @@ export default function POShareModal({ po, onClose }) {
             <Share2 className="h-5 w-5 text-hivis" />
             <div>
               <h3 className="text-base font-bold text-white">แชร์ใบสั่งซื้อ</h3>
-              <p className="text-sm text-slate-400 dark:text-slate-500">ส่งต่อข้อมูลใบสั่งซื้อให้ผู้ขายหรือทีมงานผ่าน LINE / Email</p>
+              <p className="text-xs text-slate-400 dark:text-slate-500">ส่งต่อข้อมูลใบสั่งซื้อให้ผู้ขายหรือทีมงานผ่าน LINE / Email</p>
             </div>
           </div>
           <button
@@ -83,7 +83,7 @@ export default function POShareModal({ po, onClose }) {
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2 dark:bg-slate-800/60 dark:border-slate-700">
             <div className="flex items-center justify-between">
               <span className="font-mono text-sm font-black text-slate-900 dark:text-slate-100">{po.po_no}</span>
-              <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-sm font-bold text-emerald-800">
+              <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">
                 {baht(po.total_amount)} บาท
               </span>
             </div>

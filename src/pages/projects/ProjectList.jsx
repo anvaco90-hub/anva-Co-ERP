@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useCallback } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { fetchAll, supabase } from "../../lib/supabase";
 import { useAuth } from "../../context/AuthContext";
@@ -9,7 +9,8 @@ import { can } from "../../lib/permissions";
 import ProjectStatusControl from "./ProjectStatusControl";
 import { contractOf } from "../../lib/jobCostSheet";
 import { loadProjectTotals } from "../../lib/projectCostData";
-import { Briefcase, Edit2, FileText, Plus, Trash2 } from "lucide-react";
+import { Briefcase, Edit2, Eye, FileText, Plus, Trash2 } from "lucide-react";
+import RowActionMenu from "../../components/common/RowActionMenu";
 import { deleteProject, projectActionErrorText } from "../../lib/projectDelete";
 import { toast } from "../../lib/toast";
 import Button from "../../components/common/Button";
@@ -18,6 +19,9 @@ import PageHeader from "../../components/common/PageHeader";
 import SkeletonTable from "../../components/common/SkeletonTable";
 import StatusTabs from "../../components/common/StatusTabs";
 import Pagination from "../../components/Pagination";
+import LoadError from "../../components/common/LoadError";
+import { loadErrorOf } from "../../lib/loadError";
+import { rowClick } from "../../lib/rowClick";
 import TableSortFilter from "../../components/TableSortFilter";
 
 const PROJECT_SORT_OPTIONS = [
@@ -54,13 +58,15 @@ export default function ProjectList() {
   const [error, setError] = useState("");
   // actual cost per project for the profit column; null = not loaded or a source failed
   const [costs, setCosts] = useState(null);
+  const [creditNotes, setCreditNotes] = useState(new Map());
   const canSeeOffice = can(profile?.role, "accounting");
 
   useEffect(() => {
     if (!projects.length || costs) return;
     loadProjectTotals(projects, { canSeeOffice })
-      .then(({ totals, warnings }) => {
+      .then(({ totals, credits, warnings }) => {
         if (warnings.length) console.error("project costs:", warnings);
+        setCreditNotes(credits);
         setCosts(warnings.length ? new Map() : totals);
       })
       .catch((err) => {
@@ -69,7 +75,8 @@ export default function ProjectList() {
       });
   }, [projects, costs, canSeeOffice]);
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setLoading(true);
     Promise.all([
       supabase.from("projects").select("*").order("created_at", { ascending: false }),
       supabase
@@ -80,11 +87,12 @@ export default function ProjectList() {
       fetchAll(() => supabase.from("project_budget_items").select("id, project_id, budgeted_amount")).catch(() => ({ data: [] })),
     ])
       .then(([pRes, qRes, bRes]) => {
+        // ใบเสนอราคาโหลดไม่ได้ = มูลค่าสัญญาผิด จึงแจ้งเตือนด้วย ไม่ปล่อยเงียบ
+        setError(loadErrorOf(pRes, qRes));
         const itemBudget = {};
         (bRes.data || []).forEach((b) => { itemBudget[b.project_id] = (itemBudget[b.project_id] || 0) + Number(b.budgeted_amount || 0); });
         if (pRes.error) {
           console.error(pRes.error);
-          setError("ไม่สามารถโหลดข้อมูลโครงการได้");
           setProjects([]);
           return;
         }
@@ -112,13 +120,15 @@ export default function ProjectList() {
       })
       .catch((err) => {
         console.error(err);
-        setError("ไม่สามารถโหลดข้อมูลโครงการได้");
+        setError(err?.message || "โหลดข้อมูลโครงการไม่สำเร็จ");
         setProjects([]);
       })
       .finally(() => {
         setLoading(false);
       });
   }, []);
+
+  useEffect(() => { load(); }, [load]);
 
   const handleDelete = async (p) => {
     try {
@@ -191,7 +201,7 @@ export default function ProjectList() {
         customFilters={<TableSortFilter value={sortBy} onChange={setSortBy} options={PROJECT_SORT_OPTIONS} />}
       />
 
-      {error && <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">{error}</p>}
+      <LoadError error={error} onRetry={load} loading={loading} />
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900">
         {loading ? (
@@ -209,7 +219,7 @@ export default function ProjectList() {
                     <th className="w-48 px-3 py-2">ระยะเวลา</th>
                     <th className="w-36 px-3 py-2 text-right">สัญญา (ก่อน VAT)</th>
                     <th className="w-32 px-3 py-2 text-right">งบควบคุม</th>
-                    <th className="w-36 px-3 py-2 text-right" title="สัญญาก่อน VAT ลบค่าที่มากกว่าระหว่างงบกับต้นทุนจริง">กำไรคาดการณ์</th>
+                    <th className="w-36 px-3 py-2 text-right" title="สัญญาก่อน VAT ลบใบลดหนี้ และลบค่าที่มากกว่าระหว่างงบกับต้นทุนจริง">กำไรคาดการณ์</th>
                     <th className="w-44 px-3 py-2">สถานะ</th>
                     <th className="w-28 px-3 py-2 text-center">จัดการ</th>
                   </tr>
@@ -220,37 +230,34 @@ export default function ProjectList() {
                     const preVat = Number(p.contract_pre_vat || 0);
                     const contractAmt = preVat;
                     const cost = costs?.get(p.id);
-                    // same rule as the project page: contract - max(budget, actual cost)
-                    const grossMargin = preVat - Math.max(budgetAmt, cost ?? 0);
+                    // same rule as the project page: contract - credit notes - max(budget, actual cost)
+                    const grossMargin = preVat - (creditNotes.get(p.id) || 0) - Math.max(budgetAmt, cost ?? 0);
                     const overdue = p.end_date && p.end_date < today && !["completed", "cancelled"].includes(p.status);
                     return (
                       <tr
                         key={p.id}
-                        onClick={(e) => {
-                          if (e.target.closest("a, button")) return;
-                          navigate(`/projects/${p.id}`);
-                        }}
+                        {...rowClick(() => navigate(`/projects/${p.id}`))}
                         className="cursor-pointer transition hover:bg-slate-50 dark:hover:bg-slate-800/60"
                       >
-                        <td className="max-w-0 px-3 py-2">
+                        <td className="max-w-0 px-3 py-1.5">
                           <Link to={`/projects/${p.id}`} title={p.project_name} className="block truncate font-bold text-slate-900 hover:text-sky-700 hover:underline dark:text-slate-100 dark:hover:text-sky-400">{p.project_name}</Link>
                           <span className="font-mono text-xs text-slate-500 dark:text-slate-400">{p.project_code}</span>
                         </td>
-                        <td className="max-w-0 truncate px-3 py-2 text-slate-700 dark:text-slate-300" title={p.client_name || p.customer_name}>{p.client_name || p.customer_name || "-"}</td>
-                        <td className="px-3 py-2 text-xs text-slate-600 dark:text-slate-400">
+                        <td className="max-w-0 truncate px-3 py-1.5 text-slate-700 dark:text-slate-300" title={p.client_name || p.customer_name}>{p.client_name || p.customer_name || "-"}</td>
+                        <td className="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400">
                           {p.start_date || p.end_date ? `${formatThaiDate(p.start_date)} – ${formatThaiDate(p.end_date)}` : "-"}
                           {overdue && <div className="font-semibold text-rose-600 dark:text-rose-400">เลยกำหนด</div>}
                         </td>
-                        <td className="px-3 py-2 text-right font-mono font-semibold tabular-nums">
+                        <td className="px-3 py-1.5 text-right font-mono font-semibold tabular-nums">
                           {contractAmt > 0 ? baht(contractAmt) : "-"}
                         </td>
-                        <td className="px-3 py-2 text-right font-mono tabular-nums text-indigo-700 dark:text-indigo-400">{baht(budgetAmt)}</td>
-                        <td className={`px-3 py-2 text-right font-mono font-semibold tabular-nums ${preVat <= 0 || cost === undefined || grossMargin >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                        <td className="px-3 py-1.5 text-right font-mono tabular-nums text-indigo-700 dark:text-indigo-400">{baht(budgetAmt)}</td>
+                        <td className={`px-3 py-1.5 text-right font-mono font-semibold tabular-nums ${preVat <= 0 || cost === undefined || grossMargin >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
                           {preVat > 0 && cost !== undefined ? (
                             <>{baht(grossMargin)}<div className="text-xs font-normal">{((grossMargin / preVat) * 100).toFixed(1)}%</div></>
                           ) : <span className="font-sans text-xs font-normal text-slate-400">{preVat <= 0 ? "รอสัญญา" : costs ? "โหลดต้นทุนไม่ได้" : "กำลังคิด..."}</span>}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2">
+                        <td className="whitespace-nowrap px-3 py-1.5">
                           <ProjectStatusControl
                             project={p}
                             canEdit={can(profile.role, "projects")}
@@ -259,21 +266,18 @@ export default function ProjectList() {
                             }
                           />
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2">
+                        <td className="whitespace-nowrap px-3 py-1.5">
                           <div className="flex items-center justify-center gap-1">
-                            <Link to={`/accounting/job-cost-sheet?project=${p.id}`} title="รายงานสรุป" aria-label={`รายงานสรุป ${p.project_name}`} className="rounded-lg border border-slate-300 p-1.5 text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
-                              <FileText className="h-4 w-4" />
+                            <Link to={`/projects/${p.id}`} title="ดูรายละเอียด" aria-label={`ดูรายละเอียด ${p.project_name}`} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700">
+                              <Eye className="h-4 w-4" />
                             </Link>
-                            {can(profile.role, "projects") && (
-                              <Link to={`/projects/${p.id}/edit`} title="แก้ไขโครงการ" aria-label={`แก้ไข ${p.project_name}`} className="rounded-lg border border-slate-300 p-1.5 text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
-                                <Edit2 className="h-4 w-4" />
-                              </Link>
-                            )}
-                            {can(profile.role, "projects") && (
-                              <button type="button" onClick={() => handleDelete(p)} title="ลบโครงการ" aria-label={`ลบ ${p.project_name}`} className="rounded-lg border border-slate-300 p-1.5 text-rose-600 transition hover:bg-rose-50 dark:border-slate-700 dark:text-rose-400 dark:hover:bg-rose-950/40">
-                                <Trash2 className="h-4 w-4" />
-                              </button>
-                            )}
+                            <RowActionMenu
+                              actions={[
+                                { label: "แก้ไขโครงการ", icon: Edit2, hidden: !can(profile.role, "projects"), onClick: () => navigate(`/projects/${p.id}/edit`) },
+                                { label: "รายงานสรุป", icon: FileText, onClick: () => navigate(`/accounting/job-cost-sheet?project=${p.id}`) },
+                                { label: "ลบโครงการ", icon: Trash2, danger: true, divider: true, hidden: !can(profile.role, "projects"), onClick: () => handleDelete(p) },
+                              ]}
+                            />
                           </div>
                         </td>
                       </tr>

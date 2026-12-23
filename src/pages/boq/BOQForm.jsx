@@ -8,6 +8,8 @@ import CustomerSelectField from '../../components/CustomerSelectField'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import SearchableSelect from '../../components/SearchableSelect'
 import PageHeader from '../../components/common/PageHeader'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import Button from '../../components/common/Button'
 import { ensureCustomerByName } from '../../lib/contactsSync'
 import {
@@ -286,6 +288,9 @@ export default function BOQForm() {
   const [error, setError] = useState('')
   const [errors, setErrors] = useState({})
   const [showItemErrors, setShowItemErrors] = useState(false)
+  const [sourceError, setSourceError] = useState('') // the saved document did not load in full: saving would replace its items
+  const [lookupError, setLookupError] = useState('') // no retry button: a reload would wipe what was typed
+  const noteLookup = (res) => { const m = loadErrorOf(res); if (m) setLookupError((prev) => prev || m) }
 
   // โหลดโครงการ, ลูกค้าในระบบ, และ Catalog พัสดุ
   useEffect(() => {
@@ -293,7 +298,7 @@ export default function BOQForm() {
       .from('projects')
       .select('id, project_code, project_name, client_name')
       .order('project_code')
-      .then(({ data }) => setProjects(data ?? []))
+      .then((res) => { noteLookup(res); setProjects(res.data ?? []) })
 
     // ตารางยังไม่มี/อ่านไม่ได้: ใช้เฉพาะรายการตั้งต้น ฟอร์มยังทำงานได้
     fetchAll(() => supabase
@@ -310,7 +315,7 @@ export default function BOQForm() {
       .from('inventory_items')
       .select('*') // '*' so is_active arrives once migration 161 is applied (an explicit column fails before)
       .order('item_name'))
-      .then(({ data }) => setCatalog(data ?? []))
+      .then((res) => { noteLookup(res); setCatalog(res.data ?? []) })
 
     if (!id) {
       const d = new Date()
@@ -331,7 +336,9 @@ export default function BOQForm() {
         .eq('boq_id', sourceId)
         .order('sort_order', { ascending: true }),
     ]).then(([bRes, itemsRes]) => {
+      setSourceError(loadErrorOf(bRes, itemsRes))
       if (bRes.error) return setError('ไม่พบเอกสาร BOQ นี้')
+      noteLookup(itemsRes)
       const b = bRes.data
       if (id) setBoqNo(b.boq_no || '')
       else setDuplicatedFromNo(b.boq_no || '')
@@ -633,6 +640,10 @@ export default function BOQForm() {
   // ── บันทึก BOQ ─────────────────────────────────────────────────────────────
   async function save() {
     setError('')
+    if (sourceError) {
+      setError('บันทึกไม่ได้: โหลด BOQ เดิมไม่ครบ ถ้าบันทึกรายการเดิมจะหาย กรุณาโหลดหน้านี้ใหม่ (' + sourceError + ')')
+      return
+    }
     const newErrors = {}
 
     if (!boqNo.trim()) newErrors.boqNo = 'กรุณาระบุเลขที่ BOQ'
@@ -691,26 +702,6 @@ export default function BOQForm() {
         total_cost: totalCost,
         grand_total: grandTotal,
         notes: notes.trim() || null,
-        updated_at: new Date().toISOString(),
-      }
-
-      let boqId = id
-      if (isEdit) {
-        const { error: updErr } = await supabase.from('boqs').update(boqPayload).eq('id', id)
-        if (updErr) throw updErr
-      } else {
-        const { data: insData, error: insErr } = await supabase
-          .from('boqs')
-          .insert([boqPayload])
-          .select('id')
-          .single()
-        if (insErr) throw insErr
-        boqId = insData.id
-      }
-
-      // ลบรายการเดิมแล้วใส่ใหม่
-      if (isEdit) {
-        await supabase.from('boq_items').delete().eq('boq_id', boqId).throwOnError()
       }
 
       const itemRows = []
@@ -723,7 +714,6 @@ export default function BOQForm() {
           const matUnit = Number(it.material_unit_cost) || 0
           const totalMat = qty * matUnit
           itemRows.push({
-            boq_id: boqId,
             category: categoryName(cat.name),
             item_code: it.item_code || null,
             item_name: it.item_name.trim(),
@@ -746,7 +736,6 @@ export default function BOQForm() {
         const labUnit = Number(l.labor_unit_cost) || 0
         const totalLab = calculateLaborLineTotal(qty, labUnit)
         itemRows.push({
-          boq_id: boqId,
           category: 'งานค่าแรงติดตั้งและทดสอบระบบ (Installation Labor & Test)',
           item_code: null,
           item_name: l.item_name.trim(),
@@ -762,10 +751,13 @@ export default function BOQForm() {
         })
       })
 
-      if (itemRows.length > 0) {
-        const { error: itemsErr } = await supabase.from('boq_items').insert(itemRows)
-        if (itemsErr) throw itemsErr
-      }
+      // one RPC (migration 193): the header and its items are saved in one transaction, so a failure keeps the old items
+      const { data: boqId, error: saveErr } = await supabase.rpc('save_boq', {
+        p_boq_id: id || null,
+        p_header: boqPayload,
+        p_items: itemRows,
+      })
+      if (saveErr) throw saveErr
 
       const remembered = collectPresetRows(categories, presets)
       if (remembered.length > 0) {
@@ -801,6 +793,8 @@ export default function BOQForm() {
           </Button>
         }
       />
+
+      <LoadError error={lookupError} />
 
       {duplicatedFromNo && (
         <div className="rounded-xl border border-sky-200 dark:border-sky-900/60 bg-sky-50 dark:bg-sky-950/40 px-4 py-2.5 text-sm text-sky-900 dark:text-sky-300">

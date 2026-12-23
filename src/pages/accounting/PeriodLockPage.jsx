@@ -150,7 +150,7 @@ export default function PeriodLockPage() {
                       ) : '-'}
                     </td>
                     {canEdit && (
-                      <td className="px-3 py-1.5 text-right">
+                      <td className="px-3 py-1.5 text-right tabular-nums">
                         {!l.cleared_at && (
                           <Button variant="secondary" size="sm" icon={<Unlock className="h-4 w-4" />} loading={busyId === l.id} onClick={() => handleClear(l)}>
                             ปลดล็อก

@@ -42,7 +42,7 @@ export default function ModuleTabsBar({
   const palette = ACCENT_STYLES[accent] || ACCENT_STYLES.sky
 
   const itemCls = (isAct) =>
-    `group relative my-1.5 flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3.5 text-[13px] ring-1 ring-inset transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+    `group relative my-1.5 flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3.5 text-sm ring-1 ring-inset transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
       isAct ? `${palette.active} font-semibold` : `${IDLE} font-medium`
     }`
 

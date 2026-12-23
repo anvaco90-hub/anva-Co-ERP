@@ -9,7 +9,7 @@ export default function TableState({ cols, loading = false, error = '', onRetry,
     <>
       {error && (
         <tr>
-          <td colSpan={cols} className="px-3 py-3">
+          <td colSpan={cols} className="px-3 py-1.5">
             <div role="alert" className="flex flex-wrap items-center justify-center gap-2 text-sm font-semibold text-rose-700 dark:text-rose-300">
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>โหลดข้อมูลไม่สำเร็จ: {error}</span>

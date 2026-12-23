@@ -830,7 +830,7 @@ export default function AssetManagementPage() {
                     const nbvCalc = computePeriodDepreciation(a, a.start_use_date || a.purchase_date || today, today)
                     return (
                       <tr key={a.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60" {...rowClick(() => setReportAsset(a))}>
-                        <td className="py-2 px-3 text-center">
+                        <td className="py-1.5 px-3 text-center">
                           {a.image_url ? (
                             <R2Image fileKey={a.image_url} alt={a.asset_name} className="h-8 w-8 rounded-lg object-cover mx-auto border border-slate-200" />
                           ) : (
@@ -841,30 +841,30 @@ export default function AssetManagementPage() {
                         </td>
                         <td
                           onClick={() => setReportAsset(a)}
-                          className="py-2.5 px-3 cursor-pointer group"
+                          className="py-1.5 px-3 cursor-pointer group"
                           title="คลิกเพื่อดูรายงานรายละเอียดสินทรัพย์"
                         >
                           <div className="font-semibold text-slate-800 dark:text-slate-100 group-hover:text-[#1E88E5] transition-colors">
                             {a.asset_name}
                           </div>
-                          <div className="text-xs font-mono font-bold text-[#1E88E5]">
+                          <div className="text-sm font-mono font-bold text-[#1E88E5]">
                             {a.asset_code} {a.serial_no ? `· S/N: ${a.serial_no}` : ''}
                           </div>
                         </td>
-                        <td className="py-2 px-3">
+                        <td className="py-1.5 px-3">
                           <div className="text-slate-700 dark:text-slate-300 font-medium">{a.category}</div>
                           <div className="text-xs font-mono text-slate-400">{a.asset_account_code || '1520-01'}</div>
                         </td>
-                        <td className="py-2 px-3 tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                        <td className="py-1.5 px-3 tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
                           {formatThaiDate(a.start_use_date || a.purchase_date)}
                         </td>
-                        <td className="py-2 px-3 text-right font-semibold tabular-nums text-slate-800 dark:text-slate-200">
+                        <td className="py-1.5 px-3 text-right font-semibold tabular-nums text-slate-800 dark:text-slate-200">
                           {baht(a.purchase_cost)}
                         </td>
-                        <td className="py-2 px-3 text-right font-bold tabular-nums text-[#1E88E5]">
+                        <td className="py-1.5 px-3 text-right font-bold tabular-nums text-[#1E88E5]">
                           {baht(nbvCalc.netBookValue)}
                         </td>
-                        <td className="py-2 px-3 text-center whitespace-nowrap">
+                        <td className="py-1.5 px-3 text-center whitespace-nowrap">
                           {(() => {
                             const curKey = ASSET_STATUS_META[a.status] ? a.status : 'in_use'
                             return (
@@ -887,7 +887,7 @@ export default function AssetManagementPage() {
                             )
                           })()}
                         </td>
-                        <td className="py-2 px-3 text-right whitespace-nowrap">
+                        <td className="py-1.5 px-3 text-right tabular-nums whitespace-nowrap">
                           <RowActionMenu
                             actions={[
                               {
@@ -1087,33 +1087,33 @@ export default function AssetManagementPage() {
                       depreciationRows.map(({ asset, calc }) => (
                         <tr
                           key={asset.id}
-                          onClick={() => setReportAsset(asset)}
+                          {...rowClick(() => setReportAsset(asset))}
                           className="hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer transition-colors"
                           title="คลิกเพื่อดูรายงานรายละเอียดสินทรัพย์"
                         >
-                          <td className="py-2 px-3">
+                          <td className="py-1.5 px-3">
                             <div className="font-medium text-slate-800 dark:text-slate-100">{asset.asset_name}</div>
-                            <div className="text-xs font-mono font-bold text-[#1E88E5]">{asset.asset_code}</div>
+                            <div className="text-sm font-mono font-bold text-[#1E88E5]">{asset.asset_code}</div>
                           </td>
-                          <td className="py-2 px-3 text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                          <td className="py-1.5 px-3 text-slate-700 dark:text-slate-300 whitespace-nowrap">
                             {asset.category || '-'}
                           </td>
-                          <td className="py-2 px-3 tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                          <td className="py-1.5 px-3 tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
                             {formatThaiDate(asset.start_use_date || asset.purchase_date)}
                           </td>
-                          <td className="py-2 px-3 text-right tabular-nums whitespace-nowrap">{baht(calc.cost)}</td>
-                          <td className="py-2 px-3 text-right tabular-nums text-slate-500 whitespace-nowrap">
+                          <td className="py-1.5 px-3 text-right tabular-nums whitespace-nowrap">{baht(calc.cost)}</td>
+                          <td className="py-1.5 px-3 text-right tabular-nums text-slate-500 whitespace-nowrap">
                             {baht(calc.broughtForward)}
                           </td>
-                          <td className="py-2 px-3 text-right tabular-nums whitespace-nowrap">{baht(calc.openingNbv)}</td>
-                          <td className="py-2 px-3 text-center tabular-nums whitespace-nowrap">
+                          <td className="py-1.5 px-3 text-right tabular-nums whitespace-nowrap">{baht(calc.openingNbv)}</td>
+                          <td className="py-1.5 px-3 text-center tabular-nums whitespace-nowrap">
                             {asset.depreciate_enabled === false ? '0.00%' : `${Number(asset.depreciation_rate || 20).toFixed(2)}%`}
                           </td>
-                          <td className="py-2 px-3 text-center tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">{calc.activeDays}</td>
-                          <td className="py-2 px-3 text-right tabular-nums font-semibold text-amber-600 whitespace-nowrap">
+                          <td className="py-1.5 px-3 text-center tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">{calc.activeDays}</td>
+                          <td className="py-1.5 px-3 text-right tabular-nums font-semibold text-amber-600 whitespace-nowrap">
                             {baht(calc.periodDepreciation)}
                           </td>
-                          <td className="py-2 px-3 text-right tabular-nums font-semibold text-[#0077A8] whitespace-nowrap">
+                          <td className="py-1.5 px-3 text-right tabular-nums font-semibold text-[#0077A8] whitespace-nowrap">
                             {baht(calc.netBookValue)}
                           </td>
                         </tr>
@@ -1123,24 +1123,24 @@ export default function AssetManagementPage() {
                   {depreciationRows.length > 0 && (
                     <tfoot className="border-t border-slate-200 dark:border-slate-700 font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">
                       <tr>
-                        <td colSpan={3} className="py-2 px-3 text-right">
+                        <td colSpan={3} className="py-1.5 px-3 text-right tabular-nums">
                           รวมทั้งหมด ({depreciationRows.length} รายการ)
                         </td>
-                        <td className="py-2 px-3 text-right tabular-nums">
+                        <td className="py-1.5 px-3 text-right tabular-nums">
                           {baht(depreciationRows.reduce((s, r) => s + r.calc.cost, 0))}
                         </td>
-                        <td className="py-2 px-3 text-right tabular-nums text-slate-600 dark:text-slate-300">
+                        <td className="py-1.5 px-3 text-right tabular-nums text-slate-600 dark:text-slate-300">
                           {baht(depreciationRows.reduce((s, r) => s + r.calc.broughtForward, 0))}
                         </td>
-                        <td className="py-2 px-3 text-right tabular-nums">
+                        <td className="py-1.5 px-3 text-right tabular-nums">
                           {baht(depreciationRows.reduce((s, r) => s + r.calc.openingNbv, 0))}
                         </td>
-                        <td className="py-2 px-3"></td>
-                        <td className="py-2 px-3"></td>
-                        <td className="py-2 px-3 text-right tabular-nums text-amber-700">
+                        <td className="py-1.5 px-3"></td>
+                        <td className="py-1.5 px-3"></td>
+                        <td className="py-1.5 px-3 text-right tabular-nums text-amber-700">
                           {baht(deprTotals.periodDepr)}
                         </td>
-                        <td className="py-2 px-3 text-right tabular-nums text-[#0077A8]">
+                        <td className="py-1.5 px-3 text-right tabular-nums text-[#0077A8]">
                           {baht(deprTotals.nbv)}
                         </td>
                       </tr>
@@ -1169,14 +1169,14 @@ export default function AssetManagementPage() {
                   ) : (
                     postings.map((p) => (
                       <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
-                        <td className="py-2 px-3 font-mono font-bold text-[#1E88E5]">{p.posting_no}</td>
-                        <td className="py-2 px-3 tabular-nums whitespace-nowrap">{formatThaiDate(p.period_start)} - {formatThaiDate(p.period_end)}</td>
-                        <td className="py-2 px-3 text-center">{p.asset_count} รายการ</td>
-                        <td className="py-2 px-3 text-right font-bold tabular-nums">{baht(p.total_depreciation)}</td>
-                        <td className="py-2 px-3 text-center">
+                        <td className="py-1.5 px-3 font-mono font-bold text-[#1E88E5]">{p.posting_no}</td>
+                        <td className="py-1.5 px-3 tabular-nums whitespace-nowrap">{formatThaiDate(p.period_start)} - {formatThaiDate(p.period_end)}</td>
+                        <td className="py-1.5 px-3 text-center">{p.asset_count} รายการ</td>
+                        <td className="py-1.5 px-3 text-right font-bold tabular-nums">{baht(p.total_depreciation)}</td>
+                        <td className="py-1.5 px-3 text-center">
                           <StatusBadge status={p.status === 'cancelled' ? 'cancelled' : 'success'} label={p.status === 'cancelled' ? 'ยกเลิกแล้ว' : 'ลงบัญชีแล้ว'} />
                         </td>
-                        <td className="py-2 px-3 text-right">
+                        <td className="py-1.5 px-3 text-right tabular-nums">
                           {p.status !== 'cancelled' && (
                             <button
                               type="button"
@@ -1231,17 +1231,17 @@ export default function AssetManagementPage() {
                   const accumAcc = ASSET_COA_OPTIONS.find((c) => c.code === cat.accum_depr_account_code)?.name || cat.accum_depr_account_code
                   return (
                     <tr key={cat.id || cat.name} className="hover:bg-slate-50 dark:hover:bg-slate-800/60" {...rowClick(() => openCategoryModal(cat))}>
-                      <td className="py-2 px-3">
+                      <td className="py-1.5 px-3">
                         <div className="font-semibold text-slate-800 dark:text-slate-100">{cat.name}</div>
                         <div className="text-xs text-slate-400">
                           {cat.name_en ? `${cat.name_en} · ` : ''}
                           {cat.depreciate_enabled === false ? 'ไม่คิดค่าเสื่อม' : `${cat.useful_life_years} ปี (${cat.depreciation_rate}%)`}
                         </div>
                       </td>
-                      <td className="py-2 px-3 text-slate-700 dark:text-slate-300">{assetAcc}</td>
-                      <td className="py-2 px-3 text-slate-700 dark:text-slate-300">{deprAcc}</td>
-                      <td className="py-2 px-3 text-slate-700 dark:text-slate-300">{accumAcc}</td>
-                      <td className="py-2 px-3 text-right">
+                      <td className="py-1.5 px-3 text-slate-700 dark:text-slate-300">{assetAcc}</td>
+                      <td className="py-1.5 px-3 text-slate-700 dark:text-slate-300">{deprAcc}</td>
+                      <td className="py-1.5 px-3 text-slate-700 dark:text-slate-300">{accumAcc}</td>
+                      <td className="py-1.5 px-3 text-right tabular-nums">
                         <RowActionMenu
                           actions={[
                             {
@@ -1288,7 +1288,7 @@ export default function AssetManagementPage() {
                   ) : (
                     <>
                       <ImageIcon className="h-5 w-5 text-slate-400" />
-                      <span className="text-[9px] text-slate-400 mt-0.5">{uploadingImage ? 'กำลังอัปโหลด' : 'อัปโหลดรูป'}</span>
+                      <span className="text-[11px] text-slate-400 mt-0.5">{uploadingImage ? 'กำลังอัปโหลด' : 'อัปโหลดรูป'}</span>
                     </>
                   )}
                   <input
@@ -1799,22 +1799,22 @@ export default function AssetManagementPage() {
                   <table className="w-full text-left text-sm">
                     <thead className="erp-thead">
                       <tr>
-                        <th className="py-2.5 px-4">จำนวนวันคิดค่าเสื่อม</th>
-                        <th className="py-2.5 px-3 text-right">ราคาซื้อ</th>
-                        <th className="py-2.5 px-3 text-right">ค่าเสื่อมสะสมยกมา</th>
-                        <th className="py-2.5 px-3 text-right">ราคาตามบัญชียกมา</th>
-                        <th className="py-2.5 px-3 text-right">ค่าเสื่อมราคาของงวด</th>
-                        <th className="py-2.5 px-4 text-right">ราคาตามบัญชีใหม่ (NBV)</th>
+                        <th className="py-2 px-3">จำนวนวันคิดค่าเสื่อม</th>
+                        <th className="py-2 px-3 text-right">ราคาซื้อ</th>
+                        <th className="py-2 px-3 text-right">ค่าเสื่อมสะสมยกมา</th>
+                        <th className="py-2 px-3 text-right">ราคาตามบัญชียกมา</th>
+                        <th className="py-2 px-3 text-right">ค่าเสื่อมราคาของงวด</th>
+                        <th className="py-2 px-3 text-right">ราคาตามบัญชีใหม่ (NBV)</th>
                       </tr>
                     </thead>
                     <tbody>
                       <tr>
-                        <td className="py-3 px-4 font-bold tabular-nums">{repCalc.activeDays} วัน</td>
-                        <td className="py-3 px-3 text-right tabular-nums">{baht(repCalc.cost)}</td>
-                        <td className="py-3 px-3 text-right tabular-nums text-slate-500">{baht(repCalc.broughtForward)}</td>
-                        <td className="py-3 px-3 text-right tabular-nums">{baht(repCalc.openingNbv)}</td>
-                        <td className="py-3 px-3 text-right tabular-nums font-bold text-amber-600">{baht(repCalc.periodDepreciation)}</td>
-                        <td className="py-3 px-4 text-right tabular-nums font-bold text-[#0077A8]">{baht(repCalc.netBookValue)}</td>
+                        <td className="py-1.5 px-3 font-bold tabular-nums">{repCalc.activeDays} วัน</td>
+                        <td className="py-1.5 px-3 text-right tabular-nums">{baht(repCalc.cost)}</td>
+                        <td className="py-1.5 px-3 text-right tabular-nums text-slate-500">{baht(repCalc.broughtForward)}</td>
+                        <td className="py-1.5 px-3 text-right tabular-nums">{baht(repCalc.openingNbv)}</td>
+                        <td className="py-1.5 px-3 text-right tabular-nums font-bold text-amber-600">{baht(repCalc.periodDepreciation)}</td>
+                        <td className="py-1.5 px-3 text-right tabular-nums font-bold text-[#0077A8]">{baht(repCalc.netBookValue)}</td>
                       </tr>
                     </tbody>
                   </table>

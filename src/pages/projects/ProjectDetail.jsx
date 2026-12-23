@@ -289,10 +289,10 @@ export default function ProjectDetail() {
   const totalBudget = sheet.budget;
   const budgetFromItemsOnly = !(Number(project?.budget_total) > 0) && sheet.budget > 0;
   const allocatedBudget = items.reduce((s, i) => s + Number(i.budgeted_amount || 0), 0);
-  const poTotalSpent = sheet.sources.po;
+  const poTotalSpent = sheet.sources.po + sheet.sources.stockIn;
   const expTotalSpent = sheet.sources.expense;
-  const siteTotalSpent = sheet.sources.fleet + sheet.sources.labor + sheet.sources.retention;
-  const { netStoreCost, netStoreDelta, issuedTotal: storeIssuedTotal, returnedTotal: storeReturnedTotal } = sheet.store;
+  const siteTotalSpent = sheet.sources.fleet + sheet.sources.labor + sheet.sources.retention + sheet.sources.payroll;
+  const { netStoreCost, netStoreDelta, issuedTotal: storeIssuedTotal, returnedTotal: storeReturnedTotal, transferredOut: storeTransferredOut } = sheet.store;
   const totalActualSpent = sheet.directCost;
   const remainingBudget = sheet.remaining;
   const budgetUsagePct = sheet.usagePct.toFixed(1);
@@ -629,11 +629,11 @@ export default function ProjectDetail() {
           </Link>
           <div className="min-w-0 flex-1 basis-72">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-lg font-bold leading-tight">{project.project_name}</h1>
+              <h1 className="text-xl font-bold leading-tight">{project.project_name}</h1>
               <span className="rounded-md bg-sky-100 px-2 py-0.5 font-mono text-xs font-bold text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">{project.project_code}</span>
               {isSimulation && <StatusBadge status="warning" label="ข้อมูลจำลอง" />}
             </div>
-            <p className="mt-0.5 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-sm text-slate-500 dark:text-slate-400">
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
               <span>ลูกค้า: <strong className="text-slate-800 dark:text-slate-200">{project.client_name || project.customer_name || "-"}</strong></span>
               <span className="flex items-center gap-1">
                 <Calendar className="h-3.5 w-3.5 shrink-0" />
@@ -721,7 +721,7 @@ export default function ProjectDetail() {
       {/* 2. งบประมาณรายหมวด / รายการงบย่อย */}
       <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <h2 className="flex items-center gap-2 text-base font-bold">
+          <h2 className="flex items-center gap-2 text-sm font-bold">
             <Layers className="h-4 w-4 text-amber-600 dark:text-amber-400" />
             งบประมาณ
           </h2>
@@ -966,7 +966,7 @@ export default function ProjectDetail() {
                             item.item_name || item.category
                           )}
                         </td>
-                        <td className="py-1.5 px-2 text-right font-mono font-medium text-slate-800 dark:text-slate-200">
+                        <td className="py-1.5 px-2 text-right tabular-nums font-mono font-medium text-slate-800 dark:text-slate-200">
                           {isRowEditing ? (
                             <input
                               type="number"
@@ -991,7 +991,7 @@ export default function ProjectDetail() {
                             item.unit || "รายการ"
                           )}
                         </td>
-                        <td className="py-1.5 px-3 text-right font-mono text-slate-700 dark:text-slate-300">
+                        <td className="py-1.5 px-3 text-right tabular-nums font-mono text-slate-700 dark:text-slate-300">
                           {isRowEditing ? (
                             <input
                               type="number"
@@ -1005,7 +1005,7 @@ export default function ProjectDetail() {
                             baht(budgetUnitCost(item))
                           )}
                         </td>
-                        <td className="py-1.5 px-3 text-right font-mono font-bold text-slate-900 dark:text-slate-100">
+                        <td className="py-1.5 px-3 text-right tabular-nums font-mono font-bold text-slate-900 dark:text-slate-100">
                           {isRowEditing
                             ? baht(editedBudgetAmount(item, editItem))
                             : baht(item.budgeted_amount)}
@@ -1086,7 +1086,7 @@ export default function ProjectDetail() {
       <ProjectDocuments
         docs={docs}
         actions={docActions}
-        storeSummary={`เบิก ${baht(storeIssuedTotal)} · คืน ${baht(storeReturnedTotal)} · สุทธิ ${signedStore} บาท`}
+        storeSummary={`เบิก ${baht(storeIssuedTotal)} · คืน ${baht(storeReturnedTotal)}${storeTransferredOut > 0 ? ` · ของที่ซื้อถูกโครงการอื่นเบิก ${baht(storeTransferredOut)}` : ''} · สุทธิ ${signedStore} บาท`}
       />
     </div>
   );

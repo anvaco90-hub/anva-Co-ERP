@@ -13,6 +13,8 @@ import { useAuth } from '../../context/AuthContext'
 import { filterPoFiling, filingTotals, poBeforeVat } from '../../lib/poTaxFiling'
 import Button from '../../components/common/Button'
 import PageHeader from '../../components/common/PageHeader'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import StatusTabs from '../../components/common/StatusTabs'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
@@ -25,6 +27,7 @@ export default function PoTaxFilingPage() {
   const { profile } = useAuth()
   const [pos, setPos] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [view, setView] = useState('unfiled')
   const [month, setMonth] = useState(() => localToday().slice(0, 7))
   const [selected, setSelected] = useState([])
@@ -42,7 +45,7 @@ export default function PoTaxFilingPage() {
         .from('purchase_orders')
         .select('id, po_no, order_date, status, tax_type, vat_rate, vat_amount, total_amount, vendor_tax_invoice_no, tax_invoice_date, custom_vendor_name, tax_filing_month, tax_filed_at, vendors(vendor_name, tax_id), projects(project_code, project_name)')
     )
-    if (res.error) toast(`โหลดใบ PO ไม่สำเร็จ (รัน migration 108 แล้วหรือยัง): ${res.error.message}`, 'error')
+    setLoadError(res.error ? `${loadErrorOf(res)} (รัน migration 108 แล้วหรือยัง)` : '')
     setPos((res.data || []).sort((a, b) => String(b.order_date).localeCompare(String(a.order_date))))
     setSelected([])
     setLoading(false)
@@ -90,6 +93,7 @@ export default function PoTaxFilingPage() {
         subtitle="เลือกใบ PO ที่มี VAT เพื่อยื่นภาษีในเดือนที่ต้องการ ยกเลิกได้ภายหลัง"
         actions={<Button variant="secondary" icon={<Download className="h-4 w-4" />} onClick={exportReport} disabled={!list.length}>ส่งออกรายงาน</Button>}
       />
+      <LoadError error={loadError} onRetry={load} loading={loading} />
 
       <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <StatusTabs

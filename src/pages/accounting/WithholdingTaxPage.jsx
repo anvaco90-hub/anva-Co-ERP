@@ -448,7 +448,7 @@ export default function WithholdingTaxPage() {
         <>
           {/* a new period is a new panel, so a slow answer for the old one cannot land on it */}
           <PayrollTaxPanel key={`${formFilter}-${selectedYear}-${selectedMonth}`} form={formFilter} year={selectedYear} month={selectedMonth} company={company} />
-          <p className="text-sm text-slate-500 dark:text-slate-400">ตารางด้านล่างเป็นเอกสารที่สร้างเอง ไม่รวมในไฟล์และใบแนบของเงินเดือน</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">ตารางด้านล่างเป็นเอกสารที่สร้างเอง ไม่รวมในไฟล์และใบแนบของเงินเดือน</p>
         </>
       )}
 
@@ -485,7 +485,7 @@ export default function WithholdingTaxPage() {
                 const formShort = WHT_FORMS.find((f) => f.id === row.tax_type)?.label || row.tax_type
                 return (
                   <tr key={row.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60" {...rowClick(() => setViewingRow(row))}>
-                    <td className="py-2 px-3 text-center">
+                    <td className="py-1.5 px-3 text-center">
                       <input
                         type="checkbox"
                         checked={selectedIds.includes(row.id)}
@@ -495,16 +495,16 @@ export default function WithholdingTaxPage() {
                         className="h-3.5 w-3.5 rounded cursor-pointer"
                       />
                     </td>
-                    <td className="py-2 px-3 whitespace-nowrap">
+                    <td className="py-1.5 px-3 whitespace-nowrap">
                       <div className="flex items-center gap-1.5 tabular-nums text-slate-600 dark:text-slate-300">
                         <span className={`h-2 w-2 rounded-full ${row.status === 'ยกเลิก' ? 'bg-slate-400' : 'bg-[#1E88E5]'}`} />
                         <span>{formatThaiDate(row.document_date)}</span>
                       </div>
                     </td>
-                    <td className="py-2 px-3 whitespace-nowrap font-mono font-bold text-[#1E88E5]">
+                    <td className="py-1.5 px-3 whitespace-nowrap font-mono font-bold text-[#1E88E5]">
                       {row.document_no}
                     </td>
-                    <td className="py-2 px-3">
+                    <td className="py-1.5 px-3">
                       <div className="font-semibold text-slate-800 dark:text-slate-100">{row.resolved_name}</div>
                       <div className="text-xs text-slate-400 font-mono">
                         Tax ID: {row.resolved_tax_id} · {row.income_type || 'ค่าบริการ'}
@@ -528,15 +528,15 @@ export default function WithholdingTaxPage() {
                         </div>
                       )}
                     </td>
-                    <td className="py-2 px-3 text-center whitespace-nowrap">
+                    <td className="py-1.5 px-3 text-center whitespace-nowrap">
                       <div className="font-bold text-slate-800 dark:text-slate-200">{formShort}</div>
                       <div className="text-xs font-semibold text-amber-700 dark:text-amber-400">{row.wht_rate || 3}%</div>
                     </td>
-                    <td className="py-2 px-3 text-right tabular-nums whitespace-nowrap">
+                    <td className="py-1.5 px-3 text-right tabular-nums whitespace-nowrap">
                       <div className="text-slate-500 dark:text-slate-400">{baht(row.base_amount)}</div>
                       <div className="font-bold text-purple-800 dark:text-purple-400">{baht(row.wht_amount)}</div>
                     </td>
-                    <td className="py-2 px-3 text-center whitespace-nowrap">
+                    <td className="py-1.5 px-3 text-center whitespace-nowrap">
                       {(() => {
                         const curStatus = WHT_STATUS_META[row.status] ? row.status : 'รอยื่นภาษี'
                         return (
@@ -565,7 +565,7 @@ export default function WithholdingTaxPage() {
                         </div>
                       )}
                     </td>
-                    <td className="py-2 px-3 text-right whitespace-nowrap">
+                    <td className="py-1.5 px-3 text-right tabular-nums whitespace-nowrap">
                       <RowActionMenu
                         actions={[
                           {

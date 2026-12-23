@@ -535,3 +535,26 @@ describe('saveInstallmentPlan restore', () => {
     assert.deepEqual(restored.inserted, old)
   })
 })
+
+// G8: the reference picker reads every candidate and never builds a URL from a long id list
+describe('fetchReferenceCandidates paging', () => {
+  it('INV: receipts are read through the BL status join, not an id list', async () => {
+    const c = fakeClient({ sales_invoices: { data: [{ id: 'b1', status: 'รอเก็บเงิน' }], error: null } })
+    await fetchReferenceCandidates('INV', c)
+    const rc = c.calls.find((x) => x.table === 'tax_receipts')
+    assert.ok(rc.ops.some((o) => o[0] === 'eq' && o[1] === 'sales_invoices.status' && o[2] === 'รอเก็บเงิน'))
+    assert.ok(rc.ops.some((o) => o[0] === 'select' && /sales_invoices!inner/.test(o[1])))
+    assert.equal(rc.ops.some((o) => o[0] === 'in'), false)
+  })
+  it('CN: a list past 1000 rows is read in full', async () => {
+    const c = {
+      from() {
+        let from = 0
+        const b = { range: (a) => ((from = a), b), then: (ok) => ok({ data: Array.from({ length: from === 0 ? 1000 : 3 }, (_, i) => ({ id: `${from}-${i}` })), error: null }) }
+        for (const m of ['select', 'eq', 'order']) b[m] = () => b
+        return b
+      },
+    }
+    assert.equal((await fetchReferenceCandidates('CN', c)).length, 1003)
+  })
+})

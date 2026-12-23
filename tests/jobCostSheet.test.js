@@ -47,6 +47,95 @@ describe('jobCostSheet', () => {
   })
 })
 
+// S2: credit notes cut revenue; only cash/bank refunds take back money already received; cancelled CNs ignored
+it('active credit notes reduce projected margin; refunds reduce left-after-cost', () => {
+  const s = buildJobCostSheet({
+    quotations: [{ status: 'approved', after_discount: 100000, vat_amount: 7000 }],
+    receipts: [{ billing_id: 'b1', status: 'ออกแล้ว', subtotal: 30000, total_amount: 32100 }],
+    pos: [{ subtotal: 10000, status: 'อนุมัติ' }],
+    creditNotes: [
+      { status: 'ออกแล้ว', subtotal: 1000, total_amount: 1070, refund_method: 'bank' },
+      { status: 'ออกแล้ว', subtotal: 500, total_amount: 535, refund_method: 'ar' },
+      { status: 'ยกเลิก', subtotal: 9000, total_amount: 9630, refund_method: 'cash' },
+    ],
+  })
+  assert.deepEqual(s.credited, { count: 2, subtotal: 1500, total: 1605, refunded: 1000 })
+  assert.equal(s.received.subtotal, 30000, 'received stays the receipts total')
+  assert.equal(s.leftAfterCost, 19000) // 30000 - 1000 refunded - 10000
+  assert.equal(s.projectedMargin, 88500) // 100000 - 1500 credited - 10000
+})
+
+// H5: payroll runs saved with the project are labor cost at employer cost; cancelled/draft runs are not
+it('payroll entries of the project count as labor at gross + employer SSF', () => {
+  const s = buildJobCostSheet({
+    payrollEntries: [
+      { id: 'p1', run_code: 'PAY-1', emp_name: 'ก', pay_date: '2026-12-31', gross_pay: 15000, ssf_employer: 750, status: 'paid' },
+      { id: 'p2', run_code: 'PAY-1', emp_name: 'ข', pay_date: '2026-12-31', gross_pay: 9000, ssf_employer: 450, status: 'cancelled' },
+      { id: 'p3', run_code: 'PAY-2', emp_name: 'ค', pay_date: '2026-12-31', gross_pay: 1000, ssf_employer: 0, status: 'draft' },
+    ],
+  })
+  assert.equal(s.sources.payroll, 15750)
+  assert.equal(s.buckets.labor, 15750)
+  assert.equal(s.totalCost, 15750)
+  const line = s.lines.find((l) => l.source === 'payroll')
+  assert.equal(line.category, 'หมวดค่าแรงงานและการติดตั้ง')
+  assert.equal(line.no, 'PAY-1')
+})
+
+// P10 (175): lot usage splits an issue line; own PO lots are not costed again, other lots are;
+// this project's PO lots used by another project come back as a credit at lot cost
+it('lot usage: own-PO lots skipped, other lots costed, lots used elsewhere credited', () => {
+  const s = buildJobCostSheet({
+    project: { id: 'A' },
+    pos: [{ id: 'poA', subtotal: 1000, status: 'อนุมัติ', purchase_order_items: [{ item_id: 'X' }] }],
+    stockIssues: [{ id: 'i1', issue_no: 'ISS1', issue_date: '2026-12-01', approval_status: 'อนุมัติแล้ว',
+      stock_issue_items: [{ id: 'l1', item_id: 'X', quantity: 15, unit_cost: 110 }] }],
+    // 10 from A's own PO lot, 5 from a central lot
+    lotUsage: [
+      { issue_item_id: 'l1', qty: 10, lot_type: 'receipt', source_project_id: 'A' },
+      { issue_item_id: 'l1', qty: 5, lot_type: 'receipt', source_project_id: null },
+    ],
+    lotTransfersOut: [
+      { qty: 2, lot_unit_cost: 100, lot_type: 'receipt', source_project_id: 'A', inventory_items: { item_name: 'X' },
+        stock_issues: { id: 'iB', issue_no: 'ISS9', issue_date: '2026-12-05', project_id: 'B', approval_status: 'อนุมัติแล้ว', projects: { project_code: 'PRJ-B' } } },
+      { qty: 9, lot_unit_cost: 100, lot_type: 'receipt', source_project_id: 'A',
+        stock_issues: { id: 'iC', project_id: 'B', approval_status: 'ยกเลิก' } },
+    ],
+  })
+  // old rule would skip all 15 (item X is on A's PO): 0 stock cost
+  assert.equal(s.store.issuedTotal, 550) // 5 x 110
+  assert.equal(s.store.transferredOut, 200) // 2 x 100, cancelled issue ignored
+  assert.equal(s.sources.stock, 350)
+  assert.equal(s.store.netStoreDelta, s.sources.stock)
+  assert.equal(s.directCost, 1350)
+  assert.ok(s.stockRows.some((r) => r.inPo && r.qty === 10))
+  assert.ok(s.stockRows.some((r) => r.kind === 'transfer' && r.itemName.includes('PRJ-B')))
+})
+
+it('lot usage covering part of a line: the rest keeps the old item rule', () => {
+  const base = { project: { id: 'A' }, stockIssues: [{ id: 'i1', approval_status: 'อนุมัติแล้ว', stock_issue_items: [{ id: 'l1', item_id: 'X', quantity: 4, unit_cost: 10 }] }],
+    lotUsage: [{ issue_item_id: 'l1', qty: 1, lot_type: 'receipt', source_project_id: 'Z' }] }
+  assert.equal(buildJobCostSheet(base).store.issuedTotal, 40) // X not on A's PO: all 4 costed
+  const bought = buildJobCostSheet({ ...base, pos: [{ subtotal: 1, purchase_order_items: [{ item_id: 'X' }] }] })
+  assert.equal(bought.store.issuedTotal, 10) // 1 from Z's lot costed, uncovered 3 skipped (bought on A's PO)
+})
+
+// P7 (177): a direct stock-in for the project is costed at once; its own lot is then skipped when issued
+it('direct stock-in (STK-IN journal) is project cost; issues from its lot are not costed again', () => {
+  const s = buildJobCostSheet({
+    project: { id: 'A' },
+    stockIns: [
+      { id: 'j1', entry_no: 'JV1', entry_date: '2026-12-01', accounting_status: 'อนุมัติแล้ว', journal_entry_lines: [{ debit: 500 }, { debit: 0 }] },
+      { id: 'j2', entry_no: 'JV2', entry_date: '2026-12-01', accounting_status: 'รอดำเนินการ', journal_entry_lines: [{ debit: 900 }] },
+    ],
+    stockIssues: [{ id: 'i1', approval_status: 'อนุมัติแล้ว', stock_issue_items: [{ id: 'l1', item_id: 'X', quantity: 5, unit_cost: 100 }] }],
+    lotUsage: [{ issue_item_id: 'l1', qty: 5, lot_type: 'receipt', source_project_id: 'A' }],
+  })
+  assert.equal(s.sources.stockIn, 500)
+  assert.equal(s.sources.stock, 0)
+  assert.equal(s.directCost, 500)
+})
+
 it('salaryAllocated lands in its own bucket and total cost', () => {
   const s = buildJobCostSheet({ officeAllocated: 100, salaryAllocated: 250 })
   assert.equal(s.buckets.office, 100)

@@ -340,9 +340,9 @@ export default function ContactsPage() {
           <table className="w-full text-left text-sm divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
             <thead className="erp-thead">
               <tr>
-                <th className="py-2 px-3.5 text-center w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">รหัส & บทบาท & สถานะ</th>
-                <th className="py-2 px-4 border-r border-slate-200/70 dark:border-slate-700/60">ชื่อคู่ค้า / บริษัท & ข้อมูลภาษี</th>
-                <th className="py-2 px-4 text-left w-56 border-r border-slate-200/70 dark:border-slate-700/60">ผู้ติดต่อ & เบอร์โทร</th>
+                <th className="py-2 px-3 text-center w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">รหัส & บทบาท & สถานะ</th>
+                <th className="py-2 px-3 border-r border-slate-200/70 dark:border-slate-700/60">ชื่อคู่ค้า / บริษัท & ข้อมูลภาษี</th>
+                <th className="py-2 px-3 text-left w-56 border-r border-slate-200/70 dark:border-slate-700/60">ผู้ติดต่อ & เบอร์โทร</th>
                 <th className="py-2 px-3 text-center w-24 whitespace-nowrap">การจัดการ</th>
               </tr>
             </thead>
@@ -407,7 +407,7 @@ export default function ContactsPage() {
                       </td>
 
                       {/* 2. ชื่อคู่ค้า / บริษัท & ข้อมูลภาษี (คอลัมน์หลัก อ่านง่าย ชัดเจน 100%) */}
-                      <td className="py-1.5 px-4 border-r border-slate-200/60 dark:border-slate-800/60">
+                      <td className="py-1.5 px-3 border-r border-slate-200/60 dark:border-slate-800/60">
                         <div
                           onClick={() => setSelectedContactForDetail(c)}
                           className="font-bold text-slate-900 dark:text-slate-100 hover:text-sky-700 dark:hover:text-sky-400 hover:underline cursor-pointer text-sm leading-snug line-clamp-1"
@@ -441,7 +441,7 @@ export default function ContactsPage() {
                       </td>
 
                       {/* 3. ผู้ติดต่อ & เบอร์โทร (2 บรรทัด สะอาดตา) */}
-                      <td className="py-1.5 px-4 border-r border-slate-200/60 dark:border-slate-800/60">
+                      <td className="py-1.5 px-3 border-r border-slate-200/60 dark:border-slate-800/60">
                         <div className="font-semibold text-slate-800 dark:text-slate-200 line-clamp-1 text-sm" title={c.contact_person_name || c.contact_person || '-'}>
                           {c.contact_person_name || c.contact_person || 'ไม่ระบุผู้ติดต่อ'}
                         </div>

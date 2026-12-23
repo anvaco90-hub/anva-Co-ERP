@@ -1028,10 +1028,10 @@ export default function PODetail() {
                     <Package className="h-5 w-5" />
                   </span>
                   <div>
-                    <h2 className="text-lg font-black text-slate-900 dark:text-slate-100 tracking-tight">
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 tracking-tight">
                       รายการพัสดุและอุปกรณ์สั่งซื้อ ({items.length} รายการ)
                     </h2>
-                    <p className="text-sm text-slate-500 dark:text-slate-400">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       แสดงรายการสินค้า ราคาต่อหน่วย ยอดรวม และประวัติการรับเข้าสโตร์
                     </p>
                   </div>
@@ -1215,16 +1215,16 @@ export default function PODetail() {
                                 ดูประวัติโครงการที่เคยใช้
                               </button>
                             </td>
-                            <td className="py-1.5 px-3 text-right font-mono font-bold text-slate-900">
+                            <td className="py-1.5 px-3 text-right tabular-nums font-mono font-bold text-slate-900">
                               {Math.round(Number(i.quantity) || 0)}
                             </td>
                             <td className="py-1.5 px-3 text-center text-slate-600 font-medium">
                               {i.unit || 'ชิ้น'}
                             </td>
-                            <td className="py-1.5 px-3 text-right font-mono font-bold text-emerald-800">
+                            <td className="py-1.5 px-3 text-right tabular-nums font-mono font-bold text-emerald-800">
                               {baht(itemUnitPrice)}
                             </td>
-                            <td className="py-1.5 px-3 text-right font-mono font-black text-slate-950">
+                            <td className="py-1.5 px-3 text-right tabular-nums font-mono font-black text-slate-950">
                               {baht(itemTotal)}
                             </td>
                             <td className="py-1.5 px-3 text-center">
@@ -1238,7 +1238,7 @@ export default function PODetail() {
                               </span>
                             </td>
                             {canReceive && (
-                              <td className="py-1.5 px-3 text-right bg-sky-50/50">
+                              <td className="py-1.5 px-3 text-right tabular-nums bg-sky-50/50">
                                 <input
                                   type="number"
                                   min="0"
@@ -1428,11 +1428,11 @@ export default function PODetail() {
                         </div>
                         <div className="flex items-center gap-2">
                           {g.accounting_status === 'ยกเลิก' ? (
-                            <span className="text-rose-700 bg-rose-100 px-2.5 py-0.5 rounded-md text-sm font-bold border border-rose-300">
+                            <span className="text-rose-700 bg-rose-100 px-2.5 py-0.5 rounded-md text-xs font-bold border border-rose-300">
                               ยกเลิกแล้ว (กลับรายการสต็อกและบัญชี)
                             </span>
                           ) : (
-                            <span className="text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-md text-sm font-bold border border-emerald-300">
+                            <span className="text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-md text-xs font-bold border border-emerald-300">
                               ลงบัญชีสมุดรายวันแล้ว
                             </span>
                           )}
@@ -1598,10 +1598,10 @@ export default function PODetail() {
                     <tr key={i.id}>
                       <td className="py-1.5 px-3 text-center font-mono">{idx + 1}</td>
                       <td className="py-1.5 px-3 font-semibold text-slate-900">{i.item_name}</td>
-                      <td className="py-1.5 px-3 text-right font-mono font-bold">{Math.round(Number(i.quantity) || 0)}</td>
+                      <td className="py-1.5 px-3 text-right tabular-nums font-mono font-bold">{Math.round(Number(i.quantity) || 0)}</td>
                       <td className="py-1.5 px-3 text-center text-slate-600">{i.unit}</td>
-                      <td className="py-1.5 px-3 text-right font-mono">{baht(itemUnitPrice)}</td>
-                      <td className="py-1.5 px-3 text-right font-mono font-bold">{baht(itemTotal)}</td>
+                      <td className="py-1.5 px-3 text-right tabular-nums font-mono">{baht(itemUnitPrice)}</td>
+                      <td className="py-1.5 px-3 text-right tabular-nums font-mono font-bold">{baht(itemTotal)}</td>
                     </tr>
                   )
                 })}

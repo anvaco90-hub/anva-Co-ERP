@@ -105,6 +105,49 @@ export function poBoughtItemIdsOf(purchaseOrders = []) {
   return new Set([...lines, ...lots].map((r) => r.item_id).filter(Boolean))
 }
 
+/** stock_issue_lot_usage rows (migration 175) grouped by issue_item_id. */
+export function lotUsageByLine(usage = []) {
+  const m = new Map()
+  for (const u of usage || []) {
+    if (!u?.issue_item_id) continue
+    if (!m.has(u.issue_item_id)) m.set(u.issue_item_id, [])
+    m.get(u.issue_item_id).push(u)
+  }
+  return m
+}
+
+/**
+ * Split one approved issue line of a project into the quantity already paid through the project's own PO
+ * (inPoQty, not costed again) and the quantity to cost at the issue price (costQty).
+ * Own = lots received on this project's PO (usage lot_type 'receipt', source_project_id = project).
+ * The part the usage rows do not cover (issues before migration 175, or lots short of on-hand) keeps the old
+ * rule: skipped when the item was bought on the project's PO.
+ */
+export function splitIssueLineQty(line, { projectId = null, usage = [], bought = new Set() } = {}) {
+  const qty = Number(line?.quantity) || 0
+  const recorded = usage.reduce((s, u) => s + (Number(u.qty) || 0), 0)
+  const own = projectId
+    ? usage.filter((u) => u.lot_type === 'receipt' && u.source_project_id === projectId).reduce((s, u) => s + (Number(u.qty) || 0), 0)
+    : 0
+  const itemId = line?.item_id ?? line?.inventory_items?.id
+  const rest = Math.max(0, qty - recorded)
+  const inPoQty = round2(Math.min(qty, own + (itemId != null && bought.has(itemId) ? rest : 0)))
+  return { inPoQty, costQty: round2(qty - inPoQty) }
+}
+
+/**
+ * Usage rows where another project's (or an office) approved issue used lots bought on `projectId`'s PO.
+ * Each is a credit to `projectId`: its PO carried the full cost, the other issue costs those units again.
+ * Rows embed stock_issues(project_id, approval_status, ...).
+ */
+export function lotTransfersOutOf(usage = [], projectId) {
+  return (usage || []).filter((u) => {
+    const iss = u?.stock_issues
+    return u?.lot_type === 'receipt' && projectId && u.source_project_id === projectId && iss &&
+      iss.project_id !== projectId && !isCancelledStatus(iss.status) && isStockIssuePosted(iss)
+  })
+}
+
 /**
  * Compute warehouse material issue cost minus returns (`stock_adjustments` where qty_after > qty_before).
  */

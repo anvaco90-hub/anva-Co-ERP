@@ -50,6 +50,10 @@ const toRow = (e) => {
 /** บันทึกทั้งรอบด้วย insert เดียว: เข้าครบทุกคนหรือไม่เข้าเลย */
 export async function savePayrollRun(entries, db = supabase) {
   const { error } = await db.from('payroll_entries').insert(entries.map(toRow))
+  // 23P01 = payroll_entries_no_overlap (169): another save paid one of these employees for an overlapping period
+  if (error?.code === '23P01') {
+    throw new Error('มีการบันทึกจ่ายเงินเดือนงวดที่ทับซ้อนของพนักงานบางคนไปแล้ว (อาจบันทึกจากอีกหน้าจอ) รอบนี้ไม่ถูกบันทึก กรุณาโหลดประวัติใหม่แล้วตรวจสอบ')
+  }
   if (error) throw error
 }
 

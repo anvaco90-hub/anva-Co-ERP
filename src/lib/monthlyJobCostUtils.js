@@ -30,6 +30,8 @@ export function buildMonthlyJobCostRows({
   stockIssues = [],
   stockAdjustments = [],
   salesInvoices = [],
+  lotUsage = [],
+  stockIns = [],
 }) {
   const map = new Map()
   const ensureRow = (p) => {
@@ -44,6 +46,7 @@ export function buildMonthlyJobCostRows({
         expenseCost: 0,
         storeIssued: 0,
         storeReturned: 0,
+        storeTransferredOut: 0,
         storeNetCost: 0,
         totalCost: 0,
         grossProfit: 0,
@@ -72,6 +75,14 @@ export function buildMonthlyJobCostRows({
     }
   }
 
+  // 177: direct stock-in (no PO) with a project is that project's purchase, in the month of its journal
+  for (const j of stockIns || []) {
+    if (!j?.project_id || j.accounting_status !== 'อนุมัติแล้ว') continue
+    if (!matchesYearMonth(j.entry_date, year, month)) continue
+    const row = map.get(j.project_id)
+    if (row) row.poCost = round2(row.poCost + (j.journal_entry_lines || []).reduce((s, l) => s + Number(l.debit || 0), 0))
+  }
+
   for (const exp of expenses || []) {
     if (!exp?.project_id || exp?.po_id || isCancelled(exp.status)) continue
     if (!matchesYearMonth(exp.expense_date || exp.created_at, year, month)) continue
@@ -79,27 +90,31 @@ export function buildMonthlyJobCostRows({
     if (row) row.expenseCost = round2(row.expenseCost + Number(exp.total_amount || 0))
   }
 
-  // Same rule as the project cost sheet: PO-bought stock is skipped up to the PO quantity.
-  // Split over all dates first, then keep the month, so the PO quantity is used only once.
+  // Same rule as the project cost sheet (lots first, then the PO quantity), including the credit for own PO lots
+  // used by another project. Split over all dates first, then keep the month, so the PO quantity is used only once.
   for (const row of map.values()) {
     const id = row.project_id
     const poQty = poQtyOf((purchaseOrders || []).filter((po) => po?.project_id === id && !isCancelled(po.status)))
     const stock = stockRowsOf(
       (stockIssues || []).filter((i) => i?.project_id === id),
       (stockAdjustments || []).filter((x) => x?.source_project_id === id),
-      poQty
+      poQty,
+      id,
+      lotUsage || [],
+      lotUsage || []
     )
     for (const r of stock) {
       if (r.inPo || !matchesYearMonth(r.date, year, month)) continue
-      if (r.qty > 0) row.storeIssued = round2(row.storeIssued + r.amount)
-      else row.storeReturned = round2(row.storeReturned - r.amount)
+      if (r.kind === 'issue') row.storeIssued = round2(row.storeIssued + r.amount)
+      else if (r.kind === 'return') row.storeReturned = round2(row.storeReturned - r.amount)
+      else row.storeTransferredOut = round2(row.storeTransferredOut - r.amount)
     }
   }
 
   const rows = []
   for (const r of map.values()) {
-    // negative in a month that only returned stock issued earlier
-    r.storeNetCost = round2(r.storeIssued - r.storeReturned)
+    // negative in a month that only returned stock issued earlier, or whose PO lots went to another project
+    r.storeNetCost = round2(r.storeIssued - r.storeReturned - r.storeTransferredOut)
     r.totalCost = round2(r.poCost + r.expenseCost + r.storeNetCost)
     r.grossProfit = round2(r.revenue - r.totalCost)
     r.marginPct = r.revenue > 0 ? round2((r.grossProfit / r.revenue) * 100) : 0
@@ -120,6 +135,8 @@ export function buildMonthlyTrendForProject({
   stockIssues = [],
   stockAdjustments = [],
   salesInvoices = [],
+  lotUsage = [],
+  stockIns = [],
 }) {
   const targetProjects =
     projectId === 'ALL' ? projects : (projects || []).filter((p) => p.id === projectId)
@@ -135,6 +152,8 @@ export function buildMonthlyTrendForProject({
       stockIssues,
       stockAdjustments,
       salesInvoices,
+      lotUsage,
+      stockIns,
     })
 
     const revenue = round2(rows.reduce((s, r) => s + r.revenue, 0))

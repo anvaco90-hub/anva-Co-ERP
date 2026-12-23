@@ -21,6 +21,7 @@ import PageHeader from '../../components/common/PageHeader'
 import Button from '../../components/common/Button'
 import StatusTabs from '../../components/common/StatusTabs'
 import TableState from '../../components/common/TableState'
+import ColumnVisibilityMenu from '../../components/common/ColumnVisibilityMenu'
 import { toast } from '../../lib/toast'
 import {
   RotateCcw,
@@ -150,6 +151,19 @@ export default function AdjustStock() {
 
   // ตัวกรองประวัติ
   const [histSearch, setHistSearch] = useState('')
+  const [histCols, setHistCols] = useState([
+    { key: 'datetime', label: 'วันที่ / เวลา', visible: true },
+    { key: 'item', label: 'พัสดุ', visible: true },
+    { key: 'qty_before', label: 'ยอดก่อน', visible: true },
+    { key: 'qty_change', label: 'จำนวนปรับ', visible: true },
+    { key: 'qty_after', label: 'ยอดหลัง', visible: true },
+    { key: 'unit_cost', label: 'ราคา/หน่วย', visible: false },
+    { key: 'total_value', label: 'มูลค่ารวม (บาท)', visible: true },
+    { key: 'project', label: 'โครงการ / แหล่งที่มา', visible: true },
+    { key: 'reason', label: 'เหตุผล / รายละเอียด', visible: true },
+  ])
+  const isHistColVisible = (key) => histCols.find((c) => c.key === key)?.visible !== false
+  const toggleHistCol = (key) => setHistCols((prev) => prev.map((c) => (c.key === key ? { ...c, visible: !c.visible } : c)))
   const [histKind, setHistKind] = useState('all') // 'all' | 'return' | 'damage'
   const [histSort, setHistSort] = useState('latest')
   const [viewMode, setViewMode] = useState('table') // 'table' | 'cards'
@@ -343,12 +357,14 @@ export default function AdjustStock() {
     const qtyApplied = activeTab === 'return_stock' ? toIntQty(returnedQty) : toIntQty(reducedQty)
     const actionLabel = activeTab === 'return_stock' ? 'คืนของ' : 'ตัดชำรุด/ลดยอด'
 
-    const fullReason = `[${actionLabel}: ${selectedReason} | แหล่งที่มา: ${targetSummary}] จำนวน ${formatIntQty(qtyApplied)} ${item?.unit || ''} (เดิมมี ${formatIntQty(currentStoreQty)} รวมเป็น ${formatIntQty(calculatedTotal)}) ${notes.trim()}`.trim()
+    // before/after on-hand are stored on the stock_adjustments row by the DB, not taken from this (possibly stale) page
+    const fullReason = `[${actionLabel}: ${selectedReason} | แหล่งที่มา: ${targetSummary}] จำนวน ${formatIntQty(qtyApplied)} ${item?.unit || ''} ${notes.trim()}`.trim()
 
-    const { error: rpcErr } = await supabase.rpc('adjust_stock', {
+    // send the change: the DB adds it to the on-hand under the row lock (migration 178)
+    const { error: rpcErr } = await supabase.rpc('adjust_stock_by', {
       p_item_id: itemId,
       p_source_project_id: targetType === 'project' && origin ? origin : null,
-      p_new_qty: toIntQty(calculatedTotal),
+      p_delta: activeTab === 'return_stock' ? qtyApplied : -qtyApplied,
       p_unit_cost: unitCostNum,
       p_reason: fullReason,
     })
@@ -361,8 +377,8 @@ export default function AdjustStock() {
     setBusy(false)
     toast(
       activeTab === 'return_stock'
-        ? `บันทึกคืนของสำเร็จ: ยอดในสโตร์รวมเป็น ${formatIntQty(calculatedTotal)} ${item?.unit || ''}`
-        : `บันทึกตัดยอดสำเร็จ: ยอดคงเหลือในสโตร์เป็น ${formatIntQty(calculatedTotal)} ${item?.unit || ''}`,
+        ? `บันทึกคืนของสำเร็จ: รับคืน ${formatIntQty(qtyApplied)} ${item?.unit || ''}`
+        : `บันทึกตัดยอดสำเร็จ: ตัดลด ${formatIntQty(qtyApplied)} ${item?.unit || ''}`,
       'success'
     )
     if (activeTab === 'return_stock') {
@@ -964,6 +980,8 @@ export default function AdjustStock() {
                 options={ADJUST_SORT_OPTIONS}
               />
 
+              {viewMode === 'table' && <ColumnVisibilityMenu columns={histCols} onToggle={toggleHistCol} />}
+
               {/* สลับมุมมอง ตาราง / การ์ด */}
               <div className="flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700">
                 <button
@@ -1097,21 +1115,39 @@ export default function AdjustStock() {
                 <table className="table-auto w-full text-sm text-left">
                   <thead className="erp-thead">
                     <tr>
-                      <th className="py-2 px-3.5 w-[120px] whitespace-nowrap">เลขที่</th>
-                      <th className="py-2 px-3 w-[140px] whitespace-nowrap">วันที่ / เวลา</th>
-                      <th className="py-2 px-3 w-[220px]">พัสดุ</th>
-                      <th className="py-2 px-3 w-[80px] text-right whitespace-nowrap">ยอดก่อน</th>
-                      <th className="py-2 px-3 w-[100px] text-right whitespace-nowrap">จำนวนปรับ</th>
-                      <th className="py-2 px-3 w-[80px] text-right whitespace-nowrap">ยอดหลัง</th>
-                      <th className="py-2 px-3 w-[100px] text-right whitespace-nowrap">ราคา/หน่วย</th>
-                      <th className="py-2 px-3.5 w-[120px] text-right whitespace-nowrap">มูลค่ารวม (บาท)</th>
-                      <th className="py-2 px-3 w-[190px] whitespace-nowrap">โครงการ / แหล่งที่มา</th>
-                      <th className="py-2 px-3.5 min-w-[200px]">เหตุผล / รายละเอียด</th>
+                      <th className="py-2 px-2 w-[120px] whitespace-nowrap">เลขที่</th>
+                      {isHistColVisible('datetime') && (
+                        <th className="py-2 px-2 w-[140px] whitespace-nowrap">วันที่ / เวลา</th>
+                      )}
+                      {isHistColVisible('item') && (
+                        <th className="py-2 px-2 w-[180px]">พัสดุ</th>
+                      )}
+                      {isHistColVisible('qty_before') && (
+                        <th className="py-2 px-2 w-[80px] text-right whitespace-nowrap">ยอดก่อน</th>
+                      )}
+                      {isHistColVisible('qty_change') && (
+                        <th className="py-2 px-2 w-[100px] text-right whitespace-nowrap">จำนวนปรับ</th>
+                      )}
+                      {isHistColVisible('qty_after') && (
+                        <th className="py-2 px-2 w-[80px] text-right whitespace-nowrap">ยอดหลัง</th>
+                      )}
+                      {isHistColVisible('unit_cost') && (
+                        <th className="py-2 px-2 w-[100px] text-right whitespace-nowrap">ราคา/หน่วย</th>
+                      )}
+                      {isHistColVisible('total_value') && (
+                        <th className="py-2 px-2 w-[120px] text-right whitespace-nowrap">มูลค่ารวม (บาท)</th>
+                      )}
+                      {isHistColVisible('project') && (
+                        <th className="py-2 px-2 w-[150px] whitespace-nowrap">โครงการ / แหล่งที่มา</th>
+                      )}
+                      {isHistColVisible('reason') && (
+                        <th className="py-2 px-2 min-w-[160px]">เหตุผล / รายละเอียด</th>
+                      )}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     <TableState
-                      cols={10}
+                      cols={histCols.filter((c) => c.visible !== false).length + 1}
                       loading={histLoading}
                       isEmpty={filteredHistory.length === 0}
                       emptyText={loadError ? 'โหลดประวัติไม่สำเร็จ' : hasActiveFilters ? (
@@ -1143,10 +1179,11 @@ export default function AdjustStock() {
 
                       return (
                         <tr key={h.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition" {...rowClick(() => setViewingAdj({ row: h, project: proj, unitCost: effectiveUnitCost }))}>
-                          <td className="py-2 px-3.5 font-mono font-bold text-slate-900 dark:text-amber-400 whitespace-nowrap">
+                          <td className="py-1.5 px-2 font-mono font-bold text-slate-900 dark:text-amber-400 whitespace-nowrap">
                             {h.adj_no || '-'}
                           </td>
-                          <td className="py-2 px-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                          {isHistColVisible('datetime') && (
+                          <td className="py-1.5 px-2 text-slate-500 dark:text-slate-400 whitespace-nowrap">
                             {(() => {
                               const { date, time } = formatDateTimeParts(h.created_at)
                               if (date === '-') return '-'
@@ -1161,7 +1198,9 @@ export default function AdjustStock() {
                               )
                             })()}
                           </td>
-                          <td className="py-2 px-3 min-w-[200px]">
+                          )}
+                          {isHistColVisible('item') && (
+                          <td className="py-1.5 px-2 min-w-[160px]">
                             <div className="font-bold text-slate-900 dark:text-slate-100 leading-snug">
                               {h.inventory_items?.item_name || '-'}
                             </div>
@@ -1171,11 +1210,15 @@ export default function AdjustStock() {
                               </span>
                             </div>
                           </td>
-                          <td className="py-2 px-3 text-right font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                          )}
+                          {isHistColVisible('qty_before') && (
+                          <td className="py-1.5 px-2 text-right tabular-nums font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
                             <span className="font-semibold">{formatIntQty(h.qty_before)}</span>{' '}
                             <span className="text-xs text-slate-400 dark:text-slate-500">{unit}</span>
                           </td>
-                          <td className="py-2 px-3 text-right font-mono font-bold whitespace-nowrap">
+                          )}
+                          {isHistColVisible('qty_change') && (
+                          <td className="py-1.5 px-2 text-right tabular-nums font-mono font-bold whitespace-nowrap">
                             <span
                               className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-sm font-black ${isIncrease
                                   ? 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800'
@@ -1185,20 +1228,26 @@ export default function AdjustStock() {
                               {isIncrease ? `+${formatIntQty(diffQty)}` : `-${formatIntQty(diffQty)}`} {unit}
                             </span>
                           </td>
-                          <td className="py-2 px-3 text-right font-mono font-bold whitespace-nowrap">
+                          )}
+                          {isHistColVisible('qty_after') && (
+                          <td className="py-1.5 px-2 text-right tabular-nums font-mono font-bold whitespace-nowrap">
                             <span className="text-slate-900 dark:text-white">
                               {formatIntQty(h.qty_after)}
                             </span>{' '}
                             <span className="text-xs text-slate-400 font-normal dark:text-slate-500">{unit}</span>
                           </td>
-                          <td className="py-2 px-3 text-right font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                          )}
+                          {isHistColVisible('unit_cost') && (
+                          <td className="py-1.5 px-2 text-right tabular-nums font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
                             {effectiveUnitCost > 0 ? (
                               <span>{baht(effectiveUnitCost)} บ.</span>
                             ) : (
                               <span className="text-slate-400 dark:text-slate-500">-</span>
                             )}
                           </td>
-                          <td className="py-2 px-3.5 text-right font-mono whitespace-nowrap">
+                          )}
+                          {isHistColVisible('total_value') && (
+                          <td className="py-1.5 px-2 text-right tabular-nums font-mono whitespace-nowrap">
                             {lineTotal > 0 ? (
                               <span
                                 className={`text-sm font-black ${isIncrease
@@ -1212,7 +1261,9 @@ export default function AdjustStock() {
                               <span className="text-slate-400 dark:text-slate-500">-</span>
                             )}
                           </td>
-                          <td className="py-2 px-3 whitespace-nowrap">
+                          )}
+                          {isHistColVisible('project') && (
+                          <td className="py-1.5 px-2 whitespace-nowrap">
                             {proj ? (
                               <span
                                 className="inline-flex items-center gap-1 font-semibold text-indigo-900 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 px-2 py-0.5 rounded-md border border-indigo-200 dark:border-indigo-900 text-sm max-w-[200px] truncate"
@@ -1232,7 +1283,9 @@ export default function AdjustStock() {
                               <span className="text-slate-400 text-sm dark:text-slate-500">ของกลาง / สโตร์</span>
                             )}
                           </td>
-                          <td className="py-2 px-3.5 min-w-[200px]">
+                          )}
+                          {isHistColVisible('reason') && (
+                          <td className="py-1.5 px-2 min-w-[140px]">
                             {parsed.badge && (
                               <div className="mb-1">
                                 <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold border ${badgeColor}`}>
@@ -1244,6 +1297,7 @@ export default function AdjustStock() {
                               {parsed.detail || (!parsed.badge ? h.reason : '') || '-'}
                             </div>
                           </td>
+                          )}
                         </tr>
                       )
                     })}

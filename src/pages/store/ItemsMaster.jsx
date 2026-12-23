@@ -746,7 +746,7 @@ export default function ItemsMaster() {
             {/* แถว 1: ชื่อวัสดุ / หมวดหมู่ / รหัสอัตโนมัติ */}
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
               <div className="md:col-span-6">
-                <label className="block text-xs font-semibold text-slate-700 mb-1 dark:text-slate-300 whitespace-nowrap">
+                <label className="block text-sm font-semibold text-slate-700 mb-1 dark:text-slate-300 whitespace-nowrap">
                   ชื่อวัสดุ / อุปกรณ์ *
                 </label>
                 <input
@@ -799,7 +799,7 @@ export default function ItemsMaster() {
               </div>
 
               <div className="md:col-span-2">
-                <label className="block text-xs font-semibold text-slate-500 mb-1 dark:text-slate-400 whitespace-nowrap">
+                <label className="block text-sm font-semibold text-slate-500 mb-1 dark:text-slate-400 whitespace-nowrap">
                   รหัสอัตโนมัติ
                 </label>
                 <input
@@ -814,7 +814,7 @@ export default function ItemsMaster() {
             {/* แถว 2: จำนวน / หน่วยนับ / ต้นทุนต่อหน่วย / จุดเตือนสั่งซื้อ */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-start">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1 dark:text-slate-300 whitespace-nowrap">
+                <label className="block text-sm font-semibold text-slate-700 mb-1 dark:text-slate-300 whitespace-nowrap">
                   จำนวนตั้งต้น *
                 </label>
                 <input
@@ -830,7 +830,7 @@ export default function ItemsMaster() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1 dark:text-slate-300 whitespace-nowrap">
+                <label className="block text-sm font-semibold text-slate-700 mb-1 dark:text-slate-300 whitespace-nowrap">
                   หน่วยนับ *
                 </label>
                 <input
@@ -871,7 +871,7 @@ export default function ItemsMaster() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1 dark:text-slate-300 whitespace-nowrap">
+                <label className="block text-sm font-semibold text-slate-700 mb-1 dark:text-slate-300 whitespace-nowrap">
                   จุดเตือนสั่งซื้อ (Reorder)
                 </label>
                 <input
@@ -1164,7 +1164,7 @@ export default function ItemsMaster() {
                 <th className="py-2 px-3 text-center whitespace-nowrap w-auto">หน่วย</th>
                 <th className="py-2 px-3 text-right whitespace-nowrap w-auto">จุดเตือน</th>
                 <th className="py-2 px-3 text-right whitespace-nowrap w-auto">ราคาเฉลี่ย</th>
-                <th className="py-2 px-4 whitespace-nowrap w-auto">อัปเดตล่าสุด</th>
+                <th className="py-2 px-3 whitespace-nowrap w-auto">อัปเดตล่าสุด</th>
                 <th className="py-2 px-3 text-center whitespace-nowrap w-16">การจัดการ</th>
               </tr>
             </thead>
@@ -1195,12 +1195,12 @@ export default function ItemsMaster() {
                       className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60 transition"
                     >
                       {/* 1. รหัส */}
-                      <td className="py-2 pl-4 pr-3 font-mono font-bold text-slate-900 dark:text-amber-400 whitespace-nowrap">
+                      <td className="py-1.5 pl-4 pr-3 font-mono font-bold text-slate-900 dark:text-amber-400 whitespace-nowrap">
                         {it.item_code}
                       </td>
 
                       {/* 2. รูปภาพ */}
-                      <td className="py-2 px-2 text-center whitespace-nowrap">
+                      <td className="py-1.5 px-2 text-center whitespace-nowrap">
                         {it.image_url ? (
                           <div className="flex justify-center">
                             <R2Image
@@ -1219,20 +1219,20 @@ export default function ItemsMaster() {
                       </td>
 
                       {/* 3. ชื่อวัสดุ */}
-                      <td className="py-2 px-3 font-bold text-slate-900 dark:text-slate-100 max-w-[280px]" title={it.item_name}>
+                      <td className="py-1.5 px-3 font-bold text-slate-900 dark:text-slate-100 max-w-[280px]" title={it.item_name}>
                         <div className="line-clamp-2 leading-snug">{it.item_name}</div>
                         {it.is_active === false && <span className="mt-0.5 inline-block rounded-md bg-slate-200 px-1.5 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">ปิดใช้งาน</span>}
                       </td>
 
                       {/* 4. หมวดหมู่ */}
-                      <td className="py-2 px-3 whitespace-nowrap">
-                        <span className="inline-block whitespace-nowrap rounded-md bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-sm font-semibold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                      <td className="py-1.5 px-3 whitespace-nowrap">
+                        <span className="inline-block whitespace-nowrap rounded-md bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-xs font-semibold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
                           {catObj?.name || it.item_categories?.name || '-'}
                         </span>
                       </td>
 
                       {/* 5. คงเหลือในคลัง */}
-                      <td className="py-2 px-3 text-right font-mono whitespace-nowrap">
+                      <td className="py-1.5 px-3 text-right tabular-nums font-mono whitespace-nowrap">
                         <div className="inline-flex items-center justify-end gap-1.5">
                           <span
                             className={`font-bold text-sm ${
@@ -1258,24 +1258,24 @@ export default function ItemsMaster() {
                       </td>
 
                       {/* 6. หน่วยนับ */}
-                      <td className="py-2 px-3 text-center whitespace-nowrap text-slate-600 dark:text-slate-400 text-sm font-medium">
+                      <td className="py-1.5 px-3 text-center whitespace-nowrap text-slate-600 dark:text-slate-400 text-sm font-medium">
                         {it.unit || '-'}
                       </td>
 
                       {/* 7. จุดเตือน */}
-                      <td className="py-2 px-3 text-right font-mono text-sm text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                      <td className="py-1.5 px-3 text-right tabular-nums font-mono text-sm text-slate-500 dark:text-slate-400 whitespace-nowrap">
                         {Number(it.reorder_point) > 0
                           ? formatIntQty(it.reorder_point)
                           : <span className="text-amber-600 dark:text-amber-400 text-xs font-semibold" title="ยังไม่ตั้งจุดเตือน ระบบจะไม่แจ้งเตือนของใกล้หมด">ยังไม่ตั้ง</span>}
                       </td>
 
                       {/* 8. ราคาเฉลี่ย */}
-                      <td className="py-2 px-3 text-right font-mono text-sm font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                      <td className="py-1.5 px-3 text-right tabular-nums font-mono text-sm font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
                         {baht(it.avg_unit_cost)} บ.
                       </td>
 
                       {/* 9. อัปเดตล่าสุด (จัดเลย์เอาต์ 2 บรรทัดมาตรฐาน ERP: วันที่ชัดเจน เวลาไม่เบียด) */}
-                      <td className="py-2 px-4 whitespace-nowrap">
+                      <td className="py-1.5 px-3 whitespace-nowrap">
                         {date === '-' ? (
                           <span className="text-slate-400 dark:text-slate-500 text-sm font-mono">-</span>
                         ) : (
@@ -1292,7 +1292,7 @@ export default function ItemsMaster() {
                       </td>
 
                       {/* 10. การจัดการ (3 จุดกะทัดรัด พร้อม Popover เมนู ไม่เบียดพื้นที่ตาราง) */}
-                      <td className="py-2 px-3 text-center whitespace-nowrap align-middle">
+                      <td className="py-1.5 px-3 text-center whitespace-nowrap align-middle">
                         {canEdit ? (
                           <div className="relative inline-block text-left" onClick={(e) => e.stopPropagation()}>
                             <button
@@ -1438,7 +1438,7 @@ export default function ItemsMaster() {
                         {it.item_name}
                       </h4>
                       {it.is_active === false && <span className="inline-block rounded-md bg-slate-200 px-1.5 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">ปิดใช้งาน</span>}
-                      <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                         ราคาเฉลี่ย: <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{baht(it.avg_unit_cost)}</span> บ.
                       </p>
                     </div>
@@ -1525,7 +1525,7 @@ export default function ItemsMaster() {
               </p>
             </div>
           </div>
-          <span className="text-sm font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">
+          <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">
             ทั้งหมด {cats.length} หมวดหมู่
           </span>
         </div>
@@ -1534,7 +1534,7 @@ export default function ItemsMaster() {
         {canEdit && (
           <form onSubmit={addCategory} className="rounded-xl bg-slate-50/80 dark:bg-slate-800/60 p-4 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center gap-2.5">
             <div className="flex-1 min-w-[200px]">
-              <label className="block text-xs font-bold text-slate-700 mb-1 dark:text-slate-300">
+              <label className="block text-sm font-bold text-slate-700 mb-1 dark:text-slate-300">
                 ชื่อหมวดหมู่ใหม่ *
               </label>
               <input
@@ -1553,7 +1553,7 @@ export default function ItemsMaster() {
             </div>
 
             <div className="w-36">
-              <label className="block text-xs font-bold text-slate-700 mb-1 dark:text-slate-300">
+              <label className="block text-sm font-bold text-slate-700 mb-1 dark:text-slate-300">
                 รหัสคำนำหน้า (Prefix) *
               </label>
               <input
@@ -1743,7 +1743,7 @@ export default function ItemsMaster() {
             {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-sm font-semibold text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300">{error}</div>}
             <div className="p-4 space-y-3 text-sm">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 whitespace-nowrap">
+                <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1 whitespace-nowrap">
                   ชื่อวัสดุ / อุปกรณ์ *
                 </label>
                 <input
@@ -1757,7 +1757,7 @@ export default function ItemsMaster() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 whitespace-nowrap">
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1 whitespace-nowrap">
                     หมวดหมู่ (พิมพ์ค้นหาได้)
                   </label>
                   <SearchableSelect
@@ -1770,7 +1770,7 @@ export default function ItemsMaster() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 whitespace-nowrap">
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1 whitespace-nowrap">
                     หน่วยนับ
                   </label>
                   <input
@@ -1785,7 +1785,7 @@ export default function ItemsMaster() {
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 whitespace-nowrap">
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1 whitespace-nowrap">
                     จำนวนคงเหลือ
                   </label>
                   <input
@@ -1801,7 +1801,7 @@ export default function ItemsMaster() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 whitespace-nowrap">
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1 whitespace-nowrap">
                     จุดเตือนสั่งซื้อ
                   </label>
                   <input
@@ -1815,7 +1815,7 @@ export default function ItemsMaster() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 whitespace-nowrap">
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1 whitespace-nowrap">
                     ต้นทุน/หน่วย (บาท) *
                   </label>
                   <CurrencyInput

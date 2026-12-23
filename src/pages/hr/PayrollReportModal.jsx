@@ -161,7 +161,7 @@ export default function PayrollReportModal({ employees = [], preparedBy = '', on
               ))}
               {!loading && rows.length > 0 && (
                 <tr className="break-inside-avoid bg-neutral-100 font-bold">
-                  <td colSpan={infoCols} className={`${cell} text-right`}>รวมทั้งสิ้น</td>
+                  <td colSpan={infoCols} className={`${cell} text-right tabular-nums`}>รวมทั้งสิ้น</td>
                   {MONEY_COLS.map(([k]) => <td key={k} className={`${cell} whitespace-nowrap text-right tabular-nums`}>{money(totals[k])}</td>)}
                 </tr>
               )}

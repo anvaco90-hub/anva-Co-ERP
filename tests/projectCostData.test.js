@@ -11,7 +11,7 @@ const fakeClient = (errors = {}) => {
       tables.push(table)
       const data = table === 'staff_site_logs' ? [{ staff_id: 's', month: '2026-03', project_id: 'p1', days: 1 }] : []
       const q = { then: (ok) => ok(errors[table] ? { data: null, error: { message: errors[table] } } : { data, error: null }) }
-      for (const m of ['select', 'eq', 'is', 'in', 'order']) q[m] = () => q
+      for (const m of ['select', 'eq', 'is', 'in', 'order', 'range', 'gte', 'lt']) q[m] = () => q
       return q
     },
   }
@@ -48,9 +48,87 @@ test('list totals match the project sheet, grouped per project', async () => {
     purchase_orders: [{ id: 'po1', project_id: 'p1', status: 'open', subtotal: 100 }, { id: 'po2', project_id: 'p2', status: 'open', subtotal: 7 }],
     expenses: [{ id: 'e1', project_id: 'p1', subtotal: 50 }],
     daily_labor_lines: [{ id: 'l1', project_id: 'p2', amount: 30, daily_labor_sheets: { status: 'จ่ายแล้ว' } }],
+    credit_notes: [{ id: 'c1', project_id: 'p1', status: 'ออกแล้ว', subtotal: 20 }],
+    payroll_entries: [{ id: 'w1', project_id: 'p3', status: 'paid', gross_pay: 40, ssf_employer: 2 }],
+    journal_entries: [{ id: 'j1', project_id: 'p3', accounting_status: 'อนุมัติแล้ว', journal_entry_lines: [{ debit: 5 }] }],
+    // p2 used one unit of a lot that p1's PO bought: p2 pays, p1 is credited
+    stock_issues: [{ id: 'i1', project_id: 'p2', approval_status: 'อนุมัติแล้ว', stock_issue_items: [{ id: 'k1', item_id: 'X', quantity: 1, unit_cost: 12 }] }],
+    stock_issue_lot_usage: [{ id: 'u1', issue_item_id: 'k1', qty: 1, lot_unit_cost: 10, lot_type: 'receipt', source_project_id: 'p1', stock_issues: { id: 'i1', project_id: 'p2', approval_status: 'อนุมัติแล้ว' } }],
   }
-  const client = { from: (table) => ({ select: () => ({ order: () => ({ range: async () => ({ data: data[table] || [], error: null }) }) }) }) }
-  const { totals, warnings } = await loadProjectTotals([{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }], { client })
+  const client = {
+    from: (table) => {
+      const q = { range: async () => ({ data: data[table] || [], error: null }) }
+      for (const m of ['select', 'eq', 'order']) q[m] = () => q
+      return q
+    },
+  }
+  const { totals, credits, warnings } = await loadProjectTotals([{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }], { client })
   assert.deepEqual(warnings, [])
-  assert.deepEqual([...totals], [['p1', 150], ['p2', 37], ['p3', 0]])
+  assert.deepEqual([...totals], [['p1', 140], ['p2', 49], ['p3', 47]])
+  assert.deepEqual([...credits], [['p1', 20], ['p2', 0], ['p3', 0]])
+})
+
+test('credit notes and payroll runs of the project are loaded into the sheet input', async () => {
+  const client = fakeClient()
+  const { input } = await loadProjectCost('p1', { client, canSeeOffice: false })
+  assert.ok(client.tables.includes('credit_notes'))
+  assert.deepEqual(input.creditNotes, [])
+  assert.ok(client.tables.includes('payroll_entries'))
+  assert.deepEqual(input.payrollEntries, [])
+})
+
+// every query result must land in its own input key (a Promise.all order slip once swapped two of them)
+test('each table lands in its own input key', async () => {
+  const tagged = {
+    from(table) {
+      const q = { then: (ok) => ok({ data: table === 'staff_site_logs' ? [] : [{ table }], error: null }) }
+      for (const m of ['select', 'eq', 'is', 'in', 'order', 'range', 'gte', 'lt']) q[m] = () => q
+      return q
+    },
+  }
+  const { input } = await loadProjectCost('p1', { client: tagged, canSeeOffice: false })
+  const keyOf = {
+    budgetItems: 'project_budget_items', quotations: 'quotations', billings: 'sales_invoices', receipts: 'tax_receipts',
+    creditNotes: 'credit_notes', pos: 'purchase_orders', fleet: 'fleet_card_expenses', stockIssues: 'stock_issues',
+    stockAdjustments: 'stock_adjustments', payrollEntries: 'payroll_entries', lotUsage: 'stock_issue_lot_usage',
+    lotTransfersOut: 'stock_issue_lot_usage', stockIns: 'journal_entries',
+  }
+  for (const [key, table] of Object.entries(keyOf)) assert.equal(input[key][0].table, table, key)
+  assert.equal(input.project.table, 'projects')
+  assert.equal(input.expenses[0].table, 'expenses')
+  assert.equal(input.laborLines[0].table, 'daily_labor_lines')
+})
+
+// G4: office share reads only the months this project has site days, and every source is paged
+test('office allocation reads logs and office expenses of the project site months only', async () => {
+  const calls = []
+  const client = {
+    from(table) {
+      const q = { then: (ok) => ok({ data: table === 'staff_site_logs' ? [{ staff_id: 's', month: '2026-12', project_id: 'p1', days: 1 }] : [], error: null }) }
+      for (const m of ['select', 'eq', 'is', 'in', 'order', 'range', 'gte', 'lt']) q[m] = (...a) => { calls.push([table, m, ...a]); return q }
+      return q
+    },
+  }
+  await loadProjectCost('p1', { client, canSeeOffice: true })
+  const has = (t, m, ...a) => calls.some((c) => c[0] === t && c[1] === m && JSON.stringify(c.slice(2)) === JSON.stringify(a))
+  assert.ok(has('staff_site_logs', 'eq', 'project_id', 'p1'))
+  assert.ok(has('staff_site_logs', 'in', 'month', ['2026-12']))
+  assert.ok(has('expenses', 'gte', 'expense_date', '2026-12-01'))
+  assert.ok(has('expenses', 'lt', 'expense_date', '2027-01-01'))
+})
+
+test('a source past 1000 rows is read in full', async () => {
+  const client = {
+    from(table) {
+      let from = 0
+      const q = {
+        range: (a) => { from = a; return q },
+        then: (ok) => ok({ data: table === 'fleet_card_expenses' ? Array.from({ length: from === 0 ? 1000 : 5 }, () => ({ amount: 1 })) : [], error: null }),
+      }
+      for (const m of ['select', 'eq', 'is', 'in', 'order', 'gte', 'lt']) q[m] = () => q
+      return q
+    },
+  }
+  const { input } = await loadProjectCost('p1', { client, canSeeOffice: false })
+  assert.equal(input.fleet.length, 1005)
 })

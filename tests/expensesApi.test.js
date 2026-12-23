@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   createExpense,
   payExpense,
+  reimburseExpenseAdvance,
   payPaymentPreparation,
   voidPaymentPreparation,
   fetchPoExpense,
@@ -51,6 +52,23 @@ describe('expensesApi', () => {
       p_expense_id: 'e1', p_amount: 5, p_pay_date: '2026-01-01', p_method: 'cash',
       p_payment_account_id: 'a1', p_reference: null, p_notes: null, p_slip_keys: [], p_advance_payer: null,
     })
+  })
+
+  it('reimburseExpenseAdvance maps args to p_ params and surfaces the double-reimburse refusal', async () => {
+    const c = fakeClient()
+    await reimburseExpenseAdvance({ expenseId: 'e1', paymentAccountId: 'b1', payDate: '2026-12-22', slipKey: 'k1' }, c)
+    assert.deepEqual(c.calls[0], {
+      rpc: 'reimburse_expense_advance',
+      args: {
+        p_expense_id: 'e1', p_payment_account_id: 'b1', p_pay_date: '2026-12-22',
+        p_slip_reference: null, p_slip_key: 'k1', p_slip_name: null,
+      },
+    })
+    const bad = fakeClient({ rpc: { reimburse_expense_advance: { data: null, error: { message: 'คืนเงินสำรองจ่ายของเอกสาร EXP1 แล้ว' } } } })
+    await assert.rejects(
+      reimburseExpenseAdvance({ expenseId: 'e1', paymentAccountId: 'b1', payDate: '2026-12-22' }, bad),
+      /คืนเงินสำรองจ่ายของเอกสาร EXP1 แล้ว/
+    )
   })
 
   it('payPaymentPreparation maps camelCase args to p_ params and surfaces RPC errors', async () => {

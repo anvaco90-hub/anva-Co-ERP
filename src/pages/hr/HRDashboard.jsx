@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo, useCallback } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
 import LoadError from '../../components/common/LoadError'
+import { rowClick } from '../../lib/rowClick'
 import { useAuth } from '../../context/AuthContext'
 import { baht } from '../../lib/projects'
 import { exportToCSV, formatThaiDate } from '../../lib/accounting'
@@ -35,6 +36,10 @@ import {
   findInactiveEmployeesWithHeldAssets,
   findPendingCheckouts,
   computeAbsentDeduction,
+  sumPayrollOtHours,
+  monthlyPitWithholding,
+  ssoContribution,
+  leaveDaysBetween,
 } from '../../lib/hrUtils'
 import EmployeeDetailModal from './EmployeeDetailModal'
 import AttendanceCheckInModal from './AttendanceCheckInModal'
@@ -93,7 +98,6 @@ import {
 import Modal from '../../components/common/Modal'
 import { localToday } from '../../lib/dates'
 
-const SSF_RATE = 0.05
 const OT_MULT = 1.5
 const SEARCH_INPUT = 'h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800'
 const ASSET_CATEGORIES = [
@@ -198,7 +202,6 @@ export default function HRDashboard() {
     payDate: localToday(),
     projectId: '',
     selectedEmpIds: [],
-    whtPct: 3,
     deductAbsent: true,
     notes: '',
   })
@@ -503,10 +506,10 @@ export default function HRDashboard() {
       employee: emp,
       leaves,
       leaveType: leaveForm.leave_type,
-      days: leaveForm.days,
+      days: leaveDaysBetween(leaveForm.start_date, leaveForm.end_date),
       year,
     })
-  }, [employees, leaves, leaveForm.emp_id, leaveForm.leave_type, leaveForm.days, leaveForm.start_date])
+  }, [employees, leaves, leaveForm.emp_id, leaveForm.leave_type, leaveForm.start_date, leaveForm.end_date])
 
   const leaveOverlapCheck = useMemo(() => {
     return findOverlappingLeave({
@@ -522,8 +525,9 @@ export default function HRDashboard() {
     e.preventDefault()
     if (!leaveForm.emp_id) return toast('กรุณาเลือกพนักงาน', 'error')
     if (!leaveForm.leave_type) return toast('กรุณาเลือกประเภทการลา', 'error')
-    const intDays = parseInt(leaveForm.days, 10)
-    if (!intDays || intDays < 1) return toast('กรุณาระบุจำนวนวันลา', 'error')
+    // วันลานับจากช่วงวันที่เสมอ (ช่องจำนวนวันเป็นแค่ทางลัดที่เลื่อนวันสิ้นสุด) กันโควตาถูกหักไม่ตรงกับวันที่ลาจริง
+    const intDays = leaveDaysBetween(leaveForm.start_date, leaveForm.end_date)
+    if (!intDays) return toast('ช่วงวันที่ลาไม่ถูกต้อง (วันสิ้นสุดต้องไม่ก่อนวันเริ่ม)', 'error')
     if (!leaveQuotaCheck.valid) return toast(leaveQuotaCheck.message, 'error')
     if (leaveOverlapCheck.hasOverlap) return toast(leaveOverlapCheck.message, 'error')
     setLeaveSaving(true)
@@ -569,12 +573,17 @@ export default function HRDashboard() {
           ? { ...baseUpd, reject_reason: reasonText.trim() || null }
           : baseUpd
 
-    let res = await supabase.from('leave_requests').update(extUpd).eq('id', leave.id)
+    // only a request still waiting can be decided: a stale tab must not overwrite someone else's approve/reject (H9)
+    const pendingOnly = (q) => q.eq('id', leave.id).in('status', ['pending', 'manager_approved']).select('id')
+    let res = await pendingOnly(supabase.from('leave_requests').update(extUpd))
     if (res.error && /column .* does not exist/i.test(res.error.message || '')) {
-      res = await supabase.from('leave_requests').update(baseUpd).eq('id', leave.id)
+      res = await pendingOnly(supabase.from('leave_requests').update(baseUpd))
     }
     if (res.error) toast(errorMessage(res.error), 'error')
-    else {
+    else if (!res.data?.length) {
+      toast('คำขอลานี้ถูกดำเนินการไปแล้ว รีเฟรชรายการแล้ว', 'error')
+      await loadAll()
+    } else {
       await loadAll()
       window.dispatchEvent(new Event('hr-leaves-updated'))
     }
@@ -591,12 +600,17 @@ export default function HRDashboard() {
         ? { ...baseUpd, ot_reject_reason: reasonText.trim() }
         : baseUpd
 
-    let res = await supabase.from('attendance_records').update(extUpd).eq('id', att.id)
+    // only OT still 'pending' can be decided (H9)
+    const pendingOnly = (q) => q.eq('id', att.id).eq('ot_status', 'pending').select('id')
+    let res = await pendingOnly(supabase.from('attendance_records').update(extUpd))
     if (res.error && /column .* does not exist/i.test(res.error.message || '')) {
-      res = await supabase.from('attendance_records').update(baseUpd).eq('id', att.id)
+      res = await pendingOnly(supabase.from('attendance_records').update(baseUpd))
     }
     if (res.error) toast(errorMessage(res.error), 'error')
-    else await loadAll()
+    else {
+      if (!res.data?.length) toast('OT รายการนี้ถูกดำเนินการไปแล้ว รีเฟรชรายการแล้ว', 'error')
+      await loadAll()
+    }
   }
 
   const openRejectModal = (type, item) => {
@@ -661,15 +675,13 @@ export default function HRDashboard() {
 
   const payrollPreviewRows = useMemo(() => {
     return selectedEmployees.map((e) => {
-      const otHours = attendance
-        .filter(
-          (a) =>
-            a.emp_id === e.id &&
-            a.ot_status !== 'rejected' &&
-            (!payrollForm.payPeriodStart || a.work_date >= payrollForm.payPeriodStart) &&
-            (!payrollForm.payPeriodEnd || a.work_date <= payrollForm.payPeriodEnd)
-        )
-        .reduce((s, a) => s + Number(a.ot_hours || 0), 0)
+      // only approved OT is paid (audit H1); unapproved hours are shown, not paid
+      const { approvedHours: otHours, unapprovedHours: otUnapprovedHours } = sumPayrollOtHours({
+        empId: e.id,
+        attendance,
+        payPeriodStart: payrollForm.payPeriodStart,
+        payPeriodEnd: payrollForm.payPeriodEnd,
+      })
 
       const salary = Number(e.salary || 0)
       const absentInfo = computeAbsentDeduction({
@@ -688,10 +700,13 @@ export default function HRDashboard() {
       const otAmount = round2(otHours * otRate)
       const diligenceBonus = round2(Number(empExtras[e.id]?.diligenceBonus || 0))
       const commission = round2(Number(empExtras[e.id]?.commission || 0))
-      const ssfEmp = round2(Math.min(effectiveBaseSalary, 15000) * SSF_RATE)
+      const ssfEmp = ssoContribution({ wage: effectiveBaseSalary, payDate: payrollForm.payDate })
       const ssfEmpr = ssfEmp
       const grossBeforeTax = round2(effectiveBaseSalary + otAmount + diligenceBonus + commission)
-      const whtAmount = round2(grossBeforeTax * (Number(payrollForm.whtPct || 0) / 100))
+      // ภ.ง.ด.1 อัตราก้าวหน้า (ประมาณทั้งปี) แก้รายคนได้ในตาราง
+      const autoWht = monthlyPitWithholding({ monthlyIncome: grossBeforeTax, monthlySso: ssfEmp })
+      const whtOverride = empExtras[e.id]?.whtAmount
+      const whtAmount = whtOverride !== undefined && whtOverride !== '' ? Math.max(0, round2(Number(whtOverride) || 0)) : autoWht
       const { grossPay, netPay } = computePayrollTotals({
         baseSalary: effectiveBaseSalary,
         otAmount,
@@ -708,6 +723,7 @@ export default function HRDashboard() {
         absentDeduction,
         effectiveBaseSalary,
         otHours,
+        otUnapprovedHours,
         otRate,
         otAmount,
         diligenceBonus,
@@ -716,6 +732,7 @@ export default function HRDashboard() {
         ssfEmpr,
         grossPay,
         whtAmount,
+        autoWht,
         netPay,
       }
     })
@@ -978,7 +995,6 @@ export default function HRDashboard() {
       {activeTab !== 'approvals' && pendingLeaveItems.length > 0 && (
         <AlertBanner
           title={`ใบลารออนุมัติ ${pendingLeaveItems.length} รายการ`}
-          detail={`ล่าสุด ${pendingLeaveItems[0].emp_name} (${LEAVE_TYPE_LABELS[pendingLeaveItems[0].leave_type] || pendingLeaveItems[0].leave_type} · ${pendingLeaveItems[0].start_date}) · เหตุผล: ${pendingLeaveItems[0].reason || '-'}`}
           actionLabel="ไปอนุมัติ"
           onClick={() => selectHrTab('approvals')}
         />
@@ -1033,7 +1049,7 @@ export default function HRDashboard() {
               <tbody className="divide-y divide-slate-100">
                 {filteredEmployees.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="px-4 py-3 text-center text-slate-400 space-y-2">
+                    <td colSpan={9} className="px-3 py-3 text-center text-slate-400 space-y-2">
                       <div>ไม่พบข้อมูลพนักงานตามเงื่อนไขที่เลือก</div>
                       {(empSearch || empDept !== 'ALL') && (
                         <button
@@ -1054,7 +1070,7 @@ export default function HRDashboard() {
                   paginate(filteredEmployees, 'employees').map((emp) => (
                   <tr
                     key={emp.id}
-                    onClick={() => setEditingEmp(emp)}
+                    {...rowClick(() => setEditingEmp(emp))}
                     className={`hover:bg-slate-50 cursor-pointer transition ${emp.status === 'inactive' ? 'opacity-60 bg-slate-50/50' : ''}`}
                     title="คลิกเพื่อดูข้อมูลพนักงานและเอกสาร"
                   >
@@ -1203,7 +1219,7 @@ export default function HRDashboard() {
                   {paginate(filteredAttendance, 'attendance').map((a) => (
                     <tr
                       key={a.id}
-                      onClick={() => setSelectedAttendance(a)}
+                      {...rowClick(() => setSelectedAttendance(a))}
                       className="hover:bg-slate-50 cursor-pointer transition"
                       title="คลิกเพื่อดูรายละเอียดการลงเวลาและประวัติ"
                     >
@@ -1307,7 +1323,7 @@ export default function HRDashboard() {
                   return (
                     <tr
                       key={l.id}
-                      onClick={() => setSelectedLeave(l)}
+                      {...rowClick(() => setSelectedLeave(l))}
                       className="hover:bg-slate-50 cursor-pointer transition"
                       title="คลิกเพื่อดูรายละเอียดเอกสารใบลาและประวัติการอนุมัติ"
                     >
@@ -1327,7 +1343,7 @@ export default function HRDashboard() {
                       <td className="px-3 py-1.5 font-mono whitespace-nowrap">{l.start_date} ถึง {l.end_date}</td>
                       <td className="px-3 py-1.5 text-center font-bold whitespace-nowrap">{l.days} วัน</td>
                       <td className="px-3 py-1.5 max-w-[260px]">
-                        <div className="truncate" title={l.reason || ''}>{l.reason || '-'}</div>
+                        <div className="line-clamp-2" title={l.reason || ''}>{l.reason || '-'}</div>
                         {l.status === 'rejected' && l.reject_reason && (
                           <div className="truncate text-xs text-rose-600" title={l.reject_reason}>ไม่อนุมัติ: {l.reject_reason}</div>
                         )}
@@ -1345,7 +1361,7 @@ export default function HRDashboard() {
                           {meta.label}
                         </span>
                       </td>
-                      <td className="px-3 py-1.5 text-right whitespace-nowrap space-x-1" onClick={(e) => e.stopPropagation()}>
+                      <td className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap space-x-1" onClick={(e) => e.stopPropagation()}>
                         <button
                           type="button"
                           onClick={() => setSelectedLeave(l)}
@@ -1412,7 +1428,12 @@ export default function HRDashboard() {
                       <span>{l.emp_name}</span>
                       <span className="text-purple-700">{LEAVE_TYPE_LABELS[l.leave_type] || l.leave_type} ({l.days} วัน)</span>
                     </div>
-                    <div className="text-xs text-slate-500">{l.start_date} – {l.end_date} · {l.reason}</div>
+                    <div className="text-xs text-slate-500">{l.start_date} – {l.end_date}</div>
+                    {/* เหตุผลแยกบรรทัด อ่านได้ครบก่อนกดอนุมัติ; ฟอร์มยื่นลาบันทึก '-' เมื่อไม่กรอก */}
+                    <div className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-sm leading-relaxed text-slate-700 whitespace-pre-line break-words">
+                      <span className="text-xs font-semibold text-slate-500">เหตุผล: </span>
+                      {l.reason && l.reason.trim() !== '-' ? l.reason : <span className="text-slate-400">ไม่ได้ระบุเหตุผล</span>}
+                    </div>
                     {l.attachment_url && (
                       <FileLink fileKey={l.attachment_url} className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E88E5] hover:underline">
                         <ExternalLink className="h-3 w-3" />
@@ -1427,6 +1448,15 @@ export default function HRDashboard() {
                       )}
                       <button type="button" onClick={() => openRejectModal('leave', l)} className="rounded-lg border border-rose-200 text-rose-600 px-2.5 py-1 font-semibold cursor-pointer">
                         ปฏิเสธ
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedLeave(l)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                        title="ดูรายละเอียดใบลา รูปแนบ และประวัติการลา"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        <span>รายละเอียด</span>
                       </button>
                     </div>
                   </div>
@@ -1491,7 +1521,7 @@ export default function HRDashboard() {
               <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm space-y-2">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                   <span className="font-bold text-slate-900 text-sm">ขั้นที่ 1: กำหนดงวดและวันที่จ่าย</span>
-                  <span className="text-xs text-slate-400">ระบบคำนวณ OT, ประกันสังคม 5% และภาษี ภ.ง.ด.1 ให้อัตโนมัติ</span>
+                  <span className="text-xs text-slate-400">ระบบคำนวณ OT, ประกันสังคม 5% และภาษี ภ.ง.ด.1 อัตราก้าวหน้าให้อัตโนมัติ (แก้ภาษีรายคนได้)</span>
                 </div>
                 <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
                   <div>
@@ -1511,11 +1541,7 @@ export default function HRDashboard() {
                     <input type="text" placeholder="PAY-202612" value={payrollForm.runCode} onChange={(e) => setPayrollForm({ ...payrollForm, runCode: e.target.value })} className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono" />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">ภาษี ภ.ง.ด.1 (%)</label>
-                    <input type="number" step="0.5" min="0" value={payrollForm.whtPct} onChange={(e) => setPayrollForm({ ...payrollForm, whtPct: e.target.value })} className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-right font-mono" />
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">โครงการ (อ้างอิง)</label>
+                    <label className="block font-semibold text-slate-700 mb-1">โครงการ (นับเป็นต้นทุนค่าแรงของโครงการ)</label>
                     <SearchableSelect
                       size="sm"
                       icon={Building2}
@@ -1598,8 +1624,8 @@ export default function HRDashboard() {
                         {payrollPreviewRows.map((r) => (
                           <tr key={r.emp.id} className="hover:bg-slate-50">
                             <td className="px-3 py-1.5 font-semibold text-slate-900">{r.emp.full_name}</td>
-                            <td className="px-3 py-1.5 text-right font-mono">{baht(r.salary)}</td>
-                            <td className="px-3 py-1.5 text-right font-mono">
+                            <td className="px-3 py-1.5 text-right tabular-nums font-mono">{baht(r.salary)}</td>
+                            <td className="px-3 py-1.5 text-right tabular-nums font-mono">
                               <div className={r.absentDeduction > 0 ? 'text-rose-600 font-semibold' : 'text-slate-400'}>
                                 {r.absentDeduction > 0 ? `-${baht(r.absentDeduction)}` : '-'}
                               </div>
@@ -1607,8 +1633,13 @@ export default function HRDashboard() {
                                 <div className="text-xs text-rose-500">ขาด {r.absentDays} วัน</div>
                               )}
                             </td>
-                            <td className="px-3 py-1.5 text-right font-mono text-purple-700">{baht(r.otAmount)}</td>
-                            <td className="px-3 py-1.5 text-right">
+                            <td className="px-3 py-1.5 text-right tabular-nums font-mono">
+                              <div className="text-purple-700">{baht(r.otAmount)}</div>
+                              {r.otUnapprovedHours > 0 && (
+                                <div className="text-xs text-amber-600">ยังไม่อนุมัติ {r.otUnapprovedHours} ชม. (ไม่รวมจ่าย)</div>
+                              )}
+                            </td>
+                            <td className="px-3 py-1.5 text-right tabular-nums">
                               <CurrencyInput
                                 value={empExtras[r.emp.id]?.diligenceBonus ?? ''}
                                 onChange={(val) => setEmpExtras((prev) => ({ ...prev, [r.emp.id]: { ...prev[r.emp.id], diligenceBonus: val } }))}
@@ -1617,7 +1648,7 @@ export default function HRDashboard() {
                                 className="w-28"
                               />
                             </td>
-                            <td className="px-3 py-1.5 text-right">
+                            <td className="px-3 py-1.5 text-right tabular-nums">
                               <CurrencyInput
                                 value={empExtras[r.emp.id]?.commission ?? ''}
                                 onChange={(val) => setEmpExtras((prev) => ({ ...prev, [r.emp.id]: { ...prev[r.emp.id], commission: val } }))}
@@ -1626,9 +1657,17 @@ export default function HRDashboard() {
                                 className="w-28"
                               />
                             </td>
-                            <td className="px-3 py-1.5 text-right font-mono text-rose-700">-{baht(r.ssfEmp)}</td>
-                            <td className="px-3 py-1.5 text-right font-mono text-rose-700">{baht(r.whtAmount)}</td>
-                            <td className="px-3 py-1.5 text-right font-mono font-bold text-emerald-700">{baht(r.netPay)}</td>
+                            <td className="px-3 py-1.5 text-right tabular-nums font-mono text-rose-700">-{baht(r.ssfEmp)}</td>
+                            <td className="px-3 py-1.5 text-right tabular-nums">
+                              <CurrencyInput
+                                value={empExtras[r.emp.id]?.whtAmount ?? ''}
+                                onChange={(val) => setEmpExtras((prev) => ({ ...prev, [r.emp.id]: { ...prev[r.emp.id], whtAmount: val } }))}
+                                placeholder={baht(r.autoWht)}
+                                color="rose"
+                                className="w-28"
+                              />
+                            </td>
+                            <td className="px-3 py-1.5 text-right tabular-nums font-mono font-bold text-emerald-700">{baht(r.netPay)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -1686,15 +1725,15 @@ export default function HRDashboard() {
                     {paginate(filteredPayrollHistory, 'payroll').map((p) => (
                       <tr
                         key={p.id}
-                        onClick={() => setPayslipEntry(p)}
+                        {...rowClick(() => setPayslipEntry(p))}
                         className="hover:bg-slate-50 cursor-pointer transition"
                         title="คลิกเพื่อดูและพิมพ์สลิปเงินเดือน PDF"
                       >
                         <td className="px-3 py-1.5 font-mono font-bold text-[#1E88E5] whitespace-nowrap">{p.run_code}</td>
                         <td className="px-3 py-1.5 font-mono whitespace-nowrap">{p.pay_date}</td>
                         <td className="px-3 py-1.5 font-semibold text-slate-900">{p.emp_name}</td>
-                        <td className="px-3 py-1.5 text-right font-mono whitespace-nowrap">{baht(p.gross_pay)}</td>
-                        <td className="px-3 py-1.5 text-right font-mono font-bold text-emerald-700 whitespace-nowrap">{baht(p.net_pay)}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums font-mono whitespace-nowrap">{baht(p.gross_pay)}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums font-mono font-bold text-emerald-700 whitespace-nowrap">{baht(p.net_pay)}</td>
                         <td className="px-3 py-1.5 text-center whitespace-nowrap">
                           <button
                             type="button"
@@ -1766,7 +1805,7 @@ export default function HRDashboard() {
                 {paginate(filteredAssets, 'assets').map((ast) => (
                   <tr
                     key={ast.id}
-                    onClick={() => canEdit && setEditingAsset(ast)}
+                    {...rowClick(canEdit && (() => setEditingAsset(ast)))}
                     className={`hover:bg-slate-50 transition ${canEdit ? 'cursor-pointer' : ''}`}
                     title={canEdit ? 'คลิกเพื่อแก้ไขข้อมูลทรัพย์สิน' : undefined}
                   >
@@ -1789,7 +1828,7 @@ export default function HRDashboard() {
                       <span className="inline-flex items-center rounded-md bg-emerald-100 text-emerald-800 px-2.5 py-0.5 font-medium">ใช้งานอยู่</span>
                     </td>
                     {canEdit && (
-                      <td className="px-3 py-1.5 text-right whitespace-nowrap">
+                      <td className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => setEditingAsset(ast)}

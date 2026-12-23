@@ -681,7 +681,7 @@ export default function CreditNoteModal({
                             <td className="p-2 font-medium text-slate-800 dark:text-slate-200">{item.item_name}</td>
                             <td className="p-2 text-center font-mono text-slate-600 dark:text-slate-400">{item.quantity} {item.unit}</td>
                             <td className="p-2 text-right font-mono tabular-nums">{formatBaht(item.unit_price)}</td>
-                            <td className="p-2 text-right">
+                            <td className="p-2 text-right tabular-nums">
                               <input
                                 type="number"
                                 min="0"

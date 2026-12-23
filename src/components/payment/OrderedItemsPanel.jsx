@@ -76,18 +76,18 @@ export default function OrderedItemsPanel({ items, docType, docId }) {
                     const totalLine = Number(it.total_amount) || (qtyNum * priceNum)
                     return (
                       <tr key={it.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
-                        <td className="py-2 px-3 text-slate-400 font-mono text-xs">{idx + 1}</td>
-                        <td className="py-2 px-2 font-bold text-slate-900 dark:text-slate-100">
+                        <td className="py-1.5 px-3 text-slate-400 font-mono text-xs">{idx + 1}</td>
+                        <td className="py-1.5 px-2 font-bold text-slate-900 dark:text-slate-100">
                           <div>{it.item_name}</div>
                           {it.notes && <div className="text-xs text-slate-400 font-normal">{it.notes}</div>}
                         </td>
-                        <td className="py-2 px-2 text-right font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                        <td className="py-1.5 px-2 text-right tabular-nums font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">
                           {qtyNum.toLocaleString()} {it.unit || 'หน่วย'}
                         </td>
-                        <td className="py-2 px-2 text-right font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                        <td className="py-1.5 px-2 text-right tabular-nums font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
                           ฿{baht(priceNum)}
                         </td>
-                        <td className="py-2 px-3 text-right font-mono font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                        <td className="py-1.5 px-3 text-right tabular-nums font-mono font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
                           ฿{baht(totalLine)}
                         </td>
                       </tr>

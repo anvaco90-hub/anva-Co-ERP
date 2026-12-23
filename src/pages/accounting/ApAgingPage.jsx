@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
+import { rowClick } from '../../lib/rowClick'
 import { Link, useOutletContext } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
@@ -14,9 +15,12 @@ import {
 import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
 import { isApAwaitingReceipt } from '../../lib/apLedger'
+import { isCancelledStatus } from '../../lib/projectFinancials'
 import { apAwaitingSummary } from '../../lib/apReport'
 import Modal from '../../components/common/Modal'
 import PageHeader from '../../components/common/PageHeader'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import Button from '../../components/common/Button'
 import { localToday } from '../../lib/dates'
 
@@ -40,6 +44,7 @@ export default function ApAgingPage() {
   const [receivedPoIds, setReceivedPoIds] = useState(null) // null until loaded or when it cannot be read: nothing is held back
   const [vendors, setVendors] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [toastMsg, setToastMsg] = useState({ text: '', type: '' })
   const [selectedApDetail, setSelectedApDetail] = useState(null)
   const [showOpeningModal, setShowOpeningModal] = useState(false)
@@ -75,12 +80,14 @@ export default function ApAgingPage() {
         ]
       })
 
+      setLoadError(loadErrorOf(apRes))
       setApList(apRes.data || [])
       setReceivedPoIds(grRes?.error ? null : new Set((grRes?.data || []).map((g) => g.po_id)))
       setVendors(vndRes.data || [])
     } catch (err) {
       console.error('Error loading AP aging data:', err)
       setToastMsg({ text: 'ไม่สามารถโหลดข้อมูลเจ้าหนี้ได้', type: 'error' })
+      setLoadError(loadErrorOf({ error: err }))
     } finally {
       setLoading(false)
     }
@@ -94,6 +101,7 @@ export default function ApAgingPage() {
   const agingRows = useMemo(() => {
     return apList
       .filter((ap) => {
+        if (isCancelledStatus(ap.status)) return false
         if (isApAwaitingReceipt(ap, receivedPoIds)) return false // a PO with no receipt is a commitment, not an aged payable (same rule as the dashboard)
         const remaining = Number(ap.remaining_amount ?? ap.total_debt ?? 0)
         if (remaining <= 0.01) return false // Already fully paid
@@ -207,6 +215,7 @@ export default function ApAgingPage() {
           </>
         }
       />
+      <LoadError error={loadError} onRetry={loadData} loading={loading} />
 
       {toastMsg.text && (
         <div className="p-3 rounded-lg text-sm font-semibold bg-rose-50 text-rose-800 border border-rose-200">
@@ -293,19 +302,19 @@ export default function ApAgingPage() {
           <table className="table-auto w-full text-left text-sm text-slate-600 dark:text-slate-400">
             <thead className="erp-thead">
               <tr>
-                <th className="px-3.5 py-2.5 whitespace-nowrap">เลขที่เอกสาร / PO</th>
-                <th className="px-3 py-2.5 whitespace-nowrap">วันนัดชำระ</th>
-                <th className="px-3.5 py-2.5 min-w-[180px]">ผู้ขาย / ผู้รับเหมา</th>
-                <th className="px-3 py-2.5 whitespace-nowrap">โครงการ</th>
-                <th className="px-3 py-2.5 text-center whitespace-nowrap">เครดิต (วัน)</th>
-                <th className="px-3 py-2.5 text-center whitespace-nowrap">เกิน (วัน)</th>
-                <th className="px-3 py-2.5 text-right whitespace-nowrap text-emerald-800">ยังไม่ครบกำหนด</th>
-                <th className="px-3 py-2.5 text-right whitespace-nowrap text-sky-800">1-30 วัน</th>
-                <th className="px-3 py-2.5 text-right whitespace-nowrap text-amber-800">31-60 วัน</th>
-                <th className="px-3 py-2.5 text-right whitespace-nowrap text-orange-800">61-90 วัน</th>
-                <th className="px-3 py-2.5 text-right whitespace-nowrap text-rose-800">เกิน 90 วัน</th>
-                <th className="px-3.5 py-2.5 text-right whitespace-nowrap font-bold text-slate-900 dark:text-slate-100">คงค้าง</th>
-                <th className="px-3 py-2.5 text-center whitespace-nowrap">ดู</th>
+                <th className="px-2 py-2 whitespace-nowrap">เลขที่เอกสาร / PO</th>
+                <th className="px-2 py-2 whitespace-nowrap">วันนัดชำระ</th>
+                <th className="px-2 py-2 min-w-[140px]">ผู้ขาย / ผู้รับเหมา</th>
+                <th className="px-2 py-2 whitespace-nowrap">โครงการ</th>
+                <th className="px-2 py-2 text-center">เครดิต (วัน)</th>
+                <th className="px-2 py-2 text-center">เกิน (วัน)</th>
+                <th className="px-2 py-2 text-right text-emerald-800">ยังไม่ครบกำหนด</th>
+                <th className="px-2 py-2 text-right whitespace-nowrap text-sky-800">1-30 วัน</th>
+                <th className="px-2 py-2 text-right whitespace-nowrap text-amber-800">31-60 วัน</th>
+                <th className="px-2 py-2 text-right whitespace-nowrap text-orange-800">61-90 วัน</th>
+                <th className="px-2 py-2 text-right whitespace-nowrap text-rose-800">เกิน 90 วัน</th>
+                <th className="px-2 py-2 text-right whitespace-nowrap font-bold text-slate-900 dark:text-slate-100">คงค้าง</th>
+                <th className="px-2 py-2 text-center whitespace-nowrap">ดู</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -325,10 +334,10 @@ export default function ApAgingPage() {
                 agingRows.map((row) => (
                   <tr
                     key={row.id}
-                    onClick={() => setSelectedApDetail(row)}
+                    {...rowClick(() => setSelectedApDetail(row))}
                     className="hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer transition group"
                   >
-                    <td className="px-3.5 py-2.5 font-mono font-bold text-sky-800 whitespace-nowrap">
+                    <td className="px-2 py-1.5 font-mono font-bold text-sky-800 whitespace-nowrap">
                       {row.po_id ? (
                         <Link
                           to={`/purchasing/po/${row.po_id}`}
@@ -341,13 +350,13 @@ export default function ApAgingPage() {
                         <span>{row.doc_no}</span>
                       )}
                     </td>
-                    <td className="px-3 py-2.5 whitespace-nowrap font-mono font-bold text-slate-900 dark:text-slate-100">
-                      {row.due_date}
+                    <td className="px-2 py-1.5 whitespace-nowrap tabular-nums text-slate-900 dark:text-slate-100">
+                      {formatThaiDate(row.due_date)}
                     </td>
-                    <td className="px-3.5 py-2.5 font-semibold text-slate-900 min-w-[180px] dark:text-slate-100">
+                    <td className="px-2 py-1.5 font-semibold text-slate-900 min-w-[140px] dark:text-slate-100">
                       {row.vendor_name}
                     </td>
-                    <td className="px-3 py-2.5 text-sky-700 whitespace-nowrap">
+                    <td className="px-2 py-1.5 text-sky-700 whitespace-nowrap">
                       {row.project_id ? (
                         <Link
                           to={`/projects/${row.project_id}`}
@@ -361,35 +370,35 @@ export default function ApAgingPage() {
                         <span>{row.project_code}</span>
                       )}
                     </td>
-                    <td className="px-3 py-2.5 text-center font-mono whitespace-nowrap">
+                    <td className="px-2 py-1.5 text-center font-mono whitespace-nowrap">
                       {row.credit_days}
                     </td>
-                    <td className="px-3 py-2.5 text-center font-mono font-bold whitespace-nowrap">
+                    <td className="px-2 py-1.5 text-center font-mono font-bold whitespace-nowrap">
                       {row.diffDays > 0 ? (
                         <span className="text-rose-600">+{row.diffDays}</span>
                       ) : (
                         <span className="text-emerald-600">0</span>
                       )}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono font-semibold text-emerald-700 whitespace-nowrap tabular-nums">
+                    <td className="px-2 py-1.5 text-right font-mono font-semibold text-emerald-700 whitespace-nowrap tabular-nums">
                       {row.current > 0 ? formatBaht(row.current) : '-'}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono font-semibold text-sky-700 whitespace-nowrap tabular-nums">
+                    <td className="px-2 py-1.5 text-right font-mono font-semibold text-sky-700 whitespace-nowrap tabular-nums">
                       {row.d1_30 > 0 ? formatBaht(row.d1_30) : '-'}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono font-semibold text-amber-700 whitespace-nowrap tabular-nums">
+                    <td className="px-2 py-1.5 text-right font-mono font-semibold text-amber-700 whitespace-nowrap tabular-nums">
                       {row.d31_60 > 0 ? formatBaht(row.d31_60) : '-'}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono font-semibold text-orange-700 whitespace-nowrap tabular-nums">
+                    <td className="px-2 py-1.5 text-right font-mono font-semibold text-orange-700 whitespace-nowrap tabular-nums">
                       {row.d61_90 > 0 ? formatBaht(row.d61_90) : '-'}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono font-semibold text-rose-700 whitespace-nowrap tabular-nums">
+                    <td className="px-2 py-1.5 text-right font-mono font-semibold text-rose-700 whitespace-nowrap tabular-nums">
                       {row.over90 > 0 ? formatBaht(row.over90) : '-'}
                     </td>
-                    <td className="px-3.5 py-2.5 text-right font-mono font-bold text-slate-900 bg-slate-50/50 whitespace-nowrap tabular-nums dark:text-slate-100 dark:bg-slate-800/60">
+                    <td className="px-2 py-1.5 text-right font-mono font-bold text-slate-900 bg-slate-50/50 whitespace-nowrap tabular-nums dark:text-slate-100 dark:bg-slate-800/60">
                       {formatBaht(row.remaining)}
                     </td>
-                    <td className="px-3 py-2.5 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                    <td className="px-2 py-1.5 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                       <button
                         type="button"
                         onClick={() => setSelectedApDetail(row)}
@@ -408,28 +417,28 @@ export default function ApAgingPage() {
             {agingRows.length > 0 && (
               <tfoot className="bg-slate-100/75 font-bold text-sm border-t-2 border-slate-300 dark:bg-slate-800 dark:border-slate-700">
                 <tr>
-                  <td colSpan="6" className="px-3.5 py-2.5 text-right text-slate-700 whitespace-nowrap dark:text-slate-300">
+                  <td colSpan="6" className="px-2 py-1.5 text-right tabular-nums text-slate-700 whitespace-nowrap dark:text-slate-300">
                     รวมทั้งหมด
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono text-emerald-800 whitespace-nowrap tabular-nums">
+                  <td className="px-2 py-1.5 text-right font-mono text-emerald-800 whitespace-nowrap tabular-nums">
                     {formatBaht(totals.current)}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono text-sky-800 whitespace-nowrap tabular-nums">
+                  <td className="px-2 py-1.5 text-right font-mono text-sky-800 whitespace-nowrap tabular-nums">
                     {formatBaht(totals.d1_30)}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono text-amber-800 whitespace-nowrap tabular-nums">
+                  <td className="px-2 py-1.5 text-right font-mono text-amber-800 whitespace-nowrap tabular-nums">
                     {formatBaht(totals.d31_60)}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono text-orange-800 whitespace-nowrap tabular-nums">
+                  <td className="px-2 py-1.5 text-right font-mono text-orange-800 whitespace-nowrap tabular-nums">
                     {formatBaht(totals.d61_90)}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono text-rose-800 whitespace-nowrap tabular-nums">
+                  <td className="px-2 py-1.5 text-right font-mono text-rose-800 whitespace-nowrap tabular-nums">
                     {formatBaht(totals.over90)}
                   </td>
-                  <td className="px-3.5 py-2.5 text-right font-mono text-slate-900 text-sm bg-slate-200/50 whitespace-nowrap tabular-nums dark:text-slate-100">
+                  <td className="px-2 py-1.5 text-right font-mono text-slate-900 text-sm bg-slate-200/50 whitespace-nowrap tabular-nums dark:text-slate-100">
                     {formatBaht(totals.remaining)}
                   </td>
-                  <td className="px-3 py-2.5 bg-slate-100/75 dark:bg-slate-800"></td>
+                  <td className="px-2 py-1.5 bg-slate-100/75 dark:bg-slate-800"></td>
                 </tr>
               </tfoot>
             )}
@@ -671,12 +680,12 @@ function ApDetailModal({ row, onClose }) {
             </div>
             <div>
               <p className="text-xs font-bold text-slate-500 dark:text-slate-400">วันครบกำหนด</p>
-              <p className="text-sm font-mono font-bold text-slate-900 dark:text-white mt-0.5">{row.due_date}</p>
+              <p className="text-sm tabular-nums font-bold text-slate-900 dark:text-white mt-0.5">{formatThaiDate(row.due_date)}</p>
               <p className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">เครดิตเทอม: {row.credit_days} วัน</p>
             </div>
             <div>
               <p className="text-xs font-bold text-slate-500 dark:text-slate-400">วันที่เอกสาร / บันทึกหนี้</p>
-              <p className="text-sm font-mono text-slate-900 dark:text-white mt-0.5">{row.doc_date || '-'}</p>
+              <p className="text-sm tabular-nums text-slate-900 dark:text-white mt-0.5">{row.doc_date ? formatThaiDate(row.doc_date) : '-'}</p>
               <p className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">ช่วงอายุ: {row.bucket}</p>
             </div>
           </div>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { rowClick } from '../../lib/rowClick'
 import StatusTabs from '../../components/common/StatusTabs'
 import Button from '../../components/common/Button'
 import FloatingMenu from '../../components/common/FloatingMenu'
@@ -243,12 +244,12 @@ export default function SalesDocListPage({ docType }) {
           <table className="table-auto w-full text-left text-sm divide-y divide-slate-200 dark:divide-slate-800 border-collapse">
             <thead className="erp-thead">
               <tr>
-                <th className="py-2 px-3.5 text-center w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">เลขที่ / วันที่</th>
-                <th className="py-2 px-4 min-w-[220px] border-r border-slate-200/70 dark:border-slate-700/60">ลูกค้า / โครงการ</th>
+                <th className="py-2 px-3 text-center w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">เลขที่ / วันที่</th>
+                <th className="py-2 px-3 min-w-[220px] border-r border-slate-200/70 dark:border-slate-700/60">ลูกค้า / โครงการ</th>
                 <th className="py-2 px-3 text-center w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">เอกสารอ้างอิง</th>
-                <th className="py-2 px-3.5 text-right w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">ยอดรวม (บาท)</th>
+                <th className="py-2 px-3 text-right w-40 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">ยอดรวม (บาท)</th>
                 <th className="py-2 px-3 text-center w-32 border-r border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">สถานะ</th>
-                <th className="py-2 px-3.5 text-center w-28 whitespace-nowrap">การจัดการ</th>
+                <th className="py-2 px-3 text-center w-28 whitespace-nowrap">การจัดการ</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -272,10 +273,10 @@ export default function SalesDocListPage({ docType }) {
                   return (
                     <tr
                       key={row.id}
-                      onClick={() => navigate(`${meta.base}/${row.id}`)}
+                      {...rowClick(() => navigate(`${meta.base}/${row.id}`))}
                       className={`cursor-pointer transition-colors ${open ? 'relative z-30' : ''} hover:bg-slate-50 dark:hover:bg-slate-800/60`}
                     >
-                      <td className="py-1 px-3.5 text-center align-middle whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
+                      <td className="py-1.5 px-3 text-center align-middle whitespace-nowrap border-r border-slate-200/60 dark:border-slate-800/60">
                         <Link
                           to={`${meta.base}/${row.id}`}
                           onClick={(e) => e.stopPropagation()}
@@ -285,7 +286,7 @@ export default function SalesDocListPage({ docType }) {
                         </Link>
                         <div className="mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums">{formatThaiDate(docDate(row))}</div>
                       </td>
-                      <td className="py-1 px-4 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
+                      <td className="py-1.5 px-3 align-middle border-r border-slate-200/60 dark:border-slate-800/60">
                         <div className="font-semibold text-slate-900 dark:text-slate-100">{row._party}</div>
                         {row._project && <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{row._project}</div>}
                         <DocAlertPills
@@ -293,7 +294,7 @@ export default function SalesDocListPage({ docType }) {
                           alerts={docAlerts({ status: docStatus(row), cancelReason: row.cancel_reason, customer: docCustomer(customers, { customer_id: row.customer_id, customer_name: row._party }) })}
                         />
                       </td>
-                      <td className="py-1 px-3 text-center align-middle border-r border-slate-200/60 dark:border-slate-800/60">
+                      <td className="py-1.5 px-3 text-center align-middle border-r border-slate-200/60 dark:border-slate-800/60">
                         {row._ref ? (
                           <Link to={row._ref.to} onClick={(e) => e.stopPropagation()} className="font-mono text-xs font-bold text-sky-700 dark:text-sky-400 hover:underline">
                             {row._ref.no}
@@ -304,16 +305,16 @@ export default function SalesDocListPage({ docType }) {
                           </span>
                         )}
                       </td>
-                      <td className="py-1 px-3.5 text-right align-middle font-bold text-slate-900 dark:text-slate-100 tabular-nums border-r border-slate-200/60 dark:border-slate-800/60">
+                      <td className="py-1.5 px-3 text-right align-middle font-bold text-slate-900 dark:text-slate-100 tabular-nums border-r border-slate-200/60 dark:border-slate-800/60">
                         {baht(row.total_amount)}
                         {docType === 'INV' && Number(row.wht_amount) > 0 && (
                           <div className="text-xs font-normal text-slate-500 dark:text-slate-400">รับสุทธิ {baht(row.net_received)}</div>
                         )}
                       </td>
-                      <td className="py-1 px-3 text-center align-middle border-r border-slate-200/60 dark:border-slate-800/60">
+                      <td className="py-1.5 px-3 text-center align-middle border-r border-slate-200/60 dark:border-slate-800/60">
                         <StatusBadge group={statusGroup(st)} label={st} />
                       </td>
-                      <td className="py-1 px-3.5 text-center align-middle whitespace-nowrap">
+                      <td className="py-1.5 px-3 text-center align-middle whitespace-nowrap">
                         <div className="flex items-center justify-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                           <button
                             type="button"

@@ -28,6 +28,7 @@ import {
   Boxes,
   Calculator,
   UserCheck,
+  History,
   LogOut,
   Sun,
   Moon,
@@ -174,6 +175,8 @@ export default function Layout() {
       case '/site-work':
       case '/accounting/dashboard':
         return <ClipboardList className="h-4 w-4 shrink-0" />
+      case '/audit-log':
+        return <History className="h-4 w-4 shrink-0" />
       case '/hr':
         return <UserCheck className="h-4 w-4 shrink-0" />
       default:
@@ -277,7 +280,7 @@ export default function Layout() {
               <div className="min-w-0">
                 <div className="text-base font-black tracking-tight text-[var(--sb-strong)] flex items-center gap-1.5">
                   <span>anva-Co</span>
-                  <span className="text-[9px] font-black bg-gradient-to-r from-emerald-400/20 to-emerald-500/30 text-emerald-300 border border-emerald-400/30 px-1.5 py-0.2 rounded tracking-widest">
+                  <span className="text-[11px] font-black bg-gradient-to-r from-emerald-400/20 to-emerald-500/30 text-emerald-300 border border-emerald-400/30 px-1.5 py-0.2 rounded tracking-widest">
                     PRO
                   </span>
                 </div>

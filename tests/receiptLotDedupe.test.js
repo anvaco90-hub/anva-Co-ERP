@@ -60,6 +60,11 @@ test('filterReceiptView: store view keeps all, accounting view keeps only journa
   assert.equal(ids(filterReceiptView(mix, { view: 'accounting', source: 'all' })), 'ac')
 })
 
+test('filterReceiptView: a direct stock-in lot with an STK-IN journal shows in the accounting view (177)', () => {
+  const rows = [...mix, { id: 'e', lot_type: 'receipt', grn_item_id: null, stk_in_no: 'JV1' }]
+  assert.equal(ids(filterReceiptView(rows, { view: 'accounting', source: 'all' })), 'ace')
+})
+
 test('filterReceiptView: source filter', () => {
   assert.equal(ids(filterReceiptView(mix, { view: 'business', source: 'receipt' })), 'ab')
   assert.equal(ids(filterReceiptView(mix, { view: 'business', source: 'adjustment' })), 'c')

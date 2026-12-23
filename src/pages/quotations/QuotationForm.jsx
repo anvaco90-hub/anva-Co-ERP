@@ -42,6 +42,8 @@ import SearchableSelect from '../../components/SearchableSelect'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import PageHeader from '../../components/common/PageHeader'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import Button from '../../components/common/Button'
 import CategoryCard from '../../components/quotations/CategoryCard'
 import {
@@ -221,6 +223,8 @@ export default function QuotationForm() {
 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [sourceError, setSourceError] = useState('') // the saved document did not load in full: saving would replace its items
+  const [lookupError, setLookupError] = useState('') // projects / customers / BOQ / item catalog that failed to load: an empty picker must not look like "no data"
   const [errors, setErrors] = useState({})
   const [showCustomerErrors, setShowCustomerErrors] = useState(false)
   const [showItemErrors, setShowItemErrors] = useState(false)
@@ -321,10 +325,11 @@ export default function QuotationForm() {
   useEffect(() => {
     Promise.all([
       supabase.from('projects').select('id, project_code, project_name, client_name').order('project_code'),
-      fetchUnifiedCustomers({ includeInactive: true }).catch(() => []),
+      fetchUnifiedCustomers({ includeInactive: true }).catch(() => null),
       supabase.from('boqs').select('*').order('created_at', { ascending: false }),
       fetchAll(() => supabase.from('inventory_items').select('*').order('item_name')),
     ]).then(([projRes, unifiedCusts, boqRes, invRes]) => {
+      setLookupError(loadErrorOf(projRes, boqRes, invRes) || (unifiedCusts ? '' : 'โหลดทะเบียนลูกค้าไม่สำเร็จ'))
       const projList = projRes.data ?? []
       const custList = unifiedCusts ?? []
       const bList = boqRes.error ? [] : boqRes.data ?? []
@@ -423,6 +428,7 @@ export default function QuotationForm() {
         supabase.from('quotation_installments').select('*').eq('quotation_id', id).order('seq', { ascending: true }),
         supabase.from('sales_invoices').select('status, installment_seq, is_legacy').eq('quotation_id', id),
       ]).then(([qRes, itRes, planRes, blRes]) => {
+        setSourceError(loadErrorOf(qRes, itRes, planRes))
         if (qRes.error) return setError('ไม่พบใบเสนอราคา')
         const q = qRes.data
         setPaymentPlan({
@@ -437,6 +443,7 @@ export default function QuotationForm() {
         })
         // fail closed: unknown billing state counts as locked
         const locked = Boolean(blRes.error) || isQuotationBillingLocked(blRes.data || [])
+        if (itRes.error || planRes.error) setError('โหลดรายการหรือแผนงวดไม่สำเร็จ: ' + loadErrorOf(itRes, planRes))
         if (blRes.error) setError('ตรวจสอบใบวางบิลไม่สำเร็จ จึงล็อกราคาและแผนงวดไว้ก่อน: ' + (blRes.error.message || ''))
         setPlanLocked(locked)
         setBilledSeqs(billedInstallmentSeqs(blRes.data || []))
@@ -799,6 +806,11 @@ export default function QuotationForm() {
   // บันทึกใบเสนอราคา
   async function save() {
     setError('')
+    if (sourceError) {
+      setError('บันทึกไม่ได้: โหลดใบเสนอราคาเดิมไม่ครบ ถ้าบันทึกรายการเดิมจะหาย กรุณาโหลดหน้านี้ใหม่ (' + sourceError + ')')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
     const newErrors = {}
     if (!whtParsed.ok) newErrors.whtRate = whtParsed.error
 
@@ -1085,6 +1097,8 @@ export default function QuotationForm() {
           </span>
         </div>
       )}
+
+      <LoadError error={lookupError} />
 
       {/* กล่องแสดง Error */}
       {error && (

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, Fragment } from 'react'
+import { rowClick } from '../../lib/rowClick'
 import { supabase } from '../../lib/supabase'
 import {
   BookOpen, Plus, Search, Edit2, Lock, ChevronDown, ChevronRight, RefreshCw,
@@ -9,6 +10,8 @@ import { useAuth } from '../../context/AuthContext'
 import { requireWrite } from '../../lib/permissions'
 import Modal from '../../components/common/Modal'
 import PageHeader from '../../components/common/PageHeader'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import Button from '../../components/common/Button'
 import StatusBadge from '../../components/common/StatusBadge'
 import StatusTabs from '../../components/common/StatusTabs'
@@ -31,6 +34,7 @@ export default function ChartOfAccountsPage() {
   const { profile } = useAuth()
   const [accounts, setAccounts] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [collapsedCategories, setCollapsedCategories] = useState({})
   const [modalAccount, setModalAccount] = useState(null) // null = closed, {} = new, { id: ... } = edit
@@ -48,9 +52,11 @@ export default function ChartOfAccountsPage() {
 
       if (error) throw error
       setAccounts(data || [])
+      setLoadError('')
     } catch (err) {
       console.error('Error loading Chart of Accounts:', err)
       toast('ไม่สามารถโหลดผังบัญชีได้', 'error')
+      setLoadError(loadErrorOf({ error: err }))
     } finally {
       setLoading(false)
     }
@@ -125,6 +131,7 @@ export default function ChartOfAccountsPage() {
           </>
         }
       />
+      <LoadError error={loadError} onRetry={loadData} loading={loading} />
 
       {/* ค้นหา + เลือกหมวด ในแถบเดียว */}
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -200,7 +207,7 @@ export default function ChartOfAccountsPage() {
                     {!isCollapsed && list.map((acc) => (
                       <tr
                         key={acc.id}
-                        onClick={() => setSelectedAccount(acc)}
+                        {...rowClick(() => setSelectedAccount(acc))}
                         className={`cursor-pointer transition hover:bg-slate-50 dark:hover:bg-slate-800/50 ${acc.is_active ? '' : 'bg-rose-50/60 dark:bg-rose-950/20'}`}
                         title="คลิกเพื่อดูรายละเอียดบัญชี"
                       >
@@ -587,7 +594,7 @@ export function AccountFormModal({ account, onClose, onSuccess }) {
               <h3 className="font-bold text-slate-900 text-base dark:text-slate-100">
                 {isEdit ? 'แก้ไขบัญชี' : 'เพิ่มบัญชี'}
               </h3>
-              <p className="text-sm text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 {isEdit ? `รหัสบัญชี: ${account.account_code}` : 'กำหนดรหัสและชื่อบัญชีตามหมวดมาตรฐาน'}
               </p>
             </div>

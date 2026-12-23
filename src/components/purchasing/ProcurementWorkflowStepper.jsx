@@ -41,7 +41,7 @@ export function CompactProcurementSteps({ flow }) {
               {st.state === 'done' ? (
                 <Check className="h-2.5 w-2.5 text-emerald-600 dark:text-emerald-400" />
               ) : (
-                <span className="font-mono text-[9px]">{st.num}</span>
+                <span className="font-mono text-[11px]">{st.num}</span>
               )}
               <span>{st.label}</span>
             </span>

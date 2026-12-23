@@ -65,8 +65,12 @@ export async function createNextInstallmentBilling(quotation, opts = {}, client 
  */
 export async function fetchQuotationLinkedDocs(quotation, client = defaultSupabase) {
   if (!quotation?.id) {
-    return { prs: [], pos: [], invoices: [], issues: [], taxReceipts: [] }
+    return { prs: [], pos: [], invoices: [], issues: [], taxReceipts: [], loadErrors: [] }
   }
+
+  // reads that failed: the caller must not treat their empty lists as "none exist" (e.g. the direct-issue flow)
+  const loadErrors = []
+  const noteError = (table, error) => loadErrors.push({ table, message: error?.message || String(error || 'error') })
 
   const prSpecs = buildQuotationPrQuerySpecs(quotation)
   const issueSpecs = buildQuotationIssueQuerySpecs(quotation)
@@ -91,6 +95,7 @@ export async function fetchQuotationLinkedDocs(quotation, client = defaultSupaba
       orFilter: prSpecs.fallbackOr,
       orderBy: 'request_date',
     })
+    if (fb.error) noteError('purchase_requisitions', fb.error)
     return fb.error ? [] : fb.data || []
   }
 
@@ -103,9 +108,13 @@ export async function fetchQuotationLinkedDocs(quotation, client = defaultSupaba
         orFilter: issueSpecs.orFilter,
         orderBy: 'created_at',
       })
-      if (res.error) return []
+      if (res.error) {
+        noteError('stock_issues', res.error)
+        return []
+      }
       return res.data || []
-    } catch {
+    } catch (err) {
+      noteError('stock_issues', err)
       return []
     }
   }
@@ -139,6 +148,7 @@ export async function fetchQuotationLinkedDocs(quotation, client = defaultSupaba
       orFilter: poSpecs.fallbackOr,
       orderBy: 'order_date',
     })
+    if (fb.error) noteError('purchase_orders', fb.error)
     return fb.error ? [] : fb.data || []
   }
 
@@ -211,6 +221,7 @@ export async function fetchQuotationLinkedDocs(quotation, client = defaultSupaba
     return issuesList
   }
 
+  if (invRes.error) noteError('sales_invoices', invRes.error)
   const invoices = invRes.error ? [] : invRes.data || []
   const loadTaxReceipts = async () => {
     if (invoices.length === 0) return []
@@ -219,6 +230,7 @@ export async function fetchQuotationLinkedDocs(quotation, client = defaultSupaba
       .select('*')
       .in('billing_id', invoices.map((b) => b.id))
       .order('created_at', { ascending: false })
+    if (rcRes.error) noteError('tax_receipts', rcRes.error)
     return rcRes.error ? [] : rcRes.data || []
   }
 
@@ -235,5 +247,6 @@ export async function fetchQuotationLinkedDocs(quotation, client = defaultSupaba
     pos: posList,
     prs: enrichedPrs,
     issues: enrichedIssues,
+    loadErrors,
   }
 }

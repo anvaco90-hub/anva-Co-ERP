@@ -64,7 +64,6 @@ export const NAV_ITEMS = [
       { path: '/accounting/po-tax-filing', label: 'ยื่นภาษีซื้อจาก PO', roles: ALL_ROLES },
       { path: '/accounting/chart-of-accounts', label: 'ผังบัญชี', roles: ALL_ROLES },
       { path: '/accounting/account-settings', label: 'ตั้งค่าบัญชี', roles: ALL_ROLES },
-      { path: '/accounting/audit-log', label: 'ประวัติการแก้ไข (Audit Log)', roles: ALL_ROLES },
       { path: '/accounting/period-lock', label: 'ล็อกงวดบัญชี', roles: ALL_ROLES },
     ],
   },
@@ -96,6 +95,7 @@ export const NAV_ITEMS = [
       { path: '/accounting/site-allocation', label: 'ลงหน้างาน & ปันส่วน', roles: ALL_ROLES },
     ],
   },
+  { path: '/audit-log', label: 'ประวัติการแก้ไข', roles: ALL_ROLES },
   { path: '/hr', label: 'บุคลากร', roles: ['admin', 'management'] },
 ]
 

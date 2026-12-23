@@ -100,11 +100,11 @@ describe('Sales documents under งานขายและเสนอราค
   it('accounting is split into three sidebar modules; only the owning one is active', () => {
     const sections = ['/accounting', '/finance-reports', '/site-work'].map((k) => NAV_ITEMS.find((i) => i.path === k))
     const paths = sections.flatMap((s) => s.children.map((c) => c.path))
-    assert.equal(paths.length, 17)
-    assert.equal(new Set(paths).size, 17)
+    assert.equal(paths.length, 16)
+    assert.equal(new Set(paths).size, 16)
     const active = (url) => sections.filter((s) => isNavSectionActive(s, url, '')).map((s) => s.path)
     assert.deepEqual(active('/accounting/journals'), ['/accounting'])
-    assert.deepEqual(active('/accounting/audit-log'), ['/accounting'])
+    assert.deepEqual(active('/audit-log'), [])
     assert.deepEqual(active('/accounting/period-lock'), ['/accounting'])
     assert.deepEqual(active('/accounting/ar-aging'), ['/finance-reports'])
     assert.deepEqual(active('/accounting/fleet-card'), ['/site-work'])
@@ -153,6 +153,10 @@ describe('Sales documents under งานขายและเสนอราค
       feature: 'จัดการสินทรัพย์ (Assets)',
       modulePath: '/expenses',
     })
+    // audit log is its own module, listed right above HR
+    const order = NAV_ITEMS.map((i) => i.path)
+    assert.equal(order.indexOf('/audit-log'), order.indexOf('/hr') - 1)
+    assert.equal(getLocationBreadcrumb('/audit-log', '').module, 'ประวัติการแก้ไข')
     assert.deepEqual(getLocationBreadcrumb('/hr', '?tab=payroll'), {
       module: 'บุคลากร',
       feature: 'เงินเดือน (Payroll)',

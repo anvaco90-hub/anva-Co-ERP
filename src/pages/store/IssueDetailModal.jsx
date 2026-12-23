@@ -394,37 +394,37 @@ export default function IssueDetailModal({
               <table className="w-full text-left text-sm divide-y divide-slate-200 dark:divide-slate-800">
                 <thead className="erp-thead">
                   <tr>
-                    <th className="py-2.5 pl-4 pr-2 w-10 text-center">#</th>
-                    <th className="py-2.5 px-3 w-32 font-mono">รหัสพัสดุ</th>
-                    <th className="py-2.5 px-3">ชื่อรายการพัสดุ</th>
-                    <th className="py-2.5 px-3 text-right w-24">จำนวน</th>
-                    <th className="py-2.5 px-3 text-center w-20">หน่วย</th>
-                    <th className="py-2.5 px-3 text-right w-28">ต้นทุน/หน่วย</th>
-                    <th className="py-2.5 pl-3 pr-4 text-right w-36">มูลค่ารวม (บาท)</th>
+                    <th className="py-2 pl-4 pr-2 w-10 text-center">#</th>
+                    <th className="py-2 px-3 w-32 font-mono">รหัสพัสดุ</th>
+                    <th className="py-2 px-3">ชื่อรายการพัสดุ</th>
+                    <th className="py-2 px-3 text-right w-24">จำนวน</th>
+                    <th className="py-2 px-3 text-center w-20">หน่วย</th>
+                    <th className="py-2 px-3 text-right w-28">ต้นทุน/หน่วย</th>
+                    <th className="py-2 pl-3 pr-4 text-right w-36">มูลค่ารวม (บาท)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {record.items.map((it, idx) => (
                     <tr key={it.id || idx} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition">
-                      <td className="py-2.5 pl-4 pr-2 text-center font-mono text-slate-400 text-xs dark:text-slate-500">
+                      <td className="py-1.5 pl-4 pr-2 text-center font-mono text-slate-400 text-xs dark:text-slate-500">
                         {idx + 1}
                       </td>
-                      <td className="py-2.5 px-3 font-mono font-bold text-slate-700 dark:text-amber-400 whitespace-nowrap">
+                      <td className="py-1.5 px-3 font-mono font-bold text-slate-700 dark:text-amber-400 whitespace-nowrap">
                         {it.code || '-'}
                       </td>
-                      <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-slate-100">
+                      <td className="py-1.5 px-3 font-semibold text-slate-900 dark:text-slate-100">
                         {it.name}
                       </td>
-                      <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900 dark:text-white">
+                      <td className="py-1.5 px-3 text-right tabular-nums font-mono font-bold text-slate-900 dark:text-white">
                         {formatIntQty(it.quantity)}
                       </td>
-                      <td className="py-2.5 px-3 text-center text-slate-600 dark:text-slate-400">
+                      <td className="py-1.5 px-3 text-center text-slate-600 dark:text-slate-400">
                         {it.unit || 'ชิ้น'}
                       </td>
-                      <td className="py-2.5 px-3 text-right font-mono text-slate-600 dark:text-slate-400">
+                      <td className="py-1.5 px-3 text-right tabular-nums font-mono text-slate-600 dark:text-slate-400">
                         {baht(it.unitCost)}
                       </td>
-                      <td className="py-2.5 pl-3 pr-4 text-right font-mono font-bold text-slate-900 dark:text-white">
+                      <td className="py-1.5 pl-3 pr-4 text-right tabular-nums font-mono font-bold text-slate-900 dark:text-white">
                         {baht(it.totalCost)} บ.
                       </td>
                     </tr>
@@ -432,10 +432,10 @@ export default function IssueDetailModal({
                 </tbody>
                 <tfoot className="bg-slate-50 dark:bg-slate-800/80 font-bold border-t border-slate-200 dark:border-slate-700">
                   <tr>
-                    <td colSpan={5} className="py-3 pl-4 text-right text-slate-700 dark:text-slate-300">
+                    <td colSpan={5} className="py-1.5 pl-4 text-right tabular-nums text-slate-700 dark:text-slate-300">
                       มูลค่ารวมทั้งสิ้น (Grand Total):
                     </td>
-                    <td colSpan={2} className="py-3 pl-3 pr-4 text-right font-mono text-base font-black text-sky-800 dark:text-sky-400">
+                    <td colSpan={2} className="py-1.5 pl-3 pr-4 text-right tabular-nums font-mono text-base font-black text-sky-800 dark:text-sky-400">
                       {baht(record.totalAmount)} บาท
                     </td>
                   </tr>
@@ -570,19 +570,19 @@ export default function IssueDetailModal({
                   <td className="border-r border-black p-2 text-center font-mono">{idx + 1}</td>
                   <td className="border-r border-black p-2 font-mono font-bold">{it.code || '-'}</td>
                   <td className="border-r border-black p-2 font-medium">{it.name}</td>
-                  <td className="border-r border-black p-2 text-right font-mono font-bold">{formatIntQty(it.quantity)}</td>
+                  <td className="border-r border-black p-2 text-right tabular-nums font-mono font-bold">{formatIntQty(it.quantity)}</td>
                   <td className="border-r border-black p-2 text-center">{it.unit || 'ชิ้น'}</td>
-                  <td className="border-r border-black p-2 text-right font-mono">{baht(it.unitCost)}</td>
-                  <td className="p-2 text-right font-mono font-bold">{baht(it.totalCost)}</td>
+                  <td className="border-r border-black p-2 text-right tabular-nums font-mono">{baht(it.unitCost)}</td>
+                  <td className="p-2 text-right tabular-nums font-mono font-bold">{baht(it.totalCost)}</td>
                 </tr>
               ))}
             </tbody>
             <tfoot>
               <tr className="border-t-2 border-black font-bold bg-neutral-50">
-                <td colSpan={5} className="border-r border-black p-2 text-right">
+                <td colSpan={5} className="border-r border-black p-2 text-right tabular-nums">
                   มูลค่ารวมทั้งสิ้น (Grand Total):
                 </td>
-                <td colSpan={2} className="p-2 text-right font-mono text-sm font-black">
+                <td colSpan={2} className="p-2 text-right tabular-nums font-mono text-sm font-black">
                   {baht(record.totalAmount)} บาท
                 </td>
               </tr>
