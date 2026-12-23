@@ -1738,6 +1738,9 @@ export default function AssetManagementPage() {
 
               {/* Report Body */}
               <div className="p-6 overflow-y-auto space-y-5">
+                {reportAsset.image_url && (
+                  <R2Image fileKey={reportAsset.image_url} alt={reportAsset.asset_name} loading="eager" className="mx-auto h-64 w-full rounded-xl border border-slate-200 bg-slate-50 object-contain" />
+                )}
                 {/* 4 KPI Summary Cards */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3">
