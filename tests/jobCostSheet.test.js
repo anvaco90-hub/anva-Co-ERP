@@ -360,3 +360,35 @@ it('accountNameCodeMismatch: flags only a clear conflict between name and code',
   assert.equal(accountNameCodeMismatch('5270-01', 'ค่าใช้จ่ายเบ็ดเตล็ด'), null)
   assert.equal(accountNameCodeMismatch('6100-01', 'ค่าเช่ารถ'), null)
 })
+
+it('forecast profit takes off credit notes and the larger of budget and cost', () => {
+  const base = { project: { budget_total: 500, contract_amount: 1070 }, creditNotes: [{ status: 'ออกแล้ว', subtotal: 50 }] }
+  assert.equal(buildJobCostSheet(base).projectedMargin, 450)
+  assert.equal(buildJobCostSheet({ ...base, expenses: [{ id: 'e', subtotal: 800 }] }).projectedMargin, 150)
+})
+
+it('lots decide first; quantity without lots is limited to what is left of the PO', () => {
+  const lines = (id, quantity) => [{ id, item_id: 'X', quantity, unit_cost: 100 }]
+  const s = buildJobCostSheet({
+    project: { id: 'A' },
+    pos: [{ id: 'po', subtotal: 500, purchase_order_items: [{ item_id: 'X', quantity: 5 }] }],
+    stockIssues: [
+      { id: 'old', issue_date: '2026-01-01', stock_issue_items: lines('l1', 4) }, // before 175: no lots
+      { id: 'new', issue_date: '2026-02-01', stock_issue_items: lines('l2', 3) },
+    ],
+    lotUsage: [{ issue_item_id: 'l2', qty: 3, lot_type: 'receipt', source_project_id: 'A' }],
+  })
+  assert.equal(s.sources.stock, 200) // 7 issued - 5 on the PO
+})
+
+it('returning a unit that came from an own PO lot gives no credit', () => {
+  const s = buildJobCostSheet({
+    project: { id: 'A' },
+    pos: [{ id: 'po', subtotal: 300, purchase_order_items: [{ item_id: 'X', quantity: 3 }] }],
+    stockIssues: [{ id: 'i', issue_date: '2026-01-01', stock_issue_items: [{ id: 'l', item_id: 'X', quantity: 2, unit_cost: 100 }] }],
+    lotUsage: [{ issue_item_id: 'l', qty: 2, lot_type: 'receipt', source_project_id: 'A' }],
+    stockAdjustments: [{ id: 'r', item_id: 'X', qty_before: 0, qty_after: 1, unit_cost: 100, created_at: '2026-01-02' }],
+  })
+  assert.equal(s.sources.stock, 0)
+  assert.equal(s.directCost, 300)
+})
