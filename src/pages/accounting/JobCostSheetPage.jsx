@@ -16,7 +16,7 @@ import Button from '../../components/common/Button'
 import SearchableProjectSelect from '../../components/SearchableProjectSelect'
 import { useCompanyProfile } from '../../components/useCompanyProfile'
 import { exportToCSV, formatThaiDate } from '../../lib/accounting'
-import { AlertTriangle, ArrowLeft, Building2, ChevronRight, Download, Printer, Save, Search } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Briefcase, Building2, ChevronRight,Download, Printer, Save, Search } from 'lucide-react'
 
 const card = 'rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm'
 const muted = 'text-slate-500 dark:text-slate-400'
@@ -315,6 +315,7 @@ export default function JobCostSheetPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <Button variant="secondary" size="sm" icon={<ArrowLeft className="h-4 w-4" />} onClick={() => setParams({})}>รายชื่อโครงการ</Button>
+          <Button as={Link} to={`/projects/${projectId}`} variant="secondary" size="sm" icon={<Briefcase className="h-4 w-4" />}>รายละเอียดโครงการ</Button>
           <div className="w-full sm:w-80">
             <SearchableProjectSelect projects={projects || []} onChange={(id) => setParams({ project: id })} placeholder="ค้นหาเพื่อเปิดโครงการอื่น..." />
           </div>
