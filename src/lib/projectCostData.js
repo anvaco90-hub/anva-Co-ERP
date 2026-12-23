@@ -22,7 +22,7 @@ const COST = {
   retention: ['retention_guarantees', 'id, retention_no, contractor_name, contract_amount, vat_enabled, wht_enabled, retention_payments(amount, pay_date)'],
   issues: ['stock_issues', `id, issue_no, issue_date, approval_status, stock_issue_items(id, item_id, quantity, unit_cost, ${STOCK_ITEM})`],
   adjustments: ['stock_adjustments', `id, adj_no, item_id, qty_before, qty_after, unit_cost, created_at, ${STOCK_ITEM}`],
-  creditNotes: ['credit_notes', 'id, cn_no, issue_date, status, subtotal, vat_amount, total_amount, refund_method'],
+  creditNotes: ['credit_notes', 'id, cn_no, invoice_id, issue_date, status, subtotal, vat_amount, total_amount, refund_method'],
   payroll: ['payroll_entries', 'id, run_code, emp_name, pay_date, gross_pay, ssf_employer, status'],
   stockIns: ['journal_entries', 'id, entry_no, entry_date, description, accounting_status, journal_entry_lines(debit)'],
 }

@@ -54,9 +54,9 @@ it('active credit notes reduce projected margin; refunds reduce left-after-cost'
     receipts: [{ billing_id: 'b1', status: 'ออกแล้ว', subtotal: 30000, total_amount: 32100 }],
     pos: [{ subtotal: 10000, status: 'อนุมัติ' }],
     creditNotes: [
-      { status: 'ออกแล้ว', subtotal: 1000, total_amount: 1070, refund_method: 'bank' },
-      { status: 'ออกแล้ว', subtotal: 500, total_amount: 535, refund_method: 'ar' },
-      { status: 'ยกเลิก', subtotal: 9000, total_amount: 9630, refund_method: 'cash' },
+      { invoice_id: 'b1', status: 'ออกแล้ว', subtotal: 1000, total_amount: 1070, refund_method: 'bank' },
+      { invoice_id: 'b1', status: 'ออกแล้ว', subtotal: 500, total_amount: 535, refund_method: 'ar' },
+      { invoice_id: 'b1', status: 'ยกเลิก', subtotal: 9000, total_amount: 9630, refund_method: 'cash' },
     ],
   })
   assert.deepEqual(s.credited, { count: 2, subtotal: 1500, total: 1605, refunded: 1000 })
@@ -362,9 +362,20 @@ it('accountNameCodeMismatch: flags only a clear conflict between name and code',
 })
 
 it('forecast profit takes off credit notes and the larger of budget and cost', () => {
-  const base = { project: { budget_total: 500, contract_amount: 1070 }, creditNotes: [{ status: 'ออกแล้ว', subtotal: 50 }] }
+  const base = { project: { budget_total: 500, contract_amount: 1070 }, creditNotes: [{ invoice_id: 'b1', status: 'ออกแล้ว', subtotal: 50 }] }
   assert.equal(buildJobCostSheet(base).projectedMargin, 450)
   assert.equal(buildJobCostSheet({ ...base, expenses: [{ id: 'e', subtotal: 800 }] }).projectedMargin, 150)
+})
+
+// a cash sale has no BL and is not in the contract, so its credit note only takes back the money received
+it('credit note of a cash sale lowers the money left, not the forecast profit', () => {
+  const s = buildJobCostSheet({
+    receipts: [{ billing_id: null, status: 'ออกแล้ว', subtotal: 10000, total_amount: 10700 }],
+    creditNotes: [{ invoice_id: null, status: 'ออกแล้ว', subtotal: 1000, total_amount: 1070, refund_method: 'cash' }],
+  })
+  assert.equal(s.projectedMargin, 0)
+  assert.equal(s.credited.subtotal, 0) // the project list takes this off the contract too
+  assert.equal(s.leftAfterCost, 9000)
 })
 
 it('lots decide first; quantity without lots is limited to what is left of the PO', () => {

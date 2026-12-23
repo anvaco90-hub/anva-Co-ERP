@@ -235,10 +235,12 @@ export function buildJobCostSheet({
   // active credit notes cut revenue (GL Dr revenue); only cash/bank refunds take back money already received
   const liveCns = live(creditNotes)
   const refunds = liveCns.filter((c) => c.refund_method === 'cash' || c.refund_method === 'bank')
+  // without a BL (invoice_id) it belongs to a cash sale: not in the contract, so only its refund counts
+  const billCns = liveCns.filter((c) => c.invoice_id)
   const credited = {
-    count: liveCns.length,
-    subtotal: sum(liveCns, (c) => c.subtotal),
-    total: sum(liveCns, (c) => c.total_amount),
+    count: billCns.length,
+    subtotal: sum(billCns, (c) => c.subtotal),
+    total: sum(billCns, (c) => c.total_amount),
     refunded: sum(refunds, (c) => c.subtotal),
   }
 
