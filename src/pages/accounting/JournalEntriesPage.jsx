@@ -174,15 +174,14 @@ export default function JournalEntriesPage() {
     )
     if (!reason?.trim()) return
     setActionLoading(entry.id)
-    setToastMsg({ text: '', type: '' })
     try {
       const { error } = await supabase.rpc('reverse_journal_entry', { p_entry_id: entry.id, p_reason: reason.trim() })
       if (error) throw error
-      setToastMsg({ text: `กลับรายการ ${entry.entry_no} เรียบร้อยแล้ว`, type: 'success' })
+      toast(`กลับรายการ ${entry.entry_no} เรียบร้อยแล้ว`, 'success')
       loadData()
     } catch (err) {
       console.error('Error reversing entry:', err)
-      setToastMsg({ text: `กลับรายการไม่สำเร็จ: ${rpcErrorText(err)}`, type: 'error' })
+      toast(`กลับรายการไม่สำเร็จ: ${rpcErrorText(err)}`, 'error')
     } finally {
       setActionLoading(null)
     }

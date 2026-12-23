@@ -29,7 +29,7 @@ import { categoryName } from '../../lib/boqPresets'
 import { PRODUCT_NOTES, PROJECT_INSTALLMENTS, PROJECT_NOTES } from '../../lib/quotationDefaults'
 import { checkQuotationStock } from '../../lib/quotationStockCheck'
 import { formatIntQty } from '../../lib/store'
-import { uploadQuotationFile, openFile } from '../../lib/files'
+import { discardUnusedFile, uploadQuotationFile, openFile } from '../../lib/files'
 import R2Image from '../../components/R2Image'
 import { FieldError, fieldErrorClass } from '../../components/FieldError'
 import CurrencyInput from '../../components/CurrencyInput'
@@ -229,6 +229,7 @@ export default function QuotationForm() {
   const [showCustomerErrors, setShowCustomerErrors] = useState(false)
   const [showItemErrors, setShowItemErrors] = useState(false)
   const fileInputRef = useRef(null)
+  const savedFilesRef = useRef({}) // file keys as loaded, to delete the replaced ones after a save
   const sigInputRef = useRef(null)
 
   // คำนวณวันหมดอายุอัตโนมัติเมื่อเปลี่ยนวันออกหรือระยะเวลายืนราคา
@@ -491,6 +492,7 @@ export default function QuotationForm() {
         setInternalNotes(q.internal_notes || '')
         setSignatureUrl(q.signature_url || '')
         setAttachmentUrl(q.attachment_url || '')
+        savedFilesRef.current = { signature: q.signature_url, attachment: q.attachment_url }
         setIssuedBy(q.issued_by || '')
         setIssuedByName(q.issued_by_name || '')
         setIssuedAt(q.issued_at || '')
@@ -785,18 +787,8 @@ export default function QuotationForm() {
     if (!file) return
     try {
       setBusy(true)
-      let url = null
-      try {
-        url = await uploadQuotationFile(file)
-      } catch (uploadErr) {
-        console.warn('API upload failed, fallback to DataURL:', uploadErr)
-        url = await new Promise((resolve, reject) => {
-          const reader = new FileReader()
-          reader.onload = () => resolve(reader.result)
-          reader.onerror = reject
-          reader.readAsDataURL(file)
-        })
-      }
+      const url = await uploadQuotationFile(file)
+      discardUnusedFile('quotations', type === 'signature' ? signatureUrl : attachmentUrl, url)
       if (type === 'signature') {
         setSignatureUrl(url)
       } else {
@@ -804,9 +796,10 @@ export default function QuotationForm() {
         setAttachmentName(file.name)
       }
     } catch (err) {
-      setError('อัปโหลดไฟล์ไม่สำเร็จ: ' + (err.message || ''))
+      toast(err.message, 'error')
     } finally {
       setBusy(false)
+      e.target.value = '' // the same file can be picked again after an error
     }
   }
 
@@ -1007,6 +1000,8 @@ export default function QuotationForm() {
       const currentId = isUUID(id) ? id : null
       const savedHeader = await saveQuotationWithFallback(supabase, payload, currentId)
       const savedId = savedHeader?.id || currentId || id || quotationNo.trim()
+      discardUnusedFile('quotations', savedFilesRef.current.signature, signatureUrl)
+      discardUnusedFile('quotations', savedFilesRef.current.attachment, attachmentUrl)
       if (savedHeader?.quotation_no) {
         setQuotationNo(savedHeader.quotation_no)
       }

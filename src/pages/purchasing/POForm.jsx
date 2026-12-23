@@ -19,7 +19,7 @@ import { useAuth } from '../../context/AuthContext'
 import { EMPTY_ITEM, itemsValid } from '../../lib/purchasing'
 import { digitsInput, normalizeTaxIdInput, PHONE_DIGITS } from '../../lib/taxId'
 import { getItemVendorHistory } from '../../lib/purchasingHistory'
-import { baht } from '../../lib/projects'
+import { baht, BUDGET_CATEGORIES } from '../../lib/projects'
 import { formatThaiDate } from '../../lib/accounting'
 import { calculateTaxBreakdown, inferPoTaxType, inferQuotationTaxType } from '../../lib/tax'
 import { buildPurchaseItemsFromQuotation, computeRemainingPrItems, repriceAutoItems, splitPrNotes, poTaxTypeFromPr } from '../../lib/purchasingPricing'
@@ -117,6 +117,7 @@ export default function POForm() {
   const [prMultiPoInfo, setPrMultiPoInfo] = useState(null)
   const [projects, setProjects] = useState([])
   const [projectId, setProjectId] = useState('')
+  const [budgetCategory, setBudgetCategory] = useState('') // '' = materials (migration 196)
 
   // โหลดรายชื่อผู้ขายและโครงการ
   // auto-filled prices are pre-VAT costs: add VAT while the PO price includes it
@@ -153,6 +154,7 @@ export default function POForm() {
         if (dupRes.data) {
           setDuplicateBanner(true)
           if (dupRes.data.project_id) setProjectId(dupRes.data.project_id)
+          setBudgetCategory(dupRes.data.budget_category || '')
           if (dupRes.data.custom_project_name) {
             setCustomProjectName(dupRes.data.custom_project_name)
             if (!dupRes.data.project_id) setProjectMode('custom')
@@ -276,6 +278,7 @@ export default function POForm() {
       if (a.data.custom_vendor_name && !a.data.vendor_id) setVendorMode('custom')
 
       setProjectId(a.data.project_id || '')
+      setBudgetCategory(a.data.budget_category || '')
       setCustomProjectName(a.data.custom_project_name || '')
       if (a.data.custom_project_name && !a.data.project_id) setProjectMode('custom')
 
@@ -608,19 +611,6 @@ export default function POForm() {
         }
       })
 
-      // อัปโหลดไฟล์ใบเสนอราคาหากมีไฟล์ใหม่
-      let finalQuotationUrl = quotationUrl
-      if (quotationFile) {
-        setUploadingQuotation(true)
-        try {
-          const upUrl = await uploadQuotationFile(quotationFile)
-          if (upUrl) finalQuotationUrl = upUrl
-        } catch (err) {
-          console.warn('Error uploading quotation:', err)
-        }
-        setUploadingQuotation(false)
-      }
-
       // balances only: posted JVs / payments stay untouched, the shortfall is paid later with its own JV
       const poPayStatusAfterEdit = sendToAccounting ? 'รอชำระเงิน' : (po?.payment_status || 'รอชำระเงิน')
 
@@ -639,7 +629,7 @@ export default function POForm() {
         sales_quotation_no: salesQuotationNo || null,
         quotation_no: quotationNo || null,
         quotation_date: quotationDate || null,
-        quotation_url: finalQuotationUrl || null,
+        quotation_url: quotationUrl || null,
         total_amount: subtotal,
         grand_total: grandTotal,
         tax_type: taxType,
@@ -657,6 +647,7 @@ export default function POForm() {
         customer_name: customerName.trim() || null,
         custom_project_name: finalCustomProjectName || null,
         custom_vendor_name: finalCustomVendorName || null,
+        budget_category: budgetCategory || null,
       }
 
       // one RPC saves the PO, its items, the extra fields and (edit of a paid PO) the payment state and AP row in one transaction (migrations 135, 136)
@@ -1009,6 +1000,18 @@ export default function POForm() {
                     customPlaceholder="กด Enter เพื่อใช้ชื่อลูกค้านี้"
                   />
                 </div>
+
+                {projectMode === 'select' && projectId && (
+                  <div className="sm:col-span-2">
+                    <label htmlFor="po-budget-category" className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      หมวดงบประมาณ
+                    </label>
+                    <select id="po-budget-category" className="input text-sm" value={budgetCategory} onChange={(e) => setBudgetCategory(e.target.value)}>
+                      <option value="">{BUDGET_CATEGORIES[0]} (ค่าเริ่มต้น)</option>
+                      {BUDGET_CATEGORIES.slice(1).map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -1518,15 +1521,15 @@ export default function POForm() {
                     onChange={async (e) => {
                       const file = e.target.files?.[0]
                       if (file) {
-                        setQuotationFile(file)
                         setUploadingQuotation(true)
                         try {
-                          const previewUrl = await uploadQuotationFile(file)
-                          if (previewUrl) setQuotationUrl(previewUrl)
+                          setQuotationUrl(await uploadQuotationFile(file))
+                          setQuotationFile(file)
                         } catch (err) {
-                          console.warn(err)
+                          toast('แนบไฟล์ใบเสนอราคาไม่สำเร็จ: ' + err.message, 'error')
                         } finally {
                           setUploadingQuotation(false)
+                          e.target.value = '' // the same file can be picked again after an error
                         }
                       }
                     }}
@@ -1704,7 +1707,7 @@ export default function POForm() {
             type="button"
             className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-200 transition disabled:opacity-50 cursor-pointer"
             onClick={() => save(false)}
-            disabled={busy}
+            disabled={busy || uploadingQuotation}
           >
             <span>บันทึกฉบับร่าง</span>
           </button>
@@ -1713,7 +1716,7 @@ export default function POForm() {
             type="button"
             className="inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[var(--primary-hover)] transition disabled:opacity-50 cursor-pointer"
             onClick={() => save(true)}
-            disabled={busy}
+            disabled={busy || uploadingQuotation}
           >
             <span>{busy ? 'กำลังบันทึก...' : id ? 'บันทึกการแก้ไขใบสั่งซื้อ' : 'บันทึกใบสั่งซื้อ (PO)'}</span>
           </button>

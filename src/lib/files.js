@@ -1,12 +1,20 @@
 // ไฟล์แนบทั้งระบบ — อัปโหลด/ดูไฟล์ผ่าน R2 (Cloudflare Pages Functions: /api/files/*)
 // ทุกโมดูลต้องเรียกผ่านไฟล์นี้เท่านั้น ห้ามต่อ R2 หรือ supabase.storage ตรงๆ
 import { supabase } from "./supabase";
+import { isFileUnused } from "./fileUsage";
 
 export const MAX_SIZE = 15 * 1024 * 1024; // ต้องตรงกับ MAX_SIZE ใน functions/_lib/files-common.js
 export const ACCEPT_ALL = "application/pdf,image/jpeg,image/png,image/webp";
 export const ACCEPT_IMAGES = "image/jpeg,image/png,image/webp";
 
 const ALLOWED = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+// Excel/Word: quotation files only (customer BOQs), same list as files-common.js
+const OFFICE = [
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/msword",
+];
 const MAX_DIMENSION = 1600; // ย่อรูปที่ด้านยาวเกินนี้
 const SHRINK_ABOVE = 1.5 * 1024 * 1024; // ย่อรูปที่ใหญ่เกิน 1.5 MB ด้วย
 
@@ -85,8 +93,9 @@ function putWithProgress(url, headers, file, onProgress) {
  */
 export async function uploadFile(file, kind, { onProgress } = {}) {
   const prepared = await shrinkImage(file);
-  if (!ALLOWED.includes(prepared.type))
-    throw new Error("รองรับเฉพาะ PDF, JPG, PNG, WebP");
+  const office = kind === "quotations";
+  if (!ALLOWED.includes(prepared.type) && !(office && OFFICE.includes(prepared.type)))
+    throw new Error(`รองรับเฉพาะ PDF, JPG, PNG, WebP${office ? ", Excel, Word" : ""}`);
   if (prepared.size > MAX_SIZE) throw new Error("ไฟล์ใหญ่เกิน 15 MB");
 
   try {
@@ -105,33 +114,10 @@ export async function uploadFile(file, kind, { onProgress } = {}) {
     };
   } catch (err) {
     console.error("R2 upload API error:", err);
-    const isLocalhost =
-      typeof window !== "undefined" &&
-      (window.location.hostname === "localhost" ||
-        window.location.hostname === "127.0.0.1");
-
-    // หากอยู่บน Cloudflare Pages (Preview/Production) ให้โยน error จริงออกมาเสมอ
-    // เพื่อให้ผู้ใช้ทราบปัญหาทันที และไม่เผลอนำข้อมูล Base64 ขนาดใหญ่หลาย MB ไปบันทึกลงใน Supabase
-    if (!isLocalhost) {
-      throw new Error(
-        `ไม่สามารถอัปโหลดไฟล์ไปยัง Cloudflare R2 ได้: ${err.message || "เครือข่ายขัดข้อง หรือสิทธิ์ไม่เพียงพอ"}`,
-      );
-    }
-
-    // Local development fallback (เฉพาะการรันบน localhost)
-    console.warn("Using DataURL fallback for local development:", err.message);
-    const dataUrl = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = reject;
-      reader.readAsDataURL(prepared);
-    });
-    return {
-      r2Key: dataUrl,
-      name: prepared.name,
-      contentType: prepared.type,
-      size: prepared.size,
-    };
+    // โยน error จริงออกมาเสมอ เพื่อให้ผู้ใช้ทราบปัญหาทันที และไม่เผลอนำข้อมูล Base64 ขนาดใหญ่หลาย MB ไปบันทึกลงใน Supabase
+    throw new Error(
+      `ไม่สามารถอัปโหลดไฟล์ไปยัง Cloudflare R2 ได้: ${err.message || "เครือข่ายขัดข้อง หรือสิทธิ์ไม่เพียงพอ"}`,
+    );
   }
 }
 
@@ -236,4 +222,20 @@ export function discardFile(oldKey, keepKey = null) {
   deleteFile(oldKey).catch((err) =>
     console.warn("ลบไฟล์เก่าบน R2 ไม่สำเร็จ:", err.message),
   );
+}
+
+const FILE_COLUMNS = {
+  company_assets: ["image_url"],
+  quotations: ["signature_url", "attachment_url", "customer_po_file_url"],
+};
+
+// Like discardFile, but keeps the file while any row of the table still points at it.
+// Call after the save, or when an unsaved upload is replaced (a saved file is still referenced then, so it stays).
+export async function discardUnusedFile(table, oldKey, keepKey = null) {
+  if (!oldKey || oldKey === keepKey || isDirectUrl(oldKey)) return;
+  try {
+    if (await isFileUnused(supabase, table, FILE_COLUMNS[table], oldKey)) discardFile(oldKey, keepKey);
+  } catch (err) {
+    console.warn("ตรวจการใช้ไฟล์ไม่สำเร็จ จึงไม่ลบ:", err.message);
+  }
 }

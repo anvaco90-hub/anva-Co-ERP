@@ -1,7 +1,7 @@
 import { toast } from '../../lib/toast'
 import { useState, useEffect, useMemo } from 'react'
 import { supabase, fetchAll } from '../../lib/supabase'
-import { uploadQuotationFile, openFile } from '../../lib/files'
+import { discardUnusedFile, uploadQuotationFile, openFile } from '../../lib/files'
 import { isQuotationDirectApproval, resolveCustomerApprovalRef } from '../../lib/salesFlowUtils'
 import { buildIssuableStockLines, executeQuotationDirectStockIssue } from '../../lib/quotationStockCheck'
 import { useAuth } from '../../context/AuthContext'
@@ -82,23 +82,14 @@ export default function CustomerPoModal({
     if (!file) return
     setUploading(true)
     try {
-      let url = null
-      try {
-        url = await uploadQuotationFile(file)
-      } catch (err) {
-        console.warn('API upload failed, using DataURL fallback:', err)
-        url = await new Promise((resolve, reject) => {
-          const reader = new FileReader()
-          reader.onload = () => resolve(reader.result)
-          reader.onerror = reject
-          reader.readAsDataURL(file)
-        })
-      }
+      const url = await uploadQuotationFile(file)
+      discardUnusedFile('quotations', customerPoFileUrl, url)
       setCustomerPoFileUrl(url)
-    } catch {
-      toast('อัปโหลดไฟล์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง')
+    } catch (err) {
+      toast(err.message, 'error')
     } finally {
       setUploading(false)
+      e.target.value = '' // the same file can be picked again after an error
     }
   }
 
@@ -122,6 +113,7 @@ export default function CustomerPoModal({
 
       const { error } = await supabase.from('quotations').update(payload).eq('id', quotation.id)
       if (error) throw error
+      discardUnusedFile('quotations', quotation.customer_po_file_url, customerPoFileUrl)
 
       const updatedQt = { ...quotation, ...payload }
       // BLs are created per installment from the quotation page, never on approval

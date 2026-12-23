@@ -51,7 +51,7 @@ export default function JobCostReportPage() {
     try {
       const [prjRes, poRes, expRes, issRes, adjRes, invRes, usageRes, stkInRes] = await Promise.all([
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
-        fetchAll(() => supabase.from('purchase_orders').select('id, project_id, order_date, created_at, total_amount, grand_total, status, purchase_order_items(item_id, goods_receipt_items(stock_lots(item_id)))')),
+        fetchAll(() => supabase.from('purchase_orders').select('id, project_id, order_date, created_at, total_amount, grand_total, status, purchase_order_items(item_id, quantity, goods_receipt_items(stock_lots(item_id)))')),
         fetchAll(() => supabase.from('expenses').select('id, project_id, po_id, expense_date, created_at, total_amount, status')),
         fetchAll(() => supabase
           .from('stock_issues')

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Ban, Building2, ExternalLink, FilePlus2, Package, Plus, Printer, RefreshCw, User, X, ZoomIn } from 'lucide-react'
+import { ArrowLeft, Ban, Building2, ExternalLink, FilePlus2, FileText, Package, Plus, Printer, RefreshCw, User, X, ZoomIn } from 'lucide-react'
 import StatusBadge from '../../components/common/StatusBadge'
 import LoadError from '../../components/common/LoadError'
 import { formatThaiDate } from '../../lib/accounting'
@@ -16,6 +16,9 @@ import { fetchDocChain, fetchDocItems, fetchQuotationSupplementalDetails, isSumm
 import { docTitles, effectiveVatPoint, printTitle } from '../../lib/salesDocuments'
 import { inferQuotationTaxType } from '../../lib/tax'
 import { supabase } from '../../lib/supabase'
+import { toast } from '../../lib/toast'
+import { openFile } from '../../lib/files'
+import { isDocumentFile } from '../../lib/fileUsage'
 import { useAuth } from '../../context/AuthContext'
 import { can } from '../../lib/permissions'
 import { baht } from '../../lib/projects'
@@ -28,6 +31,17 @@ const taxTypeLabel = (tt) =>
 const saleTypeLabel = (st) => (st === 'product' ? 'ขายสินค้า' : st === 'project' ? 'งานโครงการ' : '-')
 const card = 'rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 sm:p-4 shadow-2xs'
 const btn = 'inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition cursor-pointer'
+
+// a PDF/Excel/Word file opens in a new tab; a picture opens in the viewer
+function FileThumb({ fileKey, alt, className }) {
+  if (!isDocumentFile(fileKey)) return <R2Image fileKey={fileKey} alt={alt} className={className} />
+  return (
+    <span className={`${className} flex flex-col items-center justify-center gap-1 bg-slate-50 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300`}>
+      <FileText className="h-7 w-7 text-sky-600" />
+      <span>เปิดไฟล์</span>
+    </span>
+  )
+}
 
 function ChainChip({ to, label, active }) {
   const cls = `rounded-lg border px-2.5 py-1 text-xs font-mono font-bold ${active
@@ -67,6 +81,8 @@ export default function SalesDocDetailPage({ docType }) {
   const [cancelOpen, setCancelOpen] = useState(false)
   const [backfillOpen, setBackfillOpen] = useState(false)
   const [previewFileKey, setPreviewFileKey] = useState(null)
+  const showFile = (key) =>
+    isDocumentFile(key) ? openFile(key).catch((e) => toast(e.message, 'error')) : setPreviewFileKey(key)
   const { url: previewUrl } = useFileUrl(previewFileKey)
 
   const load = useCallback(async () => {
@@ -509,15 +525,15 @@ export default function SalesDocDetailPage({ docType }) {
                     <button
                       key={k}
                       type="button"
-                      onClick={() => setPreviewFileKey(k)}
+                      onClick={() => showFile(k)}
                       className="group relative rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden hover:border-sky-500 hover:ring-2 hover:ring-sky-500/20 transition cursor-pointer"
-                      title="คลิกเพื่อดูรูปภาพขนาดใหญ่"
+                      title="คลิกเพื่อเปิดดู"
                     >
-                      <R2Image fileKey={k} alt="สลิปการโอน" className="h-40 w-32 object-cover" />
+                      <FileThumb fileKey={k} alt="สลิปการโอน" className="h-40 w-32 object-cover" />
                       <span className="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/35 transition flex items-center justify-center">
                         <span className="opacity-0 group-hover:opacity-100 transition inline-flex items-center gap-1 rounded-lg bg-white/95 px-2 py-1 text-xs font-bold text-slate-800 shadow">
                           <ZoomIn className="h-3.5 w-3.5 text-sky-600" />
-                          <span>ดูรูปใหญ่</span>
+                          <span>เปิดดู</span>
                         </span>
                       </span>
                     </button>
@@ -534,15 +550,15 @@ export default function SalesDocDetailPage({ docType }) {
                   <button
                     key={`${key}-${idx}`}
                     type="button"
-                    onClick={() => setPreviewFileKey(key)}
+                    onClick={() => showFile(key)}
                     className="group relative rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden hover:border-sky-500 hover:ring-2 hover:ring-sky-500/20 transition cursor-pointer"
-                    title="คลิกเพื่อดูรูปภาพขนาดใหญ่"
+                    title="คลิกเพื่อเปิดดู"
                   >
-                    <R2Image fileKey={key} alt="เอกสารแนบใบเสนอราคา" className="h-28 w-28 object-cover" />
+                    <FileThumb fileKey={key} alt="เอกสารแนบใบเสนอราคา" className="h-28 w-28 object-cover" />
                     <span className="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/35 transition flex items-center justify-center">
                       <span className="opacity-0 group-hover:opacity-100 transition inline-flex items-center gap-1 rounded-lg bg-white/95 px-2 py-1 text-xs font-bold text-slate-800 shadow">
                         <ZoomIn className="h-3 w-3 text-sky-600" />
-                        <span>ขยายดู</span>
+                        <span>เปิดดู</span>
                       </span>
                     </span>
                   </button>

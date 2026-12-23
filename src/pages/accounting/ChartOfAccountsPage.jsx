@@ -18,6 +18,9 @@ import StatusTabs from '../../components/common/StatusTabs'
 import { localToday } from '../../lib/dates'
 import { isProtectedAccount } from '../../lib/journalGuards'
 import { toast } from '../../lib/toast'
+import { accountNameCodeMismatch, budgetCategoryByCode } from '../../lib/projectFinancials'
+import { confirmDialog } from '../../lib/confirmDialog'
+import { BUDGET_CATEGORIES } from '../../lib/projects'
 
 export const ACCOUNT_CATEGORIES = [
   { id: 'Asset', name: '1. สินทรัพย์', codePrefix: '1', badgeCls: 'bg-sky-100 text-sky-800 border-sky-300' },
@@ -533,6 +536,21 @@ export function AccountFormModal({ account, onClose, onSuccess }) {
     if (!accountCode.trim()) return setError('กรุณาระบุรหัสบัญชี')
     if (!accountNameTh.trim()) return setError('กรุณาระบุชื่อบัญชีภาษาไทย')
 
+    // checked only when these change, so an old account can still be renamed or deactivated
+    const code = accountCode.trim()
+    if (!isEdit || code !== account.account_code || accountCategory !== account.account_category) {
+      const group = ACCOUNT_CATEGORIES.find((c) => c.id === accountCategory)
+      if (group && !code.startsWith(group.codePrefix)) {
+        return setError(`รหัสบัญชีในหมวด "${group.name}" ต้องขึ้นต้นด้วย ${group.codePrefix}`)
+      }
+    }
+    const codeOrNameChanged = !isEdit || code !== account.account_code || accountNameTh.trim() !== account.account_name_th
+    const mismatch = codeOrNameChanged && accountNameCodeMismatch(code, accountNameTh)
+    if (mismatch && !(await confirmDialog(
+      `ชื่อบัญชีดูเป็น "${mismatch.byName}" แต่รหัส ${code} จะนับเข้า "${mismatch.byCode}" บันทึกต่อไหม?`,
+      { title: 'รหัสกับชื่ออาจไม่ตรงกัน', confirmLabel: 'บันทึกต่อ' }
+    ))) return
+
     setSaving(true)
     try {
       const payload = {
@@ -618,6 +636,13 @@ export function AccountFormModal({ account, onClose, onSuccess }) {
               title={codeLocked ? 'รหัสบัญชีนี้ระบบใช้ลงบัญชีอัตโนมัติ (บทบาทบัญชี/ฟังก์ชันระบบ) จึงเปลี่ยนรหัสไม่ได้' : undefined}
               className="erp-field disabled:cursor-not-allowed disabled:opacity-60"
             />
+            {accountCode.trim() && (accountCategory === 'Expense' || budgetCategoryByCode(accountCode)) && (
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                หมวดงบโครงการเมื่อลงค่าใช้จ่าย: {budgetCategoryByCode(accountCode)
+                  ? `${BUDGET_CATEGORIES.indexOf(budgetCategoryByCode(accountCode)) + 1}. ${budgetCategoryByCode(accountCode)}`
+                  : 'ไม่ตายตัว (เดาจากข้อความในรายการ)'}
+              </p>
+            )}
           </div>
 
           <div>

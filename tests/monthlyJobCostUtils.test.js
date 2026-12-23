@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { buildMonthlyJobCostRows, buildMonthlyTrendForProject } from '../src/lib/monthlyJobCostUtils.js'
+import { buildJobCostSheet } from '../src/lib/jobCostSheet.js'
 
 const sampleData = {
   year: 2026,
@@ -73,6 +74,21 @@ test('stock bought on the project PO is not counted again, across months', () =>
     stockAdjustments: [{ source_project_id: 'p1', item_id: 'A', qty_before: 0, qty_after: 1, unit_cost: 100, created_at: '2026-03-03' }],
   })
   assert.equal(rows[0].storeNetCost, 100)
+})
+
+test('12 months of store cost add up to the project cost sheet, partial PO quantity and late return included', () => {
+  const pos = [{ project_id: 'p1', order_date: '2026-01-05', status: 'open', purchase_order_items: [{ item_id: 'A', quantity: 3 }] }]
+  const issues = [
+    { id: 'i1', project_id: 'p1', issue_date: '2026-01-10', stock_issue_items: [{ item_id: 'A', quantity: 2, unit_cost: 100 }] },
+    { id: 'i2', project_id: 'p1', issue_date: '2026-02-10', stock_issue_items: [{ item_id: 'A', quantity: 5, unit_cost: 100 }] },
+  ]
+  const adjustments = [{ id: 'r1', source_project_id: 'p1', item_id: 'A', qty_before: 0, qty_after: 1, unit_cost: 100, created_at: '2026-03-01' }]
+  const data = { year: 2026, projects: sampleData.projects, purchaseOrders: pos, stockIssues: issues, stockAdjustments: adjustments }
+  const trend = buildMonthlyTrendForProject({ ...data, projectId: 'p1' })
+  const sheet = buildJobCostSheet({ pos, stockIssues: issues, stockAdjustments: adjustments })
+  assert.equal(trend.reduce((s, m) => s + m.storeNetCost, 0), sheet.store.netStoreDelta)
+  assert.equal(sheet.store.netStoreDelta, 300) // 7 issued - 1 returned - 3 on the PO
+  assert.equal(trend[2].storeNetCost, -100)
 })
 
 // P10 (175): own-PO lots are not costed again; lots used by another project credit the buyer in that month

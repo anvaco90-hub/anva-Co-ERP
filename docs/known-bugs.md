@@ -7,6 +7,7 @@ Last updated: 2026-12-14 (O1-O4, P1-P7, M1, M2, M3, M4, M6, M7, M8, M5, M11, M12
 | # | Item | Detail | Needs |
 |---|------|--------|-------|
 | B1 | Anonymous DB access | Audit 2026-12-07 (`supabase/tests/permissions_audit.sql`): `anon` held all table privileges and many `true` policies. Migrations 080 (49 tables) and 081 (`profiles`, signups off) were run. Not re-audited: the remaining tables, `anon` execute on functions, Storage, and 5 `security definer` helpers without a role check. | Owner says when. Fix: revoke `anon` on tables and functions in `public`, set default privileges, add a check script. Do not run before the owner asks. |
+| B2 | No production backup | Supabase Free has no automatic backups. Approach agreed with the owner 2026-12-23, nothing written yet: a nightly GitHub Actions job runs `pg_dump` on production only (`kfvsncpylebtmmdqidty`), encrypts the file and uploads it to a separate R2 bucket (30 daily, 12 monthly); the old Windows 10 PC pulls the backups and the attachments from R2 with `rclone`, and warns when the newest backup is older than 2 days. The job also warns when the DB passes 300 MB (20 MB on 2026-12-23, project not stated). | Owner consults the users first and says when. Then: confirm the GitHub repo is private, owner sets the DB password as a GitHub secret and keeps the decryption key in 2 places outside GitHub, workflow must be on `main`, and one test restore into a scratch DB before go-live. |
 
 ## Open bugs
 

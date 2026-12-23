@@ -7,9 +7,12 @@ import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../context/AuthContext";
 import { BUDGET_CATEGORIES, baht, calcDurationDays } from "../../lib/projects";
 import { can } from "../../lib/permissions";
-import { buildJobCostSheet } from "../../lib/jobCostSheet";
+import { buildJobCostSheet, quotationChoices } from "../../lib/jobCostSheet";
 import { loadProjectCost } from "../../lib/projectCostData";
 import {
+  boqImportedRows,
+  budgetUnitCost,
+  editedBudgetAmount,
   isCancelledStatus,
   normalizeBudgetCategory,
 } from "../../lib/projectFinancials";
@@ -75,6 +78,7 @@ export default function ProjectDetail() {
   const navigate = useNavigate();
   const { profile } = useAuth();
   const canEdit = can(profile.role, "projects");
+  const canAccounting = can(profile.role, "accounting");
   const canIssue = can(profile.role, "stock_issue");
   const canReturnStock = can(profile.role, "stock_master");
 
@@ -209,7 +213,7 @@ export default function ProjectDetail() {
             "ใบวางบิล",
             listWarnings
           ),
-          loadProjectCost(id),
+          loadProjectCost(id, { canSeeOffice: canAccounting }),
         ]);
         setCostInput(cost.input);
         setCostWarnings([...new Set([...listWarnings, ...cost.warnings])]);
@@ -217,7 +221,8 @@ export default function ProjectDetail() {
         setItems(dbItems);
         setPurchaseRequisitions(dbPRs);
         setPurchaseOrders(dbPOs);
-        setExpenses(dbExps);
+        const payById = Object.fromEntries((cost.input.expenses || []).map((e) => [e.id, e.pay_status]));
+        setExpenses(dbExps.map((e) => ({ ...e, pay_status: payById[e.id] })));
         setQuotations(dbQuotes);
         setBoqs(dbBoqs);
         setStockIssues(dbIssues);
@@ -268,7 +273,7 @@ export default function ProjectDetail() {
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, canAccounting]);
 
   useEffect(() => {
     load();
@@ -291,13 +296,23 @@ export default function ProjectDetail() {
   const totalActualSpent = sheet.directCost;
   const remainingBudget = sheet.remaining;
   const budgetUsagePct = sheet.usagePct.toFixed(1);
-  const projectedGrossMargin = contractAmount > 0 ? contractAmount - totalBudget : 0;
+  const projectedGrossMargin = contractAmount > 0 ? sheet.projectedMargin : 0;
+  const choices = quotationChoices(costInput.quotations);
+  // the column comes with migration 197; before that there is nothing to save into
+  const canChooseContract = canEdit && !isSimulation && choices.length > 0 && "contract_quotation_id" in (costInput.project || {});
+  const { po: pendingPo, expense: pendingExp } = sheet.pending;
   const projectedGrossMarginPct = contractAmount > 0 ? ((projectedGrossMargin / contractAmount) * 100).toFixed(1) : "0.0";
-  const billedTotal = sheet.billed.total;
-  const collectedTotal = sheet.received.total;
+  const billedTotal = sheet.billed.subtotal;
+  const collectedTotal = sheet.received.subtotal;
   const categorySummary = sheet.categories.map((c) => ({ ...c, actualSpent: c.actual }));
-  const catTotal = categorySummary.reduce((t, c) => ({ budgeted: t.budgeted + c.budgeted, actual: t.actual + c.actualSpent }), { budgeted: 0, actual: 0 });
   const shownItems = itemFilter ? items.filter((i) => normalizeBudgetCategory(i.category) === itemFilter) : items;
+
+  const chooseContract = async (quotationId) => {
+    const value = quotationId || null;
+    const { error } = await supabase.from("projects").update({ contract_quotation_id: value }).eq("id", id).select("id").single();
+    if (error) return setActionError(`เลือกใบเสนอราคาไม่สำเร็จ: ${error.message}`);
+    setCostInput((c) => ({ ...c, project: { ...c.project, contract_quotation_id: value } }));
+  };
 
   const durationDays = calcDurationDays(project?.start_date, project?.end_date);
 
@@ -398,8 +413,8 @@ export default function ProjectDetail() {
   const handleImportFromBoq = async () => {
     const targetBoq = activeBoq;
     if (isSimulation || !targetBoq) return;
-    const imported = items.filter((i) => i.po_ref === targetBoq.boq_no).length;
-    if (imported > 0 && !await confirmDanger(`เคยดึง ${imported} รายการจาก ${targetBoq.boq_no} แล้ว ดึงอีกครั้งงบจะซ้ำ`, { title: "ดึงงบซ้ำ", confirmLabel: "ดึงซ้ำ" })) return;
+    const imported = boqImportedRows(items);
+    if (imported.count > 0 && !await confirmDanger(`มี ${imported.count} รายการจาก ${imported.refs.join(", ")} อยู่แล้ว ถ้าดึง ${targetBoq.boq_no} จะเพิ่มทับ ไม่ได้แทนที่ งบอาจซ้ำ`, { title: "ดึงงบซ้ำ", confirmLabel: "ดึงเพิ่ม" })) return;
 
     setImportingBoq(true);
     setActionError("");
@@ -472,10 +487,9 @@ export default function ProjectDetail() {
         return;
       }
 
-      const inserted = [];
-      for (const row of toInsert) {
-        inserted.push(await insertBudgetItemToDb(row));
-      }
+      // one statement: all rows are saved or none, so a retry after a failure cannot duplicate
+      const { data: inserted, error: insErr } = await supabase.from("project_budget_items").insert(toInsert).select();
+      if (insErr) throw insErr;
 
       setItems((prev) => [...prev, ...inserted]);
       toast(`นำเข้า ${inserted.length} รายการงบประมาณจาก ${targetBoq.boq_no} เรียบร้อยแล้ว`, "success");
@@ -491,7 +505,7 @@ export default function ProjectDetail() {
   // Handle editing item
   const handleStartEdit = (item) => {
     setEditingId(item.id);
-    setEditItem({ ...item });
+    setEditItem({ ...item, unit_cost: budgetUnitCost(item) });
   };
 
   const handleSaveEdit = async (itemId) => {
@@ -499,7 +513,7 @@ export default function ProjectDetail() {
     setActionError("");
     const qty = Number(editItem.quantity) || 1;
     const cost = Number(editItem.unit_cost) || 0;
-    const totalAmt = Math.round(qty * cost * 100) / 100;
+    const totalAmt = editedBudgetAmount(items.find((i) => i.id === itemId), editItem);
     const updatedFields = {
       category: editItem.category,
       item_code: editItem.item_code || "-",
@@ -660,8 +674,8 @@ export default function ProjectDetail() {
         </div>
 
         <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-slate-200 pt-3 dark:border-slate-700 md:grid-cols-3 xl:grid-cols-6">
-          <Figure label="มูลค่าสัญญา" value={contractAmount > 0 ? baht(sheet.contract.total) : "-"}
-            note={contractAmount > 0 ? `${sheet.contract.vat > 0 ? "รวม VAT" : "ไม่รวม VAT"} · ${contractSourceLabel}` : contractSourceLabel} />
+          <Figure label="มูลค่าสัญญา (ก่อน VAT)" value={contractAmount > 0 ? baht(contractAmount) : "-"}
+            note={contractAmount > 0 ? `${sheet.contract.vat > 0 ? `รวม VAT ${baht(sheet.contract.total)}` : "ไม่มี VAT"} · ${contractSourceLabel}` : contractSourceLabel} />
           <Figure label="กำไรคาดการณ์ (ก่อน VAT)" value={contractAmount > 0 ? baht(projectedGrossMargin) : "-"} tone={contractAmount > 0 ? signTone(projectedGrossMargin) : ""}
             note={contractAmount > 0 ? `${projectedGrossMarginPct}% ของสัญญา` : "รอใบเสนอราคา/สัญญา"} />
           <Figure label="งบประมาณ" value={baht(totalBudget)} tone="text-indigo-700 dark:text-indigo-400"
@@ -669,11 +683,27 @@ export default function ProjectDetail() {
           <Figure label="ใช้จริง" value={baht(totalActualSpent)} tone="text-amber-700 dark:text-amber-400" note={`${budgetUsagePct}% ของงบ`} bar={usage} />
           <Figure label="งบคงเหลือ" value={baht(remainingBudget)} tone={signTone(remainingBudget)}
             note={<StatusBadge variant="plain" status={health[1]} label={health[0]} />} />
-          <Figure label="วางบิลลูกค้าแล้ว" value={baht(billedTotal)} note={`รับเงินแล้ว ${baht(collectedTotal)}`} />
+          <Figure label="วางบิลแล้ว (ก่อน VAT)" value={baht(billedTotal)} note={`รับเงินแล้ว ${baht(collectedTotal)}`} />
         </div>
         <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
           ใช้จริงมาจาก: PO {baht(poTotalSpent)} · ค่าใช้จ่าย {baht(expTotalSpent)} · สโตร์ {signedStore} · หน้างาน {baht(siteTotalSpent)}
+          {(pendingPo > 0 || pendingExp > 0) && (
+            <span className="text-amber-700 dark:text-amber-400">
+              {" "}| ในยอดนี้ค้าง: {[pendingPo > 0 && `PO ยังรับของไม่ครบ ${baht(pendingPo)}`, pendingExp > 0 && `ค่าใช้จ่ายยังไม่จ่าย ${baht(pendingExp)}`].filter(Boolean).join(" · ")}
+            </span>
+          )}
         </p>
+        {canChooseContract && (
+          <label className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+            ใบเสนอราคาที่ใช้เป็นมูลค่าสัญญา (ยังไม่มีใบอนุมัติ)
+            <select className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              value={choices.some((q) => q.id === costInput.project.contract_quotation_id) ? costInput.project.contract_quotation_id : ""}
+              onChange={(e) => chooseContract(e.target.value)}>
+              <option value="">ใบล่าสุด ({choices[0].quotation_no})</option>
+              {choices.map((q) => <option key={q.id} value={q.id}>{q.quotation_no} · {baht(q.grand_total || q.total_amount)}</option>)}
+            </select>
+          </label>
+        )}
       </section>
 
       {costWarnings.length > 0 && (
@@ -803,6 +833,7 @@ export default function ProjectDetail() {
                   <th className="w-36 px-3 py-1.5 text-right">ใช้จริง (บาท)</th>
                   <th className="w-44 px-3 py-1.5">ใช้ไป</th>
                   <th className="w-36 px-3 py-1.5 text-right">คงเหลือ (บาท)</th>
+                  {canEdit && <th className="w-24 px-3 py-1.5 text-center">จัดการ</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -832,19 +863,39 @@ export default function ProjectDetail() {
                         )}
                       </td>
                       <td className={`px-3 py-1.5 text-right font-mono font-semibold tabular-nums ${empty ? "" : signTone(remain)}`}>{baht(remain)}</td>
+                      {canEdit && (
+                        <td className="px-3 py-1.5 text-center">
+                          <button type="button" aria-label={`จัดการรายการ ${cat.name}`} title="เพิ่ม แก้ไข ลบ รายการของหมวดนี้" onClick={() => { setItemFilter(cat.name); setViewMode("itemized"); }} className="cursor-pointer rounded-lg p-1 text-slate-400 transition hover:text-amber-700 dark:text-slate-500">
+                            <Edit2 className="h-3.5 w-3.5" />
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
+                {sheet.unallocated !== 0 && (
+                  <tr className={sheet.unallocated < 0 ? "text-rose-700 dark:text-rose-400" : "text-slate-500 dark:text-slate-400"}>
+                    <td className="whitespace-nowrap px-3 py-1.5 font-semibold">{sheet.unallocated < 0 ? "แบ่งเกินงบ" : "ยังไม่ได้แบ่งหมวด"}</td>
+                    <td />
+                    <td className="px-3 py-1.5 text-right font-mono font-semibold tabular-nums">{baht(sheet.unallocated)}</td>
+                    <td className="px-3 py-1.5 text-right tabular-nums">{((sheet.unallocated / totalBudget) * 100).toFixed(1)}%</td>
+                    <td />
+                    <td />
+                    <td className="px-3 py-1.5 text-right font-mono font-semibold tabular-nums">{baht(sheet.unallocated)}</td>
+                    {canEdit && <td />}
+                  </tr>
+                )}
               </tbody>
               <tfoot className="border-t-2 border-slate-200 bg-slate-50 font-bold dark:border-slate-700 dark:bg-slate-800">
                 <tr>
                   <td className="px-3 py-1.5">รวมทุกหมวด</td>
                   <td className="px-3 py-1.5 text-right tabular-nums">{items.length}</td>
-                  <td className="px-3 py-1.5 text-right font-mono tabular-nums">{baht(catTotal.budgeted)}</td>
+                  <td className="px-3 py-1.5 text-right font-mono tabular-nums">{baht(totalBudget)}</td>
                   <td />
-                  <td className="px-3 py-1.5 text-right font-mono tabular-nums">{baht(catTotal.actual)}</td>
+                  <td className="px-3 py-1.5 text-right font-mono tabular-nums">{baht(totalActualSpent)}</td>
                   <td />
-                  <td className={`px-3 py-1.5 text-right font-mono tabular-nums ${signTone(catTotal.budgeted - catTotal.actual)}`}>{baht(catTotal.budgeted - catTotal.actual)}</td>
+                  <td className={`px-3 py-1.5 text-right font-mono tabular-nums ${signTone(remainingBudget)}`}>{baht(remainingBudget)}</td>
+                  {canEdit && <td />}
                 </tr>
               </tfoot>
             </table>
@@ -947,16 +998,16 @@ export default function ProjectDetail() {
                               min="0"
                               step="0.01"
                               className="w-24 rounded border border-slate-300 px-1.5 py-1 text-right text-sm dark:border-slate-700"
-                              value={editItem.unit_cost ?? editItem.budgeted_amount ?? 0}
+                              value={editItem.unit_cost ?? 0}
                               onChange={(e) => setEditItem({ ...editItem, unit_cost: e.target.value })}
                             />
                           ) : (
-                            baht(item.unit_cost || item.budgeted_amount)
+                            baht(budgetUnitCost(item))
                           )}
                         </td>
                         <td className="py-1.5 px-3 text-right tabular-nums font-mono font-bold text-slate-900 dark:text-slate-100">
                           {isRowEditing
-                            ? baht((Number(editItem.quantity) || 1) * (Number(editItem.unit_cost) || 0))
+                            ? baht(editedBudgetAmount(item, editItem))
                             : baht(item.budgeted_amount)}
                         </td>
                         <td className="py-1.5 px-2 text-center">

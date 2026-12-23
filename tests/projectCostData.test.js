@@ -1,7 +1,7 @@
 import { retentionPaymentCosts } from '../src/lib/retention.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { loadProjectCost } from '../src/lib/projectCostData.js'
+import { loadProjectCost, loadProjectTotals } from '../src/lib/projectCostData.js'
 
 const fakeClient = (errors = {}) => {
   const tables = []
@@ -41,6 +41,31 @@ test('retention payments are costed at the pre-VAT work amount, to the satang wh
   const parts = retentionPaymentCosts(vatAndWht, [{ amount: 3466.67 }, { amount: 3466.67 }, { amount: 3466.66 }])
   assert.equal(Math.round(parts.reduce((a, b) => a + b, 0) * 100) / 100, 10000)
   assert.deepEqual(retentionPaymentCosts({ contract_amount: 10000, vat_enabled: true, wht_enabled: false }, [{ amount: 5350 }]), [5000])
+})
+
+test('list totals match the project sheet, grouped per project', async () => {
+  const data = {
+    purchase_orders: [{ id: 'po1', project_id: 'p1', status: 'open', subtotal: 100 }, { id: 'po2', project_id: 'p2', status: 'open', subtotal: 7 }],
+    expenses: [{ id: 'e1', project_id: 'p1', subtotal: 50 }],
+    daily_labor_lines: [{ id: 'l1', project_id: 'p2', amount: 30, daily_labor_sheets: { status: 'จ่ายแล้ว' } }],
+    credit_notes: [{ id: 'c1', project_id: 'p1', status: 'ออกแล้ว', subtotal: 20 }],
+    payroll_entries: [{ id: 'w1', project_id: 'p3', status: 'paid', gross_pay: 40, ssf_employer: 2 }],
+    journal_entries: [{ id: 'j1', project_id: 'p3', accounting_status: 'อนุมัติแล้ว', journal_entry_lines: [{ debit: 5 }] }],
+    // p2 used one unit of a lot that p1's PO bought: p2 pays, p1 is credited
+    stock_issues: [{ id: 'i1', project_id: 'p2', approval_status: 'อนุมัติแล้ว', stock_issue_items: [{ id: 'k1', item_id: 'X', quantity: 1, unit_cost: 12 }] }],
+    stock_issue_lot_usage: [{ id: 'u1', issue_item_id: 'k1', qty: 1, lot_unit_cost: 10, lot_type: 'receipt', source_project_id: 'p1', stock_issues: { id: 'i1', project_id: 'p2', approval_status: 'อนุมัติแล้ว' } }],
+  }
+  const client = {
+    from: (table) => {
+      const q = { range: async () => ({ data: data[table] || [], error: null }) }
+      for (const m of ['select', 'eq', 'order']) q[m] = () => q
+      return q
+    },
+  }
+  const { totals, credits, warnings } = await loadProjectTotals([{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }], { client })
+  assert.deepEqual(warnings, [])
+  assert.deepEqual([...totals], [['p1', 140], ['p2', 49], ['p3', 47]])
+  assert.deepEqual([...credits], [['p1', 20], ['p2', 0], ['p3', 0]])
 })
 
 test('credit notes and payroll runs of the project are loaded into the sheet input', async () => {

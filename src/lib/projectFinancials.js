@@ -57,23 +57,42 @@ export function normalizeBudgetCategory(rawCat) {
   return BUDGET_CATEGORIES[0]
 }
 
-/**
- * Map an expense record (`expenses`) to the matching canonical project budget category.
- */
-export function resolveExpenseBudgetCategory(exp) {
-  const code = String(exp?.account_code || '').trim()
+/** Budget category fixed by the account code prefix, or null when the expense text decides. */
+export function budgetCategoryByCode(accountCode) {
+  const code = String(accountCode || '').trim()
   if (code.startsWith('511')) return BUDGET_CATEGORIES[0]
   if (code.startsWith('512')) return BUDGET_CATEGORIES[1]
   if (code.startsWith('514') || code.startsWith('152')) return BUDGET_CATEGORIES[2]
   if (code.startsWith('513')) return BUDGET_CATEGORIES[3]
   if (code.startsWith('52') || code.startsWith('53')) return BUDGET_CATEGORIES[4]
+  return null
+}
 
-  const catText = `${exp?.expense_category || ''} ${exp?.description || ''}`
-  if (/แรง|ช่าง/i.test(catText)) return BUDGET_CATEGORIES[1]
-  if (/เครื่องจักร|เครน|รถ|เช่า/i.test(catText)) return BUDGET_CATEGORIES[2]
-  if (/รับเหมา/i.test(catText)) return BUDGET_CATEGORIES[3]
-  if (/วัสดุ|อุปกรณ์|สาย|ท่อ|แผง|อินเวอร์เตอร์/i.test(catText)) return BUDGET_CATEGORIES[0]
-  return BUDGET_CATEGORIES[4]
+/** Budget category the wording points to, or null when no keyword matches. */
+export function budgetCategoryByText(text) {
+  const t = String(text || '')
+  if (/แรง|ช่าง/.test(t)) return BUDGET_CATEGORIES[1]
+  if (/เครื่องจักร|เครน|รถ|เช่า/.test(t)) return BUDGET_CATEGORIES[2]
+  if (/รับเหมา/.test(t)) return BUDGET_CATEGORIES[3]
+  if (/วัสดุ|อุปกรณ์|สาย|ท่อ|แผง|อินเวอร์เตอร์/.test(t)) return BUDGET_CATEGORIES[0]
+  return null
+}
+
+/** The account name points to another budget category than its code prefix: { byCode, byName }, else null. */
+export function accountNameCodeMismatch(accountCode, accountName) {
+  const byCode = budgetCategoryByCode(accountCode)
+  const byName = budgetCategoryByText(accountName)
+  return byCode && byName && byCode !== byName ? { byCode, byName } : null
+}
+
+/**
+ * Map an expense record (`expenses`) to the matching canonical project budget category.
+ */
+export function resolveExpenseBudgetCategory(exp) {
+  const byCode = budgetCategoryByCode(exp?.account_code)
+  if (byCode) return byCode
+
+  return budgetCategoryByText(`${exp?.expense_category || ''} ${exp?.description || ''}`) || BUDGET_CATEGORIES[4]
 }
 
 /**
@@ -171,4 +190,25 @@ export function calculateStoreMaterialNetCost(stockIssues = [], stockAdjustments
     netStoreDelta,
     netStoreCost: Math.max(0, netStoreDelta),
   }
+}
+
+/** Budget of an edited row: recomputed only when quantity or price changed, so a rename keeps the stored amount
+ * (unit_cost is rounded to satang, and quantity x unit_cost does not always give the budget back). */
+export function editedBudgetAmount(original, edited) {
+  const qty = Number(edited?.quantity) || 1
+  const cost = Number(edited?.unit_cost) || 0
+  if (original && qty === (Number(original.quantity) || 1) && cost === budgetUnitCost(original)) return Number(original.budgeted_amount) || 0
+  return Math.round(qty * cost * 100) / 100
+}
+
+/** Unit price of a budget row. Older rows have only budgeted_amount (unit_cost stayed 0), so derive it. */
+export function budgetUnitCost(item) {
+  if (Number(item?.unit_cost) > 0) return Number(item.unit_cost)
+  return Math.round(((Number(item?.budgeted_amount) || 0) / (Number(item?.quantity) || 1)) * 1e6) / 1e6
+}
+
+/** Budget rows already pulled from any BOQ (po_ref holds the BOQ number): pulling again adds to them. */
+export function boqImportedRows(items = []) {
+  const rows = items.filter((i) => /^BOQ/i.test(i?.po_ref || ''))
+  return { count: rows.length, refs: [...new Set(rows.map((i) => i.po_ref))] }
 }

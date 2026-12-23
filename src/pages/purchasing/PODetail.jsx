@@ -178,9 +178,10 @@ export default function PODetail() {
         setPo((prev) => ({ ...prev, quotation_url: upUrl }))
       }
     } catch (err) {
-      console.warn('Failed to upload quotation in detail:', err)
+      toast('แนบไฟล์ใบเสนอราคาไม่สำเร็จ: ' + err.message, 'error')
     } finally {
       setUploadingQuotation(false)
+      e.target.value = '' // the same file can be picked again after an error
     }
   }
 
