@@ -1,6 +1,7 @@
 // ไฟล์แนบทั้งระบบ — อัปโหลด/ดูไฟล์ผ่าน R2 (Cloudflare Pages Functions: /api/files/*)
 // ทุกโมดูลต้องเรียกผ่านไฟล์นี้เท่านั้น ห้ามต่อ R2 หรือ supabase.storage ตรงๆ
 import { supabase } from "./supabase";
+import { isFileUnused } from "./fileUsage";
 
 export const MAX_SIZE = 15 * 1024 * 1024; // ต้องตรงกับ MAX_SIZE ใน functions/_lib/files-common.js
 export const ACCEPT_ALL = "application/pdf,image/jpeg,image/png,image/webp";
@@ -221,4 +222,20 @@ export function discardFile(oldKey, keepKey = null) {
   deleteFile(oldKey).catch((err) =>
     console.warn("ลบไฟล์เก่าบน R2 ไม่สำเร็จ:", err.message),
   );
+}
+
+const FILE_COLUMNS = {
+  company_assets: ["image_url"],
+  quotations: ["signature_url", "attachment_url", "customer_po_file_url"],
+};
+
+// Like discardFile, but keeps the file while any row of the table still points at it.
+// Call after the save, or when an unsaved upload is replaced (a saved file is still referenced then, so it stays).
+export async function discardUnusedFile(table, oldKey, keepKey = null) {
+  if (!oldKey || oldKey === keepKey || isDirectUrl(oldKey)) return;
+  try {
+    if (await isFileUnused(supabase, table, FILE_COLUMNS[table], oldKey)) discardFile(oldKey, keepKey);
+  } catch (err) {
+    console.warn("ตรวจการใช้ไฟล์ไม่สำเร็จ จึงไม่ลบ:", err.message);
+  }
 }

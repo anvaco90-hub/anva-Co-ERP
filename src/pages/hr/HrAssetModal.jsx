@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { uploadFile } from '../../lib/files'
+import { discardUnusedFile, uploadFile } from '../../lib/files'
 import CurrencyInput from '../../components/CurrencyInput'
 import SearchableSelect from '../../components/SearchableSelect'
 import { X, Save, Camera, Briefcase } from 'lucide-react'
@@ -40,6 +40,7 @@ export default function HrAssetModal({ asset, assets = [], employees = [], onClo
     try {
       const uploaded = await uploadFile(file, 'company-assets')
       const url = uploaded.r2Key
+      discardUnusedFile('company_assets', form.image_url, url)
       if (url) setForm((f) => ({ ...f, image_url: url }))
     } catch (err) {
       setError(err.message)
@@ -91,6 +92,7 @@ export default function HrAssetModal({ asset, assets = [], employees = [], onClo
       }
       if (res.error?.code === '23505') throw new Error(`รหัสทรัพย์สิน ${form.asset_code.trim()} ถูกใช้แล้ว กรุณาใช้รหัสอื่น`)
       if (res.error) throw res.error
+      discardUnusedFile('company_assets', asset?.image_url, form.image_url)
       onSaved?.()
       onClose?.()
     } catch (err) {

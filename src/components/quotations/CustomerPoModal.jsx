@@ -1,7 +1,7 @@
 import { toast } from '../../lib/toast'
 import { useState, useEffect, useMemo } from 'react'
 import { supabase, fetchAll } from '../../lib/supabase'
-import { uploadQuotationFile, openFile } from '../../lib/files'
+import { discardUnusedFile, uploadQuotationFile, openFile } from '../../lib/files'
 import { isQuotationDirectApproval, resolveCustomerApprovalRef } from '../../lib/salesFlowUtils'
 import { buildIssuableStockLines, executeQuotationDirectStockIssue } from '../../lib/quotationStockCheck'
 import { useAuth } from '../../context/AuthContext'
@@ -83,6 +83,7 @@ export default function CustomerPoModal({
     setUploading(true)
     try {
       const url = await uploadQuotationFile(file)
+      discardUnusedFile('quotations', customerPoFileUrl, url)
       setCustomerPoFileUrl(url)
     } catch (err) {
       toast(err.message, 'error')
@@ -112,6 +113,7 @@ export default function CustomerPoModal({
 
       const { error } = await supabase.from('quotations').update(payload).eq('id', quotation.id)
       if (error) throw error
+      discardUnusedFile('quotations', quotation.customer_po_file_url, customerPoFileUrl)
 
       const updatedQt = { ...quotation, ...payload }
       // BLs are created per installment from the quotation page, never on approval

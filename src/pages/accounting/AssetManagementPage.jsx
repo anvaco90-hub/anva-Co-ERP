@@ -13,7 +13,7 @@ import { loadErrorOf } from '../../lib/loadError'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
 import { exportToCSV, formatThaiDate } from '../../lib/accounting'
-import { ACCEPT_IMAGES, uploadFile } from '../../lib/files'
+import { ACCEPT_IMAGES, discardUnusedFile, uploadFile } from '../../lib/files'
 import R2Image from '../../components/R2Image'
 import CurrencyInput from '../../components/CurrencyInput'
 import Pagination from '../../components/Pagination'
@@ -354,6 +354,7 @@ export default function AssetManagementPage() {
         throw saveErr
       }
 
+      discardUnusedFile('company_assets', assets.find((a) => a.id === editingAssetId)?.image_url, imageUrl)
       setShowRegisterModal(false)
       resetAssetForm()
       await loadData()
@@ -928,7 +929,10 @@ export default function AssetManagementPage() {
                                         if (delErr) throw delErr
                                       },
                                     })
-                                    if (deleted) await loadData()
+                                    if (deleted) {
+                                      discardUnusedFile('company_assets', a.image_url)
+                                      await loadData()
+                                    }
                                   } catch (err) {
                                     toast(`ลบสินทรัพย์ไม่สำเร็จ: ${rpcErrorText(err)}`)
                                   }
@@ -1297,7 +1301,9 @@ export default function AssetManagementPage() {
                       if (!f) return
                       setUploadingImage(true)
                       try {
-                        setImageUrl((await uploadFile(f, 'company-assets')).r2Key)
+                        const key = (await uploadFile(f, 'company-assets')).r2Key
+                        discardUnusedFile('company_assets', imageUrl, key)
+                        setImageUrl(key)
                       } catch (err) {
                         toast(err.message, 'error')
                       } finally {
