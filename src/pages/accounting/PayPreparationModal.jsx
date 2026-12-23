@@ -22,7 +22,6 @@ export default function PayPreparationModal({ doc, onClose, onPaid }) {
   const [accounts, setAccounts] = useState([])
   const [accountId, setAccountId] = useState('')
   const [whtForm, setWhtForm] = useState('WHT_3')
-  const [approver, setApprover] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -33,7 +32,7 @@ export default function PayPreparationModal({ doc, onClose, onPaid }) {
   const options = accounts.filter((a) => a.kind === kind)
   // the picked account must match the chosen kind; fall back to the first one
   const account = options.some((a) => a.id === accountId) ? accountId : options[0]?.id || ''
-  const formError = !payDate ? 'กรุณาระบุวันที่จ่ายเงิน' : pending && !approver.trim() ? 'ใบนี้ยังไม่ได้รับอนุมัติ: กรุณาระบุชื่อผู้อนุมัติ' : ''
+  const formError = !payDate ? 'กรุณาระบุวันที่จ่ายเงิน' : ''
   const canSubmit = !formError && account && !busy
 
   const submit = async () => {
@@ -45,7 +44,6 @@ export default function PayPreparationModal({ doc, onClose, onPaid }) {
         payDate,
         paymentAccountId: account,
         whtForm: directWht ? whtForm : null,
-        approver: pending ? approver.trim() : null,
       })
       onPaid?.()
     } catch (e) {
@@ -83,9 +81,7 @@ export default function PayPreparationModal({ doc, onClose, onPaid }) {
             </label>
           )}
           {pending && (
-            <label>ผู้อนุมัติ (อนุมัติและโอนจ่ายพร้อมกัน)
-              <input value={approver} onChange={(e) => setApprover(e.target.value)} className={inputCls} />
-            </label>
+            <p className="text-sm text-slate-600 dark:text-slate-300">ใบนี้ยังไม่ได้อนุมัติ: การโอนจ่ายจะบันทึกชื่อบัญชีที่ล็อกอินเป็นผู้อนุมัติด้วย</p>
           )}
         </div>
 
@@ -94,7 +90,7 @@ export default function PayPreparationModal({ doc, onClose, onPaid }) {
           <Row k="หัก ณ ที่จ่าย" v={Number(doc.total_wht || 0)} />
           <Row k="ยอดโอนสุทธิ" v={doc.net_amount} bold />
         </div>
-        <p className="text-sm text-slate-500">รายการที่ผูกใบค่าใช้จ่าย (EXP) หัก ณ ที่จ่ายตามที่ตั้งไว้ในใบค่าใช้จ่ายนั้น</p>
+        <p className="text-xs text-slate-500">รายการที่ผูกใบค่าใช้จ่าย (EXP) หัก ณ ที่จ่ายตามที่ตั้งไว้ในใบค่าใช้จ่ายนั้น</p>
 
         {(formError || error) && <p role="alert" className="text-sm text-rose-600">{error || formError}</p>}
         <div className="flex justify-end gap-2">

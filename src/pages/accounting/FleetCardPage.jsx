@@ -14,6 +14,8 @@ import { useAuth } from '../../context/AuthContext'
 import { FLEET_DIVISIONS, inMonthRange, plateByMonth, sumBy } from '../../lib/fleetCard'
 import Button from '../../components/common/Button'
 import PageHeader from '../../components/common/PageHeader'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import Modal from '../../components/common/Modal'
 import DetailModal, { DetailSection, DetailRow } from '../../components/common/DetailModal'
 import CurrencyInput from '../../components/CurrencyInput'
@@ -44,6 +46,7 @@ export default function FleetCardPage() {
   const [plates, setPlates] = useState([])
   const [projects, setProjects] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [fromMonth, setFromMonth] = useState(thisMonth)
   const [toMonth, setToMonth] = useState(thisMonth)
   const [editing, setEditing] = useState(null)
@@ -63,8 +66,7 @@ export default function FleetCardPage() {
       supabase.from('fleet_vehicles').select('id, plate').order('plate'),
       supabase.from('projects').select('id, project_code, project_name').order('project_name'),
     ])
-    if (f.error) toast(`โหลดรายการฟีดการ์ดไม่สำเร็จ: ${f.error.message}`, 'error')
-    if (v.error) toast(`โหลดทะเบียนรถไม่สำเร็จ (รัน migration 106 แล้วหรือยัง): ${v.error.message}`, 'error')
+    setLoadError(f.error ? loadErrorOf(f) : v.error ? `${loadErrorOf(v)} (รัน migration 106 แล้วหรือยัง)` : loadErrorOf(p))
     setRows(f.data || [])
     setPosted(await postedKeys('FLEET:'))
     setPlates((v.data || []).map((x) => x.plate))
@@ -138,6 +140,7 @@ export default function FleetCardPage() {
         subtitle="บันทึกการเติมน้ำมัน สรุปรายทะเบียนรถและรายฝ่าย"
         actions={<Button icon={<Plus className="h-4 w-4" />} onClick={openNew}>บันทึกเติมน้ำมัน</Button>}
       />
+      <LoadError error={loadError} onRetry={load} loading={loading} />
 
       <div className={`${card} flex flex-wrap items-end gap-3 text-sm`}>
         <label>
@@ -185,9 +188,9 @@ export default function FleetCardPage() {
         <table className="w-full text-left text-sm">
           <thead className="erp-thead">
             <tr>
-              <th className="py-3 px-4 whitespace-nowrap">ทะเบียนรถ</th>
-              {grid.months.map((m) => <th key={m} className="py-3 px-4 text-right whitespace-nowrap">{thaiMonth(m)}</th>)}
-              <th className="py-3 px-4 text-right whitespace-nowrap">รวม</th>
+              <th className="py-2 px-3 whitespace-nowrap">ทะเบียนรถ</th>
+              {grid.months.map((m) => <th key={m} className="py-2 px-3 text-right whitespace-nowrap">{thaiMonth(m)}</th>)}
+              <th className="py-2 px-3 text-right whitespace-nowrap">รวม</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -196,9 +199,9 @@ export default function FleetCardPage() {
             ) : (
               grid.rows.map((g) => (
                 <tr key={g.key} className="hover:bg-slate-50 dark:hover:bg-slate-800/50" {...rowClick(() => setQ(g.key))}>
-                  <td className="py-3 px-4 font-semibold">{g.key}</td>
-                  {grid.months.map((m) => <td key={m} className="py-3 px-4 text-right tabular-nums">{g.byMonth[m] ? baht(g.byMonth[m]) : '-'}</td>)}
-                  <td className="py-3 px-4 text-right tabular-nums font-semibold">{baht(g.total)}</td>
+                  <td className="py-1.5 px-3 font-semibold">{g.key}</td>
+                  {grid.months.map((m) => <td key={m} className="py-1.5 px-3 text-right tabular-nums">{g.byMonth[m] ? baht(g.byMonth[m]) : '-'}</td>)}
+                  <td className="py-1.5 px-3 text-right tabular-nums font-semibold">{baht(g.total)}</td>
                 </tr>
               ))
             )}
@@ -220,16 +223,16 @@ export default function FleetCardPage() {
         <table className="w-full text-left text-sm">
           <thead className="erp-thead">
             <tr>
-              <th className="py-3 px-4 whitespace-nowrap">วันที่เติม</th>
-              <th className="py-3 px-4 whitespace-nowrap">ทะเบียนรถ</th>
-              <th className="py-3 px-4">ปั๊ม</th>
-              <th className="py-3 px-4">ฝ่าย</th>
-              <th className="py-3 px-4">หน้างาน</th>
-              <th className="py-3 px-4 whitespace-nowrap">เลขที่ใบกำกับ</th>
-              <th className="py-3 px-4">ผู้เบิก</th>
-              <th className="py-3 px-4 whitespace-nowrap">วันที่ชำระ</th>
-              <th className="py-3 px-4 text-right">ยอด</th>
-              <th className="py-3 px-4 text-right">จัดการ</th>
+              <th className="py-2 px-3 whitespace-nowrap">วันที่เติม</th>
+              <th className="py-2 px-3 whitespace-nowrap">ทะเบียนรถ</th>
+              <th className="py-2 px-3">ปั๊ม</th>
+              <th className="py-2 px-3">ฝ่าย</th>
+              <th className="py-2 px-3">หน้างาน</th>
+              <th className="py-2 px-3 whitespace-nowrap">เลขที่ใบกำกับ</th>
+              <th className="py-2 px-3">ผู้เบิก</th>
+              <th className="py-2 px-3 whitespace-nowrap">วันที่ชำระ</th>
+              <th className="py-2 px-3 text-right">ยอด</th>
+              <th className="py-2 px-3 text-right">จัดการ</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -239,17 +242,17 @@ export default function FleetCardPage() {
               <tr><td colSpan={10} className="erp-empty">ไม่มีรายการในช่วงที่เลือก</td></tr>
             ) : (
               shown.map((r) => (
-                <tr key={r.id} onClick={() => setViewing(r)} title="คลิกเพื่อดูรายละเอียด" className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                  <td className="py-3 px-4 whitespace-nowrap">{formatThaiDate(r.transaction_date)}</td>
-                  <td className="py-3 px-4 font-semibold whitespace-nowrap">{r.vehicle_plate}</td>
-                  <td className="py-3 px-4">{r.station_name || '-'}</td>
-                  <td className="py-3 px-4">{r.division || '-'}</td>
-                  <td className="py-3 px-4">{[r.site_name, r.projects?.project_name].filter(Boolean).join(' · ') || '-'}</td>
-                  <td className="py-3 px-4">{r.slip_no || '-'}{r.vat_claim && <span className="ml-1 text-sm font-semibold text-emerald-600">VAT</span>}</td>
-                  <td className="py-3 px-4">{r.driver_name || '-'}</td>
-                  <td className="py-3 px-4 whitespace-nowrap">{r.paid_date ? formatThaiDate(r.paid_date) : <span className="text-amber-600">ยังไม่ชำระ</span>}</td>
-                  <td className="py-3 px-4 text-right tabular-nums font-semibold">{baht(r.amount)}</td>
-                  <td className="py-3 px-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                <tr key={r.id} {...rowClick(() => setViewing(r))} title="คลิกเพื่อดูรายละเอียด" className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                  <td className="py-1.5 px-3 whitespace-nowrap">{formatThaiDate(r.transaction_date)}</td>
+                  <td className="py-1.5 px-3 font-semibold whitespace-nowrap">{r.vehicle_plate}</td>
+                  <td className="py-1.5 px-3">{r.station_name || '-'}</td>
+                  <td className="py-1.5 px-3">{r.division || '-'}</td>
+                  <td className="py-1.5 px-3">{[r.site_name, r.projects?.project_name].filter(Boolean).join(' · ') || '-'}</td>
+                  <td className="py-1.5 px-3">{r.slip_no || '-'}{r.vat_claim && <span className="ml-1 text-sm font-semibold text-emerald-600">VAT</span>}</td>
+                  <td className="py-1.5 px-3">{r.driver_name || '-'}</td>
+                  <td className="py-1.5 px-3 whitespace-nowrap">{r.paid_date ? formatThaiDate(r.paid_date) : <span className="text-amber-600">ยังไม่ชำระ</span>}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums font-semibold">{baht(r.amount)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                     <Button size="sm" variant="ghost" onClick={() => setEditing({ ...r, project_id: r.project_id || '', paid_date: r.paid_date || '', slip_no: r.slip_no || '', site_name: r.site_name || '' })}><Pencil className="h-4 w-4" /></Button>
                     <Button size="sm" variant="ghost" onClick={() => remove(r)}><Trash2 className="h-4 w-4" /></Button>
                   </td>

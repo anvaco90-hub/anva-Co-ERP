@@ -182,48 +182,7 @@ export default function EmployeeDetailModal({
       }
       if (res.error) throw res.error
 
-      if (!isNew && employee?.id) {
-        const oldSal = Number(employee.salary || 0)
-        const newSal = Number(basePayload.salary || 0)
-        const oldPos = String(employee.position || '').trim()
-        const newPos = basePayload.position
-        const oldDept = String(employee.department || '').trim()
-        const newDept = basePayload.department
-        const oldStat = String(employee.status || 'active')
-        const newStat = basePayload.status
-
-        const salChanged = oldSal !== newSal
-        const posChanged = oldPos !== newPos || oldDept !== newDept
-        const statChanged = oldStat !== newStat
-
-        if ((salChanged || posChanged || statChanged) && !employeeHistoryTableUnavailable) {
-          const changeType =
-            salChanged && !posChanged && !statChanged
-              ? 'salary'
-              : posChanged && !salChanged && !statChanged
-                ? 'position'
-                : statChanged && !salChanged && !posChanged
-                  ? 'status'
-                  : 'update'
-
-          await supabase
-            .from('employee_history')
-            .insert({
-              emp_id: employee.id,
-              change_type: changeType,
-              old_department: oldDept || null,
-              new_department: newDept || null,
-              old_position: oldPos || null,
-              new_position: newPos || null,
-              old_salary: oldSal,
-              new_salary: newSal,
-              old_status: oldStat,
-              new_status: newStat,
-              effective_date: localToday(),
-            })
-            .then(() => {})
-        }
-      }
+      // salary / position / department / status history is written by trigger trg_employee_history (migration 191)
 
       onSaved?.(res.data)
       onClose?.()

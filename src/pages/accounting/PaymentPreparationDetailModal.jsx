@@ -30,7 +30,7 @@ export default function PaymentPreparationDetailModal({ doc, actions, onClose })
         {doc.notes && <DetailRow stacked label="หมายเหตุ" span="sm:col-span-2">{doc.notes}</DetailRow>}
       </DetailSection>
       <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
-        <table className="w-full text-left text-[13px]">
+        <table className="w-full text-left text-sm">
           <thead className="erp-thead text-xs">
             <tr>
               <th className="px-3 py-1.5">รายการ</th>

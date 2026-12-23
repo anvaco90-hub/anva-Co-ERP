@@ -300,14 +300,14 @@ export default function JobCostReportPage() {
           <table className="w-full min-w-[980px] text-left text-sm border-collapse">
             <thead className="erp-thead whitespace-nowrap">
               <tr>
-                <th className="py-3 px-4">โครงการ</th>
-                <th className="py-3 px-3 text-right">รายได้ (INV)</th>
-                <th className="py-3 px-3 text-right">ต้นทุนซื้อ (PO/ซื้อตรง)</th>
-                <th className="py-3 px-3 text-right">ค่าใช้จ่าย</th>
-                <th className="py-3 px-3 text-right">เบิกสโตร์สุทธิ</th>
-                <th className="py-3 px-3 text-right">ต้นทุนรวม</th>
-                <th className="py-3 px-3 text-right">กำไรขั้นต้น</th>
-                <th className="py-3 px-4 text-right">อัตรากำไร</th>
+                <th className="py-2 px-3">โครงการ</th>
+                <th className="py-2 px-3 text-right">รายได้ (INV)</th>
+                <th className="py-2 px-3 text-right">ต้นทุนซื้อ (PO/ซื้อตรง)</th>
+                <th className="py-2 px-3 text-right">ค่าใช้จ่าย</th>
+                <th className="py-2 px-3 text-right">เบิกสโตร์สุทธิ</th>
+                <th className="py-2 px-3 text-right">ต้นทุนรวม</th>
+                <th className="py-2 px-3 text-right">กำไรขั้นต้น</th>
+                <th className="py-2 px-3 text-right">อัตรากำไร</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -322,7 +322,7 @@ export default function JobCostReportPage() {
               ) : (
                 projectRows.map((r) => (
                   <tr key={r.project_id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50" {...rowClick(r.project_id && (() => navigate(`/projects/${r.project_id}`)))}>
-                    <td className="py-3 px-4">
+                    <td className="py-1.5 px-3">
                       <Link
                         to={`/projects/${r.project_id}`}
                         className="inline-flex items-center gap-1.5 font-semibold text-slate-800 hover:text-sky-600"
@@ -332,15 +332,15 @@ export default function JobCostReportPage() {
                         <span>{r.project_name}</span>
                       </Link>
                     </td>
-                    <td className="py-3 px-3 text-right tabular-nums font-semibold text-emerald-700">{baht(r.revenue)}</td>
-                    <td className="py-3 px-3 text-right tabular-nums">{baht(r.poCost)}</td>
-                    <td className="py-3 px-3 text-right tabular-nums">{baht(r.expenseCost)}</td>
-                    <td className="py-3 px-3 text-right tabular-nums text-amber-700">{baht(r.storeNetCost)}</td>
-                    <td className="py-3 px-3 text-right tabular-nums font-bold text-slate-900">{baht(r.totalCost)}</td>
-                    <td className={`py-3 px-3 text-right tabular-nums font-bold ${r.grossProfit >= 0 ? 'text-sky-600' : 'text-rose-600'}`}>
+                    <td className="py-1.5 px-3 text-right tabular-nums font-semibold text-emerald-700">{baht(r.revenue)}</td>
+                    <td className="py-1.5 px-3 text-right tabular-nums">{baht(r.poCost)}</td>
+                    <td className="py-1.5 px-3 text-right tabular-nums">{baht(r.expenseCost)}</td>
+                    <td className="py-1.5 px-3 text-right tabular-nums text-amber-700">{baht(r.storeNetCost)}</td>
+                    <td className="py-1.5 px-3 text-right tabular-nums font-bold text-slate-900">{baht(r.totalCost)}</td>
+                    <td className={`py-1.5 px-3 text-right tabular-nums font-bold ${r.grossProfit >= 0 ? 'text-sky-600' : 'text-rose-600'}`}>
                       {baht(r.grossProfit)}
                     </td>
-                    <td className="py-3 px-4 text-right tabular-nums font-semibold">{r.marginPct.toFixed(1)}%</td>
+                    <td className="py-1.5 px-3 text-right tabular-nums font-semibold">{r.marginPct.toFixed(1)}%</td>
                   </tr>
                 ))
               )}
@@ -348,16 +348,16 @@ export default function JobCostReportPage() {
             {projectRows.length > 0 && (
               <tfoot className="bg-slate-50 border-t-2 border-slate-200 font-bold text-slate-800 dark:bg-slate-800/50 dark:border-slate-700 dark:text-slate-100 whitespace-nowrap">
                 <tr>
-                  <td className="py-3 px-4">รวมทั้งหมด ({projectRows.length} โครงการ)</td>
-                  <td className="py-3 px-3 text-right tabular-nums text-emerald-700">{baht(totals.revenue)}</td>
-                  <td className="py-3 px-3 text-right tabular-nums">{baht(totals.poCost)}</td>
-                  <td className="py-3 px-3 text-right tabular-nums">{baht(totals.expenseCost)}</td>
-                  <td className="py-3 px-3 text-right tabular-nums text-amber-700">{baht(totals.storeNetCost)}</td>
-                  <td className="py-3 px-3 text-right tabular-nums">{baht(totals.totalCost)}</td>
-                  <td className={`py-3 px-3 text-right tabular-nums ${totals.grossProfit >= 0 ? 'text-sky-600' : 'text-rose-600'}`}>
+                  <td className="py-1.5 px-3">รวมทั้งหมด ({projectRows.length} โครงการ)</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums text-emerald-700">{baht(totals.revenue)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums">{baht(totals.poCost)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums">{baht(totals.expenseCost)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums text-amber-700">{baht(totals.storeNetCost)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums">{baht(totals.totalCost)}</td>
+                  <td className={`py-1.5 px-3 text-right tabular-nums ${totals.grossProfit >= 0 ? 'text-sky-600' : 'text-rose-600'}`}>
                     {baht(totals.grossProfit)}
                   </td>
-                  <td className="py-3 px-4 text-right tabular-nums">{totals.marginPct.toFixed(1)}%</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums">{totals.marginPct.toFixed(1)}%</td>
                 </tr>
               </tfoot>
             )}
@@ -368,29 +368,29 @@ export default function JobCostReportPage() {
           <table className="w-full min-w-[920px] text-left text-sm border-collapse">
             <thead className="erp-thead whitespace-nowrap">
               <tr>
-                <th className="py-3 px-4">เดือน (พ.ศ. {Number(selectedYear) + 543})</th>
-                <th className="py-3 px-3 text-right">รายได้ (INV)</th>
-                <th className="py-3 px-3 text-right">ต้นทุนซื้อ (PO/ซื้อตรง)</th>
-                <th className="py-3 px-3 text-right">ค่าใช้จ่าย</th>
-                <th className="py-3 px-3 text-right">เบิกสโตร์สุทธิ</th>
-                <th className="py-3 px-3 text-right">ต้นทุนรวม</th>
-                <th className="py-3 px-3 text-right">กำไรขั้นต้น</th>
-                <th className="py-3 px-4 text-right">อัตรากำไร</th>
+                <th className="py-2 px-3">เดือน (พ.ศ. {Number(selectedYear) + 543})</th>
+                <th className="py-2 px-3 text-right">รายได้ (INV)</th>
+                <th className="py-2 px-3 text-right">ต้นทุนซื้อ (PO/ซื้อตรง)</th>
+                <th className="py-2 px-3 text-right">ค่าใช้จ่าย</th>
+                <th className="py-2 px-3 text-right">เบิกสโตร์สุทธิ</th>
+                <th className="py-2 px-3 text-right">ต้นทุนรวม</th>
+                <th className="py-2 px-3 text-right">กำไรขั้นต้น</th>
+                <th className="py-2 px-3 text-right">อัตรากำไร</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {monthlyTrend.map((m) => (
                 <tr key={m.month} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                  <td className="py-2.5 px-4 font-semibold text-slate-800">{THAI_MONTHS_FULL[m.month - 1]}</td>
-                  <td className="py-2.5 px-3 text-right tabular-nums font-semibold text-emerald-700">{baht(m.revenue)}</td>
-                  <td className="py-2.5 px-3 text-right tabular-nums">{baht(m.poCost)}</td>
-                  <td className="py-2.5 px-3 text-right tabular-nums">{baht(m.expenseCost)}</td>
-                  <td className="py-2.5 px-3 text-right tabular-nums text-amber-700">{baht(m.storeNetCost)}</td>
-                  <td className="py-2.5 px-3 text-right tabular-nums font-bold text-slate-900">{baht(m.totalCost)}</td>
-                  <td className={`py-2.5 px-3 text-right tabular-nums font-bold ${m.grossProfit >= 0 ? 'text-sky-600' : 'text-rose-600'}`}>
+                  <td className="py-1.5 px-3 font-semibold text-slate-800">{THAI_MONTHS_FULL[m.month - 1]}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums font-semibold text-emerald-700">{baht(m.revenue)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums">{baht(m.poCost)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums">{baht(m.expenseCost)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums text-amber-700">{baht(m.storeNetCost)}</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums font-bold text-slate-900">{baht(m.totalCost)}</td>
+                  <td className={`py-1.5 px-3 text-right tabular-nums font-bold ${m.grossProfit >= 0 ? 'text-sky-600' : 'text-rose-600'}`}>
                     {baht(m.grossProfit)}
                   </td>
-                  <td className="py-2.5 px-4 text-right tabular-nums font-semibold">{m.marginPct.toFixed(1)}%</td>
+                  <td className="py-1.5 px-3 text-right tabular-nums font-semibold">{m.marginPct.toFixed(1)}%</td>
                 </tr>
               ))}
             </tbody>

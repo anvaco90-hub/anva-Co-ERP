@@ -207,7 +207,7 @@ test('each component that checks permission declares its own profile', () => {
 })
 
 test('purchasing pages use the shared matrix, so manager and accounting get the buttons', () => {
-  for (const name of ['PurchasingHub', 'PRList', 'PRDetail', 'POList', 'PODetail', 'Vendors']) {
+  for (const name of ['PurchasingHub', 'PRDetail', 'PODetail', 'Vendors']) {
     const src = read(`src/pages/purchasing/${name}.jsx`)
     assert.match(src, /can\(profile\??\.role, 'purchasing'\)/, name)
     assert.doesNotMatch(src, /canCreatePurchasing|canReceiveGoods/, name)

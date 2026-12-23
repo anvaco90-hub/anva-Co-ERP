@@ -974,7 +974,7 @@ export default function Dashboard() {
               <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 truncate">
                 ยอดขายตามสินค้าและบริการ
               </h2>
-              <p className="text-sm text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 วิเคราะห์สัดส่วนรายได้และปริมาณการขายแยกตามประเภทสินค้า วัสดุอุปกรณ์ และงานบริการ
               </p>
             </div>
@@ -1086,34 +1086,34 @@ export default function Dashboard() {
                 <table className="w-full text-left text-sm min-w-[720px]">
                   <thead className="erp-thead">
                     <tr>
-                      <th className="py-3 px-3 w-14 text-center">อันดับ</th>
-                      <th className="py-3 px-3.5">รายการสินค้า / บริการ</th>
-                      <th className="py-3 px-3 text-right">จำนวน</th>
-                      <th className="py-3 px-3 text-center">หน่วย</th>
-                      <th className="py-3 px-3.5 text-right">มูลค่ายอดขายรวม (บาท)</th>
-                      <th className="py-3 px-3.5 w-48 text-right">สัดส่วนยอดขาย (%)</th>
+                      <th className="py-2 px-3 w-14 text-center">อันดับ</th>
+                      <th className="py-2 px-3">รายการสินค้า / บริการ</th>
+                      <th className="py-2 px-3 text-right">จำนวน</th>
+                      <th className="py-2 px-3 text-center">หน่วย</th>
+                      <th className="py-2 px-3 text-right">มูลค่ายอดขายรวม (บาท)</th>
+                      <th className="py-2 px-3 w-48 text-right">สัดส่วนยอดขาย (%)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-50 dark:divide-slate-800 bg-white dark:bg-slate-900">
                     {displayedSalesByProduct.map((p) => (
                       <tr key={p.name} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
-                        <td className="py-3 px-3 text-center">
+                        <td className="py-1.5 px-3 text-center">
                           <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-sm font-semibold ${p.rank === 1 ? 'bg-[#07382A] text-[#F5F4EC] dark:bg-[#8FD4B1] dark:text-[#06261B]' : 'bg-[var(--surface-2)] text-[var(--text-muted)]'}`}>{p.rank}
                           </span>
                         </td>
-                        <td className="py-3 px-3.5 font-bold text-slate-900 dark:text-slate-100 break-words leading-snug max-w-md" title={p.name}>
+                        <td className="py-1.5 px-3 font-bold text-slate-900 dark:text-slate-100 break-words leading-snug max-w-md" title={p.name}>
                           {p.name}
                         </td>
-                        <td className="py-3 px-3 text-right font-mono font-medium text-slate-700 dark:text-slate-300">
+                        <td className="py-1.5 px-3 text-right tabular-nums font-mono font-medium text-slate-700 dark:text-slate-300">
                           {Number(p.totalQty).toLocaleString('th-TH')}
                         </td>
-                        <td className="py-3 px-3 text-center text-slate-500 dark:text-slate-400 font-medium">
+                        <td className="py-1.5 px-3 text-center text-slate-500 dark:text-slate-400 font-medium">
                           {p.unit}
                         </td>
-                        <td className="py-3 px-3.5 text-right font-mono font-bold text-slate-900 dark:text-slate-100">
+                        <td className="py-1.5 px-3 text-right tabular-nums font-mono font-bold text-slate-900 dark:text-slate-100">
                           {baht(p.totalAmount)}
                         </td>
-                        <td className="py-3 px-3.5 text-right">
+                        <td className="py-1.5 px-3 text-right tabular-nums">
                           <div className="flex items-center justify-end gap-2">
                             <div className="h-2 w-24 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                               <div
@@ -1148,34 +1148,34 @@ export default function Dashboard() {
                 <table className="w-full text-left text-sm min-w-[720px]">
                   <thead className="erp-thead">
                     <tr>
-                      <th className="py-3 px-3 w-14 text-center">อันดับ</th>
-                      <th className="py-3 px-3.5">ชื่อโครงการ / สัญญา</th>
-                      <th className="py-3 px-3 text-center">รหัส</th>
-                      <th className="py-3 px-3 text-center">จำนวนบิล</th>
-                      <th className="py-3 px-3.5 text-right">มูลค่ายอดขายรวม (บาท)</th>
-                      <th className="py-3 px-3.5 w-48 text-right">สัดส่วนยอดขาย (%)</th>
+                      <th className="py-2 px-3 w-14 text-center">อันดับ</th>
+                      <th className="py-2 px-3">ชื่อโครงการ / สัญญา</th>
+                      <th className="py-2 px-3 text-center">รหัส</th>
+                      <th className="py-2 px-3 text-center">จำนวนบิล</th>
+                      <th className="py-2 px-3 text-right">มูลค่ายอดขายรวม (บาท)</th>
+                      <th className="py-2 px-3 w-48 text-right">สัดส่วนยอดขาย (%)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-50 dark:divide-slate-800 bg-white dark:bg-slate-900">
                     {displayedSalesByProject.map((p) => (
                       <tr key={p.name} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition" {...rowClick(p.projectId && (() => navigate(`/projects/${p.projectId}`)))}>
-                        <td className="py-3 px-3 text-center">
+                        <td className="py-1.5 px-3 text-center">
                           <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-sm font-semibold ${p.rank === 1 ? 'bg-[#07382A] text-[#F5F4EC] dark:bg-[#8FD4B1] dark:text-[#06261B]' : 'bg-[var(--surface-2)] text-[var(--text-muted)]'}`}>{p.rank}
                           </span>
                         </td>
-                        <td className="py-3 px-3.5 font-bold text-slate-900 dark:text-slate-100 break-words leading-snug max-w-md" title={p.name}>
+                        <td className="py-1.5 px-3 font-bold text-slate-900 dark:text-slate-100 break-words leading-snug max-w-md" title={p.name}>
                           {p.name}
                         </td>
-                        <td className="py-3 px-3 text-center font-mono text-slate-500 dark:text-slate-400 font-medium">
+                        <td className="py-1.5 px-3 text-center font-mono text-slate-500 dark:text-slate-400 font-medium">
                           {p.code}
                         </td>
-                        <td className="py-3 px-3 text-center font-medium text-slate-700 dark:text-slate-300">
+                        <td className="py-1.5 px-3 text-center font-medium text-slate-700 dark:text-slate-300">
                           {p.count} งวด
                         </td>
-                        <td className="py-3 px-3.5 text-right font-mono font-bold text-slate-900 dark:text-slate-100">
+                        <td className="py-1.5 px-3 text-right tabular-nums font-mono font-bold text-slate-900 dark:text-slate-100">
                           {baht(p.totalAmount)}
                         </td>
-                        <td className="py-3 px-3.5 text-right">
+                        <td className="py-1.5 px-3 text-right tabular-nums">
                           <div className="flex items-center justify-end gap-2">
                             <div className="h-2 w-24 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                               <div
@@ -1222,7 +1222,7 @@ export default function Dashboard() {
               <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
                 รายได้และค่าใช้จ่ายรายเดือน
               </h2>
-              <p className="text-sm text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 เปรียบเทียบผลประกอบการกระแสเงินสดและสัดส่วนต้นทุนจากเอกสารจริงตลอด 12 เดือน
               </p>
             </div>
@@ -1333,14 +1333,14 @@ export default function Dashboard() {
               <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">
                 เอกสารล่าสุด
               </h3>
-              <p className="text-sm text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 ติดตามการเคลื่อนไหวของเอกสารข้ามฝ่าย (ใบแจ้งหนี้, ใบสำคัญจ่าย, ใบสั่งซื้อ, เจ้าหนี้การค้า)
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2.5 self-start sm:self-center shrink-0">
-            <span className="text-sm font-semibold px-3 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+            <span className="text-xs font-semibold px-3 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
               {recentDocuments.length} รายการ
             </span>
 
@@ -1639,7 +1639,7 @@ export default function Dashboard() {
                 <div className="min-w-0 pr-3">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-bold text-sm text-slate-900 break-words leading-snug dark:text-slate-100">{ap.vendor_name}</span>
-                    <span className={`rounded-full px-2 py-0.2 text-[9px] font-bold shrink-0 ${ap.alert_level === 'urgent' ? 'bg-rose-100 text-rose-800' :
+                    <span className={`rounded-full px-2 py-0.2 text-[11px] font-bold shrink-0 ${ap.alert_level === 'urgent' ? 'bg-rose-100 text-rose-800' :
                       ap.alert_level === 'warning' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
                       }`}>
                       {ap.alert_level === 'urgent' ? 'เกินกำหนด' : ap.alert_level === 'warning' ? 'เตือน' : 'ปกติ'}

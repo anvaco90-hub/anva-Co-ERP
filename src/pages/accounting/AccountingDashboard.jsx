@@ -5,6 +5,7 @@ import { X, Eye, FileText, LayoutDashboard, Plus, Search, Receipt, CalendarClock
 import { supabase, fetchAll } from '../../lib/supabase'
 import LoadError from '../../components/common/LoadError'
 import { loadErrorOf } from '../../lib/loadError'
+import { rowClick } from '../../lib/rowClick'
 import { withPayState } from '../../lib/expensesApi'
 import { PO_PAYMENT_SELECT, poPaymentModalProps } from '../../lib/purchasing'
 import { isCancelledStatus } from '../../lib/projectFinancials'
@@ -172,7 +173,7 @@ export default function AccountingDashboard() {
   // Helper for AP due-date status badge
   const getDueBadge = (dueDateStr, remaining) => {
     if (Number(remaining) <= 0) {
-      return <span className="inline-block whitespace-nowrap bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 text-sm px-2.5 py-0.5 rounded-md font-medium">ชำระแล้ว</span>
+      return <span className="inline-block whitespace-nowrap bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 text-xs px-2.5 py-0.5 rounded-md font-medium">ชำระแล้ว</span>
     }
     const today = new Date()
     today.setHours(0, 0, 0, 0)
@@ -180,15 +181,15 @@ export default function AccountingDashboard() {
     const diffDays = Math.ceil((due - today) / (1000 * 60 * 60 * 24))
 
     if (diffDays < 0) {
-      return <span className="inline-block whitespace-nowrap bg-rose-100 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300 text-sm px-2.5 py-0.5 rounded-md font-bold">เกินกำหนด {Math.abs(diffDays)} วัน</span>
+      return <span className="inline-block whitespace-nowrap bg-rose-100 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300 text-xs px-2.5 py-0.5 rounded-md font-bold">เกินกำหนด {Math.abs(diffDays)} วัน</span>
     }
     if (diffDays <= 3) {
-      return <span className="inline-block whitespace-nowrap bg-rose-50 text-rose-700 border border-rose-300 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800 text-sm px-2.5 py-0.5 rounded-md font-bold animate-pulse">ด่วน! ครบใน {diffDays} วัน</span>
+      return <span className="inline-block whitespace-nowrap bg-rose-50 text-rose-700 border border-rose-300 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800 text-xs px-2.5 py-0.5 rounded-md font-bold animate-pulse">ด่วน! ครบใน {diffDays} วัน</span>
     }
     if (diffDays <= 7) {
-      return <span className="inline-block whitespace-nowrap bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 text-sm px-2.5 py-0.5 rounded-md font-medium">เตือน: อีก {diffDays} วัน</span>
+      return <span className="inline-block whitespace-nowrap bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 text-xs px-2.5 py-0.5 rounded-md font-medium">เตือน: อีก {diffDays} วัน</span>
     }
-    return <span className="inline-block whitespace-nowrap bg-sky-100 text-sky-800 dark:bg-sky-950/50 dark:text-sky-300 text-sm px-2.5 py-0.5 rounded-md font-medium">ปกติ (เหลือ {diffDays} วัน)</span>
+    return <span className="inline-block whitespace-nowrap bg-sky-100 text-sky-800 dark:bg-sky-950/50 dark:text-sky-300 text-xs px-2.5 py-0.5 rounded-md font-medium">ปกติ (เหลือ {diffDays} วัน)</span>
   }
 
   return (
@@ -309,14 +310,14 @@ export default function AccountingDashboard() {
               <table className="table-auto w-full text-left text-sm text-slate-600 dark:text-slate-400 dark:text-slate-300">
                 <thead className="erp-thead">
                   <tr>
-                    <th className="px-3 py-2.5 whitespace-nowrap">เลขที่ / วันที่</th>
-                    <th className="px-3 py-2.5 whitespace-nowrap">คู่ค้า / หน้างาน</th>
-                    <th className="px-3 py-2.5 whitespace-nowrap">หมวดบัญชี / รายละเอียด</th>
-                    <th className="px-3 py-2.5 whitespace-nowrap">ภาษี (VAT / WHT)</th>
-                    <th className="px-3 py-2.5 text-right whitespace-nowrap">ยอดสุทธิ</th>
-                    <th className="px-3 py-2.5 text-center whitespace-nowrap">สถานะธุรกิจ</th>
-                    <th className="px-3 py-2.5 text-center whitespace-nowrap">สถานะบัญชี</th>
-                    <th className="px-3 py-2.5 text-center whitespace-nowrap">จัดการ</th>
+                    <th className="px-3 py-2 whitespace-nowrap">เลขที่ / วันที่</th>
+                    <th className="px-3 py-2 whitespace-nowrap">คู่ค้า / หน้างาน</th>
+                    <th className="px-3 py-2 whitespace-nowrap">หมวดบัญชี / รายละเอียด</th>
+                    <th className="px-3 py-2 whitespace-nowrap">ภาษี (VAT / WHT)</th>
+                    <th className="px-3 py-2 text-right whitespace-nowrap">ยอดสุทธิ</th>
+                    <th className="px-3 py-2 text-center whitespace-nowrap">สถานะธุรกิจ</th>
+                    <th className="px-3 py-2 text-center whitespace-nowrap">สถานะบัญชี</th>
+                    <th className="px-3 py-2 text-center whitespace-nowrap">จัดการ</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -335,15 +336,15 @@ export default function AccountingDashboard() {
                       return (
                           <tr
                             key={exp.id}
-                            onClick={() => setSelectedDetail({ type: 'expense', data: exp })}
+                            {...rowClick(() => setSelectedDetail({ type: 'expense', data: exp }))}
                             className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
                             title="คลิกเพื่อดูรายละเอียดค่าใช้จ่าย"
                           >
-                            <td className="px-3 py-2.5 whitespace-nowrap">
+                            <td className="px-3 py-1.5 whitespace-nowrap">
                               <span className="font-mono font-bold text-sky-800 block">{exp.expense_no}</span>
                               <span className="text-xs text-slate-400 dark:text-slate-500 font-mono">{exp.expense_date}</span>
                             </td>
-                            <td className="px-3 py-2.5 min-w-[140px]">
+                            <td className="px-3 py-1.5 min-w-[140px]">
                               <div className="font-semibold text-slate-900 dark:text-slate-100 truncate max-w-[180px]" title={vendorName}>
                                 {vendorName}
                               </div>
@@ -357,7 +358,7 @@ export default function AccountingDashboard() {
                                 )}
                               </div>
                             </td>
-                            <td className="px-3 py-2.5 min-w-[180px] max-w-[260px]">
+                            <td className="px-3 py-1.5 min-w-[180px] max-w-[260px]">
                               <div className="flex items-center gap-1.5">
                                 <span className="font-mono text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
                                   {exp.account_code || '5110-01'}
@@ -372,10 +373,10 @@ export default function AccountingDashboard() {
                                 {exp.description}
                               </span>
                             </td>
-                            <td className="px-3 py-2.5 whitespace-nowrap">
+                            <td className="px-3 py-1.5 whitespace-nowrap">
                               {Number(exp.vat_amount) > 0 ? (
                                 <div>
-                                  <span className="font-mono font-bold text-sky-900 block text-xs">
+                                  <span className="font-mono font-bold text-sky-900 block text-sm">
                                     {exp.vendor_tax_invoice_no || '-'}
                                   </span>
                                   <span className="text-xs text-slate-500 dark:text-slate-400 font-sans tabular-nums">
@@ -390,22 +391,22 @@ export default function AccountingDashboard() {
                                   <span className="font-bold text-amber-700 text-xs font-sans tabular-nums">
                                     หัก {exp.wht_rate}% ({baht(exp.wht_amount)} บ.)
                                   </span>
-                                  <span className="inline-block text-[9px] bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 dark:bg-amber-500/15 px-1 rounded font-bold">
+                                  <span className="inline-block text-[11px] bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 dark:bg-amber-500/15 px-1 rounded font-bold">
                                     {whtForm}
                                   </span>
                                 </div>
                               )}
                             </td>
-                            <td className="px-3 py-2.5 text-right font-sans tabular-nums font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                            <td className="px-3 py-1.5 text-right font-sans tabular-nums font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
                               {baht(exp.total_amount)}
                             </td>
-                            <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                            <td className="px-3 py-1.5 text-center whitespace-nowrap">
                               {getBusinessStatusBadge(exp.status)}
                             </td>
-                            <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                            <td className="px-3 py-1.5 text-center whitespace-nowrap">
                               {getAccountingStatusBadge(exp.accounting_status)}
                             </td>
-                            <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                            <td className="px-3 py-1.5 text-center whitespace-nowrap">
                               <div className="flex items-center justify-center gap-1.5">
                                 {/* new-style EXP: open dedicated document page; legacy EXP: open detail modal */}
                                 {exp.is_legacy === false ? (
@@ -454,15 +455,15 @@ export default function AccountingDashboard() {
             <table className="table-auto w-full text-left text-sm text-slate-600 dark:text-slate-400">
               <thead className="erp-thead">
                 <tr>
-                  <th className="px-3 py-2.5 whitespace-nowrap">กำหนดจ่าย</th>
-                  <th className="px-3 py-2.5 whitespace-nowrap">ผู้จำหน่าย / คู่ค้า</th>
-                  <th className="px-3 py-2.5 whitespace-nowrap">เลขที่ใบกำกับ / PO</th>
-                  <th className="px-3 py-2.5 text-right whitespace-nowrap">ยอดหนี้สุทธิ</th>
-                  <th className="px-3 py-2.5 text-right whitespace-nowrap">จ่ายแล้ว</th>
-                  <th className="px-3 py-2.5 text-right whitespace-nowrap">ยอดคงค้าง</th>
-                  <th className="px-3 py-2.5 text-center whitespace-nowrap">เครดิต (วัน)</th>
-                  <th className="px-3 py-2.5 text-center whitespace-nowrap">สถานะนัดจ่าย</th>
-                  <th className="px-3 py-2.5 text-center whitespace-nowrap">จัดการ</th>
+                  <th className="px-3 py-2 whitespace-nowrap">กำหนดจ่าย</th>
+                  <th className="px-3 py-2 whitespace-nowrap">ผู้จำหน่าย / คู่ค้า</th>
+                  <th className="px-3 py-2 whitespace-nowrap">เลขที่ใบกำกับ / PO</th>
+                  <th className="px-3 py-2 text-right whitespace-nowrap">ยอดหนี้สุทธิ</th>
+                  <th className="px-3 py-2 text-right whitespace-nowrap">จ่ายแล้ว</th>
+                  <th className="px-3 py-2 text-right whitespace-nowrap">ยอดคงค้าง</th>
+                  <th className="px-3 py-2 text-center whitespace-nowrap">เครดิต (วัน)</th>
+                  <th className="px-3 py-2 text-center whitespace-nowrap">สถานะนัดจ่าย</th>
+                  <th className="px-3 py-2 text-center whitespace-nowrap">จัดการ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -470,23 +471,23 @@ export default function AccountingDashboard() {
                 {filteredAp.map((item) => (
                     <tr
                       key={item.id}
-                      onClick={() => setSelectedDetail({ type: 'ap', data: item })}
+                      {...rowClick(() => setSelectedDetail({ type: 'ap', data: item }))}
                       className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
                       title="คลิกเพื่อดูรายละเอียดเจ้าหนี้การค้า"
                     >
-                      <td className="px-3 py-2.5 font-mono font-bold text-slate-900 dark:text-slate-100 text-sm whitespace-nowrap">{item.due_date}</td>
-                      <td className="px-3 py-2.5 font-semibold text-slate-900 dark:text-slate-100 min-w-[140px]">{item.vendor_name}</td>
-                      <td className="px-3 py-2.5 text-sm font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">{item.invoice_no || item.po_no || '-'}
+                      <td className="px-3 py-1.5 font-mono font-bold text-slate-900 dark:text-slate-100 text-sm whitespace-nowrap">{item.due_date}</td>
+                      <td className="px-3 py-1.5 font-semibold text-slate-900 dark:text-slate-100 min-w-[140px]">{item.vendor_name}</td>
+                      <td className="px-3 py-1.5 text-sm font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">{item.invoice_no || item.po_no || '-'}
                         {isApAwaitingReceipt(item, receivedPoIds) && (
                           <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-xs font-sans" title="ยังไม่รับของ: ไม่นับในยอดหนี้ AP รวม">ยังไม่รับของ</span>
                         )}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-sans tabular-nums text-slate-900 dark:text-slate-100 whitespace-nowrap">{baht(item.total_debt)}</td>
-                      <td className="px-3 py-2.5 text-right font-sans tabular-nums text-emerald-600 whitespace-nowrap">{baht(item.paid_amount || 0)}</td>
-                      <td className="px-3 py-2.5 text-right font-sans tabular-nums font-bold text-rose-600 whitespace-nowrap">{baht(item.remaining_amount)}</td>
-                      <td className="px-3 py-2.5 text-center font-sans tabular-nums text-sm whitespace-nowrap">{item.credit_days || 30}</td>
-                      <td className="px-3 py-2.5 text-center whitespace-nowrap">{getDueBadge(item.due_date, item.remaining_amount)}</td>
-                      <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                      <td className="px-3 py-1.5 text-right font-sans tabular-nums text-slate-900 dark:text-slate-100 whitespace-nowrap">{baht(item.total_debt)}</td>
+                      <td className="px-3 py-1.5 text-right font-sans tabular-nums text-emerald-600 whitespace-nowrap">{baht(item.paid_amount || 0)}</td>
+                      <td className="px-3 py-1.5 text-right font-sans tabular-nums font-bold text-rose-600 whitespace-nowrap">{baht(item.remaining_amount)}</td>
+                      <td className="px-3 py-1.5 text-center font-sans tabular-nums text-sm whitespace-nowrap">{item.credit_days || 30}</td>
+                      <td className="px-3 py-1.5 text-center whitespace-nowrap">{getDueBadge(item.due_date, item.remaining_amount)}</td>
+                      <td className="px-3 py-1.5 text-center whitespace-nowrap">
                         {Number(item.remaining_amount) > 0 && (
                           <button
                               onClick={(e) => {
@@ -513,13 +514,13 @@ export default function AccountingDashboard() {
             <table className="table-auto w-full text-left text-sm text-slate-600 dark:text-slate-400">
               <thead className="erp-thead">
                 <tr>
-                  <th className="px-3 py-2.5 whitespace-nowrap">หน้างาน</th>
-                  <th className="px-3 py-2.5 whitespace-nowrap">ผู้ว่าจ้าง / ลูกค้า</th>
-                  <th className="px-3 py-2.5 text-right whitespace-nowrap">ยอดเงินประกันผลงาน</th>
-                  <th className="px-3 py-2.5 text-center whitespace-nowrap">หัก (%)</th>
-                  <th className="px-3 py-2.5 text-center whitespace-nowrap">ระยะเวลารับประกัน</th>
-                  <th className="px-3 py-2.5 text-center whitespace-nowrap">วันที่ครบกำหนดคืนเงิน</th>
-                  <th className="px-3 py-2.5 text-center whitespace-nowrap">สถานะ</th>
+                  <th className="px-3 py-2 whitespace-nowrap">หน้างาน</th>
+                  <th className="px-3 py-2 whitespace-nowrap">ผู้ว่าจ้าง / ลูกค้า</th>
+                  <th className="px-3 py-2 text-right whitespace-nowrap">ยอดเงินประกันผลงาน</th>
+                  <th className="px-3 py-2 text-center whitespace-nowrap">หัก (%)</th>
+                  <th className="px-3 py-2 text-center whitespace-nowrap">ระยะเวลารับประกัน</th>
+                  <th className="px-3 py-2 text-center whitespace-nowrap">วันที่ครบกำหนดคืนเงิน</th>
+                  <th className="px-3 py-2 text-center whitespace-nowrap">สถานะ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -527,19 +528,19 @@ export default function AccountingDashboard() {
                 {filteredRetention.map((item) => (
                     <tr
                       key={item.id}
-                      onClick={() => setSelectedDetail({ type: 'retention', data: item })}
+                      {...rowClick(() => setSelectedDetail({ type: 'retention', data: item }))}
                       className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
                       title="คลิกเพื่อดูรายละเอียดเงินประกันผลงาน"
                     >
-                      <td className="px-3 py-2.5 font-semibold text-slate-900 dark:text-slate-100 min-w-[160px]">
+                      <td className="px-3 py-1.5 font-semibold text-slate-900 dark:text-slate-100 min-w-[160px]">
                         {item.projects?.project_code} - {item.projects?.project_name || item.project_name}
                       </td>
-                      <td className="px-3 py-2.5 text-sm text-slate-700 dark:text-slate-300 min-w-[130px]">{item.customer_name}</td>
-                      <td className="px-3 py-2.5 text-right font-sans tabular-nums font-bold text-amber-700 whitespace-nowrap">{baht(item.retention_amount)}</td>
-                      <td className="px-3 py-2.5 text-center font-sans tabular-nums text-sm whitespace-nowrap">{item.percentage || 5}%</td>
-                      <td className="px-3 py-2.5 text-center text-sm whitespace-nowrap">{item.warranty_period_months} เดือน</td>
-                      <td className="px-3 py-2.5 text-center font-mono text-sm font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">{item.release_date}</td>
-                      <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                      <td className="px-3 py-1.5 text-sm text-slate-700 dark:text-slate-300 min-w-[130px]">{item.customer_name}</td>
+                      <td className="px-3 py-1.5 text-right font-sans tabular-nums font-bold text-amber-700 whitespace-nowrap">{baht(item.retention_amount)}</td>
+                      <td className="px-3 py-1.5 text-center font-sans tabular-nums text-sm whitespace-nowrap">{item.percentage || 5}%</td>
+                      <td className="px-3 py-1.5 text-center text-sm whitespace-nowrap">{item.warranty_period_months} เดือน</td>
+                      <td className="px-3 py-1.5 text-center font-mono text-sm font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">{item.release_date}</td>
+                      <td className="px-3 py-1.5 text-center whitespace-nowrap">
                         {item.status === 'released'
                           ? <StatusBadge status="success" label="รับเงินคืนแล้ว" />
                           : <StatusBadge status="warning" label="รอครบกำหนดคืนเงิน" />}
@@ -558,13 +559,13 @@ export default function AccountingDashboard() {
             <table className="table-auto w-full text-left text-sm text-slate-600 dark:text-slate-400">
               <thead className="erp-thead">
                 <tr>
-                  <th className="px-3 py-2.5 whitespace-nowrap">วันที่ทำรายการ</th>
-                  <th className="px-3 py-2.5 whitespace-nowrap">ทะเบียนรถ</th>
-                  <th className="px-3 py-2.5 whitespace-nowrap">ผู้ขับขี่</th>
-                  <th className="px-3 py-2.5 whitespace-nowrap">หน้างาน</th>
-                  <th className="px-3 py-2.5 whitespace-nowrap">ปั๊ม</th>
-                  <th className="px-3 py-2.5 text-right whitespace-nowrap">ลิตร</th>
-                  <th className="px-3 py-2.5 text-right whitespace-nowrap">ยอด</th>
+                  <th className="px-3 py-2 whitespace-nowrap">วันที่ทำรายการ</th>
+                  <th className="px-3 py-2 whitespace-nowrap">ทะเบียนรถ</th>
+                  <th className="px-3 py-2 whitespace-nowrap">ผู้ขับขี่</th>
+                  <th className="px-3 py-2 whitespace-nowrap">หน้างาน</th>
+                  <th className="px-3 py-2 whitespace-nowrap">ปั๊ม</th>
+                  <th className="px-3 py-2 text-right whitespace-nowrap">ลิตร</th>
+                  <th className="px-3 py-2 text-right whitespace-nowrap">ยอด</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -572,19 +573,19 @@ export default function AccountingDashboard() {
                 {filteredFleet.map((item) => (
                     <tr
                       key={item.id}
-                      onClick={() => setSelectedDetail({ type: 'fleet', data: item })}
+                      {...rowClick(() => setSelectedDetail({ type: 'fleet', data: item }))}
                       className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
                       title="คลิกเพื่อดูรายละเอียดบัตรน้ำมัน"
                     >
-                      <td className="px-3 py-2.5 text-sm font-mono whitespace-nowrap">{item.transaction_date}</td>
-                      <td className="px-3 py-2.5 font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">{item.vehicle_plate}</td>
-                      <td className="px-3 py-2.5 text-sm text-slate-700 dark:text-slate-300 whitespace-nowrap">{item.card_holder}</td>
-                      <td className="px-3 py-2.5 text-sm text-sky-700 whitespace-nowrap">
+                      <td className="px-3 py-1.5 text-sm font-mono whitespace-nowrap">{item.transaction_date}</td>
+                      <td className="px-3 py-1.5 font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">{item.vehicle_plate}</td>
+                      <td className="px-3 py-1.5 text-sm text-slate-700 dark:text-slate-300 whitespace-nowrap">{item.card_holder}</td>
+                      <td className="px-3 py-1.5 text-sm text-sky-700 whitespace-nowrap">
                         {item.projects?.project_code || 'ทั่วไป'}
                       </td>
-                      <td className="px-3 py-2.5 text-sm text-slate-500 dark:text-slate-400 min-w-[120px]">{item.station_name}</td>
-                      <td className="px-3 py-2.5 text-right font-sans tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">{item.liters} L</td>
-                      <td className="px-3 py-2.5 text-right font-sans tabular-nums font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">{baht(item.amount)}</td>
+                      <td className="px-3 py-1.5 text-sm text-slate-500 dark:text-slate-400 min-w-[120px]">{item.station_name}</td>
+                      <td className="px-3 py-1.5 text-right font-sans tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">{item.liters} L</td>
+                      <td className="px-3 py-1.5 text-right font-sans tabular-nums font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">{baht(item.amount)}</td>
                     </tr>
                 ))}
                   </tbody>

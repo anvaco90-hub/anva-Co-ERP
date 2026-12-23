@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
+import { rowClick } from '../../lib/rowClick'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRightLeft, Building2, FileText, Paperclip, Plus, Search, X } from 'lucide-react'
+import { ArrowRightLeft, Building2, FileText, Paperclip, Plus, Receipt, Search, X } from 'lucide-react'
 import StatusBadge from '../../components/common/StatusBadge'
 import SkeletonTable from '../../components/common/SkeletonTable'
+import PageHeader from '../../components/common/PageHeader'
+import Button from '../../components/common/Button'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import Pagination from '../../components/Pagination'
 import R2Image from '../../components/R2Image'
 import { fetchExpenses } from '../../lib/expensesApi'
@@ -55,13 +60,14 @@ export default function ExpenseListPage() {
   const [data, setData] = useState({ rows: [], total: 0 })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [projectsError, setProjectsError] = useState('')
 
   useEffect(() => {
     supabase
       .from('projects')
       .select('id, project_code, project_name')
       .order('project_code')
-      .then(({ data: p }) => setProjects(p || []))
+      .then((res) => { setProjectsError(loadErrorOf(res)); setProjects(res.data || []) })
   }, [])
 
   const load = useCallback(async () => {
@@ -84,33 +90,22 @@ export default function ExpenseListPage() {
   const hasFilter = Boolean(search || payStatus || projectId || from || to)
   const clearFilters = () => { setSearch(''); setPayStatus(''); setProjectId(''); setFrom(''); setTo('') }
   const inputCls = 'rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-1 focus:ring-emerald-600/20'
-  const btnSecondary = 'inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3.5 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-200 shadow-2xs transition'
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">ค่าใช้จ่าย (EXP)</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">บันทึกค่าใช้จ่ายโครงการและค่าใช้จ่ายสำนักงาน พร้อมสถานะการจ่ายเงิน</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link to={LIST} className={btnSecondary}>
-            <ArrowRightLeft className="h-3.5 w-3.5" />
-            <span>เงินสำรองจ่ายรอคืน</span>
-          </Link>
-          <Link to={`${LIST}/new?kind=internal`} className={btnSecondary}>
-            <Building2 className="h-3.5 w-3.5" />
-            <span>สร้างค่าใช้จ่ายสำนักงาน</span>
-          </Link>
-          <Link
-            to={`${LIST}/new`}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)]   px-3.5 py-1.5 text-sm font-semibold text-white dark:text-slate-950 shadow-xs transition"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>สร้างใหม่</span>
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        icon={Receipt}
+        title="ค่าใช้จ่าย (EXP)"
+        subtitle="บันทึกค่าใช้จ่ายโครงการและค่าใช้จ่ายสำนักงาน พร้อมสถานะการจ่ายเงิน"
+        actions={(
+          <>
+            <Button as={Link} to={LIST} variant="secondary" size="sm" icon={<ArrowRightLeft className="h-3.5 w-3.5" />}>เงินสำรองจ่ายรอคืน</Button>
+            <Button as={Link} to={`${LIST}/new?kind=internal`} variant="secondary" size="sm" icon={<Building2 className="h-3.5 w-3.5" />}>สร้างค่าใช้จ่ายสำนักงาน</Button>
+            <Button as={Link} to={`${LIST}/new`} size="sm" icon={<Plus className="h-3.5 w-3.5" />}>สร้างใหม่</Button>
+          </>
+        )}
+      />
+      <LoadError error={projectsError} />
 
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 flex flex-wrap items-center gap-2 text-sm">
         <div className="relative min-w-[220px] max-w-sm flex-1">
@@ -165,13 +160,13 @@ export default function ExpenseListPage() {
           <table className="table-auto w-full text-left text-sm divide-y divide-slate-200 dark:divide-slate-800">
             <thead className="erp-thead">
               <tr>
-                <th className="py-3 px-3 w-16 text-center">เอกสาร</th>
-                <th className="py-3 px-3 whitespace-nowrap">วันที่</th>
-                <th className="py-3 px-3 whitespace-nowrap">เลขที่</th>
-                <th className="py-3 px-3 min-w-[220px]">ผู้จำหน่าย / โปรเจค</th>
-                <th className="py-3 px-3">หมวดหมู่</th>
-                <th className="py-3 px-3 text-right whitespace-nowrap">ยอดรวม (บาท)</th>
-                <th className="py-3 px-3 text-center whitespace-nowrap">สถานะ</th>
+                <th className="py-2 px-3 w-16 text-center">เอกสาร</th>
+                <th className="py-2 px-3 whitespace-nowrap">วันที่</th>
+                <th className="py-2 px-3 whitespace-nowrap">เลขที่</th>
+                <th className="py-2 px-3 min-w-[220px]">ผู้จำหน่าย / โปรเจค</th>
+                <th className="py-2 px-3">หมวดหมู่</th>
+                <th className="py-2 px-3 text-right whitespace-nowrap">ยอดรวม (บาท)</th>
+                <th className="py-2 px-3 text-center whitespace-nowrap">สถานะ</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -191,18 +186,18 @@ export default function ExpenseListPage() {
                   return (
                     <tr
                       key={row.id}
-                      onClick={() => navigate(`${LIST}/${row.id}`)}
-                      className="cursor-pointer transition-colors hover:bg-emerald-50/70 dark:hover:bg-slate-800/90"
+                      {...rowClick(() => navigate(`${LIST}/${row.id}`))}
+                      className="cursor-pointer transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/90"
                     >
-                      <td className="py-2 px-3 text-center align-middle">
+                      <td className="py-1.5 px-3 text-center align-middle">
                         {key && !isPdf(key) ? (
                           <R2Image fileKey={key} alt={`เอกสาร ${row.expense_no}`} className="mx-auto h-10 w-10 rounded-lg object-cover border border-slate-200 dark:border-slate-700" />
                         ) : (
                           <FileText className={`mx-auto h-6 w-6 ${key ? 'text-sky-600' : 'text-slate-300 dark:text-slate-600'}`} aria-hidden="true" />
                         )}
                       </td>
-                      <td className="py-2 px-3 align-middle whitespace-nowrap tabular-nums text-slate-600 dark:text-slate-300">{row.expense_date || '-'}</td>
-                      <td className="py-2 px-3 align-middle whitespace-nowrap">
+                      <td className="py-1.5 px-3 align-middle whitespace-nowrap tabular-nums text-slate-600 dark:text-slate-300">{row.expense_date || '-'}</td>
+                      <td className="py-1.5 px-3 align-middle whitespace-nowrap">
                         <Link
                           to={`${LIST}/${row.id}`}
                           onClick={(e) => e.stopPropagation()}
@@ -213,15 +208,15 @@ export default function ExpenseListPage() {
                         </Link>
                         {row.is_legacy && <div className="text-xs text-slate-400">รูปแบบเดิม</div>}
                       </td>
-                      <td className="py-2 px-3 align-middle">
+                      <td className="py-1.5 px-3 align-middle">
                         <div className="font-semibold text-slate-900 dark:text-slate-100">{row._party}</div>
                         <div className="text-xs text-slate-500 dark:text-slate-400">
                           {project ? `${project.project_code} ${project.project_name || ''}` : 'HQ'}
                         </div>
                       </td>
-                      <td className="py-2 px-3 align-middle text-slate-600 dark:text-slate-300">{row.expense_category || '-'}</td>
-                      <td className="py-2 px-3 align-middle text-right font-bold tabular-nums text-slate-900 dark:text-slate-100">{baht(row.total_amount)}</td>
-                      <td className="py-2 px-3 align-middle text-center">
+                      <td className="py-1.5 px-3 align-middle text-slate-600 dark:text-slate-300">{row.expense_category || '-'}</td>
+                      <td className="py-1.5 px-3 align-middle text-right font-bold tabular-nums text-slate-900 dark:text-slate-100">{baht(row.total_amount)}</td>
+                      <td className="py-1.5 px-3 align-middle text-center">
                         <StatusBadge group={PAY_GROUP[st] || 'draft'} label={st} />
                       </td>
                     </tr>

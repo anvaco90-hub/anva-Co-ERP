@@ -369,7 +369,7 @@ export default function SalesDocFormPage({ docType }) {
           </Link>
           <div>
             <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">{invTitle ? `สร้าง${invTitle}` : meta.createLabel}</h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400">เลขที่เอกสารออกอัตโนมัติเมื่อบันทึก</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">เลขที่เอกสารออกอัตโนมัติเมื่อบันทึก</p>
           </div>
         </div>
       </div>
@@ -423,7 +423,7 @@ export default function SalesDocFormPage({ docType }) {
                       const free = r.status === 'ยังไม่วางบิล'
                       return (
                         <tr key={r.seq} className={free ? '' : 'text-slate-400'}>
-                          <td className="py-2 px-3 w-10">
+                          <td className="py-1.5 px-3 w-10">
                             <input
                               type="radio"
                               name="installment"
@@ -435,13 +435,13 @@ export default function SalesDocFormPage({ docType }) {
                               className="h-4 w-4 accent-emerald-600"
                             />
                           </td>
-                          <td className="py-2 px-3">
+                          <td className="py-1.5 px-3">
                             <label htmlFor={`installment-${r.seq}`} className={free ? 'cursor-pointer' : ''}>
                               งวดที่ {r.seq} {r.label && `· ${r.label}`}
                             </label>
                           </td>
-                          <td className="py-2 px-3 text-right tabular-nums font-semibold">{baht(r.amount)}</td>
-                          <td className="py-2 px-3 text-right">{free ? 'ยังไม่วางบิล' : `${r.status}${r.billing ? ` (${r.billing.invoice_no})` : ''}`}</td>
+                          <td className="py-1.5 px-3 text-right tabular-nums font-semibold">{baht(r.amount)}</td>
+                          <td className="py-1.5 px-3 text-right tabular-nums">{free ? 'ยังไม่วางบิล' : `${r.status}${r.billing ? ` (${r.billing.invoice_no})` : ''}`}</td>
                         </tr>
                       )
                     })}

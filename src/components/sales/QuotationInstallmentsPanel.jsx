@@ -49,7 +49,7 @@ export default function QuotationInstallmentsPanel({ quotation, canBill }) {
               <td className="py-1 pl-6">
                 <span className={`inline-block rounded-full border px-2 py-0.5 text-xs font-bold ${STATUS_CLS[r.status]}`}>{r.status}</span>
               </td>
-              <td className="py-1 text-right">
+              <td className="py-1 text-right tabular-nums">
                 {r.billing ? (
                   <Link to={`/sales/billing/${r.billing.id}`} className="text-sky-700 hover:underline font-bold">
                     {r.billing.invoice_no}

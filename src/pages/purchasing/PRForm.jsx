@@ -2,6 +2,8 @@ import { fetchLastPurchasePrices, lastPriceKey } from '../../lib/lastPurchasePri
 import { useEffect, useState, useRef } from 'react'
 import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import { fetchUnifiedCustomers, fetchUnifiedVendors, ensureCustomerByName, ensureVendorByName } from '../../lib/contactsSync'
 import { EMPTY_ITEM, itemsValid } from '../../lib/purchasing'
 import { baht } from '../../lib/projects'
@@ -46,6 +48,9 @@ export default function PRForm() {
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [sourceError, setSourceError] = useState('') // the saved document did not load in full: saving would replace its items
+  const [lookupError, setLookupError] = useState('') // picker lists that failed to load: an empty picker must not look like "no data"
+  const noteLookupFail = (what) => setLookupError((prev) => prev || `โหลด${what}ไม่สำเร็จ`)
   const [errors, setErrors] = useState({})
   const [showItemErrors, setShowItemErrors] = useState(false)
 
@@ -108,12 +113,13 @@ export default function PRForm() {
   // lists for the pickers: load once per mount, not on every ?params change
   // shortcut: the ?project= preset is read at mount only, upgrade if this page is reused across different presets without remount
   useEffect(() => {
-    supabase.from('projects').select('id, project_code, project_name').order('project_code').then(({ data }) => setProjects(data ?? []))
-    fetchUnifiedCustomers().then((data) => setCustomers(data ?? []))
-    fetchUnifiedVendors().then((data) => setVendors(data ?? []))
+    supabase.from('projects').select('id, project_code, project_name').order('project_code').then((res) => { if (res.error) setLookupError((prev) => prev || loadErrorOf(res)); setProjects(res.data ?? []) })
+    fetchUnifiedCustomers().then((data) => setCustomers(data ?? [])).catch(() => noteLookupFail('ทะเบียนลูกค้า'))
+    fetchUnifiedVendors().then((data) => setVendors(data ?? [])).catch(() => noteLookupFail('ทะเบียนผู้ขาย'))
 
     const presetProject = !id && !params.get('quotation_id') ? params.get('project') : null
-    fetchAll(() => supabase.from('quotations').select('id, quotation_no, customer_name, project_id, status, customer_po_no').order('quotation_no', { ascending: false })).then(({ data }) => {
+    fetchAll(() => supabase.from('quotations').select('id, quotation_no, customer_name, project_id, status, customer_po_no').order('quotation_no', { ascending: false })).then(({ data, error: qErr }) => {
+      if (qErr) setLookupError((prev) => prev || loadErrorOf({ error: qErr }))
       setQuotations(data ?? [])
       const picked = presetProject ? autoPickQuotation(data, presetProject) : null
       if (picked) {
@@ -275,7 +281,9 @@ export default function PRForm() {
       supabase.from('purchase_requisitions').select('*').eq('id', id).single(),
       supabase.from('purchase_requisition_items').select('*').eq('pr_id', id).order('item_name'),
     ]).then(([a, b]) => {
+      setSourceError(loadErrorOf(a, b))
       if (a.error) return setError('ไม่พบใบขอซื้อ')
+      if (b.error) setError('โหลดรายการในใบขอซื้อไม่สำเร็จ: ' + loadErrorOf(b))
       setStatus(a.data.status)
       setProjectId(a.data.project_id || '')
       if (a.data.custom_project_name) {
@@ -319,6 +327,10 @@ export default function PRForm() {
 
   async function save() {
     setError('')
+    if (sourceError) {
+      setError('บันทึกไม่ได้: โหลดใบขอซื้อเดิมไม่ครบ ถ้าบันทึกรายการเดิมจะหาย กรุณาโหลดหน้านี้ใหม่ (' + sourceError + ')')
+      return
+    }
     const newErrors = {}
 
     const hasEmptyItem = !items || items.length === 0 || !items.some((i) => i.item_name && i.item_name.trim())
@@ -413,6 +425,7 @@ export default function PRForm() {
 
   return (
     <div className="max-w-6xl mx-auto space-y-3">
+      <LoadError error={lookupError} />
       {/* แถบนำทางและหัวเรื่อง */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
@@ -423,7 +436,7 @@ export default function PRForm() {
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>รายการ PR</span>
           </Link>
-          <h2 className="text-lg font-black text-slate-900 dark:text-white tracking-tight">
+          <h2 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
             {id ? 'แก้ไขใบขอซื้อ (Purchase Requisition)' : 'สร้างใบขอซื้อ (Purchase Requisition)'}
           </h2>
         </div>

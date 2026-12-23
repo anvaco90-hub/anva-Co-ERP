@@ -249,7 +249,7 @@ export default function BackfillBillingItemsModal({
               <h2 className="text-sm font-bold text-slate-900 dark:text-white truncate">
                 ระบุรายละเอียดรายการสินค้า — {docTitleNo}
               </h2>
-              <p className="text-sm text-slate-500 dark:text-slate-400 truncate">
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                 ลูกค้า: {partyName || '-'} · ยอดสินค้าตามเอกสารเดิม {baht(expectedRaw)} บาท
               </p>
             </div>

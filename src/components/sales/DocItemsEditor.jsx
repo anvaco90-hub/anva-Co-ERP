@@ -56,7 +56,7 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
               <th className={`${th} w-32 text-right`}>ราคา/หน่วย</th>
               {showDiscount && <th className={`${th} w-24 text-right`}>ลด %</th>}
               <th className={`${th} w-32 text-right`}>รวม (บาท)</th>
-              {!readOnly && <th className="py-2.5 px-2 w-12" />}
+              {!readOnly && <th className="py-2 px-2 w-12" />}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -67,10 +67,10 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
             )}
             {items.map((it, i) => (
               <tr key={i} className={readOnly ? 'align-top' : 'erp-input-row'}>
-                <td className="py-2 px-2 text-center text-slate-500 tabular-nums">{i + 1}</td>
+                <td className="py-1.5 px-2 text-center text-slate-500 tabular-nums">{i + 1}</td>
                 {readOnly ? (
                   <>
-                    <td className="py-2 px-2">
+                    <td className="py-1.5 px-2">
                       <div className="font-semibold text-slate-900 dark:text-slate-100 flex flex-wrap items-center gap-1.5">
                         {it.item_code && (
                           <span className="font-mono text-xs font-semibold text-slate-600 dark:text-slate-300">
@@ -81,14 +81,14 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
                       </div>
                       {it.description && <div className="text-xs text-slate-500 mt-0.5 whitespace-pre-line">{it.description}</div>}
                     </td>
-                    <td className="py-2 px-2 text-right tabular-nums">{Number(it.quantity).toLocaleString('th-TH')}</td>
-                    <td className="py-2 px-2">{it.unit || '-'}</td>
-                    <td className="py-2 px-2 text-right tabular-nums">{baht(it.unit_price)}</td>
-                    {showDiscount && <td className="py-2 px-2 text-right tabular-nums">{Number(it.discount_percent || 0)}</td>}
+                    <td className="py-1.5 px-2 text-right tabular-nums">{Number(it.quantity).toLocaleString('th-TH')}</td>
+                    <td className="py-1.5 px-2">{it.unit || '-'}</td>
+                    <td className="py-1.5 px-2 text-right tabular-nums">{baht(it.unit_price)}</td>
+                    {showDiscount && <td className="py-1.5 px-2 text-right tabular-nums">{Number(it.discount_percent || 0)}</td>}
                   </>
                 ) : (
                   <>
-                    <td className="py-2 px-2 space-y-1">
+                    <td className="py-1.5 px-2 space-y-1">
                       {catalogItems ? (
                         <SearchableSelect
                           size="sm"
@@ -126,7 +126,7 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
                         onChange={(v) => update(i, 'description', v)}
                       />
                     </td>
-                    <td className="py-2 px-2">
+                    <td className="py-1.5 px-2">
                       <input
                         type="number" min="0" step="any" inputMode="decimal"
                         aria-label={`จำนวนรายการที่ ${i + 1}`}
@@ -136,10 +136,10 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
                       />
                       <FieldError error={err(i, 'quantity')} />
                     </td>
-                    <td className="py-2 px-2">
+                    <td className="py-1.5 px-2">
                       <input aria-label={`หน่วยรายการที่ ${i + 1}`} value={it.unit || ''} onChange={(e) => update(i, 'unit', e.target.value)} className={cell} />
                     </td>
-                    <td className="py-2 px-2">
+                    <td className="py-1.5 px-2">
                       <CurrencyInput
                         ariaLabel={`ราคาต่อหน่วยรายการที่ ${i + 1}`}
                         showScaleHelper={false}
@@ -151,7 +151,7 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
                       <FieldError error={err(i, 'unit_price')} />
                     </td>
                     {showDiscount && (
-                      <td className="py-2 px-2">
+                      <td className="py-1.5 px-2">
                         <input
                           type="number" min="0" max="100" step="any" inputMode="decimal"
                           aria-label={`ส่วนลดรายการที่ ${i + 1}`}
@@ -163,11 +163,11 @@ export default function DocItemsEditor({ items = [], onChange, readOnly = false,
                     )}
                   </>
                 )}
-                <td className="py-2 px-2 text-right font-bold tabular-nums text-slate-900 dark:text-slate-100">
+                <td className="py-1.5 px-2 text-right font-bold tabular-nums text-slate-900 dark:text-slate-100">
                   {baht(it.total_amount ?? lineTotal(it))}
                 </td>
                 {!readOnly && (
-                  <td className="py-2 px-2 text-center">
+                  <td className="py-1.5 px-2 text-center">
                     <button
                       type="button"
                       aria-label={`ลบรายการที่ ${i + 1}`}

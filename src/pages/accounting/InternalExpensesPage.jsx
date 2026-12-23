@@ -1,4 +1,5 @@
 import { useCompanyProfile } from '../../components/useCompanyProfile'
+import { rowClick } from '../../lib/rowClick'
 import { escHtml } from '../../lib/printElement'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useOutletContext, useNavigate } from 'react-router-dom'
@@ -498,14 +499,14 @@ export default function InternalExpensesPage() {
           <table className="table-auto w-full text-left text-sm text-slate-600 dark:text-slate-300">
             <thead className="erp-thead">
               <tr>
-                <th className="py-2 px-3 whitespace-nowrap">เลขที่เอกสาร</th>
-                <th className="py-2 px-3 whitespace-nowrap">วันที่จ่าย</th>
-                <th className="py-2 px-3 whitespace-nowrap">หมวดหมู่</th>
-                <th className="py-2 px-3 min-w-[220px]">รายละเอียด</th>
-                <th className="py-2 px-3 whitespace-nowrap">ผู้รับเงิน / ร้านค้า</th>
-                <th className="py-2 px-3 text-right whitespace-nowrap">ยอดรวมสุทธิ</th>
-                <th className="py-2 px-3 text-center whitespace-nowrap">สถานะ</th>
-                <th className="py-2 px-3 text-center whitespace-nowrap">จัดการ</th>
+                <th className="py-2 px-2 whitespace-nowrap">เลขที่เอกสาร</th>
+                <th className="py-2 px-2 whitespace-nowrap">วันที่จ่าย</th>
+                <th className="py-2 px-2 whitespace-nowrap">หมวดหมู่</th>
+                <th className="py-2 px-2 min-w-[160px]">รายละเอียด</th>
+                <th className="py-2 px-2 whitespace-nowrap">ผู้รับเงิน / ร้านค้า</th>
+                <th className="py-2 px-2 text-right whitespace-nowrap">ยอดรวมสุทธิ</th>
+                <th className="py-2 px-2 text-center whitespace-nowrap">สถานะ</th>
+                <th className="py-2 px-2 text-center whitespace-nowrap">จัดการ</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -514,29 +515,29 @@ export default function InternalExpensesPage() {
                   return (
                     <tr
                       key={row.id}
-                      onClick={() => setSelectedDetail(row)}
+                      {...rowClick(() => setSelectedDetail(row))}
                       className="hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer transition"
                     >
-                      <td className="py-2 px-3 font-semibold text-slate-900 dark:text-white whitespace-nowrap tabular-nums">
+                      <td className="py-1.5 px-2 font-semibold text-slate-900 dark:text-white whitespace-nowrap tabular-nums">
                         {row.expense_no}
                       </td>
-                      <td className="py-2 px-3 whitespace-nowrap tabular-nums">{formatThaiDate(row.expense_date)}</td>
-                      <td className="py-2 px-3 whitespace-nowrap">
+                      <td className="py-1.5 px-2 whitespace-nowrap tabular-nums">{formatThaiDate(row.expense_date)}</td>
+                      <td className="py-1.5 px-2 whitespace-nowrap">
                         <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium border ${getCategoryBadgeCls(row.categoryKey)}`}>
                           {getCategoryLabel(row.categoryKey)}
                         </span>
                       </td>
-                      <td className="py-2 px-3 text-slate-800 dark:text-slate-200 font-medium">
+                      <td className="py-1.5 px-2 text-slate-800 dark:text-slate-200 font-medium">
                         {row.description || '-'}
                       </td>
-                      <td className="py-2 px-3 whitespace-nowrap">{row.vendorName}</td>
-                      <td className="py-2 px-3 text-right font-sans tabular-nums font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                      <td className="py-1.5 px-2 min-w-[120px]">{row.vendorName}</td>
+                      <td className="py-1.5 px-2 text-right font-sans tabular-nums font-bold text-slate-900 dark:text-white whitespace-nowrap">
                         ฿{baht(row.total_amount || 0)}
                       </td>
-                      <td className="py-2 px-3 text-center whitespace-nowrap">
+                      <td className="py-1.5 px-2 text-center whitespace-nowrap">
                         <StatusBadge status={isCancelledStatus(row.status) ? 'danger' : EXPENSE_STATUS_TONE[row.status || 'จ่ายเงินแล้ว'] || 'warning'} label={row.status || 'จ่ายเงินแล้ว'} />
                       </td>
-                      <td className="py-2 px-3 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                      <td className="py-1.5 px-2 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"

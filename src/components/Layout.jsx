@@ -280,7 +280,7 @@ export default function Layout() {
               <div className="min-w-0">
                 <div className="text-base font-black tracking-tight text-[var(--sb-strong)] flex items-center gap-1.5">
                   <span>anva-Co</span>
-                  <span className="text-[9px] font-black bg-gradient-to-r from-emerald-400/20 to-emerald-500/30 text-emerald-300 border border-emerald-400/30 px-1.5 py-0.2 rounded tracking-widest">
+                  <span className="text-[11px] font-black bg-gradient-to-r from-emerald-400/20 to-emerald-500/30 text-emerald-300 border border-emerald-400/30 px-1.5 py-0.2 rounded tracking-widest">
                     PRO
                   </span>
                 </div>

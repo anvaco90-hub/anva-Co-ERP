@@ -283,15 +283,15 @@ export default function SourceItemsBreakdown({
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {items.map((it, idx) => (
                 <tr key={it.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
-                  <td className="px-3 py-2 text-center text-slate-400">{idx + 1}</td>
-                  <td className="px-3 py-2 font-medium text-slate-800 dark:text-slate-200">{it.name}</td>
-                  <td className="px-3 py-2 text-right font-sans tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                  <td className="px-3 py-1.5 text-center text-slate-400">{idx + 1}</td>
+                  <td className="px-3 py-1.5 font-medium text-slate-800 dark:text-slate-200">{it.name}</td>
+                  <td className="px-3 py-1.5 text-right font-sans tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
                     {it.qty.toLocaleString('th-TH', { maximumFractionDigits: 2 })} {it.unit}
                   </td>
-                  <td className="px-3 py-2 text-right font-sans tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                  <td className="px-3 py-1.5 text-right font-sans tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
                     {baht(it.unitPrice)}
                   </td>
-                  <td className="px-3 py-2 text-right font-sans tabular-nums font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                  <td className="px-3 py-1.5 text-right font-sans tabular-nums font-semibold text-slate-900 dark:text-white whitespace-nowrap">
                     {baht(it.total)}
                   </td>
                 </tr>
@@ -299,16 +299,16 @@ export default function SourceItemsBreakdown({
             </tbody>
             <tfoot className="bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200 dark:border-slate-700">
               <tr>
-                <td colSpan="4" className="px-3 py-2 text-right font-bold text-slate-600 dark:text-slate-300">
+                <td colSpan="4" className="px-3 py-1.5 text-right tabular-nums font-bold text-slate-600 dark:text-slate-300">
                   รวมมูลค่ารายการ (ก่อนภาษี)
                 </td>
-                <td className="px-3 py-2 text-right font-sans tabular-nums font-bold text-sky-800 dark:text-sky-300 whitespace-nowrap">
+                <td className="px-3 py-1.5 text-right font-sans tabular-nums font-bold text-sky-800 dark:text-sky-300 whitespace-nowrap">
                   {baht(totalItemsAmount)}
                 </td>
               </tr>
               {summaryNote && (
                 <tr>
-                  <td colSpan="5" className="px-3 py-1.5 text-right text-xs text-slate-500 dark:text-slate-400">
+                  <td colSpan="5" className="px-3 py-1.5 text-right tabular-nums text-xs text-slate-500 dark:text-slate-400">
                     {summaryNote}
                   </td>
                 </tr>

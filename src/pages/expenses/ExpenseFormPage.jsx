@@ -407,7 +407,7 @@ export default function ExpenseFormPage() {
           <ArrowLeft className="h-4 w-4" />
         </Link>
         <div className="flex flex-wrap items-baseline gap-x-3">
-          <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight">{title}</h1>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">{title}</h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             {po ? `อ้างอิงใบสั่งซื้อ ${po.po_no}` : 'เลขที่เอกสารออกอัตโนมัติเมื่อบันทึก'}
           </p>

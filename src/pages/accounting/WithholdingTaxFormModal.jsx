@@ -746,19 +746,19 @@ export default function WithholdingTaxFormModal({
               <table className="w-full min-w-[760px] text-left border-collapse">
                 <thead className="erp-thead">
                   <tr>
-                    <th className="py-2.5 px-3 w-14 text-center">ลำดับ</th>
-                    <th className="py-2.5 px-3">ประเภทเงินได้ที่จ่าย</th>
-                    <th className="py-2.5 px-3 w-36 text-center">อัตราภาษีที่หัก</th>
-                    <th className="py-2.5 px-3 w-40 text-right">จำนวนเงิน</th>
-                    <th className="py-2.5 px-3 w-52">ภาษีมูลค่าเพิ่ม</th>
-                    <th className="py-2.5 px-2 w-10 text-center"></th>
+                    <th className="py-2 px-3 w-14 text-center">ลำดับ</th>
+                    <th className="py-2 px-3">ประเภทเงินได้ที่จ่าย</th>
+                    <th className="py-2 px-3 w-36 text-center">อัตราภาษีที่หัก</th>
+                    <th className="py-2 px-3 w-40 text-right">จำนวนเงิน</th>
+                    <th className="py-2 px-3 w-52">ภาษีมูลค่าเพิ่ม</th>
+                    <th className="py-2 px-2 w-10 text-center"></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 bg-white">
                   {items.map((row, idx) => (
                     <tr key={row.id} className="erp-input-row hover:bg-slate-50/70">
-                      <td className="py-2 px-3 text-center text-slate-600 font-semibold">{idx + 1}</td>
-                      <td className="py-2 px-3">
+                      <td className="py-1.5 px-3 text-center text-slate-600 font-semibold">{idx + 1}</td>
+                      <td className="py-1.5 px-3">
                         <SearchableSelect
                           size="sm"
                           allowCustom
@@ -781,14 +781,14 @@ export default function WithholdingTaxFormModal({
                           />
                         )}
                       </td>
-                      <td className="py-2 px-3">
+                      <td className="py-1.5 px-3">
                         <WhtRateInput
                           value={row.wht_rate_input ?? whtRateToInput(row.wht_rate)}
                           onChange={(raw) => handleLineRateChange(row.id, raw)}
                           className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 pr-8 text-sm text-center font-semibold bg-white focus:border-[#00AEEF] outline-none"
                         />
                       </td>
-                      <td className="py-2 px-3">
+                      <td className="py-1.5 px-3">
                         <CurrencyInput
                           value={row.amount}
                           onChange={(val) => handleLineChange(row.id, 'amount', val)}
@@ -796,7 +796,7 @@ export default function WithholdingTaxFormModal({
                           className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-right font-mono tabular-nums focus:border-[#00AEEF] outline-none"
                         />
                       </td>
-                      <td className="py-2 px-3">
+                      <td className="py-1.5 px-3">
                         <select
                           value={row.vat_type}
                           onChange={(e) => handleLineChange(row.id, 'vat_type', e.target.value)}
@@ -809,7 +809,7 @@ export default function WithholdingTaxFormModal({
                           ))}
                         </select>
                       </td>
-                      <td className="py-2 px-2 text-center">
+                      <td className="py-1.5 px-2 text-center">
                         <button
                           type="button"
                           onClick={() => handleRemoveLine(row.id)}

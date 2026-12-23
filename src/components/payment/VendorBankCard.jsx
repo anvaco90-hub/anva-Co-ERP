@@ -27,7 +27,7 @@ export default function VendorBankCard({ vendorBank, setVendorBank, fetchingBank
       {isEditingVendorBank ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm bg-white p-2.5 rounded-lg border border-sky-200 dark:bg-slate-900">
           <div>
-            <label className="text-xs font-bold text-slate-500 block mb-0.5 dark:text-slate-400">ธนาคาร & สาขา</label>
+            <label className="text-sm font-bold text-slate-500 block mb-0.5 dark:text-slate-400">ธนาคาร & สาขา</label>
             <input
               type="text"
               value={vendorBank.bank_name}
@@ -37,7 +37,7 @@ export default function VendorBankCard({ vendorBank, setVendorBank, fetchingBank
             />
           </div>
           <div>
-            <label className="text-xs font-bold text-slate-500 block mb-0.5 dark:text-slate-400">เลขที่บัญชีธนาคาร</label>
+            <label className="text-sm font-bold text-slate-500 block mb-0.5 dark:text-slate-400">เลขที่บัญชีธนาคาร</label>
             <input
               type="text"
               value={vendorBank.bank_account_no}
@@ -47,7 +47,7 @@ export default function VendorBankCard({ vendorBank, setVendorBank, fetchingBank
             />
           </div>
           <div>
-            <label className="text-xs font-bold text-slate-500 block mb-0.5 dark:text-slate-400">ชื่อบัญชีผู้รับ</label>
+            <label className="text-sm font-bold text-slate-500 block mb-0.5 dark:text-slate-400">ชื่อบัญชีผู้รับ</label>
             <input
               type="text"
               value={vendorBank.bank_account_name}
@@ -57,7 +57,7 @@ export default function VendorBankCard({ vendorBank, setVendorBank, fetchingBank
             />
           </div>
           <div>
-            <label className="text-xs font-bold text-slate-500 block mb-0.5 dark:text-slate-400">พร้อมเพย์ (PromptPay)</label>
+            <label className="text-sm font-bold text-slate-500 block mb-0.5 dark:text-slate-400">พร้อมเพย์ (PromptPay)</label>
             <input
               type="text"
               value={vendorBank.promptpay_no}

@@ -742,15 +742,15 @@ export default function AssetPurchaseExpenseModal({
               <table className="w-full min-w-[860px] text-left border-collapse">
                 <thead className="erp-thead">
                   <tr>
-                    <th className="py-2.5 px-3 w-12 text-center">ลำดับ</th>
-                    <th className="py-2.5 px-3">รายละเอียด (ชื่อสินทรัพย์ที่จะขึ้นทะเบียน)</th>
-                    <th className="py-2.5 px-3 w-48">หมวดหมู่สินทรัพย์</th>
-                    <th className="py-2.5 px-3 w-20 text-right">จำนวน</th>
-                    <th className="py-2.5 px-3 w-24 text-center">หน่วย</th>
-                    <th className="py-2.5 px-3 w-32 text-right">ราคาต่อหน่วย</th>
-                    <th className="py-2.5 px-3 w-24 text-right">ส่วนลด (%)</th>
-                    <th className="py-2.5 px-3 w-28 text-right">ราคารวม</th>
-                    <th className="py-2.5 px-2 w-10 text-center"></th>
+                    <th className="py-2 px-3 w-12 text-center">ลำดับ</th>
+                    <th className="py-2 px-3">รายละเอียด (ชื่อสินทรัพย์ที่จะขึ้นทะเบียน)</th>
+                    <th className="py-2 px-3 w-48">หมวดหมู่สินทรัพย์</th>
+                    <th className="py-2 px-3 w-20 text-right">จำนวน</th>
+                    <th className="py-2 px-3 w-24 text-center">หน่วย</th>
+                    <th className="py-2 px-3 w-32 text-right">ราคาต่อหน่วย</th>
+                    <th className="py-2 px-3 w-24 text-right">ส่วนลด (%)</th>
+                    <th className="py-2 px-3 w-28 text-right">ราคารวม</th>
+                    <th className="py-2 px-2 w-10 text-center"></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 bg-white">
@@ -758,8 +758,8 @@ export default function AssetPurchaseExpenseModal({
                     const lineTotal = calcExpenseLineTotal(row)
                     return (
                       <tr key={row.id} className="erp-input-row hover:bg-slate-50/70">
-                        <td className="py-2 px-3 text-center text-slate-600 font-semibold">{idx + 1}</td>
-                        <td className="py-2 px-3">
+                        <td className="py-1.5 px-3 text-center text-slate-600 font-semibold">{idx + 1}</td>
+                        <td className="py-1.5 px-3">
                           <input
                             type="text"
                             value={row.description}
@@ -768,7 +768,7 @@ export default function AssetPurchaseExpenseModal({
                             className="w-full rounded-md border border-slate-300 px-2.5 py-2 text-sm focus:border-[#00AEEF] outline-none"
                           />
                         </td>
-                        <td className="py-2 px-3">
+                        <td className="py-1.5 px-3">
                           <SearchableSelect
                             allowCustom
                             value={row.category_name || defaultCat}
@@ -781,7 +781,7 @@ export default function AssetPurchaseExpenseModal({
                             placeholder="พิมพ์ค้นหา หรือเลือกหมวดหมู่..."
                           />
                         </td>
-                        <td className="py-2 px-3">
+                        <td className="py-1.5 px-3">
                           <input
                             type="number"
                             min="1"
@@ -791,7 +791,7 @@ export default function AssetPurchaseExpenseModal({
                             className="w-full rounded-md border border-slate-300 px-2 py-2 text-right font-mono tabular-nums focus:border-[#00AEEF] outline-none"
                           />
                         </td>
-                        <td className="py-2 px-3">
+                        <td className="py-1.5 px-3">
                           <input
                             type="text"
                             value={row.unit}
@@ -799,7 +799,7 @@ export default function AssetPurchaseExpenseModal({
                             className="w-full rounded-md border border-slate-300 px-2 py-2 text-center focus:border-[#00AEEF] outline-none"
                           />
                         </td>
-                        <td className="py-2 px-3">
+                        <td className="py-1.5 px-3">
                           <CurrencyInput
                             value={row.unit_price}
                             onChange={(val) => handleRowChange(row.id, 'unit_price', val)}
@@ -807,7 +807,7 @@ export default function AssetPurchaseExpenseModal({
                             className="w-full rounded-md border border-slate-300 px-2.5 py-2 text-right font-mono tabular-nums focus:border-[#00AEEF] outline-none"
                           />
                         </td>
-                        <td className="py-2 px-3">
+                        <td className="py-1.5 px-3">
                           <input
                             type="number"
                             min="0"
@@ -818,10 +818,10 @@ export default function AssetPurchaseExpenseModal({
                             className="w-full rounded-md border border-slate-300 px-2 py-2 text-right font-mono tabular-nums focus:border-[#00AEEF] outline-none"
                           />
                         </td>
-                        <td className="py-2 px-3 text-right font-mono font-semibold tabular-nums text-slate-800">
+                        <td className="py-1.5 px-3 text-right font-mono font-semibold tabular-nums text-slate-800">
                           {baht(lineTotal)}
                         </td>
-                        <td className="py-2 px-2 text-center">
+                        <td className="py-1.5 px-2 text-center">
                           <button
                             type="button"
                             onClick={() =>

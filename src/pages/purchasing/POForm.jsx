@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom'
 import { Upload, FileText, CheckCircle2, Eye, Truck, Building2, Store, Receipt, Package, ArrowLeft, ExternalLink } from 'lucide-react'
 import { supabase, fetchAll } from '../../lib/supabase'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import { toast } from '../../lib/toast'
 import { confirmDialog } from '../../lib/confirmDialog'
 import { needsPrWarning } from '../../lib/prQuotationLink'
@@ -82,6 +84,9 @@ export default function POForm() {
   const [selectedUsageItem, setSelectedUsageItem] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [sourceError, setSourceError] = useState('') // the saved document did not load in full: saving would replace its items
+  const [lookupError, setLookupError] = useState('') // picker lists that failed to load: an empty picker must not look like "no data"
+  const noteLookupFail = (what) => setLookupError((prev) => prev || `โหลด${what}ไม่สำเร็จ`)
   const [errors, setErrors] = useState({})
   const [showItemErrors, setShowItemErrors] = useState(false)
 
@@ -120,16 +125,16 @@ export default function POForm() {
   }, [taxType, items])
 
   useEffect(() => {
-    fetchUnifiedVendors().then((data) => setVendors(data ?? []))
-    supabase.from('projects').select('id, project_code, project_name').order('project_code').then(({ data }) => setProjects(data ?? []))
-    fetchUnifiedCustomers().then((data) => setCustomers(data ?? []))
+    fetchUnifiedVendors().then((data) => setVendors(data ?? [])).catch(() => noteLookupFail('ทะเบียนผู้ขาย'))
+    supabase.from('projects').select('id, project_code, project_name').order('project_code').then((res) => { if (res.error) setLookupError((prev) => prev || loadErrorOf(res)); setProjects(res.data ?? []) })
+    fetchUnifiedCustomers().then((data) => setCustomers(data ?? [])).catch(() => noteLookupFail('ทะเบียนลูกค้า'))
 
     if (!id) {
       supabase.from('purchase_requisitions')
         .select('id, pr_no, request_date, status, project_id, projects(id, project_code, project_name)')
         .neq('status', 'cancelled')
         .order('request_date', { ascending: false })
-        .then(({ data }) => setPendingPrs(data ?? []))
+        .then((res) => { if (res.error) setLookupError((prev) => prev || loadErrorOf(res)); setPendingPrs(res.data ?? []) })
     }
 
     // ?project= มาจากปุ่ม "+ PO" หน้าโครงการ
@@ -261,7 +266,9 @@ export default function POForm() {
       supabase.from('purchase_orders').select('*, projects(project_code, project_name), pr:purchase_requisitions(pr_no)').eq('id', id).single(),
       supabase.from('purchase_order_items').select('*').eq('po_id', id).order('item_name'),
     ]).then(([a, b]) => {
+      setSourceError(loadErrorOf(a, b))
       if (a.error) return setError('ไม่พบใบสั่งซื้อ')
+      if (b.error) setError('โหลดรายการในใบสั่งซื้อไม่สำเร็จ: ' + loadErrorOf(b))
       if (a.data.status === 'cancelled') return setError('ใบสั่งซื้อที่ยกเลิกแล้วแก้ไขไม่ได้')
       setPo(a.data)
       setVendorId(a.data.vendor_id || '')
@@ -495,6 +502,10 @@ export default function POForm() {
 
   async function save(sendToAccounting = false) {
     setError('')
+    if (sourceError) {
+      setError('บันทึกไม่ได้: โหลดใบสั่งซื้อเดิมไม่ครบ ถ้าบันทึกรายการเดิมจะหาย กรุณาโหลดหน้านี้ใหม่ (' + sourceError + ')')
+      return
+    }
     const newErrors = {}
 
     // PR เป็นตัวเลือก (ถ้าไม่ระบุ ถือเป็นการสั่งซื้อตรง / Direct PO อัตโนมัติ)
@@ -745,6 +756,7 @@ export default function POForm() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-3">
+      <LoadError error={lookupError} />
       {duplicateBanner && (
         <div className="rounded-xl border border-blue-200 bg-blue-50 dark:bg-blue-950/40 dark:border-blue-800 p-3.5 text-sm text-blue-900 dark:text-blue-200 flex items-center justify-between gap-3 shadow-xs">
           <div className="flex items-center gap-2">
@@ -1557,7 +1569,7 @@ export default function POForm() {
 
                 <div className="pt-2 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                    <label className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-1">
                       เลขที่ใบกำกับภาษีผู้ขาย (ถ้าได้รับแล้ว)
                     </label>
                     <input
@@ -1569,7 +1581,7 @@ export default function POForm() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                    <label className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-1">
                       วันที่ใบกำกับภาษีผู้ขาย
                     </label>
                     <input
@@ -1673,7 +1685,7 @@ export default function POForm() {
           </p>
         )}
         {hasReceived && (
-          <p className="text-sm text-slate-500">
+          <p className="text-xs text-slate-500">
             * รายการที่ตรวจรับของเข้าสโตร์แล้ว แก้ได้เฉพาะจำนวน (ห้ามต่ำกว่าที่รับแล้ว) เพื่อให้สต็อกถูกต้อง และแก้ผู้ขาย ประเภท VAT และ WHT ไม่ได้ เพราะบัญชีและเจ้าหนี้ลงไปแล้ว
           </p>
         )}

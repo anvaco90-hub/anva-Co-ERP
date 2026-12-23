@@ -101,8 +101,8 @@ export default function QuotationItemsSection({
     const coverage = prCoverage.getItemCoverage(it.item_name)
     return (
       <tr key={it.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
-        <td className="px-3 py-2 text-center tabular-nums text-slate-400">{no}</td>
-        <td className="px-3 py-2">
+        <td className="px-3 py-1.5 text-center tabular-nums text-slate-400">{no}</td>
+        <td className="px-3 py-1.5">
           <div className={`font-semibold text-slate-900 dark:text-white ${hidden ? 'opacity-50' : ''}`}>{it.item_name}</div>
           {hidden && <span className={`no-print inline-flex items-center gap-1 text-xs font-semibold ${muted}`}><EyeOff className="h-3 w-3" /> ลูกค้าไม่เห็นในใบพิมพ์</span>}
           {it.description && <div className={`whitespace-pre-line text-xs ${muted}`}>{it.description}</div>}
@@ -112,7 +112,7 @@ export default function QuotationItemsSection({
         {showDiscount && <td className={num}>{Number(it.discount_percent || 0) > 0 ? <span className="font-semibold text-rose-600 dark:text-rose-400">{it.discount_percent}%</span> : <span className="text-slate-400">-</span>}</td>}
         <td className={`${num} font-bold text-slate-900 dark:text-white`}>{baht(it.total_amount || 0)}</td>
         {showCost && <td className={`${num} ${internal} border-l border-slate-200 dark:border-slate-700`}>{Number(it.base_cost || 0) > 0 ? baht(it.base_cost) : <span className="text-slate-400">-</span>}</td>}
-        <td className={`px-3 py-2 ${internal} ${showCost ? '' : 'border-l border-slate-200 dark:border-slate-700'}`}>
+        <td className={`px-3 py-1.5 ${internal} ${showCost ? '' : 'border-l border-slate-200 dark:border-slate-700'}`}>
           <StockCell item={it} stock={stock} lots={lotSourcesByItem[stock?.itemId]} coverage={coverage} orderedDocUrl={getOrderedDocUrl(coverage.prNos[0])} {...issueLink(it, stock)} />
         </td>
       </tr>

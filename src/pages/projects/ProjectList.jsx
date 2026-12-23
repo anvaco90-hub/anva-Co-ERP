@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useCallback } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../context/AuthContext";
@@ -18,6 +18,9 @@ import PageHeader from "../../components/common/PageHeader";
 import SkeletonTable from "../../components/common/SkeletonTable";
 import StatusTabs from "../../components/common/StatusTabs";
 import Pagination from "../../components/Pagination";
+import LoadError from "../../components/common/LoadError";
+import { loadErrorOf } from "../../lib/loadError";
+import { rowClick } from "../../lib/rowClick";
 import TableSortFilter from "../../components/TableSortFilter";
 
 const PROJECT_SORT_OPTIONS = [
@@ -53,7 +56,8 @@ export default function ProjectList() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setLoading(true);
     Promise.all([
       supabase.from("projects").select("*").order("created_at", { ascending: false }),
       supabase
@@ -62,9 +66,10 @@ export default function ProjectList() {
         .order("issue_date", { ascending: false }),
     ])
       .then(([pRes, qRes]) => {
+        // ใบเสนอราคาโหลดไม่ได้ = มูลค่าสัญญาผิด จึงแจ้งเตือนด้วย ไม่ปล่อยเงียบ
+        setError(loadErrorOf(pRes, qRes));
         if (pRes.error) {
           console.error(pRes.error);
-          setError("ไม่สามารถโหลดข้อมูลโครงการได้");
           setProjects([]);
           return;
         }
@@ -92,13 +97,15 @@ export default function ProjectList() {
       })
       .catch((err) => {
         console.error(err);
-        setError("ไม่สามารถโหลดข้อมูลโครงการได้");
+        setError(err?.message || "โหลดข้อมูลโครงการไม่สำเร็จ");
         setProjects([]);
       })
       .finally(() => {
         setLoading(false);
       });
   }, []);
+
+  useEffect(() => { load(); }, [load]);
 
   const handleDelete = async (p) => {
     try {
@@ -173,7 +180,7 @@ export default function ProjectList() {
         customFilters={<TableSortFilter value={sortBy} onChange={setSortBy} options={PROJECT_SORT_OPTIONS} />}
       />
 
-      {error && <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">{error}</p>}
+      <LoadError error={error} onRetry={load} loading={loading} />
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900">
         {loading ? (
@@ -206,32 +213,29 @@ export default function ProjectList() {
                     return (
                       <tr
                         key={p.id}
-                        onClick={(e) => {
-                          if (e.target.closest("a, button")) return;
-                          navigate(`/projects/${p.id}`);
-                        }}
+                        {...rowClick(() => navigate(`/projects/${p.id}`))}
                         className="cursor-pointer transition hover:bg-slate-50 dark:hover:bg-slate-800/60"
                       >
-                        <td className="max-w-0 px-3 py-2">
+                        <td className="max-w-0 px-3 py-1.5">
                           <Link to={`/projects/${p.id}`} title={p.project_name} className="block truncate font-bold text-slate-900 hover:text-sky-700 hover:underline dark:text-slate-100 dark:hover:text-sky-400">{p.project_name}</Link>
                           <span className="font-mono text-xs text-slate-500 dark:text-slate-400">{p.project_code}</span>
                         </td>
-                        <td className="max-w-0 truncate px-3 py-2 text-slate-700 dark:text-slate-300" title={p.client_name || p.customer_name}>{p.client_name || p.customer_name || "-"}</td>
-                        <td className="px-3 py-2 text-xs text-slate-600 dark:text-slate-400">
+                        <td className="max-w-0 truncate px-3 py-1.5 text-slate-700 dark:text-slate-300" title={p.client_name || p.customer_name}>{p.client_name || p.customer_name || "-"}</td>
+                        <td className="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400">
                           {p.start_date || p.end_date ? `${formatThaiDate(p.start_date)} – ${formatThaiDate(p.end_date)}` : "-"}
                           {overdue && <div className="font-semibold text-rose-600 dark:text-rose-400">เลยกำหนด</div>}
                         </td>
-                        <td className="px-3 py-2 text-right font-mono font-semibold tabular-nums">
+                        <td className="px-3 py-1.5 text-right font-mono font-semibold tabular-nums">
                           {contractAmt > 0 ? baht(contractAmt) : "-"}
                           {contractAmt > 0 && !p.contract_has_vat && <div className="font-sans text-xs font-normal text-slate-500 dark:text-slate-400">ไม่รวม VAT</div>}
                         </td>
-                        <td className="px-3 py-2 text-right font-mono tabular-nums text-indigo-700 dark:text-indigo-400">{baht(budgetAmt)}</td>
-                        <td className={`px-3 py-2 text-right font-mono font-semibold tabular-nums ${grossMargin >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                        <td className="px-3 py-1.5 text-right font-mono tabular-nums text-indigo-700 dark:text-indigo-400">{baht(budgetAmt)}</td>
+                        <td className={`px-3 py-1.5 text-right font-mono font-semibold tabular-nums ${grossMargin >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
                           {preVat > 0 ? (
                             <>{baht(grossMargin)}<div className="text-xs font-normal">{((grossMargin / preVat) * 100).toFixed(1)}%</div></>
                           ) : <span className="font-sans text-xs font-normal text-slate-400">รอสัญญา</span>}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2">
+                        <td className="whitespace-nowrap px-3 py-1.5">
                           <ProjectStatusControl
                             project={p}
                             canEdit={can(profile.role, "projects")}
@@ -240,7 +244,7 @@ export default function ProjectList() {
                             }
                           />
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2">
+                        <td className="whitespace-nowrap px-3 py-1.5">
                           <div className="flex items-center justify-center gap-1">
                             <Link to={`/projects/${p.id}`} title="ดูรายละเอียด" aria-label={`ดูรายละเอียด ${p.project_name}`} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700">
                               <Eye className="h-4 w-4" />

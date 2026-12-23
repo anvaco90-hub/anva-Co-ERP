@@ -371,7 +371,7 @@ export default function ListToolbar({
                         type="checkbox"
                         checked={col.visible !== false}
                         onChange={() => onToggleColumn(col.key)}
-                        className="rounded border-[var(--border)] text-[var(--primary)] focus:ring-[var(--primary)]/30"
+                        className="rounded border-[var(--border)] text-[var(--primary)] accent-[var(--primary)] focus:ring-[var(--primary)]/30"
                       />
                       <span>{col.label}</span>
                     </label>

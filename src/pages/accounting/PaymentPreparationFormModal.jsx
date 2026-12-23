@@ -873,14 +873,14 @@ export default function PaymentPreparationFormModal({
               <table className="w-full min-w-[820px] text-left border-collapse">
                 <thead className="erp-thead">
                   <tr>
-                    <th className="py-2.5 px-3 w-12 text-center">ลำดับ</th>
-                    <th className="py-2.5 px-3">ชื่อสินค้า / รายละเอียด</th>
-                    <th className="py-2.5 px-3 w-52">ผังบัญชี</th>
-                    <th className="py-2.5 px-3 w-24 text-right">จำนวน</th>
-                    <th className="py-2.5 px-3 w-24 text-center">หน่วย</th>
-                    <th className="py-2.5 px-3 w-32 text-right">ราคาต่อหน่วย</th>
-                    <th className="py-2.5 px-3 w-32 text-right">ราคารวม</th>
-                    <th className="py-2.5 px-2 w-10 text-center"></th>
+                    <th className="py-2 px-3 w-12 text-center">ลำดับ</th>
+                    <th className="py-2 px-3">ชื่อสินค้า / รายละเอียด</th>
+                    <th className="py-2 px-3 w-52">ผังบัญชี</th>
+                    <th className="py-2 px-3 w-24 text-right">จำนวน</th>
+                    <th className="py-2 px-3 w-24 text-center">หน่วย</th>
+                    <th className="py-2 px-3 w-32 text-right">ราคาต่อหน่วย</th>
+                    <th className="py-2 px-3 w-32 text-right">ราคารวม</th>
+                    <th className="py-2 px-2 w-10 text-center"></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 bg-white">
@@ -890,8 +890,8 @@ export default function PaymentPreparationFormModal({
                     const lineTotal = Math.round(qty * price * 100) / 100
                     return (
                       <tr key={row.id} className="erp-input-row hover:bg-slate-50/70">
-                        <td className="py-2 px-3 text-center text-slate-600 font-semibold">{idx + 1}</td>
-                        <td className="py-2 px-3">
+                        <td className="py-1.5 px-3 text-center text-slate-600 font-semibold">{idx + 1}</td>
+                        <td className="py-1.5 px-3">
                           <input
                             type="text"
                             value={row.description}
@@ -900,7 +900,7 @@ export default function PaymentPreparationFormModal({
                             className="w-full rounded-md border border-slate-300 px-2.5 py-2 text-sm focus:border-[#00AEEF] outline-none"
                           />
                         </td>
-                        <td className="py-2 px-3">
+                        <td className="py-1.5 px-3">
                           <SearchableSelect
                             value={row.account_code}
                             onChange={(val) => handleRowChange(row.id, 'account_code', val)}
@@ -911,7 +911,7 @@ export default function PaymentPreparationFormModal({
                             placeholder="พิมพ์รหัส หรือชื่อผังบัญชี..."
                           />
                         </td>
-                        <td className="py-2 px-3">
+                        <td className="py-1.5 px-3">
                           <input
                             type="number"
                             min="0"
@@ -922,7 +922,7 @@ export default function PaymentPreparationFormModal({
                             className="w-full rounded-md border border-slate-300 px-2 py-2 text-right font-mono tabular-nums focus:border-[#00AEEF] outline-none"
                           />
                         </td>
-                        <td className="py-2 px-3">
+                        <td className="py-1.5 px-3">
                           <input
                             type="text"
                             value={row.unit}
@@ -931,7 +931,7 @@ export default function PaymentPreparationFormModal({
                             className="w-full rounded-md border border-slate-300 px-2 py-2 text-center focus:border-[#00AEEF] outline-none"
                           />
                         </td>
-                        <td className="py-2 px-3">
+                        <td className="py-1.5 px-3">
                           <CurrencyInput
                             value={row.unit_price}
                             onChange={(val) => handleRowChange(row.id, 'unit_price', val)}
@@ -939,10 +939,10 @@ export default function PaymentPreparationFormModal({
                             className="w-full rounded-md border border-slate-300 px-2.5 py-2 text-right font-mono tabular-nums focus:border-[#00AEEF] outline-none"
                           />
                         </td>
-                        <td className="py-2 px-3 text-right font-mono font-semibold tabular-nums text-slate-800">
+                        <td className="py-1.5 px-3 text-right font-mono font-semibold tabular-nums text-slate-800">
                           {baht(lineTotal)}
                         </td>
-                        <td className="py-2 px-2 text-center">
+                        <td className="py-1.5 px-2 text-center">
                           <button
                             type="button"
                             onClick={() => handleRemoveRow(row.id)}
@@ -1058,7 +1058,7 @@ export default function PaymentPreparationFormModal({
                 {showBankSection && (
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 rounded-lg border border-slate-200 bg-slate-50/60 p-3">
                     <div>
-                      <label className="block text-xs font-semibold text-slate-600 mb-1">ธนาคาร</label>
+                      <label className="block text-sm font-semibold text-slate-600 mb-1">ธนาคาร</label>
                       <select
                         value={bankName}
                         onChange={(e) => setBankName(e.target.value)}
@@ -1073,7 +1073,7 @@ export default function PaymentPreparationFormModal({
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-600 mb-1">เลขที่บัญชี</label>
+                      <label className="block text-sm font-semibold text-slate-600 mb-1">เลขที่บัญชี</label>
                       <input
                         type="text"
                         value={bankAccountNo}
@@ -1083,7 +1083,7 @@ export default function PaymentPreparationFormModal({
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-600 mb-1">ชื่อบัญชี</label>
+                      <label className="block text-sm font-semibold text-slate-600 mb-1">ชื่อบัญชี</label>
                       <input
                         type="text"
                         value={bankAccountName}

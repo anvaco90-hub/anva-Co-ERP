@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, Fragment } from 'react'
+import { rowClick } from '../../lib/rowClick'
 import { Link, useOutletContext } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { formatBaht, formatThaiDate, thaiBahtText, getThaiDigitScale } from '../../lib/accounting'
@@ -20,6 +21,8 @@ import { rpcErrorText } from '../../lib/rpcErrors'
 import { canReverseJournal, reversedJournalIds } from '../../lib/journalGuards'
 import Modal from '../../components/common/Modal'
 import PageHeader from '../../components/common/PageHeader'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import Button from '../../components/common/Button'
 import CollapsibleDetailField from '../../components/common/CollapsibleDetailField'
 import { localToday } from '../../lib/dates'
@@ -48,6 +51,7 @@ export default function JournalEntriesPage() {
   const [projects, setProjects] = useState([])
   const [contacts, setContacts] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [expandedId, setExpandedId] = useState(null)
   const [selectedEntryDetail, setSelectedEntryDetail] = useState(null)
   const [searchQuery, setSearchQuery] = useState('')
@@ -80,6 +84,7 @@ export default function JournalEntriesPage() {
         supabase.from('contacts').select('id, company_name, contact_type').order('created_at', { ascending: false }),
       ])
 
+      setLoadError(loadErrorOf(jvRes, coaRes, prjRes, cntRes))
       const cntMap = new Map((cntRes.data || []).map((c) => [c.id, c]))
       const enrichedEntries = (jvRes.data || []).map((e) => ({
         ...e,
@@ -96,6 +101,7 @@ export default function JournalEntriesPage() {
     } catch (err) {
       console.error('Error loading Journal Entries:', err)
       toast('ไม่สามารถโหลดข้อมูลสมุดรายวันได้', 'error')
+      setLoadError(loadErrorOf({ error: err }))
     } finally {
       setLoading(false)
     }
@@ -243,6 +249,7 @@ export default function JournalEntriesPage() {
           </Button>
         }
       />
+      <LoadError error={loadError} onRetry={loadData} loading={loading} />
 
       {/* การ์ดสรุป = ตัวกรองสถานะ: ไอคอน + ชื่อ (ซ้าย) · จำนวน (ขวา) */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
@@ -396,8 +403,8 @@ export default function JournalEntriesPage() {
                   return (
                     <Fragment key={entry.id}>
                       <tr
-                        onClick={() => setSelectedEntryDetail(entry)}
-                        className={`hover:bg-sky-50/50 dark:hover:bg-slate-800/80 transition cursor-pointer group ${isExpanded ? 'bg-slate-50/70 dark:bg-slate-800/60' : ''}`}
+                        {...rowClick(() => setSelectedEntryDetail(entry))}
+                        className={`hover:bg-slate-50 dark:hover:bg-slate-800/80 transition cursor-pointer group ${isExpanded ? 'bg-slate-50/70 dark:bg-slate-800/60' : ''}`}
                         title="คลิกเพื่อดูรายละเอียดใบสำคัญรายวันทั้งหมด"
                       >
                         <td className="px-2 py-1.5 text-center whitespace-nowrap">
@@ -507,34 +514,34 @@ export default function JournalEntriesPage() {
                                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                                   {lines.map((l) => (
                                     <tr key={l.id} className="hover:bg-slate-50 transition">
-                                      <td className="py-2 px-2 font-mono font-bold text-sky-800 whitespace-nowrap">
+                                      <td className="py-1.5 px-2 font-mono font-bold text-sky-800 whitespace-nowrap">
                                         {l.chart_of_accounts?.account_code}
                                       </td>
-                                      <td className="py-2 px-2 text-slate-800 font-semibold dark:text-slate-200">
+                                      <td className="py-1.5 px-2 text-slate-800 font-semibold dark:text-slate-200">
                                         {l.chart_of_accounts?.account_name_th || l.chart_of_accounts?.account_name || l.chart_of_accounts?.account_name_en || '-'}
                                       </td>
-                                      <td className="py-2 px-2 text-slate-600 text-xs whitespace-nowrap dark:text-slate-400">
+                                      <td className="py-1.5 px-2 text-slate-600 text-xs whitespace-nowrap dark:text-slate-400">
                                         {l.contacts?.company_name || '-'}
                                       </td>
-                                      <td className="py-2 px-2 text-slate-500 text-xs dark:text-slate-400">
+                                      <td className="py-1.5 px-2 text-slate-500 text-xs dark:text-slate-400">
                                         {l.line_description || '-'}
                                       </td>
-                                      <td className="py-2 px-2 text-right font-mono font-bold text-slate-900 whitespace-nowrap tabular-nums dark:text-slate-100">
+                                      <td className="py-1.5 px-2 text-right font-mono font-bold text-slate-900 whitespace-nowrap tabular-nums dark:text-slate-100">
                                         {Number(l.debit) > 0 ? formatBaht(l.debit) : '-'}
                                       </td>
-                                      <td className="py-2 px-2 text-right font-mono font-bold text-slate-900 whitespace-nowrap tabular-nums dark:text-slate-100">
+                                      <td className="py-1.5 px-2 text-right font-mono font-bold text-slate-900 whitespace-nowrap tabular-nums dark:text-slate-100">
                                         {Number(l.credit) > 0 ? formatBaht(l.credit) : '-'}
                                       </td>
                                     </tr>
                                   ))}
                                   <tr className="font-bold border-t-2 border-slate-200 bg-slate-50/60 dark:bg-slate-800/60 dark:border-slate-700">
-                                    <td colSpan="4" className="py-2.5 px-2 text-right text-slate-700 dark:text-slate-300">
+                                    <td colSpan="4" className="py-1.5 px-2 text-right tabular-nums text-slate-700 dark:text-slate-300">
                                       ยอดรวมทั้งสิ้น (Total):
                                     </td>
-                                    <td className="py-2.5 px-2 text-right font-mono text-slate-900 whitespace-nowrap tabular-nums dark:text-slate-100">
+                                    <td className="py-1.5 px-2 text-right font-mono text-slate-900 whitespace-nowrap tabular-nums dark:text-slate-100">
                                       {formatBaht(totalDr)}
                                     </td>
-                                    <td className="py-2.5 px-2 text-right font-mono text-slate-900 whitespace-nowrap tabular-nums dark:text-slate-100">
+                                    <td className="py-1.5 px-2 text-right font-mono text-slate-900 whitespace-nowrap tabular-nums dark:text-slate-100">
                                       {formatBaht(totalCr)}
                                     </td>
                                   </tr>
@@ -601,7 +608,7 @@ export default function JournalEntriesPage() {
                         {entry.reference_type}
                       </span>
                     </div>
-                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-2">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-2">
                       <Calendar className="h-3 w-3 text-slate-400 dark:text-slate-500" />
                       <span>วันที่เอกสาร: {formatThaiDate(entry.entry_date)}</span>
                     </p>
@@ -738,34 +745,34 @@ export default function JournalEntriesPage() {
                 <table className="w-full text-sm text-left">
                   <thead className="erp-thead">
                     <tr>
-                      <th className="py-2.5 px-3 w-12 text-center">ลำดับ</th>
-                      <th className="py-2.5 px-3 w-28 whitespace-nowrap">รหัสบัญชี</th>
-                      <th className="py-2.5 px-3 min-w-[180px]">ชื่อบัญชีแยกประเภท</th>
-                      <th className="py-2.5 px-3 whitespace-nowrap">คู่ค้า / แผนก</th>
-                      <th className="py-2.5 px-3 text-right whitespace-nowrap w-28">เดบิต (Dr.)</th>
-                      <th className="py-2.5 px-3 text-right whitespace-nowrap w-28">เครดิต (Cr.)</th>
+                      <th className="py-2 px-3 w-12 text-center">ลำดับ</th>
+                      <th className="py-2 px-3 w-28 whitespace-nowrap">รหัสบัญชี</th>
+                      <th className="py-2 px-3 min-w-[180px]">ชื่อบัญชีแยกประเภท</th>
+                      <th className="py-2 px-3 whitespace-nowrap">คู่ค้า / แผนก</th>
+                      <th className="py-2 px-3 text-right whitespace-nowrap w-28">เดบิต (Dr.)</th>
+                      <th className="py-2 px-3 text-right whitespace-nowrap w-28">เครดิต (Cr.)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {lines.map((l, idx) => (
                       <tr key={l.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
-                        <td className="py-2.5 px-3 text-center text-slate-400 font-mono dark:text-slate-500">{idx + 1}</td>
-                        <td className="py-2.5 px-3 font-mono font-bold text-sky-800 dark:text-sky-400 whitespace-nowrap">
+                        <td className="py-1.5 px-3 text-center text-slate-400 font-mono dark:text-slate-500">{idx + 1}</td>
+                        <td className="py-1.5 px-3 font-mono font-bold text-sky-800 dark:text-sky-400 whitespace-nowrap">
                           {l.chart_of_accounts?.account_code || l.account_code || '-'}
                         </td>
-                        <td className="py-2.5 px-3 font-medium text-slate-900 dark:text-slate-100">
+                        <td className="py-1.5 px-3 font-medium text-slate-900 dark:text-slate-100">
                           <div>{l.chart_of_accounts?.account_name_th || l.chart_of_accounts?.account_name || l.chart_of_accounts?.account_name_en || '-'}</div>
                           {l.line_description && (
                             <div className="text-xs text-slate-400 dark:text-slate-500">{l.line_description}</div>
                           )}
                         </td>
-                        <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400 text-xs whitespace-nowrap">
+                        <td className="py-1.5 px-3 text-slate-600 dark:text-slate-400 text-xs whitespace-nowrap">
                           {l.contacts?.company_name || '-'}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+                        <td className="py-1.5 px-3 text-right font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                           {Number(l.debit) > 0 ? formatBaht(l.debit) : '-'}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+                        <td className="py-1.5 px-3 text-right font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                           {Number(l.credit) > 0 ? formatBaht(l.credit) : '-'}
                         </td>
                       </tr>
@@ -773,19 +780,19 @@ export default function JournalEntriesPage() {
                   </tbody>
                   <tfoot className="bg-slate-50/80 dark:bg-slate-800 font-bold border-t-2 border-slate-200 dark:border-slate-700">
                     <tr>
-                      <td colSpan="4" className="py-2.5 px-3 text-right text-slate-700 dark:text-slate-300">
+                      <td colSpan="4" className="py-1.5 px-3 text-right tabular-nums text-slate-700 dark:text-slate-300">
                         ยอดรวมทั้งสิ้น (Total):
                       </td>
-                      <td className="py-2.5 px-3 text-right font-mono text-emerald-800 dark:text-emerald-400 whitespace-nowrap tabular-nums text-sm">
+                      <td className="py-1.5 px-3 text-right font-mono text-emerald-800 dark:text-emerald-400 whitespace-nowrap tabular-nums text-sm">
                         {formatBaht(totalDr)}
                       </td>
-                      <td className="py-2.5 px-3 text-right font-mono text-emerald-800 dark:text-emerald-400 whitespace-nowrap tabular-nums text-sm">
+                      <td className="py-1.5 px-3 text-right font-mono text-emerald-800 dark:text-emerald-400 whitespace-nowrap tabular-nums text-sm">
                         {formatBaht(totalCr)}
                       </td>
                     </tr>
                     {totalDr > 0 && (
                       <tr className="bg-sky-50/70 dark:bg-sky-950/40 text-xs text-sky-900 dark:text-sky-300 border-t border-sky-100 dark:border-sky-900/50">
-                        <td colSpan="6" className="py-2 px-3 text-right font-semibold">
+                        <td colSpan="6" className="py-1.5 px-3 text-right tabular-nums font-semibold">
                           จำนวนเงินตัวอักษร: <span className="font-bold underline">{thaiBahtText(totalDr)}</span> ({getThaiDigitScale(totalDr).scaleName})
                         </td>
                       </tr>
@@ -1227,7 +1234,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                     {formatBaht(totalDr)}
                   </span>
                   {totalDr > 0 && (
-                    <span className="text-[9px] text-sky-700 dark:text-sky-400 font-bold block truncate mt-0.5" title={thaiBahtText(totalDr)}>
+                    <span className="text-[11px] text-sky-700 dark:text-sky-400 font-bold block truncate mt-0.5" title={thaiBahtText(totalDr)}>
                       {getThaiDigitScale(totalDr).scaleName} · {thaiBahtText(totalDr)}
                     </span>
                   )}
@@ -1238,7 +1245,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                     {formatBaht(totalCr)}
                   </span>
                   {totalCr > 0 && (
-                    <span className="text-[9px] text-emerald-700 dark:text-emerald-400 font-bold block truncate mt-0.5" title={thaiBahtText(totalCr)}>
+                    <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-bold block truncate mt-0.5" title={thaiBahtText(totalCr)}>
                       {getThaiDigitScale(totalCr).scaleName} · {thaiBahtText(totalCr)}
                     </span>
                   )}
@@ -1257,7 +1264,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                       <span>ผลต่าง: {formatBaht(diff)} บาท ({getThaiDigitScale(diff).scaleName})</span>
                     </div>
                     {diff > 0 && (
-                      <span className="text-[9px] font-normal text-rose-700 dark:text-rose-400 truncate max-w-full">
+                      <span className="text-[11px] font-normal text-rose-700 dark:text-rose-400 truncate max-w-full">
                         {thaiBahtText(diff)}
                       </span>
                     )}
@@ -1339,7 +1346,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
                     {/* Account Code & Name (พื้นที่กว้าง 7 คอลัมน์) */}
                     <div className="md:col-span-7">
-                      <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                      <label className="text-sm font-bold text-slate-700 dark:text-slate-300 block mb-1">
                         ผังบัญชีแยกประเภท *
                       </label>
                       <SearchableSelect
@@ -1368,7 +1375,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
 
                     {/* Contact (พื้นที่กว้าง 5 คอลัมน์) */}
                     <div className="md:col-span-5">
-                      <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                      <label className="text-sm font-bold text-slate-700 dark:text-slate-300 block mb-1">
                         คู่ค้า / แผนก
                       </label>
                       <SearchableSelect
@@ -1397,7 +1404,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                       <>
                         <div className="md:col-span-5 grid grid-cols-3 gap-2">
                           <div>
-                            <label className="text-xs font-bold text-slate-500 block mb-1 dark:text-slate-400">
+                            <label className="text-sm font-bold text-slate-500 block mb-1 dark:text-slate-400">
                               จำนวน
                             </label>
                             <input
@@ -1411,7 +1418,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                             />
                           </div>
                           <div>
-                            <label className="text-xs font-bold text-slate-500 block mb-1 dark:text-slate-400">
+                            <label className="text-sm font-bold text-slate-500 block mb-1 dark:text-slate-400">
                               หน่วย
                             </label>
                             <input
@@ -1423,7 +1430,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
                             />
                           </div>
                           <div>
-                            <label className="text-xs font-bold text-slate-500 block mb-1 dark:text-slate-400">
+                            <label className="text-sm font-bold text-slate-500 block mb-1 dark:text-slate-400">
                               ราคา/หน่วย
                             </label>
                             <CurrencyInput
@@ -1438,7 +1445,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
 
                         {/* Debit Dr. */}
                         <div className="md:col-span-3">
-                          <label className="text-xs font-bold text-sky-800 dark:text-sky-300 block mb-1 text-right">
+                          <label className="text-sm font-bold text-sky-800 dark:text-sky-300 block mb-1 text-right">
                             เดบิต (Dr.)
                           </label>
                           <CurrencyInput
@@ -1452,7 +1459,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
 
                         {/* Credit Cr. */}
                         <div className="md:col-span-3">
-                          <label className="text-xs font-bold text-emerald-800 dark:text-emerald-300 block mb-1 text-right">
+                          <label className="text-sm font-bold text-emerald-800 dark:text-emerald-300 block mb-1 text-right">
                             เครดิต (Cr.)
                           </label>
                           <CurrencyInput
@@ -1489,7 +1496,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
 
                         {/* Debit Dr. */}
                         <div className="md:col-span-3">
-                          <label className="text-xs font-bold text-sky-800 dark:text-sky-300 block mb-1 text-right">
+                          <label className="text-sm font-bold text-sky-800 dark:text-sky-300 block mb-1 text-right">
                             เดบิต (Dr.)
                           </label>
                           <CurrencyInput
@@ -1503,7 +1510,7 @@ function ManualJVModal({ isOpen, onClose, onSuccess, coaList = [], projects = []
 
                         {/* Credit Cr. */}
                         <div className="md:col-span-4">
-                          <label className="text-xs font-bold text-emerald-800 dark:text-emerald-300 block mb-1 text-right">
+                          <label className="text-sm font-bold text-emerald-800 dark:text-emerald-300 block mb-1 text-right">
                             เครดิต (Cr.)
                           </label>
                           <CurrencyInput

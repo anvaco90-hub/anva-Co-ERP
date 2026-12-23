@@ -215,7 +215,7 @@ export default function ExpenseDashboardSection({
                   {standalone ? 'รายละเอียดค่าใช้จ่าย' : 'ค่าใช้จ่าย'}
                 </h2>
               </div>
-              <p className="text-sm text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 ยอดตามเอกสาร ยอดที่จ่ายจริง งานที่ต้องจัดการ และสินทรัพย์
               </p>
             </div>
@@ -631,11 +631,11 @@ export default function ExpenseDashboardSection({
             <table className="w-full text-left border-collapse text-sm">
               <thead className="erp-thead">
                 <tr>
-                  <th className="py-2.5 px-4">รายการ / รายละเอียด</th>
-                  <th className="py-2.5 px-4 whitespace-nowrap">เลขที่เอกสาร</th>
-                  <th className="py-2.5 px-4 whitespace-nowrap">ครบกำหนด</th>
-                  <th className="py-2.5 px-4 text-right whitespace-nowrap">ยอดสุทธิ (บาท)</th>
-                  <th className="py-2.5 px-4 text-center whitespace-nowrap">จัดการ</th>
+                  <th className="py-2 px-3">รายการ / รายละเอียด</th>
+                  <th className="py-2 px-3 whitespace-nowrap">เลขที่เอกสาร</th>
+                  <th className="py-2 px-3 whitespace-nowrap">ครบกำหนด</th>
+                  <th className="py-2 px-3 text-right whitespace-nowrap">ยอดสุทธิ (บาท)</th>
+                  <th className="py-2 px-3 text-center whitespace-nowrap">จัดการ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -647,7 +647,7 @@ export default function ExpenseDashboardSection({
                       : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
                   return (
                     <tr key={item.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition" {...rowClick(item.to && (() => navigate(item.to)))}>
-                      <td className="py-3 px-4 max-w-[340px]">
+                      <td className="py-1.5 px-3 max-w-[340px]">
                         <div className="flex items-center gap-2">
                           <span
                             className={`inline-block w-2 h-2 rounded-full shrink-0 ${
@@ -662,10 +662,10 @@ export default function ExpenseDashboardSection({
                           {item.subLabel}
                         </div>
                       </td>
-                      <td className="py-3 px-4 font-mono font-bold text-[var(--primary-hover)] whitespace-nowrap">
+                      <td className="py-1.5 px-3 font-mono font-bold text-[var(--primary-hover)] whitespace-nowrap">
                         {item.docNo}
                       </td>
-                      <td className="py-3 px-4 whitespace-nowrap">
+                      <td className="py-1.5 px-3 whitespace-nowrap">
                         <div className="text-slate-700 dark:text-slate-300 tabular-nums">{item.dueDate || '-'}</div>
                         <span className={`inline-block mt-0.5 text-xs font-semibold px-2 py-0.2 rounded-full ${badgeCls}`}>
                           {item.kind === 'overdue'
@@ -677,10 +677,10 @@ export default function ExpenseDashboardSection({
                                 : 'ขาดใบกำกับภาษี'}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-right font-bold font-sans tabular-nums text-slate-900 dark:text-white whitespace-nowrap">
+                      <td className="py-1.5 px-3 text-right font-bold font-sans tabular-nums text-slate-900 dark:text-white whitespace-nowrap">
                         {baht(item.amount)}
                       </td>
-                      <td className="py-3 px-4 text-center whitespace-nowrap">
+                      <td className="py-1.5 px-3 text-center whitespace-nowrap">
                         {item.kind === 'missing_tax' ? (
                           <Link
                             to={item.to}

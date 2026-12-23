@@ -21,3 +21,11 @@ test('a row without a PO is never awaiting a receipt', () => {
   assert.equal(isApAwaitingReceipt(list[2], new Set()), false)
   assert.equal(isApAwaitingReceipt(list[1], new Set(['A'])), true)
 })
+
+test('AP KPI: a cancelled payable adds nothing to debt or remaining', () => {
+  const rows = [
+    { total_debt: 100, remaining_amount: 40, status: 'partial' },
+    { total_debt: 500, remaining_amount: 500, status: 'cancelled' },
+  ]
+  assert.deepEqual(apKpiTotals(rows), { debt: 100, remaining: 40 })
+})

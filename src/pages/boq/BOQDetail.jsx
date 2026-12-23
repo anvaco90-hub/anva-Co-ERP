@@ -878,16 +878,16 @@ export default function BOQDetail() {
                     <thead className="erp-thead">
                       <tr>
                         <th className="py-2 px-3 text-center w-12 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">#</th>
-                        <th className="py-2 px-4 min-w-[240px] text-left border-r border-slate-300 dark:border-slate-600">รายการพัสดุและบริการ</th>
+                        <th className="py-2 px-3 min-w-[240px] text-left border-r border-slate-300 dark:border-slate-600">รายการพัสดุและบริการ</th>
                         <th className="py-2 px-3 text-right w-24 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">จำนวน</th>
                         <th className="py-2 px-3 text-center w-20 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">หน่วย</th>
                         {showMat && (
-                          <th className="py-2 px-3.5 text-right w-32 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ค่าวัสดุ/หน่วย</th>
+                          <th className="py-2 px-3 text-right w-32 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ค่าวัสดุ/หน่วย</th>
                         )}
                         {showLab && (
-                          <th className="py-2 px-3.5 text-right w-32 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ค่าแรง/หน่วย</th>
+                          <th className="py-2 px-3 text-right w-32 border-r border-slate-300 dark:border-slate-600 whitespace-nowrap">ค่าแรง/หน่วย</th>
                         )}
-                        <th className="py-2 px-4 text-right w-36 whitespace-nowrap">รวมเป็นเงิน</th>
+                        <th className="py-2 px-3 text-right w-36 whitespace-nowrap">รวมเป็นเงิน</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-300 dark:divide-slate-600 bg-white dark:bg-slate-900">
@@ -903,7 +903,7 @@ export default function BOQDetail() {
                           <td className="py-1.5 px-3 text-center text-slate-400 dark:text-slate-500 font-mono align-middle border-r border-slate-300 dark:border-slate-600">
                             {idx + 1}
                           </td>
-                          <td className="py-1.5 px-4 align-middle border-r border-slate-300 dark:border-slate-600">
+                          <td className="py-1.5 px-3 align-middle border-r border-slate-300 dark:border-slate-600">
                             <div className="font-bold text-slate-900 dark:text-slate-100 text-sm">{it.item_name}</div>
                             {it.description && (
                               <div className="text-xs text-slate-600 dark:text-slate-400 mt-1 whitespace-pre-line leading-relaxed bg-slate-50 dark:bg-slate-800/60 p-2 rounded-xl border border-slate-300 dark:border-slate-600">
@@ -918,16 +918,16 @@ export default function BOQDetail() {
                             {it.unit}
                           </td>
                           {showMat && (
-                            <td className="py-1.5 px-3.5 text-right font-mono text-slate-700 dark:text-slate-300 align-middle border-r border-slate-300 dark:border-slate-600 tabular-nums">
+                            <td className="py-1.5 px-3 text-right font-mono text-slate-700 dark:text-slate-300 align-middle border-r border-slate-300 dark:border-slate-600 tabular-nums">
                               {baht(it.material_unit_cost || 0)}
                             </td>
                           )}
                           {showLab && (
-                            <td className="py-1.5 px-3.5 text-right font-mono text-amber-800 dark:text-amber-400 align-middle border-r border-slate-300 dark:border-slate-600 tabular-nums font-semibold">
+                            <td className="py-1.5 px-3 text-right font-mono text-amber-800 dark:text-amber-400 align-middle border-r border-slate-300 dark:border-slate-600 tabular-nums font-semibold">
                               {baht(it.labor_unit_cost || 0)}
                             </td>
                           )}
-                          <td className="py-1.5 px-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100 align-middle tabular-nums">
+                          <td className="py-1.5 px-3 text-right font-mono font-bold text-slate-900 dark:text-slate-100 align-middle tabular-nums">
                             {baht(it.total_amount || 0)}
                           </td>
                         </tr>
@@ -935,20 +935,20 @@ export default function BOQDetail() {
                     </tbody>
                     <tfoot className="bg-slate-50/70 dark:bg-slate-800/60 text-sm border-t border-slate-300 dark:border-slate-600">
                       <tr>
-                        <td colSpan={4} className="py-2.5 px-4 text-right text-slate-500 dark:text-slate-400 font-medium border-r border-slate-300 dark:border-slate-600">
+                        <td colSpan={4} className="py-1.5 px-3 text-right tabular-nums text-slate-500 dark:text-slate-400 font-medium border-r border-slate-300 dark:border-slate-600">
                           รวมเฉพาะหมวด ({category}):
                         </td>
                         {showMat && (
-                          <td className="py-1.5 px-3.5 text-right font-mono text-slate-800 dark:text-slate-200 border-r border-slate-300 dark:border-slate-600 tabular-nums">
+                          <td className="py-1.5 px-3 text-right font-mono text-slate-800 dark:text-slate-200 border-r border-slate-300 dark:border-slate-600 tabular-nums">
                             {baht(catMatCost)}
                           </td>
                         )}
                         {showLab && (
-                          <td className="py-1.5 px-3.5 text-right font-mono text-amber-800 dark:text-amber-400 border-r border-slate-300 dark:border-slate-600 tabular-nums font-semibold">
+                          <td className="py-1.5 px-3 text-right font-mono text-amber-800 dark:text-amber-400 border-r border-slate-300 dark:border-slate-600 tabular-nums font-semibold">
                             {baht(catLabCost)}
                           </td>
                         )}
-                        <td className="py-1.5 px-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+                        <td className="py-1.5 px-3 text-right font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                           ฿{baht(catTotal)}
                         </td>
                       </tr>

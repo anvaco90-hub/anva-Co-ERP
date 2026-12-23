@@ -9,6 +9,7 @@ import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-rout
 import { supabase, fetchAll } from '../../lib/supabase'
 import LoadError from '../../components/common/LoadError'
 import { loadErrorOf } from '../../lib/loadError'
+import { rowClick } from '../../lib/rowClick'
 import { isCancelledStatus } from '../../lib/projectFinancials'
 import { localToday } from '../../lib/dates'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
@@ -1124,11 +1125,11 @@ export default function ExpensesPage() {
                 return (
                   <tr
                     key={row.id}
-                    onClick={() => setSelectedExpenseDetail(row)}
+                    {...rowClick(() => setSelectedExpenseDetail(row))}
                     className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition cursor-pointer group"
                     title="คลิกเพื่อดูรายละเอียดค่าใช้จ่ายทั้งหมด"
                   >
-                    <td className="py-2 px-3 text-center" onClick={(e) => e.stopPropagation()}>
+                    <td className="py-1.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
                         checked={selectedIds.includes(row.id)}
@@ -1136,7 +1137,7 @@ export default function ExpensesPage() {
                         className="h-3.5 w-3.5 rounded cursor-pointer"
                       />
                     </td>
-                    <td className="py-2 px-3 whitespace-nowrap">
+                    <td className="py-1.5 px-3 whitespace-nowrap">
                       <div className="flex items-center gap-1.5">
                         <span className="font-mono font-bold text-sky-800">{row.expense_no}</span>
                         {(attachCount > 0 || row.reimbursement_slip_url) && (
@@ -1159,7 +1160,7 @@ export default function ExpensesPage() {
                         </div>
                       )}
                     </td>
-                    <td className="py-2 px-3 min-w-[200px] max-w-[280px]">
+                    <td className="py-1.5 px-3 min-w-[200px] max-w-[280px]">
                       <div className="font-semibold text-slate-900 dark:text-slate-100 line-clamp-1" title={row.description}>
                         {row.description}
                       </div>
@@ -1187,7 +1188,7 @@ export default function ExpensesPage() {
                         )}
                       </div>
                     </td>
-                    <td className="py-2 px-3 whitespace-nowrap">
+                    <td className="py-1.5 px-3 whitespace-nowrap">
                       {isAdvance ? (
                         <span className="font-medium text-amber-700 dark:text-amber-300 text-xs">
                           สำรอง: {row.advance_payer_name || 'หัวหน้างาน'}
@@ -1198,7 +1199,7 @@ export default function ExpensesPage() {
                         </span>
                       )}
                     </td>
-                    <td className="py-2 px-3 text-right font-mono font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap tabular-nums">
+                    <td className="py-1.5 px-3 text-right font-mono font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap tabular-nums">
                       {baht(row.total_amount)}
                       {Number(row.wht_amount) > 0 && (
                         <div className="text-xs text-purple-700 font-normal">
@@ -1208,7 +1209,7 @@ export default function ExpensesPage() {
                     </td>
 
                     {/* Badge 1: Color-coded Business Status Dropdown with Icons & Dividers */}
-                    <td className="py-2 px-3 text-center whitespace-nowrap relative" onClick={(e) => e.stopPropagation()}>
+                    <td className="py-1.5 px-3 text-center whitespace-nowrap relative" onClick={(e) => e.stopPropagation()}>
                       <div className="relative inline-block">
                         <button
                           type="button"
@@ -1257,7 +1258,7 @@ export default function ExpensesPage() {
                     </td>
 
                     {/* Badge 2: Accounting Status */}
-                    <td className="py-2 px-3 text-center whitespace-nowrap">
+                    <td className="py-1.5 px-3 text-center whitespace-nowrap">
                       {row.accounting_status === 'อนุมัติแล้ว' ? (
                         <StatusBadge variant="plain" status="success" label="อนุมัติแล้ว" />
                       ) : row.accounting_status === 'ยกเลิก' ? (
@@ -1268,7 +1269,7 @@ export default function ExpensesPage() {
                     </td>
 
                     {/* Actions */}
-                    <td className="py-2 px-3 text-right whitespace-nowrap">
+                    <td className="py-1.5 px-3 text-right tabular-nums whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">
                         <button
                           type="button"
@@ -1621,7 +1622,7 @@ export default function ExpensesPage() {
                         </span>
                       )}
                     </div>
-                    <p className="text-sm text-slate-500 dark:text-slate-400 dark:text-slate-400 mt-0.5 flex items-center gap-2">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-400 mt-0.5 flex items-center gap-2">
                       <Clock className="h-3 w-3 text-slate-400 dark:text-slate-500" />
                       <span>วันที่เอกสาร: {formatThaiDate(row.expense_date)}</span>
                     </p>

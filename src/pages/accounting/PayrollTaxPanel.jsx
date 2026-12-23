@@ -112,10 +112,10 @@ export default function PayrollTaxPanel({ form, year, month, company }) {
         <table className="w-full text-left text-sm">
           <thead className="erp-thead">
             <tr>
-              <th className="py-2 px-4">พนักงาน</th>
+              <th className="py-2 px-3">พนักงาน</th>
               <th className="py-2 px-3 whitespace-nowrap">เลขบัตรประชาชน</th>
               <th className="py-2 px-3 text-right whitespace-nowrap">เงินได้</th>
-              <th className="py-2 px-4 text-right whitespace-nowrap">ภาษีหัก</th>
+              <th className="py-2 px-3 text-right whitespace-nowrap">ภาษีหัก</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -125,13 +125,13 @@ export default function PayrollTaxPanel({ form, year, month, company }) {
               <tr><td colSpan={4} className="erp-empty">ไม่มีเงินเดือนที่จ่ายแล้วในงวดนี้</td></tr>
             ) : rows.map((r) => (
               <tr key={r.id}>
-                <td className="py-2 px-4">
+                <td className="py-1.5 px-3">
                   <div className="font-semibold text-slate-800 dark:text-slate-100">{r.name}</div>
                   {r.missing.length > 0 && <div className="text-xs font-semibold text-amber-700">ข้อมูลไม่ครบ: {r.missing.join(', ')}{!r.unlinked && ' (แก้ที่หน้าพนักงาน)'}</div>}
                 </td>
-                <td className="py-2 px-3 font-mono text-slate-600 dark:text-slate-300">{r.taxId || '-'}</td>
-                <td className="py-2 px-3 text-right tabular-nums">{baht(r.base)}</td>
-                <td className="py-2 px-4 text-right tabular-nums">{baht(r.wht)}</td>
+                <td className="py-1.5 px-3 font-mono text-slate-600 dark:text-slate-300">{r.taxId || '-'}</td>
+                <td className="py-1.5 px-3 text-right tabular-nums">{baht(r.base)}</td>
+                <td className="py-1.5 px-3 text-right tabular-nums">{baht(r.wht)}</td>
               </tr>
             ))}
           </tbody>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
+import { loadErrorOf } from '../../lib/loadError'
 import { digitsInput, PHONE_DIGITS, normalizeTaxIdInput } from '../../lib/taxId'
 import {
   fetchUnifiedVendors,
@@ -16,6 +17,8 @@ import EnvelopePrintModal from '../../components/reports/EnvelopePrintModal'
 import { Building2, Edit3, Mail, Printer, ChevronDown, ChevronUp, Plus, X } from 'lucide-react'
 import Modal from '../../components/common/Modal'
 import PageHeader from '../../components/common/PageHeader'
+import LoadError from '../../components/common/LoadError'
+import Button from '../../components/common/Button'
 
 const EMPTY = { vendor_code: '', vendor_name: '', contact_person: '', phone: '', tax_id: '', address: '' }
 
@@ -29,6 +32,9 @@ export default function Vendors() {
   const [expandedVendorId, setExpandedVendorId] = useState(null)
   const [search, setSearch] = useState('')
   const [error, setError] = useState('')
+  const [loadError, setLoadError] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [adding, setAdding] = useState(false)
   const [success, setSuccess] = useState('')
 
   // จัดการการแก้ไขผู้ขาย และ พิมพ์หน้าซอง
@@ -41,16 +47,15 @@ export default function Vendors() {
       fetchUnifiedVendors()
         .then((data) => ({ data, error: null }))
         .catch((err) => ({ data: [], error: err })),
-      supabase.from('purchase_orders')
+      // paged: a plain select stops at 1,000 rows and would under-count each vendor's spend
+      fetchAll(() => supabase.from('purchase_orders')
         .select('id, po_no, vendor_id, order_date, total_amount, status, projects(project_code, project_name), purchase_order_items(item_name, quantity, unit, unit_price)')
         .neq('status', 'cancelled')
-        .order('order_date', { ascending: false }),
+        .order('order_date', { ascending: false })),
     ])
 
-    if (vendorsRes.error) {
-      setError('โหลดข้อมูลผู้ขายไม่สำเร็จ')
-      return
-    }
+    setLoadError(loadErrorOf(vendorsRes, posRes))
+    setLoading(false)
     setRows(vendorsRes.data ?? [])
 
     // จัดกลุ่ม PO ตามผู้ขาย
@@ -74,6 +79,7 @@ export default function Vendors() {
   }
 
   async function add() {
+    if (adding) return
     setError('')
     setSuccess('')
     const newErrors = {}
@@ -98,6 +104,7 @@ export default function Vendors() {
       tax_id: form.tax_id || null,
       address: form.address || null,
     }
+    setAdding(true)
     const { data: insertedVendor, error: insErr } = await supabase
       .from('vendors')
       .insert(vendorPayload)
@@ -109,6 +116,7 @@ export default function Vendors() {
         record: insertedVendor || vendorPayload,
       })
     }
+    setAdding(false)
     if (insErr) return setError(insErr.code === '23505' ? 'รหัสผู้ขายนี้ถูกใช้แล้ว' : 'เพิ่มผู้ขายไม่สำเร็จ')
     setSuccess(`เพิ่มผู้ขาย "${form.vendor_name}" เรียบร้อยแล้ว`)
     setTimeout(() => setSuccess(''), 3000)
@@ -196,6 +204,7 @@ export default function Vendors() {
         )}
       />
 
+      <LoadError error={loadError} onRetry={load} loading={loading} />
       {error && <div className="rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 p-3 text-sm font-semibold text-rose-700 dark:text-rose-300">{error}</div>}
       {success && <div className="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 p-3 text-sm font-semibold text-emerald-800 dark:text-emerald-300">{success}</div>}
 
@@ -232,12 +241,9 @@ export default function Vendors() {
               <input className="input text-sm w-full" placeholder="ที่อยู่ร้านค้า / จัดส่ง" value={form.address} onChange={set('address')} />
             </div>
             <div className="md:col-span-3 flex justify-end">
-              <button
-                className="btn-primary !py-1.5 text-sm cursor-pointer"
-                onClick={add}
-              >
-                + บันทึกผู้ขาย
-              </button>
+              <Button size="sm" loading={adding} onClick={add} icon={<Plus className="h-4 w-4" />}>
+                บันทึกผู้ขาย
+              </Button>
             </div>
           </div>
         </div>
@@ -245,8 +251,10 @@ export default function Vendors() {
 
       {/* รายการผู้ขาย */}
       <div className="space-y-3">
-        {filtered.length === 0 ? (
-          <div className="rounded-2xl bg-white dark:bg-slate-900 p-8 text-center text-sm text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-800">ไม่พบข้อมูลผู้ขาย</div>
+        {loading ? (
+          <div className="rounded-2xl bg-white dark:bg-slate-900 p-8 text-center text-sm text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-800">กำลังโหลด...</div>
+        ) : filtered.length === 0 ? (
+          <div className="rounded-2xl bg-white dark:bg-slate-900 p-8 text-center text-sm text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-800">{loadError ? 'โหลดข้อมูลผู้ขายไม่สำเร็จ' : 'ไม่พบข้อมูลผู้ขาย'}</div>
         ) : (
           filtered.map((v) => {
             const pos = vendorPos[v.id] || []

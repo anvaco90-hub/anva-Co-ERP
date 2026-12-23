@@ -20,12 +20,12 @@ export const DetailRow = ({ label, children, strong = false, stacked = false, sp
   stacked ? (
     <div className={`min-w-0 ${span}`}>
       <dt className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{label}</dt>
-      <dd className={`mt-0.5 text-[13px] ${strong ? 'font-bold text-slate-900 dark:text-slate-100' : 'font-semibold text-slate-800 dark:text-slate-200'}`}>{children ?? '-'}</dd>
+      <dd className={`mt-0.5 text-sm ${strong ? 'font-bold text-slate-900 dark:text-slate-100' : 'font-semibold text-slate-800 dark:text-slate-200'}`}>{children ?? '-'}</dd>
     </div>
   ) : (
     <div className={`flex items-baseline justify-between gap-3 px-3 py-1.5 ${strong ? 'bg-slate-50 dark:bg-slate-800/60 py-2' : ''} ${span}`}>
-      <dt className={`shrink-0 ${strong ? 'text-[13px] font-bold text-slate-900 dark:text-slate-100' : 'text-[13px] text-slate-500 dark:text-slate-400'}`}>{label}</dt>
-      <dd className={`text-right ${strong ? 'text-sm font-bold text-slate-900 dark:text-slate-100' : 'text-[13px] font-medium text-slate-800 dark:text-slate-200'}`}>{children ?? '-'}</dd>
+      <dt className={`shrink-0 ${strong ? 'text-sm font-bold text-slate-900 dark:text-slate-100' : 'text-sm text-slate-500 dark:text-slate-400'}`}>{label}</dt>
+      <dd className={`text-right ${strong ? 'text-sm font-bold text-slate-900 dark:text-slate-100' : 'text-sm font-medium text-slate-800 dark:text-slate-200'}`}>{children ?? '-'}</dd>
     </div>
   )
 )

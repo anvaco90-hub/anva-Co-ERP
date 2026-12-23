@@ -1,4 +1,5 @@
 import { useCompanyProfile } from '../../components/useCompanyProfile'
+import { rowClick } from '../../lib/rowClick'
 import { useState, useEffect, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
@@ -523,7 +524,7 @@ export default function TaxReportsPage() {
                   shownOutput.map((row, idx) => (
                     <tr
                       key={row.id}
-                      onClick={() => setSelectedTaxDetail(row)}
+                      {...rowClick(() => setSelectedTaxDetail(row))}
                       className="hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer transition group"
                     >
                       <td className="px-3 py-1.5 text-center text-slate-400 font-mono whitespace-nowrap dark:text-slate-500">{idx + 1}</td>
@@ -534,7 +535,7 @@ export default function TaxReportsPage() {
                             {row.document_no}
                           </span>
                           {(Number(row.base_amount) < 0 || row.document_no?.startsWith('CN-')) && (
-                            <span className="text-[9px] bg-rose-100 text-rose-800 font-bold px-1.5 py-0.5 rounded">
+                            <span className="text-[11px] bg-rose-100 text-rose-800 font-bold px-1.5 py-0.5 rounded">
                               ใบลดหนี้
                             </span>
                           )}
@@ -568,7 +569,7 @@ export default function TaxReportsPage() {
               {outputVatRows.length > 0 && (
                 <tfoot className="bg-slate-100/75 font-bold text-sm border-t-2 border-slate-300 dark:bg-slate-800 dark:border-slate-700">
                   <tr>
-                    <td colSpan="7" className="px-3 py-1.5 text-right text-slate-700 whitespace-nowrap dark:text-slate-300">
+                    <td colSpan="7" className="px-3 py-1.5 text-right tabular-nums text-slate-700 whitespace-nowrap dark:text-slate-300">
                       ยอดรวมภาษีขาย:
                     </td>
                     <td className="px-3 py-1.5 text-right font-mono text-slate-900 whitespace-nowrap tabular-nums dark:text-slate-100">
@@ -622,7 +623,7 @@ export default function TaxReportsPage() {
                   shownInput.map((row, idx) => (
                     <tr
                       key={row.id}
-                      onClick={() => setSelectedTaxDetail(row)}
+                      {...rowClick(() => setSelectedTaxDetail(row))}
                       className="hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer transition group"
                     >
                       <td className="px-3 py-1.5 text-center text-slate-400 font-mono whitespace-nowrap dark:text-slate-500">{idx + 1}</td>
@@ -654,7 +655,7 @@ export default function TaxReportsPage() {
               {inputVatRows.length > 0 && (
                 <tfoot className="bg-slate-100/75 font-bold text-sm border-t-2 border-slate-300 dark:bg-slate-800 dark:border-slate-700">
                   <tr>
-                    <td colSpan="7" className="px-3 py-1.5 text-right text-slate-700 whitespace-nowrap dark:text-slate-300">
+                    <td colSpan="7" className="px-3 py-1.5 text-right tabular-nums text-slate-700 whitespace-nowrap dark:text-slate-300">
                       ยอดรวมภาษีซื้อ:
                     </td>
                     <td className="px-3 py-1.5 text-right font-mono text-slate-900 whitespace-nowrap tabular-nums dark:text-slate-100">
@@ -726,7 +727,7 @@ export default function TaxReportsPage() {
                     shownWht.map((row, idx) => (
                       <tr
                         key={row.id}
-                        onClick={() => setSelectedTaxDetail(row)}
+                        {...rowClick(() => setSelectedTaxDetail(row))}
                         className="hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer transition group"
                       >
                         <td className="px-3 py-1.5 text-center text-slate-400 font-mono whitespace-nowrap dark:text-slate-500">{idx + 1}</td>
@@ -762,7 +763,7 @@ export default function TaxReportsPage() {
                 {whtRows.length > 0 && (
                   <tfoot className="bg-slate-100/75 font-bold text-sm border-t-2 border-slate-300 dark:bg-slate-800 dark:border-slate-700">
                     <tr>
-                      <td colSpan="7" className="px-3 py-1.5 text-right text-slate-700 whitespace-nowrap dark:text-slate-300">
+                      <td colSpan="7" className="px-3 py-1.5 text-right tabular-nums text-slate-700 whitespace-nowrap dark:text-slate-300">
                         ยอดรวมภาษีหัก ณ ที่จ่าย:
                       </td>
                       <td className="px-3 py-1.5 text-right font-mono text-slate-900 whitespace-nowrap tabular-nums dark:text-slate-100">
@@ -795,7 +796,7 @@ export default function TaxReportsPage() {
             <table className="table-auto w-full text-left text-sm text-slate-600 dark:text-slate-400">
               <thead className="erp-thead">
                 <tr>
-                  <th className="px-3.5 py-2 w-10 text-center">#</th>
+                  <th className="px-3 py-2 w-10 text-center">#</th>
                   <th className="px-3 py-2 whitespace-nowrap">วันที่ / เลขที่ CN</th>
                   <th className="px-3 py-2 whitespace-nowrap">ใบแจ้งหนี้ / ลูกค้า</th>
                   <th className="px-3 py-2 min-w-[160px]">โครงการ</th>
@@ -803,7 +804,7 @@ export default function TaxReportsPage() {
                   <th className="px-3 py-2 whitespace-nowrap">การรับ-จ่าย / เหตุผล</th>
                   <th className="px-3 py-2 text-right whitespace-nowrap">ก่อน VAT</th>
                   <th className="px-3 py-2 text-right whitespace-nowrap text-rose-800">VAT 7%</th>
-                  <th className="px-3.5 py-2 text-right whitespace-nowrap font-bold text-slate-900 dark:text-slate-100">ยอดลดหนี้รวม</th>
+                  <th className="px-3 py-2 text-right whitespace-nowrap font-bold text-slate-900 dark:text-slate-100">ยอดลดหนี้รวม</th>
                   <th className="px-3 py-2 text-center whitespace-nowrap">ดู</th>
                 </tr>
               </thead>
@@ -818,7 +819,7 @@ export default function TaxReportsPage() {
                   shownCns.map((cn, idx) => (
                     <tr
                       key={cn.id}
-                      onClick={() =>
+                      {...rowClick(() =>
                         setSelectedTaxDetail({
                           ...cn,
                           isCreditNote: true,
@@ -829,10 +830,10 @@ export default function TaxReportsPage() {
                           base_amount: Number(cn.subtotal || 0),
                           vat_amount: Number(cn.vat_amount || 0),
                         })
-                      }
+                      )}
                       className="hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer transition"
                     >
-                      <td className="px-3.5 py-1.5 text-center font-mono text-slate-400 dark:text-slate-500">{idx + 1}</td>
+                      <td className="px-3 py-1.5 text-center font-mono text-slate-400 dark:text-slate-500">{idx + 1}</td>
                       <td className="px-3 py-1.5 whitespace-nowrap">
                         <span className="font-semibold text-rose-700 block">{cn.cn_no}</span>
                         <span className="text-xs text-slate-500 dark:text-slate-400">{formatThaiDate(cn.issue_date)}</span>
@@ -884,7 +885,7 @@ export default function TaxReportsPage() {
                       <td className="px-3 py-1.5 text-right font-sans tabular-nums text-rose-700 whitespace-nowrap">
                         {formatBaht(cn.vat_amount || 0)}
                       </td>
-                      <td className="px-3.5 py-1.5 text-right font-sans tabular-nums font-bold text-slate-900 whitespace-nowrap dark:text-slate-100">
+                      <td className="px-3 py-1.5 text-right font-sans tabular-nums font-bold text-slate-900 whitespace-nowrap dark:text-slate-100">
                         {formatBaht(cn.total_amount || 0)}
                       </td>
                       <td className="px-3 py-1.5 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
@@ -916,7 +917,7 @@ export default function TaxReportsPage() {
               {creditNotes.length > 0 && (
                 <tfoot className="bg-slate-100/75 font-bold text-sm border-t-2 border-slate-300 dark:bg-slate-800 dark:border-slate-700">
                   <tr>
-                    <td colSpan="6" className="px-3.5 py-1.5 text-right text-slate-700 dark:text-slate-300">
+                    <td colSpan="6" className="px-3 py-1.5 text-right tabular-nums text-slate-700 dark:text-slate-300">
                       รวมใบลดหนี้ ({creditNotes.length} ฉบับ):
                     </td>
                     <td className="px-3 py-1.5 text-right font-sans tabular-nums whitespace-nowrap">
@@ -925,7 +926,7 @@ export default function TaxReportsPage() {
                     <td className="px-3 py-1.5 text-right font-sans tabular-nums text-rose-800 whitespace-nowrap">
                       {formatBaht(totalCnVat)}
                     </td>
-                    <td className="px-3.5 py-1.5 text-right font-sans tabular-nums text-rose-900 text-sm whitespace-nowrap">
+                    <td className="px-3 py-1.5 text-right font-sans tabular-nums text-rose-900 text-sm whitespace-nowrap">
                       {formatBaht(totalCnAmount)}
                     </td>
                     <td className="px-3 py-1.5 bg-slate-100/75 dark:bg-slate-800"></td>
@@ -1152,17 +1153,17 @@ function TaxRecordDetailModal({ row, onClose }) {
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {row.items.map((it, idx) => (
                       <tr key={it.id || idx}>
-                        <td className="px-3 py-2 text-center text-slate-400 dark:text-slate-500">{idx + 1}</td>
-                        <td className="px-3 py-2 font-medium text-slate-800 dark:text-slate-200">
+                        <td className="px-3 py-1.5 text-center text-slate-400 dark:text-slate-500">{idx + 1}</td>
+                        <td className="px-3 py-1.5 font-medium text-slate-800 dark:text-slate-200">
                           {it.item_name || it.description || '-'}
                         </td>
-                        <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">
+                        <td className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap">
                           {Number(it.quantity || 0).toLocaleString('th-TH')} {it.unit || ''}
                         </td>
-                        <td className="px-3 py-2 text-right font-sans tabular-nums whitespace-nowrap">
+                        <td className="px-3 py-1.5 text-right font-sans tabular-nums whitespace-nowrap">
                           {formatBaht(it.unit_price || 0)}
                         </td>
-                        <td className="px-3 py-2 text-right font-sans tabular-nums font-semibold whitespace-nowrap">
+                        <td className="px-3 py-1.5 text-right font-sans tabular-nums font-semibold whitespace-nowrap">
                           {formatBaht(it.total_amount || Number(it.quantity || 0) * Number(it.unit_price || 0))}
                         </td>
                       </tr>

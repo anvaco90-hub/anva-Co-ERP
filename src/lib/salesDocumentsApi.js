@@ -106,7 +106,7 @@ export async function createBillingForInstallment(
 
   const payload = buildSalesInvoicePayload({ quotation, customerId, contactId, invoiceNo: null, issueDate, dueDays, customerPoNo })
   const amounts = buildBillingAmounts({ quotation, installmentAmount: installment.amount })
-  // create_billing_note trusts these amounts (no check in the DB): never send a BL whose parts do not add up
+  // create_billing_note checks only that the parts add up (128) and the quotation cap (184), not this installment's share: never send a BL whose parts do not add up
   if (!(amounts.total_amount > 0) || Math.abs(amounts.subtotal + amounts.vat_amount - amounts.total_amount) > 0.01) {
     throw new Error('ยอดใบวางบิลไม่ถูกต้อง (ยอดก่อนภาษี + ภาษี ไม่เท่ากับยอดรวม) ยังไม่ได้ออกใบวางบิล')
   }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { rowClick } from '../../lib/rowClick'
 import { Plus, Trash2, HardHat, Search, List, Users, UserCog, Landmark } from 'lucide-react'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { useOutletContext } from 'react-router-dom'
 import AccountingDateFilter from '../../components/accounting/AccountingDateFilter'
 import { createDefaultAccountingDateFilter, matchesAccountingDateFilter } from '../../lib/accountingDateFilter'
@@ -12,6 +13,8 @@ import { useAuth } from '../../context/AuthContext'
 import { laborTotals, laborWht, lineAmount, lineDays, nextDay, validateLaborLines, workDays } from '../../lib/dailyLabor'
 import Button from '../../components/common/Button'
 import PageHeader from '../../components/common/PageHeader'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import Modal from '../../components/common/Modal'
 import DetailModal, { DetailSection, DetailRow } from '../../components/common/DetailModal'
 import CurrencyInput from '../../components/CurrencyInput'
@@ -47,6 +50,7 @@ export default function DailyLaborPage() {
   const [sheets, setSheets] = useState([])
   const [projects, setProjects] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [posted, setPosted] = useState(new Set())
   const [payCode, setPayCode] = useState(PAY_ACCOUNTS[0][0])
   const [q, setQ] = useState('')
@@ -60,11 +64,12 @@ export default function DailyLaborPage() {
   const load = useCallback(async () => {
     setLoading(true)
     const [s, p] = await Promise.all([
-      supabase.from('daily_labor_sheets').select('*, daily_labor_lines(*)').order('created_at', { ascending: false }),
+      // paged: PostgREST cuts a plain select at 1000 rows without saying so; newest-first order is applied below
+      fetchAll(() => supabase.from('daily_labor_sheets').select('*, daily_labor_lines(*)')),
       supabase.from('projects').select('id, project_name, project_code').order('project_name'),
     ])
-    if (s.error) toast(`โหลดรายการค่าแรงไม่สำเร็จ: ${s.error.message} (รัน migration 105 แล้วหรือยัง)`, 'error')
-    setSheets(s.data || [])
+    setLoadError(s.error ? `${loadErrorOf(s)} (รัน migration 105 แล้วหรือยัง)` : loadErrorOf(p))
+    setSheets((s.data || []).sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))))
     setPosted(await postedKeys('LABOR:'))
     setProjects(p.data || [])
     setLoading(false)
@@ -149,6 +154,7 @@ export default function DailyLaborPage() {
           </>
         }
       />
+      <LoadError error={loadError} onRetry={load} loading={loading} />
 
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300"><List className="h-4 w-4 text-slate-400" />รายการค่าแรง</div>
@@ -163,14 +169,14 @@ export default function DailyLaborPage() {
         <table className="w-full text-left text-sm">
           <thead className="erp-thead">
             <tr>
-              <th className="py-3 px-4">รายการ</th>
-              <th className="py-3 px-4">หน้างาน</th>
-              <th className="py-3 px-4 text-center">คน</th>
-              <th className="py-3 px-4">หัวหน้าช่าง</th>
-              <th className="py-3 px-4 text-right">โอนหัวหน้าช่าง (สุทธิ)</th>
-              <th className="py-3 px-4 text-right">ค่าแรงรวม</th>
-              <th className="py-3 px-4 text-center">สถานะ</th>
-              <th className="py-3 px-4 text-right">จัดการ</th>
+              <th className="py-2 px-3">รายการ</th>
+              <th className="py-2 px-3">หน้างาน</th>
+              <th className="py-2 px-3 text-center">คน</th>
+              <th className="py-2 px-3">หัวหน้าช่าง</th>
+              <th className="py-2 px-3 text-right">โอนหัวหน้าช่าง (สุทธิ)</th>
+              <th className="py-2 px-3 text-right">ค่าแรงรวม</th>
+              <th className="py-2 px-3 text-center">สถานะ</th>
+              <th className="py-2 px-3 text-right">จัดการ</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -186,21 +192,21 @@ export default function DailyLaborPage() {
                 const { net, leadNet } = laborWht(lines, rate)
                 const sites = [...new Set(lines.map((l) => l.project_id).filter(Boolean))]
                 return (
-                  <tr key={s.id} onClick={() => setViewing(s)} title="คลิกเพื่อดูรายละเอียด" className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                    <td className="py-3 px-4 font-semibold text-slate-800 dark:text-slate-100">{s.title}</td>
-                    <td className="py-3 px-4 text-slate-600 dark:text-slate-300">{sites.map(projectName).join(', ') || '-'}</td>
-                    <td className="py-3 px-4 text-center tabular-nums">{new Set(lines.map((l) => l.worker_name)).size}</td>
-                    <td className="py-3 px-4">{s.lead_name || '-'}</td>
-                    <td className="py-3 px-4 text-right tabular-nums">
+                  <tr key={s.id} {...rowClick(() => setViewing(s))} title="คลิกเพื่อดูรายละเอียด" className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                    <td className="py-1.5 px-3 font-semibold text-slate-800 dark:text-slate-100">{s.title}</td>
+                    <td className="py-1.5 px-3 text-slate-600 dark:text-slate-300">{sites.map(projectName).join(', ') || '-'}</td>
+                    <td className="py-1.5 px-3 text-center tabular-nums">{new Set(lines.map((l) => l.worker_name)).size}</td>
+                    <td className="py-1.5 px-3">{s.lead_name || '-'}</td>
+                    <td className="py-1.5 px-3 text-right tabular-nums">
                       {t.viaLead ? baht(leadNet) : '-'}
                       {t.viaLead > 0 && rate > 0 && <div className="text-sm text-slate-500">ก่อนหัก {baht(t.viaLead)}</div>}
                     </td>
-                    <td className="py-3 px-4 text-right tabular-nums font-semibold">
+                    <td className="py-1.5 px-3 text-right tabular-nums font-semibold">
                       {baht(t.total)}
                       {rate > 0 && <div className="text-sm font-normal text-slate-500">โอนสุทธิ {baht(net)} (หัก {rate}%)</div>}
                     </td>
-                    <td className="py-3 px-4 text-center"><StatusBadge status={s.status} />{s.paid_date && <div className="text-sm text-slate-500">{formatThaiDate(s.paid_date)}</div>}</td>
-                    <td className="py-3 px-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                    <td className="py-1.5 px-3 text-center"><StatusBadge status={s.status} />{s.paid_date && <div className="text-sm text-slate-500">{formatThaiDate(s.paid_date)}</div>}</td>
+                    <td className="py-1.5 px-3 text-right tabular-nums whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                       {s.status === 'จ่ายแล้ว' && (isPosted(s)
                         ? <Button size="sm" variant="ghost" className="mr-1 text-emerald-700" title="กดเพื่อยกเลิกการลงบัญชี" onClick={() => unpost(s)}>ลงบัญชีแล้ว</Button>
                         : <Button size="sm" variant="secondary" className="mr-1" onClick={() => post(s)}>ลงบัญชี</Button>)}
@@ -235,7 +241,7 @@ export default function DailyLaborPage() {
             <section>
               <h4 className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">รายชื่อคนงาน ({lines.length} แถว)</h4>
               <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
-                <table className="w-full text-[13px]">
+                <table className="w-full text-sm">
                   <thead className="erp-thead text-xs"><tr><th className="px-3 py-1.5">ชื่อ</th><th className="px-3 py-1.5">หน้างาน</th><th className="px-3 py-1.5">ช่วงวันที่</th><th className="px-3 py-1.5 text-right">วัน</th><th className="px-3 py-1.5 text-right">ค่าแรง/วัน</th><th className="px-3 py-1.5 text-right">รวม</th></tr></thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {lines.map((l, i) => (
@@ -329,23 +335,15 @@ function LaborSheetModal({ draft, projects, canWrite, onClose, onSaved }) {
         lead_bank_account_no: sheet.lead_bank_account_no?.trim() || null,
         notes: sheet.notes?.trim() || null,
         status: sheet.status,
-        // only sent when set, so saving still works before migrations 117/118
+        // only sent when set: the RPC leaves the stored value alone when the key is missing
         ...(sheet.paid_date ? { paid_date: sheet.paid_date } : {}),
         ...(whtParsed.rate ? { wht_rate: whtParsed.rate } : sheet.wht_rate != null ? { wht_rate: 0 } : {}),
-        updated_at: new Date().toISOString(),
       }
-      const res = sheet.id
-        ? await supabase.from('daily_labor_sheets').update(header).eq('id', sheet.id).select('id').single()
-        : await supabase.from('daily_labor_sheets').insert(header).select('id').single()
-      if (res.error) throw res.error
-      const id = res.data.id
-      // shortcut: lines are replaced as a whole (not one transaction); fine for a hand-edited sheet, move to an RPC if it gets concurrent edits
-      const del = await supabase.from('daily_labor_lines').delete().eq('sheet_id', id)
-      if (del.error) throw del.error
-      const ins = await supabase.from('daily_labor_lines').insert(
-        sheet.lines.map((l, i) => ({
-          sheet_id: id,
-          seq: i + 1,
+      // one RPC (188): header + lines in a single transaction, so a failure cannot leave a paid sheet with no lines
+      const { error: saveErr } = await supabase.rpc('save_daily_labor_sheet', {
+        p_sheet_id: sheet.id || null,
+        p_header: header,
+        p_lines: sheet.lines.map((l) => ({
           worker_name: l.worker_name.trim(),
           project_id: l.project_id || null,
           start_date: l.start_date,
@@ -355,9 +353,9 @@ function LaborSheetModal({ draft, projects, canWrite, onClose, onSaved }) {
           amount: lineAmount(l),
           pay_via_lead: Boolean(l.pay_via_lead),
           note: l.note?.trim() || null,
-        }))
-      )
-      if (ins.error) throw ins.error
+        })),
+      })
+      if (saveErr) throw saveErr
       toast('บันทึกรายการค่าแรงแล้ว', 'success')
       onSaved()
     } catch (err) {

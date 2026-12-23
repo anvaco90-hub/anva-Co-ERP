@@ -1,4 +1,5 @@
 import { useState, useEffect, Fragment } from 'react'
+import { rowClick } from '../../lib/rowClick'
 import { History, ChevronDown, ChevronRight, Search } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { fetchAuditLog, describeAuditChange, AUDIT_TABLE_LABEL, AUDIT_ACTION_LABEL } from '../../lib/auditLog'
@@ -163,8 +164,8 @@ export default function AuditLogPage() {
                   return (
                     <Fragment key={key}>
                       <tr
-                        onClick={() => setExpandedId(isExpanded ? null : key)}
-                        className={`cursor-pointer transition hover:bg-sky-50/50 dark:hover:bg-slate-800/80 ${isExpanded ? 'bg-slate-50/70 dark:bg-slate-800/60' : ''}`}
+                        {...rowClick(() => setExpandedId(isExpanded ? null : key))}
+                        className={`cursor-pointer transition hover:bg-slate-50 dark:hover:bg-slate-800/80 ${isExpanded ? 'bg-slate-50/70 dark:bg-slate-800/60' : ''}`}
                       >
                         <td className="px-3 py-1.5 text-center text-slate-400">
                           {isExpanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}

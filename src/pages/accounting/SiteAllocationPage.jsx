@@ -9,6 +9,8 @@ import { useAuth } from '../../context/AuthContext'
 import { OFFICE, STAFF_DIVISIONS, allocateOfficeCost, allocateSalaries, officeCost, personShares } from '../../lib/siteAllocation'
 import Button from '../../components/common/Button'
 import PageHeader from '../../components/common/PageHeader'
+import LoadError from '../../components/common/LoadError'
+import { loadErrorOf } from '../../lib/loadError'
 import CurrencyInput from '../../components/CurrencyInput'
 import StatusBadge from '../../components/common/StatusBadge'
 import { allocationEntries, allocPrefix } from '../../lib/moduleJournal'
@@ -59,6 +61,7 @@ export default function SiteAllocationPage() {
   const [projects, setProjects] = useState([])
   const [logs, setLogs] = useState([])
   const [month, setMonth] = useState(() => localToday().slice(0, 7))
+  const [loadError, setLoadError] = useState('')
 
   const load = useCallback(async () => {
     const [s, p, l] = await Promise.all([
@@ -67,7 +70,7 @@ export default function SiteAllocationPage() {
       supabase.from('staff_site_logs').select('*').order('month'),
     ])
     const err = s.error || l.error
-    if (err) toast(`โหลดข้อมูลไม่สำเร็จ (รัน migration 109 แล้วหรือยัง): ${err.message}`, 'error')
+    setLoadError(err ? `${loadErrorOf({ error: err })} (รัน migration 109 แล้วหรือยัง)` : loadErrorOf(p))
     setStaff(s.data || [])
     setProjects(p.data || [])
     setLogs(l.data || [])
@@ -84,6 +87,7 @@ export default function SiteAllocationPage() {
         title="ลงหน้างาน & ปันส่วนค่าใช้จ่ายออฟฟิศ"
         subtitle="บันทึกวันที่แต่ละคนลงหน้างานต่อเดือน แล้วปันส่วนค่าใช้จ่ายออฟฟิศเข้าต้นทุนหน้างานตาม % วันทำงาน"
       />
+      <LoadError error={loadError} onRetry={load} />
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
         {TABS.map((t) => {
           const active = tab === t.key
@@ -95,7 +99,7 @@ export default function SiteAllocationPage() {
                 : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'}`}>
               <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${active ? 'bg-[var(--primary)] text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}>{t.step}</span>
               <span className="min-w-0 flex-1">
-                <span className={`flex items-center gap-1.5 text-[13px] font-semibold ${active ? 'text-slate-900 dark:text-slate-100' : 'text-slate-700 dark:text-slate-300'}`}><Icon className="h-3.5 w-3.5 shrink-0 text-slate-400" /><span className="truncate">{t.label}</span></span>
+                <span className={`flex items-center gap-1.5 text-sm font-semibold ${active ? 'text-slate-900 dark:text-slate-100' : 'text-slate-700 dark:text-slate-300'}`}><Icon className="h-3.5 w-3.5 shrink-0 text-slate-400" /><span className="truncate">{t.label}</span></span>
                 <span className="block truncate text-[11px] text-slate-500 dark:text-slate-400">{t.desc}</span>
               </span>
               <ChevronRight className={`h-4 w-4 shrink-0 ${active ? 'text-[var(--primary)]' : 'text-slate-300 dark:text-slate-600'}`} />
@@ -190,26 +194,26 @@ function LogTab({ staff, projects, logs, month, setMonth, canWrite, reload }) {
         <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="erp-thead">
-            <tr><th className="px-3 py-2.5">ชื่อ-สกุล</th><th className="px-3 py-2.5">หน้างาน</th><th className="px-3 py-2.5 w-24 text-right">จำนวนวัน</th><th className="px-3 py-2.5">หมายเหตุ</th><th className="w-8" /></tr>
+            <tr><th className="px-3 py-2">ชื่อ-สกุล</th><th className="px-3 py-2">หน้างาน</th><th className="px-3 py-2 w-24 text-right">จำนวนวัน</th><th className="px-3 py-2">หมายเหตุ</th><th className="w-8" /></tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {rows.length === 0 && <tr><td colSpan={5} className="erp-empty">ยังไม่มีการลงหน้างานเดือนนี้</td></tr>}
             {rows.map((r, i) => (
               <tr key={i} className={`erp-input-row ${rowCls}`}>
-                <td className="px-3 py-2.5">
+                <td className="px-3 py-1.5">
                   <select className={inputCls} value={r.staff_id} onChange={(e) => setRow(i, { staff_id: e.target.value })}>
                     <option value="">-- เลือก --</option>
                     {staff.filter((s) => s.active || s.id === r.staff_id).map((s) => <option key={s.id} value={s.id}>{s.name} ({s.division})</option>)}
                   </select>
                 </td>
-                <td className="px-3 py-2.5">
+                <td className="px-3 py-1.5">
                   <select className={inputCls} value={r.project_id} onChange={(e) => setRow(i, { project_id: e.target.value })}>
                     <option value="">ออฟฟิศ (ไม่ลงหน้างาน)</option>
                     {projects.map((p) => <option key={p.id} value={p.id}>{p.project_code ? `${p.project_code} · ` : ''}{p.project_name}</option>)}
                   </select>
                 </td>
-                <td className="px-3 py-2.5"><input type="number" min="0.5" max="31" step="0.5" className={`${inputCls} w-full text-right`} value={r.days} onChange={(e) => setRow(i, { days: e.target.value })} /></td>
-                <td className="px-3 py-2.5">
+                <td className="px-3 py-1.5"><input type="number" min="0.5" max="31" step="0.5" className={`${inputCls} w-full text-right`} value={r.days} onChange={(e) => setRow(i, { days: e.target.value })} /></td>
+                <td className="px-3 py-1.5">
                   <InlineNote inputClassName={inputCls} ariaLabel={`หมายเหตุแถวที่ ${i + 1}`} value={r.note} onChange={(v) => setRow(i, { note: v })} />
                 </td>
                 <td className="text-center"><button type="button" className="text-rose-600" title="ลบแถว" onClick={() => { setRows((rs) => rs.filter((_, j) => j !== i)) }}><Trash2 className="h-4 w-4" /></button></td>
@@ -243,7 +247,7 @@ function LogTab({ staff, projects, logs, month, setMonth, canWrite, reload }) {
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
           {staff.map((s) => (
             <div key={s.id} className="flex items-center justify-between gap-2 py-1.5">
-              <span className="min-w-0 truncate text-[13px] font-medium text-slate-800 dark:text-slate-200">{s.name}</span>
+              <span className="min-w-0 truncate text-sm font-medium text-slate-800 dark:text-slate-200">{s.name}</span>
               <select className={`${inputCls} !w-auto min-w-[6.5rem] !py-1 text-xs shrink-0`} value={s.division} onChange={(e) => setDivision(s, e.target.value)}>{STAFF_DIVISIONS.map((d) => <option key={d}>{d}</option>)}</select>
             </div>
           ))}
@@ -286,7 +290,7 @@ function ReportTab({ staff, logs, siteName }) {
       </div>
       <table className="w-full text-sm">
         <thead className="erp-thead">
-          <tr><th className="px-3 py-2.5">ชื่อ-สกุล</th><th className="px-3 py-2.5">ฝ่าย</th><th className="px-3 py-2.5">หน้างาน</th><th className="px-3 py-2.5 text-right">วัน</th><th className="px-3 py-2.5 text-right">% ของวันทำงาน</th></tr>
+          <tr><th className="px-3 py-2">ชื่อ-สกุล</th><th className="px-3 py-2">ฝ่าย</th><th className="px-3 py-2">หน้างาน</th><th className="px-3 py-2 text-right">วัน</th><th className="px-3 py-2 text-right">% ของวันทำงาน</th></tr>
         </thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
           {people.length === 0 && <tr><td colSpan={5} className="erp-empty">ไม่มีข้อมูลในช่วงที่เลือก</td></tr>}
@@ -295,11 +299,11 @@ function ReportTab({ staff, logs, siteName }) {
             const sites = Object.entries(p.sites).sort((a, b) => b[1].days - a[1].days)
             return sites.map(([k, v], i) => (
               <tr key={`${s.id}-${k}`} className={`${rowCls} ${i === 0 ? 'border-t-2 border-slate-200 dark:border-slate-700' : ''}`}>
-                <td className="px-3 py-2.5 font-semibold">{i === 0 ? `${s.name} (รวม ${p.total} วัน)` : ''}</td>
-                <td className="px-3 py-2.5">{i === 0 ? s.division : ''}</td>
-                <td className="px-3 py-2.5">{siteName(k)}</td>
-                <td className="px-3 py-2.5 text-right tabular-nums">{v.days}</td>
-                <td className="px-3 py-2.5 text-right tabular-nums font-semibold">{v.pct.toFixed(2)}%</td>
+                <td className="px-3 py-1.5 font-semibold">{i === 0 ? `${s.name} (รวม ${p.total} วัน)` : ''}</td>
+                <td className="px-3 py-1.5">{i === 0 ? s.division : ''}</td>
+                <td className="px-3 py-1.5">{siteName(k)}</td>
+                <td className="px-3 py-1.5 text-right tabular-nums">{v.days}</td>
+                <td className="px-3 py-1.5 text-right tabular-nums font-semibold">{v.pct.toFixed(2)}%</td>
               </tr>
             ))
           })}
@@ -345,16 +349,16 @@ function AllocTab({ logs, month, setMonth, siteName }) {
       </div>
       <table className="w-full text-sm">
         <thead className="erp-thead">
-          <tr><th className="px-3 py-2.5">หน้างาน</th><th className="px-3 py-2.5 text-right">วันทำงานรวม</th><th className="px-3 py-2.5 text-right">%</th><th className="px-3 py-2.5 text-right">ค่าใช้จ่ายที่ปันส่วน</th></tr>
+          <tr><th className="px-3 py-2">หน้างาน</th><th className="px-3 py-2 text-right">วันทำงานรวม</th><th className="px-3 py-2 text-right">%</th><th className="px-3 py-2 text-right">ค่าใช้จ่ายที่ปันส่วน</th></tr>
         </thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
           {rows.length === 0 && <tr><td colSpan={4} className="erp-empty">ยังไม่มีการลงหน้างานหรือค่าใช้จ่ายออฟฟิศในเดือนนี้</td></tr>}
           {rows.map((r) => (
             <tr key={r.key} className={rowCls}>
-              <td className="px-3 py-2.5">{siteName(r.key)}{r.key === OFFICE && <span className="ml-1 text-slate-400">(ไม่ปันเข้างาน)</span>}</td>
-              <td className="px-3 py-2.5 text-right tabular-nums">{r.days}</td>
-              <td className="px-3 py-2.5 text-right tabular-nums">{r.pct.toFixed(2)}%</td>
-              <td className="px-3 py-2.5 text-right tabular-nums font-semibold">{baht(r.amount)}</td>
+              <td className="px-3 py-1.5">{siteName(r.key)}{r.key === OFFICE && <span className="ml-1 text-slate-400">(ไม่ปันเข้างาน)</span>}</td>
+              <td className="px-3 py-1.5 text-right tabular-nums">{r.days}</td>
+              <td className="px-3 py-1.5 text-right tabular-nums">{r.pct.toFixed(2)}%</td>
+              <td className="px-3 py-1.5 text-right tabular-nums font-semibold">{baht(r.amount)}</td>
             </tr>
           ))}
         </tbody>
@@ -411,7 +415,7 @@ function SalaryTab({ staff, logs, month, setMonth, siteName, canWrite }) {
         <Hint>เงินเดือนแต่ละคนแบ่งเข้าหน้างานตาม % วันที่คนนั้นลงหน้างานในเดือนเดียวกัน เว้นว่าง = ไม่มีเงินเดือนเดือนนี้</Hint>
         <table className="w-full text-sm">
           <thead className="erp-thead">
-            <tr><th className="px-3 py-2.5">ชื่อ-สกุล</th><th className="px-3 py-2.5">ลงหน้างาน</th><th className="px-3 py-2.5 w-40 text-right">เงินเดือน</th></tr>
+            <tr><th className="px-3 py-2">ชื่อ-สกุล</th><th className="px-3 py-2">ลงหน้างาน</th><th className="px-3 py-2 w-40 text-right">เงินเดือน</th></tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {people.length === 0 && <tr><td colSpan={3} className="erp-empty">ยังไม่มีรายชื่อ เพิ่มได้ที่แท็บบันทึกลงหน้างาน</td></tr>}
@@ -419,11 +423,11 @@ function SalaryTab({ staff, logs, month, setMonth, siteName, canWrite }) {
               const sites = shares[p.id]?.sites
               return (
                 <tr key={p.id} className={rowCls}>
-                  <td className="px-3 py-2.5">{p.name} <span className="text-slate-400">({p.division})</span></td>
-                  <td className="px-3 py-2.5 text-slate-500">
+                  <td className="px-3 py-1.5">{p.name} <span className="text-slate-400">({p.division})</span></td>
+                  <td className="px-3 py-1.5 text-slate-500">
                     {sites ? Object.entries(sites).map(([k, x]) => `${siteName(k)} ${x.pct}%`).join(', ') : 'ไม่ได้ลง (ออฟฟิศ 100%)'}
                   </td>
-                  <td className="px-3 py-2.5">
+                  <td className="px-3 py-1.5">
                     <CurrencyInput showScaleHelper={false} className={`${inputCls} w-full text-right`} value={amounts[p.id] ?? ''}
                       onChange={(v) => setAmounts((a) => ({ ...a, [p.id]: v }))} />
                   </td>
@@ -442,21 +446,21 @@ function SalaryTab({ staff, logs, month, setMonth, siteName, canWrite }) {
         </div>
         <table className="w-full text-sm">
           <thead className="erp-thead">
-            <tr><th className="px-3 py-2.5">หน้างาน</th><th className="px-3 py-2.5 text-right">%</th><th className="px-3 py-2.5 text-right">เงินเดือนที่ปันส่วน</th></tr>
+            <tr><th className="px-3 py-2">หน้างาน</th><th className="px-3 py-2 text-right">%</th><th className="px-3 py-2 text-right">เงินเดือนที่ปันส่วน</th></tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {rows.length === 0 && <tr><td colSpan={3} className="erp-empty">ยังไม่มีเงินเดือนในเดือนนี้</td></tr>}
             {rows.map((r) => (
               <tr key={r.key} className={rowCls}>
-                <td className="px-3 py-2.5">{siteName(r.key)}{r.key === OFFICE && <span className="ml-1 text-slate-400">(ไม่ปันเข้างาน)</span>}</td>
-                <td className="px-3 py-2.5 text-right tabular-nums">{total ? ((r.amount / total) * 100).toFixed(2) : '0.00'}%</td>
-                <td className="px-3 py-2.5 text-right tabular-nums font-semibold">{baht(r.amount)}</td>
+                <td className="px-3 py-1.5">{siteName(r.key)}{r.key === OFFICE && <span className="ml-1 text-slate-400">(ไม่ปันเข้างาน)</span>}</td>
+                <td className="px-3 py-1.5 text-right tabular-nums">{total ? ((r.amount / total) * 100).toFixed(2) : '0.00'}%</td>
+                <td className="px-3 py-1.5 text-right tabular-nums font-semibold">{baht(r.amount)}</td>
               </tr>
             ))}
           </tbody>
           {rows.length > 0 && (
             <tfoot className="border-t-2 border-slate-200 dark:border-slate-700 font-bold">
-              <tr><td className="px-3 py-2.5">รวม</td><td className="px-3 py-2.5 text-right tabular-nums">100.00%</td><td className="px-3 py-2.5 text-right tabular-nums">{baht(total)}</td></tr>
+              <tr><td className="px-3 py-1.5">รวม</td><td className="px-3 py-1.5 text-right tabular-nums">100.00%</td><td className="px-3 py-1.5 text-right tabular-nums">{baht(total)}</td></tr>
             </tfoot>
           )}
         </table>

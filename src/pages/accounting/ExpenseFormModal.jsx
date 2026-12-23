@@ -374,7 +374,7 @@ export default function ExpenseFormModal({
                     ? 'บันทึกค่าใช้จ่ายสำนักงานและดำเนินงาน'
                     : 'สร้างเอกสารค่าใช้จ่ายใหม่'}
               </h3>
-              <p className="text-sm text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 รองรับรายการหลายบรรทัด คำนวณเครดิต/วันครบกำหนด ภาษีซื้อ 7% หัก ณ ที่จ่าย และไฟล์แนบแยก 2 กล่อง
               </p>
             </div>
@@ -648,22 +648,22 @@ export default function ExpenseFormModal({
               <table className="w-full text-sm text-left">
                 <thead className="erp-thead">
                   <tr>
-                    <th className="py-2.5 px-3 w-10 text-center">#</th>
-                    <th className="py-2.5 px-3 min-w-[200px]">รายละเอียด</th>
-                    <th className="py-2.5 px-3 min-w-[210px]">หมวดหมู่บัญชี</th>
-                    <th className="py-2.5 px-2 w-20 text-right">จำนวน</th>
-                    <th className="py-2.5 px-2 w-20">หน่วย</th>
-                    <th className="py-2.5 px-2 w-28 text-right">ราคา/หน่วย</th>
-                    <th className="py-2.5 px-2 w-20 text-right">ส่วนลด %</th>
-                    <th className="py-2.5 px-3 w-28 text-right">ราคารวม</th>
-                    <th className="py-2.5 px-2 w-10"></th>
+                    <th className="py-2 px-3 w-10 text-center">#</th>
+                    <th className="py-2 px-3 min-w-[200px]">รายละเอียด</th>
+                    <th className="py-2 px-3 min-w-[210px]">หมวดหมู่บัญชี</th>
+                    <th className="py-2 px-2 w-20 text-right">จำนวน</th>
+                    <th className="py-2 px-2 w-20">หน่วย</th>
+                    <th className="py-2 px-2 w-28 text-right">ราคา/หน่วย</th>
+                    <th className="py-2 px-2 w-20 text-right">ส่วนลด %</th>
+                    <th className="py-2 px-3 w-28 text-right">ราคารวม</th>
+                    <th className="py-2 px-2 w-10"></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {items.map((it, idx) => (
                     <tr key={it.id} className="erp-input-row hover:bg-slate-50/60">
-                      <td className="py-2 px-3 text-center text-slate-400 font-mono">{idx + 1}</td>
-                      <td className="py-2 px-2">
+                      <td className="py-1.5 px-3 text-center text-slate-400 font-mono">{idx + 1}</td>
+                      <td className="py-1.5 px-2">
                         <input
                           type="text"
                           placeholder="ระบุรายละเอียดค่าใช้จ่าย..."
@@ -677,7 +677,7 @@ export default function ExpenseFormModal({
                           }`}
                         />
                       </td>
-                      <td className="py-2 px-2">
+                      <td className="py-1.5 px-2">
                         <select
                           value={isAsset ? '1520-01' : it.account_code}
                           disabled={isAsset}
@@ -691,7 +691,7 @@ export default function ExpenseFormModal({
                           ))}
                         </select>
                       </td>
-                      <td className="py-2 px-2">
+                      <td className="py-1.5 px-2">
                         <input
                           type="number"
                           min="0"
@@ -701,7 +701,7 @@ export default function ExpenseFormModal({
                           className="w-full rounded-lg border border-slate-200 px-2 py-2 text-right text-sm tabular-nums"
                         />
                       </td>
-                      <td className="py-2 px-2">
+                      <td className="py-1.5 px-2">
                         <input
                           type="text"
                           value={it.unit}
@@ -709,7 +709,7 @@ export default function ExpenseFormModal({
                           className="w-full rounded-lg border border-slate-200 px-2 py-2 text-sm"
                         />
                       </td>
-                      <td className="py-2 px-2">
+                      <td className="py-1.5 px-2">
                         <CurrencyInput
                           value={it.unit_price}
                           onChange={(val) => {
@@ -720,7 +720,7 @@ export default function ExpenseFormModal({
                           className="w-full rounded-lg border border-slate-200 px-2 !py-2 text-right !text-sm font-semibold tabular-nums"
                         />
                       </td>
-                      <td className="py-2 px-2">
+                      <td className="py-1.5 px-2">
                         <input
                           type="number"
                           min="0"
@@ -731,10 +731,10 @@ export default function ExpenseFormModal({
                           className="w-full rounded-lg border border-slate-200 px-2 py-2 text-right text-sm tabular-nums"
                         />
                       </td>
-                      <td className="py-2 px-3 text-right font-semibold tabular-nums text-slate-900">
+                      <td className="py-1.5 px-3 text-right font-semibold tabular-nums text-slate-900">
                         {baht(calcExpenseLineTotal(it))}
                       </td>
-                      <td className="py-2 px-2 text-center">
+                      <td className="py-1.5 px-2 text-center">
                         {items.length > 1 && (
                           <button
                             type="button"

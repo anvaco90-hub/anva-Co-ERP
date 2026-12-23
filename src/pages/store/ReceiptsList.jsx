@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
 import LoadError from '../../components/common/LoadError'
 import { loadErrorOf } from '../../lib/loadError'
+import { rowClick } from '../../lib/rowClick'
 import { useAuth } from '../../context/AuthContext'
 import { can } from '../../lib/permissions'
 import { formatIntQty, toIntQty } from '../../lib/store'
@@ -785,14 +786,11 @@ export default function ReceiptsList() {
                       <Fragment key={po.id}>
                         {/* แถวหลัก (Collapsed Row) แสดง 4 คอลัมน์สำคัญ สะอาดตา พอดีหน้าจอ 100% */}
                         <tr
-                          onClick={(e) => {
-                            if (e.target.closest('button, a, input, select')) return
-                            toggleExpandPendingPo(po.id)
-                          }}
+                          {...rowClick(() => toggleExpandPendingPo(po.id))}
                           className={`cursor-pointer transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/60 ${isExpanded ? 'bg-amber-50/70 dark:bg-amber-950/40' : ''}`}
                         >
                           {/* 1. เลขที่ PO */}
-                          <td className="py-2.5 px-3 whitespace-nowrap">
+                          <td className="py-1.5 px-3 whitespace-nowrap">
                             <Link
                               to={`/purchasing/po/${po.id}`}
                               className="font-mono text-sm font-bold text-emerald-700 hover:underline dark:text-emerald-400"
@@ -802,15 +800,15 @@ export default function ReceiptsList() {
                           </td>
 
                           {/* 2. วันที่สั่ง */}
-                          <td className="py-2.5 px-3 whitespace-nowrap text-slate-600 dark:text-slate-300">{formatThaiDate(po.order_date)}</td>
+                          <td className="py-1.5 px-3 whitespace-nowrap text-slate-600 dark:text-slate-300">{formatThaiDate(po.order_date)}</td>
 
                           {/* 3. ผู้ขาย (จอแคบ ชื่อยาวขึ้นบรรทัดสองได้ แทนการดันตารางให้ล้น) */}
-                          <td className="py-2.5 px-3">
+                          <td className="py-1.5 px-3">
                             <div className="line-clamp-2 font-bold text-slate-900 dark:text-slate-100" title={vendorName}>{vendorName}</div>
                           </td>
 
                           {/* 4. โครงการ: รหัส + ชื่อ */}
-                          <td className="py-2.5 px-3">
+                          <td className="py-1.5 px-3">
                             <div className="line-clamp-2 text-slate-700 dark:text-slate-300" title={projCode ? `${projCode} ${projName}` : projName}>
                               {projCode && <span className="mr-1.5 font-mono text-xs font-bold text-amber-600">{projCode}</span>}
                               {projName}
@@ -818,7 +816,7 @@ export default function ReceiptsList() {
                           </td>
 
                           {/* 5. กำหนดส่ง: วันที่ + ป้ายสถานะในบรรทัดเดียว (จอแคบ ป้ายตกบรรทัดล่างเอง); ไม่ระบุวัน = ข้อความเทา */}
-                          <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                          <td className="py-1.5 px-3 text-center whitespace-nowrap">
                             {po.expected_delivery_date ? (
                               <div className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5">
                                 <span className="font-semibold text-slate-800 dark:text-slate-200">{formatThaiDate(po.expected_delivery_date)}</span>
@@ -835,12 +833,12 @@ export default function ReceiptsList() {
                           </td>
 
                           {/* 6. สถานะ PO (รอรับของ / รับบางส่วน) */}
-                          <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                          <td className="py-1.5 px-3 text-center whitespace-nowrap">
                             <StatusBadge status={po.status} />
                           </td>
 
                           {/* 7. ความคืบหน้ารับ (นับรายการ): แถบ + ตัวเลขในบรรทัดเดียว */}
-                          <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                          <td className="py-1.5 px-3 text-center whitespace-nowrap">
                             <div className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
                               <div className="h-1.5 w-16 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden" role="progressbar" aria-valuenow={progressPct} aria-valuemin={0} aria-valuemax={100}>
                                 <div className="h-full bg-emerald-500" style={{ width: `${progressPct}%` }} />
@@ -850,7 +848,7 @@ export default function ReceiptsList() {
                           </td>
 
                           {/* 8. ปุ่มตรวจรับเข้าสโตร์ + ปุ่มขยายดูรายละเอียดเพิ่มเติม */}
-                          <td className="py-2.5 px-3 whitespace-nowrap">
+                          <td className="py-1.5 px-3 whitespace-nowrap">
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
@@ -883,7 +881,7 @@ export default function ReceiptsList() {
                         {/* แถวขยายข้อมูล (Accordion Detail Panel - เลื่อนลงมาให้เห็นชัดเจน) */}
                         {isExpanded && (
                           <tr className="bg-amber-50/50 dark:bg-amber-950/25 border-b-2 border-amber-200 dark:border-amber-800 animate-in fade-in duration-150">
-                            <td colSpan={8} className="py-3.5 px-4 sm:px-6">
+                            <td colSpan={8} className="py-3.5 px-3 sm:px-6">
                               <div className="bg-white dark:bg-slate-900 rounded-xl p-3.5 border border-amber-200 dark:border-amber-800 shadow-xs space-y-3">
                                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
                                   <div className="flex items-center gap-2">
@@ -1135,17 +1133,17 @@ export default function ReceiptsList() {
         <table className="w-full text-sm min-w-[960px]">
           <thead className="erp-thead">
             <tr className="text-left">
-              <th className="py-2 px-3 whitespace-nowrap">วันที่รับ</th>
-              <th className="py-2 px-3 whitespace-nowrap">รหัส</th>
-              <th className="py-2 px-3 min-w-[120px]">วัสดุ</th>
-              <th className="py-2 px-3 min-w-[120px]">โครงการ</th>
-              <th className="py-2 px-3 whitespace-nowrap">ที่มา</th>
-              <th className="py-2 px-3 text-right whitespace-nowrap">รับเข้า</th>
-              <th className="py-2 px-3 text-right whitespace-nowrap">คงเหลือ</th>
-              <th className="py-2 px-3 text-right whitespace-nowrap">ราคา/หน่วย</th>
-              <th className="py-2 px-3 text-right whitespace-nowrap">มูลค่า (บาท)</th>
-              <th className="py-2 px-3 whitespace-nowrap">บัญชี</th>
-              <th className="py-2 px-3 w-12"><span className="sr-only">ดูข้อมูล</span></th>
+              <th className="py-2 px-2 whitespace-nowrap">วันที่รับ</th>
+              <th className="py-2 px-2 whitespace-nowrap">รหัส</th>
+              <th className="py-2 px-2 min-w-[120px]">วัสดุ</th>
+              <th className="py-2 px-2 min-w-[120px]">โครงการ</th>
+              <th className="py-2 px-2 whitespace-nowrap">ที่มา</th>
+              <th className="py-2 px-2 text-right whitespace-nowrap">รับเข้า</th>
+              <th className="py-2 px-2 text-right whitespace-nowrap">คงเหลือ</th>
+              <th className="py-2 px-2 text-right whitespace-nowrap">ราคา/หน่วย</th>
+              <th className="py-2 px-2 text-right whitespace-nowrap">มูลค่า (บาท)</th>
+              <th className="py-2 px-2 whitespace-nowrap">บัญชี</th>
+              <th className="py-2 px-2 w-12"><span className="sr-only">ดูข้อมูล</span></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1161,12 +1159,12 @@ export default function ReceiptsList() {
                 return (
                   <tr
                     key={r.id}
-                    onClick={() => setSelectedReceiptDetail(r)}
+                    {...rowClick(() => setSelectedReceiptDetail(r))}
                     className="hover:bg-sky-50/70 dark:hover:bg-slate-800/80 transition text-sm cursor-pointer group"
                     title="คลิกเพื่อดูรายละเอียดการรับของเข้าล็อตนี้"
                   >
                     {/* 1. วันที่รับ + เวลาในบรรทัดเดียว (จอแคบ เวลาตกบรรทัดล่างเอง) */}
-                    <td className="py-2.5 px-3 whitespace-nowrap">
+                    <td className="py-1.5 px-2 whitespace-nowrap">
                       <div className="flex flex-wrap items-baseline gap-x-2">
                         <span className="font-semibold text-slate-900 dark:text-slate-100">{formatThaiDate(r.received_date || r.created_at)}</span>
                         {r.created_at && (
@@ -1178,15 +1176,15 @@ export default function ReceiptsList() {
                     </td>
 
                     {/* 2. รหัสวัสดุ */}
-                    <td className="py-2.5 px-3 whitespace-nowrap font-mono text-xs text-slate-600 dark:text-slate-300">{r.inventory_items?.item_code}</td>
+                    <td className="py-1.5 px-2 whitespace-nowrap font-mono text-xs text-slate-600 dark:text-slate-300">{r.inventory_items?.item_code}</td>
 
                     {/* 3. ชื่อวัสดุ (ชื่อยาวขึ้นบรรทัดสองได้ แทนการดันตารางให้ล้น) */}
-                    <td className="py-2.5 px-3">
+                    <td className="py-1.5 px-2">
                       <div className="line-clamp-2 font-bold text-slate-900 dark:text-slate-100" title={r.inventory_items?.item_name}>{r.inventory_items?.item_name}</div>
                     </td>
 
                     {/* 4. โครงการต้นทาง */}
-                    <td className="py-2.5 px-3">
+                    <td className="py-1.5 px-2">
                       {r.projects ? (
                         <div className="line-clamp-2 text-slate-700 dark:text-slate-300" title={`${r.projects.project_code} - ${r.projects.project_name}`}>
                           <Link
@@ -1204,34 +1202,34 @@ export default function ReceiptsList() {
                     </td>
 
                     {/* 5. ที่มา: ป้ายประเภท + เลข RI ในบรรทัดเดียว */}
-                    <td className="py-2.5 px-3 whitespace-nowrap">
+                    <td className="py-1.5 px-2 whitespace-nowrap">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         <span className={`px-2 py-0.5 rounded-md text-xs font-bold border ${TYPE_BADGE[r.lot_type] ?? TYPE_BADGE.receipt}`}>
                           {TYPE[r.lot_type] ?? 'รับเข้าสโตร์'}
                         </span>
-                        {grn?.grn_no && <span className="font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400">{grn.grn_no}</span>}
+                        {grn?.grn_no && <span className="font-mono text-sm font-semibold text-emerald-700 dark:text-emerald-400">{grn.grn_no}</span>}
                       </div>
                     </td>
 
                     {/* 6. จำนวนรับเข้า */}
-                    <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                    <td className="py-1.5 px-2 text-right tabular-nums whitespace-nowrap">
                       <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{formatIntQty(r.qty_received)}</span>{' '}
                       <span className="text-xs text-slate-500 dark:text-slate-400">{r.inventory_items?.unit}</span>
                     </td>
 
                     {/* 7. คงเหลือในล็อต */}
-                    <td className={`py-2.5 px-3 text-right whitespace-nowrap font-mono font-semibold ${Number(r.qty_remaining) > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}`}>
+                    <td className={`py-1.5 px-2 text-right tabular-nums whitespace-nowrap font-mono font-semibold ${Number(r.qty_remaining) > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}`}>
                       {formatIntQty(r.qty_remaining)}
                     </td>
 
                     {/* 8. ราคาต่อหน่วย */}
-                    <td className="py-2.5 px-3 text-right whitespace-nowrap font-mono text-slate-600 dark:text-slate-300">{baht(r.unit_cost)}</td>
+                    <td className="py-1.5 px-2 text-right tabular-nums whitespace-nowrap font-mono text-slate-600 dark:text-slate-300">{baht(r.unit_cost)}</td>
 
                     {/* 9. มูลค่ารับเข้า */}
-                    <td className="py-2.5 px-3 text-right whitespace-nowrap font-mono font-bold text-slate-900 dark:text-slate-100">{baht(Number(r.qty_received) * Number(r.unit_cost))}</td>
+                    <td className="py-1.5 px-2 text-right tabular-nums whitespace-nowrap font-mono font-bold text-slate-900 dark:text-slate-100">{baht(Number(r.qty_received) * Number(r.unit_cost))}</td>
 
                     {/* 10. บัญชี */}
-                    <td className="py-2.5 px-3 whitespace-nowrap">
+                    <td className="py-1.5 px-2 whitespace-nowrap">
                       {/* a PO receipt lot has an RI journal; an adjustment lot has an ADJ journal (adjust_stock, migration 043); direct stock-in and opening lots post none */}
                       {/* direct stock-in since migration 177 posts an STK-IN journal (stk_in_no) */}
                       {r.grn_item_id ? (
@@ -1246,7 +1244,7 @@ export default function ReceiptsList() {
                     </td>
 
                     {/* ปุ่มดูรายละเอียด */}
-                    <td className="py-2 px-3 text-center whitespace-nowrap">
+                    <td className="py-1.5 px-2 text-center whitespace-nowrap">
                       <button
                         type="button"
                         onClick={(e) => {
@@ -1394,7 +1392,7 @@ export default function ReceiptsList() {
                     <span>ตรวจรับสินค้าเข้าสโตร์</span>
                     <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">({receivingPo.po_no})</span>
                   </h3>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     ผู้ขาย: <b className="text-slate-800 dark:text-slate-200">{receivingPo.vendors?.vendor_name || receivingPo.custom_vendor_name || 'ไม่ระบุ'}</b> | โครงการ: <b className="text-slate-800 dark:text-slate-200">{receivingPo.projects?.project_code || ''} {receivingPo.projects?.project_name || receivingPo.custom_project_name || 'ของกลาง'}</b>
                   </p>
                 </div>
@@ -1421,12 +1419,12 @@ export default function ReceiptsList() {
               <table className="w-full text-left text-sm divide-y divide-slate-200 dark:divide-slate-800">
                 <thead className="erp-thead sticky top-0">
                   <tr>
-                    <th className="py-2.5 px-3">รายการพัสดุ</th>
-                    <th className="py-2.5 px-3 text-right">จำนวนสั่งซื้อ</th>
-                    <th className="py-2.5 px-3 text-right">รับแล้ว</th>
-                    <th className="py-2.5 px-3 text-right">คงเหลือรอรับ</th>
-                    <th className="py-2.5 px-3 text-center min-w-[130px]">จำนวนรับเข้าครั้งนี้</th>
-                    <th className="py-2.5 px-3 text-right">ราคา/หน่วย (บ.)</th>
+                    <th className="py-2 px-3">รายการพัสดุ</th>
+                    <th className="py-2 px-3 text-right">จำนวนสั่งซื้อ</th>
+                    <th className="py-2 px-3 text-right">รับแล้ว</th>
+                    <th className="py-2 px-3 text-right">คงเหลือรอรับ</th>
+                    <th className="py-2 px-3 text-center min-w-[130px]">จำนวนรับเข้าครั้งนี้</th>
+                    <th className="py-2 px-3 text-right">ราคา/หน่วย (บ.)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1438,19 +1436,19 @@ export default function ReceiptsList() {
 
                     return (
                       <tr key={it.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
-                        <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-slate-100">
+                        <td className="py-1.5 px-3 font-semibold text-slate-900 dark:text-slate-100">
                           {it.item_name}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-mono">
+                        <td className="py-1.5 px-3 text-right tabular-nums font-mono">
                           {ordered} {it.unit}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-mono text-slate-500 dark:text-slate-400">
+                        <td className="py-1.5 px-3 text-right tabular-nums font-mono text-slate-500 dark:text-slate-400">
                           {received} {it.unit}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-mono font-bold text-amber-600 dark:text-amber-400">
+                        <td className="py-1.5 px-3 text-right tabular-nums font-mono font-bold text-amber-600 dark:text-amber-400">
                           {remaining} {it.unit}
                         </td>
-                        <td className="py-2.5 px-3 text-center">
+                        <td className="py-1.5 px-3 text-center">
                           <input
                             type="number"
                             min="0"
@@ -1463,7 +1461,7 @@ export default function ReceiptsList() {
                             }}
                           />
                         </td>
-                        <td className="py-2.5 px-3 text-right font-mono">
+                        <td className="py-1.5 px-3 text-right tabular-nums font-mono">
                           {baht(Number(it.unit_price || 0))}
                         </td>
                       </tr>
@@ -1543,12 +1541,12 @@ export default function ReceiptsList() {
                           {grn.grn_no}
                         </span>
                       ) : (
-                        <span className="text-sm font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2 py-0.5 rounded-md">
+                        <span className="text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2 py-0.5 rounded-md">
                           {TYPE[r.lot_type] ?? r.lot_type}
                         </span>
                       )}
                     </div>
-                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-2">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-2">
                       <Clock className="h-3 w-3 text-slate-400 dark:text-slate-500" />
                       <span>{dateStr} เวลา {timeStr}</span>
                     </p>

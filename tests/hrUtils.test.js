@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  monthlyPitWithholding,
+  ssoContribution,
+  leaveDaysBetween,
   filterEmployees,
   calculateLeaveBalances,
   computeHrExecutiveKpis,
@@ -254,4 +257,31 @@ test('sumPayrollOtHours pays only approved OT in the period and reports the rest
     sumPayrollOtHours({ empId: 'e1', attendance, payPeriodStart: '2026-12-01', payPeriodEnd: '2026-12-31' }),
     { approvedHours: 3, unapprovedHours: 12 }
   )
+})
+
+test('monthlyPitWithholding: progressive annualized PIT', () => {
+  assert.equal(monthlyPitWithholding({ monthlyIncome: 15000, monthlySso: 750 }), 0)
+  // 360,000 - 100,000 - 60,000 - 9,000 = 191,000 -> 41,000 x 5% = 2,050 / 12
+  assert.equal(monthlyPitWithholding({ monthlyIncome: 30000, monthlySso: 750 }), 170.83)
+  // 1,031,000 taxable -> 7,500 + 20,000 + 37,500 + 50,000 + 7,750 = 122,750 / 12
+  assert.equal(monthlyPitWithholding({ monthlyIncome: 100000, monthlySso: 750 }), 10229.17)
+})
+
+test('ssoContribution: dated ceiling and 1,650 floor', () => {
+  assert.equal(ssoContribution({ wage: 30000, payDate: '2025-12-31' }), 750)
+  assert.equal(ssoContribution({ wage: 30000, payDate: '2026-01-01' }), 875)
+  assert.equal(ssoContribution({ wage: 16000, payDate: '2026-12-25' }), 800)
+  assert.equal(ssoContribution({ wage: 1000, payDate: '2026-12-25' }), 82.5)
+  assert.equal(ssoContribution({ wage: 0, payDate: '2026-12-25' }), 0)
+  assert.equal(ssoContribution({ wage: 50000, payDate: '2029-01-01' }), 1000)
+  assert.equal(ssoContribution({ wage: 50000, payDate: '2032-06-01' }), 1150)
+})
+
+test('leaveDaysBetween: inclusive calendar days from the date range, 0 when the range is unusable', () => {
+  assert.equal(leaveDaysBetween('2026-12-01', '2026-12-01'), 1)
+  assert.equal(leaveDaysBetween('2026-12-01', '2026-12-05'), 5)
+  assert.equal(leaveDaysBetween('2026-12-30', '2027-01-02'), 4)
+  assert.equal(leaveDaysBetween('2026-12-05', '2026-12-01'), 0)
+  assert.equal(leaveDaysBetween('2026-12-01', ''), 0)
+  assert.equal(leaveDaysBetween('', '2026-12-01'), 0)
 })

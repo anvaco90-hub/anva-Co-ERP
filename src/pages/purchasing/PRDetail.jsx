@@ -467,12 +467,12 @@ export default function PRDetail() {
                 <table className="w-full text-left text-sm divide-y divide-slate-100 dark:divide-slate-800">
                   <thead className="erp-thead">
                     <tr>
-                      <th className="py-2 px-3.5 w-12 text-center">#</th>
-                      <th className="py-2 px-3.5">รายการพัสดุ / สเปกวิศวกรรม</th>
-                      <th className="py-2 px-3.5 w-24 text-right">จำนวน</th>
-                      <th className="py-2 px-3.5 w-24">หน่วยนับ</th>
-                      <th className="py-2 px-3.5 w-36 text-right">ราคาประมาณ/หน่วย</th>
-                      <th className="py-2 px-3.5 w-36 text-right">รวมเป็นเงิน (บาท)</th>
+                      <th className="py-2 px-3 w-12 text-center">#</th>
+                      <th className="py-2 px-3">รายการพัสดุ / สเปกวิศวกรรม</th>
+                      <th className="py-2 px-3 w-24 text-right">จำนวน</th>
+                      <th className="py-2 px-3 w-24">หน่วยนับ</th>
+                      <th className="py-2 px-3 w-36 text-right">ราคาประมาณ/หน่วย</th>
+                      <th className="py-2 px-3 w-36 text-right">รวมเป็นเงิน (บาท)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
@@ -480,22 +480,22 @@ export default function PRDetail() {
                       const lineTotal = Number(it.quantity || 0) * Number(it.estimated_price || 0)
                       return (
                         <tr key={it.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
-                          <td className="py-1.5 px-3.5 text-center font-mono text-slate-400">
+                          <td className="py-1.5 px-3 text-center font-mono text-slate-400">
                             {idx + 1}
                           </td>
-                          <td className="py-1.5 px-3.5 font-bold text-slate-900 dark:text-slate-100">
+                          <td className="py-1.5 px-3 font-bold text-slate-900 dark:text-slate-100">
                             {it.item_name}
                           </td>
-                          <td className="py-1.5 px-3.5 text-right font-mono font-bold text-slate-900 dark:text-slate-100">
+                          <td className="py-1.5 px-3 text-right tabular-nums font-mono font-bold text-slate-900 dark:text-slate-100">
                             {it.quantity}
                           </td>
-                          <td className="py-1.5 px-3.5 text-slate-600 dark:text-slate-400">
+                          <td className="py-1.5 px-3 text-slate-600 dark:text-slate-400">
                             {it.unit || 'ชิ้น'}
                           </td>
-                          <td className="py-1.5 px-3.5 text-right font-mono text-slate-700 dark:text-slate-300">
+                          <td className="py-1.5 px-3 text-right tabular-nums font-mono text-slate-700 dark:text-slate-300">
                             ฿{baht(it.estimated_price)}
                           </td>
-                          <td className="py-1.5 px-3.5 text-right font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                          <td className="py-1.5 px-3 text-right tabular-nums font-mono font-bold text-emerald-700 dark:text-emerald-400">
                             ฿{baht(lineTotal)}
                           </td>
                         </tr>
@@ -504,13 +504,13 @@ export default function PRDetail() {
                   </tbody>
                   <tfoot className="bg-slate-50 dark:bg-slate-800/60 border-t-2 border-slate-200 dark:border-slate-700 font-bold">
                     <tr>
-                      <td colSpan={4} className="py-3 px-4 text-slate-600 dark:text-slate-300 text-sm italic">
+                      <td colSpan={4} className="py-1.5 px-3 text-slate-600 dark:text-slate-300 text-sm italic">
                         ({thaiBahtText(totalEstimatedAmount)})
                       </td>
-                      <td className="py-1.5 px-3.5 text-right text-slate-700 dark:text-slate-300">
+                      <td className="py-1.5 px-3 text-right tabular-nums text-slate-700 dark:text-slate-300">
                         มูลค่ารวมทั้งสิ้น:
                       </td>
-                      <td className="py-1.5 px-3.5 text-right font-mono text-base font-black text-emerald-700 dark:text-emerald-400">
+                      <td className="py-1.5 px-3 text-right tabular-nums font-mono text-base font-black text-emerald-700 dark:text-emerald-400">
                         ฿{baht(totalEstimatedAmount)} บ.
                       </td>
                     </tr>
@@ -634,7 +634,7 @@ export default function PRDetail() {
                 <div className="w-12 h-12 rounded-xl bg-slate-900 text-amber-400 font-black flex items-center justify-center text-2xl shadow-sm">
                   </div>
                 <div>
-                  <h2 className="text-lg font-black tracking-tight text-slate-900">
+                  <h2 className="text-sm font-bold tracking-tight text-slate-900">
                     {company.name}
                   </h2>
                   <p className="text-sm text-slate-600">
@@ -713,23 +713,23 @@ export default function PRDetail() {
                     const lineTotal = Number(it.quantity || 0) * Number(it.estimated_price || 0)
                     return (
                       <tr key={it.id || idx}>
-                        <td className="py-2 px-3 text-center font-mono border-r border-slate-200">{idx + 1}</td>
-                        <td className="py-2 px-3 font-semibold border-r border-slate-200">{it.item_name}</td>
-                        <td className="py-2 px-3 text-right font-mono font-bold border-r border-slate-200">{it.quantity}</td>
-                        <td className="py-2 px-3 border-r border-slate-200">{it.unit}</td>
-                        <td className="py-2 px-3 text-right font-sans tabular-nums border-r border-slate-200">฿{baht(it.estimated_price)}</td>
-                        <td className="py-2 px-3 text-right font-sans tabular-nums font-bold">฿{baht(lineTotal)}</td>
+                        <td className="py-1.5 px-3 text-center font-mono border-r border-slate-200">{idx + 1}</td>
+                        <td className="py-1.5 px-3 font-semibold border-r border-slate-200">{it.item_name}</td>
+                        <td className="py-1.5 px-3 text-right tabular-nums font-mono font-bold border-r border-slate-200">{it.quantity}</td>
+                        <td className="py-1.5 px-3 border-r border-slate-200">{it.unit}</td>
+                        <td className="py-1.5 px-3 text-right font-sans tabular-nums border-r border-slate-200">฿{baht(it.estimated_price)}</td>
+                        <td className="py-1.5 px-3 text-right font-sans tabular-nums font-bold">฿{baht(lineTotal)}</td>
                       </tr>
                     )
                   })}
                 </tbody>
                 <tfoot className="bg-slate-100 border-t-2 border-slate-300 font-bold">
                   <tr>
-                    <td colSpan={4} className="py-2.5 px-3 italic text-slate-600 border-r border-slate-300">
+                    <td colSpan={4} className="py-1.5 px-3 italic text-slate-600 border-r border-slate-300">
                       ({thaiBahtText(totalEstimatedAmount)})
                     </td>
-                    <td className="py-1.5 px-3 text-right border-r border-slate-300">ยอดรวมทั้งสิ้น:</td>
-                    <td className="py-1.5 px-3 text-right font-mono text-sm font-black text-slate-900">
+                    <td className="py-1.5 px-3 text-right tabular-nums border-r border-slate-300">ยอดรวมทั้งสิ้น:</td>
+                    <td className="py-1.5 px-3 text-right tabular-nums font-mono text-sm font-black text-slate-900">
                       ฿{baht(totalEstimatedAmount)}
                     </td>
                   </tr>

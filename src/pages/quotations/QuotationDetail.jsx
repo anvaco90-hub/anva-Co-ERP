@@ -36,7 +36,8 @@ import { buildReceivePayloadItems } from '../../lib/goodsReceiptUtils'
 import { executePoGoodsReceipt } from '../../lib/goodsReceiptAccounting'
 import QuotationItemsSection from '../../components/quotations/QuotationItemsSection'
 import { buildQuotationTaxUpdatePayload } from '../../lib/quotationPrintUtils'
-import { getQuotationTypeMeta } from '../../lib/quotationListUtils'
+import { getQuotationTypeMeta, getQuotationRowAmountMeta } from '../../lib/quotationListUtils'
+import Button from '../../components/common/Button'
 import {
   buildQuotationStatusTransitionPayload,
   saveQuotationWithFallback,
@@ -179,6 +180,8 @@ export default function QuotationDetail() {
             .from('inventory_items')
             .select('id, item_code, item_name, unit, qty_on_hand, avg_unit_cost'))
           const latestDocs = await fetchQuotationLinkedDocs(quotation)
+          // an unread issue list looks like "nothing issued yet": issuing now could send the same goods twice
+          if ((latestDocs.loadErrors || []).some((e) => e.table === 'stock_issues')) throw new Error('อ่านรายการเบิกเดิมไม่สำเร็จ จึงยังไม่เบิกซ้ำ')
           const latestIssuedMap = buildIssuedQtyByItemId(latestDocs.issues || [])
           const issueRes = await executeQuotationDirectStockIssue({
             quotation,
@@ -224,6 +227,10 @@ export default function QuotationDetail() {
   const [issuingDirectly, setIssuingDirectly] = useState(false)
   const handleDirectStockIssue = async () => {
     if (!quotation?.id) return
+    if ((linkedDocs.loadErrors || []).some((e) => e.table === 'stock_issues')) {
+      toast('อ่านรายการเบิกเดิมไม่สำเร็จ จึงยังไม่เบิกซ้ำ กรุณารีเฟรชหน้าแล้วลองใหม่')
+      return
+    }
     const confirmMsg = `ยืนยันการเบิกจ่ายสินค้าที่พร้อมส่งมอบ (${stockSummary.issuableCount} รายการ) ตัดสต็อกสโตร์ส่งลูกค้าทันทีใช่หรือไม่?`
     if (!await confirmDialog(confirmMsg)) return
 
@@ -713,6 +720,9 @@ export default function QuotationDetail() {
               {typeMeta.label}
             </span>
             <StatusBadge status={quotation.status} label={QUOTATION_STATUS_LABELS[quotation.status]} />
+            <span className="text-base font-bold tabular-nums text-slate-900 dark:text-white whitespace-nowrap" title="ยอดรวมสุทธิ">
+              ฿{baht(getQuotationRowAmountMeta(quotation).amount)}
+            </span>
             {quotation.customer_po_no && (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-semibold rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap">
                 <FileCheck className="h-3 w-3" />
@@ -724,26 +734,14 @@ export default function QuotationDetail() {
           {/* แถบปุ่มจัดการเอกสาร */}
           <div className="flex items-center gap-2 flex-wrap lg:justify-end shrink-0">
             {/* ปุ่มพิมพ์ PDF */}
-            <button
-              type="button"
-              onClick={() => setShowPrintModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 h-8 px-3 text-sm font-medium shadow-2xs transition cursor-pointer"
-              title="พิมพ์เอกสารใบเสนอราคามาตรฐาน หรือบันทึก PDF"
-            >
-              <Printer className="h-3.5 w-3.5" />
-              <span>พิมพ์ PDF</span>
-            </button>
+            <Button variant="secondary" size="sm" onClick={() => setShowPrintModal(true)} tooltip="พิมพ์เอกสารใบเสนอราคามาตรฐาน หรือบันทึก PDF" icon={<Printer className="h-3.5 w-3.5" />}>
+              พิมพ์ PDF
+            </Button>
 
             {canBillQuotation(quotation) && (
-              <button
-                type="button"
-                onClick={() => setShowDeliveryNotes(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 h-8 px-3 text-sm font-medium shadow-2xs transition cursor-pointer"
-                title="ออก / พิมพ์ใบส่งสินค้า (ส่งบางส่วนได้)"
-              >
-                <Truck className="h-3.5 w-3.5" />
-                <span>ใบส่งสินค้า</span>
-              </button>
+              <Button variant="secondary" size="sm" onClick={() => setShowDeliveryNotes(true)} tooltip="ออก / พิมพ์ใบส่งสินค้า (ส่งบางส่วนได้)" icon={<Truck className="h-3.5 w-3.5" />}>
+                ใบส่งสินค้า
+              </Button>
             )}
 
             {/* Status Dropdown */}
@@ -759,13 +757,9 @@ export default function QuotationDetail() {
             </select>
 
             {/* ปุ่มแก้ไข */}
-            <Link
-              to={`/quotations/${quotation.id}/edit`}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 h-8 px-3 text-sm font-medium text-slate-700 dark:text-slate-200 transition shadow-2xs"
-            >
-              <Edit3 className="h-3.5 w-3.5" />
-              <span>แก้ไข</span>
-            </Link>
+            <Button as={Link} to={`/quotations/${quotation.id}/edit`} variant="secondary" size="sm" icon={<Edit3 className="h-3.5 w-3.5" />}>
+              แก้ไข
+            </Button>
 
             {/* เมนูเพิ่มเติม [ ⋮ ] */}
             <div className="relative" ref={moreMenuRef}>

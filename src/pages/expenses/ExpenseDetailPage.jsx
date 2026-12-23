@@ -170,7 +170,7 @@ export default function ExpenseDetailPage() {
                 {e.expense_kind === 'internal' ? 'ค่าใช้จ่ายสำนักงาน' : 'บันทึกค่าใช้จ่าย'}
               </span>
               <span className="text-slate-300 dark:text-slate-700">•</span>
-              <h1 className="font-mono text-lg font-black text-slate-900 dark:text-white leading-tight">{e.expense_no}</h1>
+              <h1 className="font-mono text-xl font-black text-slate-900 dark:text-white leading-tight">{e.expense_no}</h1>
               <StatusBadge group={PAY_GROUP[payStatus] || 'draft'} label={payStatus} />
               {e.is_legacy && <span className="rounded border border-slate-300 px-1.5 py-0.5 text-[11px] font-bold text-slate-600 dark:border-slate-700 dark:text-slate-300">รูปแบบเดิม (อ่านอย่างเดียว)</span>}
             </div>
@@ -205,8 +205,8 @@ export default function ExpenseDetailPage() {
 
       <section className={`${card} grid grid-cols-1 lg:grid-cols-12 gap-y-3 lg:gap-y-0 lg:divide-x lg:divide-slate-100 dark:lg:divide-slate-800`}>
         <div className="lg:col-span-8 lg:pr-5">
-          <h2 className="text-xs font-bold text-slate-900 dark:text-white mb-2">ผู้จำหน่ายและโครงการ</h2>
-          <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2 text-[13px]">
+          <h2 className="text-sm font-bold text-slate-900 dark:text-white mb-2">ผู้จำหน่ายและโครงการ</h2>
+          <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2 text-sm">
             <div className="col-span-2 sm:col-span-2">
               <dt className="text-[11px] font-medium text-slate-500 dark:text-slate-400">ผู้จำหน่าย</dt>
               <dd className="font-semibold text-slate-800 dark:text-slate-200 leading-snug">{party?.name || '-'}</dd>
@@ -247,7 +247,7 @@ export default function ExpenseDetailPage() {
         </div>
 
         <div className="lg:col-span-4 lg:pl-5 pt-3 lg:pt-0 border-t lg:border-t-0 border-slate-100 dark:border-slate-800">
-          <h2 className="text-xs font-bold text-slate-900 dark:text-white mb-2">ข้อมูลเอกสาร</h2>
+          <h2 className="text-sm font-bold text-slate-900 dark:text-white mb-2">ข้อมูลเอกสาร</h2>
           <dl className="space-y-1 text-xs">
             <Row k="วันที่" v={e.expense_date || '-'} />
             <Row k="ครบกำหนด" v={e.due_date || '-'} />
@@ -261,10 +261,10 @@ export default function ExpenseDetailPage() {
 
       <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs overflow-hidden">
         <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-          <h2 className="text-xs font-bold text-slate-900 dark:text-white">รายการ ({items.length})</h2>
+          <h2 className="text-sm font-bold text-slate-900 dark:text-white">รายการ ({items.length})</h2>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-[13px]">
+          <table className="w-full text-sm">
             <thead className="erp-thead text-xs">
               <tr>
                 <th className="py-1.5 pl-4 pr-2 text-left w-10">#</th>
@@ -322,7 +322,7 @@ export default function ExpenseDetailPage() {
       <section className={`${card} space-y-2`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-baseline gap-2">
-            <h2 className="text-xs font-bold text-slate-900 dark:text-white">บันทึกการชำระเงิน ({payments.length})</h2>
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white">บันทึกการชำระเงิน ({payments.length})</h2>
             {e.po_id && <span className="text-[11px] text-slate-500">· ผูกกับ PO (จ่ายและยกเลิกรายการจ่ายได้ที่หน้า PO)</span>}
           </div>
           {!readOnly && remaining > 0.005 && (
@@ -335,7 +335,7 @@ export default function ExpenseDetailPage() {
           <p className="text-xs text-slate-400">ยังไม่มีการชำระเงิน</p>
         ) : (
           <div className="overflow-x-auto -mx-4">
-            <table className="w-full text-[13px]">
+            <table className="w-full text-sm">
               <thead className="erp-thead text-xs">
                 <tr>
                   <th className="py-1.5 pl-4 pr-2 text-left">เลข PV</th>
@@ -367,7 +367,7 @@ export default function ExpenseDetailPage() {
                           </button>
                         ))}
                       </td>
-                      <td className="py-1.5 pl-2 pr-4 text-right">
+                      <td className="py-1.5 pl-2 pr-4 text-right tabular-nums">
                         {canCancel && (
                           <Button variant="ghost" size="sm" onClick={() => requireWrite(profile?.role, 'accounting') && setCancelPayment(p)}>ยกเลิก</Button>
                         )}

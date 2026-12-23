@@ -442,3 +442,52 @@ export function nextHrAssetCode(category, codes = []) {
   const last = codes.reduce((max, code) => Math.max(max, Number(pattern.exec(String(code || '').trim())?.[1] || 0)), 0)
   return `AST-${prefix}-${String(last + 1).padStart(2, '0')}`
 }
+
+const PIT_BRACKETS = [
+  [150000, 0], [300000, 0.05], [500000, 0.1], [750000, 0.15],
+  [1000000, 0.2], [2000000, 0.25], [5000000, 0.3], [Infinity, 0.35],
+]
+
+/**
+ * ภาษี ภ.ง.ด.1 ต่อเดือนแบบประมาณทั้งปี: (เงินได้เดือนนี้ x 12) หักค่าใช้จ่าย 50% ไม่เกิน 100,000
+ * ลดหย่อนส่วนตัว 60,000 และประกันสังคมทั้งปี แล้วใช้อัตราก้าวหน้า หาร 12
+ * shortcut: ไม่นับลดหย่อนอื่น (คู่สมรส บุตร ประกัน กองทุน) จึงอาจหักเกินจริง แก้รายคนในหน้าเงินเดือนได้; เก็บข้อมูลลดหย่อนรายคนเมื่อต้องแม่นขึ้น
+ */
+export function monthlyPitWithholding({ monthlyIncome = 0, monthlySso = 0 }) {
+  const annual = Math.max(0, Number(monthlyIncome) || 0) * 12
+  const expense = Math.min(annual * 0.5, 100000)
+  const taxable = Math.max(0, annual - expense - 60000 - Math.max(0, Number(monthlySso) || 0) * 12)
+  let tax = 0
+  let floor = 0
+  for (const [ceil, rate] of PIT_BRACKETS) {
+    if (taxable <= floor) break
+    tax += (Math.min(taxable, ceil) - floor) * rate
+    floor = ceil
+  }
+  return round2(tax / 12)
+}
+
+// กฎกระทรวงประกันสังคม (ให้ไว้ 11 ธ.ค. 2568): ฐานค่าจ้างขั้นต่ำ 1,650 เพดานตามช่วงวันที่ เรียงจากใหม่ไปเก่า
+const SSO_WAGE_CEILINGS = [
+  ['2032-01-01', 23000],
+  ['2029-01-01', 20000],
+  ['2026-01-01', 17500],
+  ['0000-01-01', 15000],
+]
+const SSO_WAGE_FLOOR = 1650
+const SSO_RATE = 0.05
+
+/** เงินสมทบประกันสังคม ม.33 ส่วนลูกจ้าง (= ส่วนนายจ้าง) ของค่าจ้างเดือนนั้น ตามเพดานของวันที่จ่าย (YYYY-MM-DD) */
+export function ssoContribution({ wage = 0, payDate = '' }) {
+  const w = Number(wage) || 0
+  if (w <= 0) return 0
+  const ceiling = SSO_WAGE_CEILINGS.find(([from]) => String(payDate || '') >= from)?.[1] ?? 15000
+  return round2(Math.min(Math.max(w, SSO_WAGE_FLOOR), ceiling) * SSO_RATE)
+}
+
+/** วันลาตามปฏิทินนับรวมวันแรกและวันสุดท้าย จากช่วงวันที่ (YYYY-MM-DD); 0 ถ้าช่วงวันที่ว่างหรือสิ้นสุดก่อนเริ่ม */
+export function leaveDaysBetween(startDate, endDate) {
+  if (!startDate || !endDate) return 0
+  const diff = Math.round((new Date(`${endDate}T00:00:00Z`) - new Date(`${startDate}T00:00:00Z`)) / 86400000) + 1
+  return Number.isFinite(diff) && diff >= 1 ? diff : 0
+}
