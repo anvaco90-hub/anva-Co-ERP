@@ -359,6 +359,7 @@ export default function PODetail() {
 
   function cancelPo() {
     setCancelReason('')
+    setError('')
     setShowCancelModal(true)
   }
 
@@ -1749,6 +1750,8 @@ export default function PODetail() {
                   className="w-full text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-rose-500"
                 />
               </div>
+
+              {error && <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">{error}</p>}
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <button
