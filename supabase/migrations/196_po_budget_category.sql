@@ -1,4 +1,5 @@
--- 168: a PO names the project budget category it spends (job cost sheet).
+-- Was numbered 168 until 2026-12-23 (another branch used the same number). Markers in the live functions keep 168.
+-- 196: a PO names the project budget category it spends (job cost sheet).
 -- Before: every PO was costed as materials, even a labour or subcontract PO.
 --
 --  * purchase_orders.budget_category: nullable; null = materials, as before. No backfill.

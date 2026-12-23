@@ -1,3 +1,5 @@
+-- SUPERSEDED by migrations/199_cancel_reversal_converge.sql. Do not run: it breaks PO and sales cancels.
+-- Kept because it was applied on dev and tests check that 199 undoes it. "167" below is now 195_payment_*.
 -- 170: the cancel / edit paths 167 left out also approve their reversal journal.
 --  * cancel_sales_document (CN, tax receipt, BL), cancel_purchase_order (goods receipts) and update_expense.
 --  * The calls are swapped in the LIVE function bodies; 167's void_journal_and_approve(jv) does the work.

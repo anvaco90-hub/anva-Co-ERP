@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
 const read = (f) => readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), 'utf8')
-const sql = read('170_document_cancel_reversal_approved.sql')
+const sql = read('../superseded/170_document_cancel_reversal_approved.sql')
 
 // each anchor must be a line of the latest repo definition, or the migration aborts on the database
 test('170 anchors each appear exactly once in the function they patch', () => {

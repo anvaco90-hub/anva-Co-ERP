@@ -298,7 +298,7 @@ export default function ProjectDetail() {
   const budgetUsagePct = sheet.usagePct.toFixed(1);
   const projectedGrossMargin = contractAmount > 0 ? sheet.projectedMargin : 0;
   const choices = quotationChoices(costInput.quotations);
-  // the column comes with migration 169; before that there is nothing to save into
+  // the column comes with migration 197; before that there is nothing to save into
   const canChooseContract = canEdit && !isSimulation && choices.length > 0 && "contract_quotation_id" in (costInput.project || {});
   const { po: pendingPo, expense: pendingExp } = sheet.pending;
   const projectedGrossMarginPct = contractAmount > 0 ? ((projectedGrossMargin / contractAmount) * 100).toFixed(1) : "0.0";

@@ -117,7 +117,7 @@ export default function POForm() {
   const [prMultiPoInfo, setPrMultiPoInfo] = useState(null)
   const [projects, setProjects] = useState([])
   const [projectId, setProjectId] = useState('')
-  const [budgetCategory, setBudgetCategory] = useState('') // '' = materials (migration 168)
+  const [budgetCategory, setBudgetCategory] = useState('') // '' = materials (migration 196)
 
   // โหลดรายชื่อผู้ขายและโครงการ
   // auto-filled prices are pre-VAT costs: add VAT while the PO price includes it

@@ -1,6 +1,7 @@
--- 194: one version of the cancel functions after two branches were merged (2026-12-23).
--- Both branches used numbers 167-171, and two files approve the same reversal journals in different ways:
---   A. 170_document_cancel_reversal_approved: swaps the void call for void_journal_and_approve.
+-- 199: one version of the cancel functions after two branches were merged (2026-12-23).
+-- Was numbered 194 for a few hours. 194 is left unused.
+-- Two files approved the same reversal journals in different ways:
+--   A. superseded/170_document_cancel_reversal_approved: swaps the void call for void_journal_and_approve.
 --   B. 167_ri_journal_approved (cancel_purchase_order) and 171_sales_cancel_approve_reversal
 --      (cancel_sales_document): keep the void call and approve the reversal after it.
 -- A then B: B stops, its anchor is gone. B then A: A installs, then every cancel of a document with an approved
@@ -11,17 +12,10 @@
 -- 2. update_expense: the two changes only A makes are added where they are missing.
 -- No data is changed.
 --
--- Order. The files 167-171 are named in full because the numbers repeat. One file at a time, stop at the first error.
---   dev (has A, not B): 194, then 167_ri_journal_approved, 168_reimburse_expense_advance, 169_payroll_no_overlap,
---     170_post_credit_note, 171_sales_cancel_approve_reversal, 172 to 193.
---     Between 194 and 171_sales a cancelled sales document or PO leaves its reversal journal pending.
---   preview (has B): 167_payment_cancel_reversal_approved, 168_po_budget_category, 169_project_contract_quotation,
---     171_expense_accounts, then 194. Never 170_document_cancel_reversal_approved.
---   production (has neither; back up first): every missing file up to 193 in file name order, without
---     170_document_cancel_reversal_approved, then 194.
--- After 194 never run 170_document_cancel_reversal_approved again.
+-- Order: file name order everywhere. dev already has all of it (applied under the old numbers).
+-- preview has up to 193 and needs 195 to 199. production needs every missing file, back up first.
 --
--- Idempotent. Run in the SQL Editor as one script. Needs 167_payment_cancel_reversal_approved.
+-- Idempotent. Run in the SQL Editor as one script. Needs 195_payment_cancel_reversal_approved.
 begin;
 
 do $do$
@@ -31,7 +25,7 @@ declare
 begin
   -- plpgsql does not check called functions when one is created: without it every expense edit would fail
   if to_regprocedure('public.void_journal_and_approve(uuid)') is null then
-    raise exception 'apply 167_payment_cancel_reversal_approved first, nothing was changed';
+    raise exception 'apply 195_payment_cancel_reversal_approved first, nothing was changed';
   end if;
 
   -- 1. put the original void calls back
@@ -61,7 +55,7 @@ begin
     end if;
   end loop;
 
-  -- 2. editing an expense: approve the reversal, and the new journal when the old one was approved (same text as 170)
+  -- 2. editing an expense: approve the reversal, and the new journal when the old one was approved (same text as A)
   for t in
     select * from (values
       ('public.update_expense(uuid, jsonb, jsonb)', 5,

@@ -1,4 +1,5 @@
--- 167: cancelling a payment or an expense approves its reversal journal (owner decision, 2026-12-22).
+-- Was numbered 167 until 2026-12-23 (another branch used the same number). Markers in the live functions keep 167.
+-- 195: cancelling a payment or an expense approves its reversal journal (owner decision, 2026-12-22).
 -- Before: sales_billing_void_journal (051) mirrors an approved JV as 'รอดำเนินการ', so the books kept showing a
 -- cancelled payment as paid until someone approved the reversal by hand. PO payments (144), stock issues (162)
 -- and depreciation (163) already approve theirs.

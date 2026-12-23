@@ -1,3 +1,4 @@
+-- 197: was numbered 169 until 2026-12-23 (another branch used the same number).
 -- The quotation a project uses as its contract while none is approved (null = the newest one).
 -- Run in the SQL Editor, then the PostgREST schema reloads through the notify.
 -- No foreign key on purpose: a second relationship between projects and quotations makes PostgREST reject

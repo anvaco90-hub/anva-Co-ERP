@@ -1,4 +1,5 @@
--- 171: expense accounts that exist on dev but were missing on preview (5260-01 is in no earlier migration).
+-- Was numbered 171 until 2026-12-23 (another branch used the same number). Markers in the live functions keep 171.
+-- 198: expense accounts that exist on dev but were missing on preview (5260-01 is in no earlier migration).
 -- Existing codes are left untouched. Idempotent.
 begin;
 
