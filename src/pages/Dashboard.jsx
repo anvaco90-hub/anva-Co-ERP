@@ -16,8 +16,11 @@ import ExpenseDashboardSection from '../components/dashboard/ExpenseDashboardSec
 import { Money, PANEL, SplitBar, StatPanel, TONE } from '../components/dashboard/DashboardKit'
 import {
   computeDashboardPaymentMetrics,
+  dashboardCostRows,
+  dashboardRevenueRows,
   getDashboardAgingReferenceDate,
   getDashboardPeriodPresets,
+  isCostExpense,
 } from '../lib/dashboardUtils'
 import { getAvailableAccountingYears } from '../lib/accountingDateFilter'
 import {
@@ -60,8 +63,6 @@ const THAI_MONTHS = [
   'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
 ]
 
-const isCostExpense = (exp) => !exp.po_id && exp.status !== 'ยกเลิก'
-
 export default function Dashboard() {
   const navigate = useNavigate()
   const company = useCompanyProfile()
@@ -76,6 +77,8 @@ export default function Dashboard() {
 
   // Department Datasets
   const [invoices, setInvoices] = useState([])
+  const [cashSales, setCashSales] = useState([]) // receipts without a BL
+  const [creditNotes, setCreditNotes] = useState([])
   const [quotations, setQuotations] = useState([])
   const [quotationItems, setQuotationItems] = useState([])
   const [apList, setApList] = useState([])
@@ -119,6 +122,8 @@ export default function Dashboard() {
   const applyDemoData = () => {
     setIsDemoMode(true)
     setInvoices(SIMULATED_INVOICES)
+    setCashSales([])
+    setCreditNotes([])
     setQuotations([])
     setQuotationItems(SIMULATED_QUOTATION_ITEMS)
     setApList(SIMULATED_ACCOUNTS_PAYABLE)
@@ -136,6 +141,8 @@ export default function Dashboard() {
     const d = data || liveDbData || {}
     setIsDemoMode(false)
     setInvoices(d.invoices || [])
+    setCashSales(d.cashSales || [])
+    setCreditNotes(d.creditNotes || [])
     setQuotations(d.quotations || [])
     setQuotationItems(d.quotationItems || [])
     setApList(d.apList || [])
@@ -164,6 +171,8 @@ export default function Dashboard() {
     try {
       const [
         invRes,
+        cashRes,
+        cnRes,
         qtRes,
         qtItemsRes,
         apRes,
@@ -181,6 +190,15 @@ export default function Dashboard() {
           .from('sales_invoices')
           .select('id, invoice_no, issue_date, due_date, subtotal, vat_rate, vat_amount, total_amount, paid_amount, remaining_amount, is_opening_balance, status, notes, customer_id, contact_id, project_id, projects(project_code, project_name)')
           .order('issue_date', { ascending: false })),
+
+        fetchAll(() => supabase
+          .from('tax_receipts')
+          .select('id, issue_date, subtotal, vat_amount, total_amount, status, notes, project_id, projects(project_code, project_name)')
+          .is('billing_id', null)),
+
+        fetchAll(() => supabase
+          .from('credit_notes')
+          .select('id, invoice_id, tax_receipt_id, issue_date, subtotal, vat_amount, total_amount, refund_method, status, project_id')),
 
         fetchAll(() => supabase
           .from('quotations')
@@ -217,7 +235,7 @@ export default function Dashboard() {
 
         fetchAll(() => supabase
           .from('purchase_orders')
-          .select('id, po_no, order_date, total_amount, status, vendor_id, project_id, custom_vendor_name, vendors(vendor_name), projects(project_name, project_code)')
+          .select('id, po_no, order_date, subtotal, vat_amount, grand_total, total_amount, status, vendor_id, project_id, custom_vendor_name, vendors(vendor_name), projects(project_name, project_code)')
           .order('order_date', { ascending: false }))
           .then((res) => (res.error
             ? fetchAll(() => supabase.from('purchase_orders').select('*').order('order_date', { ascending: false }))
@@ -261,6 +279,8 @@ export default function Dashboard() {
 
       const realData = {
         invoices: enrichedInvoices,
+        cashSales: cashRes?.data || [],
+        creditNotes: cnRes?.data || [],
         quotations: qtRes?.data || [],
         quotationItems: qtItemsRes?.data || [],
         apList: apRes?.data || [],
@@ -276,7 +296,7 @@ export default function Dashboard() {
 
       // ข้อมูลจำลองแสดงเฉพาะเมื่อผู้ใช้กดเอง: โหลดพลาดหรือฐานว่างต้องไม่กลายเป็นตัวเลขจำลอง
       applyLiveDbData(realData)
-      setLoadError(loadErrorOf(invRes, qtRes, qtItemsRes, apRes, expRes, payRes, prjRes, invItemsRes, poRes, taxRes, grRes))
+      setLoadError(loadErrorOf(invRes, cashRes, cnRes, qtRes, qtItemsRes, apRes, expRes, payRes, prjRes, invItemsRes, poRes, taxRes, grRes))
       setLastRefreshed(new Date())
     } catch (err) {
       console.error('Could not fetch dashboard data:', err)
@@ -337,10 +357,18 @@ export default function Dashboard() {
     return invoices.filter((inv) => !isCancelledStatus(inv.status) && isDateInFilter(inv.issue_date))
   }, [invoices, filterYear, filterMonth, customStartDate, customEndDate])
 
+  const revenueRows = useMemo(() => dashboardRevenueRows({ invoices, cashSales, creditNotes }), [invoices, cashSales, creditNotes])
+  const costRows = useMemo(() => dashboardCostRows({ expenses, purchaseOrders }), [expenses, purchaseOrders])
+  const filteredRevenue = useMemo(() => revenueRows.filter((r) => isDateInFilter(r.date)), [revenueRows, filterYear, filterMonth, customStartDate, customEndDate])
+  const filteredCosts = useMemo(() => costRows.filter((r) => isDateInFilter(r.date)), [costRows, filterYear, filterMonth, customStartDate, customEndDate])
+  const filteredCashSales = useMemo(() => {
+    return cashSales.filter((d) => !isCancelledStatus(d.status) && isDateInFilter(d.issue_date))
+  }, [cashSales, filterYear, filterMonth, customStartDate, customEndDate])
+
   const filteredExpenses = useMemo(() => {
     return expenses.filter((exp) => !isCancelledStatus(exp.status) && isDateInFilter(exp.expense_date))
   }, [expenses, filterYear, filterMonth, customStartDate, customEndDate])
-  // totals skip cancelled EXP and PO-linked EXP (the PO/AP already carries that cost)
+  // paid totals skip cancelled EXP and PO-linked EXP (the PO/AP already carries that payment)
   const costExpenses = useMemo(() => filteredExpenses.filter(isCostExpense), [filteredExpenses])
 
   const filteredApList = useMemo(() => {
@@ -401,16 +429,13 @@ export default function Dashboard() {
   // Fallback / Alternate: Sales by Project
   const salesByProject = useMemo(() => {
     const map = {}
-    filteredInvoices.forEach((inv) => {
-      const pName = inv.projects?.project_name || inv.notes || 'งานทั่วไป'
-      const pCode = inv.projects?.project_code || 'PRJ'
-      const amount = Number(inv.subtotal || inv.total_amount || 0)
-
+    filteredRevenue.forEach((r) => {
+      const pName = r.projectName
       if (!map[pName]) {
-        map[pName] = { name: pName, code: pCode, projectId: inv.project_id || null, totalAmount: 0, count: 0 }
+        map[pName] = { name: pName, code: r.projectCode, projectId: r.projectId, totalAmount: 0, count: 0 }
       }
-      map[pName].totalAmount += amount
-      map[pName].count += 1
+      map[pName].totalAmount += r.amount
+      if (r.isSale) map[pName].count += 1
     })
 
     const list = Object.values(map).sort((a, b) => b.totalAmount - a.totalAmount)
@@ -421,7 +446,7 @@ export default function Dashboard() {
       rank: idx + 1,
       percent: ((item.totalAmount / grandTotal) * 100).toFixed(1),
     }))
-  }, [filteredInvoices, isDemoMode])
+  }, [filteredRevenue])
 
   // Filtered & Limited Sales by Product (ค้นหาและเลือกจำนวนบรรทัด)
   const filteredSalesByProduct = useMemo(() => {
@@ -458,13 +483,25 @@ export default function Dashboard() {
   }, [filteredSalesByProject, salesLimit])
 
   // (2) สรุปยอดเก็บเงิน (Collected Revenue / Receipts Summary)
+  // a cash sale is billed and collected at once
+  const cashSalesTotal = useMemo(() => {
+    return filteredCashSales.reduce((sum, d) => sum + Number(d.total_amount || 0), 0)
+  }, [filteredCashSales])
+
   const totalInvoiced = useMemo(() => {
-    return filteredInvoices.reduce((sum, inv) => sum + Number(inv.total_amount || 0), 0)
-  }, [filteredInvoices, isDemoMode])
+    return filteredInvoices.reduce((sum, inv) => sum + Number(inv.total_amount || 0), cashSalesTotal)
+  }, [filteredInvoices, cashSalesTotal])
 
   const totalCollected = useMemo(() => {
-    return filteredInvoices.reduce((sum, inv) => sum + Number(inv.paid_amount || 0), 0)
-  }, [filteredInvoices, isDemoMode])
+    return filteredInvoices.reduce((sum, inv) => sum + Number(inv.paid_amount || 0), cashSalesTotal)
+  }, [filteredInvoices, cashSalesTotal])
+
+  // money given back to customers on credit notes
+  const totalRefunded = useMemo(() => {
+    return creditNotes
+      .filter((c) => !isCancelledStatus(c.status) && (c.refund_method === 'cash' || c.refund_method === 'bank') && isDateInFilter(c.issue_date))
+      .reduce((sum, c) => sum + Number(c.total_amount || 0), 0)
+  }, [creditNotes, filterYear, filterMonth, customStartDate, customEndDate])
 
   const collectionRate = totalInvoiced > 0 ? ((totalCollected / totalInvoiced) * 100).toFixed(1) : '0.0'
 
@@ -540,15 +577,11 @@ export default function Dashboard() {
   const paymentChannelStats = paymentMetrics
 
   // (1) & (6) ยอดขายและรายได้ตามเอกสาร (Total Sales & Revenue by Document)
-  const totalSalesAmount = useMemo(() => {
-    return filteredInvoices.reduce((sum, inv) => sum + Number(inv.subtotal || inv.total_amount || 0), 0)
-  }, [filteredInvoices, isDemoMode])
+  const totalSalesAmount = useMemo(() => filteredRevenue.reduce((sum, r) => sum + r.amount, 0), [filteredRevenue])
 
   const totalRevenueDoc = totalSalesAmount
 
-  const totalExpenseDoc = useMemo(() => {
-    return costExpenses.reduce((sum, exp) => sum + Number(exp.subtotal || exp.total_amount || 0), 0)
-  }, [costExpenses])
+  const totalExpenseDoc = useMemo(() => filteredCosts.reduce((sum, r) => sum + r.amount, 0), [filteredCosts])
 
   const netCashMargin = totalRevenueDoc - totalExpenseDoc
   const netMarginPct = totalRevenueDoc > 0 ? ((netCashMargin / totalRevenueDoc) * 100).toFixed(1) : '0.0'
@@ -586,19 +619,16 @@ export default function Dashboard() {
         const d = new Date(inv.issue_date)
         if (d.getFullYear() === targetYear) {
           const m = d.getMonth()
-          months[m].revenue += Number(inv.subtotal || inv.total_amount || 0)
           months[m].receivable += Number(inv.remaining_amount || 0)
         }
       })
 
-      expenses.forEach((exp) => {
-        if (isCancelledStatus(exp.status) || !exp.expense_date || !isCostExpense(exp)) return
-        const d = new Date(exp.expense_date)
-        if (d.getFullYear() === targetYear) {
-          const m = d.getMonth()
-          months[m].expense += Number(exp.subtotal || exp.total_amount || 0)
-        }
-      })
+      for (const [key, rows] of [['revenue', revenueRows], ['expense', costRows]]) {
+        rows.forEach((r) => {
+          const d = new Date(r.date)
+          if (r.date && d.getFullYear() === targetYear) months[d.getMonth()][key] += r.amount
+        })
+      }
     }
 
     const maxVal = Math.max(
@@ -607,7 +637,7 @@ export default function Dashboard() {
     )
 
     return { months, maxVal, targetYear }
-  }, [invoices, expenses, filterYear, isDemoMode, refYear])
+  }, [invoices, revenueRows, costRows, filterYear, isDemoMode, refYear])
 
   // Cross-Department Integration Overview Numbers
   const purchasingStats = useMemo(() => {
@@ -805,7 +835,7 @@ export default function Dashboard() {
               <Money value={netCashMargin} tone="hero" size="text-4xl sm:text-5xl xl:text-6xl" className={netCashMargin >= 0 ? 'text-[#F5F4EC]' : 'text-[#FF9B7D]'} />
             </div>
             <p className="mt-4 text-sm text-[#A9C4B6]">
-              คิดเป็น <span className="font-semibold text-[#8FD4B1]">{netMarginPct}%</span> ของรายได้ · เงินสดสุทธิรับจริง <span className="font-semibold tabular-nums text-[#F5F4EC]">{baht(totalCollected - totalExpenseDoc)} บาท</span>
+              คิดเป็น <span className="font-semibold text-[#8FD4B1]">{netMarginPct}%</span> ของรายได้ · เงินสดสุทธิรับจริง <span className="font-semibold tabular-nums text-[#F5F4EC]">{baht(totalCollected - totalRefunded - totalPaymentsExecuted)} บาท</span>
             </p>
           </div>
 
@@ -816,8 +846,8 @@ export default function Dashboard() {
             </div>
             <dl className="mt-4 space-y-3">
               {[
-                ['รายได้', `${filteredInvoices.length} ใบแจ้งหนี้`, totalRevenueDoc, 'bg-[#8FD4B1]'],
-                ['ค่าใช้จ่าย', `${filteredExpenses.length} เอกสาร`, totalExpenseDoc, 'bg-[#FF7049]'],
+                ['รายได้', `${filteredRevenue.length} เอกสาร`, totalRevenueDoc, 'bg-[#8FD4B1]'],
+                ['ต้นทุนและค่าใช้จ่าย', `${filteredCosts.length} เอกสาร`, totalExpenseDoc, 'bg-[#FF7049]'],
               ].map(([label, count, value, dot]) => (
                 <div key={label} className="flex items-baseline justify-between gap-3">
                   <dt className="flex items-center gap-2 text-sm text-[#A9C4B6]"><span className={`h-2.5 w-2.5 rounded-full ${dot}`} />{label} <span className="text-[#7FA091]">({count})</span></dt>
@@ -1254,7 +1284,7 @@ export default function Dashboard() {
                 <span>ค้างรับ</span>
               </button>
               <span className="flex items-center gap-1.5 font-semibold">
-                <span className="h-2.5 w-2.5 rounded-sm bg-[#FF7049]" /> ค่าใช้จ่าย
+                <span className="h-2.5 w-2.5 rounded-sm bg-[#FF7049]" /> ต้นทุนและค่าใช้จ่าย
               </span>
             </div>
           </div>
@@ -1272,7 +1302,7 @@ export default function Dashboard() {
                     <span className="font-bold border-b border-slate-700 pb-0.5 mb-0.5 w-full">{m.monthName}</span>
                     <span className="text-emerald-300">รายได้: {baht(m.revenue)} บ.</span>
                     <span className="text-amber-300">ค้างรับ: {baht(m.receivable)} บ.</span>
-                    <span className="text-rose-300">จ่าย: {baht(m.expense)} บ.</span>
+                    <span className="text-rose-300">ต้นทุนและค่าใช้จ่าย: {baht(m.expense)} บ.</span>
                   </div>
 
                   <div className="w-full flex items-end justify-center gap-1 sm:gap-1.5 h-44">
@@ -1294,7 +1324,7 @@ export default function Dashboard() {
                     <div
                       className="flex-1 max-w-[16px] bg-[#FF7049] rounded-t transition-all duration-300 hover:brightness-110"
                       style={{ height: `${Math.max(expHeight, 2)}%` }}
-                      title={`ค่าใช้จ่าย: ${baht(m.expense)} บ.`}
+                      title={`ต้นทุนและค่าใช้จ่าย: ${baht(m.expense)} บ.`}
                     />
                   </div>
                   <span className="text-xs text-slate-600 dark:text-slate-400 mt-2 font-bold">

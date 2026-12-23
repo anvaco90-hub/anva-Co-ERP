@@ -1,4 +1,42 @@
 import { round2 } from './tax.js'
+import { preVat } from './jobCostSheet.js'
+import { isCancelledStatus } from './projectFinancials.js'
+
+/** Expenses that are a cost of their own; the cost of a PO-linked expense is already in its PO. */
+export const isCostExpense = (exp) => !exp.po_id && !isCancelledStatus(exp.status)
+
+/**
+ * Revenue before VAT, one dated row per document: BL and cash sales (receipts without a BL), less credit notes.
+ * An opening balance is an old debt carried in, not a new sale.
+ */
+export function dashboardRevenueRows({ invoices = [], cashSales = [], creditNotes = [] }) {
+  const sales = [...invoices, ...cashSales]
+  const byId = new Map(sales.map((d) => [d.id, d]))
+  const row = (doc, sale, amount, isSale) => ({
+    date: doc.issue_date,
+    amount,
+    isSale,
+    projectId: sale.project_id || null,
+    projectName: sale.projects?.project_name || sale.notes || 'งานทั่วไป',
+    projectCode: sale.projects?.project_code || 'PRJ',
+  })
+  const live = (rows) => rows.filter((d) => !isCancelledStatus(d.status))
+  return [
+    ...live(sales).filter((d) => !d.is_opening_balance).map((d) => row(d, d, round2(preVat(d)), true)),
+    ...live(creditNotes)
+      .filter((c) => c.invoice_id || c.tax_receipt_id)
+      .map((c) => row(c, byId.get(c.invoice_id) || byId.get(c.tax_receipt_id) || c, -round2(preVat(c)), false)),
+  ]
+}
+
+/** Cost before VAT, one dated row per document: expenses without a PO, and POs in the month they are ordered. */
+export function dashboardCostRows({ expenses = [], purchaseOrders = [] }) {
+  return [
+    ...expenses.filter(isCostExpense).map((e) => ({ date: e.expense_date, amount: round2(preVat(e)) })),
+    ...purchaseOrders.filter((po) => !isCancelledStatus(po.status)).map((po) => ({ date: po.order_date, amount: round2(preVat(po)) })),
+  ]
+}
+
 /**
  * Resolve reference date for AR aging buckets (fixed reference date only in Demo Mode).
  */
@@ -66,7 +104,7 @@ export function computeDashboardPaymentMetrics({
   )
 
   const disburseTx = (paymentTx || []).filter(
-    (t) => t?.document_type !== 'INV' && t?.document_type !== 'RC'
+    (t) => t?.document_type !== 'INV' && t?.document_type !== 'RC' && t?.status !== 'cancelled'
   )
 
   let transfer = 0

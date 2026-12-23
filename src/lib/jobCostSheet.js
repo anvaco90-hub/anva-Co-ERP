@@ -17,7 +17,7 @@ const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100
 const live = (rows = []) => rows.filter((r) => !isCancelledStatus(r?.status))
 const sum = (rows, f) => r2(rows.reduce((s, r) => s + (Number(f(r)) || 0), 0))
 // subtotal defaults to 0 in the DB (POForm never writes it), so 0 means "not filled" and the total less VAT is used
-const preVat = (d) => Number(d?.subtotal) || Number(d?.after_discount) || (Number(d?.grand_total) || Number(d?.total_amount) || 0) - Number(d?.vat_amount || 0)
+export const preVat = (d) => Number(d?.subtotal) || Number(d?.after_discount) || (Number(d?.grand_total) || Number(d?.total_amount) || 0) - Number(d?.vat_amount || 0)
 
 export const COST_BUCKETS = [
   ['materials', 'ค่าของ / วัสดุ'],
