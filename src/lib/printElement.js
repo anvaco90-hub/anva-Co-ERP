@@ -136,6 +136,12 @@ export function printElement(elementOrId, title = 'พิมพ์เอกส�
           max-height: none !important;
           overflow: visible !important;
         }
+        /* the panel's own frame and shadow would print across the page break */
+        #print-root > [role="dialog"] {
+          display: block !important;
+          border: 0 !important;
+          box-shadow: none !important;
+        }
         #print-root button {
           display: none !important;
         }

@@ -1737,9 +1737,9 @@ export default function AssetManagementPage() {
               </div>
 
               {/* Report Body */}
-              <div className="p-6 overflow-y-auto space-y-5">
+              <div className="p-6 overflow-y-auto space-y-5 print:space-y-3 print:py-3">
                 {reportAsset.image_url && (
-                  <R2Image fileKey={reportAsset.image_url} alt={reportAsset.asset_name} loading="eager" className="mx-auto h-64 w-full rounded-xl border border-slate-200 bg-slate-50 object-contain" />
+                  <R2Image fileKey={reportAsset.image_url} alt={reportAsset.asset_name} loading="eager" className="mx-auto h-64 w-full rounded-xl border border-slate-200 bg-slate-50 object-contain print:w-40" />
                 )}
                 {/* 4 KPI Summary Cards */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -1762,7 +1762,7 @@ export default function AssetManagementPage() {
                 </div>
 
                 {/* 2-Column Formal Asset Info */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 print:grid-cols-2">
                   <div className="rounded-xl border border-slate-200 p-4 space-y-2">
                     <div className="font-bold text-slate-800 border-b border-slate-100 pb-2">ข้อมูลสินทรัพย์และผังบัญชี</div>
                     <div className="flex justify-between gap-2"><span className="text-slate-500">ชื่อสินทรัพย์:</span><strong className="text-right text-slate-800">{reportAsset.asset_name}</strong></div>
@@ -1785,7 +1785,7 @@ export default function AssetManagementPage() {
                 </div>
 
                 {/* Period Calculation Breakdown */}
-                <div className="rounded-xl border border-slate-200 overflow-hidden">
+                <div className="rounded-xl border border-slate-200 overflow-hidden print:break-inside-avoid">
                   <div className="bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100 px-4 py-2 font-semibold flex justify-between items-center">
                     <span>ตารางสรุปการคำนวณค่าเสื่อมราคาประจำงวด</span>
                     <span className="font-mono text-xs">{formatThaiDate(periodStart)} - {formatThaiDate(periodEnd)}</span>
