@@ -30,6 +30,7 @@ export function buildMonthlyJobCostRows({
   stockIssues = [],
   stockAdjustments = [],
   salesInvoices = [],
+  taxReceipts = [],
   creditNotes = [],
   lotUsage = [],
   stockIns = [],
@@ -66,10 +67,18 @@ export function buildMonthlyJobCostRows({
     if (row) row.revenue = round2(row.revenue + Number(inv.total_amount || 0))
   }
 
+  // a cash sale is a receipt without a BL; the receipt of a BL only collects revenue counted above
+  for (const rc of taxReceipts || []) {
+    if (!rc?.project_id || rc.billing_id || isCancelled(rc.status)) continue
+    if (!matchesYearMonth(rc.issue_date || rc.created_at, year, month)) continue
+    const row = map.get(rc.project_id)
+    if (row) row.revenue = round2(row.revenue + Number(rc.total_amount || 0))
+  }
+
   // a credit note lowers revenue in the month it is issued, not the month of its invoice.
-  // Without a BL (invoice_id) it belongs to a cash sale, which is not in the revenue above.
+  // It must name a BL (invoice_id) or a cash sale (tax_receipt_id), the two sources of revenue above.
   for (const cn of creditNotes || []) {
-    if (!cn?.project_id || !cn.invoice_id || isCancelled(cn.status)) continue
+    if (!cn?.project_id || !(cn.invoice_id || cn.tax_receipt_id) || isCancelled(cn.status)) continue
     if (!matchesYearMonth(cn.issue_date || cn.created_at, year, month)) continue
     const row = map.get(cn.project_id)
     if (row) row.revenue = round2(row.revenue - Number(cn.total_amount || 0))
@@ -145,6 +154,7 @@ export function buildMonthlyTrendForProject({
   stockIssues = [],
   stockAdjustments = [],
   salesInvoices = [],
+  taxReceipts = [],
   creditNotes = [],
   lotUsage = [],
   stockIns = [],
@@ -163,6 +173,7 @@ export function buildMonthlyTrendForProject({
       stockIssues,
       stockAdjustments,
       salesInvoices,
+      taxReceipts,
       creditNotes,
       lotUsage,
       stockIns,

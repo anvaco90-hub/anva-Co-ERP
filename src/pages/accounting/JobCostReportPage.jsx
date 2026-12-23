@@ -43,6 +43,7 @@ export default function JobCostReportPage() {
   const [stockIssues, setStockIssues] = useState([])
   const [stockAdjustments, setStockAdjustments] = useState([])
   const [salesInvoices, setSalesInvoices] = useState([])
+  const [taxReceipts, setTaxReceipts] = useState([])
   const [creditNotes, setCreditNotes] = useState([])
   const [lotUsage, setLotUsage] = useState([])
   const [stockIns, setStockIns] = useState([])
@@ -50,7 +51,7 @@ export default function JobCostReportPage() {
   const loadData = useCallback(async () => {
     setLoading(true)
     try {
-      const [prjRes, poRes, expRes, issRes, adjRes, invRes, cnRes, usageRes, stkInRes] = await Promise.all([
+      const [prjRes, poRes, expRes, issRes, adjRes, invRes, rcRes, cnRes, usageRes, stkInRes] = await Promise.all([
         supabase.from('projects').select('id, project_code, project_name').order('project_code'),
         fetchAll(() => supabase.from('purchase_orders').select('id, project_id, order_date, created_at, total_amount, grand_total, status, purchase_order_items(item_id, quantity, goods_receipt_items(stock_lots(item_id)))')),
         fetchAll(() => supabase.from('expenses').select('id, project_id, po_id, expense_date, created_at, total_amount, status')),
@@ -70,9 +71,14 @@ export default function JobCostReportPage() {
         fetchAll(() => supabase
           .from('sales_invoices')
           .select('id, project_id, issue_date, created_at, total_amount, status')),
+        // cash sales only: receipts without a BL
+        fetchAll(() => supabase
+          .from('tax_receipts')
+          .select('id, project_id, billing_id, issue_date, created_at, total_amount, status')
+          .is('billing_id', null)),
         fetchAll(() => supabase
           .from('credit_notes')
-          .select('id, project_id, invoice_id, issue_date, created_at, total_amount, status')),
+          .select('id, project_id, invoice_id, tax_receipt_id, issue_date, created_at, total_amount, status')),
         // 175: lots each issue line used (own PO lots are not costed again; other projects' use credits the buyer)
         fetchAll(() => supabase
           .from('stock_issue_lot_usage')
@@ -85,13 +91,14 @@ export default function JobCostReportPage() {
           .not('project_id', 'is', null)),
       ])
 
-      setLoadError(loadErrorOf(prjRes, poRes, expRes, issRes, adjRes, invRes, cnRes, usageRes, stkInRes))
+      setLoadError(loadErrorOf(prjRes, poRes, expRes, issRes, adjRes, invRes, rcRes, cnRes, usageRes, stkInRes))
       setProjects(prjRes.data || [])
       setPurchaseOrders(poRes.data || [])
       setExpenses(expRes.data || [])
       setStockIssues(issRes.data || [])
       setStockAdjustments(adjRes.data || [])
       setSalesInvoices(invRes.data || [])
+      setTaxReceipts(rcRes.data || [])
       setCreditNotes(cnRes.data || [])
       setLotUsage(usageRes.data || [])
       setStockIns(stkInRes.data || [])
@@ -127,6 +134,7 @@ export default function JobCostReportPage() {
       stockIssues,
       stockAdjustments,
       salesInvoices,
+      taxReceipts,
       creditNotes,
       lotUsage,
       stockIns,
@@ -141,6 +149,7 @@ export default function JobCostReportPage() {
     stockIssues,
     stockAdjustments,
     salesInvoices,
+    taxReceipts,
     creditNotes,
     lotUsage,
     stockIns,
@@ -157,6 +166,7 @@ export default function JobCostReportPage() {
         stockIssues,
         stockAdjustments,
         salesInvoices,
+        taxReceipts,
         creditNotes,
         lotUsage,
         stockIns,
@@ -170,6 +180,7 @@ export default function JobCostReportPage() {
       stockIssues,
       stockAdjustments,
       salesInvoices,
+      taxReceipts,
       creditNotes,
       lotUsage,
       stockIns,
@@ -192,7 +203,7 @@ export default function JobCostReportPage() {
       const rows = projectRows.map((r) => ({
         รหัสโครงการ: r.project_code,
         ชื่อโครงการ: r.project_name,
-        รายได้วางบิล: r.revenue,
+        รายได้_วางบิลและขายสด: r.revenue,
         ต้นทุน_PO: r.poCost,
         ค่าใช้จ่าย_EXP: r.expenseCost,
         เบิกสโตร์สุทธิ: r.storeNetCost,
@@ -204,7 +215,7 @@ export default function JobCostReportPage() {
     } else {
       const rows = monthlyTrend.map((m) => ({
         เดือน: `${m.label} ${Number(selectedYear) + 543}`,
-        รายได้วางบิล: m.revenue,
+        รายได้_วางบิลและขายสด: m.revenue,
         ต้นทุน_PO: m.poCost,
         ค่าใช้จ่าย_EXP: m.expenseCost,
         เบิกสโตร์สุทธิ: m.storeNetCost,
@@ -221,7 +232,7 @@ export default function JobCostReportPage() {
       <PageHeader
         icon={BarChart3}
         title="ต้นทุนงานรายเดือน"
-        subtitle="รายได้ (หักใบลดหนี้แล้ว) ต้นทุนซื้อ (PO/ซื้อตรง) ค่าใช้จ่าย และเบิกสโตร์สุทธิของแต่ละโครงการตามช่วงเวลา"
+        subtitle="รายได้วางบิลและขายสด (หักใบลดหนี้แล้ว) ต้นทุนซื้อ (PO/ซื้อตรง) ค่าใช้จ่าย และเบิกสโตร์สุทธิของแต่ละโครงการตามช่วงเวลา"
         actions={
           <>
             <Button variant="secondary" icon={<RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />} onClick={loadData} disabled={loading}>รีเฟรช</Button>
@@ -269,7 +280,7 @@ export default function JobCostReportPage() {
       {/* KPI Strip */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
-          ['รายได้รวม (วางบิล)', `${baht(totals.revenue)} บ.`, 'text-emerald-700 dark:text-emerald-400'],
+          ['รายได้รวม (วางบิล + ขายสด)', `${baht(totals.revenue)} บ.`, 'text-emerald-700 dark:text-emerald-400'],
           ['ต้นทุนรวม', `${baht(totals.totalCost)} บ.`, 'text-slate-900 dark:text-slate-100'],
           ['กำไรขั้นต้น', `${baht(totals.grossProfit)} บ.`, totals.grossProfit >= 0 ? 'text-sky-600' : 'text-rose-600'],
           ['อัตรากำไรเฉลี่ย', `${totals.marginPct.toFixed(2)}%`, 'text-slate-900 dark:text-slate-100'],
