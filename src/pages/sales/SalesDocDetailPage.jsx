@@ -183,7 +183,9 @@ export default function SalesDocDetailPage({ docType }) {
       : items
   const displayTaxType = doc.tax_type || (qt ? inferQuotationTaxType(qt) : 'vat_excluded')
   const displaySaleType = doc.sale_type || qt?.type || ''
-  const displayVatPoint = docType === 'INV' && !doc.billing_id ? 'inv' : effectiveVatPoint(blDoc || doc)
+  // a cash sale has no BL: its INV, and a credit note on that INV, carry the VAT at the INV
+  const cashSaleCn = docType === 'CN' && doc.tax_receipt_id && !doc.invoice_id
+  const displayVatPoint = cashSale || cashSaleCn ? 'inv' : effectiveVatPoint(blDoc || doc)
   const fullAddress = [
     party.customer_address,
     qt?.customer_postal_code && !String(party.customer_address || '').includes(qt.customer_postal_code) ? qt.customer_postal_code : '',
