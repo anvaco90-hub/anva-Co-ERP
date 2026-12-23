@@ -936,7 +936,7 @@ export default function POForm() {
                   <button
                     type="button"
                     onClick={() => setProjectMode('select')}
-                    className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${projectMode === 'select' ? 'bg-[var(--primary)] text-white font-semibold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                    className={`px-2.5 py-1 rounded-lg border-2 font-medium transition cursor-pointer ${projectMode === 'select' ? 'bg-[var(--primary)] border-[var(--primary)] text-white font-semibold shadow-sm' : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900'
                       }`}
                   >
                     เลือกในระบบ
@@ -944,7 +944,7 @@ export default function POForm() {
                   <button
                     type="button"
                     onClick={() => setProjectMode('custom')}
-                    className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${projectMode === 'custom' ? 'bg-[var(--primary)] text-white font-semibold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                    className={`px-2.5 py-1 rounded-lg border-2 font-medium transition cursor-pointer ${projectMode === 'custom' ? 'bg-[var(--primary)] border-[var(--primary)] text-white font-semibold shadow-sm' : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900'
                       }`}
                   >
                     พิมพ์ชื่อเอง
@@ -1026,7 +1026,7 @@ export default function POForm() {
                   <button
                     type="button"
                     onClick={() => setVendorMode('select')}
-                    className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${vendorMode === 'select' ? 'bg-[var(--primary)] text-white font-semibold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                    className={`px-2.5 py-1 rounded-lg border-2 font-medium transition cursor-pointer ${vendorMode === 'select' ? 'bg-[var(--primary)] border-[var(--primary)] text-white font-semibold shadow-sm' : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900'
                       }`}
                   >
                     เลือกร้านค้า
@@ -1034,7 +1034,7 @@ export default function POForm() {
                   <button
                     type="button"
                     onClick={() => setVendorMode('custom')}
-                    className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${vendorMode === 'custom' ? 'bg-[var(--primary)] text-white font-semibold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                    className={`px-2.5 py-1 rounded-lg border-2 font-medium transition cursor-pointer ${vendorMode === 'custom' ? 'bg-[var(--primary)] border-[var(--primary)] text-white font-semibold shadow-sm' : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900'
                       }`}
                   >
                     เพิ่มร้านค้าใหม่
@@ -1307,7 +1307,7 @@ export default function POForm() {
                     <button
                       type="button"
                       onClick={() => setHasDeposit(false)}
-                      className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${!hasDeposit ? 'bg-[var(--primary)] text-white' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                      className={`px-2.5 py-1 rounded-lg border-2 font-semibold transition cursor-pointer ${!hasDeposit ? 'bg-[var(--primary)] border-[var(--primary)] text-white shadow-sm' : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900'
                         }`}
                     >
                       ชำระเต็มจำนวน
@@ -1321,7 +1321,7 @@ export default function POForm() {
                           setDepositAmount(String(amt))
                         }
                       }}
-                      className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${hasDeposit ? 'bg-[var(--primary)] text-white' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                      className={`px-2.5 py-1 rounded-lg border-2 font-semibold transition cursor-pointer ${hasDeposit ? 'bg-[var(--primary)] border-[var(--primary)] text-white shadow-sm' : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900'
                         }`}
                     >
                       มีมัดจำ / แบ่งงวด

@@ -461,10 +461,10 @@ export default function PRForm() {
                 type="button"
                 disabled={status === 'ordered'}
                 onClick={() => setProjectMode('select')}
-                className={`px-2.5 py-0.5 rounded-md font-medium transition cursor-pointer ${
+                className={`px-2.5 py-0.5 rounded-md border-2 font-medium transition cursor-pointer ${
                   projectMode === 'select'
-                    ? 'bg-[var(--primary)]  text-white dark:text-slate-950 shadow-2xs font-semibold'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    ? 'bg-[var(--primary)] border-[var(--primary)] text-white dark:text-slate-950 shadow-sm font-semibold'
+                    : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 เลือกโครงการในระบบ
@@ -473,10 +473,10 @@ export default function PRForm() {
                 type="button"
                 disabled={status === 'ordered'}
                 onClick={() => setProjectMode('custom')}
-                className={`px-2.5 py-0.5 rounded-md font-medium transition cursor-pointer ${
+                className={`px-2.5 py-0.5 rounded-md border-2 font-medium transition cursor-pointer ${
                   projectMode === 'custom'
-                    ? 'bg-[var(--primary)]  text-white dark:text-slate-950 shadow-2xs font-semibold'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    ? 'bg-[var(--primary)] border-[var(--primary)] text-white dark:text-slate-950 shadow-sm font-semibold'
+                    : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 พิมพ์ชื่อโครงการเอง
@@ -647,8 +647,8 @@ export default function PRForm() {
                 <button
                   type="button"
                   onClick={() => applyPriceMode('cost_baseline')}
-                  className={`px-2.5 py-1 rounded-md font-semibold text-sm transition cursor-pointer flex items-center gap-1 ${
-                    prPriceMode === 'cost_baseline' ? 'bg-[var(--primary)] text-white shadow-2xs' : 'text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-slate-700'
+                  className={`px-2.5 py-1 rounded-md border-2 font-semibold text-sm transition cursor-pointer flex items-center gap-1 ${
+                    prPriceMode === 'cost_baseline' ? 'bg-[var(--primary)] border-[var(--primary)] text-white shadow-sm' : 'border-transparent text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-slate-700'
                   }`}
                   title="ดึงต้นทุนวัสดุจาก BOQ หรือราคาเฉลี่ยคลัง และเว้นช่องที่ไม่รู้ให้กรอกราคาซื้อจริง"
                 >
@@ -658,8 +658,8 @@ export default function PRForm() {
                 <button
                   type="button"
                   onClick={() => applyPriceMode('net_before_vat')}
-                  className={`px-2.5 py-1 rounded-md font-semibold text-sm transition cursor-pointer flex items-center gap-1 ${
-                    prPriceMode === 'net_before_vat' ? 'bg-[var(--primary)] text-white shadow-2xs' : 'text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-slate-700'
+                  className={`px-2.5 py-1 rounded-md border-2 font-semibold text-sm transition cursor-pointer flex items-center gap-1 ${
+                    prPriceMode === 'net_before_vat' ? 'bg-[var(--primary)] border-[var(--primary)] text-white shadow-sm' : 'border-transparent text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-slate-700'
                   }`}
                   title="ดึงราคาเสนอขายลูกค้า (ก่อน VAT) มาใช้เป็นตัวเลขตั้งต้นอ้างอิง"
                 >
@@ -670,8 +670,8 @@ export default function PRForm() {
                   <button
                     type="button"
                     onClick={() => applyPriceMode('with_vat')}
-                    className={`px-2.5 py-1 rounded-md font-semibold text-sm transition cursor-pointer flex items-center gap-1 ${
-                      prPriceMode === 'with_vat' ? 'bg-[var(--primary)] text-white shadow-2xs' : 'text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-slate-700'
+                    className={`px-2.5 py-1 rounded-md border-2 font-semibold text-sm transition cursor-pointer flex items-center gap-1 ${
+                      prPriceMode === 'with_vat' ? 'bg-[var(--primary)] border-[var(--primary)] text-white shadow-sm' : 'border-transparent text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-slate-700'
                     }`}
                     title="ใช้ราคารวม VAT 7% (ระบบจะทำเครื่องหมายให้ PO รู้ว่ารวม VAT แล้ว)"
                   >
