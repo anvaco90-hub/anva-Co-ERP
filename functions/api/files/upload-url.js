@@ -1,6 +1,6 @@
 // POST /api/files/upload-url
 // body: { kind, name, contentType, size }  →  { key, uploadUrl, headers, expiresIn }
-import { KINDS, MAX_SIZE, UPLOAD_TTL, json, corsHeaders, getRole, r2Config, signFor, buildKey } from '../../_lib/files-common.js'
+import { KINDS, MAX_SIZE, UPLOAD_TTL, json, corsHeaders, getRole, r2Config, signFor, buildKey, EXT_BY_TYPE } from '../../_lib/files-common.js'
 
 export async function onRequestOptions() {
   return new Response(null, {
@@ -23,7 +23,7 @@ export async function onRequestPost({ request, env }) {
   const rule = KINDS[kind]
   if (!rule) return json({ error: 'ประเภทไฟล์แนบไม่ถูกต้อง' }, 400)
   if (!rule.upload.includes(role)) return json({ error: 'ไม่มีสิทธิ์อัปโหลดไฟล์ประเภทนี้' }, 403)
-  if (!rule.types.includes(contentType)) return json({ error: 'รองรับเฉพาะ ' + rule.types.map((t) => t.split('/')[1].toUpperCase()).join(', ') }, 400)
+  if (!rule.types.includes(contentType)) return json({ error: 'รองรับเฉพาะ ' + rule.types.map((t) => EXT_BY_TYPE[t].toUpperCase()).join(', ') }, 400)
   if (!Number.isInteger(size) || size <= 0) return json({ error: 'ขนาดไฟล์ไม่ถูกต้อง' }, 400)
   if (size > MAX_SIZE) return json({ error: 'ไฟล์ใหญ่เกิน 15 MB' }, 413)
 

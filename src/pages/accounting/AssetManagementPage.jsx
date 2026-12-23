@@ -13,7 +13,8 @@ import { loadErrorOf } from '../../lib/loadError'
 import { fetchUnifiedVendors } from '../../lib/contactsSync'
 import { baht } from '../../lib/projects'
 import { exportToCSV, formatThaiDate } from '../../lib/accounting'
-import { uploadFile } from '../../lib/files'
+import { ACCEPT_IMAGES, uploadFile } from '../../lib/files'
+import R2Image from '../../components/R2Image'
 import CurrencyInput from '../../components/CurrencyInput'
 import Pagination from '../../components/Pagination'
 import RowActionMenu from '../../components/common/RowActionMenu'
@@ -154,6 +155,7 @@ export default function AssetManagementPage() {
   const [assignedTo, setAssignedTo] = useState('')
   const [notes, setNotes] = useState('')
   const [imageUrl, setImageUrl] = useState('')
+  const [uploadingImage, setUploadingImage] = useState(false)
   const [attachments, setAttachments] = useState([])
   const [savingAsset, setSavingAsset] = useState(false)
 
@@ -829,7 +831,7 @@ export default function AssetManagementPage() {
                       <tr key={a.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60" {...rowClick(() => setReportAsset(a))}>
                         <td className="py-2 px-3 text-center">
                           {a.image_url ? (
-                            <img src={a.image_url} alt={a.asset_name} className="h-8 w-8 rounded-lg object-cover mx-auto border border-slate-200" />
+                            <R2Image fileKey={a.image_url} alt={a.asset_name} className="h-8 w-8 rounded-lg object-cover mx-auto border border-slate-200" />
                           ) : (
                             <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-400">
                               <ImageIcon className="h-4 w-4" />
@@ -1271,30 +1273,37 @@ export default function AssetManagementPage() {
       {/* MODAL: ASSET DETAIL FORM (2-Column Header + Basic/Depr + Tracking)   */}
       {/* ==================================================================== */}
       {showRegisterModal && (
-        <Modal onClose={savingAsset ? undefined : () => setShowRegisterModal(false)} size="lg" label="ข้อมูลสินทรัพย์">
+        <Modal onClose={savingAsset || uploadingImage ? undefined : () => setShowRegisterModal(false)} size="lg" label="ข้อมูลสินทรัพย์">
           <form onSubmit={handleSaveAsset} className="overflow-hidden flex flex-col max-h-[93vh] text-sm">
             {/* Top Header */}
             <div className="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-4 shrink-0">
               <div className="flex items-center gap-4">
                 <label className="h-16 w-16 rounded-xl border-2 border-dashed border-slate-300 bg-white flex flex-col items-center justify-center cursor-pointer hover:border-[#1E88E5] overflow-hidden shrink-0">
                   {imageUrl ? (
-                    <img src={imageUrl} alt="Asset" className="h-full w-full object-cover" />
+                    <R2Image fileKey={imageUrl} alt="Asset" className="h-full w-full object-cover" />
                   ) : (
                     <>
                       <ImageIcon className="h-5 w-5 text-slate-400" />
-                      <span className="text-[9px] text-slate-400 mt-0.5">อัปโหลดรูป</span>
+                      <span className="text-[9px] text-slate-400 mt-0.5">{uploadingImage ? 'กำลังอัปโหลด' : 'อัปโหลดรูป'}</span>
                     </>
                   )}
                   <input
                     type="file"
-                    accept="image/*"
+                    accept={ACCEPT_IMAGES}
+                    disabled={uploadingImage}
                     className="hidden"
                     onChange={async (e) => {
                       const f = e.target.files?.[0]
                       if (!f) return
-                      const reader = new FileReader()
-                      reader.onload = () => setImageUrl(String(reader.result || ''))
-                      reader.readAsDataURL(f)
+                      setUploadingImage(true)
+                      try {
+                        setImageUrl((await uploadFile(f, 'company-assets')).r2Key)
+                      } catch (err) {
+                        toast(err.message, 'error')
+                      } finally {
+                        setUploadingImage(false)
+                        e.target.value = ''
+                      }
                     }}
                   />
                 </label>
@@ -1316,7 +1325,7 @@ export default function AssetManagementPage() {
                   <div className="text-xs text-[#1E88E5] font-semibold">มูลค่าทางบัญชี (NBV)</div>
                   <div className="text-lg font-bold tabular-nums text-[#1E88E5]">{baht(formNbvPreview)} บ.</div>
                 </div>
-                <button type="button" onClick={() => setShowRegisterModal(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer"><X className="h-5 w-5" /></button>
+                <button type="button" disabled={uploadingImage} onClick={() => setShowRegisterModal(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer disabled:opacity-50"><X className="h-5 w-5" /></button>
               </div>
             </div>
 
@@ -1519,8 +1528,8 @@ export default function AssetManagementPage() {
 
             {formError && <p role="alert" className="mx-6 mb-3 rounded-lg border border-rose-300 bg-rose-50 p-2.5 text-sm font-semibold text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300">{formError}</p>}
             <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end gap-2 shrink-0">
-              <button type="button" onClick={() => setShowRegisterModal(false)} className="rounded-lg border border-slate-200 bg-white px-4 py-2 font-semibold text-slate-600 cursor-pointer">ปิดหน้าต่าง</button>
-              <button type="submit" disabled={savingAsset} className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-5 py-2 font-semibold text-white cursor-pointer disabled:opacity-50">
+              <button type="button" disabled={uploadingImage} onClick={() => setShowRegisterModal(false)} className="rounded-lg border border-slate-200 bg-white px-4 py-2 font-semibold text-slate-600 cursor-pointer disabled:opacity-50">ปิดหน้าต่าง</button>
+              <button type="submit" disabled={savingAsset || uploadingImage} className="rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] px-5 py-2 font-semibold text-white cursor-pointer disabled:opacity-50">
                 {savingAsset ? 'กำลังบันทึก...' : 'บันทึกเอกสาร'}
               </button>
             </div>

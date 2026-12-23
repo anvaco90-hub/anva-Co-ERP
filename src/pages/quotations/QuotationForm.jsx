@@ -778,18 +778,7 @@ export default function QuotationForm() {
     if (!file) return
     try {
       setBusy(true)
-      let url = null
-      try {
-        url = await uploadQuotationFile(file)
-      } catch (uploadErr) {
-        console.warn('API upload failed, fallback to DataURL:', uploadErr)
-        url = await new Promise((resolve, reject) => {
-          const reader = new FileReader()
-          reader.onload = () => resolve(reader.result)
-          reader.onerror = reject
-          reader.readAsDataURL(file)
-        })
-      }
+      const url = await uploadQuotationFile(file)
       if (type === 'signature') {
         setSignatureUrl(url)
       } else {
@@ -797,9 +786,10 @@ export default function QuotationForm() {
         setAttachmentName(file.name)
       }
     } catch (err) {
-      setError('อัปโหลดไฟล์ไม่สำเร็จ: ' + (err.message || ''))
+      toast(err.message, 'error')
     } finally {
       setBusy(false)
+      e.target.value = '' // the same file can be picked again after an error
     }
   }
 

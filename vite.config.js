@@ -42,7 +42,7 @@ export default defineConfig({
               const kind = parsed.kind || 'items'
               const ext = (parsed.contentType || 'image/jpeg').split('/')[1] || 'jpg'
               const safeName = (parsed.name || 'file').replace(/[^a-zA-Z0-9._-]/g, '_')
-              const key = `${kind}/${ym}/${Date.now()}-${safeName}${safeName.toLowerCase().endsWith(`.${ext}`) ? '' : `.${ext}`}`
+              const key = `${kind}/${ym}/${Date.now()}-${safeName}${path.extname(safeName) ? '' : `.${ext}`}`
 
               res.setHeader('Content-Type', 'application/json')
               res.statusCode = 200

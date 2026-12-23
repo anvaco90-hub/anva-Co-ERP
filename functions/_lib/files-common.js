@@ -9,13 +9,20 @@ export const VIEW_TTL = 600 // 10 นาที
 export const ANY_ROLE = '*' // ทุก role ที่ active (get_my_role() ไม่ null)
 const IMAGES = ['image/jpeg', 'image/png', 'image/webp']
 const DOCS_AND_IMAGES = ['application/pdf', ...IMAGES]
+const OFFICE = [
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/msword',
+]
 const HR = ['admin', 'management']
 
 // ★ แก้สิทธิ์ตรงนี้ที่เดียว ★
 // upload = ใครอัปโหลด/ลบไฟล์ได้, view = ใครเปิดดูได้ (ANY_ROLE หรือรายชื่อ role), types = ชนิดไฟล์ที่รับ
 export const KINDS = {
-  quotations: { upload: ['purchasing', 'admin'], view: ANY_ROLE, types: DOCS_AND_IMAGES },
-  'delivery-notes': { upload: ['purchasing', 'store', 'admin'], view: ANY_ROLE, types: DOCS_AND_IMAGES },
+  // upload lists must cover the roles that may edit the document (src/lib/permissions.js), checked by tests/fileUploads.test.js
+  quotations: { upload: ['management', 'accounting', 'purchasing', 'store', 'admin'], view: ANY_ROLE, types: [...DOCS_AND_IMAGES, ...OFFICE] },
+  'delivery-notes': { upload: ['management', 'accounting', 'purchasing', 'store', 'admin'], view: ANY_ROLE, types: DOCS_AND_IMAGES },
   'payment-slips': { upload: ['accounting', 'admin', 'management'], view: ANY_ROLE, types: DOCS_AND_IMAGES },
   items: { upload: ['store', 'admin'], view: ANY_ROLE, types: IMAGES },
   // HR files hold personal data: HR writers only
@@ -23,7 +30,7 @@ export const KINDS = {
   'hr-docs': { upload: HR, view: HR, types: DOCS_AND_IMAGES },
   'leave-attachments': { upload: HR, view: HR, types: DOCS_AND_IMAGES },
   'attendance-photos': { upload: HR, view: HR, types: IMAGES },
-  'company-assets': { upload: ['accounting', ...HR], view: ['accounting', ...HR], types: IMAGES },
+  'company-assets': { upload: ['accounting', ...HR], view: ANY_ROLE, types: IMAGES },
   // signature and stamp printed on documents
   company: { upload: ['accounting', 'management', 'admin'], view: ANY_ROLE, types: IMAGES },
 }
@@ -33,8 +40,12 @@ export const EXT_BY_TYPE = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
   'image/webp': 'webp',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+  'application/vnd.ms-excel': 'xls',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'application/msword': 'doc',
 }
-export const TYPE_BY_EXT = { pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }
+export const TYPE_BY_EXT = Object.fromEntries(Object.entries(EXT_BY_TYPE).map(([type, ext]) => [ext, type]))
 
 export const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -106,7 +117,7 @@ export function buildKey(kind, name, contentType) {
   return `${kind}/${ym}/${crypto.randomUUID()}-${safeBaseName(name)}.${EXT_BY_TYPE[contentType]}`
 }
 
-const KEY_RE = /^([a-z-]+)\/\d{4}-\d{2}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-([^/]{1,120})\.(pdf|jpg|png|webp)$/u
+const KEY_RE = /^([a-z-]+)\/\d{4}-\d{2}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-([^/]{1,120})\.(pdf|jpg|png|webp|xlsx|xls|docx|doc)$/u
 
 // ตรวจรูปแบบ key ที่ Worker เป็นคนสร้างเท่านั้น คืน {kind, displayName, contentType} หรือ null
 export function parseKey(key) {

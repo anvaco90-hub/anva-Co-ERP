@@ -82,23 +82,13 @@ export default function CustomerPoModal({
     if (!file) return
     setUploading(true)
     try {
-      let url = null
-      try {
-        url = await uploadQuotationFile(file)
-      } catch (err) {
-        console.warn('API upload failed, using DataURL fallback:', err)
-        url = await new Promise((resolve, reject) => {
-          const reader = new FileReader()
-          reader.onload = () => resolve(reader.result)
-          reader.onerror = reject
-          reader.readAsDataURL(file)
-        })
-      }
+      const url = await uploadQuotationFile(file)
       setCustomerPoFileUrl(url)
-    } catch {
-      toast('อัปโหลดไฟล์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง')
+    } catch (err) {
+      toast(err.message, 'error')
     } finally {
       setUploading(false)
+      e.target.value = '' // the same file can be picked again after an error
     }
   }
 
