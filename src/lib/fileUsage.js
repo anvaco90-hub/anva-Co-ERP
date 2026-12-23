@@ -6,3 +6,6 @@ export async function isFileUnused(client, table, columns, key) {
   )
   return results.every(({ count, error }) => !error && count === 0)
 }
+
+// PDF, Excel and Word cannot be drawn by <img>
+export const isDocumentFile = (key) => /^data:application\/|\.(pdf|xlsx?|docx?)($|\?)/i.test(String(key ?? ''))

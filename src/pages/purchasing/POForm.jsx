@@ -600,19 +600,6 @@ export default function POForm() {
         }
       })
 
-      // อัปโหลดไฟล์ใบเสนอราคาหากมีไฟล์ใหม่
-      let finalQuotationUrl = quotationUrl
-      if (quotationFile) {
-        setUploadingQuotation(true)
-        try {
-          const upUrl = await uploadQuotationFile(quotationFile)
-          if (upUrl) finalQuotationUrl = upUrl
-        } catch (err) {
-          console.warn('Error uploading quotation:', err)
-        }
-        setUploadingQuotation(false)
-      }
-
       // balances only: posted JVs / payments stay untouched, the shortfall is paid later with its own JV
       const poPayStatusAfterEdit = sendToAccounting ? 'รอชำระเงิน' : (po?.payment_status || 'รอชำระเงิน')
 
@@ -631,7 +618,7 @@ export default function POForm() {
         sales_quotation_no: salesQuotationNo || null,
         quotation_no: quotationNo || null,
         quotation_date: quotationDate || null,
-        quotation_url: finalQuotationUrl || null,
+        quotation_url: quotationUrl || null,
         total_amount: subtotal,
         grand_total: grandTotal,
         tax_type: taxType,
@@ -1522,15 +1509,15 @@ export default function POForm() {
                     onChange={async (e) => {
                       const file = e.target.files?.[0]
                       if (file) {
-                        setQuotationFile(file)
                         setUploadingQuotation(true)
                         try {
-                          const previewUrl = await uploadQuotationFile(file)
-                          if (previewUrl) setQuotationUrl(previewUrl)
+                          setQuotationUrl(await uploadQuotationFile(file))
+                          setQuotationFile(file)
                         } catch (err) {
-                          console.warn(err)
+                          toast('แนบไฟล์ใบเสนอราคาไม่สำเร็จ: ' + err.message, 'error')
                         } finally {
                           setUploadingQuotation(false)
+                          e.target.value = '' // the same file can be picked again after an error
                         }
                       }
                     }}
@@ -1708,7 +1695,7 @@ export default function POForm() {
             type="button"
             className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-200 transition disabled:opacity-50 cursor-pointer"
             onClick={() => save(false)}
-            disabled={busy}
+            disabled={busy || uploadingQuotation}
           >
             <span>บันทึกฉบับร่าง</span>
           </button>
@@ -1717,7 +1704,7 @@ export default function POForm() {
             type="button"
             className="inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[var(--primary-hover)] transition disabled:opacity-50 cursor-pointer"
             onClick={() => save(true)}
-            disabled={busy}
+            disabled={busy || uploadingQuotation}
           >
             <span>{busy ? 'กำลังบันทึก...' : id ? 'บันทึกการแก้ไขใบสั่งซื้อ' : 'บันทึกใบสั่งซื้อ (PO)'}</span>
           </button>
